@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using System.Text.Json;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
@@ -28,9 +29,11 @@ internal static class CliStore
 	/// <summary>Prints a failure and returns the exit code: <c>{"error":"..."}</c> with <c>--json</c>, else <c>agent-logbook &lt;command&gt;: ...</c>.</summary>
 	public static int Fail(CliInvocation invocation, string command, string message)
 	{
-		invocation.Runtime.Stderr.Write((invocation.Json
-			? CliJson.Serialize(new ErrorOutput(message), pretty: false)
-			: $"{CliApp.CommandName} {command}: {message}") + "\n");
+		HumanConsole.Emit(
+			invocation.Runtime.Stderr,
+			invocation.Json,
+			() => CliJson.Serialize(new ErrorOutput(message), pretty: false),
+			() => $"{CliApp.CommandName} {command}: {message}");
 		return 1;
 	}
 

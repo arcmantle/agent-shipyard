@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using System.Globalization;
 using System.Text;
 using AgentLogbook.Cli.Commands;
@@ -40,7 +41,7 @@ internal abstract class EntityCommand : ICliCommand
 	protected static string? Option(CliInvocation invocation, string name) => invocation.Parse.GetValue<string>(name);
 
 	protected static void Print(CliInvocation invocation, object json, string text, bool keepNulls = false) =>
-		invocation.Runtime.Stdout.Write((invocation.Json ? CliJson.Serialize(json, invocation.Pretty, keepNulls) : text) + "\n");
+		HumanConsole.Emit(invocation.Runtime.Stdout, invocation.Json, () => CliJson.Serialize(json, invocation.Pretty, keepNulls), () => text);
 }
 
 /// <summary>An argument or option that a command refuses before it calls the API host. The message is safe to show.</summary>

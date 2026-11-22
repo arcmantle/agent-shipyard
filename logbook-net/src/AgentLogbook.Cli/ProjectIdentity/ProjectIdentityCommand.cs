@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Core.ProjectIdentity;
@@ -26,9 +27,11 @@ public sealed class ProjectIdentityCommand : ICliCommand
 	{
 		var runtime = invocation.Runtime;
 		var resolution = ProjectIdentityResolver.Resolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable);
-		runtime.Stdout.Write((invocation.Json
-			? CliJson.Serialize(new ProjectIdentityOutput(Name, resolution.Identity, resolution.SourceName), invocation.Pretty)
-			: $"Project identity: {resolution.Identity}\nSource: {resolution.SourceName}") + "\n");
+		HumanConsole.Emit(
+			runtime.Stdout,
+			invocation.Json,
+			() => CliJson.Serialize(new ProjectIdentityOutput(Name, resolution.Identity, resolution.SourceName), invocation.Pretty),
+			() => $"Project identity: {resolution.Identity}\nSource: {resolution.SourceName}");
 		return 0;
 	}
 

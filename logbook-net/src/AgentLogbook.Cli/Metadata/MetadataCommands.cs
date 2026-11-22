@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Core.WorkflowSchema;
 
@@ -22,7 +23,7 @@ public sealed class HelpCommand : ICliCommand
 		if (option is not null)
 		{
 			// The tree accepts any word as the command name, so an unknown option arrives here as a word.
-			invocation.Runtime.Stderr.WriteLine($"{CliApp.CommandName}: unknown option '{option}' for {Name}. Use {CliApp.CommandName} {Name} --help.");
+			HumanConsole.WriteLine(invocation.Runtime.Stderr, $"{CliApp.CommandName}: unknown option '{option}' for {Name}. Use {CliApp.CommandName} {Name} --help.");
 			return 1;
 		}
 
@@ -32,15 +33,14 @@ public sealed class HelpCommand : ICliCommand
 			var name = catalog.ResolveName(invocation.Positionals)!;
 			if (!catalog.TryGetCommand(name, out var found))
 			{
-				invocation.Runtime.Stderr.WriteLine($"{CliApp.CommandName}: unknown command '{name}'. Use {CliApp.CommandName} help.");
+				HumanConsole.WriteLine(invocation.Runtime.Stderr, $"{CliApp.CommandName}: unknown command '{name}'. Use {CliApp.CommandName} help.");
 				return 1;
 			}
 
 			var used = name.Count(character => character == ' ') + 1;
 			if (invocation.Positionals.Count > used)
 			{
-				invocation.Runtime.Stderr.WriteLine(
-					$"{CliApp.CommandName}: unexpected argument '{invocation.Positionals[used]}' for {Name}. Use {CliApp.CommandName} {Name} --help.");
+				HumanConsole.WriteLine(invocation.Runtime.Stderr, $"{CliApp.CommandName}: unexpected argument '{invocation.Positionals[used]}' for {Name}. Use {CliApp.CommandName} {Name} --help.");
 				return 1;
 			}
 
@@ -107,5 +107,5 @@ public sealed class CapabilitiesCommand : ICliCommand
 internal static class CliOutput
 {
 	public static void Write<T>(CliInvocation invocation, T payload, Func<T, string> render) =>
-		invocation.Runtime.Stdout.Write((invocation.Json ? CliJson.Serialize(payload, invocation.Pretty) : render(payload)) + "\n");
+		HumanConsole.Emit(invocation.Runtime.Stdout, invocation.Json, () => CliJson.Serialize(payload, invocation.Pretty), () => render(payload));
 }
