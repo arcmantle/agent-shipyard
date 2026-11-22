@@ -126,4 +126,19 @@ public class SnapshotStoreTests
 		await Assert.That(scrubbed).Contains("\"ref\":\"<reference-1>\"").And.Contains("\"short\":\"<short-reference-1>\"");
 		await Assert.That(scrubbed).Contains("\"at\":\"<timestamp-1>\"").And.Contains("\"revision\":1");
 	}
+
+	[Test]
+	public async Task A_snapshot_file_that_is_used_twice_in_one_run_is_refused_until_the_calls_have_names()
+	{
+		var names = new SnapshotNames();
+
+		names.Claim("T", "M", name: null);
+		names.Claim("T", "M", name: "first");
+		names.Claim("T", "M", name: "second");
+		names.Claim("T", "Other", name: null);
+
+		var failure = Assert.Throws<SnapshotMismatchException>(() => names.Claim("T", "M", name: null));
+		await Assert.That(failure.Message).Contains("'T.M' is used twice").And.Contains("[Arguments]");
+		Assert.Throws<SnapshotMismatchException>(() => names.Claim("T", "M", name: "first"));
+	}
 }

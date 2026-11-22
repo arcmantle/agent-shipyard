@@ -12,8 +12,19 @@ namespace AgentLogbook.Testing;
 /// A difference writes the actual output next to it as <c>*.received.*</c> and fails the test.
 /// A reviewer moves the received file over the verified file only when the new output is intended.
 /// </summary>
-internal sealed class SnapshotStore(string directory, bool update)
+internal sealed class SnapshotStore
 {
+	private readonly bool update;
+
+	public SnapshotStore(string directory, bool update)
+	{
+		Directory = directory;
+		this.update = update;
+	}
+
+	/// <summary>The folder of the verified snapshots of this store.</summary>
+	public string Directory { get; }
+
 	private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n" };
 
 	/// <summary>The store of the running test project. Set <c>UPDATE_SNAPSHOTS=1</c> to accept new output locally; CI never accepts it.</summary>
@@ -26,7 +37,7 @@ internal sealed class SnapshotStore(string directory, bool update)
 	public void VerifyText(string text, string testClass, string testMethod, string? name = null, string extension = "txt", Func<string, string>? scrub = null)
 	{
 		var actual = Normalize(scrub is null ? text : scrub(text));
-		var stem = Path.Combine(directory, name is null ? $"{testClass}.{testMethod}" : $"{testClass}.{testMethod}.{name}");
+		var stem = Path.Combine(Directory, name is null ? $"{testClass}.{testMethod}" : $"{testClass}.{testMethod}.{name}");
 		var verifiedPath = $"{stem}.verified.{extension}";
 		var receivedPath = $"{stem}.received.{extension}";
 
@@ -36,7 +47,7 @@ internal sealed class SnapshotStore(string directory, bool update)
 			return;
 		}
 
-		Directory.CreateDirectory(directory);
+		System.IO.Directory.CreateDirectory(Directory);
 		if (update)
 		{
 			File.WriteAllText(verifiedPath, actual, new UTF8Encoding(false));
@@ -91,18 +102,48 @@ internal sealed class SnapshotStore(string directory, bool update)
 	}
 }
 
+/// <summary>
+/// Tracks which snapshot files a test run has used. Two comparisons that use the same file are a mistake:
+/// a test with <c>[Arguments]</c>, or two calls in one test, must pass the <c>name</c> parameter.
+/// </summary>
+internal sealed class SnapshotNames
+{
+	private readonly HashSet<string> claimed = new(StringComparer.Ordinal);
+
+	public void Claim(string testClass, string testMethod, string? name)
+	{
+		var key = name is null ? $"{testClass}.{testMethod}" : $"{testClass}.{testMethod}.{name}";
+		lock (claimed)
+		{
+			if (!claimed.Add(key))
+			{
+				throw new SnapshotMismatchException($"The snapshot '{key}' is used twice in one run. Pass a distinct name for each comparison, for example one name for each [Arguments] case.");
+			}
+		}
+	}
+}
+
 internal sealed class SnapshotMismatchException(string message) : Exception(message);
 
 /// <summary>Calls with the name of the calling test: <c>Snapshot.Json(output);</c> inside a test method.</summary>
 internal static class Snapshot
 {
+	private static readonly SnapshotNames Names = new();
+
 	public static void Json(string json, string? name = null, Func<string, string>? scrub = null,
 		[CallerFilePath] string file = "", [CallerMemberName] string method = "") =>
-		SnapshotStore.Default.VerifyJson(json, Path.GetFileNameWithoutExtension(file), method, name, scrub);
+		Verify(file, method, name, (store, testClass) => store.VerifyJson(json, testClass, method, name, scrub));
 
 	public static void Text(string text, string? name = null, string extension = "txt", Func<string, string>? scrub = null,
 		[CallerFilePath] string file = "", [CallerMemberName] string method = "") =>
-		SnapshotStore.Default.VerifyText(text, Path.GetFileNameWithoutExtension(file), method, name, extension, scrub);
+		Verify(file, method, name, (store, testClass) => store.VerifyText(text, testClass, method, name, extension, scrub));
+
+	private static void Verify(string file, string method, string? name, Action<SnapshotStore, string> compare)
+	{
+		var testClass = Path.GetFileNameWithoutExtension(file);
+		Names.Claim(testClass, method, name);
+		compare(SnapshotStore.Default, testClass);
+	}
 
 	/// <summary>A scrubber that replaces every match of a pattern. Use it only for volatile values such as ports, process IDs, and generated IDs.</summary>
 	public static Func<string, string> Replace(string pattern, string placeholder) => text => Regex.Replace(text, pattern, placeholder);
