@@ -5,6 +5,8 @@
     <RootNamespace>AgentLogbook.AppHost</RootNamespace>
     <IsPackable>false</IsPackable>
     <UserSecretsId>agent-logbook-apphost</UserSecretsId>
+    <!-- The Dashboard and DCP come from NuGet packages, so no Aspire CLI bundle is needed on a developer machine or in CI. -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AgentLogbook.Hosting/AgentLogbook.Hosting.csproj" IsAspireProjectResource="false" />
