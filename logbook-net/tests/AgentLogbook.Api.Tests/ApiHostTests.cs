@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Testing;
 using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
@@ -46,9 +47,7 @@ public class ApiHostTests
 		var ready = await client.GetAsync("/health/ready");
 
 		await Assert.That(live.StatusCode).IsEqualTo(HttpStatusCode.OK);
-		using var serviceBody = JsonDocument.Parse(await service.Content.ReadAsStringAsync());
-		await Assert.That(serviceBody.RootElement.GetProperty("auth").GetProperty("tenant").GetString()).IsEqualTo("local-tester");
-		await Assert.That(serviceBody.RootElement.GetProperty("version").GetString()).IsEqualTo("9.9.9");
+		Snapshot.Json(await service.Content.ReadAsStringAsync());
 		await Assert.That(ready.StatusCode).IsEqualTo(HttpStatusCode.ServiceUnavailable);
 		await Assert.That(await ready.Content.ReadAsStringAsync()).IsEqualTo("""{"status":"not-ready"}""");
 		await Assert.That(ready.Headers.CacheControl?.NoStore).IsTrue();

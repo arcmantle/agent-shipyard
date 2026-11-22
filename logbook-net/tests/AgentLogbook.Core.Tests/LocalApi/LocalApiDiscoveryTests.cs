@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Testing;
 
 namespace AgentLogbook.Core.Tests.LocalApi;
 
@@ -24,7 +25,7 @@ public class LocalApiDiscoveryTests
 
 		await Assert.That(LocalApiDiscovery.Read(folder)).IsEqualTo(Sample());
 		await Assert.That(Directory.GetFiles(folder.Path).Select(file => Path.GetFileName(file)!)).IsEquivalentTo([ShipyardLogbookFolder.DiscoveryFileName]);
-		await Assert.That(File.ReadAllText(folder.DiscoveryFile)).Contains("\"processId\": 1234");
+		Snapshot.Text(File.ReadAllText(folder.DiscoveryFile), extension: "json");
 	}
 
 	[Test]

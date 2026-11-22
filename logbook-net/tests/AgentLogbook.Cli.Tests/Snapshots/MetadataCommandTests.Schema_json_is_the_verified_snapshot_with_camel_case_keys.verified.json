@@ -1,0 +1,541 @@
+{
+  "entityKinds": [
+    {
+      "kind": "project",
+      "idPrefix": "PROJ",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "active",
+        "paused",
+        "done"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "epic",
+      "idPrefix": "EPIC",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "active",
+        "paused",
+        "done"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "version",
+      "idPrefix": "VER",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "active",
+        "paused",
+        "done"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "initiative",
+      "idPrefix": "INIT",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "active",
+        "paused",
+        "done"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "prd",
+      "idPrefix": "PRD",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "in-progress",
+        "approved",
+        "superseded"
+      ],
+      "archiveStatus": "approved"
+    },
+    {
+      "kind": "userStory",
+      "idPrefix": "US",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "ready",
+        "in-progress",
+        "done",
+        "superseded"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "adr",
+      "idPrefix": "ADR",
+      "initialStatus": "current",
+      "statuses": [
+        "current",
+        "superseded",
+        "archived"
+      ],
+      "archiveStatus": "archived"
+    },
+    {
+      "kind": "issue",
+      "idPrefix": "ISS",
+      "initialStatus": "todo",
+      "statuses": [
+        "todo",
+        "in-progress",
+        "blocked",
+        "deferred",
+        "done"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "debt",
+      "idPrefix": "DEBT",
+      "initialStatus": "open",
+      "statuses": [
+        "open",
+        "resolved",
+        "archived"
+      ],
+      "archiveStatus": "archived"
+    },
+    {
+      "kind": "handoff",
+      "idPrefix": "HO",
+      "initialStatus": "active",
+      "statuses": [
+        "active",
+        "done"
+      ],
+      "archiveStatus": "done"
+    },
+    {
+      "kind": "plan",
+      "idPrefix": "PLAN",
+      "initialStatus": "draft",
+      "statuses": [
+        "draft",
+        "in-progress",
+        "ready",
+        "superseded"
+      ],
+      "archiveStatus": "superseded"
+    }
+  ],
+  "entityCategories": [
+    "technical",
+    "product",
+    "operational",
+    "security",
+    "process",
+    "other"
+  ],
+  "entityPriorities": [
+    "low",
+    "medium",
+    "high",
+    "critical"
+  ],
+  "relationTypes": [
+    "blocks",
+    "constrains",
+    "contains",
+    "creates",
+    "decomposes",
+    "fixes",
+    "handsOff",
+    "informs",
+    "owns",
+    "records",
+    "relatesTo",
+    "resolves",
+    "supersedes",
+    "taggedWith",
+    "tracks"
+  ],
+  "allowedRelations": [
+    {
+      "fromKind": "project",
+      "toKind": "epic",
+      "type": "contains"
+    },
+    {
+      "fromKind": "epic",
+      "toKind": "initiative",
+      "type": "contains"
+    },
+    {
+      "fromKind": "project",
+      "toKind": "version",
+      "type": "owns"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "version",
+      "type": "taggedWith"
+    },
+    {
+      "fromKind": "issue",
+      "toKind": "version",
+      "type": "taggedWith"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "initiative",
+      "type": "supersedes"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "initiative",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "prd",
+      "type": "owns"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "plan",
+      "type": "owns"
+    },
+    {
+      "fromKind": "prd",
+      "toKind": "prd",
+      "type": "supersedes"
+    },
+    {
+      "fromKind": "plan",
+      "toKind": "prd",
+      "type": "informs"
+    },
+    {
+      "fromKind": "project",
+      "toKind": "adr",
+      "type": "records"
+    },
+    {
+      "fromKind": "epic",
+      "toKind": "adr",
+      "type": "records"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "adr",
+      "type": "records"
+    },
+    {
+      "fromKind": "project",
+      "toKind": "debt",
+      "type": "records"
+    },
+    {
+      "fromKind": "epic",
+      "toKind": "debt",
+      "type": "records"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "debt",
+      "type": "records"
+    },
+    {
+      "fromKind": "issue",
+      "toKind": "debt",
+      "type": "records"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "issue",
+      "type": "tracks"
+    },
+    {
+      "fromKind": "prd",
+      "toKind": "userStory",
+      "type": "creates"
+    },
+    {
+      "fromKind": "userStory",
+      "toKind": "userStory",
+      "type": "supersedes"
+    },
+    {
+      "fromKind": "issue",
+      "toKind": "issue",
+      "type": "decomposes"
+    },
+    {
+      "fromKind": "issue",
+      "toKind": "userStory",
+      "type": "fixes"
+    },
+    {
+      "fromKind": "adr",
+      "toKind": "issue",
+      "type": "constrains"
+    },
+    {
+      "fromKind": "epic",
+      "toKind": "debt",
+      "type": "resolves"
+    },
+    {
+      "fromKind": "initiative",
+      "toKind": "debt",
+      "type": "resolves"
+    },
+    {
+      "fromKind": "issue",
+      "toKind": "debt",
+      "type": "resolves"
+    },
+    {
+      "fromKind": "adr",
+      "toKind": "adr",
+      "type": "supersedes"
+    },
+    {
+      "fromKind": "issue",
+      "toKind": "issue",
+      "type": "blocks"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "project",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "epic",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "version",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "initiative",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "prd",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "userStory",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "adr",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "issue",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "debt",
+      "toKind": "debt",
+      "type": "relatesTo"
+    },
+    {
+      "fromKind": "handoff",
+      "toKind": "initiative",
+      "type": "handsOff"
+    },
+    {
+      "fromKind": "handoff",
+      "toKind": "prd",
+      "type": "handsOff"
+    },
+    {
+      "fromKind": "handoff",
+      "toKind": "userStory",
+      "type": "handsOff"
+    },
+    {
+      "fromKind": "handoff",
+      "toKind": "adr",
+      "type": "handsOff"
+    },
+    {
+      "fromKind": "handoff",
+      "toKind": "issue",
+      "type": "handsOff"
+    },
+    {
+      "fromKind": "handoff",
+      "toKind": "debt",
+      "type": "handsOff"
+    }
+  ],
+  "structuralRelationTypes": [
+    "contains",
+    "owns",
+    "records",
+    "tracks",
+    "creates",
+    "decomposes"
+  ],
+  "parentRules": [
+    {
+      "parentKind": "project",
+      "childKind": "epic",
+      "relationType": "contains"
+    },
+    {
+      "parentKind": "epic",
+      "childKind": "initiative",
+      "relationType": "contains"
+    },
+    {
+      "parentKind": "project",
+      "childKind": "version",
+      "relationType": "owns"
+    },
+    {
+      "parentKind": "initiative",
+      "childKind": "prd",
+      "relationType": "owns"
+    },
+    {
+      "parentKind": "initiative",
+      "childKind": "plan",
+      "relationType": "owns"
+    },
+    {
+      "parentKind": "project",
+      "childKind": "adr",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "epic",
+      "childKind": "adr",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "initiative",
+      "childKind": "adr",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "project",
+      "childKind": "debt",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "epic",
+      "childKind": "debt",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "initiative",
+      "childKind": "debt",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "issue",
+      "childKind": "debt",
+      "relationType": "records"
+    },
+    {
+      "parentKind": "initiative",
+      "childKind": "issue",
+      "relationType": "tracks"
+    },
+    {
+      "parentKind": "prd",
+      "childKind": "userStory",
+      "relationType": "creates"
+    },
+    {
+      "parentKind": "issue",
+      "childKind": "issue",
+      "relationType": "decomposes"
+    }
+  ],
+  "context": {
+    "storage": "database",
+    "scopes": [
+      "default",
+      "project",
+      "initiative"
+    ],
+    "defaultKey": "default",
+    "listCommand": "agent-logbook context list --json",
+    "readCommand": "agent-logbook context show [\u003CentityOrProjectOrInitiativeId\u003E|default] --json",
+    "searchCommand": "agent-logbook context search \u003Cquery\u003E [--view \u003Call|global|initiatives\u003E] --json",
+    "conflictsCommand": "agent-logbook context conflicts [\u003Cquery\u003E] [--view \u003Call|initiatives\u003E] --json",
+    "initializeCommand": "agent-logbook context set --scope \u003CentityOrProjectOrInitiativeId|default\u003E --title \u003Ctitle\u003E --body-file \u003Cpath|-\u003E --json",
+    "defineCommand": "agent-logbook context define \u003Cterm\u003E --scope \u003CentityOrProjectOrInitiativeId|default\u003E --body-file \u003Cpath|-\u003E [--avoid \u003Ccomma-separated terms\u003E] --json",
+    "forgetCommand": "agent-logbook context forget \u003Cterm\u003E --scope \u003CentityOrProjectOrInitiativeId|default\u003E --json",
+    "termFields": [
+      "term",
+      "definition",
+      "avoid",
+      "createdAt",
+      "updatedAt"
+    ]
+  },
+  "issueComments": {
+    "storage": "database",
+    "parentKind": "issue",
+    "recordPrefix": "COM",
+    "addCommand": "agent-logbook comment add \u003CissueId\u003E --body-file \u003Cpath|-\u003E [--reference \u003CissueId\u003E] --json",
+    "listCommand": "agent-logbook comment list \u003CissueId\u003E [--before \u003Ccursor\u003E] [--all] --json",
+    "editCommand": "agent-logbook comment edit \u003CissueId\u003E \u003CcommentId\u003E --body-file \u003Cpath|-\u003E [--reference \u003CissueId\u003E] --json",
+    "deleteCommand": "agent-logbook comment delete \u003CissueId\u003E \u003CcommentId\u003E --json",
+    "historyCommand": "agent-logbook comment history \u003CcommentId\u003E --json",
+    "fields": [
+      "id",
+      "reference",
+      "issueId",
+      "body",
+      "referencedIssueIds",
+      "revision",
+      "contentHash",
+      "tombstone",
+      "createdAt",
+      "updatedAt"
+    ]
+  },
+  "planEntries": {
+    "storage": "database",
+    "parentKind": "plan",
+    "recordPrefix": "PLAN_ENTRY",
+    "linkRelationType": "informs",
+    "linkTargetKind": "entity",
+    "addCommand": "agent-logbook plan-entry add \u003CplanId\u003E --role \u003Crole\u003E --body-file \u003Cpath|-\u003E [--reference \u003CentityId\u003E] --json",
+    "linkCommand": "agent-logbook link \u003CplanEntryId\u003E informs \u003CtargetId\u003E --json",
+    "unlinkCommand": "agent-logbook unlink \u003CplanEntryId\u003E informs \u003CtargetId\u003E --json",
+    "fields": [
+      "id",
+      "reference",
+      "planId",
+      "role",
+      "body",
+      "referencedEntityIds",
+      "supersededEntryIds",
+      "revision",
+      "contentHash",
+      "tombstone",
+      "createdAt",
+      "updatedAt"
+    ]
+  }
+}

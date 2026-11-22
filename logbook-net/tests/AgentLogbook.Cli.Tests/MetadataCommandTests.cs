@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using AgentLogbook.Cli.Commands;
+using AgentLogbook.Testing;
 
 namespace AgentLogbook.Cli.Tests;
 
@@ -49,21 +50,23 @@ public class MetadataCommandTests
 	}
 
 	[Test]
+	public async Task General_help_text_is_the_verified_snapshot()
+	{
+		var (exit, output, error) = Run("help");
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(error).IsEmpty();
+		Snapshot.Text(output);
+	}
+
+	[Test]
 	public async Task General_help_json_names_the_tool_its_commands_and_discovery()
 	{
 		var (exit, output, _) = Run("help", "--json");
-		using var document = Json(output);
-		var root = document.RootElement;
 
 		await Assert.That(exit).IsEqualTo(0);
 		await Assert.That(output).EndsWith("}\n");
-		await Assert.That(root.GetProperty("name").GetString()).IsEqualTo("agent-logbook");
-		await Assert.That(root.GetProperty("commands").EnumerateArray().Select(c => c.GetProperty("name").GetString()!))
-			.IsEquivalentTo(ImplementedCommands);
-		await Assert.That(root.TryGetProperty("command", out _)).IsFalse();
-		await Assert.That(root.GetProperty("globalOptions").GetArrayLength()).IsEqualTo(3);
-		await Assert.That(root.GetProperty("discovery").EnumerateArray().Select(d => d.GetString()))
-			.All().Satisfy(line => line!.Contains("agent-logbook"));
+		Snapshot.Json(output);
 	}
 
 	[Test]
@@ -91,13 +94,9 @@ public class MetadataCommandTests
 	public async Task Command_help_json_carries_the_command_description()
 	{
 		var (exit, output, _) = Run("help", "schema", "--json");
-		using var document = Json(output);
-		var command = document.RootElement.GetProperty("command");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(command.GetProperty("name").GetString()).IsEqualTo("schema");
-		await Assert.That(command.GetProperty("usage").EnumerateArray().Select(u => u.GetString()!))
-			.IsEquivalentTo(["agent-logbook schema", "agent-logbook schema --json"]);
+		Snapshot.Json(output);
 	}
 
 	[Test]
@@ -112,35 +111,21 @@ public class MetadataCommandTests
 	}
 
 	[Test]
-	public async Task Schema_human_output_has_the_workflow_sections()
+	public async Task Schema_human_output_is_the_verified_snapshot()
 	{
 		var (exit, output, error) = Run("schema");
 
 		await Assert.That(exit).IsEqualTo(0);
 		await Assert.That(error).IsEmpty();
-		await Assert.That(output).StartsWith("Entity kinds:\n  project (PROJ) statuses=draft, active, paused, done initial=draft archive=done\n");
-		await Assert.That(output).Contains("\nRelation types: blocks, constrains,");
-		await Assert.That(output).Contains("\nStructural relation types: contains, owns, records, tracks, creates, decomposes\n");
-		await Assert.That(output).Contains("\n  initiative --tracks--> issue\n");
-		await Assert.That(output).Contains("\nContext:\n").And.Contains("\nIssue comments:\n").And.Contains("\nPlan entries:\n");
-		await Assert.That(output).EndsWith("updatedAt\n");
+		Snapshot.Text(output);
 	}
 
 	[Test]
-	public async Task Schema_json_has_the_documented_fields_with_camel_case_keys()
+	public async Task Schema_json_is_the_verified_snapshot_with_camel_case_keys()
 	{
 		var (_, output, _) = Run("schema", "--json");
-		using var document = Json(output);
-		var root = document.RootElement;
 
-		await Assert.That(root.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(
-		[
-			"entityKinds", "entityCategories", "entityPriorities", "relationTypes", "allowedRelations",
-			"structuralRelationTypes", "parentRules", "context", "issueComments", "planEntries",
-		]);
-		await Assert.That(root.GetProperty("entityKinds")[0].GetProperty("idPrefix").GetString()).IsEqualTo("PROJ");
-		await Assert.That(root.GetProperty("allowedRelations")[0].GetProperty("fromKind").GetString()).IsEqualTo("project");
-		await Assert.That(root.GetProperty("context").GetProperty("listCommand").GetString()).IsEqualTo("agent-logbook context list --json");
+		Snapshot.Json(output);
 	}
 
 	[Test]

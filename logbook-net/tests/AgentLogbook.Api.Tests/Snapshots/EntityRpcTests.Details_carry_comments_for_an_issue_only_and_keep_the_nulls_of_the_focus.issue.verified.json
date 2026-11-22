@@ -1,0 +1,54 @@
+{
+  "entity": {
+    "id": "<guid-1>",
+    "reference": "<reference-1>",
+    "shortReference": "<short-reference-1>",
+    "createdBy": "<guid-2>",
+    "updatedBy": "<guid-2>",
+    "kind": "issue",
+    "title": "Issue",
+    "status": "todo",
+    "body": "",
+    "bodySource": "authored",
+    "category": null,
+    "priority": null,
+    "type": null,
+    "revision": 1,
+    "contentHash": "<hash-1>",
+    "createdAt": "<timestamp-1>",
+    "updatedAt": "<timestamp-1>"
+  },
+  "incoming": [
+    {
+      "relationType": "tracks",
+      "entity": {
+        "id": "<guid-3>",
+        "reference": "<reference-2>",
+        "shortReference": "<short-reference-2>",
+        "createdBy": "<guid-2>",
+        "updatedBy": "<guid-2>",
+        "kind": "initiative",
+        "title": "Initiative",
+        "status": "draft",
+        "category": null,
+        "priority": null,
+        "type": null,
+        "revision": 1,
+        "contentHash": "<hash-2>",
+        "createdAt": "<timestamp-2>",
+        "updatedAt": "<timestamp-2>"
+      }
+    }
+  ],
+  "outgoing": [],
+  "planEntries": [],
+  "completionObservations": [],
+  "currentCompletionObservation": null,
+  "versionCoverage": [],
+  "comments": {
+    "comments": [],
+    "users": [],
+    "total": 0,
+    "nextBefore": null
+  }
+}

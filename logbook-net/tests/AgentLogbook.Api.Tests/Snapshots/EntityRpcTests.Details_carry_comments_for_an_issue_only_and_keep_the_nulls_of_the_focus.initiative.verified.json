@@ -1,0 +1,69 @@
+{
+  "entity": {
+    "id": "<guid-1>",
+    "reference": "<reference-1>",
+    "shortReference": "<short-reference-1>",
+    "createdBy": "<guid-2>",
+    "updatedBy": "<guid-2>",
+    "kind": "initiative",
+    "title": "Initiative",
+    "status": "draft",
+    "body": "",
+    "bodySource": "authored",
+    "category": null,
+    "priority": null,
+    "type": null,
+    "revision": 1,
+    "contentHash": "<hash-1>",
+    "createdAt": "<timestamp-1>",
+    "updatedAt": "<timestamp-1>"
+  },
+  "incoming": [
+    {
+      "relationType": "contains",
+      "entity": {
+        "id": "<guid-3>",
+        "reference": "<reference-2>",
+        "shortReference": "<short-reference-2>",
+        "createdBy": "system",
+        "updatedBy": "system",
+        "kind": "epic",
+        "title": "Default Epic",
+        "status": "active",
+        "category": null,
+        "priority": null,
+        "type": null,
+        "revision": 1,
+        "contentHash": "<hash-2>",
+        "createdAt": "<timestamp-2>",
+        "updatedAt": "<timestamp-2>"
+      }
+    }
+  ],
+  "outgoing": [
+    {
+      "relationType": "tracks",
+      "entity": {
+        "id": "<guid-4>",
+        "reference": "<reference-3>",
+        "shortReference": "<short-reference-3>",
+        "createdBy": "<guid-2>",
+        "updatedBy": "<guid-2>",
+        "kind": "issue",
+        "title": "Issue",
+        "status": "todo",
+        "category": null,
+        "priority": null,
+        "type": null,
+        "revision": 1,
+        "contentHash": "<hash-3>",
+        "createdAt": "<timestamp-3>",
+        "updatedAt": "<timestamp-3>"
+      }
+    }
+  ],
+  "planEntries": [],
+  "completionObservations": [],
+  "currentCompletionObservation": null,
+  "versionCoverage": []
+}

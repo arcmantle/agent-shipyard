@@ -5,6 +5,7 @@ using AgentLogbook.Api.Auth;
 using AgentLogbook.Api.Rpc;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Workspaces;
+using AgentLogbook.Testing;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
 
@@ -68,14 +69,7 @@ public class RpcEndpointTests
 			(RpcWire.ProjectIdentityHeader, "my-repo"));
 
 		await Assert.That(status).IsEqualTo(HttpStatusCode.OK);
-		using var json = JsonDocument.Parse(body);
-		var root = json.RootElement;
-		await Assert.That(root.GetProperty("jsonrpc").GetString()).IsEqualTo("2.0");
-		await Assert.That(root.GetProperty("id").GetString()).IsEqualTo("call-1");
-		var result = root.GetProperty("result");
-		await Assert.That(result.GetProperty("tenant").GetString()).IsEqualTo("local-tester");
-		await Assert.That(result.GetProperty("project").GetString()).IsEqualTo("my-repo");
-		await Assert.That(result.GetProperty("parameters").GetProperty("a").ValueKind).IsEqualTo(JsonValueKind.Null);
+		Snapshot.Json(body);
 	}
 
 	[Test]

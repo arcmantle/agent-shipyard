@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Testing;
 using AgentLogbook.Storage.Postgres;
 using Npgsql;
 
@@ -72,13 +73,7 @@ public class EntityRpcTests
 
 		var created = await ResultAsync(host, EntityRpc.CreateMethod, new { kind = "initiative", title = "Wire initiative" });
 
-		await Assert.That(created.EnumerateObject().Select(property => property.Name)).IsEquivalentTo(
-			["id", "reference", "shortReference", "createdBy", "updatedBy", "kind", "title", "status", "category", "priority", "type", "revision", "contentHash", "createdAt", "updatedAt"]);
-		await Assert.That(created.GetProperty("category").ValueKind).IsEqualTo(JsonValueKind.Null);
-		await Assert.That(created.GetProperty("priority").ValueKind).IsEqualTo(JsonValueKind.Null);
-		await Assert.That(created.GetProperty("type").ValueKind).IsEqualTo(JsonValueKind.Null);
-		await Assert.That(created.GetProperty("revision").GetInt32()).IsEqualTo(1);
-		await Assert.That(created.GetProperty("status").GetString()).IsEqualTo("draft");
+		Snapshot.Json(created.GetRawText(), scrub: Snapshot.GeneratedValues);
 	}
 
 	[Test]
@@ -93,16 +88,8 @@ public class EntityRpcTests
 		var issueDetails = await ResultAsync(host, EntityRpc.GetDetailsMethod, new { entityId = issue.GetProperty("reference").GetString() });
 		var initiativeDetails = await ResultAsync(host, EntityRpc.GetDetailsMethod, new { entityId = initiative.GetProperty("id").GetString() });
 
-		await Assert.That(issueDetails.GetProperty("comments").GetRawText()).IsEqualTo("""{"comments":[],"users":[],"total":0,"nextBefore":null}""");
-		await Assert.That(issueDetails.GetProperty("entity").GetProperty("body").GetString()).IsEqualTo(string.Empty);
-		await Assert.That(issueDetails.GetProperty("entity").GetProperty("bodySource").GetString()).IsEqualTo("authored");
-		await Assert.That(issueDetails.GetProperty("entity").GetProperty("category").ValueKind).IsEqualTo(JsonValueKind.Null);
-		await Assert.That(issueDetails.GetProperty("currentCompletionObservation").ValueKind).IsEqualTo(JsonValueKind.Null);
-		await Assert.That(issueDetails.GetProperty("planEntries").GetRawText()).IsEqualTo("[]");
-		await Assert.That(issueDetails.GetProperty("versionCoverage").GetRawText()).IsEqualTo("[]");
-		await Assert.That(issueDetails.GetProperty("incoming")[0].GetProperty("relationType").GetString()).IsEqualTo("tracks");
-		await Assert.That(initiativeDetails.TryGetProperty("comments", out _)).IsFalse();
-		await Assert.That(initiativeDetails.GetProperty("entity").GetProperty("status").GetString()).IsEqualTo("draft");
+		Snapshot.Json(issueDetails.GetRawText(), name: "issue", scrub: Snapshot.GeneratedValues);
+		Snapshot.Json(initiativeDetails.GetRawText(), name: "initiative", scrub: Snapshot.GeneratedValues);
 	}
 
 	[Test]
