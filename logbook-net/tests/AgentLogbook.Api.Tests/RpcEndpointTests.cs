@@ -30,6 +30,7 @@ public class RpcEndpointTests
 			parameters = call.Params,
 		}))
 		.Add("nothing", _ => Task.FromResult<object?>(null))
+		.Add("shape", _ => Task.FromResult<object?>(new { a = new { b = (string?)null }, c = new object?[] { null, new { d = (string?)null } }, e = new { } }))
 		.Add("domainFailure", _ => throw new WorkspaceException("Ambiguous project identity \"x\" in tenant t."))
 		.Add("brokenFailure", _ => throw new InvalidOperationException("password=secret host=db.internal"));
 
@@ -86,6 +87,23 @@ public class RpcEndpointTests
 		var (_, body) = await PostAsync(host, """{"jsonrpc":"2.0","id":7,"method":"nothing"}""");
 
 		await Assert.That(body).IsEqualTo("""{"jsonrpc":"2.0","id":7,"result":null}""");
+	}
+
+	[Test]
+	[Arguments("""{"jsonrpc":"2.0","method":"nothing"}""", """{"jsonrpc":"2.0","result":null}""")]
+	[Arguments("""{"jsonrpc":"2.0","id":null,"method":"nothing"}""", """{"jsonrpc":"2.0","id":null,"result":null}""")]
+	[Arguments("""{"jsonrpc":"2.0","id":"call-1","method":"shape"}""", """{"jsonrpc":"2.0","id":"call-1","result":{"a":{"b":null},"c":[null,{"d":null}],"e":{}}}""")]
+	[Arguments("""{"jsonrpc":"2.0","method":"noSuchMethod"}""", """{"jsonrpc":"2.0","error":{"code":-32601,"message":"Method not found: noSuchMethod"}}""")]
+	[Arguments("""{"jsonrpc":"2.0","id":null,"method":"domainFailure"}""", """{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"Ambiguous project identity \"x\" in tenant t."}}""")]
+	[Arguments("""{"jsonrpc":"2.0","id":"call-9","method":"brokenFailure"}""", """{"jsonrpc":"2.0","id":"call-9","error":{"code":-32000,"message":"Internal error."}}""")]
+	public async Task The_response_bytes_keep_the_request_id_and_every_null_member_exactly(string request, string expected)
+	{
+		await using var host = await StartAsync();
+
+		var (status, body) = await PostAsync(host, request);
+
+		await Assert.That(status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(body).IsEqualTo(expected);
 	}
 
 	[Test]

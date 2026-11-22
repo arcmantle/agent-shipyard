@@ -86,24 +86,10 @@ internal static partial class RpcEndpoint
 
 	private static IResult Malformed() => Results.Json(new { error = MalformedRequest }, statusCode: StatusCodes.Status400BadRequest);
 
-	private static IResult Result(JsonElement? id, object? result) =>
-		Json(Envelope(id, ("result", result)));
+	private static IResult Result(JsonElement? id, object? result) => Json(new RpcSuccess(id, result));
 
-	private static IResult Error(JsonElement? id, int code, string message) =>
-		Json(Envelope(id, ("error", new { code, message })));
+	private static IResult Error(JsonElement? id, int code, string message) => Json(new RpcFailure(id, new RpcErrorObject(code, message)));
 
-	private static Dictionary<string, object?> Envelope(JsonElement? id, (string Name, object? Value) body)
-	{
-		var envelope = new Dictionary<string, object?> { ["jsonrpc"] = RpcWire.Version };
-		if (id is not null)
-		{
-			envelope["id"] = id;
-		}
-
-		envelope[body.Name] = body.Value;
-		return envelope;
-	}
-
-	private static IResult Json(Dictionary<string, object?> envelope) =>
-		Results.Text(JsonSerializer.Serialize(envelope, RpcWire.JsonOptions), "application/json; charset=utf-8");
+	private static IResult Json(RpcResponse response) =>
+		Results.Text(JsonSerializer.Serialize(response, RpcWire.JsonOptions), "application/json; charset=utf-8");
 }
