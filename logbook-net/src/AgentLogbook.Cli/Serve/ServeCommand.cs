@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using AgentLogbook.Api;
 
 namespace AgentLogbook.Cli.Serve;
@@ -19,7 +20,7 @@ internal static class ServeCommand
 	{
 		if (args.Length > 0)
 		{
-			stderr.WriteLine($"{CliApp.CommandName} {Name}: unexpected argument '{args[0]}'. The command takes no arguments.");
+			HumanConsole.WriteLine(stderr, $"{CliApp.CommandName} {Name}: unexpected argument '{args[0]}'. The command takes no arguments.");
 			return 1;
 		}
 
@@ -34,13 +35,13 @@ internal static class ServeCommand
 		}
 		catch (LocalApiStartupException exception)
 		{
-			stderr.WriteLine($"{CliApp.CommandName} {Name}: the Local API host did not start. {exception.Message}");
+			HumanConsole.WriteLine(stderr, $"{CliApp.CommandName} {Name}: the Local API host did not start. {exception.Message}");
 			return 1;
 		}
 
 		await using (host)
 		{
-			stdout.WriteLine($"Local API host {host.Discovery.ToolVersion} listening on {host.Discovery.Url} (process {host.Discovery.ProcessId}).");
+			HumanConsole.WriteLine(stdout, $"Local API host {host.Discovery.ToolVersion} listening on {host.Discovery.Url} (process {host.Discovery.ProcessId}).");
 			stdout.Flush();
 
 			// A termination signal or a stop request through the local control path ends the host the same way.

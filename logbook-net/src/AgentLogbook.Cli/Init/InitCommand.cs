@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using AgentLogbook.Client;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
@@ -35,9 +36,11 @@ public sealed class InitCommand : ICliCommand
 			await store.InitializeWorkspaceAsync(cancellationToken);
 
 			var dbPath = store.BaseUrl.OriginalString;
-			runtime.Stdout.Write((invocation.Json
-				? CliJson.Serialize(new InitOutput(Name, dbPath, "ok"), invocation.Pretty)
-				: $"Initialized data store at {dbPath}") + "\n");
+			HumanConsole.Emit(
+				runtime.Stdout,
+				invocation.Json,
+				() => CliJson.Serialize(new InitOutput(Name, dbPath, "ok"), invocation.Pretty),
+				() => $"Initialized data store at {dbPath}");
 			return 0;
 		}
 		catch (Exception exception) when (CliStore.IsReportable(exception))

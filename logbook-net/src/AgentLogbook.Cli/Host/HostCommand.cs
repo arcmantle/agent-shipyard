@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using System.Globalization;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
@@ -90,8 +91,10 @@ public sealed class HostCommand : ICliCommand
 		string human)
 	{
 		// A stale status keeps the facts of the file, so a user sees which process the file names.
-		invocation.Runtime.Stdout.Write((invocation.Json
-			? CliJson.Serialize(
+		HumanConsole.Emit(
+			invocation.Runtime.Stdout,
+			invocation.Json,
+			() => CliJson.Serialize(
 				new HostOutput(
 					Name,
 					action,
@@ -103,8 +106,8 @@ public sealed class HostCommand : ICliCommand
 					discovery?.StartedAt.ToString("O", CultureInfo.InvariantCulture),
 					reason,
 					stoppedProcessId),
-				invocation.Pretty)
-			: human) + "\n");
+				invocation.Pretty),
+			() => human);
 	}
 
 	private static string StatusHuman(LocalApiHostStatus status) => status.State switch

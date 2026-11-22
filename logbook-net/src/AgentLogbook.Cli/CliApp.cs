@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Rendering;
 using System.CommandLine;
 using System.Reflection;
 using AgentLogbook.Cli.Commands;
@@ -62,7 +63,7 @@ public static class CliApp
 	{
 		if (!McpLaunch.TryParse(arguments, out var projectIdentity, out var usage))
 		{
-			stderr.WriteLine($"{CommandName}: {usage}");
+			HumanConsole.WriteLine(stderr, $"{CommandName}: {usage}");
 			return 1;
 		}
 
@@ -104,7 +105,7 @@ public static class CliApp
 
 		if (parse.Errors.Count > 0)
 		{
-			stderr.WriteLine(DescribeError(parse, command == catalog.Root, path));
+			HumanConsole.WriteLine(stderr, DescribeError(parse, command == catalog.Root, path));
 			return 1;
 		}
 
@@ -120,7 +121,7 @@ public static class CliApp
 		{
 			if (parse.GetValue<bool>(CommandCatalog.VersionOption))
 			{
-				stdout.WriteLine(Version);
+				HumanConsole.WriteLine(stdout, Version);
 				return 0;
 			}
 
