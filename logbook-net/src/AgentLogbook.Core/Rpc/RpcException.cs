@@ -3,10 +3,10 @@ using System.Text.Json;
 namespace AgentLogbook.Core.Rpc;
 
 /// <summary>
-/// A JSON-RPC error response. The subclasses are the error kinds that the wire contract identifies by the shape of the error
-/// <c>data</c>; every other error is an <see cref="RpcServerException"/>. <see cref="ErrorData"/> is always the data of the response.
+/// A JSON-RPC error response. The class is closed: its subclasses are all the error kinds that the wire contract identifies by the
+/// shape of the error <c>data</c> (the wire has no tag for them); every other error is an <see cref="RpcServerException"/>. <see cref="ErrorData"/> is always the data of the response.
 /// </summary>
-public class RpcException : Exception
+public closed class RpcException : Exception
 {
 	public RpcException(string message, int code, JsonElement? data)
 		: base(message)

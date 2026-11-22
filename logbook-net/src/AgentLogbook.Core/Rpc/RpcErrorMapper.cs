@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace AgentLogbook.Core.Rpc;
 
 /// <summary>
-/// Turns the error object of a JSON-RPC error response into an exception. The kind follows the shape of <c>data</c>,
+/// Turns the <see cref="RpcErrorObject"/> of a JSON-RPC error response into an exception. The kind follows the shape of <c>data</c>,
 /// in the order of the TypeScript client, because several shapes share fields.
 /// </summary>
 public static class RpcErrorMapper
@@ -11,13 +11,10 @@ public static class RpcErrorMapper
 	private static readonly string[] EntityRevisionReasons = ["entity-not-found", "revision-out-of-range", "broken-chain"];
 	private static readonly string[] ContextRevisionReasons = ["context-not-found", "term-not-found", "revision-out-of-range", "broken-chain"];
 
-	public static RpcException Map(JsonElement error)
+	public static RpcException Map(RpcErrorObject error)
 	{
-		var message = StringField(error, "message") ?? string.Empty;
-		var code = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var codeElement) && codeElement.TryGetInt32(out var parsedCode)
-			? parsedCode
-			: RpcWire.ServerErrorCode;
-		JsonElement? data = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("data", out var dataElement) ? dataElement.Clone() : null;
+		ArgumentNullException.ThrowIfNull(error);
+		var (code, message, data) = (error.Code, error.Message, error.Data);
 
 		if (data is not { ValueKind: JsonValueKind.Object } d)
 		{

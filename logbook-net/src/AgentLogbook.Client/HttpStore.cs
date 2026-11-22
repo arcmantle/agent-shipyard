@@ -183,31 +183,22 @@ public sealed class HttpStore : IDisposable
 
 	private static async Task<JsonElement> ReadResponseAsync(string method, HttpResponseMessage response, CancellationToken cancellationToken)
 	{
-		JsonDocument document;
+		RpcResponse parsed;
 		try
 		{
 			await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-			document = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
+			parsed = await JsonSerializer.DeserializeAsync<RpcResponse>(body, RpcWire.JsonOptions, cancellationToken);
 		}
 		catch (JsonException exception)
 		{
-			throw new HttpStoreProtocolException(method, "the body is not JSON.", exception);
+			throw new HttpStoreProtocolException(method, "the body is not a JSON-RPC response object.", exception);
 		}
 
-		using (document)
+		return parsed switch
 		{
-			var root = document.RootElement;
-			if (root.ValueKind != JsonValueKind.Object)
-			{
-				throw new HttpStoreProtocolException(method, "the body is not a JSON object.");
-			}
-
-			if (root.TryGetProperty("error", out var error))
-			{
-				throw RpcErrorMapper.Map(error);
-			}
-
-			return root.TryGetProperty("result", out var result) ? result.Clone() : default;
-		}
+			RpcFailure failure => throw RpcErrorMapper.Map(failure.Error),
+			RpcSuccess { Result: JsonElement result } => result,
+			_ => default,
+		};
 	}
 }
