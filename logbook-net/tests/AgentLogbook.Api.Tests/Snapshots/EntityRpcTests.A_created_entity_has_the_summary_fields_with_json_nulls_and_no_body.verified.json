@@ -1,0 +1,17 @@
+{
+  "id": "<guid-1>",
+  "reference": "<reference-1>",
+  "shortReference": "<short-reference-1>",
+  "createdBy": "<guid-2>",
+  "updatedBy": "<guid-2>",
+  "kind": "initiative",
+  "title": "Wire initiative",
+  "status": "draft",
+  "category": null,
+  "priority": null,
+  "type": null,
+  "revision": 1,
+  "contentHash": "<hash-1>",
+  "createdAt": "<timestamp-1>",
+  "updatedAt": "<timestamp-1>"
+}

@@ -1,0 +1,24 @@
+agent-logbook
+
+Structured workflow CLI for shared context, initiatives, PRDs, user stories, ADRs, and issues.
+
+Commands:
+  project-identity  Show the project identity resolved from the current workspace.
+  init              Initialize the local data store.
+  create            Create an entity, optionally under a structural parent.
+  show              Show one complete entity or initiative.
+  list              List entities by kind.
+  host              Show, stop, or restart the background Local API host.
+  help              Show general or command-specific help.
+  schema            Show machine-discoverable workflow schema and relation rules.
+  capabilities      Show combined help and schema data in one discovery payload.
+
+Global options:
+  --json             Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.
+  --pretty           Pretty-print JSON when used with --json.
+  --help, -h         Show help for the whole CLI or the selected command.
+
+Discovery:
+  Use `agent-logbook help <command> --json` for command-specific guidance.
+  Use `agent-logbook schema --json` for entity kinds, statuses, and relation rules.
+  Use `agent-logbook capabilities --json` to fetch help and schema data in one call.

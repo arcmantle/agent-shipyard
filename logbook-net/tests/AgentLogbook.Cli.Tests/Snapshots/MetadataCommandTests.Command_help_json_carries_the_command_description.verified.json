@@ -1,0 +1,122 @@
+{
+  "name": "agent-logbook",
+  "summary": "Structured workflow CLI for shared context, initiatives, PRDs, user stories, ADRs, and issues.",
+  "globalOptions": [
+    {
+      "name": "--json",
+      "description": "Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries."
+    },
+    {
+      "name": "--pretty",
+      "description": "Pretty-print JSON when used with --json."
+    },
+    {
+      "name": "--help, -h",
+      "description": "Show help for the whole CLI or the selected command."
+    }
+  ],
+  "commands": [
+    {
+      "name": "project-identity",
+      "summary": "Show the project identity resolved from the current workspace.",
+      "usage": [
+        "agent-logbook project-identity"
+      ]
+    },
+    {
+      "name": "init",
+      "summary": "Initialize the local data store.",
+      "usage": [
+        "agent-logbook init"
+      ]
+    },
+    {
+      "name": "create",
+      "summary": "Create an entity, optionally under a structural parent.",
+      "usage": [
+        "agent-logbook create \u003Ckind\u003E --title \u003Ctitle\u003E [--parent \u003Cid\u003E] [--status \u003Cstatus\u003E] [--body-file \u003Cpath|-\u003E]"
+      ]
+    },
+    {
+      "name": "show",
+      "summary": "Show one complete entity or initiative.",
+      "usage": [
+        "agent-logbook show \u003Cid\u003E"
+      ]
+    },
+    {
+      "name": "list",
+      "summary": "List entities by kind.",
+      "usage": [
+        "agent-logbook list \u003Ckind\u003E [--status \u003Ccomma-separated statuses\u003E] [--parent \u003Cid\u003E] [--limit \u003Ccount\u003E]"
+      ]
+    },
+    {
+      "name": "host",
+      "summary": "Show, stop, or restart the background Local API host.",
+      "usage": [
+        "agent-logbook host \u003Cstatus|stop|restart\u003E"
+      ]
+    },
+    {
+      "name": "help",
+      "summary": "Show general or command-specific help.",
+      "usage": [
+        "agent-logbook help [command]",
+        "agent-logbook \u003Ccommand\u003E --help"
+      ]
+    },
+    {
+      "name": "schema",
+      "summary": "Show machine-discoverable workflow schema and relation rules.",
+      "usage": [
+        "agent-logbook schema",
+        "agent-logbook schema --json"
+      ]
+    },
+    {
+      "name": "capabilities",
+      "summary": "Show combined help and schema data in one discovery payload.",
+      "usage": [
+        "agent-logbook capabilities",
+        "agent-logbook capabilities --json"
+      ]
+    }
+  ],
+  "discovery": [
+    "Use \u0060agent-logbook help \u003Ccommand\u003E --json\u0060 for command-specific guidance.",
+    "Use \u0060agent-logbook schema --json\u0060 for entity kinds, statuses, and relation rules.",
+    "Use \u0060agent-logbook capabilities --json\u0060 to fetch help and schema data in one call."
+  ],
+  "command": {
+    "name": "schema",
+    "summary": "Show machine-discoverable workflow schema and relation rules.",
+    "usage": [
+      "agent-logbook schema",
+      "agent-logbook schema --json"
+    ],
+    "examples": [
+      "agent-logbook schema",
+      "agent-logbook schema --json"
+    ],
+    "notes": [
+      "Use this command to discover entity kinds, status flows, allowed relations, structural relations, and archive mappings."
+    ],
+    "output": {
+      "human": [
+        "Entity kinds section",
+        "Relation types line",
+        "Structural relation types line",
+        "Allowed relations section",
+        "Structural parent rules section"
+      ],
+      "json": [
+        "entityKinds",
+        "relationTypes",
+        "allowedRelations",
+        "structuralRelationTypes",
+        "parentRules"
+      ]
+    }
+  }
+}

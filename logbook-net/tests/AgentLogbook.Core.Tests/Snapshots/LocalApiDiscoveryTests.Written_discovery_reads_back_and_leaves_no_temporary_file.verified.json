@@ -1,0 +1,8 @@
+{
+  "url": "http://127.0.0.1:5000",
+  "port": 5000,
+  "processId": 1234,
+  "toolVersion": "1.2.3",
+  "startedAt": "2026-11-19T10:00:00+00:00",
+  "stopping": false
+}

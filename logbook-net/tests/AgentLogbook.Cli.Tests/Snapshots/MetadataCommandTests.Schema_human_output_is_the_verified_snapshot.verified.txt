@@ -1,0 +1,106 @@
+Entity kinds:
+  project (PROJ) statuses=draft, active, paused, done initial=draft archive=done
+  epic (EPIC) statuses=draft, active, paused, done initial=draft archive=done
+  version (VER) statuses=draft, active, paused, done initial=draft archive=done
+  initiative (INIT) statuses=draft, active, paused, done initial=draft archive=done
+  prd (PRD) statuses=draft, in-progress, approved, superseded initial=draft archive=approved
+  userStory (US) statuses=draft, ready, in-progress, done, superseded initial=draft archive=done
+  adr (ADR) statuses=current, superseded, archived initial=current archive=archived
+  issue (ISS) statuses=todo, in-progress, blocked, deferred, done initial=todo archive=done
+  debt (DEBT) statuses=open, resolved, archived initial=open archive=archived
+  handoff (HO) statuses=active, done initial=active archive=done
+  plan (PLAN) statuses=draft, in-progress, ready, superseded initial=draft archive=superseded
+
+Relation types: blocks, constrains, contains, creates, decomposes, fixes, handsOff, informs, owns, records, relatesTo, resolves, supersedes, taggedWith, tracks
+
+Structural relation types: contains, owns, records, tracks, creates, decomposes
+
+Allowed relations:
+  project --contains--> epic
+  epic --contains--> initiative
+  project --owns--> version
+  initiative --taggedWith--> version
+  issue --taggedWith--> version
+  initiative --supersedes--> initiative
+  initiative --relatesTo--> initiative
+  initiative --owns--> prd
+  initiative --owns--> plan
+  prd --supersedes--> prd
+  plan --informs--> prd
+  project --records--> adr
+  epic --records--> adr
+  initiative --records--> adr
+  project --records--> debt
+  epic --records--> debt
+  initiative --records--> debt
+  issue --records--> debt
+  initiative --tracks--> issue
+  prd --creates--> userStory
+  userStory --supersedes--> userStory
+  issue --decomposes--> issue
+  issue --fixes--> userStory
+  adr --constrains--> issue
+  epic --resolves--> debt
+  initiative --resolves--> debt
+  issue --resolves--> debt
+  adr --supersedes--> adr
+  issue --blocks--> issue
+  debt --relatesTo--> project
+  debt --relatesTo--> epic
+  debt --relatesTo--> version
+  debt --relatesTo--> initiative
+  debt --relatesTo--> prd
+  debt --relatesTo--> userStory
+  debt --relatesTo--> adr
+  debt --relatesTo--> issue
+  debt --relatesTo--> debt
+  handoff --handsOff--> initiative
+  handoff --handsOff--> prd
+  handoff --handsOff--> userStory
+  handoff --handsOff--> adr
+  handoff --handsOff--> issue
+  handoff --handsOff--> debt
+
+Structural parent rules:
+  project --contains--> epic
+  epic --contains--> initiative
+  project --owns--> version
+  initiative --owns--> prd
+  initiative --owns--> plan
+  project --records--> adr
+  epic --records--> adr
+  initiative --records--> adr
+  project --records--> debt
+  epic --records--> debt
+  initiative --records--> debt
+  issue --records--> debt
+  initiative --tracks--> issue
+  prd --creates--> userStory
+  issue --decomposes--> issue
+
+Context:
+  storage=database scopes=default, project, initiative default=default
+  list: agent-logbook context list --json
+  read: agent-logbook context show [<entityOrProjectOrInitiativeId>|default] --json
+  search: agent-logbook context search <query> [--view <all|global|initiatives>] --json
+  conflicts: agent-logbook context conflicts [<query>] [--view <all|initiatives>] --json
+  initialize: agent-logbook context set --scope <entityOrProjectOrInitiativeId|default> --title <title> --body-file <path|-> --json
+  define term: agent-logbook context define <term> --scope <entityOrProjectOrInitiativeId|default> --body-file <path|-> [--avoid <comma-separated terms>] --json
+  forget term: agent-logbook context forget <term> --scope <entityOrProjectOrInitiativeId|default> --json
+  term fields: term, definition, avoid, createdAt, updatedAt
+
+Issue comments:
+  storage=database parent=issue prefix=COM
+  add: agent-logbook comment add <issueId> --body-file <path|-> [--reference <issueId>] --json
+  list: agent-logbook comment list <issueId> [--before <cursor>] [--all] --json
+  edit: agent-logbook comment edit <issueId> <commentId> --body-file <path|-> [--reference <issueId>] --json
+  delete: agent-logbook comment delete <issueId> <commentId> --json
+  history: agent-logbook comment history <commentId> --json
+  fields: id, reference, issueId, body, referencedIssueIds, revision, contentHash, tombstone, createdAt, updatedAt
+
+Plan entries:
+  storage=database parent=plan prefix=PLAN_ENTRY
+  add: agent-logbook plan-entry add <planId> --role <role> --body-file <path|-> [--reference <entityId>] --json
+  link: agent-logbook link <planEntryId> informs <targetId> --json
+  unlink: agent-logbook unlink <planEntryId> informs <targetId> --json
+  fields: id, reference, planId, role, body, referencedEntityIds, supersededEntryIds, revision, contentHash, tombstone, createdAt, updatedAt

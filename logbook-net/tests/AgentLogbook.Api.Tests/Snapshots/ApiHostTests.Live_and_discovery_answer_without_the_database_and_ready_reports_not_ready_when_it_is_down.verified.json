@@ -1,0 +1,7 @@
+{
+  "auth": {
+    "provider": "none",
+    "tenant": "local-tester"
+  },
+  "version": "9.9.9"
+}

@@ -10,3 +10,6 @@ TestResults/
 web/node_modules/
 web/*/node_modules/
 web/*/dist/
+
+# Received snapshots of a failed comparison. Only reviewed *.verified.* files are committed.
+*.received.*

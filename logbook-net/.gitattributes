@@ -1,1 +1,4 @@
 logbook-net/contract/test-vectors/*.json text eol=lf
+
+# Committed snapshots keep LF so a Windows checkout compares the same bytes.
+*.verified.* text eol=lf

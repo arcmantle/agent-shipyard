@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": "call-1",
+  "result": {
+    "tenant": "local-tester",
+    "project": "my-repo",
+    "hasParams": true,
+    "parameters": {
+      "tenantId": "other",
+      "a": null
+    }
+  }
+}
