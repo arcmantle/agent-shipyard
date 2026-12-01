@@ -141,6 +141,55 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<InitiativeBundle>(EntityRpc.GetInitiativeBundleMethod, new GetInitiativeBundleRequest(initiativeId), cancellationToken)
 		?? throw new HttpStoreProtocolException(EntityRpc.GetInitiativeBundleMethod, "the result is empty.");
 
+	/// <summary>Sets the status of an entity. The result has the stored status and the status it had before.</summary>
+	public async Task<StatusUpdateResult> UpdateEntityStatusAsync(string entityId, string status, CancellationToken cancellationToken = default) =>
+		await CallAsync<StatusUpdateResult>(EntityLifecycleRpc.UpdateStatusMethod, new UpdateEntityStatusRequest(entityId, status), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.UpdateStatusMethod, "the result is empty.");
+
+	/// <summary>Sets the status that ends the life of the entity kind.</summary>
+	public async Task<StatusUpdateResult> ArchiveEntityAsync(string entityId, CancellationToken cancellationToken = default) =>
+		await CallAsync<StatusUpdateResult>(EntityLifecycleRpc.ArchiveMethod, new EntityIdRequest(entityId), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.ArchiveMethod, "the result is empty.");
+
+	/// <summary>Edits an entity. The request carries the revision and content hash that the caller read.</summary>
+	/// <exception cref="EntityConflictException">The revision or the content hash is stale.</exception>
+	public async Task<EntityRecord> UpdateEntityAsync(UpdateEntityRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<EntityRecord>(EntityLifecycleRpc.UpdateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.UpdateMethod, "the result is empty.");
+
+	/// <summary>Replaces the body of an entity.</summary>
+	/// <exception cref="EntityConflictException">The revision or the content hash is stale.</exception>
+	public async Task<EntityRecord> SetEntityBodyAsync(SetEntityBodyRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<EntityRecord>(EntityLifecycleRpc.SetBodyMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.SetBodyMethod, "the result is empty.");
+
+	/// <summary>Moves an entity under another structural parent.</summary>
+	public async Task<MoveResult> MoveEntityAsync(string entityId, string newParentId, CancellationToken cancellationToken = default) =>
+		await CallAsync<MoveResult>(EntityLifecycleRpc.MoveMethod, new MoveEntityRequest(entityId, newParentId), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.MoveMethod, "the result is empty.");
+
+	/// <summary>Removes an entity. Its history stays readable.</summary>
+	public async Task<DeleteResult> DeleteEntityAsync(string entityId, CancellationToken cancellationToken = default) =>
+		await CallAsync<DeleteResult>(EntityLifecycleRpc.DeleteMethod, new EntityIdRequest(entityId), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.DeleteMethod, "the result is empty.");
+
+	/// <summary>Every revision of an entity, oldest first.</summary>
+	public async Task<IReadOnlyList<HistoryEntryRecord>> ListEntityHistoryAsync(string entityId, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<HistoryEntryRecord>>(EntityLifecycleRpc.ListHistoryMethod, new EntityIdRequest(entityId), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.ListHistoryMethod, "the result is empty.");
+
+	/// <summary>An entity as it was at one revision.</summary>
+	/// <exception cref="EntityRevisionException">The entity does not exist, the revision is out of range, or the chain is broken.</exception>
+	public async Task<MaterializedEntityRevision> MaterializeEntityRevisionAsync(string entityId, int revision, CancellationToken cancellationToken = default) =>
+		await CallAsync<MaterializedEntityRevision>(EntityLifecycleRpc.MaterializeMethod, new MaterializeEntityRevisionRequest(entityId, revision), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.MaterializeMethod, "the result is empty.");
+
+	/// <summary>Writes an earlier revision as a new head revision.</summary>
+	/// <exception cref="EntityConflictException">The revision or the content hash is stale.</exception>
+	public async Task<MaterializedEntityRevision> RestoreEntityRevisionAsync(RestoreEntityRevisionRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<MaterializedEntityRevision>(EntityLifecycleRpc.RestoreMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.RestoreMethod, "the result is empty.");
+
 	public void Dispose()
 	{
 		closed = true;

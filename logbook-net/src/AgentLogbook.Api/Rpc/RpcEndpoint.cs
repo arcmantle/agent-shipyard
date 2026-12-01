@@ -70,7 +70,7 @@ internal static partial class RpcEndpoint
 			}
 			catch (RpcDomainException exception)
 			{
-				return Error(id, RpcWire.ServerErrorCode, exception.Message);
+				return Error(id, RpcWire.ServerErrorCode, exception.Message, exception.ErrorData);
 			}
 			catch (Exception exception) when (exception is not OperationCanceledException)
 			{
@@ -88,7 +88,8 @@ internal static partial class RpcEndpoint
 
 	private static IResult Result(JsonElement? id, object? result) => Json(new RpcSuccess(id, result));
 
-	private static IResult Error(JsonElement? id, int code, string message) => Json(new RpcFailure(id, new RpcErrorObject(code, message)));
+	private static IResult Error(JsonElement? id, int code, string message, object? data = null) =>
+		Json(new RpcFailure(id, new RpcErrorObject(code, message, data is null ? null : JsonSerializer.SerializeToElement(data, RpcWire.JsonOptions))));
 
 	private static IResult Json(RpcResponse response) =>
 		Results.Text(JsonSerializer.Serialize(response, RpcWire.JsonOptions), "application/json; charset=utf-8");

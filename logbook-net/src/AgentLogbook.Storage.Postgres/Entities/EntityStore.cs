@@ -75,6 +75,71 @@ public static class EntityStore
 		return RunAsync(dataSource, tenantId, projectIdentity, session => session.GetInitiativeBundleAsync(initiativeId), cancellationToken);
 	}
 
+	/// <summary>Sets the status of an entity. A status that the graph derives, or that an open blocker or sub-issue forbids, is refused.</summary>
+	public static Task<StatusUpdateResult> UpdateStatusAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, string entityId, string? status,
+		System.Text.Json.JsonElement? workspaceObservation = null, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.UpdateStatusAsync(actorSubject, entityId, status, workspaceObservation), cancellationToken);
+
+	/// <summary>Sets the status that ends the life of the entity kind: done, approved, archived or superseded.</summary>
+	public static Task<StatusUpdateResult> ArchiveAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, string entityId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ArchiveAsync(actorSubject, entityId), cancellationToken);
+
+	/// <summary>Replaces the body of an entity when the expected revision and content hash are the current ones.</summary>
+	/// <exception cref="EntityConflictError">The revision or the content hash is stale.</exception>
+	public static Task<EntityRecord> SetBodyAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, SetEntityBodyRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.SetBodyAsync(actorSubject, request), cancellationToken);
+	}
+
+	/// <summary>Edits the title, body, category, priority or type of an entity when the expected revision and content hash are the current ones.</summary>
+	/// <exception cref="EntityConflictError">The revision or the content hash is stale.</exception>
+	public static Task<EntityRecord> UpdateAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, UpdateEntityRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.UpdateAsync(actorSubject, request), cancellationToken);
+	}
+
+	/// <summary>Moves an entity under another structural parent.</summary>
+	public static Task<MoveResult> MoveAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, MoveEntityRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.MoveAsync(actorSubject, request), cancellationToken);
+	}
+
+	/// <summary>Removes an entity. Its row stays as a tombstone so that its history can still be read and restored.</summary>
+	public static Task<DeleteResult> DeleteAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, string entityId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.DeleteAsync(actorSubject, entityId), cancellationToken);
+
+	/// <summary>Every revision of an entity, oldest first. An entity that does not exist has no history.</summary>
+	public static Task<IReadOnlyList<HistoryEntryRecord>> ListHistoryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string entityId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListHistoryAsync(entityId), cancellationToken);
+
+	/// <summary>An entity as it was at one revision.</summary>
+	/// <exception cref="EntityRevisionError">The entity does not exist, the revision is out of range, or the chain is broken.</exception>
+	public static Task<MaterializedEntityRevision> MaterializeAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeEntityRevisionRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeAsync(request), cancellationToken);
+	}
+
+	/// <summary>Writes an earlier revision as a new head revision.</summary>
+	/// <exception cref="EntityConflictError">The revision or the content hash is stale.</exception>
+	public static Task<MaterializedEntityRevision> RestoreAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreEntityRevisionRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreAsync(actorSubject, request), cancellationToken);
+	}
+
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
 		string tenantId,

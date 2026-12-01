@@ -86,6 +86,9 @@ internal sealed class EntityRow : SummaryRow
 
 	public string? BodySource { get; init; }
 
+	/// <summary>Only set by a query that selects <c>entities.tombstone AS Tombstone</c>.</summary>
+	public bool Tombstone { get; init; }
+
 	public EntityRecord ToRecord(string? status = null)
 	{
 		var summary = ToSummary(status);
