@@ -1,0 +1,148 @@
+{
+	"id": "rpc/update-entity",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}",
+				"body": "first body"
+			}
+		},
+		{
+			"as": "edited",
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"title": "  Edited title ",
+				"body": "edited body",
+				"expectedRevision": 1,
+				"expectedContentHash": "${issue.contentHash}"
+			}
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"title": "Stale",
+				"expectedRevision": 1,
+				"expectedContentHash": "${issue.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"as": "classified",
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.reference}",
+				"category": "technical",
+				"priority": "high",
+				"expectedRevision": 2,
+				"expectedContentHash": "${edited.contentHash}"
+			}
+		},
+		{
+			"as": "generated",
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.shortReference}",
+				"body": "generated body",
+				"bodySource": "generated",
+				"expectedRevision": 3,
+				"expectedContentHash": "${classified.contentHash}"
+			}
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"expectedRevision": 4,
+				"expectedContentHash": "${generated.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"category": "nope",
+				"expectedRevision": 4,
+				"expectedContentHash": "${generated.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"priority": "nope",
+				"expectedRevision": 4,
+				"expectedContentHash": "${generated.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"title": "   ",
+				"expectedRevision": 4,
+				"expectedContentHash": "${generated.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"type": "pioneer-ticket",
+				"expectedRevision": 4,
+				"expectedContentHash": "${generated.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"type": "bogus",
+				"expectedRevision": 4,
+				"expectedContentHash": "${generated.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "missing",
+				"title": "Nothing",
+				"expectedRevision": 1,
+				"expectedContentHash": "x"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		}
+	]
+}

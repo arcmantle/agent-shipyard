@@ -1,0 +1,77 @@
+{
+	"id": "rpc/delete-entity",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}",
+				"body": "keep this body"
+			}
+		},
+		{
+			"method": "deleteEntity",
+			"params": {
+				"entityId": "${initiative.id}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "deleteEntity",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "deleteEntity",
+			"params": {
+				"entityId": "${issue.id}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${issue.id}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "listEntities",
+			"params": {
+				"kind": "issue"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 2
+			}
+		},
+		{
+			"method": "deleteEntity",
+			"params": {
+				"entityId": "missing"
+			},
+			"expectError": true
+		}
+	]
+}

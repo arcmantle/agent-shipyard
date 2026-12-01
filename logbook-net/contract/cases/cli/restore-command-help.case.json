@@ -1,0 +1,12 @@
+{
+	"id": "cli/restore-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "restore-command-help-project"
+	},
+	"argv": [
+		"help",
+		"restore"
+	],
+	"stdout": "text"
+}

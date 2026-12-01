@@ -1,0 +1,389 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "d84ffd87c009c3763ca87d969c7ced4227bfa02cd5c5f346b8eda44f65360922",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Parent issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "89dc51a8b4aa8408d9a53732a2127a4a21943b46e70593c2b5462fe92d48d184",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "todo",
+					"title": "Child issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"entity": {
+						"category": null,
+						"contentHash": "89dc51a8b4aa8408d9a53732a2127a4a21943b46e70593c2b5462fe92d48d184",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#4>",
+						"kind": "issue",
+						"priority": null,
+						"reference": "<ref#3>",
+						"revision": 2,
+						"shortReference": "<sref#3>",
+						"status": "in-progress",
+						"title": "Child issue",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"previousStatus": "todo"
+				}
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Cannot set <uuid#3> to in-progress while sub-issues remain open: <uuid#4>."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Cannot set <uuid#3> to done while sub-issues remain open: <uuid#4>."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"entity": {
+						"category": null,
+						"contentHash": "d84ffd87c009c3763ca87d969c7ced4227bfa02cd5c5f346b8eda44f65360922",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#3>",
+						"kind": "issue",
+						"priority": null,
+						"reference": "<ref#2>",
+						"revision": 2,
+						"shortReference": "<sref#2>",
+						"status": "blocked",
+						"title": "Parent issue",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"previousStatus": "todo"
+				}
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"entity": {
+						"category": null,
+						"contentHash": "89dc51a8b4aa8408d9a53732a2127a4a21943b46e70593c2b5462fe92d48d184",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#4>",
+						"kind": "issue",
+						"priority": null,
+						"reference": "<ref#3>",
+						"revision": 3,
+						"shortReference": "<sref#3>",
+						"status": "done",
+						"title": "Child issue",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"previousStatus": "in-progress"
+				}
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"entity": {
+						"category": null,
+						"contentHash": "d84ffd87c009c3763ca87d969c7ced4227bfa02cd5c5f346b8eda44f65360922",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#3>",
+						"kind": "issue",
+						"priority": null,
+						"reference": "<ref#2>",
+						"revision": 3,
+						"shortReference": "<sref#2>",
+						"status": "done",
+						"title": "Parent issue",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"previousStatus": "blocked"
+				}
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Invalid status for issue: approved"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Invalid status for issue: undefined"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity not found: missing"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "<uuid#2> status is derived (done) from its tracked issues and PRDs; reopen a child to change it."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntityStatus",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": [],
+					"currentCompletionObservation": null,
+					"entity": {
+						"body": "",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#2>",
+						"kind": "initiative",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "done",
+						"title": "Parity initiative",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"incoming": [
+						{
+							"entity": {
+								"category": null,
+								"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+								"createdAt": "<timestamp>",
+								"createdBy": "system",
+								"id": "<uuid#5>",
+								"kind": "epic",
+								"priority": null,
+								"reference": "<ref#4>",
+								"revision": 1,
+								"shortReference": "<sref#4>",
+								"status": "active",
+								"title": "Default Epic",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "system"
+							},
+							"relationType": "contains"
+						}
+					],
+					"outgoing": [
+						{
+							"entity": {
+								"category": null,
+								"contentHash": "d84ffd87c009c3763ca87d969c7ced4227bfa02cd5c5f346b8eda44f65360922",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#3>",
+								"kind": "issue",
+								"priority": null,
+								"reference": "<ref#2>",
+								"revision": 3,
+								"shortReference": "<sref#2>",
+								"status": "done",
+								"title": "Parent issue",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"relationType": "tracks"
+						}
+					],
+					"planEntries": [],
+					"versionCoverage": []
+				}
+			},
+			"method": "getEntityDetails",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"author": "<uuid#1>",
+						"body": "",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#4>",
+						"id": "<uuid#6>",
+						"parentId": "<uuid#3>",
+						"status": "todo",
+						"title": "Child issue",
+						"type": null,
+						"version": 1
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#4>",
+						"id": "<uuid#7>",
+						"parentId": "<uuid#3>",
+						"status": "in-progress",
+						"title": "Child issue",
+						"type": null,
+						"version": 2
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#4>",
+						"id": "<uuid#8>",
+						"parentId": "<uuid#3>",
+						"status": "done",
+						"title": "Child issue",
+						"type": null,
+						"version": 3
+					}
+				]
+			},
+			"method": "listEntityHistory",
+			"status": 200
+		}
+	]
+}

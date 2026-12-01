@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "delete\n\nDelete one leaf entity.\n\nUsage:\n  agent-issues delete <id>\n\nArguments:\n  id | Entity ID. | required\n\nOptions:\n  --db <path> | Use a specific SQLite database path.\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-issues delete ISS2\n\nNotes:\n  Deletion fails when the entity still has outgoing relations.\n\nOutput:\n  Human-readable:\n    Deleted <id> <kind> <title>\n  JSON fields:\n    entity\n    removed\n"
+}

@@ -1,0 +1,114 @@
+{
+	"id": "rpc/entity-history",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}",
+				"body": "one"
+			}
+		},
+		{
+			"as": "two",
+			"method": "setEntityBody",
+			"params": {
+				"entityId": "${issue.id}",
+				"body": "two",
+				"expectedRevision": 1,
+				"expectedContentHash": "${issue.contentHash}"
+			}
+		},
+		{
+			"as": "three",
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"title": "Renamed issue",
+				"expectedRevision": 2,
+				"expectedContentHash": "${two.contentHash}"
+			}
+		},
+		{
+			"method": "updateEntityStatus",
+			"params": {
+				"entityId": "${issue.id}",
+				"status": "in-progress"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${issue.reference}"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "missing"
+			}
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 1
+			}
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 2
+			}
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.reference}",
+				"revision": 4
+			}
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 0
+			},
+			"expectError": true
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 5
+			},
+			"expectError": true
+		},
+		{
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "missing",
+				"revision": 1
+			},
+			"expectError": true
+		}
+	]
+}

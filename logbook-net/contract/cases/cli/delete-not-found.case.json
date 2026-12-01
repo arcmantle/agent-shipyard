@@ -1,0 +1,14 @@
+{
+	"id": "cli/delete-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "delete-not-found-project"
+	},
+	"argv": [
+		"delete",
+		"nope",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

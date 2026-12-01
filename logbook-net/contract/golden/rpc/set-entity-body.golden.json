@@ -1,0 +1,203 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "855e6615aa6fc0cb47e41a3fb11291fcee4d6a061c019abb3271d30767c1f414",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Parity issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Detailed plan.",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "9bab7599116a2707057af664867c6432e70826bd33ee277d9e8990a6b413f2e9",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 2,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Parity issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "setEntityBody",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Generated.",
+					"bodySource": "generated",
+					"category": null,
+					"contentHash": "bec1a69d9960ad1f1d2dfbccb804d6caeaa85792a540c9afe8ba7a66a5ff1649",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 3,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Parity issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "setEntityBody",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentContentHash": "bec1a69d9960ad1f1d2dfbccb804d6caeaa85792a540c9afe8ba7a66a5ff1649",
+						"currentRevision": 3,
+						"entityId": "<uuid#3>"
+					},
+					"message": "Stale edit for <uuid#3>: expected a matching revision/hash but current revision is 3."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "setEntityBody",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentContentHash": "bec1a69d9960ad1f1d2dfbccb804d6caeaa85792a540c9afe8ba7a66a5ff1649",
+						"currentRevision": 3,
+						"entityId": "<uuid#3>"
+					},
+					"message": "Stale edit for <uuid#3>: expected a matching revision/hash but current revision is 3."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "setEntityBody",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity not found: missing"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "setEntityBody",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"author": "<uuid#1>",
+						"body": "",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#4>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Parity issue",
+						"type": null,
+						"version": 1
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "Detailed plan.",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#5>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Parity issue",
+						"type": null,
+						"version": 2
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "Generated.",
+						"bodySource": "generated",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#6>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Parity issue",
+						"type": null,
+						"version": 3
+					}
+				]
+			},
+			"method": "listEntityHistory",
+			"status": 200
+		}
+	]
+}

@@ -1,0 +1,72 @@
+{
+	"id": "rpc/archive-entity",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "adr",
+			"method": "createEntity",
+			"params": {
+				"kind": "adr",
+				"title": "Parity decision",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "prd",
+			"method": "createEntity",
+			"params": {
+				"kind": "prd",
+				"title": "Parity PRD",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "archiveEntity",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "archiveEntity",
+			"params": {
+				"entityId": "${adr.reference}"
+			}
+		},
+		{
+			"method": "archiveEntity",
+			"params": {
+				"entityId": "${prd.id}"
+			}
+		},
+		{
+			"method": "archiveEntity",
+			"params": {
+				"entityId": "missing"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		}
+	]
+}

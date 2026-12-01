@@ -1,0 +1,15 @@
+{
+	"id": "cli/status-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "status-not-found-project"
+	},
+	"argv": [
+		"status",
+		"nope",
+		"done",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

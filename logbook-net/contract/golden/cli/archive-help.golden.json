@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "archive\n\nMove one entity to its archive status.\n\nUsage:\n  agent-issues archive <id>\n\nArguments:\n  id | Entity ID. | required\n\nOptions:\n  --db <path> | Use a specific SQLite database path.\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-issues archive ISS1\n  agent-issues archive DEBT1\n\nNotes:\n  Archive status depends on entity kind and is exposed by `agent-issues schema --json`.\n  Archiving debt sets its lifecycle to archived. Use `status <debtId> open` to restore it.\n  For an ADR, archive is refused while a supersedes edge points at it.\n\nOutput:\n  Human-readable:\n    Archived <id> from <previousStatus> to <status>\n  JSON fields:\n    entity\n    previousStatus\n"
+}

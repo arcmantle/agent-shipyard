@@ -1,0 +1,21 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"author": "<uuid#1>",
+		"body": "",
+		"bodySource": "authored",
+		"category": null,
+		"createdAt": "<timestamp>",
+		"entityId": "<ref#1>",
+		"headRevision": 2,
+		"parentId": "<uuid#2>",
+		"priority": null,
+		"restoredFromRevision": null,
+		"status": "todo",
+		"targetRevision": 1,
+		"title": "Parity issue",
+		"tombstone": false,
+		"type": null
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"id": "cli/archive-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "archive-not-found-project"
+	},
+	"argv": [
+		"archive",
+		"nope",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

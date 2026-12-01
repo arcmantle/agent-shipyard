@@ -1,0 +1,36 @@
+{
+	"id": "cli/delete-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "delete-human-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Parity issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		}
+	],
+	"argv": [
+		"delete",
+		"${issue.reference}"
+	],
+	"stdout": "text"
+}

@@ -1,0 +1,78 @@
+{
+	"id": "rpc/update-entity-pioneer-types",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "map",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Map",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "ticket",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Ticket",
+				"parentId": "${map.id}"
+			}
+		},
+		{
+			"as": "typedMap",
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${map.id}",
+				"type": "pioneer-map",
+				"expectedRevision": 1,
+				"expectedContentHash": "${map.contentHash}"
+			}
+		},
+		{
+			"as": "typedTicket",
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${ticket.id}",
+				"type": "pioneer-ticket",
+				"expectedRevision": 1,
+				"expectedContentHash": "${ticket.contentHash}"
+			}
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${map.id}",
+				"type": "pioneer-ticket",
+				"expectedRevision": 2,
+				"expectedContentHash": "${typedMap.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "updateEntity",
+			"params": {
+				"entityId": "${initiative.id}",
+				"type": "pioneer-map",
+				"expectedRevision": 1,
+				"expectedContentHash": "${initiative.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${map.id}"
+			}
+		}
+	]
+}

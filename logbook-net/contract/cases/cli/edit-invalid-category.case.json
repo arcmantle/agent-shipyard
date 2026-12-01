@@ -1,0 +1,40 @@
+{
+	"id": "cli/edit-invalid-category",
+	"surface": "cli",
+	"workspace": {
+		"folder": "edit-invalid-category-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Parity issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		}
+	],
+	"argv": [
+		"edit",
+		"${issue.reference}",
+		"--category",
+		"nope",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

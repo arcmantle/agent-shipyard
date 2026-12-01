@@ -1,0 +1,12 @@
+{
+	"id": "cli/move-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "move-help-project"
+	},
+	"argv": [
+		"move",
+		"--help"
+	],
+	"stdout": "text"
+}

@@ -225,6 +225,33 @@ Differences from the TypeScript implementation, on purpose:
 
 The recorded cases are `rpc/create-entity-fields`, `rpc/create-entity-errors`, `rpc/get-entity-details`, `rpc/get-entity-details-issue`, `rpc/get-initiative-bundle`, `rpc/create-entity-null-fields`, `rpc/list-entities`, `rpc/query-entities`, `rpc/query-entities-limits`, and the `cli/create-*`, `cli/show-*` and `cli/list-*` cases. They pass against the .NET implementation (see tools/README.md). The routes `GET /api/entity-detail` and `GET /api/entity-relations` of the website belong to the Website integration slices, not to the skeleton.
 
+## Entity lifecycle
+
+Edit, status, move, archive, delete, history and restore of an entity, all through `HttpStore`. Every write is one transaction that appends one row to the revision chain (`revision_entries`: a reverse patch that turns the new head back into the state before the write).
+
+| RPC method | CLI | What it does |
+| --- | --- | --- |
+| `updateEntity` | `edit <id> [--title t] [--body-file p] [--category c] [--priority p] [--type t]` | Edits metadata, title or body. The CLI reads the head first and sends its revision and content hash. Prints `Updated <id> <kind> <title>`, or `{operation, reference, revision}`. |
+| `setEntityBody` | none | Replaces the body (optionally as `generated`). |
+| `updateEntityStatus` | `status <id> <status>` | Changes the status. Derived statuses, open blockers and open sub-issues refuse it with the TypeScript messages. |
+| `archiveEntity` | `archive <id>` | Sets the closing status of the kind (`done`, `approved`, `archived`, `superseded`). |
+| `moveEntity` | `move <id> <newParentId>` | Re-parents with the structural relation of the new pair, refusing cycles and wrong kinds. |
+| `deleteEntity` | `delete <id>` | Marks a leaf entity as a tombstone. Dependent handoffs are tombstoned with it. |
+| `listEntityHistory` | none | Every revision of an entity, oldest first, read back from the chain. |
+| `materializeEntityRevision` | `history <id> --revision <n>` | The entity as it was at revision `n`. |
+| `restoreEntityRevision` | `restore <id> --revision <n>` | Writes revision `n` as a new head, including a tombstone or a parent change. |
+
+The storage is `EntitySession.Lifecycle.cs` (the port of `updateEntityStatus`, `setEntityBody`, `updateEntity`, `moveEntity`, `deleteEntity`, `listEntityHistory`, `materializeEntityRevision` and `restoreEntityRevision` of the TypeScript `PgEntityStore`). A stale revision or content hash fails with `EntityConflictError`, and a bad revision with `EntityRevisionError`; the API host sends their fields as the `data` of the JSON-RPC error, as the TypeScript host does, so `HttpStore` maps them back to the typed client exceptions.
+
+Differences from the TypeScript implementation, on purpose:
+
+- `history` and `restore` accept no context (`--context`, `--term`): context history belongs to the context Port slice. The commands refuse those options.
+- `status <issue> done` does not capture a workspace observation. The TypeScript command reads the Prospector settings and the repository version for it, which belong to the project-settings slice. The RPC method stores an observation that a caller sends.
+- `listEntityHistory` and `materializeEntityRevision` do not count the materialization depth of the history diagnostics (an in-memory counter of the TypeScript host). The diagnostics slice adds it.
+- The CLI cases `history-json` and `history-human` were recorded over the TypeScript local store, which reports the reference as `entityId`; the API host over PostgreSQL reports the stable ID. The rules `history-*` in `contract/intended-differences.json` say so.
+- The claimed storage-driver tests are the ones that need no relation, user directory, search, or import method. The rest of the two groups belong to the slices that port those.
+- The lifecycle MCP tools (`resource_edit`, `resource_delete`, `resource_history`, `entity_status`, `entity_move`, `entity_archive`, `entity_restore`, `entity_restore_inspect`) and the website routes are not ported yet.
+
 ## MCP server
 
 `agent-logbook --mcp [--project-identity <identity>]` runs the MCP server on standard input and output. Hosts start this installed command through plugin configuration or by hand; there is no `dnx` launch path, no `mcp` subcommand and no proxy. `--mcp` is special only as the first argument: the entry point starts the server before the command parser is built, and `agent-logbook schema --mcp` is an unknown option like any other. Another argument after `--mcp` prints `agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]` on stderr and exits 1.

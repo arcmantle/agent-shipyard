@@ -1,0 +1,12 @@
+{
+	"id": "cli/status-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "status-help-project"
+	},
+	"argv": [
+		"status",
+		"--help"
+	],
+	"stdout": "text"
+}

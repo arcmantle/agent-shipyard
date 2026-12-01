@@ -1,0 +1,9 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"operation": "delete",
+		"reference": "<ref#1>",
+		"removed": true
+	}
+}

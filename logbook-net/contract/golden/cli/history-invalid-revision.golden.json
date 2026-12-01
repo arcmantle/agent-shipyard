@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Revision must be a positive integer: abc\"}\n",
+	"stdout": ""
+}

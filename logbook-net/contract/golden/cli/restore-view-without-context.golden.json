@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"--view is only valid for context restore.\"}\n",
+	"stdout": ""
+}

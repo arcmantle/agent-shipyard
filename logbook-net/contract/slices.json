@@ -25,20 +25,6 @@
 			],
 			"storage": [
 				{
-					"group": "entity lifecycle",
-					"tests": [
-						"creates an entity and reads it back through the async seam",
-						"creates and resolves an entity by UUID or Canonical reference",
-						"creation establishes revision-1 baseline with a correct content hash",
-						"creates open debt with required metadata under a supported owner",
-						"requires controlled debt metadata and permits it on other entity kinds",
-						"requires Plans to have an initiative owner",
-						"ignores caller-supplied statuses when creating a Plan",
-						"rejects invalid Plan statuses and preserves supplied statuses for other kinds"
-					],
-					"remainder": "The other entity lifecycle tests belong to the later Port slices that port updates, relations, moves, archive, and deletion."
-				},
-				{
 					"group": "Stable identity and Canonical reference",
 					"tests": [
 						"accepts a viewer short reference as a parent selector"
@@ -48,6 +34,73 @@
 				{
 					"group": "lifecycle",
 					"tests": "all"
+				}
+			]
+		},
+		{
+			"id": "entity-lifecycle",
+			"claimed": true,
+			"description": "Entity edit, status change, body replacement, archive, move, delete, revision history, materialization and restore through the Local API host, the CLI, and the TypeScript HttpStore. The MCP tools of the lifecycle and the website routes are not part of this claim yet.",
+			"surfaces": [
+				"cli:status",
+				"cli:edit",
+				"cli:archive",
+				"cli:delete",
+				"cli:move",
+				"cli:history",
+				"cli:restore",
+				"rpc:updateEntity",
+				"rpc:updateEntityStatus",
+				"rpc:setEntityBody",
+				"rpc:archiveEntity",
+				"rpc:moveEntity",
+				"rpc:deleteEntity",
+				"rpc:listEntityHistory",
+				"rpc:materializeEntityRevision",
+				"rpc:restoreEntityRevision"
+			],
+			"storage": [
+				{
+					"group": "entity lifecycle",
+					"tests": [
+						"creates an entity and reads it back through the async seam",
+						"creates and resolves an entity by UUID or Canonical reference",
+						"creation establishes revision-1 baseline with a correct content hash",
+						"creates open debt with required metadata under a supported owner",
+						"requires controlled debt metadata and permits it on other entity kinds",
+						"requires Plans to have an initiative owner",
+						"ignores caller-supplied statuses when creating a Plan",
+						"rejects invalid Plan statuses and preserves supplied statuses for other kinds",
+						"materializes debt metadata at its initial revision",
+						"edits metadata independently and preserves the prior revision",
+						"changes debt lifecycle manually and reversibly",
+						"records lifecycle revisions in the canonical reverse-delta chain"
+					],
+					"remainder": "The other entity lifecycle tests need relations, handoffs, debt links, Plans, version coverage, or the initiative reads, and belong to the later Port slices that port them."
+				},
+				{
+					"group": "entity revision and reverse-delta chain",
+					"tests": [
+						"creation establishes revision-1 baseline with a correct content hash",
+						"a matching edit atomically advances revision and appends a reverse delta",
+						"content mutations resolve stable entity references",
+						"a stale revision rejects with current revision metadata and leaves head unchanged",
+						"a stale content hash rejects even when revision matches",
+						"setEntityBody also validates revision/hash and appends a delta on match",
+						"sequential edits build a chain where each revision's hash matches its head content",
+						"materializes prior revisions without changing the current head or history",
+						"restores active and tombstoned lifecycle states through new heads",
+						"returns stable errors for missing entities and out-of-range revisions",
+						"records status changes in the revision chain",
+						"records an available workspace observation when an issue enters done",
+						"keeps earlier observations and makes the latest re-completion current",
+						"does not create an observation without a workspace observation or for a non-issue",
+						"records archive status in the revision chain",
+						"failed lifecycle writes leave the head and revision chain unchanged",
+						"records structural moves in the revision chain",
+						"records deletion as a tombstone while hiding the live entity"
+					],
+					"remainder": "The restore and history facts tests need the user directory. The completion-observation import tests need canonical-chain import. The ranking tests need entity search and relation reads. Each belongs to the later Port slice of that feature."
 				}
 			]
 		}
@@ -71,17 +124,10 @@
 			"group": "CLI family: entities",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"cli:archive",
-				"cli:delete",
-				"cli:edit",
-				"cli:history",
 				"cli:link",
-				"cli:move",
 				"cli:next-work",
 				"cli:orphans",
 				"cli:relations",
-				"cli:restore",
-				"cli:status",
 				"cli:unlink"
 			]
 		},
@@ -226,8 +272,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"rpc:applyRelations",
-				"rpc:archiveEntity",
-				"rpc:deleteEntity",
 				"rpc:getDatabaseSnapshot",
 				"rpc:getInitiativeDetail",
 				"rpc:getInitiativeTab",
@@ -236,17 +280,10 @@
 				"rpc:getSnapshotSignature",
 				"rpc:linkEntities",
 				"rpc:listAllRelations",
-				"rpc:listEntityHistory",
 				"rpc:listOrphans",
 				"rpc:listProjectAdrs",
-				"rpc:materializeEntityRevision",
-				"rpc:moveEntity",
 				"rpc:queryEntityRelations",
-				"rpc:restoreEntityRevision",
-				"rpc:setEntityBody",
-				"rpc:unlinkEntities",
-				"rpc:updateEntity",
-				"rpc:updateEntityStatus"
+				"rpc:unlinkEntities"
 			]
 		},
 		{
@@ -484,7 +521,6 @@
 				"storage:context lifecycle",
 				"storage:context revision history",
 				"storage:deferred issues",
-				"storage:entity revision and reverse-delta chain",
 				"storage:history diagnostics",
 				"storage:issue comments",
 				"storage:migration bundle",

@@ -1,0 +1,144 @@
+{
+	"id": "rpc/restore-entity-revision",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "first",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "First initiative"
+			}
+		},
+		{
+			"as": "second",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Second initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${first.id}",
+				"body": "one"
+			}
+		},
+		{
+			"as": "two",
+			"method": "setEntityBody",
+			"params": {
+				"entityId": "${issue.id}",
+				"body": "two",
+				"expectedRevision": 1,
+				"expectedContentHash": "${issue.contentHash}"
+			}
+		},
+		{
+			"method": "moveEntity",
+			"params": {
+				"entityId": "${issue.id}",
+				"newParentId": "${second.id}"
+			}
+		},
+		{
+			"method": "updateEntityStatus",
+			"params": {
+				"entityId": "${issue.id}",
+				"status": "in-progress"
+			}
+		},
+		{
+			"as": "head",
+			"method": "materializeEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 4
+			}
+		},
+		{
+			"as": "restored",
+			"method": "restoreEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 1,
+				"expectedRevision": 4,
+				"expectedContentHash": "${two.contentHash}"
+			}
+		},
+		{
+			"method": "restoreEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 1,
+				"expectedRevision": 4,
+				"expectedContentHash": "${two.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "restoreEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 9,
+				"expectedRevision": 5,
+				"expectedContentHash": "${issue.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "restoreEntityRevision",
+			"params": {
+				"entityId": "missing",
+				"revision": 1,
+				"expectedRevision": 1,
+				"expectedContentHash": "x"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "deleteEntity",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"as": "revived",
+			"method": "restoreEntityRevision",
+			"params": {
+				"entityId": "${issue.id}",
+				"revision": 5,
+				"expectedRevision": 6,
+				"expectedContentHash": "${issue.contentHash}"
+			}
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "listEntityHistory",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		}
+	]
+}

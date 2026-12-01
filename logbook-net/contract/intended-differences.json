@@ -239,5 +239,32 @@
 		"match": "^agent-issues$",
 		"replace": "agent-logbook",
 		"reason": "The MCP server reports the renamed product name agent-logbook in its server info (Product rename). The server version is the tool version and is checked by the MCP process tests."
+	},
+	{
+		"id": "history-json-entity-id",
+		"cases": "cli/history-json",
+		"path": "/stdout/entityId",
+		"action": "rewrite",
+		"match": "^<ref#1>$",
+		"replace": "<uuid#2>",
+		"reason": "The TypeScript CLI recording ran over the local SQLite store, which reports the reference of a materialized entity revision. The API host over PostgreSQL, which the .NET tool always uses, reports the stable ID (see the rpc/entity-history recording)."
+	},
+	{
+		"id": "history-json-parent-id",
+		"cases": "cli/history-json",
+		"path": "/stdout/parentId",
+		"action": "rewrite",
+		"match": "^<uuid#2>$",
+		"replace": "<uuid#3>",
+		"reason": "The TypeScript CLI recording ran over the local SQLite store, which reports the reference of a materialized entity revision. The API host over PostgreSQL, which the .NET tool always uses, reports the stable ID (see the rpc/entity-history recording). The stable ID takes the number of the entity ID, so the parent ID is numbered after it."
+	},
+	{
+		"id": "history-human-entity-id",
+		"cases": "cli/history-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "^<ref#1> revision",
+		"replace": "<uuid#1> revision",
+		"reason": "The TypeScript CLI recording ran over the local SQLite store, which reports the reference of a materialized entity revision. The API host over PostgreSQL, which the .NET tool always uses, reports the stable ID (see the rpc/entity-history recording)."
 	}
 ]

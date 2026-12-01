@@ -1,0 +1,12 @@
+{
+	"id": "cli/history-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "history-help-project"
+	},
+	"argv": [
+		"history",
+		"--help"
+	],
+	"stdout": "text"
+}

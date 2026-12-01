@@ -1,0 +1,360 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "2d72e407e5f6ce7583e0875cd5dc1de5f1efb0fd4118f85f57c23a31fbc087b0",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Parity issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "edited body",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "93b4510d4440a72bdcf7f2c8cac9785d8dab405b13b75a98496ca9fa0f53f880",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 2,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Edited title",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentContentHash": "93b4510d4440a72bdcf7f2c8cac9785d8dab405b13b75a98496ca9fa0f53f880",
+						"currentRevision": 2,
+						"entityId": "<uuid#3>"
+					},
+					"message": "Stale edit for <uuid#3>: expected a matching revision/hash but current revision is 2."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "edited body",
+					"bodySource": "authored",
+					"category": "technical",
+					"contentHash": "93b4510d4440a72bdcf7f2c8cac9785d8dab405b13b75a98496ca9fa0f53f880",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": "high",
+					"reference": "<ref#2>",
+					"revision": 3,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Edited title",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "generated body",
+					"bodySource": "generated",
+					"category": "technical",
+					"contentHash": "9ac5a72a1349685c17bfa33c60e6a4a3b006a40d05063eb65c85d751753f5851",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": "high",
+					"reference": "<ref#2>",
+					"revision": 4,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Edited title",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity edit requires --title, --body, --category, --priority, or --type."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Invalid entity category: nope"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Invalid entity priority: nope"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity title must not be empty."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "pioneer-ticket requires a pioneer-map parent."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Invalid entity type: bogus"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity not found: missing"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updateEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"comments": {
+						"comments": [],
+						"nextBefore": null,
+						"total": 0,
+						"users": []
+					},
+					"completionObservations": [],
+					"currentCompletionObservation": null,
+					"entity": {
+						"body": "generated body",
+						"bodySource": "generated",
+						"category": "technical",
+						"contentHash": "9ac5a72a1349685c17bfa33c60e6a4a3b006a40d05063eb65c85d751753f5851",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#3>",
+						"kind": "issue",
+						"priority": "high",
+						"reference": "<ref#2>",
+						"revision": 4,
+						"shortReference": "<sref#2>",
+						"status": "todo",
+						"title": "Edited title",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"incoming": [
+						{
+							"entity": {
+								"category": null,
+								"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#2>",
+								"kind": "initiative",
+								"priority": null,
+								"reference": "<ref#1>",
+								"revision": 1,
+								"shortReference": "<sref#1>",
+								"status": "draft",
+								"title": "Parity initiative",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"relationType": "tracks"
+						}
+					],
+					"outgoing": [],
+					"planEntries": [],
+					"versionCoverage": []
+				}
+			},
+			"method": "getEntityDetails",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"author": "<uuid#1>",
+						"body": "first body",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#4>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Parity issue",
+						"type": null,
+						"version": 1
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "edited body",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#5>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Edited title",
+						"type": null,
+						"version": 2
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "edited body",
+						"bodySource": "authored",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#6>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Edited title",
+						"type": null,
+						"version": 3
+					},
+					{
+						"author": "<uuid#1>",
+						"body": "generated body",
+						"bodySource": "generated",
+						"createdAt": "<timestamp>",
+						"entityId": "<uuid#3>",
+						"id": "<uuid#7>",
+						"parentId": "<uuid#2>",
+						"status": "todo",
+						"title": "Edited title",
+						"type": null,
+						"version": 4
+					}
+				]
+			},
+			"method": "listEntityHistory",
+			"status": 200
+		}
+	]
+}
