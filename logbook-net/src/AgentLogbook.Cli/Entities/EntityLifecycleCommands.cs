@@ -26,6 +26,8 @@ internal sealed class StatusCommand : EntityCommand
 		var entityId = RequirePositional(invocation, usage);
 		var status = RequirePositional(invocation, usage, 1);
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
+		// The TypeScript command reads the entity first, so a missing or foreign entity reports the read error.
+		await store.GetEntityDetailsAsync(entityId, cancellationToken);
 		var result = await store.UpdateEntityStatusAsync(entityId, status, cancellationToken);
 		Print(
 			invocation,

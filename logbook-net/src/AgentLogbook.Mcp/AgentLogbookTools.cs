@@ -101,7 +101,11 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 		RunEntityToolAsync(server, "Entity move failed.", store => store.MoveEntityAsync(entityId, newParentId, cancellationToken), cancellationToken);
 
 	public Task<CallToolResult> EntityStatusAsync(McpServer server, string entityId, string status, CancellationToken cancellationToken) =>
-		RunEntityToolAsync(server, "Entity status update failed.", store => store.UpdateEntityStatusAsync(entityId, status, cancellationToken), cancellationToken);
+		RunEntityToolAsync(server, "Entity status update failed.", async store =>
+		{
+			await store.GetEntityDetailsAsync(entityId, cancellationToken);
+			return await store.UpdateEntityStatusAsync(entityId, status, cancellationToken);
+		}, cancellationToken);
 
 	public Task<CallToolResult> ResourceDeleteAsync(McpServer server, ResourceDeleteRequest request, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Resource delete failed.", async store =>
