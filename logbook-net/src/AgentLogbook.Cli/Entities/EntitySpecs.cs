@@ -11,8 +11,12 @@ internal static class EntitySpecs
 	public static IReadOnlyList<string> Kinds { get; } = [.. Schema.EntityKinds.Select(kind => kind.Kind)];
 
 	/// <summary>Every status of any kind, sorted. A status filter and an override name one of them; the kind decides which are valid.</summary>
-	private static IReadOnlyList<string> Statuses { get; } =
+	internal static IReadOnlyList<string> Statuses { get; } =
 		[.. Schema.EntityKinds.SelectMany(kind => kind.Statuses).Distinct().Order(StringComparer.Ordinal)];
+
+	internal static IReadOnlyList<string> Categories => Schema.EntityCategories;
+
+	internal static IReadOnlyList<string> Priorities => Schema.EntityPriorities;
 
 	public static CommandSpec Create { get; } = new(
 		"create",

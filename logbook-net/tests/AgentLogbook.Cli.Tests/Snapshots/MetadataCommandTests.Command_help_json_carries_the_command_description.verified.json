@@ -52,6 +52,59 @@
       ]
     },
     {
+      "name": "status",
+      "summary": "Update an entity status.",
+      "usage": [
+        "agent-logbook status \u003Cid\u003E \u003Cstatus\u003E"
+      ]
+    },
+    {
+      "name": "edit",
+      "summary": "Update an entity title and/or authored markdown body.",
+      "usage": [
+        "agent-logbook edit \u003Cid\u003E [--title \u003Ctitle\u003E] [--body-file \u003Cpath|-\u003E] [--category \u003Ccategory\u003E] [--priority \u003Cpriority\u003E] [--type \u003Ctype\u003E]"
+      ]
+    },
+    {
+      "name": "archive",
+      "summary": "Move one entity to its archive status.",
+      "usage": [
+        "agent-logbook archive \u003Cid\u003E"
+      ]
+    },
+    {
+      "name": "delete",
+      "summary": "Delete one leaf entity.",
+      "usage": [
+        "agent-logbook delete \u003Cid\u003E"
+      ]
+    },
+    {
+      "name": "move",
+      "summary": "Move one entity under a new structural parent.",
+      "usage": [
+        "agent-logbook move \u003Cid\u003E \u003CnewParentId\u003E"
+      ]
+    },
+    {
+      "name": "history",
+      "summary": "Read one entity or context revision.",
+      "usage": [
+        "agent-logbook history \u003Cid\u003E --revision \u003Crevision\u003E",
+        "agent-logbook history --context \u003Cscope\u003E --revision \u003Crevision\u003E",
+        "agent-logbook history --context \u003Cscope\u003E --term \u003Cterm\u003E --revision \u003Crevision\u003E"
+      ]
+    },
+    {
+      "name": "restore",
+      "summary": "Restore one entity or context revision after confirmation.",
+      "usage": [
+        "agent-logbook restore \u003Cid\u003E --revision \u003Crevision\u003E",
+        "agent-logbook restore --context \u003Cscope\u003E --revision \u003Crevision\u003E [--view \u003Ccompact|full\u003E]",
+        "agent-logbook restore --context \u003Cscope\u003E --term \u003Cterm\u003E --revision \u003Crevision\u003E [--view \u003Ccompact|full\u003E]"
+      ]
+    },
+    {
       "name": "host",
       "summary": "Show, stop, or restart the background Local API host.",
       "usage": [

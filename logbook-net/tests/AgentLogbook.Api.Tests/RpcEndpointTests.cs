@@ -177,7 +177,7 @@ public class RpcEndpointTests
 	}
 
 	[Test]
-	public async Task The_default_registry_serves_the_workspace_and_entity_methods_and_nothing_else_yet()
+	public async Task The_default_registry_serves_the_workspace_entity_and_lifecycle_methods_and_nothing_else_yet()
 	{
 		var registry = RpcMethodRegistry.CreateDefault();
 
@@ -187,6 +187,15 @@ public class RpcEndpointTests
 			await Assert.That(registry.TryGet(method, out _)).IsTrue();
 		}
 
-		await Assert.That(registry.TryGet("updateEntity", out _)).IsFalse();
+		foreach (var method in new[]
+		{
+			EntityLifecycleRpc.UpdateMethod, EntityLifecycleRpc.UpdateStatusMethod, EntityLifecycleRpc.SetBodyMethod, EntityLifecycleRpc.ArchiveMethod, EntityLifecycleRpc.MoveMethod,
+			EntityLifecycleRpc.DeleteMethod, EntityLifecycleRpc.ListHistoryMethod, EntityLifecycleRpc.MaterializeMethod, EntityLifecycleRpc.RestoreMethod,
+		})
+		{
+			await Assert.That(registry.TryGet(method, out _)).IsTrue();
+		}
+
+		await Assert.That(registry.TryGet("applyRelations", out _)).IsFalse();
 	}
 }

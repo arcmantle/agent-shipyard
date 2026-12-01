@@ -33,9 +33,9 @@ internal abstract class EntityCommand : ICliCommand
 		}
 	}
 
-	protected static string RequirePositional(CliInvocation invocation, string usage) =>
-		invocation.Positionals.Count > 0 && invocation.Positionals[0].Length > 0
-			? invocation.Positionals[0]
+	protected static string RequirePositional(CliInvocation invocation, string usage, int index = 0) =>
+		invocation.Positionals.Count > index && invocation.Positionals[index].Length > 0
+			? invocation.Positionals[index]
 			: throw new CommandInputException($"Missing argument. Usage: {usage}");
 
 	protected static string? Option(CliInvocation invocation, string name) => invocation.Parse.GetValue<string>(name);
@@ -89,7 +89,7 @@ internal sealed class CreateCommand : EntityCommand
 	}
 
 	/// <summary>The markdown body: the file at <paramref name="path"/>, or standard input for <c>-</c>. Null when the option is not set.</summary>
-	private static async Task<string?> ReadBodyFileAsync(string? path, string workingDirectory, CancellationToken cancellationToken)
+	internal static async Task<string?> ReadBodyFileAsync(string? path, string workingDirectory, CancellationToken cancellationToken)
 	{
 		if (path is null)
 		{
