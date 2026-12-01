@@ -40,7 +40,7 @@ test("deleting a required case fails the check for the claimed slice", () => {
 		[["cli/schema-unknown-option"], "cli:schema needs an error case"],
 		[["cli/project-identity-unknown-option"], "cli:project-identity needs an error case"],
 		[["cli/show-not-found"], "cli:show needs an error case"],
-		[["rpc/list-entities"], "rpc:listEntities needs an RPC case"],
+		[["rpc/archive-entity"], "rpc:archiveEntity needs an RPC case"],
 		[["mcp/project-identity"], "mcp:project_identity needs an MCP tools/call case"],
 		[["mcp/tool-list"], "mcp:tools/list needs an MCP tools/list case"]
 	];
@@ -90,9 +90,11 @@ test("a stale, duplicate, or contradictory entry fails", () => {
 });
 
 test("a claimed storage test that the contract lost fails", () => {
-	const source = `it(${JSON.stringify(sliceFile.slices[0].storage[0].tests[0])}, async () => {})`;
+	const kept = sliceFile.slices[0].storage[0].tests[0];
+	const source = `it(${JSON.stringify(kept)}, async () => {})`;
 	const errors = checkCoverage({ inventory, removals, cases, sliceFile, mode: "development", contractSource: source }).errors;
-	expect(errors.length).toBe(sliceFile.slices[0].storage.flatMap((claim) => (claim.tests === "all" ? [] : claim.tests)).length - 1);
+	const claimedTitles = sliceFile.slices.filter((slice) => slice.claimed).flatMap((slice) => slice.storage.flatMap((claim) => (claim.tests === "all" ? [] : claim.tests)));
+	expect(errors.length).toBe(claimedTitles.filter((title) => title !== kept).length);
 	expect(errors.every((error) => error.includes("the storage-driver contract has no test titled"))).toBe(true);
 });
 

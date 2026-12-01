@@ -74,7 +74,8 @@
 						"materializes debt metadata at its initial revision",
 						"edits metadata independently and preserves the prior revision",
 						"changes debt lifecycle manually and reversibly",
-						"records lifecycle revisions in the canonical reverse-delta chain"
+						"records lifecycle revisions in the canonical reverse-delta chain",
+						"returns empty coverage for an initiative and Plan without completion observations"
 					],
 					"remainder": "The other entity lifecycle tests need relations, handoffs, debt links, Plans, version coverage, or the initiative reads, and belong to the later Port slices that port them."
 				},
@@ -101,6 +102,16 @@
 						"records deletion as a tombstone while hiding the live entity"
 					],
 					"remainder": "The restore and history facts tests need the user directory. The completion-observation import tests need canonical-chain import. The ranking tests need entity search and relation reads. Each belongs to the later Port slice of that feature."
+				},
+				{
+					"group": "project identity",
+					"tests": [
+						"returns only the selected project's entities from an unfiltered query",
+						"keeps parent-filtered, status-filtered, and limited queries in the selected project",
+						"does not get details for a non-issue outside the selected project",
+						"does not return revision history outside the selected project"
+					],
+					"remainder": "The other project identity tests need relations, project registration and project moves, and belong to the later Port slices that port them."
 				}
 			]
 		}
@@ -526,7 +537,6 @@
 				"storage:migration bundle",
 				"storage:project archive",
 				"storage:project discovery",
-				"storage:project identity",
 				"storage:project-scoped snapshots",
 				"storage:snapshot signature",
 				"storage:user directory"
