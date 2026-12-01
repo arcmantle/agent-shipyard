@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -196,6 +196,124 @@ public class McpServerTests
 		await Assert.That(McpLaunch.TryParse(["--project-identity", ""], out _, out _)).IsFalse();
 		await Assert.That(McpLaunch.TryParse(["x"], out _, out var usage)).IsFalse();
 		await Assert.That(usage).IsEqualTo(McpLaunch.Usage);
+	}
+
+
+	private static JsonObject Arguments(params (string Name, JsonNode? Value)[] fields)
+	{
+		var arguments = new JsonObject();
+		foreach (var (name, value) in fields)
+		{
+			arguments[name] = value;
+		}
+
+		return arguments;
+	}
+
+	private static JsonObject Request(params (string Name, JsonNode? Value)[] fields) => new() { ["request"] = Arguments(fields) };
+
+	[Test]
+	public async Task The_lifecycle_tools_edit_change_status_move_archive_and_read_history_of_a_real_entity()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-lifecycle");
+		var first = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "First", "--json"))!;
+		var second = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Second", "--json"))!;
+		var created = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Lifecycle issue", "--parent", first["reference"]!.GetValue<string>(), "--json"))!;
+		var reference = created["reference"]!.GetValue<string>();
+		var hash = JsonNode.Parse(RunCli(workspace, shipyard, "show", reference, "--json"))!["entity"]!["contentHash"]!.GetValue<string>();
+
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var edited = Text(await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "entity"), ("entityId", reference), ("title", "Edited by MCP"), ("body", "body text"), ("expectedRevision", 1), ("expectedContentHash", hash))));
+		await Assert.That(edited["entity"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(edited["entity"]!["title"]!.GetValue<string>()).IsEqualTo("Edited by MCP");
+		await Assert.That(edited["entity"]!["body"]!.GetValue<string>()).IsEqualTo("body text");
+
+		var stale = await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "entity"), ("entityId", reference), ("title", "Again"), ("expectedRevision", 1), ("expectedContentHash", hash)));
+		await Assert.That(stale["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(stale["content"]![0]!["text"]!.GetValue<string>()).Contains("Stale edit for").And.Contains("current revision is 2");
+
+		var status = Text(await mcp.CallToolAsync("entity_status", Arguments(("entityId", reference), ("status", "in-progress"))));
+		await Assert.That(status["previousStatus"]!.GetValue<string>()).IsEqualTo("todo");
+		await Assert.That(status["entity"]!["status"]!.GetValue<string>()).IsEqualTo("in-progress");
+
+		var moved = Text(await mcp.CallToolAsync("entity_move", Arguments(("entityId", reference), ("newParentId", second["reference"]!.GetValue<string>()))));
+		await Assert.That(moved["previousParentId"]!.GetValue<string>()).IsEqualTo(first["id"]!.GetValue<string>());
+		await Assert.That(moved["relationType"]!.GetValue<string>()).IsEqualTo("tracks");
+
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "entity"), ("action", "revision"), ("entityId", reference), ("revision", 1)));
+		var revision = Text(history);
+		await Assert.That(revision["title"]!.GetValue<string>()).IsEqualTo("Lifecycle issue");
+		await Assert.That(revision["headRevision"]!.GetValue<int>()).IsEqualTo(4);
+		await Assert.That(revision["reference"]!.GetValue<string>()).IsEqualTo(reference);
+		await Assert.That(revision.AsObject().ContainsKey("body")).IsFalse();
+		await Assert.That(revision["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
+
+		var archived = Text(await mcp.CallToolAsync("entity_archive", Arguments(("entityId", reference))));
+		await Assert.That(archived["entity"]!["status"]!.GetValue<string>()).IsEqualTo("done");
+		await Assert.That(archived["previousStatus"]!.GetValue<string>()).IsEqualTo("in-progress");
+	}
+
+	[Test]
+	public async Task Delete_and_restore_need_the_token_of_their_own_inspection_once()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-confirmation");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!;
+		var issue = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Doomed", "--parent", initiative["reference"]!.GetValue<string>(), "--json"))!;
+		var reference = issue["reference"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var withoutToken = await mcp.CallToolAsync("resource_delete", Request(("resource", "entity"), ("action", "delete"), ("entityId", reference)));
+		await Assert.That(withoutToken["isError"]!.GetValue<bool>()).IsTrue();
+
+		var inspection = Text(await mcp.CallToolAsync("resource_delete", Request(("resource", "entity"), ("action", "inspect"), ("entityId", reference))));
+		var token = inspection["confirmationToken"]!.GetValue<string>();
+		await Assert.That(inspection["impact"]!["entity"]!["reference"]!.GetValue<string>()).IsEqualTo(reference);
+		await Assert.That(inspection["expiresAt"]!.GetValue<string>()).Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$");
+
+		var otherEntity = await mcp.CallToolAsync("resource_delete", Request(("resource", "entity"), ("action", "delete"), ("entityId", initiative["reference"]!.GetValue<string>()), ("confirmationToken", token)));
+		await Assert.That(otherEntity["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Confirmation token does not authorize this request.");
+		// A token is gone after one attempt, also a wrong one.
+		var reused = await mcp.CallToolAsync("resource_delete", Request(("resource", "entity"), ("action", "delete"), ("entityId", reference), ("confirmationToken", token)));
+		await Assert.That(reused["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Invalid confirmation token.");
+
+		var again = Text(await mcp.CallToolAsync("resource_delete", Request(("resource", "entity"), ("action", "inspect"), ("entityId", reference))));
+		var deleted = Text(await mcp.CallToolAsync("resource_delete", Request(("resource", "entity"), ("action", "delete"), ("entityId", reference), ("confirmationToken", again["confirmationToken"]!.GetValue<string>()))));
+		await Assert.That(deleted["removed"]!.GetValue<bool>()).IsTrue();
+
+		var restoreInspection = Text(await mcp.CallToolAsync("entity_restore_inspect", Arguments(("entityId", reference), ("revision", 1))));
+		await Assert.That(restoreInspection["impact"]!["targetRevision"]!.GetValue<int>()).IsEqualTo(1);
+		var restored = Text(await mcp.CallToolAsync("entity_restore", Arguments(
+			("entityId", reference), ("revision", 1), ("confirmationToken", restoreInspection["confirmationToken"]!.GetValue<string>()))));
+		await Assert.That(restored["targetRevision"]!.GetValue<int>()).IsEqualTo(3);
+		await Assert.That(restored["restoredFromRevision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(restored["tombstone"]!.GetValue<bool>()).IsFalse();
+
+		var wrongRevision = await mcp.CallToolAsync("entity_restore", Arguments(("entityId", reference), ("revision", 2), ("confirmationToken", restoreInspection["confirmationToken"]!.GetValue<string>())));
+		await Assert.That(wrongRevision["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task The_lifecycle_tools_refuse_the_resources_that_are_not_ported()
+	{
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-not-ported"), ServeProcess.NewShipyardHome(), []);
+		await mcp.InitializeAsync();
+
+		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "comment"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "context"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
+
+		await Assert.That(edit["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(history["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
 	private static string RunCli(string workspace, string shipyardHome, params string[] args)

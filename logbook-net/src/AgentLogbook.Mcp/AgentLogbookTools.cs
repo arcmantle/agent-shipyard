@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AgentLogbook.Client;
+using AgentLogbook.Core.ContentHashes;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 using ModelContextProtocol;
@@ -13,6 +14,8 @@ namespace AgentLogbook.Mcp;
 /// <summary>The tools of this release. Each one is registered in <see cref="AgentLogbookMcp"/>; there is no stub for a tool that is not ported.</summary>
 internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 {
+	private readonly ConfirmationTokens confirmations = new(() => DateTimeOffset.UtcNow);
+
 	/// <summary>The most bytes of one tool result, as in the TypeScript server.</summary>
 	private const int ResponseBudgetBytes = 65536;
 
@@ -62,6 +65,120 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return Failure(exception.Message, "Resource metadata read failed.", "Resource metadata read failed. Error details exceed the response budget. No metadata was returned. Check the resource identifiers or use the complete CLI detail read.");
 		}
 	}
+
+
+	// ---- lifecycle tools ----
+
+	public Task<CallToolResult> ResourceEditAsync(McpServer server, ResourceEditRequest request, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Resource edit failed.", async store =>
+		{
+			if (request.Resource != "entity")
+			{
+				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release edits the entity resource only.");
+			}
+
+			var entity = await store.UpdateEntityAsync(
+				new UpdateEntityRequest
+				{
+					EntityId = request.EntityId,
+					Title = request.Title,
+					Body = request.Body,
+					Category = request.Category,
+					Priority = request.Priority,
+					Type = request.Type,
+					TypeIsSet = request.Type is not null,
+					ExpectedRevision = request.ExpectedRevision,
+					ExpectedContentHash = request.ExpectedContentHash,
+				},
+				cancellationToken);
+			return new { entity };
+		}, cancellationToken);
+
+	public Task<CallToolResult> EntityArchiveAsync(McpServer server, string entityId, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Entity archive failed.", store => store.ArchiveEntityAsync(entityId, cancellationToken), cancellationToken);
+
+	public Task<CallToolResult> EntityMoveAsync(McpServer server, string entityId, string newParentId, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Entity move failed.", store => store.MoveEntityAsync(entityId, newParentId, cancellationToken), cancellationToken);
+
+	public Task<CallToolResult> EntityStatusAsync(McpServer server, string entityId, string status, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Entity status update failed.", store => store.UpdateEntityStatusAsync(entityId, status, cancellationToken), cancellationToken);
+
+	public Task<CallToolResult> ResourceDeleteAsync(McpServer server, ResourceDeleteRequest request, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Resource delete failed.", async store =>
+		{
+			if (request.Resource != "entity")
+			{
+				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release deletes the entity resource only.");
+			}
+
+			if (request.Action == "inspect")
+			{
+				var impact = await store.GetEntityDetailsAsync(request.EntityId, cancellationToken);
+				var confirmation = confirmations.Issue("entity_delete", ("entityId", request.EntityId));
+				return (object)new { impact, confirmationToken = confirmation.Token, expiresAt = confirmation.ExpiresAt };
+			}
+
+			if (request.Action != "delete" || string.IsNullOrEmpty(request.ConfirmationToken))
+			{
+				throw new ToolInputException("The delete action needs the confirmationToken of an inspect call.");
+			}
+
+			confirmations.Consume(request.ConfirmationToken, "entity_delete", ("entityId", request.EntityId));
+			return await store.DeleteEntityAsync(request.EntityId, cancellationToken);
+		}, cancellationToken);
+
+	public Task<CallToolResult> ResourceHistoryAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Resource history read failed.", async store =>
+		{
+			if (request.Resource != "entity" || request.Action != "revision")
+			{
+				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity revisions only.");
+			}
+
+			var entity = (await store.GetEntityDetailsAsync(request.EntityId, cancellationToken)).Entity;
+			var selected = await store.MaterializeEntityRevisionAsync(request.EntityId, request.Revision, cancellationToken);
+			return new EntityRevisionRead(
+				selected.EntityId, selected.TargetRevision, selected.HeadRevision, selected.Title, selected.BodySource, selected.Category, selected.Priority, selected.Type,
+				selected.Status, selected.ParentId, selected.Tombstone, selected.Author, selected.CreatedAt, selected.RestoredFromRevision, entity.Reference,
+				new RevisionReads(new ToolRead("resource_body", new { request = new { resource = "entity", entityId = entity.Reference, revision = request.Revision } })));
+		}, cancellationToken);
+
+	public Task<CallToolResult> EntityRestoreInspectAsync(McpServer server, string entityId, int revision, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Entity restore inspection failed.", async store =>
+		{
+			var impact = await store.MaterializeEntityRevisionAsync(entityId, revision, cancellationToken);
+			var confirmation = confirmations.Issue("entity_restore", ("entityId", entityId), ("revision", revision));
+			return new { impact, confirmationToken = confirmation.Token, expiresAt = confirmation.ExpiresAt };
+		}, cancellationToken);
+
+	public Task<CallToolResult> EntityRestoreAsync(McpServer server, string entityId, int revision, string confirmationToken, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Entity restore failed.", async store =>
+		{
+			confirmations.Consume(confirmationToken, "entity_restore", ("entityId", entityId), ("revision", revision));
+			var target = await store.MaterializeEntityRevisionAsync(entityId, revision, cancellationToken);
+			var head = await store.MaterializeEntityRevisionAsync(entityId, target.HeadRevision, cancellationToken);
+			return await store.RestoreEntityRevisionAsync(
+				new RestoreEntityRevisionRequest(entityId, revision, head.HeadRevision, ContentHash.ForEntity(head.Title, head.Body)),
+				cancellationToken);
+		}, cancellationToken);
+
+	/// <summary>Opens the store of the workspace, runs one entity operation, and returns its result as the tool result. A failure is a tool error with its message.</summary>
+	private async Task<CallToolResult> RunEntityToolAsync(McpServer server, string fallback, Func<HttpStore, Task<object?>> operation, CancellationToken cancellationToken)
+	{
+		try
+		{
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			return Result((await operation(store)) ?? throw new InvalidOperationException("A tool result cannot be null."));
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, fallback, fallback);
+		}
+	}
+
+	private Task<CallToolResult> RunEntityToolAsync<T>(McpServer server, string fallback, Func<HttpStore, Task<T>> operation, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, fallback, async store => (object?)await operation(store), cancellationToken);
 
 	private async Task<Scope> ResolveScopeAsync(McpServer server, CancellationToken cancellationToken)
 	{
@@ -129,6 +246,29 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private sealed record ToolRead(string Tool, object Arguments);
 
 	private sealed record CommandRead(string Command, string[] Arguments);
+
+	private sealed record RevisionReads(ToolRead Body);
+
+	private sealed record EntityRevisionRead(
+		string EntityId,
+		int TargetRevision,
+		int HeadRevision,
+		string Title,
+		string BodySource,
+		string? Category,
+		string? Priority,
+		string? Type,
+		string Status,
+		string? ParentId,
+		bool? Tombstone,
+		string Author,
+		string CreatedAt,
+		int? RestoredFromRevision,
+		string Reference,
+		RevisionReads Reads);
+
+	/// <summary>A request that a tool refuses before it calls the API host. The message is safe to show.</summary>
+	private sealed class ToolInputException(string message) : Exception(message);
 }
 
 /// <summary>The input of <c>resource_show</c>: the entity resource. The other resources of the TypeScript tool are not ported yet.</summary>
@@ -140,4 +280,65 @@ public sealed record ResourceShowRequest
 
 	[System.ComponentModel.Description("The ID, reference, or short reference of the entity.")]
 	public required string Reference { get; init; }
+}
+
+/// <summary>The input of <c>resource_edit</c>: an entity edit. The other resources of the TypeScript tool are not ported yet.</summary>
+public sealed record ResourceEditRequest
+{
+	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("The ID, reference, or short reference of the entity.")]
+	public required string EntityId { get; init; }
+
+	public string? Title { get; init; }
+
+	public string? Body { get; init; }
+
+	public string? Category { get; init; }
+
+	public string? Priority { get; init; }
+
+	public string? Type { get; init; }
+
+	[System.ComponentModel.Description("The revision that the edit starts from.")]
+	public required int ExpectedRevision { get; init; }
+
+	[System.ComponentModel.Description("The content hash that the edit starts from.")]
+	public required string ExpectedContentHash { get; init; }
+}
+
+/// <summary>The input of <c>resource_delete</c>: inspect an entity, then delete it with the token of the inspection.</summary>
+public sealed record ResourceDeleteRequest
+{
+	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("inspect returns the impact and a confirmation token; delete needs that token.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("inspect", "delete")]
+	public required string Action { get; init; }
+
+	public required string EntityId { get; init; }
+
+	[System.ComponentModel.Description("The token of an inspect call. Required for delete.")]
+	public string? ConfirmationToken { get; init; }
+}
+
+/// <summary>The input of <c>resource_history</c>: one revision of an entity. The other histories are not ported yet.</summary>
+public sealed record ResourceHistoryRequest
+{
+	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("Only revision is available.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("revision")]
+	public required string Action { get; init; }
+
+	public required string EntityId { get; init; }
+
+	[System.ComponentModel.Description("The revision to read, from 1.")]
+	public required int Revision { get; init; }
 }

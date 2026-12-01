@@ -250,7 +250,8 @@ Differences from the TypeScript implementation, on purpose:
 - `listEntityHistory` and `materializeEntityRevision` do not count the materialization depth of the history diagnostics (an in-memory counter of the TypeScript host). The diagnostics slice adds it.
 - The CLI cases `history-json` and `history-human` were recorded over the TypeScript local store, which reports the reference as `entityId`; the API host over PostgreSQL reports the stable ID. The rules `history-*` in `contract/intended-differences.json` say so.
 - The claimed storage-driver tests are the ones that need no relation, user directory, search, or import method. The rest of the two groups belong to the slices that port those.
-- The lifecycle MCP tools (`resource_edit`, `resource_delete`, `resource_history`, `entity_status`, `entity_move`, `entity_archive`, `entity_restore`, `entity_restore_inspect`) and the website routes are not ported yet.
+- The lifecycle MCP tools (`resource_edit`, `resource_delete`, `resource_history`, `entity_status`, `entity_move`, `entity_archive`, `entity_restore_inspect`, `entity_restore`) handle the entity resource only; the other resources of the TypeScript tools (comments, Plan entries, contexts, tenants, instruction sources) belong to their own slices. `resource_delete` and `entity_restore` need the one-time token of their inspection (valid five minutes, for the same tool and input). The recorder cannot run a store tool of the TypeScript MCP server, so no parity case exists; the .NET MCP process tests cover them. `entity_status` captures no workspace observation, as `status` does not. A `resource_edit` request cannot clear the type (JSON `null`).
+- The website routes of the lifecycle are not ported yet (the case format has no site surface).
 
 ## MCP server
 
