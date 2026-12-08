@@ -22,7 +22,7 @@ internal sealed partial class EntitySession
 		}
 
 		var rows = await Query<EntityRow>(
-			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.project_id = @projectId::uuid AND entities.tombstone = false ORDER BY entities.id",
+			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.project_id = @projectId::uuid AND entities.tombstone = false ORDER BY entities.created_at, entities.id",
 			new { tenantId, projectId });
 		var relations = await GetProjectRelationsAsync();
 		var reachable = new HashSet<string>();
@@ -80,7 +80,7 @@ internal sealed partial class EntitySession
 	public async Task<IReadOnlyList<EntityRecord>> ListProjectAdrsAsync()
 	{
 		var rows = await Query<EntityRow>(
-			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.project_id = @projectId::uuid AND entities.tombstone = false ORDER BY entities.id",
+			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.project_id = @projectId::uuid AND entities.tombstone = false ORDER BY entities.created_at, entities.id",
 			new { tenantId, projectId });
 		var kindById = rows.ToDictionary(row => row.Id, row => row.Kind, StringComparer.Ordinal);
 		var initiativeAdrIds = (await GetProjectRelationsAsync())
@@ -97,7 +97,7 @@ internal sealed partial class EntitySession
 	public async Task<ProjectDiscovery> GetProjectDiscoveryAsync(string? requestedProjectId)
 	{
 		var rows = await Query<EntityRow>(
-			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.tombstone = false ORDER BY entities.id",
+			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.tombstone = false ORDER BY entities.created_at, entities.id",
 			new { tenantId });
 		var relations = await Query<RelationRow>(
 			"""

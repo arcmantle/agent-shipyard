@@ -98,4 +98,23 @@ public class ProjectReadStoreTests
 		await Assert.That(users.Count).IsEqualTo(1);
 		await Assert.That(users[0].DisplayName).IsEqualTo("Alice B");
 	}
+
+	[Test]
+	public async Task The_snapshot_signature_changes_when_a_relation_is_swapped_for_another_with_the_same_count()
+	{
+		await using var runtime = await NewRuntimeAsync();
+		var initiative = await CreateAsync(runtime, "initiative", "Initiative");
+		var first = await CreateAsync(runtime, "issue", "First", initiative.Id);
+		var second = await CreateAsync(runtime, "issue", "Second", initiative.Id);
+		await EntityStore.LinkAsync(runtime, Tenant, null, "alice", new RelationRequest(first.Id, second.Id, "blocks"));
+		var before = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant, null);
+		var again = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant, null);
+
+		await EntityStore.UnlinkAsync(runtime, Tenant, null, new RelationRequest(first.Id, second.Id, "blocks"));
+		await EntityStore.LinkAsync(runtime, Tenant, null, "alice", new RelationRequest(second.Id, first.Id, "blocks"));
+		var after = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant, null);
+
+		await Assert.That(again).IsEqualTo(before);
+		await Assert.That(after).IsNotEqualTo(before);
+	}
 }
