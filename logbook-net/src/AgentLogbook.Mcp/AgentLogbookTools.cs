@@ -311,6 +311,169 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 		string Status,
 		int Revision);
 
+	// ---- issue-breakdown tools ----
+
+	/// <summary>Creates a draft. The tool keeps only the fields of its schema, in the order of the schema, as the TypeScript schema does, because the digest covers that order.</summary>
+	public Task<CallToolResult> IssueBreakdownCreateAsync(McpServer server, [MinLength(1)] string targetId, System.Text.Json.Nodes.JsonArray issues, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(
+			server,
+			"Issue breakdown creation failed.",
+			async store =>
+			{
+				if (string.IsNullOrEmpty(targetId) || issues is not { Count: > 0 })
+				{
+					throw new ToolInputException("Invalid issue_breakdown_create input: targetId must not be empty and issues must have at least one issue.");
+				}
+
+				var normalized = new System.Text.Json.Nodes.JsonArray();
+				foreach (var issue in issues)
+				{
+					normalized.Add(NormalizeBreakdownIssue(issue));
+				}
+
+				var target = await store.GetEntityDetailsAsync(targetId, cancellationToken);
+				return new { draft = await store.CreateIssueBreakdownDraftAsync(target.Entity.Id, normalized, cancellationToken) };
+			},
+			cancellationToken);
+
+	/// <summary>A proposed issue breakdown for review.</summary>
+	public async Task<CallToolResult> IssueBreakdownPreviewAsync(McpServer server, [MinLength(1)] string draftId, CancellationToken cancellationToken)
+	{
+		const string fallback = "Issue breakdown preview failed.";
+		try
+		{
+			if (string.IsNullOrEmpty(draftId))
+			{
+				throw new ToolInputException("Invalid issue_breakdown_preview input: draftId must not be empty.");
+			}
+
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			var draft = await store.GetIssueBreakdownDraftAsync(draftId, cancellationToken);
+			return new CallToolResult
+			{
+				Content = [new TextContentBlock { Text = FormatIssueBreakdownPreview(draft) }],
+				StructuredContent = JsonSerializer.SerializeToElement(new { draft }, Json),
+			};
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, fallback, fallback);
+		}
+	}
+
+	public Task<CallToolResult> IssueBreakdownApproveAsync(McpServer server, [MinLength(1)] string draftId, [StringLength(64, MinimumLength = 64), RegularExpression("^[a-f0-9]+$")] string snapshotDigest, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(
+			server,
+			"Issue breakdown approval failed.",
+			store => !string.IsNullOrEmpty(draftId) && IsDigest(snapshotDigest)
+				? store.ApproveIssueBreakdownDraftAsync(draftId, snapshotDigest, cancellationToken)
+				: throw new ToolInputException("Invalid issue_breakdown_approve input: draftId must not be empty and snapshotDigest must be 64 lower-case hexadecimal characters."),
+			cancellationToken);
+
+	private static readonly string[] BreakdownIssueFields = ["key", "title", "outcome", "scope", "workMode", "acceptanceCriteria", "parentKey", "planEntryIds", "relationReferences"];
+	private static readonly string[] BreakdownRelationFields = ["relationType", "targetId", "targetKey", "targetReference"];
+
+	private static System.Text.Json.Nodes.JsonObject NormalizeBreakdownIssue(System.Text.Json.Nodes.JsonNode? node)
+	{
+		var source = node as System.Text.Json.Nodes.JsonObject ?? throw new ToolInputException("Invalid issue_breakdown_create input: each issue must be an object.");
+		var result = new System.Text.Json.Nodes.JsonObject();
+		foreach (var field in BreakdownIssueFields)
+		{
+			if (!source.TryGetPropertyValue(field, out var value))
+			{
+				if (field is "parentKey" or "planEntryIds")
+				{
+					continue;
+				}
+
+				throw new ToolInputException($"Invalid issue_breakdown_create input: issue {field} is required.");
+			}
+
+			result[field] = field switch
+			{
+				"scope" or "acceptanceCriteria" or "planEntryIds" => TextArrayNode(value, field),
+				"relationReferences" => NormalizeBreakdownRelations(value),
+				_ => TextNode(value, field),
+			};
+		}
+
+		return result;
+	}
+
+	private static System.Text.Json.Nodes.JsonArray NormalizeBreakdownRelations(System.Text.Json.Nodes.JsonNode? node)
+	{
+		var array = node as System.Text.Json.Nodes.JsonArray ?? throw new ToolInputException("Invalid issue_breakdown_create input: relationReferences must be an array.");
+		var result = new System.Text.Json.Nodes.JsonArray();
+		foreach (var item in array)
+		{
+			var source = item as System.Text.Json.Nodes.JsonObject ?? throw new ToolInputException("Invalid issue_breakdown_create input: each relation reference must be an object.");
+			var relation = new System.Text.Json.Nodes.JsonObject();
+			foreach (var field in BreakdownRelationFields)
+			{
+				if (!source.TryGetPropertyValue(field, out var value))
+				{
+					if (field == "relationType")
+					{
+						throw new ToolInputException("Invalid issue_breakdown_create input: relationType is required.");
+					}
+
+					continue;
+				}
+
+				relation[field] = TextNode(value, field);
+			}
+
+			result.Add(relation);
+		}
+
+		return result;
+	}
+
+	private static System.Text.Json.Nodes.JsonArray TextArrayNode(System.Text.Json.Nodes.JsonNode? node, string field)
+	{
+		var array = node as System.Text.Json.Nodes.JsonArray ?? throw new ToolInputException($"Invalid issue_breakdown_create input: {field} must be an array.");
+		var result = new System.Text.Json.Nodes.JsonArray();
+		foreach (var item in array)
+		{
+			result.Add(TextNode(item, field));
+		}
+
+		return result;
+	}
+
+	private static System.Text.Json.Nodes.JsonValue TextNode(System.Text.Json.Nodes.JsonNode? node, string field) =>
+		node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0
+			? System.Text.Json.Nodes.JsonValue.Create(text)
+			: throw new ToolInputException($"Invalid issue_breakdown_create input: {field} must be a non-empty string.");
+
+	private static string FormatIssueBreakdownPreview(IssueBreakdownDraft draft)
+	{
+		static string List(IEnumerable<string> items) => items.Any() ? string.Join("\n", items.Select(item => $"- {item}")) : "- None";
+		static IEnumerable<string> Texts(System.Text.Json.Nodes.JsonNode? node) =>
+			node is System.Text.Json.Nodes.JsonArray array ? array.Select(item => item?.GetValue<string>() ?? "") : [];
+		var sections = new List<string> { $"# Issue breakdown for {draft.TargetReference}", $"Snapshot digest: {draft.SnapshotDigest}" };
+		var index = 0;
+		foreach (var issue in draft.Issues.OfType<System.Text.Json.Nodes.JsonObject>())
+		{
+			index++;
+			var relations = (issue["relationReferences"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>()
+				.Select(relation => $"{relation["relationType"]?.GetValue<string>()}: {relation["targetKey"]?.GetValue<string>() ?? relation["targetReference"]?.GetValue<string>() ?? "None"}");
+			sections.Add(string.Join(
+				"\n\n",
+				$"## {index}. {issue["title"]?.GetValue<string>()}",
+				$"Outcome: {issue["outcome"]?.GetValue<string>()}",
+				$"Scope:\n{List(Texts(issue["scope"]))}",
+				$"Work mode: {issue["workMode"]?.GetValue<string>()}",
+				$"Acceptance criteria:\n{List(Texts(issue["acceptanceCriteria"]))}",
+				$"Parent: {issue["parentKey"]?.GetValue<string>() ?? "None"}",
+				$"Plan entries:\n{List(Texts(issue["planEntryIds"]))}",
+				$"Relations:\n{List(relations)}"));
+		}
+
+		return string.Join("\n\n", sections);
+	}
+
 	// ---- context tools ----
 
 	public Task<CallToolResult> ContextTermDefineAsync(

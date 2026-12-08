@@ -1,0 +1,89 @@
+{
+	"id": "rpc/create-issue-breakdown-draft",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Breakdown owner"
+			}
+		},
+		{
+			"method": "createIssueBreakdownDraft",
+			"params": {
+				"targetId": "${initiative.id}",
+				"issues": [
+					{
+						"key": "first",
+						"title": "Issue first",
+						"outcome": "Outcome first.",
+						"workMode": "AFK",
+						"scope": [
+							"Scope item."
+						],
+						"acceptanceCriteria": [
+							"Criterion."
+						],
+						"relationReferences": []
+					},
+					{
+						"key": "second",
+						"title": "Issue second",
+						"outcome": "Outcome second.",
+						"workMode": "AFK",
+						"scope": [
+							"Scope item."
+						],
+						"acceptanceCriteria": [
+							"Criterion."
+						],
+						"relationReferences": [
+							{
+								"relationType": "blocks",
+								"targetKey": "first"
+							}
+						],
+						"parentKey": "first"
+					}
+				]
+			},
+			"as": "first"
+		},
+		{
+			"method": "createIssueBreakdownDraft",
+			"params": {
+				"targetId": "${initiative.id}",
+				"issues": [
+					{
+						"key": "only",
+						"title": "Issue only",
+						"outcome": "Outcome only.",
+						"workMode": "AFK",
+						"scope": [
+							"Scope item."
+						],
+						"acceptanceCriteria": [
+							"Criterion."
+						],
+						"relationReferences": []
+					}
+				]
+			},
+			"as": "second"
+		},
+		{
+			"method": "getIssueBreakdownDraft",
+			"params": {
+				"draftId": "${first.id}"
+			}
+		},
+		{
+			"method": "getLatestIssueBreakdownDraft",
+			"params": {
+				"targetId": "${initiative.id}"
+			}
+		}
+	]
+}

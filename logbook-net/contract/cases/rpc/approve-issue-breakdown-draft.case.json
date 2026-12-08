@@ -1,0 +1,96 @@
+{
+	"id": "rpc/approve-issue-breakdown-draft",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Breakdown owner"
+			}
+		},
+		{
+			"as": "other",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Existing issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createIssueBreakdownDraft",
+			"params": {
+				"targetId": "${initiative.id}",
+				"issues": [
+					{
+						"key": "first",
+						"title": "Issue first",
+						"outcome": "Outcome first.",
+						"workMode": "AFK",
+						"scope": [
+							"Scope item."
+						],
+						"acceptanceCriteria": [
+							"Criterion."
+						],
+						"relationReferences": []
+					},
+					{
+						"key": "second",
+						"title": "Issue second",
+						"outcome": "Outcome second.",
+						"workMode": "AFK",
+						"scope": [
+							"Scope item."
+						],
+						"acceptanceCriteria": [
+							"Criterion."
+						],
+						"relationReferences": [
+							{
+								"relationType": "blocks",
+								"targetKey": "first"
+							},
+							{
+								"relationType": "blocks",
+								"targetReference": "${other.reference}"
+							}
+						],
+						"parentKey": "first"
+					}
+				]
+			},
+			"as": "draft"
+		},
+		{
+			"method": "approveIssueBreakdownDraft",
+			"params": {
+				"draftId": "${draft.id}",
+				"snapshotDigest": "${draft.snapshotDigest}"
+			},
+			"as": "approved"
+		},
+		{
+			"method": "approveIssueBreakdownDraft",
+			"params": {
+				"draftId": "${draft.id}",
+				"snapshotDigest": "${draft.snapshotDigest}"
+			}
+		},
+		{
+			"method": "getIssueBreakdownDraft",
+			"params": {
+				"draftId": "${draft.id}"
+			}
+		},
+		{
+			"method": "getLatestIssueBreakdownDraft",
+			"params": {
+				"targetId": "${initiative.id}"
+			},
+			"expectError": true
+		}
+	]
+}

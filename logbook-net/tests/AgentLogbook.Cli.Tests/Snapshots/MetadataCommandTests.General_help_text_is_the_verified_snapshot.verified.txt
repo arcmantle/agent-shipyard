@@ -18,6 +18,7 @@ Commands:
   relations         Show incoming and outgoing relations for one entity.
   plan-entry        Add, list, edit, delete, and inspect revision history for Plan entries.
   comment           Add, list, edit, delete, and inspect revision history for issue-owned comment records.
+  issue-breakdown   Create, read, and approve issue-breakdown drafts before issue creation.
   context           Read and update shared, project-scoped, and initiative-scoped database-backed context.
   next-work         List ready and blocked unfinished issues for an initiative scope.
   orphans           List entities not reachable from any initiative.

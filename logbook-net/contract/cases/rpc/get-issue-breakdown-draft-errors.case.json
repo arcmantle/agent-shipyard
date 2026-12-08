@@ -1,0 +1,28 @@
+{
+	"id": "rpc/get-issue-breakdown-draft-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Breakdown owner"
+			}
+		},
+		{
+			"method": "getIssueBreakdownDraft",
+			"params": {
+				"draftId": "00000000-0000-4000-8000-000000000000"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getLatestIssueBreakdownDraft",
+			"params": {
+				"targetId": "00000000-0000-4000-8000-000000000000"
+			},
+			"expectError": true
+		}
+	]
+}

@@ -10,6 +10,7 @@ public static class AgentLogbookMcp
 
 	/// <summary>The UI resource that the Plan preview tool names. The address keeps the name of the TypeScript release, so hosts that know it keep working.</summary>
 	public const string PlanPreviewResourceUri = UiResources.PlanPreviewUri;
+	public const string IssuePreviewResourceUri = UiResources.IssuePreviewUri;
 
 	/// <summary>Runs the server on the standard input and output until the host closes the input or <paramref name="cancellationToken"/> is cancelled.</summary>
 	public static Task RunStdioAsync(AgentLogbookMcpOptions options, CancellationToken cancellationToken) =>
@@ -99,6 +100,24 @@ public static class AgentLogbookMcp
 				McpServerTool.Create(
 					tools.PlanConfirmAsync,
 					new McpServerToolCreateOptions { Name = "plan_confirm", Description = "Confirm the exact Proposed Plan snapshot as ready." }),
+				McpServerTool.Create(
+					tools.IssueBreakdownCreateAsync,
+					new McpServerToolCreateOptions { Name = "issue_breakdown_create", Description = "Create an issue-breakdown draft without creating issue records." }),
+				McpServerTool.Create(
+					tools.IssueBreakdownPreviewAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "issue_breakdown_preview",
+						Description = "Get a proposed issue breakdown for review.",
+						Meta = new System.Text.Json.Nodes.JsonObject
+						{
+							["ui"] = new System.Text.Json.Nodes.JsonObject { ["resourceUri"] = IssuePreviewResourceUri },
+							["ui/resourceUri"] = IssuePreviewResourceUri,
+						},
+					}),
+				McpServerTool.Create(
+					tools.IssueBreakdownApproveAsync,
+					new McpServerToolCreateOptions { Name = "issue_breakdown_approve", Description = "Approve the exact proposed issue breakdown and create its issue graph." }),
 				McpServerTool.Create(
 					tools.PlanEntryEntityLinkAsync,
 					new McpServerToolCreateOptions { Name = "plan_entry_entity_link", Description = "Link a Plan entry to an entity." }),

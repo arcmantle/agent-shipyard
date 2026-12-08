@@ -131,6 +131,17 @@
       ]
     },
     {
+      "name": "issue-breakdown",
+      "summary": "Create, read, and approve issue-breakdown drafts before issue creation.",
+      "usage": [
+        "agent-logbook issue-breakdown",
+        "agent-logbook issue-breakdown create \u003CtargetId\u003E --input-file \u003Cpath\u003E",
+        "agent-logbook issue-breakdown show \u003CdraftId\u003E",
+        "agent-logbook issue-breakdown latest \u003CtargetId\u003E",
+        "agent-logbook issue-breakdown approve \u003CdraftId\u003E --snapshot-digest \u003Cdigest\u003E"
+      ]
+    },
+    {
       "name": "context",
       "summary": "Read and update shared, project-scoped, and initiative-scoped database-backed context.",
       "usage": [

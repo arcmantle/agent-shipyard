@@ -1,0 +1,49 @@
+{
+	"id": "rpc/approve-issue-breakdown-draft-single",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Breakdown owner"
+			}
+		},
+		{
+			"method": "createIssueBreakdownDraft",
+			"params": {
+				"targetId": "${initiative.id}",
+				"issues": [
+					{
+						"key": "only",
+						"title": "Issue only",
+						"outcome": "Outcome only.",
+						"workMode": "AFK",
+						"scope": [
+							"Scope item."
+						],
+						"acceptanceCriteria": [
+							"Criterion."
+						],
+						"relationReferences": []
+					}
+				]
+			},
+			"as": "draft"
+		},
+		{
+			"method": "approveIssueBreakdownDraft",
+			"params": {
+				"draftId": "${draft.id}",
+				"snapshotDigest": "${draft.snapshotDigest}"
+			}
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${initiative.id}"
+			}
+		}
+	]
+}

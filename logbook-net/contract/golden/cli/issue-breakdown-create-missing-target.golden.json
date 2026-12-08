@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: issue-breakdown create <targetId> --input-file <path>\"}\n",
+	"stdout": ""
+}

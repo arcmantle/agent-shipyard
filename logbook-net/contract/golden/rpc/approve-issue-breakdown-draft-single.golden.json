@@ -1,0 +1,153 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "c0f12ce086a891d626ceff2eca927e3f1099317b1603b2273025423bd153c69e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Breakdown owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"approvedAt": null,
+					"createdIssueReferences": [],
+					"id": "<uuid#3>",
+					"issues": [
+						{
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"key": "only",
+							"outcome": "Outcome only.",
+							"relationReferences": [],
+							"scope": [
+								"Scope item."
+							],
+							"title": "Issue only",
+							"workMode": "AFK"
+						}
+					],
+					"snapshotDigest": "<digest#1>",
+					"status": "active",
+					"targetId": "<uuid#2>",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "createIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"createdIssueReferences": [
+						"<ref#2>"
+					],
+					"status": "approved",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "approveIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": [],
+					"currentCompletionObservation": null,
+					"entity": {
+						"body": "",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "c0f12ce086a891d626ceff2eca927e3f1099317b1603b2273025423bd153c69e",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#2>",
+						"kind": "initiative",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "draft",
+						"title": "Breakdown owner",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"incoming": [
+						{
+							"entity": {
+								"category": null,
+								"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+								"createdAt": "<timestamp>",
+								"createdBy": "system",
+								"id": "<uuid#4>",
+								"kind": "epic",
+								"priority": null,
+								"reference": "<ref#3>",
+								"revision": 1,
+								"shortReference": "<sref#2>",
+								"status": "active",
+								"title": "Default Epic",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "system"
+							},
+							"relationType": "contains"
+						}
+					],
+					"outgoing": [
+						{
+							"entity": {
+								"category": null,
+								"contentHash": "10b2788facd403321341f343d41cbf5098d800d3d78fb2974a9f2867a99d52cc",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#5>",
+								"kind": "issue",
+								"priority": null,
+								"reference": "<ref#2>",
+								"revision": 1,
+								"shortReference": "<sref#3>",
+								"status": "todo",
+								"title": "Issue only",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"relationType": "tracks"
+						}
+					],
+					"planEntries": [],
+					"versionCoverage": []
+				}
+			},
+			"method": "getEntityDetails",
+			"status": 200
+		}
+	]
+}

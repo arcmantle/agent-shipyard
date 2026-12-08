@@ -34,3 +34,9 @@ test("object keys are normalized and may not merge", () => {
 	expect(() => createNormalizer()({ "2026-01-01T00:00:00Z": 1, "2027-01-01T00:00:00Z": 2 })).toThrow(/merges/);
 	void ref2;
 });
+
+test("a snapshot digest is a placeholder, and a content hash is not", () => {
+	const a = "a".repeat(64), b = "b".repeat(64);
+	const out = createNormalizer()({ snapshotDigest: a, contentHash: a, text: `Snapshot: ${a}\nSnapshot: ${b}\nSnapshot: ${a}` });
+	expect(out).toEqual({ contentHash: a, snapshotDigest: "<digest#1>", text: "Snapshot: <digest#1>\nSnapshot: <digest#2>\nSnapshot: <digest#1>" });
+});

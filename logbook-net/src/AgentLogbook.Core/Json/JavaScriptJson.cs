@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AgentLogbook.Core.Json;
 
@@ -45,6 +47,68 @@ internal static class JavaScriptJson
 		}
 
 		json.Append('"');
+	}
+
+	/// <summary>Appends a JSON value as <c>JSON.stringify</c> writes it: compact, keys in the order of insertion, strings with the escapes above.</summary>
+	internal static void AppendNode(StringBuilder json, JsonNode? node)
+	{
+		switch (node)
+		{
+			case null:
+				json.Append("null");
+				break;
+			case JsonObject obj:
+				json.Append('{');
+				var first = true;
+				foreach (var (key, value) in obj)
+				{
+					if (!first)
+					{
+						json.Append(',');
+					}
+
+					first = false;
+					AppendString(json, key);
+					json.Append(':');
+					AppendNode(json, value);
+				}
+
+				json.Append('}');
+				break;
+			case JsonArray array:
+				json.Append('[');
+				for (var index = 0; index < array.Count; index++)
+				{
+					if (index > 0)
+					{
+						json.Append(',');
+					}
+
+					AppendNode(json, array[index]);
+				}
+
+				json.Append(']');
+				break;
+			default:
+				if (node.GetValueKind() == JsonValueKind.String)
+				{
+					AppendString(json, node.GetValue<string>());
+				}
+				else if (node.GetValueKind() == JsonValueKind.Number)
+				{
+					// JSON.stringify writes 1.0 as 1 and 1e3 as 1000.
+					var number = node.GetValue<double>();
+					json.Append(number == Math.Floor(number) && Math.Abs(number) < 1e15
+						? ((long)number).ToString(System.Globalization.CultureInfo.InvariantCulture)
+						: number.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+				}
+				else
+				{
+					json.Append(node.ToJsonString());
+				}
+
+				break;
+		}
 	}
 
 	private static void AppendUnicodeEscape(StringBuilder json, char c) => json.Append("\\u").Append(((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));

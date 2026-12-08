@@ -39,6 +39,7 @@ public static class CliApp
 		new RelationsCommand(),
 		new PlanEntryCommand(),
 		new CommentCommand(),
+		new IssueBreakdownCommand(),
 		new ContextCommand(),
 		new NextWorkCommand(),
 		new OrphansCommand(),

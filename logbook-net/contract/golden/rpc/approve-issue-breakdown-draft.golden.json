@@ -1,0 +1,211 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "c0f12ce086a891d626ceff2eca927e3f1099317b1603b2273025423bd153c69e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Breakdown owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "2ad915a7e30a5a02483bf31fe37f77a36c95147068dc9f3c8080717658a25663",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Existing issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"approvedAt": null,
+					"createdIssueReferences": [],
+					"id": "<uuid#4>",
+					"issues": [
+						{
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"key": "first",
+							"outcome": "Outcome first.",
+							"relationReferences": [],
+							"scope": [
+								"Scope item."
+							],
+							"title": "Issue first",
+							"workMode": "AFK"
+						},
+						{
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"key": "second",
+							"outcome": "Outcome second.",
+							"parentKey": "first",
+							"relationReferences": [
+								{
+									"relationType": "blocks",
+									"targetKey": "first"
+								},
+								{
+									"relationType": "blocks",
+									"targetReference": "<ref#2>"
+								}
+							],
+							"scope": [
+								"Scope item."
+							],
+							"title": "Issue second",
+							"workMode": "AFK"
+						}
+					],
+					"snapshotDigest": "<digest#1>",
+					"status": "active",
+					"targetId": "<uuid#2>",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "createIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"createdIssueReferences": [
+						"<ref#3>",
+						"<ref#4>"
+					],
+					"status": "approved",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "approveIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"createdIssueReferences": [
+						"<ref#3>",
+						"<ref#4>"
+					],
+					"status": "approved",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "approveIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"approvedAt": "<timestamp>",
+					"createdIssueReferences": [
+						"<ref#3>",
+						"<ref#4>"
+					],
+					"id": "<uuid#4>",
+					"issues": [
+						{
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"key": "first",
+							"outcome": "Outcome first.",
+							"relationReferences": [],
+							"scope": [
+								"Scope item."
+							],
+							"title": "Issue first",
+							"workMode": "AFK"
+						},
+						{
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"key": "second",
+							"outcome": "Outcome second.",
+							"parentKey": "first",
+							"relationReferences": [
+								{
+									"relationType": "blocks",
+									"targetKey": "first"
+								},
+								{
+									"relationType": "blocks",
+									"targetReference": "<ref#2>"
+								}
+							],
+							"scope": [
+								"Scope item."
+							],
+							"title": "Issue second",
+							"workMode": "AFK"
+						}
+					],
+					"snapshotDigest": "<digest#1>",
+					"status": "approved",
+					"targetId": "<uuid#2>",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "getIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Issue-breakdown draft not found."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "getLatestIssueBreakdownDraft",
+			"status": 200
+		}
+	]
+}

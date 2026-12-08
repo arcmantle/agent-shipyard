@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"--snapshot-digest must be a 64-character lowercase SHA-256 digest.\"}\n",
+	"stdout": ""
+}

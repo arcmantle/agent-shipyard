@@ -1,0 +1,12 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"createdIssueReferences": [
+			"<ref#1>",
+			"<ref#2>"
+		],
+		"status": "approved",
+		"targetReference": "<ref#3>"
+	}
+}

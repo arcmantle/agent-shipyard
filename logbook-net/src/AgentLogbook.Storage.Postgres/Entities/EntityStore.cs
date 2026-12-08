@@ -295,6 +295,26 @@ public static class EntityStore
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? commentId, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListIssueCommentHistoryAsync(commentId), cancellationToken);
 
+	/// <summary>Stores a proposed issue graph for an initiative or user story. An earlier active draft of the target is superseded.</summary>
+	public static Task<IssueBreakdownDraft> CreateIssueBreakdownDraftAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, CreateIssueBreakdownDraftRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.CreateIssueBreakdownDraftAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>A draft by its ID.</summary>
+	public static Task<IssueBreakdownDraft> GetIssueBreakdownDraftAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? draftId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetIssueBreakdownDraftAsync(draftId), cancellationToken);
+
+	/// <summary>The active draft of a target.</summary>
+	public static Task<IssueBreakdownDraft> GetLatestIssueBreakdownDraftAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? targetId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetLatestIssueBreakdownDraftAsync(targetId), cancellationToken);
+
+	/// <summary>Creates the whole issue graph of a draft in one transaction when the digest is the digest of the draft.</summary>
+	public static Task<IssueBreakdownApprovalResult> ApproveIssueBreakdownDraftAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ApproveIssueBreakdownDraftRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ApproveIssueBreakdownDraftAsync(actorSubject, request), cancellationToken);
+
 	/// <summary>Confirms a Plan when the digest is the digest of its current state and it has no active question.</summary>
 	public static Task<PlanConfirmationResult> ConfirmPlanAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ConfirmPlanRequest request, CancellationToken cancellationToken = default) =>

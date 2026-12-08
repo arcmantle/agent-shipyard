@@ -1,0 +1,12 @@
+{
+	"id": "cli/issue-breakdown-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "issue-breakdown-command-help-project"
+	},
+	"argv": [
+		"help",
+		"issue-breakdown"
+	],
+	"stdout": "text"
+}

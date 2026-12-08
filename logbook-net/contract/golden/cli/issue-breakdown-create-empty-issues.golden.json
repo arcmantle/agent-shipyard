@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Issue-breakdown input must be a JSON object with a non-empty issues array.\"}\n",
+	"stdout": ""
+}

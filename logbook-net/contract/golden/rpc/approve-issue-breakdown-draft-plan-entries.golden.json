@@ -1,0 +1,129 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "c0f12ce086a891d626ceff2eca927e3f1099317b1603b2273025423bd153c69e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Breakdown owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "31d4b9e3dc51adf4fff4d1c80b1965c1580f4848a9519020ec06f79acac434bd",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "plan",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Plan",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "859725c23954422eecada8f7d914ad0893d0017e0ff6eb9ab6f86459136d6257",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"planId": "<uuid#3>",
+					"reference": "<ref#3>",
+					"referencedEntityIds": [],
+					"revision": 1,
+					"role": "decision",
+					"scopeDirection": null,
+					"shortReference": "<sref#3>",
+					"supersededEntryIds": [],
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createPlanEntry",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"approvedAt": null,
+					"createdIssueReferences": [],
+					"id": "<uuid#5>",
+					"issues": [
+						{
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"key": "first",
+							"outcome": "Outcome first.",
+							"planEntryIds": [
+								"<uuid#4>"
+							],
+							"relationReferences": [],
+							"scope": [
+								"Scope item."
+							],
+							"title": "Issue first",
+							"workMode": "AFK"
+						}
+					],
+					"snapshotDigest": "<digest#1>",
+					"status": "active",
+					"targetId": "<uuid#2>",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "createIssueBreakdownDraft",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"createdIssueReferences": [
+						"<ref#4>"
+					],
+					"status": "approved",
+					"targetReference": "<ref#1>"
+				}
+			},
+			"method": "approveIssueBreakdownDraft",
+			"status": 200
+		}
+	]
+}

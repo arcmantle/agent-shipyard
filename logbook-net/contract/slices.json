@@ -320,6 +320,27 @@
 					"remainder": "The test that creates a comment as a second authenticated user needs a host with authentication, so it moves to the issue that runs the contract against an authenticated host."
 				}
 			]
+		},
+		{
+			"id": "issue-breakdowns",
+			"claimed": true,
+			"description": "Issue-breakdown drafts through the Local API host, the CLI and the TypeScript HttpStore: create, show, latest and approve; the digest of the exact proposed snapshot; the superseded, active and approved states; the stale answer that returns the current draft; and the atomic approval that creates the issues, the parent structure, the relations and the Plan-entry provenance in one transaction. The snapshot digest hashes the random target ID and reference, so the recorder and the parity run replace it with a placeholder, and the .NET tests check the digest algorithm against a vector from the TypeScript release. The three MCP tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are tested in the .NET MCP process tests, because their schema differs from TypeScript.",
+			"surfaces": [
+				"cli:issue-breakdown approve",
+				"cli:issue-breakdown create",
+				"cli:issue-breakdown latest",
+				"cli:issue-breakdown show",
+				"rpc:approveIssueBreakdownDraft",
+				"rpc:createIssueBreakdownDraft",
+				"rpc:getIssueBreakdownDraft",
+				"rpc:getLatestIssueBreakdownDraft"
+			],
+			"storage": [
+				{
+					"group": "Issue-breakdown drafts",
+					"tests": "all"
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -412,17 +433,6 @@
 			]
 		},
 		{
-			"group": "CLI family: issue-breakdowns",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:issue-breakdown",
-				"cli:issue-breakdown approve",
-				"cli:issue-breakdown create",
-				"cli:issue-breakdown latest",
-				"cli:issue-breakdown show"
-			]
-		},
-		{
 			"group": "CLI family: kanban",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
@@ -449,16 +459,6 @@
 			"surfaces": [
 				"rpc:getDatabaseSnapshot",
 				"rpc:getSnapshotSignature"
-			]
-		},
-		{
-			"group": "RPC owner: issue-breakdown-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:approveIssueBreakdownDraft",
-				"rpc:createIssueBreakdownDraft",
-				"rpc:getIssueBreakdownDraft",
-				"rpc:getLatestIssueBreakdownDraft"
 			]
 		},
 		{
@@ -525,7 +525,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",
@@ -608,7 +608,6 @@
 			"group": "Storage-driver groups",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"storage:Issue-breakdown drafts",
 				"storage:Prospector settings",
 				"storage:Search",
 				"storage:canonical revision patch hashes",
@@ -631,6 +630,13 @@
 			"reason": "The command without a subcommand and with --json prints the general help in TypeScript. That help lists every command, so it matches only when all commands are ported. The five subcommands are claimed by the issue-comments slice.",
 			"surfaces": [
 				"cli:comment"
+			]
+		},
+		{
+			"group": "CLI family: issue-breakdowns",
+			"reason": "The command without a subcommand and with --json prints the general help in TypeScript. That help lists every command, so it matches only when all commands are ported. The four subcommands are claimed by the issue-breakdowns slice.",
+			"surfaces": [
+				"cli:issue-breakdown"
 			]
 		}
 	]

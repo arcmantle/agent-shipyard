@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: issue-breakdown approve <draftId> --snapshot-digest <digest>\"}\n",
+	"stdout": ""
+}

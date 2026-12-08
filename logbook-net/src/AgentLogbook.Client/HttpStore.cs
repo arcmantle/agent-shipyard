@@ -282,6 +282,26 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<IReadOnlyList<IssueCommentHistoryEntry>>(IssueCommentRpc.ListHistoryMethod, new ListIssueCommentHistoryRequest(commentId), cancellationToken)
 		?? throw new HttpStoreProtocolException(IssueCommentRpc.ListHistoryMethod, "the result is empty.");
 
+	/// <summary>Stores a proposed issue graph for a target. The issues keep the JSON of the input.</summary>
+	public async Task<IssueBreakdownDraft> CreateIssueBreakdownDraftAsync(string targetId, System.Text.Json.Nodes.JsonArray issues, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueBreakdownDraft>(IssueBreakdownRpc.CreateMethod, new CreateIssueBreakdownDraftRequest(targetId, issues), cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueBreakdownRpc.CreateMethod, "the result is empty.");
+
+	/// <summary>A draft by its ID.</summary>
+	public async Task<IssueBreakdownDraft> GetIssueBreakdownDraftAsync(string draftId, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueBreakdownDraft>(IssueBreakdownRpc.GetMethod, new GetIssueBreakdownDraftRequest(draftId), cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueBreakdownRpc.GetMethod, "the result is empty.");
+
+	/// <summary>The active draft of a target.</summary>
+	public async Task<IssueBreakdownDraft> GetLatestIssueBreakdownDraftAsync(string targetId, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueBreakdownDraft>(IssueBreakdownRpc.GetLatestMethod, new GetLatestIssueBreakdownDraftRequest(targetId), cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueBreakdownRpc.GetLatestMethod, "the result is empty.");
+
+	/// <summary>Creates the issue graph of a draft, or returns the current draft when the digest is stale.</summary>
+	public async Task<IssueBreakdownApprovalResult> ApproveIssueBreakdownDraftAsync(string draftId, string snapshotDigest, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueBreakdownApprovalResult>(IssueBreakdownRpc.ApproveMethod, new ApproveIssueBreakdownDraftRequest(draftId, snapshotDigest), cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueBreakdownRpc.ApproveMethod, "the result is empty.");
+
 	/// <summary>Adds an entry to a Plan.</summary>
 	public async Task<PlanEntrySummary> CreatePlanEntryAsync(CreatePlanEntryRequest request, CancellationToken cancellationToken = default) =>
 		await CallAsync<PlanEntrySummary>(PlanEntryRpc.CreateMethod, request, cancellationToken)

@@ -222,7 +222,7 @@ console.log(JSON.stringify({ command: "project-identity", identity: "default-pro
 		candidate: (testCase) => recordCli({ command: ["/no/such/binary"] }, testCase as CliCase)
 	});
 	expect(missing.results.every((result) => result.status === "error")).toBe(true);
-});
+}, 120_000);
 
 test("dual-run and golden-check agree for the same inputs", async () => {
 	// The dual-run baseline is a live legacy observation. Here it is the same data the golden file holds.

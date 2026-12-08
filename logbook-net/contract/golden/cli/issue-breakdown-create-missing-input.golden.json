@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"--input-file is required for issue-breakdown create.\"}\n",
+	"stdout": ""
+}

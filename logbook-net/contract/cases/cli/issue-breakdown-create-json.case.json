@@ -1,0 +1,34 @@
+{
+	"id": "cli/issue-breakdown-create-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "issue-breakdown-create-json-project",
+		"files": {
+			"issues.json": "{\n  \"issues\": [\n    {\n      \"key\": \"first\",\n      \"title\": \"Issue first\",\n      \"outcome\": \"Outcome first.\",\n      \"workMode\": \"AFK\",\n      \"scope\": [\n        \"Scope item.\"\n      ],\n      \"acceptanceCriteria\": [\n        \"Criterion.\"\n      ],\n      \"relationReferences\": []\n    },\n    {\n      \"key\": \"second\",\n      \"title\": \"Issue second\",\n      \"outcome\": \"Outcome second.\",\n      \"workMode\": \"AFK\",\n      \"scope\": [\n        \"Scope item.\"\n      ],\n      \"acceptanceCriteria\": [\n        \"Criterion.\"\n      ],\n      \"relationReferences\": [\n        {\n          \"relationType\": \"blocks\",\n          \"targetKey\": \"first\"\n        }\n      ],\n      \"parentKey\": \"first\"\n    }\n  ]\n}\n",
+			"empty.json": "{\"issues\":[]}\n",
+			"bad-issue.json": "{\"issues\":[{\"key\":\"first\",\"title\":\"Issue first\",\"outcome\":\"Outcome first.\",\"workMode\":\"AFK\",\"scope\":[\"Scope item.\"],\"acceptanceCriteria\":[\"Criterion.\"],\"relationReferences\":[]},{\"key\":\"x\"}]}\n",
+			"not-object.json": "[1,2]\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		}
+	],
+	"argv": [
+		"issue-breakdown",
+		"create",
+		"${initiative.reference}",
+		"--input-file",
+		"issues.json",
+		"--json"
+	],
+	"stdout": "json"
+}
