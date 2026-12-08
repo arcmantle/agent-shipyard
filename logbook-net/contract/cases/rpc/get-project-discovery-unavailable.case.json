@@ -1,0 +1,12 @@
+{
+	"id": "rpc/get-project-discovery-unavailable",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "getProjectDiscovery",
+			"params": {
+				"projectId": "PROJ404"
+			}
+		}
+	]
+}

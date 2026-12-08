@@ -1,0 +1,41 @@
+{
+	"id": "cli/create-with-link-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "create-with-link-human-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Focus issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "focus"
+		}
+	],
+	"argv": [
+		"create",
+		"handoff",
+		"--title",
+		"Resume work",
+		"--link",
+		"handsOff",
+		"${focus.reference}"
+	],
+	"stdout": "text"
+}

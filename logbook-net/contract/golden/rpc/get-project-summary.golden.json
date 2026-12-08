@@ -1,0 +1,363 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "e1cda8ee70c00d36a87fa1d1f53ce71f57539372d3f4766017a563c199fc46bd",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "project",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Summary project",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "a7c04a65485189fd9e34441e99b2dc3562f60eda892bcc85978d1f59198143f1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "epic",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Summary epic",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "d15c42bafbabb0833a15383c5485a59637861caa7e694a16e686c140709625ba",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Summary initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "09174bd095bf925e57706d96d7b2bdf94d7e80afdbd21303add7ada27a29854f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Open issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "f10d0c78cacbd5e9df7620422f08805cd789019d8fa1bcabca48c229b70434da",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "done",
+					"title": "Done issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "ec3bddf764088516d87c0c7653dfafaae98c60051f33a5aa36a18906ed254515",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#7>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#6>",
+					"revision": 1,
+					"shortReference": "<sref#6>",
+					"status": "deferred",
+					"title": "Deferred issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "3be8e46f5bd5ce61533b09e9c4e303172296c0b9d3eded78baaa98ab30ec8543",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#8>",
+					"kind": "prd",
+					"priority": null,
+					"reference": "<ref#7>",
+					"revision": 1,
+					"shortReference": "<sref#7>",
+					"status": "draft",
+					"title": "Summary PRD",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "f68373caf2fc4cd888cf7b9be2d233cf9652469e6fa04de85ffa0ce13fc55c18",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#9>",
+					"kind": "userStory",
+					"priority": null,
+					"reference": "<ref#8>",
+					"revision": 1,
+					"shortReference": "<sref#8>",
+					"status": "draft",
+					"title": "Summary story",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "81ad3c8abb9d463200c9bccf7b5b45d96ef3b6a5ec83120464d779e1b9dcea42",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#10>",
+					"kind": "plan",
+					"priority": null,
+					"reference": "<ref#9>",
+					"revision": 1,
+					"shortReference": "<sref#9>",
+					"status": "draft",
+					"title": "Summary plan",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "18afabc880a094a7e9e0703a3d28e1555b0d4071c9750528448121ee0e7c7e6f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#11>",
+					"kind": "adr",
+					"priority": null,
+					"reference": "<ref#10>",
+					"revision": 1,
+					"shortReference": "<sref#10>",
+					"status": "current",
+					"title": "Summary ADR",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": "technical",
+					"contentHash": "a613089d2203417e20fa0922c873f27c159c61bc0aff3b41b96684ad5cdd15a0",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#12>",
+					"kind": "debt",
+					"priority": "high",
+					"reference": "<ref#11>",
+					"revision": 1,
+					"shortReference": "<sref#11>",
+					"status": "open",
+					"title": "Summary debt",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"counts": {
+						"completedInitiatives": 0,
+						"epics": 1,
+						"initiatives": 1
+					},
+					"epics": [
+						{
+							"epic": {
+								"category": null,
+								"contentHash": "a7c04a65485189fd9e34441e99b2dc3562f60eda892bcc85978d1f59198143f1",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#3>",
+								"kind": "epic",
+								"priority": null,
+								"reference": "<ref#2>",
+								"revision": 1,
+								"shortReference": "<sref#2>",
+								"status": "draft",
+								"title": "Summary epic",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"initiatives": [
+								{
+									"adrCount": 1,
+									"completedIssueCount": 1,
+									"contextTermCount": 0,
+									"debtCount": 1,
+									"initiative": {
+										"category": null,
+										"contentHash": "d15c42bafbabb0833a15383c5485a59637861caa7e694a16e686c140709625ba",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"id": "<uuid#4>",
+										"kind": "initiative",
+										"priority": null,
+										"reference": "<ref#3>",
+										"revision": 1,
+										"shortReference": "<sref#3>",
+										"status": "active",
+										"title": "Summary initiative",
+										"type": null,
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									},
+									"issueCount": 2,
+									"planCount": 1,
+									"prdCount": 1,
+									"totalIssueCount": 3,
+									"userStoryCount": 1
+								}
+							]
+						}
+					],
+					"kind": "available",
+					"project": {
+						"category": null,
+						"contentHash": "e1cda8ee70c00d36a87fa1d1f53ce71f57539372d3f4766017a563c199fc46bd",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#2>",
+						"kind": "project",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "draft",
+						"title": "Summary project",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "getProjectSummary",
+			"status": 200
+		}
+	]
+}

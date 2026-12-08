@@ -146,6 +146,56 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<List<EntityRecord>>(EntityRpc.ListOrphansMethod, string.IsNullOrEmpty(kind) ? null : new ListOrphansRequest(kind), cancellationToken)
 		?? throw new HttpStoreProtocolException(EntityRpc.ListOrphansMethod, "the result is empty.");
 
+	/// <summary>Lists every relation of the current project.</summary>
+	public async Task<IReadOnlyList<RelationRecord>> ListAllRelationsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<List<RelationRecord>>(ProjectReadRpc.ListAllRelationsMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.ListAllRelationsMethod, "the result is empty.");
+
+	/// <summary>Adds the relations that the project does not have yet. The result counts the new ones.</summary>
+	public async Task<ApplyRelationsResult> ApplyRelationsAsync(IReadOnlyList<RelationRecord> relations, CancellationToken cancellationToken = default) =>
+		await CallAsync<ApplyRelationsResult>(ProjectReadRpc.ApplyRelationsMethod, new ApplyRelationsRequest(relations), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.ApplyRelationsMethod, "the result is empty.");
+
+	/// <summary>Lists the ADRs of the current project that no initiative records.</summary>
+	public async Task<IReadOnlyList<EntityRecord>> ListProjectAdrsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<List<EntityRecord>>(ProjectReadRpc.ListProjectAdrsMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.ListProjectAdrsMethod, "the result is empty.");
+
+	/// <summary>Lists the projects of the tenant with their counts. A <paramref name="projectId"/> that is not a project reports <c>unavailable</c>.</summary>
+	public async Task<ProjectDiscovery> GetProjectDiscoveryAsync(string? projectId = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectDiscovery>(ProjectReadRpc.GetProjectDiscoveryMethod, projectId is null ? null : new ProjectIdRequest(projectId), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.GetProjectDiscoveryMethod, "the result is empty.");
+
+	/// <summary>Reads the epics of a project with the counts of their initiatives.</summary>
+	public async Task<ProjectSummary> GetProjectSummaryAsync(string projectId, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectSummary>(ProjectReadRpc.GetProjectSummaryMethod, new ProjectIdRequest(projectId), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.GetProjectSummaryMethod, "the result is empty.");
+
+	/// <summary>Reads one initiative.</summary>
+	public async Task<InitiativeDetail> GetInitiativeDetailAsync(string initiativeId, CancellationToken cancellationToken = default) =>
+		await CallAsync<InitiativeDetail>(ProjectReadRpc.GetInitiativeDetailMethod, new GetInitiativeDetailRequest(initiativeId), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.GetInitiativeDetailMethod, "the result is empty.");
+
+	/// <summary>Reads the records of one tab of an initiative page.</summary>
+	public async Task<InitiativeTabData> GetInitiativeTabAsync(string initiativeId, string tab, CancellationToken cancellationToken = default) =>
+		await CallAsync<InitiativeTabData>(ProjectReadRpc.GetInitiativeTabMethod, new GetInitiativeTabRequest(initiativeId, tab), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.GetInitiativeTabMethod, "the result is empty.");
+
+	/// <summary>Reads a text that changes when the data of the tenant changes.</summary>
+	public async Task<string> GetSnapshotSignatureAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<string>(ProjectReadRpc.GetSnapshotSignatureMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.GetSnapshotSignatureMethod, "the result is empty.");
+
+	/// <summary>Lists the users of the tenant.</summary>
+	public async Task<IReadOnlyList<UserDirectoryRecord>> ListUsersAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<List<UserDirectoryRecord>>(ProjectReadRpc.ListUsersMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.ListUsersMethod, "the result is empty.");
+
+	/// <summary>Registers a user, or changes the display name of a known user.</summary>
+	public async Task<UserDirectoryRecord> UpsertUserAsync(string authenticationSubject, string? displayName = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<UserDirectoryRecord>(ProjectReadRpc.UpsertUserMethod, new UpsertUserRequest(authenticationSubject, displayName), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectReadRpc.UpsertUserMethod, "the result is empty.");
+
 	/// <summary>Sets the status of an entity. The result has the stored status and the status it had before.</summary>
 	public async Task<StatusUpdateResult> UpdateEntityStatusAsync(string entityId, string status, CancellationToken cancellationToken = default) =>
 		await CallAsync<StatusUpdateResult>(EntityLifecycleRpc.UpdateStatusMethod, new UpdateEntityStatusRequest(entityId, status), cancellationToken)

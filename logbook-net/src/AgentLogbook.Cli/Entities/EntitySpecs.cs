@@ -30,6 +30,7 @@ internal static class EntitySpecs
 			new OptionSpec("--priority <priority>", "Set a priority. Debt creation requires a priority.", AllowedValues: Schema.EntityPriorities),
 			new OptionSpec("--type <type>", "Set a kind-specific entity type.", AllowedValues: ["pioneer-map", "pioneer-ticket"]),
 			new OptionSpec("--parent <id>", "Structural parent ID when one is required by the workflow."),
+			new OptionSpec("--link <relationType> <targetId>", "Create a relation from the new entity to a target. Repeat for each link."),
 			new OptionSpec("--status <status>", "Override the default initial status.", AllowedValues: Statuses),
 			new OptionSpec("--body-file <path|->", "Read the authored markdown body from a file, or from stdin when the value is `-`."),
 		],
@@ -40,6 +41,7 @@ internal static class EntitySpecs
 			"agent-logbook create prd --title \"Handoff support\" --parent INIT1",
 			"agent-logbook create issue --title \"Add help schema\" --parent INIT1",
 			"agent-logbook create debt --title \"Replace legacy worker\" --parent INIT1 --category technical --priority high",
+			"agent-logbook create handoff --title \"Resume export work\" --body-file - --link handsOff ISS1",
 			"agent-logbook create issue --title \"Split parser edge cases\" --parent ISS1",
 			"agent-logbook create issue --title \"Add help schema\" --parent INIT1 --body-file /tmp/iss1.md",
 		],
@@ -50,7 +52,9 @@ internal static class EntitySpecs
 			"Issues can be created under initiatives as tracked work, or under other issues as structural sub-issues.",
 			"If no status is supplied, the CLI uses the first status in the workflow for that kind.",
 			"Use `--body-file` for multiline markdown to avoid shell quoting problems.",
+			"Use `--link` to create graph relations atomically with the entity.",
 			"Debt requires one project, epic, initiative, or issue parent, plus category and priority.",
+			"Create a handoff with `--title`, `--body-file`, and `--link handsOff <focusId>`.",
 		],
 		Output: new OutputSpec(Human: ["<id> <kind> <status> <title>"], Json: ["operation", "reference", "status", "revision"]));
 

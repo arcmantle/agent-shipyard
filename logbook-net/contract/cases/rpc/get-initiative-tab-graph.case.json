@@ -1,0 +1,21 @@
+{
+	"id": "rpc/get-initiative-tab-graph",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"method": "getInitiativeTab",
+			"params": {
+				"initiativeId": "${initiative.id}",
+				"tab": "graph"
+			}
+		}
+	]
+}

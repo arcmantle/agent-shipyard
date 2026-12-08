@@ -1,0 +1,43 @@
+{
+	"id": "cli/create-link-forbidden-pair",
+	"surface": "cli",
+	"workspace": {
+		"folder": "create-link-forbidden-pair-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Focus issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "focus"
+		}
+	],
+	"argv": [
+		"create",
+		"handoff",
+		"--title",
+		"Resume work",
+		"--link",
+		"blocks",
+		"${focus.reference}",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

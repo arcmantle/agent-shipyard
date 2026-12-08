@@ -1,0 +1,76 @@
+{
+	"id": "rpc/apply-relations",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "first",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "First issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "second",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Second issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "link",
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${first.id}",
+				"toId": "${second.id}",
+				"relationType": "blocks"
+			}
+		},
+		{
+			"method": "applyRelations",
+			"params": {
+				"relations": [
+					{
+						"fromId": "${first.id}",
+						"toId": "${second.id}",
+						"type": "blocks",
+						"createdBy": "${link.relation.createdBy}",
+						"createdAt": "${link.relation.createdAt}"
+					},
+					{
+						"fromId": "${second.id}",
+						"toId": "${first.id}",
+						"type": "relatesTo",
+						"createdBy": "system",
+						"createdAt": "${link.relation.createdAt}"
+					}
+				]
+			}
+		},
+		{
+			"method": "applyRelations",
+			"params": {
+				"relations": [
+					{
+						"fromId": "${second.id}",
+						"toId": "${first.id}",
+						"type": "relatesTo",
+						"createdBy": "system",
+						"createdAt": "${link.relation.createdAt}"
+					}
+				]
+			}
+		}
+	]
+}

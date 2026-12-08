@@ -186,19 +186,21 @@ public class EntityStoreTests
 	}
 
 	[Test]
-	public async Task Links_are_refused_until_the_link_feature_is_ported()
+	public async Task Initial_links_are_created_with_the_entity_and_a_refused_link_leaves_nothing_behind()
 	{
-		var (_, runtime) = await NewDatabaseAsync();
+		var (database, runtime) = await NewDatabaseAsync();
 		await using var _ = runtime;
+		var initiative = await CreateAsync(runtime, Entity("initiative", "Initiative"));
+		var focus = await CreateAsync(runtime, Entity("issue", "Focus", initiative.Id));
 
-		var failure = await ExpectFailureAsync(() => CreateAsync(runtime, new CreateEntityRequest
-		{
-			Kind = "initiative",
-			Title = "x",
-			Links = [new EntityLinkRequest("relatesTo", "ISS_1")],
-		}));
+		var handoff = await CreateAsync(runtime, new CreateEntityRequest { Kind = "handoff", Title = "Resume", Links = [new EntityLinkRequest("handsOff", focus.Id)] });
+		var before = await database.ScalarAsync<long>("SELECT count(*) FROM entities");
+		var failure = await ExpectFailureAsync(() => CreateAsync(runtime, new CreateEntityRequest { Kind = "handoff", Title = "Bad", Links = [new EntityLinkRequest("blocks", focus.Id)] }));
 
-		await Assert.That(failure.Message).Contains("Relations cannot be created together with an entity");
+		var relations = await EntityStore.QueryRelationsAsync(runtime, Tenant, null, new QueryEntityRelationsRequest { EntityId = handoff.Id, Direction = "outgoing" });
+		await Assert.That(relations.Outgoing.Select(link => (link.RelationType, link.Entity.Id))).IsEquivalentTo(new[] { ("handsOff", focus.Id) });
+		await Assert.That(failure.Message).IsEqualTo("Relation blocks is not allowed from handoff to issue. Valid relation types: handsOff.");
+		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM entities")).IsEqualTo(before);
 	}
 
 	[Test]

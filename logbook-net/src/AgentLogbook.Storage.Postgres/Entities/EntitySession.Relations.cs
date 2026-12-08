@@ -19,6 +19,14 @@ internal sealed partial class EntitySession
 		var toSelector = request.ToId ?? "undefined";
 		await AssertSelectedProjectEntityAsync(fromSelector, includeTombstone: false);
 		await AssertSelectedProjectEntityAsync(toSelector, includeTombstone: false);
+		return await LinkCoreAsync(actorId, request);
+	}
+
+	/// <summary>The link without the project checks. Entity creation uses it for the initial links of the new entity.</summary>
+	private async Task<LinkResult> LinkCoreAsync(string actorId, RelationRequest request)
+	{
+		var fromSelector = request.FromId ?? "undefined";
+		var toSelector = request.ToId ?? "undefined";
 		if (request.FromId is not null && request.FromId == request.ToId)
 		{
 			throw new EntityException("Cannot create a relation from an entity to itself.");
@@ -147,7 +155,7 @@ internal sealed partial class EntitySession
 			"SELECT from_id::text AS FromId, to_id::text AS ToId, type AS Type, coalesce(created_by::text, @system) AS CreatedBy, created_at AS CreatedAt FROM relations WHERE tenant_id = @tenantId AND from_id = @fromId::uuid AND to_id = @toId::uuid AND type = @type",
 			new { tenantId, fromId = relation.FromId, toId = relation.ToId, type = relation.Type, system = SystemUserId })).First();
 
-	private async Task<List<RelationRow>> GetProjectRelationsAsync() =>
+	private async Task<List<RelationRow>> GetProjectRelationsAsync(string? scopeProjectId = null) =>
 		await Query<RelationRow>(
 			"""
 			SELECT relations.from_id::text AS FromId, relations.to_id::text AS ToId, relations.type AS Type
@@ -159,7 +167,7 @@ internal sealed partial class EntitySession
 				AND source.tombstone = false AND target.tombstone = false
 			ORDER BY relations.from_id, relations.to_id, relations.type
 			""",
-			new { tenantId, projectId });
+			new { tenantId, projectId = scopeProjectId ?? projectId });
 
 	private async Task<bool> HasTypedPathAsync(string startId, string targetId, string relationType) =>
 		CollectReachable([.. (await GetProjectRelationsAsync()).Where(relation => relation.Type == relationType)], startId).Contains(targetId);

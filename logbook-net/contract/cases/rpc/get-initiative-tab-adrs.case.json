@@ -1,0 +1,30 @@
+{
+	"id": "rpc/get-initiative-tab-adrs",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "adr",
+			"method": "createEntity",
+			"params": {
+				"kind": "adr",
+				"title": "Tab ADR",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "getInitiativeTab",
+			"params": {
+				"initiativeId": "${initiative.id}",
+				"tab": "adrs"
+			}
+		}
+	]
+}

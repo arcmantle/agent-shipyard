@@ -112,6 +112,12 @@ public sealed class CommandCatalog
 	{
 		var valueStart = spec.Name.IndexOf(" <", StringComparison.Ordinal);
 		var names = (valueStart < 0 ? spec.Name : spec.Name[..valueStart]).Split(", ");
+		// A name with two values, like `--link <relationType> <targetId>`, takes both after one occurrence and can repeat.
+		if (valueStart >= 0 && spec.Name.Count(character => character == '<') == 2)
+		{
+			return new Option<string[]>(names[0], names[1..]) { Description = spec.Description, Arity = new ArgumentArity(2, 2), AllowMultipleArgumentsPerToken = true };
+		}
+
 		return valueStart < 0
 			? new Option<bool>(names[0], names[1..]) { Description = spec.Description, Arity = ArgumentArity.Zero }
 			: new Option<string>(names[0], names[1..])

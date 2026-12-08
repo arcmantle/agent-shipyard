@@ -1,0 +1,36 @@
+{
+	"id": "rpc/upsert-user",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "upsertUser",
+			"params": {
+				"authenticationSubject": "entra:alice",
+				"displayName": "Alice"
+			}
+		},
+		{
+			"method": "upsertUser",
+			"params": {
+				"authenticationSubject": "entra:alice",
+				"displayName": ""
+			}
+		},
+		{
+			"method": "upsertUser",
+			"params": {
+				"authenticationSubject": "entra:alice",
+				"displayName": "  Alice B  "
+			}
+		},
+		{
+			"method": "upsertUser",
+			"params": {
+				"authenticationSubject": "entra:bob"
+			}
+		},
+		{
+			"method": "listUsers"
+		}
+	]
+}

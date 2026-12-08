@@ -1,0 +1,58 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "b3e536465cd11877ac47619be4221fac75424b08f5f1cd2c0fd2cee0def11ae0",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"initiative": {
+						"body": "Initiative body",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "b3e536465cd11877ac47619be4221fac75424b08f5f1cd2c0fd2cee0def11ae0",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#2>",
+						"kind": "initiative",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "draft",
+						"title": "Parity initiative",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "getInitiativeDetail",
+			"status": 200
+		}
+	]
+}

@@ -1,0 +1,26 @@
+{
+	"id": "rpc/list-project-adrs",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "recorded",
+			"method": "createEntity",
+			"params": {
+				"kind": "adr",
+				"title": "Recorded ADR",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "listProjectAdrs"
+		}
+	]
+}

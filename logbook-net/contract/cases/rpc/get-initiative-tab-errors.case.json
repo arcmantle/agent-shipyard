@@ -1,0 +1,47 @@
+{
+	"id": "rpc/get-initiative-tab-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "getInitiativeTab",
+			"params": {
+				"initiativeId": "${initiative.id}",
+				"tab": "nonsense"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getInitiativeTab",
+			"params": {
+				"initiativeId": "${issue.id}",
+				"tab": "issues"
+			},
+			"expectError": true
+		},
+		{
+			"method": "getInitiativeTab",
+			"params": {
+				"initiativeId": "missing",
+				"tab": "issues"
+			},
+			"expectError": true
+		}
+	]
+}

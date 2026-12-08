@@ -1,0 +1,21 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#2>",
+						"toId": "<uuid#3>",
+						"type": "contains"
+					}
+				]
+			},
+			"method": "listAllRelations",
+			"status": 200
+		}
+	]
+}

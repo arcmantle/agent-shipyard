@@ -1,0 +1,9 @@
+{
+	"id": "rpc/list-users-empty",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "listUsers"
+		}
+	]
+}

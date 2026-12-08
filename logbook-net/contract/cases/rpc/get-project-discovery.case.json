@@ -1,0 +1,42 @@
+{
+	"id": "rpc/get-project-discovery",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "project",
+			"method": "createEntity",
+			"params": {
+				"kind": "project",
+				"title": "Parity project"
+			}
+		},
+		{
+			"as": "epic",
+			"method": "createEntity",
+			"params": {
+				"kind": "epic",
+				"title": "Parity epic",
+				"parentId": "${project.id}"
+			}
+		},
+		{
+			"as": "done",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Done initiative",
+				"parentId": "${epic.id}"
+			}
+		},
+		{
+			"method": "updateEntityStatus",
+			"params": {
+				"entityId": "${done.id}",
+				"status": "done"
+			}
+		},
+		{
+			"method": "getProjectDiscovery"
+		}
+	]
+}

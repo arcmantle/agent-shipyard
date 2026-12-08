@@ -27,7 +27,8 @@
 				{
 					"group": "Stable identity and Canonical reference",
 					"tests": [
-						"accepts a viewer short reference as a parent selector"
+						"accepts a viewer short reference as a parent selector",
+						"creates and resolves an entity by UUID or Canonical reference"
 					],
 					"remainder": "The other tests of this group belong to the later Port slice that ports reference resolution."
 				},
@@ -75,7 +76,20 @@
 						"edits metadata independently and preserves the prior revision",
 						"changes debt lifecycle manually and reversibly",
 						"records lifecycle revisions in the canonical reverse-delta chain",
-						"returns empty coverage for an initiative and Plan without completion observations"
+						"returns empty coverage for an initiative and Plan without completion observations",
+						"prevents a debt record from gaining a second structural owner",
+						"links an issue to debt that it resolves",
+						"links epics and initiatives to debt that they resolve without changing its lifecycle",
+						"links debt to a record for context but rejects handoffs as context targets",
+						"links an initiative to another initiative with relatesTo",
+						"creates a handoff that targets debt",
+						"creates a handoff as an ordinary entity with handsOff links only to ADR50 focus kinds",
+						"creates initial links atomically and records one complete revision for a generic edit",
+						"updates status, links, moves, and archives an entity through the seam",
+						"returns only issue records and their local relations for an initiative Issues tab",
+						"returns all local records and relations for an initiative Graph tab",
+						"returns an initiative body without its related-record collections",
+						"returns the records required by each active initiative record tab"
 					],
 					"remainder": "The other entity lifecycle tests need relations, handoffs, debt links, Plans, version coverage, or the initiative reads, and belong to the later Port slices that port them."
 				},
@@ -109,7 +123,13 @@
 						"returns only the selected project's entities from an unfiltered query",
 						"keeps parent-filtered, status-filtered, and limited queries in the selected project",
 						"does not get details for a non-issue outside the selected project",
-						"does not return revision history outside the selected project"
+						"does not return revision history outside the selected project",
+						"does not include cross-project blockers in query results",
+						"does not derive a selected-project status from a foreign relation",
+						"does not use a foreign parent to filter selected-project entities",
+						"does not query relations for an entity outside the selected project",
+						"does not return a foreign relation neighbor",
+						"lists relations only from the selected project"
 					],
 					"remainder": "The other project identity tests need relations, project registration and project moves, and belong to the later Port slices that port them."
 				}
@@ -118,27 +138,69 @@
 		{
 			"id": "relations",
 			"claimed": true,
-			"description": "Relation link, unlink and query through the Local API host and the CLI, with the permitted pairs, cycle rejection, structural-ownership and orphan rules. The MCP tools relation_link, relation_unlink and relation_query exist, but the TypeScript MCP server needs a store for them, so their cases are recorded later. The website route /api/entity-relations needs the site surface of the case format. Project and initiative reads, next-work, orphans and the user directory are not part of this claim yet.",
+			"description": "Relation link, unlink and query through the Local API host and the CLI, with the permitted pairs, cycle rejection, structural-ownership and orphan rules, the initial links of create (--link), and the bulk relation methods listAllRelations and applyRelations. The MCP tools relation_link, relation_unlink and relation_query exist, but the TypeScript MCP server needs a store for them, so their cases are recorded later. The website route /api/entity-relations needs the site surface of the case format. Plan-entry links belong to the Plans slice.",
 			"surfaces": [
 				"cli:link",
 				"cli:unlink",
 				"cli:relations",
 				"rpc:linkEntities",
 				"rpc:unlinkEntities",
-				"rpc:queryEntityRelations"
+				"rpc:queryEntityRelations",
+				"rpc:applyRelations",
+				"rpc:listAllRelations"
 			],
-			"storage": []
+			"storage": [
+				{
+					"group": "ADR lifecycle",
+					"tests": "all"
+				},
+				{
+					"group": "bulk relations",
+					"tests": "all"
+				}
+			]
 		},
 		{
 			"id": "graph-reads",
 			"claimed": true,
-			"description": "The next-work and orphans reads through the Local API host and the CLI. next-work derives from the initiative bundle and the issue query on the client, as the TypeScript command does. The MCP tool entity_next_work and the orphan resource list need a store in the TypeScript MCP server, so their cases are recorded later. Project and initiative summaries, project discovery, the ADR list and the user directory are not part of this claim yet.",
+			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource list need a store in the TypeScript MCP server, and the website routes need the site surface of the case format, so their cases are recorded later. The user-directory storage tests need a tenant of their own or an authenticated host, so the parity cases cover upsertUser and listUsers instead.",
 			"surfaces": [
 				"cli:next-work",
 				"cli:orphans",
-				"rpc:listOrphans"
+				"rpc:listOrphans",
+				"rpc:getProjectDiscovery",
+				"rpc:getProjectSummary",
+				"rpc:getInitiativeDetail",
+				"rpc:getInitiativeTab",
+				"rpc:listProjectAdrs",
+				"rpc:listUsers",
+				"rpc:upsertUser"
 			],
-			"storage": []
+			"storage": [
+				{
+					"group": "project discovery",
+					"tests": [
+						"returns visible projects with isolated epic, initiative, and completion rollups",
+						"returns a typed unavailable result for a missing project without changing its snapshot signature"
+					],
+					"remainder": "The test of an empty tenant needs a tenant without other projects, and the Local API host has one tenant for the whole contract run."
+				},
+				{
+					"group": "Project Summary",
+					"tests": [
+						"uses the same direct project epic membership as Project Discovery"
+					],
+					"remainder": "The other test of this group defines glossary terms, which the context slice ports."
+				},
+				{
+					"group": "snapshot signature",
+					"tests": "all"
+				},
+				{
+					"group": "deferred issues",
+					"tests": "all"
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -296,15 +358,8 @@
 			"group": "RPC owner: entity-store",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"rpc:applyRelations",
 				"rpc:getDatabaseSnapshot",
-				"rpc:getInitiativeDetail",
-				"rpc:getInitiativeTab",
-				"rpc:getProjectDiscovery",
-				"rpc:getProjectSummary",
-				"rpc:getSnapshotSignature",
-				"rpc:listAllRelations",
-				"rpc:listProjectAdrs"
+				"rpc:getSnapshotSignature"
 			]
 		},
 		{
@@ -424,14 +479,6 @@
 			]
 		},
 		{
-			"group": "RPC owner: user-directory-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:listUsers",
-				"rpc:upsertUser"
-			]
-		},
-		{
 			"group": "MCP tools",
 			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
@@ -524,7 +571,6 @@
 			"group": "Storage-driver groups",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"storage:ADR lifecycle",
 				"storage:Issue-breakdown drafts",
 				"storage:Plan entry history",
 				"storage:Plan entry lifecycle",
@@ -533,22 +579,23 @@
 				"storage:Plan entry roles",
 				"storage:Plan entry supersession",
 				"storage:Plan lifecycle",
-				"storage:Project Summary",
 				"storage:Prospector settings",
 				"storage:Search",
-				"storage:bulk relations",
 				"storage:canonical revision patch hashes",
 				"storage:canonical-chain import",
 				"storage:context lifecycle",
 				"storage:context revision history",
-				"storage:deferred issues",
 				"storage:history diagnostics",
 				"storage:issue comments",
 				"storage:migration bundle",
 				"storage:project archive",
-				"storage:project discovery",
-				"storage:project-scoped snapshots",
-				"storage:snapshot signature",
+				"storage:project-scoped snapshots"
+			]
+		},
+		{
+			"group": "Storage-driver group: user directory",
+			"reason": "Every test of this group needs a tenant of its own or an authenticated host that switches the identity. The Local API host has one tenant and one user, so a later slice with an authenticated test host claims them. The parity cases cover upsertUser and listUsers.",
+			"surfaces": [
 				"storage:user directory"
 			]
 		}

@@ -1,0 +1,12 @@
+{
+	"id": "rpc/get-project-summary-unavailable",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "getProjectSummary",
+			"params": {
+				"projectId": "PROJ404"
+			}
+		}
+	]
+}

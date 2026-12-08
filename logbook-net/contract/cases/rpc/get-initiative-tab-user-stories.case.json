@@ -1,0 +1,56 @@
+{
+	"id": "rpc/get-initiative-tab-user-stories",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "prd",
+			"method": "createEntity",
+			"params": {
+				"kind": "prd",
+				"title": "Tab PRD",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "story",
+			"method": "createEntity",
+			"params": {
+				"kind": "userStory",
+				"title": "Tab story",
+				"parentId": "${prd.id}"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Tab issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${issue.id}",
+				"toId": "${story.id}",
+				"relationType": "fixes"
+			}
+		},
+		{
+			"method": "getInitiativeTab",
+			"params": {
+				"initiativeId": "${initiative.id}",
+				"tab": "userStories"
+			}
+		}
+	]
+}

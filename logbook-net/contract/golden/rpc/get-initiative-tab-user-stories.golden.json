@@ -1,0 +1,182 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "bf21a39ad3801b6af0c5f4e9b5266840489ddb51c54e8ffa30208e5463ed3088",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "prd",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Tab PRD",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "8f3c8edf53fa77526d71258a1d3cc4fda3622b8d3e322ad7dac8624e15bf887a",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "userStory",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Tab story",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "64c5443dde3f9e9dbfd3b23690b2ba97ec57ea29b57ec86d912c5effa66ad225",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Tab issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"created": true,
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#5>",
+						"toId": "<uuid#4>",
+						"type": "fixes"
+					}
+				}
+			},
+			"method": "linkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"records": [
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "8f3c8edf53fa77526d71258a1d3cc4fda3622b8d3e322ad7dac8624e15bf887a",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#4>",
+							"kind": "userStory",
+							"priority": null,
+							"reference": "<ref#3>",
+							"revision": 1,
+							"shortReference": "<sref#3>",
+							"status": "ready",
+							"title": "Tab story",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "64c5443dde3f9e9dbfd3b23690b2ba97ec57ea29b57ec86d912c5effa66ad225",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#5>",
+							"kind": "issue",
+							"priority": null,
+							"reference": "<ref#4>",
+							"revision": 1,
+							"shortReference": "<sref#4>",
+							"status": "todo",
+							"title": "Tab issue",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					],
+					"relations": [
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"fromId": "<uuid#5>",
+							"toId": "<uuid#4>",
+							"type": "fixes"
+						}
+					],
+					"tab": "userStories"
+				}
+			},
+			"method": "getInitiativeTab",
+			"status": 200
+		}
+	]
+}

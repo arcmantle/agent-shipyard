@@ -1,0 +1,64 @@
+{
+	"id": "rpc/create-entity-with-links",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "focus",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Focus issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "handoff",
+			"method": "createEntity",
+			"params": {
+				"kind": "handoff",
+				"title": "Resume work",
+				"links": [
+					{
+						"relationType": "handsOff",
+						"targetId": "${focus.id}"
+					}
+				]
+			}
+		},
+		{
+			"method": "queryEntityRelations",
+			"params": {
+				"entityId": "${handoff.id}",
+				"direction": "outgoing"
+			}
+		},
+		{
+			"method": "createEntity",
+			"params": {
+				"kind": "handoff",
+				"title": "Bad pair",
+				"links": [
+					{
+						"relationType": "blocks",
+						"targetId": "${focus.id}"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "listEntities",
+			"params": {
+				"kind": "handoff"
+			}
+		}
+	]
+}

@@ -1,0 +1,16 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"kind": "available",
+					"projects": []
+				}
+			},
+			"method": "getProjectDiscovery",
+			"status": 200
+		}
+	]
+}

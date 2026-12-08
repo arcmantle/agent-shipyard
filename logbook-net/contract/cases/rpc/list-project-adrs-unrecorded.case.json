@@ -1,0 +1,17 @@
+{
+	"id": "rpc/list-project-adrs-unrecorded",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "adr",
+			"method": "createEntity",
+			"params": {
+				"kind": "adr",
+				"title": "Unattached ADR"
+			}
+		},
+		{
+			"method": "listProjectAdrs"
+		}
+	]
+}

@@ -78,6 +78,7 @@ internal sealed class CreateCommand : EntityCommand
 				Category = Option(invocation, "--category"),
 				Priority = Option(invocation, "--priority"),
 				Type = Option(invocation, "--type"),
+				Links = ParseLinks(invocation.Parse.GetValue<string[]>("--link")),
 			},
 			cancellationToken);
 
@@ -86,6 +87,22 @@ internal sealed class CreateCommand : EntityCommand
 			new CreateAcknowledgement("create", entity.Id, entity.Reference, entity.Status, entity.Revision),
 			$"{entity.Reference} {entity.Kind} {entity.Status} {entity.Title}");
 		return 0;
+	}
+
+	private static List<EntityLinkRequest>? ParseLinks(string[]? values)
+	{
+		if (values is not { Length: > 0 })
+		{
+			return null;
+		}
+
+		var links = new List<EntityLinkRequest>();
+		for (var index = 0; index + 1 < values.Length; index += 2)
+		{
+			links.Add(new EntityLinkRequest(values[index], values[index + 1]));
+		}
+
+		return links;
 	}
 
 	/// <summary>The markdown body: the file at <paramref name="path"/>, or standard input for <c>-</c>. Null when the option is not set.</summary>

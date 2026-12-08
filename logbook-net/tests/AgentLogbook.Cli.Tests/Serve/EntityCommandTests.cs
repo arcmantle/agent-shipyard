@@ -232,6 +232,6 @@ public class EntityCommandTests
 		await Assert.That(stdout.ToString()).Contains("kind | Entity kind to create. | required | allowed: project, epic, version, initiative, prd, userStory, adr, issue, debt, handoff, plan");
 		await Assert.That(stdout.ToString()).Contains("--title <title> | Entity title. | required");
 		await Assert.That(stdout.ToString()).Contains("allowed: active, approved, archived, blocked, current, deferred, done, draft, in-progress, open, paused, ready, resolved, superseded, todo");
-		await Assert.That(stdout.ToString()).DoesNotContain("--link").And.DoesNotContain("--db");
+		await Assert.That(stdout.ToString()).Contains("--link <relationType> <targetId> | Create a relation from the new entity to a target.").And.DoesNotContain("--db");
 	}
 }

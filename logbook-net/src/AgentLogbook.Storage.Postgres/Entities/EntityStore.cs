@@ -171,6 +171,56 @@ public static class EntityStore
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? kind, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListOrphansAsync(kind), cancellationToken);
 
+	/// <summary>The relations of the current project.</summary>
+	public static Task<IReadOnlyList<RelationRecord>> ListAllRelationsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListAllRelationsAsync(), cancellationToken);
+
+	/// <summary>Adds the relations that are not there yet.</summary>
+	public static Task<ApplyRelationsResult> ApplyRelationsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, IReadOnlyList<RelationRecord> relations, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ApplyRelationsAsync(relations), cancellationToken);
+
+	/// <summary>The ADRs of the current project that no initiative records.</summary>
+	public static Task<IReadOnlyList<EntityRecord>> ListProjectAdrsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListProjectAdrsAsync(), cancellationToken);
+
+	/// <summary>The projects of the tenant with their epic and initiative counts.</summary>
+	public static Task<ProjectDiscovery> GetProjectDiscoveryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? projectId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetProjectDiscoveryAsync(projectId), cancellationToken);
+
+	/// <summary>The epics of a project with the counts of their initiatives.</summary>
+	public static Task<ProjectSummary> GetProjectSummaryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? projectId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetProjectSummaryAsync(projectId), cancellationToken);
+
+	/// <summary>One initiative.</summary>
+	public static Task<InitiativeDetail> GetInitiativeDetailAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? initiativeId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetInitiativeDetailAsync(initiativeId), cancellationToken);
+
+	/// <summary>The records of one tab of an initiative page.</summary>
+	public static Task<InitiativeTabData> GetInitiativeTabAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? initiativeId, string? tab, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetInitiativeTabAsync(initiativeId, tab), cancellationToken);
+
+	/// <summary>The users of the tenant.</summary>
+	public static Task<IReadOnlyList<UserDirectoryRecord>> ListUsersAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListUsersAsync(), cancellationToken);
+
+	/// <summary>Registers a user or changes the display name of a known user.</summary>
+	public static Task<UserDirectoryRecord> UpsertUserAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string authenticationSubject, string? displayName, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.UpsertUserDirectoryAsync(authenticationSubject, displayName), cancellationToken);
+
+	/// <summary>A text that changes when the data of the tenant changes.</summary>
+	public static Task<string> GetSnapshotSignatureAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetSnapshotSignatureAsync(), cancellationToken);
+
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
 		string tenantId,

@@ -120,3 +120,57 @@ internal sealed class LinkRow : SummaryRow
 }
 
 internal sealed record RelationRow(string FromId, string ToId, string Type);
+
+/// <summary>A stored glossary. Dapper fills it by column name.</summary>
+internal sealed class ContextRow
+{
+	public string Id { get; init; } = "";
+
+	public string Reference { get; init; } = "";
+
+	public string? ShortReference { get; init; }
+
+	public string? CreatedBy { get; init; }
+
+	public string? UpdatedBy { get; init; }
+
+	public string Key { get; init; } = "";
+
+	public string Title { get; init; } = "";
+
+	public string Summary { get; init; } = "";
+
+	public int? Revision { get; init; }
+
+	public string? ContentHash { get; init; }
+
+	public string CreatedAt { get; init; } = "";
+
+	public string UpdatedAt { get; init; } = "";
+}
+
+/// <summary>A stored glossary term. Dapper fills it by column name.</summary>
+internal sealed class ContextTermRow
+{
+	public string Id { get; init; } = "";
+
+	public string? ShortReference { get; init; }
+
+	public string? CreatedBy { get; init; }
+
+	public string? UpdatedBy { get; init; }
+
+	public string Term { get; init; } = "";
+
+	public string Definition { get; init; } = "";
+
+	public string AvoidTerms { get; init; } = "";
+
+	public int Revision { get; init; }
+
+	public string ContentHash { get; init; } = "";
+
+	public string CreatedAt { get; init; } = "";
+
+	public string UpdatedAt { get; init; } = "";
+}

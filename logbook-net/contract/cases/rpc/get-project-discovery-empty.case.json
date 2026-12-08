@@ -1,0 +1,9 @@
+{
+	"id": "rpc/get-project-discovery-empty",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "getProjectDiscovery"
+		}
+	]
+}

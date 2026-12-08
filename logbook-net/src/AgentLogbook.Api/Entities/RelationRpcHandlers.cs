@@ -19,7 +19,7 @@ internal static class RelationRpcHandlers
 			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
 			Read<QueryEntityRelationsRequest>(call, RelationRpc.QueryMethod), call.CancellationToken));
 
-	private static T Read<T>(RpcCall call, string method)
+	internal static T Read<T>(RpcCall call, string method)
 	{
 		try
 		{

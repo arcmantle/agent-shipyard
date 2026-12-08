@@ -92,11 +92,6 @@ internal sealed partial class EntitySession(
 			throw new EntityException("Debt requires category and priority.");
 		}
 
-		if (request.Links is { Count: > 0 })
-		{
-			throw new EntityException("Relations cannot be created together with an entity in this release.");
-		}
-
 		var now = TenantWorkspace.Now();
 		var parentId = request.ParentId ?? (kind == "initiative" ? await ResolveDefaultEpicIdAsync() : null);
 		var parent = string.IsNullOrEmpty(parentId) ? null : await GetEntityOrThrowAsync(parentId);
@@ -166,6 +161,12 @@ internal sealed partial class EntitySession(
 			await Execute(
 				"INSERT INTO relations (tenant_id, from_id, to_id, type, created_at) VALUES (@tenantId, @fromId::uuid, @toId::uuid, @relationType, @now) ON CONFLICT DO NOTHING",
 				new { tenantId, fromId = parent.Id, toId = stableId, relationType, now });
+		}
+
+		// The initial links run as the system user, as the TypeScript storage does when it creates them.
+		foreach (var link in request.Links ?? [])
+		{
+			await LinkCoreAsync(SystemUserId, new RelationRequest(stableId, link.TargetId, link.RelationType));
 		}
 
 		// The first revision is a patch from the entity to itself, so every revision of the chain has a ledger row, including this one.
@@ -517,24 +518,30 @@ internal sealed partial class EntitySession(
 	/// The derived status of every live entity of the current project. It reads the whole project, which is one entity query and one
 	/// relation query, so the status of any entity is the status that the whole graph gives it.
 	/// </summary>
-	private async Task<Dictionary<string, string>> GetDerivedStatusesAsync()
+	/// <summary>
+	/// The derived statuses of the entities of one project: the current project, or <paramref name="scopeProjectId"/>. With
+	/// <paramref name="tenantWide"/> they derive over every project of the tenant, as project discovery does.
+	/// </summary>
+	private async Task<Dictionary<string, string>> GetDerivedStatusesAsync(string? scopeProjectId = null, bool tenantWide = false)
 	{
+		var scope = scopeProjectId ?? projectId;
+		var entityScope = tenantWide ? string.Empty : "AND project_id = @scope::uuid";
+		var relationScope = tenantWide ? string.Empty : "AND source.project_id = @scope::uuid AND target.project_id = @scope::uuid";
 		var entities = await Query<StatusEntityRow>(
-			"SELECT id::text AS Id, kind AS Kind, status AS Status FROM entities WHERE tenant_id = @tenantId AND project_id = @projectId::uuid AND tombstone = false",
-			new { tenantId, projectId });
+			$"SELECT id::text AS Id, kind AS Kind, status AS Status FROM entities WHERE tenant_id = @tenantId {entityScope} AND tombstone = false",
+			new { tenantId, scope });
 		var relations = await Query<RelationRow>(
-			"""
+			$"""
 			SELECT relations.from_id::text AS FromId, relations.to_id::text AS ToId, relations.type AS Type
 			FROM relations
 			JOIN entities AS source ON source.tenant_id = relations.tenant_id AND source.id = relations.from_id
 			JOIN entities AS target ON target.tenant_id = relations.tenant_id AND target.id = relations.to_id
 			WHERE relations.tenant_id = @tenantId
-				AND source.project_id = @projectId::uuid
-				AND target.project_id = @projectId::uuid
+				{relationScope}
 				AND source.tombstone = false
 				AND target.tombstone = false
 			""",
-			new { tenantId, projectId });
+			new { tenantId, scope });
 		return EntityStatusDerivation.Derive(
 			[.. entities.Select(row => new StatusEntity(row.Id, row.Kind, row.Status))],
 			[.. relations.Select(row => new StatusRelation(row.FromId, row.ToId, row.Type))]);

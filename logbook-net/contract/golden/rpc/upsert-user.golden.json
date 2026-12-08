@@ -1,0 +1,82 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"authenticationSubject": "entra:alice",
+					"displayName": "Alice",
+					"id": "<uuid#1>",
+					"updatedAt": "<timestamp>"
+				}
+			},
+			"method": "upsertUser",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"authenticationSubject": "entra:alice",
+					"displayName": "Alice",
+					"id": "<uuid#1>",
+					"updatedAt": "<timestamp>"
+				}
+			},
+			"method": "upsertUser",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"authenticationSubject": "entra:alice",
+					"displayName": "Alice B",
+					"id": "<uuid#1>",
+					"updatedAt": "<timestamp>"
+				}
+			},
+			"method": "upsertUser",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"authenticationSubject": "entra:bob",
+					"displayName": null,
+					"id": "<uuid#2>",
+					"updatedAt": "<timestamp>"
+				}
+			},
+			"method": "upsertUser",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"authenticationSubject": "entra:bob",
+						"displayName": null,
+						"id": "<uuid#2>",
+						"updatedAt": "<timestamp>"
+					},
+					{
+						"authenticationSubject": "entra:alice",
+						"displayName": "Alice B",
+						"id": "<uuid#1>",
+						"updatedAt": "<timestamp>"
+					}
+				]
+			},
+			"method": "listUsers",
+			"status": 200
+		}
+	]
+}
