@@ -255,6 +255,58 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<UnlinkResult>(RelationRpc.UnlinkMethod, new RelationRequest(fromId, toId, relationType), cancellationToken)
 		?? throw new HttpStoreProtocolException(RelationRpc.UnlinkMethod, "the result is empty.");
 
+	/// <summary>Adds an entry to a Plan.</summary>
+	public async Task<PlanEntrySummary> CreatePlanEntryAsync(CreatePlanEntryRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<PlanEntrySummary>(PlanEntryRpc.CreateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.CreateMethod, "the result is empty.");
+
+	/// <summary>A Plan entry with its body.</summary>
+	public async Task<PlanEntryRecord> GetPlanEntryAsync(string entryId, CancellationToken cancellationToken = default) =>
+		await CallAsync<PlanEntryRecord>(PlanEntryRpc.GetMethod, new GetPlanEntryRequest(entryId), cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.GetMethod, "the result is empty.");
+
+	/// <summary>Replaces the body of a Plan entry.</summary>
+	/// <exception cref="PlanEntryConflictException">The revision or the content hash is stale.</exception>
+	public async Task<PlanEntryRecord> UpdatePlanEntryAsync(UpdatePlanEntryRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<PlanEntryRecord>(PlanEntryRpc.UpdateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.UpdateMethod, "the result is empty.");
+
+	/// <summary>Deletes a Plan entry.</summary>
+	/// <exception cref="PlanEntryConflictException">The revision or the content hash is stale.</exception>
+	public async Task<PlanEntryRecord> DeletePlanEntryAsync(DeletePlanEntryRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<PlanEntryRecord>(PlanEntryRpc.DeleteMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.DeleteMethod, "the result is empty.");
+
+	/// <summary>Makes a Plan entry reference an entity.</summary>
+	public async Task<LinkResult> LinkPlanEntryEntityAsync(string entryId, string targetId, CancellationToken cancellationToken = default) =>
+		await CallAsync<LinkResult>(PlanEntryRpc.LinkMethod, new PlanEntryLinkRequest(entryId, targetId), cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.LinkMethod, "the result is empty.");
+
+	/// <summary>Removes the reference of a Plan entry to an entity.</summary>
+	public async Task<UnlinkResult> UnlinkPlanEntryEntityAsync(string entryId, string targetId, CancellationToken cancellationToken = default) =>
+		await CallAsync<UnlinkResult>(PlanEntryRpc.UnlinkMethod, new PlanEntryLinkRequest(entryId, targetId), cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.UnlinkMethod, "the result is empty.");
+
+	/// <summary>Every entry of a Plan, oldest first.</summary>
+	public async Task<IReadOnlyList<PlanEntryRecord>> ListPlanEntriesAsync(string planId, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<PlanEntryRecord>>(PlanEntryRpc.ListMethod, new ListPlanEntriesRequest(planId), cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.ListMethod, "the result is empty.");
+
+	/// <summary>One page of the entries of a Plan.</summary>
+	public async Task<PlanEntryPage> ListPlanEntryPageAsync(ListPlanEntryPageRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<PlanEntryPage>(PlanEntryRpc.ListPageMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.ListPageMethod, "the result is empty.");
+
+	/// <summary>Every revision of a Plan entry, oldest first.</summary>
+	public async Task<IReadOnlyList<PlanEntryHistoryEntry>> ListPlanEntryHistoryAsync(string entryId, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<PlanEntryHistoryEntry>>(PlanEntryRpc.ListHistoryMethod, new ListPlanEntryHistoryRequest(entryId), cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.ListHistoryMethod, "the result is empty.");
+
+	/// <summary>Confirms a Plan when the digest matches its current state.</summary>
+	public async Task<PlanConfirmationResult> ConfirmPlanAsync(string planId, string snapshotDigest, CancellationToken cancellationToken = default) =>
+		await CallAsync<PlanConfirmationResult>(PlanEntryRpc.ConfirmPlanMethod, new ConfirmPlanRequest(planId, snapshotDigest), cancellationToken)
+		?? throw new HttpStoreProtocolException(PlanEntryRpc.ConfirmPlanMethod, "the result is empty.");
+
 	/// <summary>The relations around an entity, by direction and type.</summary>
 	public async Task<EntityRelations> QueryEntityRelationsAsync(QueryEntityRelationsRequest request, CancellationToken cancellationToken = default) =>
 		await CallAsync<EntityRelations>(RelationRpc.QueryMethod, request, cancellationToken)

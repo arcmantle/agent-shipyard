@@ -1,0 +1,139 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "5903b30ba1f78926e6bc2f4e95c54e3a334b2dcc0c330c635f8b27ea432a1d86",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Plan owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "77c8bb53acae11ad67a48589c604c132f821cad218fae40681813c7e60155331",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "plan",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Parity plan",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "6aa997153a33a3950e732b8cba8feb1cc060262b63b049ddcbc50317fa4e9f14",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"planId": "<uuid#3>",
+					"reference": "<ref#3>",
+					"referencedEntityIds": [],
+					"revision": 1,
+					"role": "question",
+					"scopeDirection": null,
+					"shortReference": "<sref#3>",
+					"supersededEntryIds": [],
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createPlanEntry",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "First",
+					"contentHash": "2f65021ea206b0934232cdb0ba71863971f383eb199e217db7614080e7e344e8",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"planId": "<uuid#3>",
+					"reference": "<ref#3>",
+					"referencedEntityIds": [],
+					"revision": 2,
+					"role": "question",
+					"scopeDirection": null,
+					"shortReference": "<sref#3>",
+					"supersededEntryIds": [],
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "updatePlanEntry",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentContentHash": "2f65021ea206b0934232cdb0ba71863971f383eb199e217db7614080e7e344e8",
+						"currentRevision": 2,
+						"entryId": "<uuid#4>"
+					},
+					"message": "Stale edit for Plan entry <uuid#4>: current revision is 2."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updatePlanEntry",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentContentHash": "2f65021ea206b0934232cdb0ba71863971f383eb199e217db7614080e7e344e8",
+						"currentRevision": 2,
+						"entryId": "<uuid#4>"
+					},
+					"message": "Stale edit for Plan entry <uuid#4>: current revision is 2."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updatePlanEntry",
+			"status": 200
+		}
+	]
+}

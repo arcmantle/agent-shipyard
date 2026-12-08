@@ -79,6 +79,27 @@ public sealed class CommandCatalog
 			var spec = command.Spec;
 			var node = new Command(spec.Name, spec.Summary);
 			AddGlobalOptions(node);
+			if (command is ISubcommandCommand family)
+			{
+				// The node of the family prints the help of the family. Each subcommand has its own options and the positional words.
+				node.SetAction(_ => 0);
+				foreach (var (name, optionNames) in family.Subcommands)
+				{
+					var child = new Command(name, spec.Summary);
+					AddGlobalOptions(child);
+					foreach (var option in (spec.Options ?? []).Where(option => optionNames.Contains(OptionNames(option)[0])))
+					{
+						child.Options.Add(BuildOption(option));
+					}
+
+					child.Arguments.Add(new Argument<string[]>("positionals") { Arity = ArgumentArity.ZeroOrMore });
+					node.Subcommands.Add(child);
+				}
+
+				root.Subcommands.Add(node);
+				continue;
+			}
+
 			foreach (var option in spec.Options ?? [])
 			{
 				node.Options.Add(BuildOption(option));
@@ -107,15 +128,27 @@ public sealed class CommandCatalog
 		command.Options.Add(new Option<bool>(HelpOption, "-h") { Description = GlobalOptions[2].Description, Arity = ArgumentArity.Zero });
 	}
 
+	private static string[] OptionNames(OptionSpec spec)
+	{
+		var valueStart = spec.Name.IndexOf(" <", StringComparison.Ordinal);
+		return (valueStart < 0 ? spec.Name : spec.Name[..valueStart]).Split(", ");
+	}
+
 	/// <summary>An option spec name is its long name and aliases, then an optional value in angle brackets: <c>--limit &lt;count&gt;</c>.</summary>
 	private static Option BuildOption(OptionSpec spec)
 	{
 		var valueStart = spec.Name.IndexOf(" <", StringComparison.Ordinal);
-		var names = (valueStart < 0 ? spec.Name : spec.Name[..valueStart]).Split(", ");
+		var names = OptionNames(spec);
 		// A name with two values, like `--link <relationType> <targetId>`, takes both after one occurrence and can repeat.
 		if (valueStart >= 0 && spec.Name.Count(character => character == '<') == 2)
 		{
 			return new Option<string[]>(names[0], names[1..]) { Description = spec.Description, Arity = new ArgumentArity(2, 2), AllowMultipleArgumentsPerToken = true };
+		}
+
+		// An option that the description says to repeat takes one value for each occurrence.
+		if (valueStart >= 0 && spec.Description.Contains("Repeat for each", StringComparison.Ordinal))
+		{
+			return new Option<string[]>(names[0], names[1..]) { Description = spec.Description, Arity = ArgumentArity.OneOrMore, AllowMultipleArgumentsPerToken = false };
 		}
 
 		return valueStart < 0

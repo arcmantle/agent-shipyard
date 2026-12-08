@@ -1,0 +1,12 @@
+{
+	"id": "rpc/list-plan-entry-history-unknown",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "listPlanEntryHistory",
+			"params": {
+				"entryId": "PLAN_ENTRY404"
+			}
+		}
+	]
+}

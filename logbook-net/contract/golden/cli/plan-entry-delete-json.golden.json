@@ -1,0 +1,21 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"contentHash": "b30245a8de0acde3b690099d0a27112fe0f3655f0705669503d56cab646c164c",
+		"createdAt": "<timestamp>",
+		"createdBy": "<uuid#1>",
+		"id": "<uuid#2>",
+		"planId": "<uuid#3>",
+		"reference": "<ref#1>",
+		"referencedEntityIds": [],
+		"revision": 2,
+		"role": "question",
+		"scopeDirection": null,
+		"shortReference": "<sref#1>",
+		"supersededEntryIds": [],
+		"tombstone": true,
+		"updatedAt": "<timestamp>",
+		"updatedBy": "<uuid#1>"
+	}
+}

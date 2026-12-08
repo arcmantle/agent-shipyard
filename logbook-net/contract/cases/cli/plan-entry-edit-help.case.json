@@ -1,0 +1,13 @@
+{
+	"id": "cli/plan-entry-edit-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-edit-help-project"
+	},
+	"argv": [
+		"plan-entry",
+		"edit",
+		"--help"
+	],
+	"stdout": "text"
+}

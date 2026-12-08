@@ -1,0 +1,13 @@
+{
+	"id": "cli/plan-entry-history-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-history-help-project"
+	},
+	"argv": [
+		"plan-entry",
+		"history",
+		"--help"
+	],
+	"stdout": "text"
+}

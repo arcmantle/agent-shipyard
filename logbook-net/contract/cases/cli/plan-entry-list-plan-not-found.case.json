@@ -1,0 +1,43 @@
+{
+	"id": "cli/plan-entry-list-plan-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-list-plan-not-found-project",
+		"files": {
+			"body.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		}
+	],
+	"argv": [
+		"plan-entry",
+		"list",
+		"${initiative.reference}",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

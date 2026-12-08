@@ -1,0 +1,45 @@
+{
+	"id": "cli/plan-entry-edit-missing-entry",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-edit-missing-entry-project",
+		"files": {
+			"body.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		}
+	],
+	"argv": [
+		"plan-entry",
+		"edit",
+		"${plan.reference}",
+		"--body-file",
+		"second.md",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

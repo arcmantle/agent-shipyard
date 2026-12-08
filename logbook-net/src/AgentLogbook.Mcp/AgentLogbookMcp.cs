@@ -8,6 +8,9 @@ public static class AgentLogbookMcp
 {
 	public const string ServerName = "agent-logbook";
 
+	/// <summary>The UI resource that the Plan preview tool names. The address keeps the name of the TypeScript release, so hosts that know it keep working.</summary>
+	public const string PlanPreviewResourceUri = UiResources.PlanPreviewUri;
+
 	/// <summary>Runs the server on the standard input and output until the host closes the input or <paramref name="cancellationToken"/> is cancelled.</summary>
 	public static Task RunStdioAsync(AgentLogbookMcpOptions options, CancellationToken cancellationToken) =>
 		RunAsync(options, new StdioServerTransport(ServerName), cancellationToken);
@@ -21,6 +24,7 @@ public static class AgentLogbookMcp
 		await using var server = McpServer.Create(transport, new McpServerOptions
 		{
 			ServerInfo = new Implementation { Name = ServerName, Version = options.ToolVersion },
+			ResourceCollection = [.. UiResources.Create()],
 			ToolCollection =
 			[
 				McpServerTool.Create(
@@ -80,6 +84,27 @@ public static class AgentLogbookMcp
 						Description = "Read next-in-line available issue candidates within 65536 UTF-8 JSON bytes. Resolves the scope to its initiative. Returns up to five candidates by default; limit accepts one to 20. Candidates sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation, blocked collection, dependency links, or continuation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes. Oversized responses return a bounded error with a complete CLI detail reference.",
 						ReadOnly = true,
 					}),
+				McpServerTool.Create(
+					tools.PlanPreviewAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "plan_preview",
+						Description = "Get a Proposed Plan for review.",
+						Meta = new System.Text.Json.Nodes.JsonObject
+						{
+							["ui"] = new System.Text.Json.Nodes.JsonObject { ["resourceUri"] = PlanPreviewResourceUri },
+							["ui/resourceUri"] = PlanPreviewResourceUri,
+						},
+					}),
+				McpServerTool.Create(
+					tools.PlanConfirmAsync,
+					new McpServerToolCreateOptions { Name = "plan_confirm", Description = "Confirm the exact Proposed Plan snapshot as ready." }),
+				McpServerTool.Create(
+					tools.PlanEntryEntityLinkAsync,
+					new McpServerToolCreateOptions { Name = "plan_entry_entity_link", Description = "Link a Plan entry to an entity." }),
+				McpServerTool.Create(
+					tools.PlanEntryEntityUnlinkAsync,
+					new McpServerToolCreateOptions { Name = "plan_entry_entity_unlink", Description = "Remove a Plan entry entity link." }),
 				McpServerTool.Create(
 					tools.EntityStatusAsync,
 					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status." }),

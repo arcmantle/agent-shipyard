@@ -126,7 +126,7 @@ internal sealed partial class EntitySession
 			entity.ToSummary(StatusOf(statuses, entity.Id, entity.Status)),
 			[.. incoming.Select(row => new EntityRelationLink(row.RelationType, row.ToSummary(StatusOf(statuses, row.Id, row.Status))))],
 			[.. outgoing.Select(row => new EntityRelationLink(row.RelationType, row.ToSummary(StatusOf(statuses, row.Id, row.Status))))],
-			PlanEntries: []);
+			PlanEntries: entity.Kind == "issue" ? await GetRelatedPlanEntriesAsync(entity.Id) : []);
 	}
 
 	/// <summary>

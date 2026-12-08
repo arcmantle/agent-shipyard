@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"--role is required for plan-entry add.\"}\n",
+	"stdout": ""
+}

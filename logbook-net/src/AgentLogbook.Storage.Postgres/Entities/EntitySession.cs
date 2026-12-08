@@ -282,14 +282,26 @@ internal sealed partial class EntitySession(
 
 		var statuses = await GetDerivedStatusesAsync();
 		var observations = entity.Kind == "issue" ? await ListCompletionObservationsAsync(entity.Id) : [];
+		var coverage = new List<CompletionObservation>();
+		if (entity.Kind == "plan")
+		{
+			foreach (var referencedId in PlanProjection.ActiveReferencedEntityIds(await ListPlanEntriesOfAsync(entity.Id)))
+			{
+				if ((await GetEntityOrThrowAsync(referencedId)).Kind == "issue")
+				{
+					coverage.AddRange(await ListCompletionObservationsAsync(referencedId));
+				}
+			}
+		}
+
 		var details = new EntityDetails(
 			entity.ToRecord(StatusOf(statuses, entity.Id, entity.Status)),
 			[.. incoming.Select(row => new EntityRelationLink(row.RelationType, row.ToSummary(StatusOf(statuses, row.Id, row.Status))))],
 			[.. outgoing.Select(row => new EntityRelationLink(row.RelationType, row.ToSummary(StatusOf(statuses, row.Id, row.Status))))],
-			PlanEntries: [],
+			PlanEntries: entity.Kind == "issue" ? await GetRelatedPlanEntriesAsync(entity.Id) : [],
 			observations,
 			observations.Count > 0 ? observations[^1] : null,
-			VersionCoverage: []);
+			VersionCoverage: VersionCoverageDerivation.Derive(coverage));
 
 		if (entity.Kind != "issue")
 		{
@@ -367,7 +379,7 @@ internal sealed partial class EntitySession(
 			Links("decomposes", (parent, issue) => new InitiativeSubIssueLink(parent, issue)),
 			Links("blocks", (source, target) => new InitiativeBlockerLink(source, target)),
 			Links("constrains", (adr, issue) => new InitiativeConstrainsLink(adr, issue)),
-			VersionCoverage: []);
+			VersionCoverage: VersionCoverageDerivation.Derive(await ListIssueObservationsAsync(entities.Where(entity => entity.Kind == "issue"))));
 	}
 
 	public async Task<IReadOnlyList<EntitySummary>> ListAsync(string? kind)
@@ -550,6 +562,17 @@ internal sealed partial class EntitySession(
 	/// <summary>The derived status of an entity, or its stored status when it is not part of the current project.</summary>
 	private static string StatusOf(Dictionary<string, string> statuses, string id, string stored) =>
 		statuses.TryGetValue(id, out var derived) ? derived : stored;
+
+	private async Task<List<CompletionObservation>> ListIssueObservationsAsync(IEnumerable<EntityRecord> issues)
+	{
+		var observations = new List<CompletionObservation>();
+		foreach (var issue in issues)
+		{
+			observations.AddRange(await ListCompletionObservationsAsync(issue.Id));
+		}
+
+		return observations;
+	}
 
 	private async Task<IReadOnlyList<CompletionObservation>> ListCompletionObservationsAsync(string issueId)
 	{

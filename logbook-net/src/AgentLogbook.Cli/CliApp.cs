@@ -37,6 +37,7 @@ public static class CliApp
 		new LinkCommand(),
 		new UnlinkCommand(),
 		new RelationsCommand(),
+		new PlanEntryCommand(),
 		new NextWorkCommand(),
 		new OrphansCommand(),
 		new HistoryCommand(),
@@ -113,7 +114,15 @@ public static class CliApp
 			getEnvironmentVariable ?? Environment.GetEnvironmentVariable);
 		var parse = catalog.Root.Parse(args);
 		var command = parse.CommandResult.Command;
-		var path = command == catalog.Root ? CommandName : command.Name;
+		var top = command;
+		var chain = new List<string> { command.Name };
+		while (top.Parents.OfType<Command>().FirstOrDefault() is { } parent && parent != catalog.Root)
+		{
+			top = parent;
+			chain.Insert(0, parent.Name);
+		}
+
+		var path = command == catalog.Root ? CommandName : string.Join(' ', chain);
 
 		if (parse.Errors.Count > 0)
 		{
@@ -141,7 +150,7 @@ public static class CliApp
 			return 0;
 		}
 
-		var implemented = catalog.Commands.First(item => item.Spec.Name == command.Name);
+		var implemented = catalog.Commands.First(item => item.Spec.Name == top.Name);
 		if (parse.GetValue<bool>(CommandCatalog.HelpOption))
 		{
 			CliOutput.Write(invocation, implemented.Spec, MetadataRenderer.RenderCommandHelp);

@@ -221,6 +221,58 @@ public static class EntityStore
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetSnapshotSignatureAsync(), cancellationToken);
 
+	/// <summary>Adds an entry to a Plan. A draft Plan with its first entry becomes in-progress, and a ready Plan is reopened.</summary>
+	public static Task<PlanEntrySummary> CreatePlanEntryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, CreatePlanEntryRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.CreatePlanEntryAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>A Plan entry with its body.</summary>
+	public static Task<PlanEntryRecord> GetPlanEntryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string entryId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetPlanEntryAsync(entryId), cancellationToken);
+
+	/// <summary>Replaces the body of a Plan entry.</summary>
+	/// <exception cref="PlanEntryConflictError">The revision or the content hash is stale.</exception>
+	public static Task<PlanEntryRecord> UpdatePlanEntryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, UpdatePlanEntryRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.UpdatePlanEntryAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Deletes a Plan entry. The entry stays as a tombstone without a body.</summary>
+	/// <exception cref="PlanEntryConflictError">The revision or the content hash is stale.</exception>
+	public static Task<PlanEntryRecord> DeletePlanEntryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, DeletePlanEntryRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.DeletePlanEntryAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Makes a Plan entry reference an entity. The relation type is <c>informs</c>.</summary>
+	public static Task<LinkResult> LinkPlanEntryEntityAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, PlanEntryLinkRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.LinkPlanEntryEntityAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Removes the reference of a Plan entry to an entity.</summary>
+	public static Task<UnlinkResult> UnlinkPlanEntryEntityAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, PlanEntryLinkRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.UnlinkPlanEntryEntityAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Every entry of a Plan, oldest first.</summary>
+	public static Task<IReadOnlyList<PlanEntryRecord>> ListPlanEntriesAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? planId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListPlanEntriesAsync(planId), cancellationToken);
+
+	/// <summary>One page of the entries of a Plan, newest page first, or all of them.</summary>
+	public static Task<PlanEntryPage> ListPlanEntryPageAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, ListPlanEntryPageRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListPlanEntryPageAsync(request), cancellationToken);
+
+	/// <summary>Every revision of a Plan entry, oldest first. An entry that does not exist has no history.</summary>
+	public static Task<IReadOnlyList<PlanEntryHistoryEntry>> ListPlanEntryHistoryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? entryId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListPlanEntryHistoryAsync(entryId), cancellationToken);
+
+	/// <summary>Confirms a Plan when the digest is the digest of its current state and it has no active question.</summary>
+	public static Task<PlanConfirmationResult> ConfirmPlanAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ConfirmPlanRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ConfirmPlanAsync(actorSubject, request), cancellationToken);
+
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
 		string tenantId,

@@ -1,0 +1,69 @@
+{
+	"id": "rpc/link-plan-entry-entity",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Plan owner"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Parity plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Linked issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which storage engine?"
+			},
+			"as": "entry"
+		},
+		{
+			"method": "linkPlanEntryEntity",
+			"params": {
+				"entryId": "${entry.id}",
+				"targetId": "${issue.id}"
+			}
+		},
+		{
+			"method": "linkPlanEntryEntity",
+			"params": {
+				"entryId": "${entry.id}",
+				"targetId": "${issue.reference}"
+			}
+		},
+		{
+			"method": "unlinkPlanEntryEntity",
+			"params": {
+				"entryId": "${entry.id}",
+				"targetId": "${issue.id}"
+			}
+		},
+		{
+			"method": "unlinkPlanEntryEntity",
+			"params": {
+				"entryId": "${entry.id}",
+				"targetId": "${issue.id}"
+			}
+		}
+	]
+}

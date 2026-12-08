@@ -1,0 +1,13 @@
+{
+	"id": "cli/plan-entry-delete-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-delete-help-project"
+	},
+	"argv": [
+		"plan-entry",
+		"delete",
+		"--help"
+	],
+	"stdout": "text"
+}

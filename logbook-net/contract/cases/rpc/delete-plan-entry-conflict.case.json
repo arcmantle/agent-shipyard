@@ -1,0 +1,41 @@
+{
+	"id": "rpc/delete-plan-entry-conflict",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Plan owner"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Parity plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which storage engine?"
+			},
+			"as": "entry"
+		},
+		{
+			"method": "deletePlanEntry",
+			"params": {
+				"entryId": "${entry.id}",
+				"expectedRevision": 2,
+				"expectedContentHash": "${entry.contentHash}"
+			},
+			"expectError": true
+		}
+	]
+}

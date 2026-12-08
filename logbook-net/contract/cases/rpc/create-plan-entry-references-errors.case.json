@@ -1,0 +1,60 @@
+{
+	"id": "rpc/create-plan-entry-references-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Plan owner"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Parity plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Body",
+				"referencedEntityIds": [
+					"ISS404"
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Body",
+				"referencedEntityIds": [
+					"${initiative.id}",
+					"${initiative.reference}"
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Body",
+				"supersededEntryIds": [
+					"PLAN_ENTRY404"
+				]
+			},
+			"expectError": true
+		}
+	]
+}

@@ -1,0 +1,29 @@
+{
+	"id": "rpc/list-plan-entry-page-empty",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Plan owner"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Parity plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "listPlanEntryPage",
+			"params": {
+				"planId": "${plan.id}"
+			}
+		}
+	]
+}

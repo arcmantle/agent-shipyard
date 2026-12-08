@@ -1,0 +1,41 @@
+{
+	"id": "cli/plan-entry-history-empty",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-history-empty-project",
+		"files": {
+			"body.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		}
+	],
+	"argv": [
+		"plan-entry",
+		"history",
+		"PLAN_ENTRY404"
+	],
+	"stdout": "text"
+}

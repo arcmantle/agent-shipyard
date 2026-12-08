@@ -1,0 +1,38 @@
+{
+	"id": "rpc/get-plan-entry",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Plan owner"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Parity plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which storage engine?"
+			},
+			"as": "entry"
+		},
+		{
+			"method": "getPlanEntry",
+			"params": {
+				"entryId": "${entry.id}"
+			}
+		}
+	]
+}

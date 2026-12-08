@@ -1,0 +1,14 @@
+{
+	"id": "cli/plan-entry-list-missing-plan",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-list-missing-plan-project"
+	},
+	"argv": [
+		"plan-entry",
+		"list",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

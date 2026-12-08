@@ -90,6 +90,56 @@ public static class ContentHash
 		return Sha256Hex(json.Append('}').ToString());
 	}
 
+	/// <summary>Hash of the reviewed state of a Plan: its reference, title, goal, context, and the role, scope direction and body of each active entry by group.</summary>
+	public static string ForProposedPlan(
+		string reference,
+		string title,
+		string goal,
+		string context,
+		IReadOnlyList<(string Key, IReadOnlyList<(string Role, string? ScopeDirection, string Body)> Entries)> current)
+	{
+		ArgumentNullException.ThrowIfNull(reference);
+		ArgumentNullException.ThrowIfNull(title);
+		ArgumentNullException.ThrowIfNull(goal);
+		ArgumentNullException.ThrowIfNull(context);
+		ArgumentNullException.ThrowIfNull(current);
+
+		var json = new StringBuilder("{");
+		JavaScriptJson.AppendString(json.Append("\"reference\":"), reference);
+		JavaScriptJson.AppendString(json.Append(",\"title\":"), title);
+		JavaScriptJson.AppendString(json.Append(",\"goal\":"), goal);
+		JavaScriptJson.AppendString(json.Append(",\"context\":"), context);
+		json.Append(",\"current\":[");
+		for (var group = 0; group < current.Count; group++)
+		{
+			json.Append(group > 0 ? "," : string.Empty);
+			JavaScriptJson.AppendString(json.Append("{\"key\":"), current[group].Key);
+			json.Append(",\"entries\":[");
+			var entries = current[group].Entries;
+			for (var entry = 0; entry < entries.Count; entry++)
+			{
+				json.Append(entry > 0 ? "," : string.Empty);
+				JavaScriptJson.AppendString(json.Append("{\"role\":"), entries[entry].Role);
+				json.Append(",\"scopeDirection\":");
+				if (entries[entry].ScopeDirection is { } direction)
+				{
+					JavaScriptJson.AppendString(json, direction);
+				}
+				else
+				{
+					json.Append("null");
+				}
+
+				JavaScriptJson.AppendString(json.Append(",\"body\":"), entries[entry].Body);
+				json.Append('}');
+			}
+
+			json.Append("]}");
+		}
+
+		return Sha256Hex(json.Append("]}").ToString());
+	}
+
 	// Lone surrogates become U+FFFD here, the same as the TypeScript UTF-8 conversion.
 	private static string Sha256Hex(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 

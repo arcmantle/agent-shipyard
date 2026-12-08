@@ -1,0 +1,44 @@
+{
+	"id": "cli/plan-entry-delete-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-delete-not-found-project",
+		"files": {
+			"body.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		}
+	],
+	"argv": [
+		"plan-entry",
+		"delete",
+		"${plan.reference}",
+		"PLAN_ENTRY404",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

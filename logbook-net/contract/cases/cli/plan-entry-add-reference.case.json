@@ -1,0 +1,59 @@
+{
+	"id": "cli/plan-entry-add-reference",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-add-reference-project",
+		"files": {
+			"body.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Parity issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		}
+	],
+	"argv": [
+		"plan-entry",
+		"add",
+		"${plan.reference}",
+		"--role",
+		"constraint",
+		"--body-file",
+		"body.md",
+		"--reference",
+		"${issue.reference}"
+	],
+	"stdout": "text"
+}

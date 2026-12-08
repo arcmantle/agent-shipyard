@@ -40,4 +40,4 @@ public sealed record EntityRelations(
 	EntitySummary Entity,
 	IReadOnlyList<EntityRelationLink> Incoming,
 	IReadOnlyList<EntityRelationLink> Outgoing,
-	IReadOnlyList<JsonElement> PlanEntries);
+	IReadOnlyList<PlanEntryRecord> PlanEntries);

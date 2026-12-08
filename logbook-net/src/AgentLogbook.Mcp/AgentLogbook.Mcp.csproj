@@ -5,6 +5,10 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="UiResources/plan-preview.js" LogicalName="AgentLogbook.Mcp.UiResources.plan-preview.js" />
+    <EmbeddedResource Include="UiResources/issue-preview.js" LogicalName="AgentLogbook.Mcp.UiResources.issue-preview.js" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="ModelContextProtocol" />
   </ItemGroup>
   <ItemGroup>

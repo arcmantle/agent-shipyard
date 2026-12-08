@@ -28,14 +28,17 @@ public class CommandModelTests
 	/// <summary>Commands that only the .NET tool has. The TypeScript inventory cannot list them, and they have no golden case.</summary>
 	private static readonly string[] NewCommands = ["cli:host"];
 
+	/// <summary>Command families. The inventory lists only their subcommands.</summary>
+	private static readonly string[] FamilyNodes = ["cli:plan-entry"];
+
 	[Test]
 	public async Task The_tree_has_the_root_and_one_node_for_each_registered_command()
 	{
 		var model = CommandModel.Walk(CliApp.Catalog.Root);
 
 		await Assert.That(model.Select(command => command.Id)).IsEquivalentTo(
-			["cli:(default)", "cli:project-identity", "cli:init", "cli:create", "cli:show", "cli:list", "cli:status", "cli:edit", "cli:archive", "cli:delete", "cli:move", "cli:link", "cli:unlink", "cli:relations", "cli:next-work", "cli:orphans", "cli:history", "cli:restore", "cli:host", "cli:help", "cli:schema", "cli:capabilities"]);
-		await Assert.That(model.Select(command => command.Id).Skip(1))
+			["cli:(default)", "cli:project-identity", "cli:init", "cli:create", "cli:show", "cli:list", "cli:status", "cli:edit", "cli:archive", "cli:delete", "cli:move", "cli:link", "cli:unlink", "cli:relations", "cli:next-work", "cli:orphans", "cli:history", "cli:restore", "cli:plan-entry", "cli:plan-entry add", "cli:plan-entry edit", "cli:plan-entry delete", "cli:plan-entry list", "cli:plan-entry history", "cli:host", "cli:help", "cli:schema", "cli:capabilities"]);
+		await Assert.That(model.Where(command => command.Path.Count == 1).Select(command => command.Id))
 			.IsEquivalentTo(CliApp.Catalog.Specs.Select(spec => $"cli:{spec.Name}"));
 	}
 
@@ -65,7 +68,7 @@ public class CommandModelTests
 	{
 		var inventory = InventoryCommands();
 
-		foreach (var command in CommandModel.Walk(CliApp.Catalog.Root).Where(command => command.Path.Count > 0 && !NewCommands.Contains(command.Id)))
+		foreach (var command in CommandModel.Walk(CliApp.Catalog.Root).Where(command => command.Path.Count > 0 && !NewCommands.Contains(command.Id) && !FamilyNodes.Contains(command.Id)))
 		{
 			await Assert.That(inventory.ContainsKey(command.Id)).IsTrue();
 			var legacyOptions = inventory[command.Id].GetProperty("options").EnumerateArray()

@@ -108,6 +108,17 @@
       ]
     },
     {
+      "name": "plan-entry",
+      "summary": "Add, list, edit, delete, and inspect revision history for Plan entries.",
+      "usage": [
+        "agent-logbook plan-entry add \u003CplanId\u003E --role \u003Cquestion|decision|scope|constraint|preference|consideration\u003E --body-file \u003Cpath|-\u003E [--scope-direction \u003Cincluded|excluded\u003E] [--reference \u003CentityId\u003E] [--supersedes \u003CentryId\u003E]",
+        "agent-logbook plan-entry list \u003CplanId\u003E",
+        "agent-logbook plan-entry edit \u003CplanId\u003E \u003CentryId\u003E --body-file \u003Cpath|-\u003E",
+        "agent-logbook plan-entry delete \u003CplanId\u003E \u003CentryId\u003E",
+        "agent-logbook plan-entry history \u003CentryId\u003E"
+      ]
+    },
+    {
       "name": "next-work",
       "summary": "List ready and blocked unfinished issues for an initiative scope.",
       "usage": [

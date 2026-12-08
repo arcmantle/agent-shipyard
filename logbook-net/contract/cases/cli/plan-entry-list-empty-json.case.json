@@ -1,0 +1,42 @@
+{
+	"id": "cli/plan-entry-list-empty-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-list-empty-json-project",
+		"files": {
+			"body.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		}
+	],
+	"argv": [
+		"plan-entry",
+		"list",
+		"${plan.reference}",
+		"--json"
+	],
+	"stdout": "json"
+}

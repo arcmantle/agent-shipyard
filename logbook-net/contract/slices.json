@@ -201,6 +201,60 @@
 					"tests": "all"
 				}
 			]
+		},
+		{
+			"id": "plans",
+			"claimed": true,
+			"description": "Plans, Plan entries and exact-snapshot confirmation through the Local API host, the CLI and the MCP server: Plan entry create, edit, delete, list, history, roles, scope direction, tombstones, supersession and entity provenance; the Plan coverage derived from the referenced issues; the confirm of the exact reviewed snapshot digest; and the two MCP UI resources. The success path of confirmPlan has no parity case because the digest includes the random Plan reference, so the storage tests and the .NET tests cover it. The MCP tools plan_preview, plan_confirm, plan_entry_entity_link and plan_entry_entity_unlink need a store in the TypeScript MCP server, so their behavior is tested in the .NET MCP process tests. The website route GET /api/plan-entries needs the site surface of the case format.",
+			"surfaces": [
+				"cli:plan-entry add",
+				"cli:plan-entry delete",
+				"cli:plan-entry edit",
+				"cli:plan-entry history",
+				"cli:plan-entry list",
+				"rpc:confirmPlan",
+				"rpc:createPlanEntry",
+				"rpc:deletePlanEntry",
+				"rpc:getPlanEntry",
+				"rpc:linkPlanEntryEntity",
+				"rpc:listPlanEntries",
+				"rpc:listPlanEntryHistory",
+				"rpc:listPlanEntryPage",
+				"rpc:unlinkPlanEntryEntity",
+				"rpc:updatePlanEntry",
+				"mcp-resource:ui://agent-issues/issue-preview.html",
+				"mcp-resource:ui://agent-issues/plan-preview.html"
+			],
+			"storage": [
+				{
+					"group": "Plan lifecycle",
+					"tests": "all"
+				},
+				{
+					"group": "Plan entry lifecycle",
+					"tests": "all"
+				},
+				{
+					"group": "Plan entry pagination",
+					"tests": "all"
+				},
+				{
+					"group": "Plan entry supersession",
+					"tests": "all"
+				},
+				{
+					"group": "Plan entry history",
+					"tests": "all"
+				},
+				{
+					"group": "Plan entry roles",
+					"tests": "all"
+				},
+				{
+					"group": "Plan entry references",
+					"tests": "all"
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -330,17 +384,6 @@
 			]
 		},
 		{
-			"group": "CLI family: plan-entries",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:plan-entry add",
-				"cli:plan-entry delete",
-				"cli:plan-entry edit",
-				"cli:plan-entry history",
-				"cli:plan-entry list"
-			]
-		},
-		{
 			"group": "CLI family: site",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
@@ -393,22 +436,6 @@
 				"rpc:restoreInstructionRevision",
 				"rpc:retrieveInstruction",
 				"rpc:saveInstructionSource"
-			]
-		},
-		{
-			"group": "RPC owner: plan-entry-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:confirmPlan",
-				"rpc:createPlanEntry",
-				"rpc:deletePlanEntry",
-				"rpc:getPlanEntry",
-				"rpc:linkPlanEntryEntity",
-				"rpc:listPlanEntries",
-				"rpc:listPlanEntryHistory",
-				"rpc:listPlanEntryPage",
-				"rpc:unlinkPlanEntryEntity",
-				"rpc:updatePlanEntry"
 			]
 		},
 		{
@@ -480,7 +507,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",
@@ -516,14 +543,6 @@
 				"mcp:resource_list",
 				"mcp:resource_show",
 				"mcp:tenant_rename"
-			]
-		},
-		{
-			"group": "MCP UI resources",
-			"reason": "No store-free TypeScript recording exists for the UI resources, so no case drives them yet. A later MCP slice adds the cases.",
-			"surfaces": [
-				"mcp-resource:ui://agent-issues/issue-preview.html",
-				"mcp-resource:ui://agent-issues/plan-preview.html"
 			]
 		},
 		{
@@ -572,13 +591,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"storage:Issue-breakdown drafts",
-				"storage:Plan entry history",
-				"storage:Plan entry lifecycle",
-				"storage:Plan entry pagination",
-				"storage:Plan entry references",
-				"storage:Plan entry roles",
-				"storage:Plan entry supersession",
-				"storage:Plan lifecycle",
 				"storage:Prospector settings",
 				"storage:Search",
 				"storage:canonical revision patch hashes",

@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: plan-entry list <planId>\"}\n",
+	"stdout": ""
+}

@@ -1,0 +1,64 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "resources/list",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"resources": [
+						{
+							"mimeType": "text/html;profile=mcp-app",
+							"name": "Plan Preview",
+							"uri": "ui://agent-issues/plan-preview.html"
+						},
+						{
+							"mimeType": "text/html;profile=mcp-app",
+							"name": "Issue Preview",
+							"uri": "ui://agent-issues/issue-preview.html"
+						}
+					]
+				}
+			}
+		},
+		{
+			"method": "resources/read",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"contents": [
+						{
+							"mimeType": "text/html;profile=mcp-app",
+							"uri": "ui://agent-issues/plan-preview.html"
+						}
+					]
+				}
+			}
+		},
+		{
+			"method": "resources/read",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"contents": [
+						{
+							"mimeType": "text/html;profile=mcp-app",
+							"uri": "ui://agent-issues/issue-preview.html"
+						}
+					]
+				}
+			}
+		}
+	]
+}

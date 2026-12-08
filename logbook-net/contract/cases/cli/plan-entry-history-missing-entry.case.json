@@ -1,0 +1,14 @@
+{
+	"id": "cli/plan-entry-history-missing-entry",
+	"surface": "cli",
+	"workspace": {
+		"folder": "plan-entry-history-missing-entry-project"
+	},
+	"argv": [
+		"plan-entry",
+		"history",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

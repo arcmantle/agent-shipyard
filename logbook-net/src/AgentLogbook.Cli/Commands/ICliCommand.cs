@@ -25,3 +25,12 @@ public interface ICliCommand
 
 	int Run(CliInvocation invocation);
 }
+
+/// <summary>
+/// A command with subcommands, such as <c>plan-entry add</c>. The tree has a node for the command and one node for each subcommand;
+/// <see cref="Subcommands"/> maps each subcommand to the long names of the options of the command spec that it accepts.
+/// </summary>
+public interface ISubcommandCommand : ICliCommand
+{
+	IReadOnlyDictionary<string, IReadOnlyList<string>> Subcommands { get; }
+}

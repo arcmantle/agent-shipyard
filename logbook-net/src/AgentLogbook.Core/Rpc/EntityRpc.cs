@@ -64,6 +64,9 @@ public sealed record CompletionObservation(
 
 public sealed record CompletionDiagnostic(string Code, string Message);
 
+/// <summary>The issues that were completed in one calculated version, and the time of the latest observation.</summary>
+public sealed record VersionCoverage(string CalculatedVersionState, string? CalculatedVersion, int IssueCount, string LatestCapturedAt);
+
 /// <summary>One page of the comments of an issue.</summary>
 public sealed record IssueCommentPage(IReadOnlyList<JsonElement> Comments, IReadOnlyList<JsonElement> Users, int Total, string? NextBefore);
 
@@ -75,10 +78,10 @@ public sealed record EntityDetails(
 	EntityRecord Entity,
 	IReadOnlyList<EntityRelationLink> Incoming,
 	IReadOnlyList<EntityRelationLink> Outgoing,
-	IReadOnlyList<JsonElement> PlanEntries,
+	IReadOnlyList<PlanEntryRecord> PlanEntries,
 	IReadOnlyList<CompletionObservation> CompletionObservations,
 	CompletionObservation? CurrentCompletionObservation,
-	IReadOnlyList<JsonElement> VersionCoverage)
+	IReadOnlyList<VersionCoverage> VersionCoverage)
 {
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public IssueCommentPage? Comments { get; init; }
@@ -174,7 +177,7 @@ public sealed record InitiativeBundle(
 	IReadOnlyList<InitiativeSubIssueLink> SubIssueLinks,
 	IReadOnlyList<InitiativeBlockerLink> BlockerLinks,
 	IReadOnlyList<InitiativeConstrainsLink> ConstrainsLinks,
-	IReadOnlyList<JsonElement> VersionCoverage);
+	IReadOnlyList<VersionCoverage> VersionCoverage);
 
 /// <summary>The parameters of <see cref="EntityRpc.GetInitiativeBundleMethod"/>.</summary>
 public sealed record GetInitiativeBundleRequest(string? InitiativeId);

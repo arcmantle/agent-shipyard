@@ -1,8 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AgentLogbook.Client;
 using AgentLogbook.Core.ContentHashes;
+using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 using ModelContextProtocol;
@@ -226,6 +228,89 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 		return node;
 	}
 
+	// ---- plan tools ----
+
+	private const int DigestLength = 64;
+
+	/// <summary>A Proposed Plan for review: the active entries by group and the digest that confirms exactly this state.</summary>
+	public async Task<CallToolResult> PlanPreviewAsync(McpServer server, [MinLength(1)] string planId, CancellationToken cancellationToken)
+	{
+		const string fallback = "Plan preview failed.";
+		if (string.IsNullOrEmpty(planId))
+		{
+			return Failure("Invalid plan_preview input: planId must not be empty.", fallback, fallback);
+		}
+
+		try
+		{
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			var details = await store.GetEntityDetailsAsync(planId, cancellationToken);
+			if (details.Entity.Kind != "plan")
+			{
+				throw new ToolInputException($"Plan preview requires a Plan: {planId}");
+			}
+
+			var proposed = PlanProjection.ProjectProposed(details.Entity, await store.ListPlanEntriesAsync(details.Entity.Id, cancellationToken));
+			var plan = new PlanPreview(
+				proposed.Reference, proposed.Title, proposed.Goal, proposed.Context, proposed.Current, proposed.HasActiveQuestions, proposed.SnapshotDigest,
+				details.Entity.Status, details.Entity.Revision);
+			return new CallToolResult
+			{
+				Content = [new TextContentBlock { Text = FormatPlanPreview(plan) }],
+				StructuredContent = JsonSerializer.SerializeToElement(new { plan }, Json),
+			};
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, fallback, fallback);
+		}
+	}
+
+	public Task<CallToolResult> PlanConfirmAsync(McpServer server, [MinLength(1)] string planId, [StringLength(64, MinimumLength = 64), RegularExpression("^[a-f0-9]+$")] string snapshotDigest, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(
+			server,
+			"Plan confirmation failed.",
+			store => !string.IsNullOrEmpty(planId) && IsDigest(snapshotDigest)
+				? store.ConfirmPlanAsync(planId, snapshotDigest, cancellationToken)
+				: throw new ToolInputException("Invalid plan_confirm input: planId must not be empty and snapshotDigest must be 64 lower-case hexadecimal characters."),
+			cancellationToken);
+
+	public Task<CallToolResult> PlanEntryEntityLinkAsync(McpServer server, [MinLength(1)] string entryId, [MinLength(1)] string targetId, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Plan entry link failed.", store => RequireText(entryId, targetId) ? store.LinkPlanEntryEntityAsync(entryId, targetId, cancellationToken) : throw new ToolInputException(PlanEntryInputMessage), cancellationToken);
+
+	public Task<CallToolResult> PlanEntryEntityUnlinkAsync(McpServer server, [MinLength(1)] string entryId, [MinLength(1)] string targetId, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Plan entry unlink failed.", store => RequireText(entryId, targetId) ? store.UnlinkPlanEntryEntityAsync(entryId, targetId, cancellationToken) : throw new ToolInputException(PlanEntryInputMessage), cancellationToken);
+
+	private const string PlanEntryInputMessage = "entryId and targetId must not be empty.";
+
+	private static bool IsDigest(string? value) => value is { Length: DigestLength } && value.All(character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+
+	private static string FormatPlanPreview(PlanPreview plan)
+	{
+		var sections = new List<string>
+		{
+			$"# {plan.Title}",
+			$"Revision {plan.Revision}",
+			$"Snapshot digest: {plan.SnapshotDigest}",
+			$"## Goal\n\n{(plan.Goal.Length > 0 ? plan.Goal : "No Goal recorded.")}",
+			$"## Context\n\n{(plan.Context.Length > 0 ? plan.Context : "No Context recorded.")}",
+		};
+		sections.AddRange(plan.Current.Select(group => $"## {group.Title}\n\n{string.Join("\n\n", group.Entries.Select(entry => entry.Body ?? string.Empty))}"));
+		return string.Join("\n\n", sections.Where(section => section.Length > 0));
+	}
+
+	private sealed record PlanPreview(
+		string Reference,
+		string Title,
+		string Goal,
+		string Context,
+		IReadOnlyList<PlanCurrentGroup> Current,
+		bool HasActiveQuestions,
+		string SnapshotDigest,
+		string Status,
+		int Revision);
+
 	// ---- relation tools ----
 
 	public Task<CallToolResult> RelationLinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>
@@ -277,9 +362,14 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 	/// <summary>The relations that fit in the response budget after the key of the continuation, in key order, and the token for the rest.</summary>
 	private CallToolResult FormatRelationPage(EntityRelations result, string? after, string requestHash)
 	{
-		var remaining = result.Incoming.Select(link => (Direction: "incoming", Link: link))
+		var relations = result.Incoming.Select(link => (Direction: "incoming", Link: link))
 			.Concat(result.Outgoing.Select(link => (Direction: "outgoing", Link: link)))
-			.Select(item => (item.Direction, item.Link, Key: JsonSerializer.Serialize(new[] { item.Direction, item.Link.RelationType, item.Link.Entity.Id }, Json)))
+			.Select(item => (item.Direction, Edge: (object)item.Link, Key: JsonSerializer.Serialize(new[] { item.Direction, item.Link.RelationType, item.Link.Entity.Id }, Json)));
+		var planEntries = result.PlanEntries.Select(entry => (
+			Direction: "planEntries",
+			Edge: (object)PlanEntryEdge(entry),
+			Key: JsonSerializer.Serialize(new[] { "planEntries", "informs", entry.Id }, Json)));
+		var remaining = relations.Concat(planEntries)
 			.Where(item => after is null || string.CompareOrdinal(item.Key, after) > 0)
 			.OrderBy(item => item.Key, StringComparer.Ordinal)
 			.ToList();
@@ -291,9 +381,9 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return Result(new
 			{
 				entity,
-				incoming = page.Where(item => item.Direction == "incoming").Select(item => item.Link),
-				outgoing = page.Where(item => item.Direction == "outgoing").Select(item => item.Link),
-				planEntries = Array.Empty<object>(),
+				incoming = page.Where(item => item.Direction == "incoming").Select(item => item.Edge),
+				outgoing = page.Where(item => item.Direction == "outgoing").Select(item => item.Edge),
+				planEntries = page.Where(item => item.Direction == "planEntries").Select(item => item.Edge),
 				nextContinuation = count > 0 && count < remaining.Count ? continuations.Issue(requestHash, remaining[count - 1].Key) : null,
 			});
 		}
@@ -312,7 +402,7 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 				if (count == 1)
 				{
 					throw new InvalidOperationException(
-						$"Relation summary exceeds the 65536-byte response budget. No page was returned. Use resource_show with resource entity and reference {remaining[0].Link.Entity.Reference}.");
+						$"Relation summary exceeds the 65536-byte response budget. No page was returned. Use resource_show with resource entity and reference {(remaining[0].Edge is EntityRelationLink first ? first.Entity.Reference : result.Entity.Reference)}.");
 				}
 
 				break;
@@ -322,6 +412,26 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 		}
 
 		return response;
+	}
+
+	/// <summary>A Plan entry without its body, and the reads that return its body and details.</summary>
+	private static JsonObject PlanEntryEdge(PlanEntryRecord entry)
+	{
+		var node = (JsonObject)JsonSerializer.SerializeToNode(entry.ToSummary(), Json)!;
+		node["reads"] = new JsonObject
+		{
+			["body"] = new JsonObject
+			{
+				["tool"] = "resource_body",
+				["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "planEntry", ["entryId"] = entry.Reference, ["revision"] = entry.Revision } },
+			},
+			["details"] = new JsonObject
+			{
+				["tool"] = "resource_show",
+				["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "planEntry", ["view"] = "details", ["entryId"] = entry.Reference, ["revision"] = entry.Revision } },
+			},
+		};
+		return node;
 	}
 
 	/// <summary>Opens the store of the workspace, runs one entity operation, and returns its result as the tool result. A failure is a tool error with its message.</summary>

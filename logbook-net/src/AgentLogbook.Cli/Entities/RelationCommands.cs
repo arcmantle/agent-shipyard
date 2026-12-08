@@ -14,7 +14,7 @@ internal sealed record CompactRelations(
 	CompactEntity Entity,
 	IReadOnlyList<CompactRelation> Incoming,
 	IReadOnlyList<CompactRelation> Outgoing,
-	IReadOnlyList<System.Text.Json.JsonElement> PlanEntries);
+	IReadOnlyList<AgentLogbook.Core.Rpc.PlanEntryRecord> PlanEntries);
 
 internal sealed class LinkCommand : EntityCommand
 {

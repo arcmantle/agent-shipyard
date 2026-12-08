@@ -1,0 +1,16 @@
+{
+	"steps": [
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Plan entry not found: PLAN_ENTRY404"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "updatePlanEntry",
+			"status": 200
+		}
+	]
+}

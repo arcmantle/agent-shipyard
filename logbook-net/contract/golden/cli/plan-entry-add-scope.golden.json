@@ -1,0 +1,21 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"contentHash": "a0cb66a92ed78a6627def00e598f074339c95eed87df47613be7f7bb70bf1871",
+		"createdAt": "<timestamp>",
+		"createdBy": "<uuid#1>",
+		"id": "<uuid#2>",
+		"planId": "<uuid#3>",
+		"reference": "<ref#1>",
+		"referencedEntityIds": [],
+		"revision": 1,
+		"role": "scope",
+		"scopeDirection": "included",
+		"shortReference": "<sref#1>",
+		"supersededEntryIds": [],
+		"tombstone": false,
+		"updatedAt": "<timestamp>",
+		"updatedBy": "<uuid#1>"
+	}
+}
