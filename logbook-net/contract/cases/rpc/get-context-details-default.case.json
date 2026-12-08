@@ -1,0 +1,16 @@
+{
+	"id": "rpc/get-context-details-default",
+	"surface": "rpc",
+	"projectIdentity": "ctx-get-context-details-default",
+	"steps": [
+		{
+			"method": "getContextDetails"
+		},
+		{
+			"method": "getContextDetails",
+			"params": {
+				"scopeRef": "default"
+			}
+		}
+	]
+}

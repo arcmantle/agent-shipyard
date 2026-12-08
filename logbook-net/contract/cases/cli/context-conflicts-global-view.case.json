@@ -1,0 +1,21 @@
+{
+	"id": "cli/context-conflicts-global-view",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-conflicts-global-view-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"argv": [
+		"context",
+		"conflicts",
+		"--view",
+		"global",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

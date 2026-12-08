@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -386,6 +386,92 @@ public class McpServerTests
 
 		await Assert.That(edit["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(history["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task The_context_tools_define_a_term_find_conflicts_and_page_the_directory()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-context");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["id"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var shared = Text(await mcp.CallToolAsync("context_term_define", Arguments(("term", "Order"), ("definition", "A purchase."), ("avoid", new JsonArray("Sale", "order")))));
+		var scoped = Text(await mcp.CallToolAsync("context_term_define", Arguments(("scopeRef", initiative), ("term", "order"), ("definition", "A work item."))));
+		var conflicts = Text(await mcp.CallToolAsync("context_conflicts", new JsonObject()));
+		var narrowed = Text(await mcp.CallToolAsync("context_conflicts", Arguments(("query", "nothing"))));
+		var page = Text(await mcp.CallToolAsync("context_search", Arguments(("query", "order"))));
+		var global = Text(await mcp.CallToolAsync("context_search", Arguments(("query", "order"), ("view", "global"))));
+
+		await Assert.That(shared["created"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(shared["term"]!["avoid"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray()).IsEquivalentTo(["Sale"]);
+		await Assert.That(shared["term"]!.AsObject().ContainsKey("definition")).IsFalse();
+		await Assert.That(scoped["context"]!["scopeKind"]!.GetValue<string>()).IsEqualTo("initiative");
+		await Assert.That(conflicts["duplicateTerms"]!.AsArray().Select(item => item!.GetValue<string>().ToLowerInvariant()).ToArray()).IsEquivalentTo(["order"]);
+		await Assert.That(conflicts["conflictsOnly"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(narrowed["terms"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That(page["terms"]!.AsArray().Count).IsEqualTo(1);
+		await Assert.That(page["nextContinuation"]).IsNull();
+		var source = page["terms"]![0]!["sources"]![0]!;
+		await Assert.That(source.AsObject().ContainsKey("definition")).IsFalse();
+		await Assert.That(source["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
+		await Assert.That(page["shared"]!["context"]!["scopeKind"]!.GetValue<string>()).IsEqualTo("project");
+		await Assert.That(page["shared"]!["reads"]!["details"]!["command"]!.GetValue<string>()).IsEqualTo("agent-logbook");
+		await Assert.That(global["initiatives"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That(global["terms"]![0]!["sources"]!.AsArray().Count).IsEqualTo(1);
+
+		var invalidToken = await mcp.CallToolAsync("context_search", Arguments(("continuation", "not-a-token")));
+		await Assert.That(invalidToken["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(invalidToken["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Invalid context_search continuation or changed request. Restart without continuation.");
+		var badView = await mcp.CallToolAsync("context_search", Arguments(("view", "sideways")));
+		await Assert.That(badView["isError"]!.GetValue<bool>()).IsTrue();
+		var emptyTerm = await mcp.CallToolAsync("context_term_define", Arguments(("term", " "), ("definition", "Definition.")));
+		await Assert.That(emptyTerm["isError"]!.GetValue<bool>()).IsTrue();
+		var stale = await mcp.CallToolAsync("context_term_define", Arguments(("term", "Order"), ("definition", "Changed.")));
+		await Assert.That(stale["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(stale["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Stale edit for context term Order");
+	}
+
+	[Test]
+	public async Task The_plan_tools_preview_confirm_only_the_exact_snapshot_and_link_an_entry()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-plans");
+		File.WriteAllText(Path.Combine(workspace, "body.md"), "Use PostgreSQL.\n");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		var issue = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Linked", "--parent", initiative, "--json"))!["reference"]!.GetValue<string>();
+		var plan = JsonNode.Parse(RunCli(workspace, shipyard, "create", "plan", "--title", "Plan", "--parent", initiative, "--json"))!["reference"]!.GetValue<string>();
+		var entry = JsonNode.Parse(RunCli(workspace, shipyard, "plan-entry", "add", plan, "--role", "decision", "--body-file", "body.md", "--json"))!["reference"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var preview = await mcp.CallToolAsync("plan_preview", Arguments(("planId", plan)));
+		var digest = preview["structuredContent"]!["plan"]!["snapshotDigest"]!.GetValue<string>();
+		await Assert.That(preview["content"]![0]!["text"]!.GetValue<string>()).Contains($"Snapshot digest: {digest}");
+		await Assert.That(preview["structuredContent"]!["plan"]!["hasActiveQuestions"]!.GetValue<bool>()).IsFalse();
+
+		var linked = Text(await mcp.CallToolAsync("plan_entry_entity_link", Arguments(("entryId", entry), ("targetId", issue))));
+		File.WriteAllText(Path.Combine(workspace, "second.md"), "Use SQLite.\n");
+		RunCli(workspace, shipyard, "plan-entry", "edit", plan, entry, "--body-file", "second.md", "--json");
+		var stale = await mcp.CallToolAsync("plan_confirm", Arguments(("planId", plan), ("snapshotDigest", digest)));
+		var fresh = await mcp.CallToolAsync("plan_preview", Arguments(("planId", plan)));
+		var freshDigest = fresh["structuredContent"]!["plan"]!["snapshotDigest"]!.GetValue<string>();
+		var confirmed = Text(await mcp.CallToolAsync("plan_confirm", Arguments(("planId", plan), ("snapshotDigest", freshDigest))));
+		var unlinked = Text(await mcp.CallToolAsync("plan_entry_entity_unlink", Arguments(("entryId", entry), ("targetId", issue))));
+		var badDigest = await mcp.CallToolAsync("plan_confirm", Arguments(("planId", plan), ("snapshotDigest", "NOT-A-DIGEST")));
+
+		await Assert.That(linked["created"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(freshDigest).IsNotEqualTo(digest);
+		await Assert.That(stale["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(stale["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Plan snapshot is stale");
+		await Assert.That(confirmed["confirmed"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(unlinked["removed"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(badDigest["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
 	private static string RunCli(string workspace, string shipyardHome, params string[] args)

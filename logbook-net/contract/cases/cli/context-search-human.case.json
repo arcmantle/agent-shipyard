@@ -1,0 +1,80 @@
+{
+	"id": "cli/context-search-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-search-human-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"context",
+				"set",
+				"--title",
+				"Shared",
+				"--body-file",
+				"summary.md",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"context",
+				"set",
+				"--scope",
+				"${initiative.reference}",
+				"--title",
+				"Workstream",
+				"--body-file",
+				"summary.md",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"context",
+				"define",
+				"Order",
+				"--body-file",
+				"order.md",
+				"--avoid",
+				"Purchase, Sale",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"context",
+				"define",
+				"Order",
+				"--scope",
+				"${initiative.reference}",
+				"--body-file",
+				"item.md",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"context",
+		"search",
+		"order",
+		"--view",
+		"initiatives"
+	],
+	"stdout": "text"
+}

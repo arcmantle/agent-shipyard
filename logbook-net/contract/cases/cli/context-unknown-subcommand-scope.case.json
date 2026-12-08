@@ -1,0 +1,19 @@
+{
+	"id": "cli/context-unknown-subcommand-scope",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-unknown-subcommand-scope-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"argv": [
+		"context",
+		"bogus",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

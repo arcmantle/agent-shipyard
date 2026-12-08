@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Matching context terms\nView: all\nQuery: order\nConflicts only: no\nMatches: 1\nDuplicate labels across scopes: 1\n\nTerms:\n- Order [defined in 2 scopes; conflicting definitions]\n  - context-search-terms-only-human-project: A purchase request from a customer.\n    Avoid: Purchase, Sale\n  - Parity initiative: A unit of work.\n"
+}

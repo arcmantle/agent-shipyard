@@ -1,0 +1,57 @@
+{
+	"id": "rpc/restore-context-term-revision-errors",
+	"surface": "rpc",
+	"projectIdentity": "ctx-restore-context-term-revision-errors",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"method": "restoreContextTermRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"revision": 1,
+				"expectedRevision": 1,
+				"expectedContentHash": "0000"
+			},
+			"expectError": true
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"definition": "A purchase."
+			},
+			"as": "first"
+		},
+		{
+			"method": "restoreContextTermRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"revision": 1,
+				"expectedRevision": 2,
+				"expectedContentHash": "${first.term.contentHash}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "restoreContextTermRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"revision": 9,
+				"expectedRevision": 1,
+				"expectedContentHash": "${first.term.contentHash}"
+			},
+			"expectError": true
+		}
+	]
+}

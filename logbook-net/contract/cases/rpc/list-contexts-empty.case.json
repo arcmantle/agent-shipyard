@@ -1,0 +1,10 @@
+{
+	"id": "rpc/list-contexts-empty",
+	"surface": "rpc",
+	"projectIdentity": "ctx-list-contexts-empty",
+	"steps": [
+		{
+			"method": "listContexts"
+		}
+	]
+}

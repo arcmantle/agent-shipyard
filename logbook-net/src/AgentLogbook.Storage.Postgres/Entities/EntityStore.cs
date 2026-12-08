@@ -273,6 +273,61 @@ public static class EntityStore
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ConfirmPlanRequest request, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.ConfirmPlanAsync(actorSubject, request), cancellationToken);
 
+	/// <summary>Every glossary of the project: the shared one and one for each initiative.</summary>
+	public static Task<ContextListResult> ListContextsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListContextsAsync(), cancellationToken);
+
+	/// <summary>The glossary of a scope with its terms.</summary>
+	public static Task<ContextDetails> GetContextDetailsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, GetContextDetailsRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetContextDetailsAsync(request), cancellationToken);
+
+	/// <summary>The shared glossary, the initiative glossaries and the merged terms.</summary>
+	public static Task<ContextDirectory> GetContextDirectoryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetContextDirectoryAsync(), cancellationToken);
+
+	/// <summary>The directory filtered by a query, a view and the conflicts-only flag.</summary>
+	public static Task<QueryContextDirectoryResult> QueryContextDirectoryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, QueryContextDirectoryRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.QueryContextDirectoryAsync(request), cancellationToken);
+
+	/// <summary>Saves the title and the summary of a glossary.</summary>
+	public static Task<ContextWriteResult> UpsertContextAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, UpsertContextRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.UpsertContextAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Defines or changes a term.</summary>
+	public static Task<DefineContextTermAcknowledgement> DefineContextTermAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, DefineContextTermRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.DefineContextTermAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Removes a term. The term stays as a tombstone.</summary>
+	public static Task<ForgetContextTermResult> ForgetContextTermAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ForgetContextTermRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ForgetContextTermAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>A glossary at one revision.</summary>
+	public static Task<MaterializedContextRevision> MaterializeContextRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeContextRevisionRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeContextRevisionAsync(request), cancellationToken);
+
+	/// <summary>A term at one revision.</summary>
+	public static Task<MaterializedContextTermRevision> MaterializeContextTermRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeContextTermRevisionRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeContextTermRevisionAsync(request), cancellationToken);
+
+	/// <summary>Restores a revision of a glossary as a new head.</summary>
+	public static Task<MaterializedContextRevision> RestoreContextRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreContextRevisionRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextRevisionAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Restores a revision of a term as a new head.</summary>
+	public static Task<MaterializedContextTermRevision> RestoreContextTermRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreContextTermRevisionRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextTermRevisionAsync(actorSubject, request), cancellationToken);
+
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
 		string tenantId,

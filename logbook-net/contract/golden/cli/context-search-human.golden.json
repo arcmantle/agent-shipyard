@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Project Context (default)\nScope: project directory\nView: initiatives\nQuery: order\nConflicts only: no\nShared context stored in database: not matched or not initialized\nShared summary: none\nShared terms: 0\nInitiative contexts: 1\nDiscovered terms: 1\nDuplicate labels across scopes: 0\n\nInitiative contexts:\n- Parity initiative (<uuid#1>) stored terms=1\n\nDiscovered terms:\n- Order\n  - Parity initiative: A unit of work.\n"
+}

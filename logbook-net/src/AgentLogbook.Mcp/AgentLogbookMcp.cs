@@ -106,6 +106,19 @@ public static class AgentLogbookMcp
 					tools.PlanEntryEntityUnlinkAsync,
 					new McpServerToolCreateOptions { Name = "plan_entry_entity_unlink", Description = "Remove a Plan entry entity link." }),
 				McpServerTool.Create(
+					tools.ContextSearchAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "context_search",
+						Description = "Search context summary sections within 65536 UTF-8 JSON bytes. Copy nextContinuation with the same query and view until null and join all sections. Order is the JSON tuple of section and immutable context key or normalized term, with term spelling as a tie-breaker. Definitions and bodies use returned resource_body references. Continuation is bound to the operation, tenant, workspace/project, trimmed query, view, order, and server process. Pages are live reads: earlier keys are not revisited and later matches use current data. Invalid continuation or oversized summaries return an error with no page.",
+					}),
+				McpServerTool.Create(
+					tools.ContextConflictsAsync,
+					new McpServerToolCreateOptions { Name = "context_conflicts", Description = "Find conflicting tracker context terms." }),
+				McpServerTool.Create(
+					tools.ContextTermDefineAsync,
+					new McpServerToolCreateOptions { Name = "context_term_define", Description = "Create or edit a tracker context term." }),
+				McpServerTool.Create(
 					tools.EntityStatusAsync,
 					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status." }),
 				McpServerTool.Create(

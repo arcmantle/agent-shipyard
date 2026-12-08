@@ -1,0 +1,21 @@
+{
+	"id": "cli/context-set-missing-body",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-set-missing-body-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"argv": [
+		"context",
+		"set",
+		"--title",
+		"Shared",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

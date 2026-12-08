@@ -1,0 +1,24 @@
+{
+	"id": "rpc/upsert-context-trims",
+	"surface": "rpc",
+	"projectIdentity": "ctx-upsert-context-trims",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"method": "upsertContext",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"title": "  Padded  ",
+				"summary": "  Padded summary.\n\n"
+			},
+			"as": "saved"
+		}
+	]
+}

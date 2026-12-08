@@ -1,0 +1,37 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contexts": [
+						{
+							"context": {
+								"contentHash": "",
+								"createdAt": null,
+								"createdBy": null,
+								"exists": false,
+								"id": null,
+								"key": "default:<uuid#1>",
+								"reference": null,
+								"revision": 0,
+								"scopeEntityId": "<uuid#1>",
+								"scopeKind": "project",
+								"scopeLabel": "ctx-list-contexts-empty",
+								"shortReference": null,
+								"summary": "Shared glossary of project-specific domain terms and preferred language for ctx-list-contexts-empty.",
+								"title": "ctx-list-contexts-empty Context",
+								"updatedAt": null,
+								"updatedBy": null
+							},
+							"termCount": 0
+						}
+					]
+				}
+			},
+			"method": "listContexts",
+			"status": 200
+		}
+	]
+}

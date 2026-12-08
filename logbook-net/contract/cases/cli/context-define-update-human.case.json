@@ -1,0 +1,34 @@
+{
+	"id": "cli/context-define-update-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-define-update-human-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"context",
+				"define",
+				"Order",
+				"--body-file",
+				"order.md",
+				"--avoid",
+				"Purchase, Sale",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"context",
+		"define",
+		"Order",
+		"--body-file",
+		"item.md"
+	],
+	"stdout": "text"
+}

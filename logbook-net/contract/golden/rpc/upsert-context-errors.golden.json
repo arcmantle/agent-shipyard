@@ -1,0 +1,65 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "28a40cb68bd1e97261d6e67b51b0e9fb19dd27dde2eee8707c81c69ec7697fc3",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Context owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Context title must not be empty."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "upsertContext",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Context summary must not be empty."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "upsertContext",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity not found: ISS404"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "upsertContext",
+			"status": 200
+		}
+	]
+}

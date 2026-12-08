@@ -38,6 +38,7 @@ public static class CliApp
 		new UnlinkCommand(),
 		new RelationsCommand(),
 		new PlanEntryCommand(),
+		new ContextCommand(),
 		new NextWorkCommand(),
 		new OrphansCommand(),
 		new HistoryCommand(),

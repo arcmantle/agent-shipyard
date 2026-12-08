@@ -372,4 +372,60 @@ public sealed class HttpStore : IDisposable
 			_ => default,
 		};
 	}
+
+	/// <summary>Every glossary of the project: the shared one and one for each initiative.</summary>
+	public async Task<ContextListResult> ListContextsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<ContextListResult>(ContextRpc.ListMethod, new { }, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.ListMethod, "the result is empty.");
+
+	/// <summary>The glossary of a scope with its terms.</summary>
+	public async Task<ContextDetails> GetContextDetailsAsync(GetContextDetailsRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ContextDetails>(ContextRpc.GetDetailsMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.GetDetailsMethod, "the result is empty.");
+
+	/// <summary>The shared glossary, the initiative glossaries and the merged terms.</summary>
+	public async Task<ContextDirectory> GetContextDirectoryAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<ContextDirectory>(ContextRpc.GetDirectoryMethod, new { }, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.GetDirectoryMethod, "the result is empty.");
+
+	/// <summary>The directory filtered by a query, a view and the conflicts-only flag.</summary>
+	public async Task<QueryContextDirectoryResult> QueryContextDirectoryAsync(QueryContextDirectoryRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<QueryContextDirectoryResult>(ContextRpc.QueryDirectoryMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.QueryDirectoryMethod, "the result is empty.");
+
+	/// <summary>Saves the title and the summary of a glossary.</summary>
+	public async Task<ContextWriteResult> UpsertContextAsync(UpsertContextRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ContextWriteResult>(ContextRpc.UpsertMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.UpsertMethod, "the result is empty.");
+
+	/// <summary>Defines or changes a term.</summary>
+	public async Task<DefineContextTermAcknowledgement> DefineContextTermAsync(DefineContextTermRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<DefineContextTermAcknowledgement>(ContextRpc.DefineTermMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.DefineTermMethod, "the result is empty.");
+
+	/// <summary>Removes a term. The term stays as a tombstone.</summary>
+	public async Task<ForgetContextTermResult> ForgetContextTermAsync(ForgetContextTermRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ForgetContextTermResult>(ContextRpc.ForgetTermMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.ForgetTermMethod, "the result is empty.");
+
+	/// <summary>A glossary at one revision.</summary>
+	public async Task<MaterializedContextRevision> MaterializeContextRevisionAsync(MaterializeContextRevisionRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<MaterializedContextRevision>(ContextRpc.MaterializeMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.MaterializeMethod, "the result is empty.");
+
+	/// <summary>A term at one revision.</summary>
+	public async Task<MaterializedContextTermRevision> MaterializeContextTermRevisionAsync(MaterializeContextTermRevisionRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<MaterializedContextTermRevision>(ContextRpc.MaterializeTermMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.MaterializeTermMethod, "the result is empty.");
+
+	/// <summary>Restores a revision of a glossary as a new head.</summary>
+	public async Task<MaterializedContextRevision> RestoreContextRevisionAsync(RestoreContextRevisionRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<MaterializedContextRevision>(ContextRpc.RestoreMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.RestoreMethod, "the result is empty.");
+
+	/// <summary>Restores a revision of a term as a new head.</summary>
+	public async Task<MaterializedContextTermRevision> RestoreContextTermRevisionAsync(RestoreContextTermRevisionRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<MaterializedContextTermRevision>(ContextRpc.RestoreTermMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ContextRpc.RestoreTermMethod, "the result is empty.");
+
 }

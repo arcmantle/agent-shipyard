@@ -10,7 +10,8 @@ export type Observation = Record<string, unknown>;
 export class RecordingError extends Error {}
 
 export type CliTarget = { command: string[]; timeoutMs?: number };
-export type RpcTarget = { url: string; issueToken(tenantId: string): Promise<string>; newTenantId(): string };
+/** `projectIdentityHeader` is the name of the header that carries the project identity: the TypeScript release and the .NET host name it differently. */
+export type RpcTarget = { url: string; issueToken(tenantId: string): Promise<string>; newTenantId(): string; projectIdentityHeader: string };
 
 // AGENT_LOGBOOK_API_URL points the .NET candidate at the API host that a parity check starts; the TypeScript CLI ignores it.
 const PASSTHROUGH_ENV = ["PATH", "LANG", "TMPDIR", "SystemRoot", "AGENT_LOGBOOK_API_URL"];
@@ -267,7 +268,11 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase): Promise<O
 		try {
 			const response = await fetch(`${target.url}/rpc`, {
 				method: "POST",
-				headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+				headers: {
+					"content-type": "application/json",
+					...(token ? { authorization: `Bearer ${token}` } : {}),
+					...(testCase.projectIdentity ? { [target.projectIdentityHeader]: testCase.projectIdentity } : {})
+				},
 				body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: step.method, params: substitute(step.params ?? {}, bindings) })
 			});
 			status = response.status;

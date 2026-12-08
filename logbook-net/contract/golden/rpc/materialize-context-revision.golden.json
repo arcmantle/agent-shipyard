@@ -1,0 +1,119 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "28a40cb68bd1e97261d6e67b51b0e9fb19dd27dde2eee8707c81c69ec7697fc3",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Context owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "c2ca58c2d54acc0f529167294256a1eb34261c877871880c3aa0ff34d06d7dc5",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#3>",
+						"key": "<uuid#2>",
+						"reference": "<ref#2>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Context owner",
+						"shortReference": "<sref#2>",
+						"title": "First",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "upsertContext",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "62d629e7380b52845a295c8a25adf172b27a708e90704e4d92775e38eb8b97cd",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#3>",
+						"key": "<uuid#2>",
+						"reference": "<ref#2>",
+						"revision": 2,
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Context owner",
+						"shortReference": "<sref#2>",
+						"title": "Second",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "upsertContext",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"author": "<uuid#1>",
+					"contextKey": "<uuid#2>",
+					"createdAt": "<timestamp>",
+					"headRevision": 2,
+					"restoredFromRevision": null,
+					"summary": "First summary.",
+					"targetRevision": 1,
+					"title": "First"
+				}
+			},
+			"method": "materializeContextRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"author": "<uuid#1>",
+					"contextKey": "<uuid#2>",
+					"createdAt": "<timestamp>",
+					"headRevision": 2,
+					"restoredFromRevision": null,
+					"summary": "Second summary.",
+					"targetRevision": 2,
+					"title": "Second"
+				}
+			},
+			"method": "materializeContextRevision",
+			"status": 200
+		}
+	]
+}

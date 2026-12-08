@@ -1,0 +1,39 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"context": {
+			"contentHash": "b1f1caaeb0488e4436a5b57472dfdaf84c0483df139f5360de7c7073b3c0b17e",
+			"createdAt": "<timestamp>",
+			"createdBy": "<uuid#1>",
+			"exists": true,
+			"id": "<uuid#2>",
+			"key": "<uuid#3>",
+			"reference": "<ref#1>",
+			"revision": 1,
+			"scopeEntityId": "<uuid#3>",
+			"scopeKind": "initiative",
+			"scopeLabel": "Parity initiative",
+			"shortReference": "<sref#1>",
+			"summary": "Glossary of initiative-specific domain terms for Parity initiative.",
+			"title": "Parity initiative Context",
+			"updatedAt": "<timestamp>",
+			"updatedBy": "<uuid#1>"
+		},
+		"created": true,
+		"term": {
+			"avoid": [],
+			"contentHash": "3e77e80f8d5f6743fcf007cda020d4abaf0cb18a0162ff62e2f287400cb83cf5",
+			"createdAt": "<timestamp>",
+			"createdBy": "<uuid#1>",
+			"definition": "A purchase request from a customer.",
+			"id": "<uuid#4>",
+			"reference": "<ref#2>",
+			"revision": 1,
+			"shortReference": "<sref#2>",
+			"term": "Order",
+			"updatedAt": "<timestamp>",
+			"updatedBy": "<uuid#1>"
+		}
+	}
+}

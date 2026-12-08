@@ -1,0 +1,42 @@
+{
+	"id": "rpc/define-context-term-errors",
+	"surface": "rpc",
+	"projectIdentity": "ctx-define-context-term-errors",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "  ",
+				"definition": "Definition."
+			},
+			"expectError": true
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"definition": " "
+			},
+			"expectError": true
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "ISS404",
+				"term": "Order",
+				"definition": "Definition."
+			},
+			"expectError": true
+		}
+	]
+}

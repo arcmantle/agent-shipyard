@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: context forget <term>\"}\n",
+	"stdout": ""
+}

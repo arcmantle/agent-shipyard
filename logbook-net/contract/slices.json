@@ -255,6 +255,35 @@
 					"tests": "all"
 				}
 			]
+		},
+		{
+			"id": "contexts",
+			"claimed": true,
+			"description": "Contexts and glossary terms through the Local API host, the CLI and the TypeScript HttpStore: the shared project glossary, the tenant default glossary, initiative glossaries and the glossary of the owning initiative of a nested entity; define, forget, edit, restore and materialize of contexts and terms with compare-and-set heads; tombstones; the merged directory with duplicate and conflict detection; and the search with token-prefix matching. The three MCP tools context_search, context_conflicts and context_term_define are tested in the .NET MCP process tests because their schema differs from TypeScript. The website route GET /api/project-context needs the site surface of the case format.",
+			"surfaces": [
+				"cli:context",
+				"rpc:defineContextTerm",
+				"rpc:forgetContextTerm",
+				"rpc:getContextDetails",
+				"rpc:getContextDirectory",
+				"rpc:listContexts",
+				"rpc:materializeContextRevision",
+				"rpc:materializeContextTermRevision",
+				"rpc:queryContextDirectory",
+				"rpc:restoreContextRevision",
+				"rpc:restoreContextTermRevision",
+				"rpc:upsertContext"
+			],
+			"storage": [
+				{
+					"group": "context lifecycle",
+					"tests": "all"
+				},
+				{
+					"group": "context revision history",
+					"tests": "all"
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -315,13 +344,6 @@
 				"cli:comment edit",
 				"cli:comment history",
 				"cli:comment list"
-			]
-		},
-		{
-			"group": "CLI family: context",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:context"
 			]
 		},
 		{
@@ -462,23 +484,6 @@
 			]
 		},
 		{
-			"group": "RPC owner: context-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:defineContextTerm",
-				"rpc:forgetContextTerm",
-				"rpc:getContextDetails",
-				"rpc:getContextDirectory",
-				"rpc:listContexts",
-				"rpc:materializeContextRevision",
-				"rpc:materializeContextTermRevision",
-				"rpc:queryContextDirectory",
-				"rpc:restoreContextRevision",
-				"rpc:restoreContextTermRevision",
-				"rpc:upsertContext"
-			]
-		},
-		{
 			"group": "RPC owner: storage-driver",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
@@ -507,7 +512,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",
@@ -595,8 +600,6 @@
 				"storage:Search",
 				"storage:canonical revision patch hashes",
 				"storage:canonical-chain import",
-				"storage:context lifecycle",
-				"storage:context revision history",
 				"storage:history diagnostics",
 				"storage:issue comments",
 				"storage:migration bundle",

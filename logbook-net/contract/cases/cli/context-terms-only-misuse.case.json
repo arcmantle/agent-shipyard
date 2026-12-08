@@ -1,0 +1,20 @@
+{
+	"id": "cli/context-terms-only-misuse",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-terms-only-misuse-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"argv": [
+		"context",
+		"conflicts",
+		"--terms-only",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

@@ -1,0 +1,51 @@
+{
+	"id": "rpc/restore-context-term-revision",
+	"surface": "rpc",
+	"projectIdentity": "ctx-restore-context-term-revision",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"definition": "A purchase."
+			},
+			"as": "first"
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"definition": "A confirmed purchase.",
+				"expectedRevision": 1,
+				"expectedContentHash": "${first.term.contentHash}"
+			},
+			"as": "second"
+		},
+		{
+			"method": "restoreContextTermRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"revision": 1,
+				"expectedRevision": 2,
+				"expectedContentHash": "${second.term.contentHash}"
+			}
+		},
+		{
+			"method": "getContextDetails",
+			"params": {
+				"scopeRef": "${initiative.id}"
+			}
+		}
+	]
+}

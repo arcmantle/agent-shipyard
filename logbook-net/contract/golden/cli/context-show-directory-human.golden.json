@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Shared (default:<uuid#1>)\nScope: project directory\nView: all\nQuery: none\nConflicts only: no\nShared context stored in database: yes\nShared summary: Shared language of the workstream.\nShared terms: 1\nInitiative contexts: 1\nDiscovered terms: 1\nDuplicate labels across scopes: 1\n\nInitiative contexts:\n- Parity initiative (<uuid#2>) stored terms=1\n  Shared language of the workstream.\n\nDiscovered terms:\n- Order [defined in 2 scopes; conflicting definitions]\n  - context-show-directory-human-project: A purchase request from a customer.\n    Avoid: Purchase, Sale\n  - Parity initiative: A unit of work.\n"
+}

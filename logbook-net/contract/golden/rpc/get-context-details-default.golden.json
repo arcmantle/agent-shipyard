@@ -1,0 +1,62 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "",
+						"createdAt": null,
+						"createdBy": null,
+						"exists": false,
+						"id": null,
+						"key": "default:<uuid#1>",
+						"reference": null,
+						"revision": 0,
+						"scopeEntityId": "<uuid#1>",
+						"scopeKind": "project",
+						"scopeLabel": "ctx-get-context-details-default",
+						"shortReference": null,
+						"summary": "Shared glossary of project-specific domain terms and preferred language for ctx-get-context-details-default.",
+						"title": "ctx-get-context-details-default Context",
+						"updatedAt": null,
+						"updatedBy": null
+					},
+					"terms": []
+				}
+			},
+			"method": "getContextDetails",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "",
+						"createdAt": null,
+						"createdBy": null,
+						"exists": false,
+						"id": null,
+						"key": "default:<uuid#1>",
+						"reference": null,
+						"revision": 0,
+						"scopeEntityId": "<uuid#1>",
+						"scopeKind": "project",
+						"scopeLabel": "ctx-get-context-details-default",
+						"shortReference": null,
+						"summary": "Shared glossary of project-specific domain terms and preferred language for ctx-get-context-details-default.",
+						"title": "ctx-get-context-details-default Context",
+						"updatedAt": null,
+						"updatedBy": null
+					},
+					"terms": []
+				}
+			},
+			"method": "getContextDetails",
+			"status": 200
+		}
+	]
+}

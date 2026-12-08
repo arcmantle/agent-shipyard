@@ -41,7 +41,8 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 			rpc: {
 				url: `http://127.0.0.1:${(server.server.address() as { port: number }).port}`,
 				issueToken: (tenantId: string) => authProvider.issueToken({ userId: "parity-user", tenantId }) as Promise<string>,
-				newTenantId: () => cleanup.createTestTenantId() as string
+				newTenantId: () => cleanup.createTestTenantId() as string,
+				projectIdentityHeader: "x-agent-issues-project-identity"
 			},
 			async close() {
 				server?.server.close();

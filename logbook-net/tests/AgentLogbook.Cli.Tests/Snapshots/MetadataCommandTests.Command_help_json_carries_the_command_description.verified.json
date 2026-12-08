@@ -119,6 +119,23 @@
       ]
     },
     {
+      "name": "context",
+      "summary": "Read and update shared, project-scoped, and initiative-scoped database-backed context.",
+      "usage": [
+        "agent-logbook context",
+        "agent-logbook context list",
+        "agent-logbook context show",
+        "agent-logbook context show --view initiatives --query \u003Ctext\u003E",
+        "agent-logbook context show default",
+        "agent-logbook context show \u003CentityOrProjectOrInitiativeId\u003E",
+        "agent-logbook context search \u003Cquery\u003E [--view \u003Call|global|initiatives\u003E]",
+        "agent-logbook context conflicts [\u003Cquery\u003E] [--view \u003Call|initiatives\u003E]",
+        "agent-logbook context set [--scope \u003CentityOrProjectOrInitiativeId|default\u003E] --title \u003Ctitle\u003E --body-file \u003Cpath|-\u003E [--view \u003Ccompact|full\u003E]",
+        "agent-logbook context define \u003Cterm\u003E [--scope \u003CentityOrProjectOrInitiativeId|default\u003E] --body-file \u003Cpath|-\u003E [--avoid \u003Ccomma-separated terms\u003E] [--view \u003Ccompact|full\u003E]",
+        "agent-logbook context forget \u003Cterm\u003E [--scope \u003CentityOrProjectOrInitiativeId|default\u003E] [--view \u003Ccompact|full\u003E]"
+      ]
+    },
+    {
       "name": "next-work",
       "summary": "List ready and blocked unfinished issues for an initiative scope.",
       "usage": [

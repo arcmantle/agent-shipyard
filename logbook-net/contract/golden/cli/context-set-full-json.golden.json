@@ -1,0 +1,25 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"context": {
+			"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+			"createdAt": "<timestamp>",
+			"createdBy": "<uuid#1>",
+			"exists": true,
+			"id": "<uuid#2>",
+			"key": "default:<uuid#3>",
+			"reference": "<ref#1>",
+			"revision": 1,
+			"scopeEntityId": "<uuid#3>",
+			"scopeKind": "project",
+			"scopeLabel": "context-set-full-json-project",
+			"shortReference": "<sref#1>",
+			"summary": "Shared language of the workstream.",
+			"title": "Shared",
+			"updatedAt": "<timestamp>",
+			"updatedBy": "<uuid#1>"
+		},
+		"terms": []
+	}
+}

@@ -311,6 +311,210 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 		string Status,
 		int Revision);
 
+	// ---- context tools ----
+
+	public Task<CallToolResult> ContextTermDefineAsync(
+		McpServer server,
+		[MinLength(1)] string term,
+		[MinLength(1)] string definition,
+		CancellationToken cancellationToken,
+		[MinLength(1)] string? scopeRef = null,
+		string[]? avoid = null,
+		int? expectedRevision = null,
+		[MinLength(1)] string? expectedContentHash = null) =>
+		RunEntityToolAsync(
+			server,
+			"Context term definition failed.",
+			store => !string.IsNullOrEmpty(term) && !string.IsNullOrEmpty(definition) && scopeRef is not "" && expectedRevision is null or > 0 && expectedContentHash is not ""
+				&& avoid?.Any(string.IsNullOrEmpty) != true
+				? store.DefineContextTermAsync(new DefineContextTermRequest(scopeRef, term, definition, avoid, null, expectedRevision, expectedContentHash), cancellationToken)
+				: throw new ToolInputException("Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive."),
+			cancellationToken);
+
+	public Task<CallToolResult> ContextConflictsAsync(McpServer server, CancellationToken cancellationToken, [MinLength(1)] string? query = null, string? view = null) =>
+		RunEntityToolAsync(
+			server,
+			"Context conflict read failed.",
+			store => query is not "" && view is null or "all" or "initiatives"
+				? store.QueryContextDirectoryAsync(new QueryContextDirectoryRequest(true, query, view), cancellationToken)
+				: throw new ToolInputException("Invalid context_conflicts input: query must not be empty and view must be all or initiatives."),
+			cancellationToken);
+
+	public async Task<CallToolResult> ContextSearchAsync(
+		McpServer server, CancellationToken cancellationToken, [MinLength(1)] string? query = null, string? view = null, [MinLength(1), MaxLength(2048)] string? continuation = null)
+	{
+		const string fallback = "Context collection read failed.";
+		const string oversized = "Context collection read failed. No page was returned. Check the request and restart without continuation.";
+		if (query is "" || view is not (null or "all" or "global" or "initiatives") || continuation is { Length: 0 or > 2048 })
+		{
+			return Failure("Invalid context_search input: query must not be empty, view must be all, global or initiatives, and continuation must have 1 to 2048 characters.", fallback, oversized);
+		}
+
+		try
+		{
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			var trimmed = JavaScriptWhiteSpace.Trim(query ?? string.Empty);
+			var selectedView = view ?? "all";
+			var directory = await store.QueryContextDirectoryAsync(new QueryContextDirectoryRequest(null, trimmed, selectedView), cancellationToken);
+			var requestHash = PageContinuations.RequestHash(new JsonObject
+			{
+				["operation"] = "context_search",
+				["projectIdentity"] = scope.ProjectIdentity,
+				["workspaceRoot"] = scope.WorkspaceRoot,
+				["query"] = trimmed,
+				["view"] = selectedView,
+				["order"] = "section-key-asc",
+			});
+			var after = continuations.Read(continuation, requestHash, "context_search");
+			return FormatContextDirectoryPage(directory, after, requestHash);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, fallback, oversized);
+		}
+	}
+
+	private CallToolResult FormatContextDirectoryPage(QueryContextDirectoryResult directory, string? after, string requestHash)
+	{
+		var details = (directory.Shared is null ? [] : new[] { directory.Shared }).Concat(directory.Initiatives).ToList();
+		var contextsByKey = details.ToDictionary(item => item.Context.Key);
+		var items = details
+			.Select(item => (
+				Section: item == directory.Shared ? "shared" : "initiatives",
+				Key: JsonSerializer.Serialize(new[] { item == directory.Shared ? "shared" : "initiatives", item.Context.Key }, Json),
+				Value: (JsonNode)ContextPageSummary(item.Context, item.Terms.Count)))
+			.Concat(directory.Terms.Select(term => (
+				Section: "terms",
+				Key: JsonSerializer.Serialize(new[] { "terms", term.Term.ToLowerInvariant(), term.Term }, Json),
+				Value: (JsonNode)ContextTermPageSummary(term, contextsByKey))))
+			.Where(item => after is null || string.CompareOrdinal(item.Key, after) > 0)
+			.OrderBy(item => item.Key, StringComparer.Ordinal)
+			.ToList();
+
+		CallToolResult ResponseAt(int count)
+		{
+			var page = items.Take(count).ToList();
+			var termItems = page.Where(item => item.Section == "terms").Select(item => item.Value).ToList();
+			var result = new JsonObject
+			{
+				["query"] = directory.Query,
+				["view"] = directory.View,
+				["conflictsOnly"] = directory.ConflictsOnly,
+				["shared"] = page.FirstOrDefault(item => item.Section == "shared").Value?.DeepClone(),
+				["initiatives"] = new JsonArray([.. page.Where(item => item.Section == "initiatives").Select(item => item.Value.DeepClone())]),
+				["terms"] = new JsonArray([.. termItems.Select(item => item!.DeepClone())]),
+				["duplicateTerms"] = new JsonArray([.. termItems.Where(item => item!["hasDuplicates"]!.GetValue<bool>()).Select(item => (JsonNode)item!["term"]!.GetValue<string>())]),
+				["nextContinuation"] = count > 0 && count < items.Count ? continuations.Issue(requestHash, items[count - 1].Key) : null,
+			};
+			return Result(result);
+		}
+
+		const string detailsHint = "agent-logbook context list --json, then agent-logbook context show <scope> --json";
+		var response = ResponseAt(0);
+		if (Size(response) > ResponseBudgetBytes)
+		{
+			throw new InvalidOperationException($"Context request metadata exceeds the 65536-byte response budget. No page was returned. Use {detailsHint}.");
+		}
+
+		for (var count = 1; count <= items.Count; count++)
+		{
+			var candidate = ResponseAt(count);
+			if (Size(candidate) > ResponseBudgetBytes)
+			{
+				if (count == 1)
+				{
+					throw new InvalidOperationException($"Context summary exceeds the 65536-byte response budget. No page was returned. Use {detailsHint} for complete details.");
+				}
+
+				break;
+			}
+
+			response = candidate;
+		}
+
+		return response;
+	}
+
+	private static JsonObject ContextPageSummary(ContextRecord context, int termCount)
+	{
+		var request = new JsonObject { ["resource"] = "context" };
+		if (context.ScopeEntityId is { } scopeRef)
+		{
+			request["scopeRef"] = scopeRef;
+		}
+
+		if (context.Revision != 0)
+		{
+			request["revision"] = context.Revision;
+		}
+
+		var arguments = new JsonArray("context", "show");
+		if (context.ScopeEntityId is { } scopeEntityId)
+		{
+			arguments.Add(scopeEntityId);
+		}
+
+		arguments.Add("--json");
+		return new JsonObject
+		{
+			["context"] = JsonSerializer.SerializeToNode(
+				new ContextSummary(
+					context.Id, context.Reference, context.ShortReference, context.CreatedBy, context.UpdatedBy, context.Key, context.ScopeKind, context.ScopeEntityId,
+					context.ScopeLabel, context.Title, context.Revision, context.ContentHash, context.CreatedAt, context.UpdatedAt, context.Exists),
+				Json),
+			["termCount"] = termCount,
+			["reads"] = new JsonObject
+			{
+				["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = new JsonObject { ["request"] = request } },
+				["details"] = new JsonObject { ["command"] = "agent-logbook", ["arguments"] = arguments },
+			},
+		};
+	}
+
+	private static JsonObject ContextTermPageSummary(ContextDirectoryTerm term, Dictionary<string, ContextDetails> contextsByKey)
+	{
+		var sources = new JsonArray();
+		foreach (var source in term.Sources)
+		{
+			var selected = contextsByKey.TryGetValue(source.ContextKey, out var details)
+				? details.Terms.FirstOrDefault(item => string.Equals(item.Term.ToLowerInvariant(), term.Term.ToLowerInvariant(), StringComparison.Ordinal))
+				: null;
+			var request = new JsonObject { ["resource"] = "contextTerm" };
+			if (source.ScopeEntityId is { } scopeRef)
+			{
+				request["scopeRef"] = scopeRef;
+			}
+
+			request["term"] = selected?.Term ?? term.Term;
+			if (selected is not null)
+			{
+				request["revision"] = selected.Revision;
+			}
+
+			sources.Add(new JsonObject
+			{
+				["contextKey"] = source.ContextKey,
+				["contextTitle"] = source.ContextTitle,
+				["scopeKind"] = source.ScopeKind,
+				["scopeEntityId"] = source.ScopeEntityId,
+				["scopeLabel"] = source.ScopeLabel,
+				["avoid"] = new JsonArray([.. source.Avoid.Select(item => (JsonNode)item)]),
+				["updatedAt"] = source.UpdatedAt,
+				["reads"] = new JsonObject { ["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = new JsonObject { ["request"] = request } } },
+			});
+		}
+
+		return new JsonObject
+		{
+			["term"] = term.Term,
+			["hasSharedSource"] = term.HasSharedSource,
+			["hasDuplicates"] = term.HasDuplicates,
+			["hasConflictingDefinitions"] = term.HasConflictingDefinitions,
+			["sources"] = sources,
+		};
+	}
+
 	// ---- relation tools ----
 
 	public Task<CallToolResult> RelationLinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>

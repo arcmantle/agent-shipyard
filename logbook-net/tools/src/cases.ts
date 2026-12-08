@@ -12,7 +12,8 @@ export type CliCase = {
 	expectExitCode?: number;
 };
 export type RpcStep = { as?: string; method: string; params?: unknown; expectError?: boolean };
-export type RpcCase = { id: string; surface: "rpc"; steps: RpcStep[] };
+/** `projectIdentity` runs the case in the project that the identity names, as the project identity header of a store does. Use it for a read that spans the project, so the data of another case cannot change the result. */
+export type RpcCase = { id: string; surface: "rpc"; projectIdentity?: string; steps: RpcStep[] };
 /**
  * One JSON-RPC request of an MCP stdio session. The recorder numbers the requests and sends them one by one after the initialize handshake of the
  * first step. `tools` keeps only the named tools of a `tools/list` result, so a candidate that lists fewer tools than the legacy server still
@@ -70,6 +71,7 @@ export function validateCase(value: unknown, source: string): Case {
 		}
 	} else {
 		if (!Array.isArray(item.steps) || item.steps.length === 0) return fail("steps must be a non-empty array");
+		if (item.projectIdentity !== undefined && (typeof item.projectIdentity !== "string" || item.projectIdentity.length === 0)) return fail("projectIdentity must be a non-empty string");
 		for (const step of item.steps as Record<string, unknown>[]) {
 			if (!step || typeof step.method !== "string") return fail("each step needs a method");
 		}

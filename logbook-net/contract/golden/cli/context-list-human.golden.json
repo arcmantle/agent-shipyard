@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "default:<uuid#1> project <uuid#1> stored terms=1 context-list-human-project\n  Shared language of the workstream.\n<uuid#2> initiative <uuid#2> stored terms=1 Parity initiative\n  Shared language of the workstream.\n"
+}

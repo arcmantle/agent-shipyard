@@ -271,55 +271,8 @@ internal sealed partial class EntitySession
 	}
 
 	/// <summary>The glossary of an initiative, or the empty glossary that the initiative would get when none is stored.</summary>
-	private async Task<ContextDetails> ReadInitiativeContextAsync(EntityRecord initiative)
-	{
-		var storedKey = (await Query<string>(
-			"SELECT key FROM contexts WHERE tenant_id = @tenantId AND scope_entity_id = @id::uuid LIMIT 1",
-			new { tenantId, id = initiative.Id })).FirstOrDefault();
-		var key = storedKey ?? initiative.Id;
-		var scopeLabel = initiative.Title;
-		var row = (await Query<ContextRow>(
-			"""
-			SELECT id::text AS Id, reference AS Reference, short_reference AS ShortReference, created_by::text AS CreatedBy, updated_by::text AS UpdatedBy,
-				key AS Key, title AS Title, summary AS Summary, revision AS Revision, content_hash AS ContentHash, created_at AS CreatedAt, updated_at AS UpdatedAt
-			FROM contexts WHERE tenant_id = @tenantId AND key = @key LIMIT 1
-			""",
-			new { tenantId, key })).FirstOrDefault();
-		var context = row is null
-			? new ContextRecord(
-				null, null, null, null, null, key, "initiative", initiative.Id, scopeLabel,
-				$"{scopeLabel} Context", $"Glossary of initiative-specific domain terms for {scopeLabel}.", 0, "", null, null, false)
-			: new ContextRecord(
-				row.Id, row.Reference, row.ShortReference, row.CreatedBy, row.UpdatedBy, row.Key, "initiative", initiative.Id, scopeLabel,
-				row.Title, row.Summary, row.Revision ?? 1, row.ContentHash ?? "", row.CreatedAt, row.UpdatedAt, true);
-		var terms = row is null
-			? []
-			: await Query<ContextTermRow>(
-				"""
-				SELECT id::text AS Id, short_reference AS ShortReference, created_by::text AS CreatedBy, updated_by::text AS UpdatedBy, term AS Term,
-					definition AS Definition, avoid_terms AS AvoidTerms, revision AS Revision, content_hash AS ContentHash, created_at AS CreatedAt, updated_at AS UpdatedAt
-				FROM context_terms WHERE tenant_id = @tenantId AND context_key = @key AND tombstone = false
-				ORDER BY lower(term), term
-				""",
-				new { tenantId, key });
-		return new ContextDetails(
-			context,
-			[
-				.. terms.Select(term => new ContextTermRecord(
-					term.Id,
-					CanonicalReference.Encode(ReferenceKind.ContextTerm, term.Id),
-					term.ShortReference ?? CanonicalReference.ShortReference(term.Id, "contextTerm"),
-					term.CreatedBy ?? SystemUserId,
-					term.UpdatedBy ?? SystemUserId,
-					term.Term,
-					term.Definition,
-					ParseAvoidTerms(term.AvoidTerms),
-					term.Revision,
-					term.ContentHash,
-					term.CreatedAt,
-					term.UpdatedAt)),
-			]);
-	}
+	private async Task<ContextDetails> ReadInitiativeContextAsync(EntityRecord initiative) =>
+		await ReadContextDetailsAsync(await CreateInitiativeScopeAsync(await GetEntityOrThrowAsync(initiative.Id)));
 
 	private static string[] ParseAvoidTerms(string value)
 	{

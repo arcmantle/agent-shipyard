@@ -1,0 +1,21 @@
+{
+	"id": "cli/context-show-unknown-view",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-show-unknown-view-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"argv": [
+		"context",
+		"show",
+		"--view",
+		"sideways",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

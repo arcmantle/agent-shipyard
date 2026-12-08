@@ -1,0 +1,9 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"operation": "context-set",
+		"reference": "<ref#1>",
+		"revision": 2
+	}
+}

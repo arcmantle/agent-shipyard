@@ -1,6 +1,7 @@
 // Runs the shared TypeScript storage-driver contract through the TypeScript HttpStore against a running .NET API host.
 // `run.ts` starts it and selects the tests of the ported slices; nothing else in the contract applies to the .NET API yet.
 import { randomUUID } from "node:crypto";
+import { expect } from "vitest";
 import { HttpStore } from "../../../logbook/packages/core/dist/index.js";
 import { runStorageDriverContractSuite } from "../../../logbook/packages/core/dist/features/storage-driver/storage-driver-contract.js";
 
@@ -24,8 +25,12 @@ const renameHeaders: typeof fetch = (input, init) => {
 };
 const open = (projectIdentity?: string) => new HttpStore({ baseUrl, tenantId: "local", bearerToken: "contract", projectIdentity, fetchImpl: renameHeaders });
 
+// A context test needs a glossary of its own. Without a project identity every store shares the one shared glossary of the tenant, so a test of
+// the context groups opens its store in a project of its own, as the TypeScript contract run gives each store a tenant of its own.
+const isContextTest = () => /storage-driver seam: context (lifecycle|revision history) /.test(expect.getState().currentTestName ?? "");
+
 runStorageDriverContractSuite({
 	label: "HttpStore over the .NET API host",
-	openStore: () => open(),
+	openStore: () => (isContextTest() ? open(`context-${randomUUID().slice(0, 12)}`) : open()),
 	openStoreForProject: (projectIdentity: string) => open(`${projectIdentity}-${runId}`)
 });

@@ -1,0 +1,89 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "c3fd739a972e1b6ce1347ad62cb92e44056e9bada024091d10ad73502e28a1f7",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#2>",
+						"key": "default:<uuid#3>",
+						"reference": "<ref#1>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#3>",
+						"scopeKind": "project",
+						"scopeLabel": "ctx-define-context-term-default-scope",
+						"shortReference": "<sref#1>",
+						"title": "ctx-define-context-term-default-scope Context",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"created": true,
+					"term": {
+						"avoid": [],
+						"contentHash": "60df6a37278a6ffedc00c8b77e89c1fa423e16416494265d5a3850d831ce9cc0",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#4>",
+						"reference": "<ref#2>",
+						"revision": 1,
+						"shortReference": "<sref#2>",
+						"term": "Order",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "defineContextTerm",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "c3fd739a972e1b6ce1347ad62cb92e44056e9bada024091d10ad73502e28a1f7",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#2>",
+						"key": "default:<uuid#3>",
+						"reference": "<ref#1>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#3>",
+						"scopeKind": "project",
+						"scopeLabel": "ctx-define-context-term-default-scope",
+						"shortReference": "<sref#1>",
+						"summary": "Shared glossary of project-specific domain terms and preferred language for ctx-define-context-term-default-scope.",
+						"title": "ctx-define-context-term-default-scope Context",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"terms": [
+						{
+							"avoid": [],
+							"contentHash": "60df6a37278a6ffedc00c8b77e89c1fa423e16416494265d5a3850d831ce9cc0",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"definition": "A purchase.",
+							"id": "<uuid#4>",
+							"reference": "<ref#2>",
+							"revision": 1,
+							"shortReference": "<sref#2>",
+							"term": "Order",
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					]
+				}
+			},
+			"method": "getContextDetails",
+			"status": 200
+		}
+	]
+}

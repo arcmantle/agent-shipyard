@@ -31,7 +31,7 @@ const server = Bun.serve({
 	}
 });
 afterAll(() => server.stop(true));
-const rpc = { url: `http://127.0.0.1:${server.port}`, issueToken: async (t: string) => `token-${t}`, newTenantId: () => "tenant-abc" };
+const rpc = { url: `http://127.0.0.1:${server.port}`, issueToken: async (t: string) => `token-${t}`, newTenantId: () => "tenant-abc", projectIdentityHeader: "x-project" };
 const rpcCase = (steps: RpcCase["steps"]): RpcCase => ({ id: "rpc/x", surface: "rpc", steps });
 
 test("the candidate API URL is a data store placeholder", async () => {

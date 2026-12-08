@@ -1,0 +1,21 @@
+{
+	"id": "cli/context-set-missing-title",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-set-missing-title-project",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"argv": [
+		"context",
+		"set",
+		"--body-file",
+		"summary.md",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

@@ -1,0 +1,30 @@
+{
+	"id": "rpc/upsert-context-create-initiative",
+	"surface": "rpc",
+	"projectIdentity": "ctx-upsert-context-create-initiative",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"method": "upsertContext",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"title": "Saved",
+				"summary": "Saved summary."
+			},
+			"as": "saved"
+		},
+		{
+			"method": "getContextDetails",
+			"params": {
+				"scopeRef": "${initiative.id}"
+			}
+		}
+	]
+}

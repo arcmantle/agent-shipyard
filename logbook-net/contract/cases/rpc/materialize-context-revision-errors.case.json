@@ -1,0 +1,48 @@
+{
+	"id": "rpc/materialize-context-revision-errors",
+	"surface": "rpc",
+	"projectIdentity": "ctx-materialize-context-revision-errors",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"method": "materializeContextRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"revision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "upsertContext",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"title": "First",
+				"summary": "First summary."
+			},
+			"as": "first"
+		},
+		{
+			"method": "materializeContextRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"revision": 0
+			},
+			"expectError": true
+		},
+		{
+			"method": "materializeContextRevision",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"revision": 2
+			},
+			"expectError": true
+		}
+	]
+}

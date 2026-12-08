@@ -65,7 +65,7 @@ const candidate = (testCase: Case): Promise<Observation> => {
 		return testCase.surface === "cli" ? recordCli({ command: candidateCommand }, testCase) : recordMcp({ command: candidateCommand }, testCase);
 	}
 	if (!candidateUrl) throw new RecordingError("no --candidate-url given");
-	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? `parity-${randomUUID()}` }, testCase);
+	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity" }, testCase);
 };
 
 let legacy: Awaited<ReturnType<typeof import("./legacy.ts").startLegacy>> | undefined;

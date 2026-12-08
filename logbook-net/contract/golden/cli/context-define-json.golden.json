@@ -1,0 +1,12 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"contextReference": "<ref#1>",
+		"created": true,
+		"operation": "context-define",
+		"reference": "<ref#2>",
+		"revision": 1,
+		"term": "Order"
+	}
+}

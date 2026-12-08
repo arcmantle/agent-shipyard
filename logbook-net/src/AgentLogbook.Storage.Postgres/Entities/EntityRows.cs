@@ -166,6 +166,8 @@ internal sealed class ContextTermRow
 
 	public string AvoidTerms { get; init; } = "";
 
+	public bool Tombstone { get; init; }
+
 	public int Revision { get; init; }
 
 	public string ContentHash { get; init; } = "";

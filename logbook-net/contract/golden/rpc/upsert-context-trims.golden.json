@@ -1,0 +1,56 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "28a40cb68bd1e97261d6e67b51b0e9fb19dd27dde2eee8707c81c69ec7697fc3",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Context owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "e5611caaa4c6eede1f430eee2d99b8fc96fa17ccacd91ccae3a924fcb3d40b93",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#3>",
+						"key": "<uuid#2>",
+						"reference": "<ref#2>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Context owner",
+						"shortReference": "<sref#2>",
+						"title": "Padded",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "upsertContext",
+			"status": 200
+		}
+	]
+}

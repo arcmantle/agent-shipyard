@@ -1,0 +1,18 @@
+{
+	"id": "rpc/upsert-context-create-default",
+	"surface": "rpc",
+	"projectIdentity": "ctx-upsert-context-create-default",
+	"steps": [
+		{
+			"method": "upsertContext",
+			"params": {
+				"title": "Shared",
+				"summary": "Shared summary."
+			},
+			"as": "saved"
+		},
+		{
+			"method": "getContextDetails"
+		}
+	]
+}

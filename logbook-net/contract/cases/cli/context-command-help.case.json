@@ -1,0 +1,12 @@
+{
+	"id": "cli/context-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "context-command-help-project"
+	},
+	"argv": [
+		"help",
+		"context"
+	],
+	"stdout": "text"
+}

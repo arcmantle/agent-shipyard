@@ -1,0 +1,10 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"operation": "context-forget",
+		"reference": "default:<uuid#1>",
+		"removed": false,
+		"term": "Missing"
+	}
+}

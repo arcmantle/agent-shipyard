@@ -1,0 +1,45 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"conflictsOnly": false,
+		"duplicateTerms": [
+			"Order"
+		],
+		"query": "order",
+		"terms": [
+			{
+				"hasConflictingDefinitions": true,
+				"hasDuplicates": true,
+				"hasSharedSource": true,
+				"sources": [
+					{
+						"avoid": [
+							"Purchase",
+							"Sale"
+						],
+						"contextKey": "default:<uuid#1>",
+						"contextTitle": "Shared",
+						"definition": "A purchase request from a customer.",
+						"scopeEntityId": "<uuid#1>",
+						"scopeKind": "project",
+						"scopeLabel": "context-search-terms-only-json-project",
+						"updatedAt": "<timestamp>"
+					},
+					{
+						"avoid": [],
+						"contextKey": "<uuid#2>",
+						"contextTitle": "Workstream",
+						"definition": "A unit of work.",
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Parity initiative",
+						"updatedAt": "<timestamp>"
+					}
+				],
+				"term": "Order"
+			}
+		],
+		"view": "all"
+	}
+}

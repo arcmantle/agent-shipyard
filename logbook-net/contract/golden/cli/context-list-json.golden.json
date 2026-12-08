@@ -1,0 +1,50 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"contexts": [
+			{
+				"context": {
+					"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"exists": true,
+					"id": "<uuid#2>",
+					"key": "default:<uuid#3>",
+					"reference": "<ref#1>",
+					"revision": 1,
+					"scopeEntityId": "<uuid#3>",
+					"scopeKind": "project",
+					"scopeLabel": "context-list-json-project",
+					"shortReference": "<sref#1>",
+					"summary": "Shared language of the workstream.",
+					"title": "Shared",
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				},
+				"termCount": 1
+			},
+			{
+				"context": {
+					"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"exists": true,
+					"id": "<uuid#4>",
+					"key": "<uuid#5>",
+					"reference": "<ref#2>",
+					"revision": 1,
+					"scopeEntityId": "<uuid#5>",
+					"scopeKind": "initiative",
+					"scopeLabel": "Parity initiative",
+					"shortReference": "<sref#2>",
+					"summary": "Shared language of the workstream.",
+					"title": "Workstream",
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				},
+				"termCount": 1
+			}
+		]
+	}
+}
