@@ -10,7 +10,8 @@ if (!baseUrl) throw new Error("AGENT_LOGBOOK_API_URL must name the .NET API host
 
 // The Local API host has one tenant, where the TypeScript contract run gives each store a tenant of its own. A store without an identity
 // therefore works unscoped in the tenant, as it does there. A project identity that the contract names (openStoreForProject) is kept,
-// so two stores of one test share the project; the run id keeps one run from another.
+// so two stores of one test share the project; the run id keeps one run from another. The comment tests expect the project title in an error
+// message, so their project keeps its name. They only read the issues that they create, so a project that an earlier run left is harmless.
 const runId = randomUUID().slice(0, 8);
 // The TypeScript HttpStore is the release before the rename and sends `x-agent-issues-*` headers; the .NET host reads the renamed `x-agent-logbook-*` ones.
 const renameHeaders: typeof fetch = (input, init) => {
@@ -32,5 +33,5 @@ const isContextTest = () => /storage-driver seam: context (lifecycle|revision hi
 runStorageDriverContractSuite({
 	label: "HttpStore over the .NET API host",
 	openStore: () => (isContextTest() ? open(`context-${randomUUID().slice(0, 12)}`) : open()),
-	openStoreForProject: (projectIdentity: string) => open(`${projectIdentity}-${runId}`)
+	openStoreForProject: (projectIdentity: string) => open(projectIdentity.startsWith("comment-project-") ? projectIdentity : `${projectIdentity}-${runId}`)
 });

@@ -1,0 +1,75 @@
+{
+	"id": "cli/comment-history-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "comment-history-human-project",
+		"files": {
+			"first.md": "The first comment.\n",
+			"second.md": "The second comment.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Commented issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Referenced issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "ref"
+		},
+		{
+			"argv": [
+				"comment",
+				"add",
+				"${issue.reference}",
+				"--body-file",
+				"first.md",
+				"--json"
+			],
+			"as": "first"
+		},
+		{
+			"argv": [
+				"comment",
+				"edit",
+				"${issue.reference}",
+				"${first.reference}",
+				"--body-file",
+				"second.md",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"comment",
+		"history",
+		"${first.reference}"
+	],
+	"stdout": "text"
+}

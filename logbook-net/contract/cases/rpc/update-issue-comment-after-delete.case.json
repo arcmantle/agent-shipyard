@@ -1,0 +1,50 @@
+{
+	"id": "rpc/update-issue-comment-after-delete",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Comment owner"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Commented issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Initial."
+			},
+			"as": "first"
+		},
+		{
+			"method": "deleteIssueComment",
+			"params": {
+				"commentId": "${first.id}",
+				"expectedRevision": 1,
+				"expectedContentHash": "${first.contentHash}"
+			},
+			"as": "deleted"
+		},
+		{
+			"method": "updateIssueComment",
+			"params": {
+				"commentId": "${first.id}",
+				"body": "Revive.",
+				"expectedRevision": 2,
+				"expectedContentHash": "${deleted.contentHash}"
+			},
+			"expectError": true
+		}
+	]
+}

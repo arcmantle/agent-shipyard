@@ -255,6 +255,33 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<UnlinkResult>(RelationRpc.UnlinkMethod, new RelationRequest(fromId, toId, relationType), cancellationToken)
 		?? throw new HttpStoreProtocolException(RelationRpc.UnlinkMethod, "the result is empty.");
 
+	/// <summary>Adds a comment to an issue. The result has no body.</summary>
+	public async Task<IssueCommentSummary> CreateIssueCommentAsync(CreateIssueCommentRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueCommentSummary>(IssueCommentRpc.CreateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueCommentRpc.CreateMethod, "the result is empty.");
+
+	/// <summary>Replaces the body of a comment.</summary>
+	/// <exception cref="IssueCommentConflictException">The revision or the content hash is stale.</exception>
+	public async Task<IssueCommentRecord> UpdateIssueCommentAsync(UpdateIssueCommentRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueCommentRecord>(IssueCommentRpc.UpdateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueCommentRpc.UpdateMethod, "the result is empty.");
+
+	/// <summary>Deletes a comment. It stays as a placeholder.</summary>
+	/// <exception cref="IssueCommentConflictException">The revision or the content hash is stale.</exception>
+	public async Task<IssueCommentRecord> DeleteIssueCommentAsync(DeleteIssueCommentRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueCommentRecord>(IssueCommentRpc.DeleteMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueCommentRpc.DeleteMethod, "the result is empty.");
+
+	/// <summary>One page of the comments of an issue, oldest first, or all of them.</summary>
+	public async Task<IssueCommentPage> ListIssueCommentsAsync(ListIssueCommentsRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<IssueCommentPage>(IssueCommentRpc.ListMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueCommentRpc.ListMethod, "the result is empty.");
+
+	/// <summary>Every revision of a comment, oldest first.</summary>
+	public async Task<IReadOnlyList<IssueCommentHistoryEntry>> ListIssueCommentHistoryAsync(string commentId, CancellationToken cancellationToken = default) =>
+		await CallAsync<IReadOnlyList<IssueCommentHistoryEntry>>(IssueCommentRpc.ListHistoryMethod, new ListIssueCommentHistoryRequest(commentId), cancellationToken)
+		?? throw new HttpStoreProtocolException(IssueCommentRpc.ListHistoryMethod, "the result is empty.");
+
 	/// <summary>Adds an entry to a Plan.</summary>
 	public async Task<PlanEntrySummary> CreatePlanEntryAsync(CreatePlanEntryRequest request, CancellationToken cancellationToken = default) =>
 		await CallAsync<PlanEntrySummary>(PlanEntryRpc.CreateMethod, request, cancellationToken)

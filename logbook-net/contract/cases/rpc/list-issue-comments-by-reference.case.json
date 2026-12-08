@@ -1,0 +1,37 @@
+{
+	"id": "rpc/list-issue-comments-by-reference",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Comment owner"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Commented issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "First."
+			},
+			"as": "a"
+		},
+		{
+			"method": "listIssueComments",
+			"params": {
+				"issueId": "${issue.reference}"
+			}
+		}
+	]
+}

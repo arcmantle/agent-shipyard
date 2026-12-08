@@ -1,0 +1,51 @@
+{
+	"id": "rpc/get-entity-details-issue-comments",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Comment owner"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Commented issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "First."
+			},
+			"as": "a"
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Second."
+			},
+			"as": "b"
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "${initiative.id}"
+			}
+		}
+	]
+}

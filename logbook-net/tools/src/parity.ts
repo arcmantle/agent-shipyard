@@ -10,6 +10,7 @@
 //   --rules <file>              intended differences; default contract/intended-differences.json
 //   --fail-on-unused            fail when an intended-difference rule changed no case
 import { randomUUID } from "node:crypto";
+import { userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCases, type Case } from "./cases.ts";
@@ -65,7 +66,7 @@ const candidate = (testCase: Case): Promise<Observation> => {
 		return testCase.surface === "cli" ? recordCli({ command: candidateCommand }, testCase) : recordMcp({ command: candidateCommand }, testCase);
 	}
 	if (!candidateUrl) throw new RecordingError("no --candidate-url given");
-	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity" }, testCase);
+	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity", actorSubject: userInfo().username }, testCase);
 };
 
 let legacy: Awaited<ReturnType<typeof import("./legacy.ts").startLegacy>> | undefined;

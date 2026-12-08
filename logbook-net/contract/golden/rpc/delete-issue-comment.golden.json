@@ -1,0 +1,134 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "8a1b6c05f0ec4cceaa431758234fd06fe3605ea34ac0e0558979ffbbc7295852",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Comment owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "3a4dbb8ff5ea169ae09c85b80271464d39ea32dc176b446a69670b57d7ecbc8f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Commented issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "58c72a90b72658dc63b377ab91c9bf807f7b6e2d1262774ff7746e2a5a5be267",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"issueId": "<uuid#3>",
+					"reference": "<ref#3>",
+					"referencedIssueIds": [],
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createIssueComment",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "970e15aa56b13d83ea387da93fafb57c242c9833c3ee5a2dde5d324e8678e89f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"issueId": "<uuid#3>",
+					"reference": "<ref#3>",
+					"referencedIssueIds": [],
+					"revision": 2,
+					"shortReference": "<sref#3>",
+					"tombstone": true,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "deleteIssueComment",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"comments": [
+						{
+							"contentHash": "970e15aa56b13d83ea387da93fafb57c242c9833c3ee5a2dde5d324e8678e89f",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#4>",
+							"issueId": "<uuid#3>",
+							"reference": "<ref#3>",
+							"referencedIssueIds": [],
+							"revision": 2,
+							"shortReference": "<sref#3>",
+							"tombstone": true,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					],
+					"nextBefore": null,
+					"total": 1,
+					"users": [
+						{
+							"authenticationSubject": "<actor>",
+							"displayName": null,
+							"id": "<uuid#1>",
+							"updatedAt": "<timestamp>"
+						}
+					]
+				}
+			},
+			"method": "listIssueComments",
+			"status": 200
+		}
+	]
+}

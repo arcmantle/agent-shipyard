@@ -1,0 +1,13 @@
+{
+	"id": "cli/comment-list-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "comment-list-help-project"
+	},
+	"argv": [
+		"comment",
+		"list",
+		"--help"
+	],
+	"stdout": "text"
+}

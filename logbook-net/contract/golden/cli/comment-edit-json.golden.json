@@ -1,0 +1,19 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"body": "The second comment.\n",
+		"contentHash": "a35a87bf66ee836ea92570164e042b059450be6fe4792ab651f4270f4b886a65",
+		"createdAt": "<timestamp>",
+		"createdBy": "<uuid#1>",
+		"id": "<uuid#2>",
+		"issueId": "<uuid#3>",
+		"reference": "<ref#1>",
+		"referencedIssueIds": [],
+		"revision": 2,
+		"shortReference": "<sref#1>",
+		"tombstone": false,
+		"updatedAt": "<timestamp>",
+		"updatedBy": "<uuid#1>"
+	}
+}

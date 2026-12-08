@@ -1,0 +1,64 @@
+{
+	"id": "rpc/create-issue-comment-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Comment owner"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Commented issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "   "
+			},
+			"expectError": true
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${initiative.id}",
+				"body": "On an initiative."
+			},
+			"expectError": true
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "ISS404",
+				"body": "Nowhere."
+			},
+			"expectError": true
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Bad reference.",
+				"referencedIssueIds": [
+					"ISS404"
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "listIssueComments",
+			"params": {
+				"issueId": "${issue.id}"
+			}
+		}
+	]
+}

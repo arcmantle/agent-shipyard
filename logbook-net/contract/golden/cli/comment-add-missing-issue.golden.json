@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: comment add <issueId> --body-file <path|-> [--reference <issueId>]\"}\n",
+	"stdout": ""
+}

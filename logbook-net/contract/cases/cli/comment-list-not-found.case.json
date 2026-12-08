@@ -1,0 +1,19 @@
+{
+	"id": "cli/comment-list-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "comment-list-not-found-project",
+		"files": {
+			"first.md": "The first comment.\n",
+			"second.md": "The second comment.\n"
+		}
+	},
+	"argv": [
+		"comment",
+		"list",
+		"ISS404",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

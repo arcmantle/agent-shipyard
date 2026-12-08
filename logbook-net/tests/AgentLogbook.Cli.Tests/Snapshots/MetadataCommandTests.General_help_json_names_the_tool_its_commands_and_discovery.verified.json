@@ -119,6 +119,18 @@
       ]
     },
     {
+      "name": "comment",
+      "summary": "Add, list, edit, delete, and inspect revision history for issue-owned comment records.",
+      "usage": [
+        "agent-logbook comment",
+        "agent-logbook comment add \u003CissueId\u003E --body-file \u003Cpath|-\u003E [--reference \u003CissueId\u003E]",
+        "agent-logbook comment list \u003CissueId\u003E [--before \u003Ccursor\u003E] [--all]",
+        "agent-logbook comment edit \u003CissueId\u003E \u003CcommentId\u003E --body-file \u003Cpath|-\u003E [--reference \u003CissueId\u003E]",
+        "agent-logbook comment delete \u003CissueId\u003E \u003CcommentId\u003E",
+        "agent-logbook comment history \u003CcommentId\u003E"
+      ]
+    },
+    {
       "name": "context",
       "summary": "Read and update shared, project-scoped, and initiative-scoped database-backed context.",
       "usage": [

@@ -284,6 +284,42 @@
 					"tests": "all"
 				}
 			]
+		},
+		{
+			"id": "issue-comments",
+			"claimed": true,
+			"description": "Issue comments through the Local API host, the CLI and the TypeScript HttpStore: create, edit, delete, list with the newest-page cursor and the all option, the referenced issues, tombstone placeholders, the revision history, project isolation, and the newest comment page in an issue detail read. A comment stays an issue-owned record and is not an entity. The parity cases do not use referenced issues in a success path, because the content hash includes the random IDs of the referenced issues; the storage tests and the .NET tests cover them. The cursor has no parity case, because it holds a creation time and a random reference; the storage test of the cursor covers it. The JSON list of a CLI case with comments is not a case, because the TypeScript local store names its user local:<name> with a display name where the .NET host names the user <name> without one; the RPC cases of the list cover the users. The storage test that creates a comment as a second authenticated user needs a host with authentication, which the no-auth Local API host is not, so it is the remainder. The MCP tools of the comment resource and the website route GET /api/issue-comments are not part of this claim yet.",
+			"surfaces": [
+				"cli:comment add",
+				"cli:comment delete",
+				"cli:comment edit",
+				"cli:comment history",
+				"cli:comment list",
+				"rpc:createIssueComment",
+				"rpc:deleteIssueComment",
+				"rpc:listIssueCommentHistory",
+				"rpc:listIssueComments",
+				"rpc:updateIssueComment"
+			],
+			"storage": [
+				{
+					"group": "issue comments",
+					"tests": [
+						"does not attach another project's conversation to an issue detail",
+						"does not list or add comments on another project's issue",
+						"does not delete another project's comment by ID or canonical reference",
+						"does not update another project's comment by ID or canonical reference",
+						"does not return another project's comment history by ID or canonical reference",
+						"edits a comment and atomically replaces its referenced issues",
+						"tombstones a deleted comment and retains its conversation placeholder",
+						"returns immutable prior comment text from comment history",
+						"includes the newest comment page in an issue detail read",
+						"returns a bounded newest comment page with an older-page cursor",
+						"rejects a stale comment edit without overwriting the current comment"
+					],
+					"remainder": "The test that creates a comment as a second authenticated user needs a host with authentication, so it moves to the issue that runs the contract against an authenticated host."
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -332,18 +368,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "CLI family: comments",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:comment",
-				"cli:comment add",
-				"cli:comment delete",
-				"cli:comment edit",
-				"cli:comment history",
-				"cli:comment list"
 			]
 		},
 		{
@@ -473,17 +497,6 @@
 			]
 		},
 		{
-			"group": "RPC owner: issue-comment-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:createIssueComment",
-				"rpc:deleteIssueComment",
-				"rpc:listIssueCommentHistory",
-				"rpc:listIssueComments",
-				"rpc:updateIssueComment"
-			]
-		},
-		{
 			"group": "RPC owner: storage-driver",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
@@ -601,7 +614,6 @@
 				"storage:canonical revision patch hashes",
 				"storage:canonical-chain import",
 				"storage:history diagnostics",
-				"storage:issue comments",
 				"storage:migration bundle",
 				"storage:project archive",
 				"storage:project-scoped snapshots"
@@ -612,6 +624,13 @@
 			"reason": "Every test of this group needs a tenant of its own or an authenticated host that switches the identity. The Local API host has one tenant and one user, so a later slice with an authenticated test host claims them. The parity cases cover upsertUser and listUsers.",
 			"surfaces": [
 				"storage:user directory"
+			]
+		},
+		{
+			"group": "CLI family: comments",
+			"reason": "The command without a subcommand and with --json prints the general help in TypeScript. That help lists every command, so it matches only when all commands are ported. The five subcommands are claimed by the issue-comments slice.",
+			"surfaces": [
+				"cli:comment"
 			]
 		}
 	]

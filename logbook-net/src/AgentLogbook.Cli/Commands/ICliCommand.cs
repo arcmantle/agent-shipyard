@@ -33,4 +33,7 @@ public interface ICliCommand
 public interface ISubcommandCommand : ICliCommand
 {
 	IReadOnlyDictionary<string, IReadOnlyList<string>> Subcommands { get; }
+
+	/// <summary>Options that a subcommand accepts but that the help does not list, because the TypeScript help does not list them.</summary>
+	IReadOnlyList<OptionSpec> HiddenOptions => [];
 }

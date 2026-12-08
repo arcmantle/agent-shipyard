@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"--body-file is required for comment add.\"}\n",
+	"stdout": ""
+}

@@ -1,0 +1,18 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"contentHash": "f5bbec5e493d185ea0d7ed1505198a79bfa56a12cb94e07c33326f14bc4b76f0",
+		"createdAt": "<timestamp>",
+		"createdBy": "<uuid#1>",
+		"id": "<uuid#2>",
+		"issueId": "<uuid#3>",
+		"reference": "<ref#1>",
+		"referencedIssueIds": [],
+		"revision": 2,
+		"shortReference": "<sref#1>",
+		"tombstone": true,
+		"updatedAt": "<timestamp>",
+		"updatedBy": "<uuid#1>"
+	}
+}

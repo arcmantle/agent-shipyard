@@ -67,9 +67,6 @@ public sealed record CompletionDiagnostic(string Code, string Message);
 /// <summary>The issues that were completed in one calculated version, and the time of the latest observation.</summary>
 public sealed record VersionCoverage(string CalculatedVersionState, string? CalculatedVersion, int IssueCount, string LatestCapturedAt);
 
-/// <summary>One page of the comments of an issue.</summary>
-public sealed record IssueCommentPage(IReadOnlyList<JsonElement> Comments, IReadOnlyList<JsonElement> Users, int Total, string? NextBefore);
-
 /// <summary>
 /// The result of <see cref="EntityRpc.GetDetailsMethod"/>. <see cref="Comments"/> is only present for an issue. Plan entries and
 /// version coverage are always empty in this release, because no feature that creates them is ported yet.

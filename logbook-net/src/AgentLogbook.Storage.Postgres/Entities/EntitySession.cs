@@ -313,7 +313,8 @@ internal sealed partial class EntitySession(
 			return details;
 		}
 
-		if (!await ProjectIssueExistsAsync(entity.Id))
+		var issue = await FindProjectIssueIdAsync(entity.Id);
+		if (issue is null)
 		{
 			if (projectScoped)
 			{
@@ -324,10 +325,11 @@ internal sealed partial class EntitySession(
 					? $"Entity not found: {entityId}"
 					: $"Entity not found in current project \"{project.Title}\" ({project.Reference}): {entityId}");
 			}
+
+			return details with { Comments = new IssueCommentPage([], [], 0, null) };
 		}
 
-		// Comments are not ported: no feature creates them yet, so the page of every issue is empty.
-		return details with { Comments = new IssueCommentPage([], [], 0, null) };
+		return details with { Comments = await ReadIssueCommentPageAsync(issue) };
 	}
 
 	public async Task<InitiativeBundle> GetInitiativeBundleAsync(string initiativeId)
@@ -642,15 +644,6 @@ internal sealed partial class EntitySession(
 				AND (entities.id::text = @entityId OR entities.reference = @entityId)
 			""",
 			new { tenantId, projectId, entityId })).Count > 0;
-
-	private async Task<bool> ProjectIssueExistsAsync(string issueId) =>
-		(await Query<string>(
-			"""
-			SELECT entities.id::text FROM entities
-			WHERE entities.tenant_id = @tenantId AND entities.project_id = @projectId::uuid AND entities.kind = 'issue' AND entities.tombstone = false
-				AND (entities.id::text = @issueId OR entities.reference = @issueId)
-			""",
-			new { tenantId, projectId, issueId })).Count > 0;
 
 	private Task<int> Execute(string sql, object parameters) =>
 		connection.ExecuteAsync(new CommandDefinition(sql, parameters, transaction, cancellationToken: cancellationToken));

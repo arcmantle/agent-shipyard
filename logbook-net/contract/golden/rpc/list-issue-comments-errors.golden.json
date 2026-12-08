@@ -1,0 +1,112 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "8a1b6c05f0ec4cceaa431758234fd06fe3605ea34ac0e0558979ffbbc7295852",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Comment owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "3a4dbb8ff5ea169ae09c85b80271464d39ea32dc176b446a69670b57d7ecbc8f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Commented issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "c6e112a9253fd3f3b91df42def67781f07066132e05b15252dd724b9916bd430",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"issueId": "<uuid#3>",
+					"reference": "<ref#3>",
+					"referencedIssueIds": [],
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createIssueComment",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity not found: ISS404"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listIssueComments",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Entity not found: <uuid#2>"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listIssueComments",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Invalid issue comment cursor."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listIssueComments",
+			"status": 200
+		}
+	]
+}

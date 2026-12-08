@@ -37,7 +37,7 @@ public class CommandModelTests
 		var model = CommandModel.Walk(CliApp.Catalog.Root);
 
 		await Assert.That(model.Select(command => command.Id)).IsEquivalentTo(
-			["cli:(default)", "cli:project-identity", "cli:init", "cli:create", "cli:show", "cli:list", "cli:status", "cli:edit", "cli:archive", "cli:delete", "cli:move", "cli:link", "cli:unlink", "cli:relations", "cli:next-work", "cli:orphans", "cli:history", "cli:restore", "cli:plan-entry", "cli:plan-entry add", "cli:plan-entry edit", "cli:plan-entry delete", "cli:plan-entry list", "cli:plan-entry history", "cli:context", "cli:host", "cli:help", "cli:schema", "cli:capabilities"]);
+			["cli:(default)", "cli:project-identity", "cli:init", "cli:create", "cli:show", "cli:list", "cli:status", "cli:edit", "cli:archive", "cli:delete", "cli:move", "cli:link", "cli:unlink", "cli:relations", "cli:next-work", "cli:orphans", "cli:history", "cli:restore", "cli:plan-entry", "cli:plan-entry add", "cli:plan-entry edit", "cli:plan-entry delete", "cli:plan-entry list", "cli:plan-entry history", "cli:comment", "cli:comment add", "cli:comment edit", "cli:comment delete", "cli:comment list", "cli:comment history", "cli:context", "cli:host", "cli:help", "cli:schema", "cli:capabilities"]);
 		await Assert.That(model.Where(command => command.Path.Count == 1).Select(command => command.Id))
 			.IsEquivalentTo(CliApp.Catalog.Specs.Select(spec => $"cli:{spec.Name}"));
 	}

@@ -1,0 +1,13 @@
+{
+	"id": "cli/comment-history-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "comment-history-help-project"
+	},
+	"argv": [
+		"comment",
+		"history",
+		"--help"
+	],
+	"stdout": "text"
+}

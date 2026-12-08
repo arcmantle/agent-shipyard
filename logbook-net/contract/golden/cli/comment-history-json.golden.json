@@ -1,0 +1,28 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": [
+		{
+			"author": "<uuid#1>",
+			"body": "The first comment.\n",
+			"commentId": "<uuid#2>",
+			"createdAt": "<timestamp>",
+			"headRevision": 2,
+			"referencedIssueIds": [],
+			"restoredFromRevision": null,
+			"targetRevision": 1,
+			"tombstone": false
+		},
+		{
+			"author": "<uuid#1>",
+			"body": "The second comment.\n",
+			"commentId": "<uuid#2>",
+			"createdAt": "<timestamp>",
+			"headRevision": 2,
+			"referencedIssueIds": [],
+			"restoredFromRevision": null,
+			"targetRevision": 2,
+			"tombstone": false
+		}
+	]
+}

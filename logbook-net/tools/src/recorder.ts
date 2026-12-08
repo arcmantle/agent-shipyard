@@ -11,7 +11,7 @@ export class RecordingError extends Error {}
 
 export type CliTarget = { command: string[]; timeoutMs?: number };
 /** `projectIdentityHeader` is the name of the header that carries the project identity: the TypeScript release and the .NET host name it differently. */
-export type RpcTarget = { url: string; issueToken(tenantId: string): Promise<string>; newTenantId(): string; projectIdentityHeader: string };
+export type RpcTarget = { url: string; issueToken(tenantId: string): Promise<string>; newTenantId(): string; projectIdentityHeader: string; actorSubject?: string };
 
 // AGENT_LOGBOOK_API_URL points the .NET candidate at the API host that a parity check starts; the TypeScript CLI ignores it.
 const PASSTHROUGH_ENV = ["PATH", "LANG", "TMPDIR", "SystemRoot", "AGENT_LOGBOOK_API_URL"];
@@ -293,5 +293,13 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase): Promise<O
 		if (step.as) bindings[step.as] = (body as { result?: unknown } | null)?.result;
 		steps.push({ method: step.method, status, body });
 	}
-	return createNormalizer({ [tenantId]: "<tenant>" })({ steps }) as Observation;
+	return createNormalizer({ [tenantId]: "<tenant>" })({ steps: target.actorSubject ? maskActor(steps, target.actorSubject) : steps }) as Observation;
+}
+
+/** The authentication subject of the actor is the login of the host: a fixed name for the TypeScript host, the OS user for the .NET host. A value that is exactly that name is masked. */
+function maskActor(value: unknown, subject: string): unknown {
+	if (value === subject) return "<actor>";
+	if (Array.isArray(value)) return value.map((item) => maskActor(item, subject));
+	if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, maskActor(item, subject)]));
+	return value;
 }

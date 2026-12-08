@@ -268,6 +268,33 @@ public static class EntityStore
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? entryId, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListPlanEntryHistoryAsync(entryId), cancellationToken);
 
+	/// <summary>Adds a comment to an issue of the selected project. The result has no body.</summary>
+	public static Task<IssueCommentSummary> CreateIssueCommentAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, CreateIssueCommentRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.CreateIssueCommentAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Replaces the body of a comment, and optionally its referenced issues, from the head that the request names.</summary>
+	/// <exception cref="IssueCommentConflictError">The revision or the content hash is stale.</exception>
+	public static Task<IssueCommentRecord> UpdateIssueCommentAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, UpdateIssueCommentRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.UpdateIssueCommentAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>Deletes a comment from the head that the request names. The comment stays as a placeholder.</summary>
+	/// <exception cref="IssueCommentConflictError">The revision or the content hash is stale.</exception>
+	public static Task<IssueCommentRecord> DeleteIssueCommentAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, DeleteIssueCommentRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.DeleteIssueCommentAsync(actorSubject, request), cancellationToken);
+
+	/// <summary>One page of the comments of an issue, oldest first, or all of them.</summary>
+	public static Task<IssueCommentPage> ListIssueCommentsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, ListIssueCommentsRequest request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListIssueCommentsAsync(request), cancellationToken);
+
+	/// <summary>Every revision of a comment, oldest first. A comment that does not exist has no history.</summary>
+	public static Task<IReadOnlyList<IssueCommentHistoryEntry>> ListIssueCommentHistoryAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? commentId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListIssueCommentHistoryAsync(commentId), cancellationToken);
+
 	/// <summary>Confirms a Plan when the digest is the digest of its current state and it has no active question.</summary>
 	public static Task<PlanConfirmationResult> ConfirmPlanAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ConfirmPlanRequest request, CancellationToken cancellationToken = default) =>

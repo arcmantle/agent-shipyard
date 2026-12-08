@@ -1,0 +1,59 @@
+{
+	"id": "cli/comment-add-reference-not-found",
+	"surface": "cli",
+	"workspace": {
+		"folder": "comment-add-reference-not-found-project",
+		"files": {
+			"first.md": "The first comment.\n",
+			"second.md": "The second comment.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Commented issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Referenced issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "ref"
+		}
+	],
+	"argv": [
+		"comment",
+		"add",
+		"${issue.reference}",
+		"--body-file",
+		"first.md",
+		"--reference",
+		"ISS404",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

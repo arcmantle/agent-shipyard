@@ -87,7 +87,7 @@ public sealed class CommandCatalog
 				{
 					var child = new Command(name, spec.Summary);
 					AddGlobalOptions(child);
-					foreach (var option in (spec.Options ?? []).Where(option => optionNames.Contains(OptionNames(option)[0])))
+					foreach (var option in (spec.Options ?? []).Concat(family.HiddenOptions).Where(option => optionNames.Contains(OptionNames(option)[0])))
 					{
 						child.Options.Add(BuildOption(option));
 					}
