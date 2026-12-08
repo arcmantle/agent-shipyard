@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "<ref#1> next work\nAvailable\n<ref#2> todo Child issue (unblocks <ref#3>)\nBlocked\n<ref#3> blocked Parent issue (blocked by <ref#2>)\n"
+}

@@ -37,6 +37,8 @@ public static class CliApp
 		new LinkCommand(),
 		new UnlinkCommand(),
 		new RelationsCommand(),
+		new NextWorkCommand(),
+		new OrphansCommand(),
 		new HistoryCommand(),
 		new RestoreCommand(),
 		new HostCommand(),

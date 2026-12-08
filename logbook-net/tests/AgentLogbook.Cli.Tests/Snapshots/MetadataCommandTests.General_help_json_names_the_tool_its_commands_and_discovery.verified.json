@@ -108,6 +108,20 @@
       ]
     },
     {
+      "name": "next-work",
+      "summary": "List ready and blocked unfinished issues for an initiative scope.",
+      "usage": [
+        "agent-logbook next-work \u003CinitiativeOrDescendantId\u003E"
+      ]
+    },
+    {
+      "name": "orphans",
+      "summary": "List entities not reachable from any initiative.",
+      "usage": [
+        "agent-logbook orphans [kind]"
+      ]
+    },
+    {
       "name": "history",
       "summary": "Read one entity or context revision.",
       "usage": [

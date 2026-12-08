@@ -1,0 +1,47 @@
+{
+	"id": "cli/orphans-kind",
+	"surface": "cli",
+	"workspace": {
+		"folder": "orphans-kind-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Attached issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "attached"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Loose issue",
+				"--json"
+			],
+			"as": "loose"
+		}
+	],
+	"argv": [
+		"orphans",
+		"issue",
+		"--json"
+	],
+	"stdout": "json"
+}

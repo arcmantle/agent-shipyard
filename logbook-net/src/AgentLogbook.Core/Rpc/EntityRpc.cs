@@ -122,6 +122,9 @@ public sealed record GetEntityDetailsRequest(string? EntityId);
 /// <summary>The parameters of <see cref="EntityRpc.ListMethod"/>.</summary>
 public sealed record ListEntitiesRequest(string? Kind);
 
+/// <summary>The parameters of <see cref="EntityRpc.ListOrphansMethod"/>.</summary>
+public sealed record ListOrphansRequest(string? Kind);
+
 /// <summary>The parameters of <see cref="EntityRpc.QueryMethod"/>. A field that is not set is left out of the request.</summary>
 public sealed record QueryEntitiesRequest
 {
@@ -184,4 +187,5 @@ public static class EntityRpc
 	public const string ListMethod = "listEntities";
 	public const string QueryMethod = "queryEntities";
 	public const string GetInitiativeBundleMethod = "getInitiativeBundle";
+	public const string ListOrphansMethod = "listOrphans";
 }

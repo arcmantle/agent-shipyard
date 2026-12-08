@@ -23,7 +23,10 @@ internal static class EntityRpcHandlers
 			ReadParameters<QueryEntitiesRequest>(call, EntityRpc.QueryMethod), call.CancellationToken))
 		.Add(EntityRpc.GetInitiativeBundleMethod, async call => await EntityStore.GetInitiativeBundleAsync(
 			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
-			ReadParameters<GetInitiativeBundleRequest>(call, EntityRpc.GetInitiativeBundleMethod).InitiativeId ?? "undefined", call.CancellationToken));
+			ReadParameters<GetInitiativeBundleRequest>(call, EntityRpc.GetInitiativeBundleMethod).InitiativeId ?? "undefined", call.CancellationToken))
+		.Add(EntityRpc.ListOrphansMethod, async call => await EntityStore.ListOrphansAsync(
+			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
+			ReadParameters<ListOrphansRequest>(call, EntityRpc.ListOrphansMethod).Kind, call.CancellationToken));
 
 	/// <summary>The parameters of a call. A call without <c>params</c> has all fields unset.</summary>
 	private static T ReadParameters<T>(RpcCall call, string method)

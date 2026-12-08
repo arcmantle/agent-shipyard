@@ -1,0 +1,16 @@
+{
+	"steps": [
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Unknown entity kind: nonsense"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listOrphans",
+			"status": 200
+		}
+	]
+}

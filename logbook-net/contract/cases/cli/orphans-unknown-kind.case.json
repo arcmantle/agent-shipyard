@@ -1,0 +1,48 @@
+{
+	"id": "cli/orphans-unknown-kind",
+	"surface": "cli",
+	"workspace": {
+		"folder": "orphans-unknown-kind-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Attached issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "attached"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Loose issue",
+				"--json"
+			],
+			"as": "loose"
+		}
+	],
+	"argv": [
+		"orphans",
+		"nonsense",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

@@ -128,6 +128,17 @@
 				"rpc:queryEntityRelations"
 			],
 			"storage": []
+		},
+		{
+			"id": "graph-reads",
+			"claimed": true,
+			"description": "The next-work and orphans reads through the Local API host and the CLI. next-work derives from the initiative bundle and the issue query on the client, as the TypeScript command does. The MCP tool entity_next_work and the orphan resource list need a store in the TypeScript MCP server, so their cases are recorded later. Project and initiative summaries, project discovery, the ADR list and the user directory are not part of this claim yet.",
+			"surfaces": [
+				"cli:next-work",
+				"cli:orphans",
+				"rpc:listOrphans"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -143,14 +154,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"cli:agent init"
-			]
-		},
-		{
-			"group": "CLI family: entities",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:next-work",
-				"cli:orphans"
 			]
 		},
 		{
@@ -301,7 +304,6 @@
 				"rpc:getProjectSummary",
 				"rpc:getSnapshotSignature",
 				"rpc:listAllRelations",
-				"rpc:listOrphans",
 				"rpc:listProjectAdrs"
 			]
 		},

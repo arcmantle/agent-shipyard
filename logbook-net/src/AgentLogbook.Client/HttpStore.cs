@@ -141,6 +141,11 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<InitiativeBundle>(EntityRpc.GetInitiativeBundleMethod, new GetInitiativeBundleRequest(initiativeId), cancellationToken)
 		?? throw new HttpStoreProtocolException(EntityRpc.GetInitiativeBundleMethod, "the result is empty.");
 
+	/// <summary>Lists the entities that no initiative reaches. An empty <paramref name="kind"/> lists every kind.</summary>
+	public async Task<IReadOnlyList<EntityRecord>> ListOrphansAsync(string? kind, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<EntityRecord>>(EntityRpc.ListOrphansMethod, string.IsNullOrEmpty(kind) ? null : new ListOrphansRequest(kind), cancellationToken)
+		?? throw new HttpStoreProtocolException(EntityRpc.ListOrphansMethod, "the result is empty.");
+
 	/// <summary>Sets the status of an entity. The result has the stored status and the status it had before.</summary>
 	public async Task<StatusUpdateResult> UpdateEntityStatusAsync(string entityId, string status, CancellationToken cancellationToken = default) =>
 		await CallAsync<StatusUpdateResult>(EntityLifecycleRpc.UpdateStatusMethod, new UpdateEntityStatusRequest(entityId, status), cancellationToken)

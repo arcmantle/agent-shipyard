@@ -16,6 +16,8 @@ Commands:
   link              Create a relation between entities, or from a Plan entry to an issue.
   unlink            Remove one relation between entities, or from a Plan entry to an issue.
   relations         Show incoming and outgoing relations for one entity.
+  next-work         List ready and blocked unfinished issues for an initiative scope.
+  orphans           List entities not reachable from any initiative.
   history           Read one entity or context revision.
   restore           Restore one entity or context revision after confirmation.
   host              Show, stop, or restart the background Local API host.

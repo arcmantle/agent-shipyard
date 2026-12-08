@@ -166,6 +166,11 @@ public static class EntityStore
 		return RunAsync(dataSource, tenantId, projectIdentity, session => session.QueryRelationsAsync(request), cancellationToken);
 	}
 
+	/// <summary>The entities that no initiative reaches. Initiatives, ADRs, projects and epics are never listed.</summary>
+	public static Task<IReadOnlyList<EntityRecord>> ListOrphansAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? kind, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListOrphansAsync(kind), cancellationToken);
+
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
 		string tenantId,
