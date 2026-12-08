@@ -190,6 +190,21 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<MaterializedEntityRevision>(EntityLifecycleRpc.RestoreMethod, request, cancellationToken)
 		?? throw new HttpStoreProtocolException(EntityLifecycleRpc.RestoreMethod, "the result is empty.");
 
+	/// <summary>Creates a relation between two entities.</summary>
+	public async Task<LinkResult> LinkEntitiesAsync(string fromId, string toId, string relationType, CancellationToken cancellationToken = default) =>
+		await CallAsync<LinkResult>(RelationRpc.LinkMethod, new RelationRequest(fromId, toId, relationType), cancellationToken)
+		?? throw new HttpStoreProtocolException(RelationRpc.LinkMethod, "the result is empty.");
+
+	/// <summary>Removes a relation between two entities.</summary>
+	public async Task<UnlinkResult> UnlinkEntitiesAsync(string fromId, string toId, string relationType, CancellationToken cancellationToken = default) =>
+		await CallAsync<UnlinkResult>(RelationRpc.UnlinkMethod, new RelationRequest(fromId, toId, relationType), cancellationToken)
+		?? throw new HttpStoreProtocolException(RelationRpc.UnlinkMethod, "the result is empty.");
+
+	/// <summary>The relations around an entity, by direction and type.</summary>
+	public async Task<EntityRelations> QueryEntityRelationsAsync(QueryEntityRelationsRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<EntityRelations>(RelationRpc.QueryMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(RelationRpc.QueryMethod, "the result is empty.");
+
 	public void Dispose()
 	{
 		closed = true;

@@ -1,0 +1,12 @@
+{
+	"id": "cli/link-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "link-command-help-project"
+	},
+	"argv": [
+		"help",
+		"link"
+	],
+	"stdout": "text"
+}

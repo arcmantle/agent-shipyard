@@ -1,0 +1,11 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"created": true,
+		"fromId": "<uuid#1>",
+		"operation": "link",
+		"toId": "<uuid#2>",
+		"type": "blocks"
+	}
+}

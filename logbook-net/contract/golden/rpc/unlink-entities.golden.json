@@ -1,0 +1,152 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "fed8d36eae1bd3290d9458ea40f49f276162aa3e62a0f1dd561a79dd8d923344",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "First issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "todo",
+					"title": "Second issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "9e46d29cc772672f912ff6f1af02de05aa6c380fad2d4ddd1e81878d54a0191b",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Third issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"created": true,
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#3>",
+						"toId": "<uuid#4>",
+						"type": "blocks"
+					}
+				}
+			},
+			"method": "linkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#3>",
+						"toId": "<uuid#4>",
+						"type": "blocks"
+					},
+					"removed": true
+				}
+			},
+			"method": "unlinkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Relation not found: <uuid#3> -> <uuid#4> as blocks"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "unlinkEntities",
+			"status": 200
+		}
+	]
+}

@@ -36,6 +36,14 @@ public static class EntityRules
 		WorkflowSchema.WorkflowSchema.Current.AllowedRelations
 			.FirstOrDefault(relation => relation.FromKind == fromKind && relation.ToKind == toKind)?.Type;
 
+	/// <summary>The relation types that the workflow allows from one entity kind to another, in schema order.</summary>
+	public static IReadOnlyList<string> AllowedRelationTypes(string fromKind, string toKind) =>
+		[.. WorkflowSchema.WorkflowSchema.Current.AllowedRelations
+			.Where(relation => relation.FromKind == fromKind && relation.ToKind == toKind)
+			.Select(relation => relation.Type)];
+
+	public static bool IsAllowedRelation(string fromKind, string toKind, string relationType) => AllowedRelationTypes(fromKind, toKind).Contains(relationType);
+
 	public static bool IsStructuralRelationType(string relationType) => StructuralTypes.Contains(relationType);
 
 	/// <summary>The structural relation types, in schema order.</summary>

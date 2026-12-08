@@ -1,0 +1,37 @@
+{
+	"id": "rpc/query-entity-relations-default",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "queryEntityRelations",
+			"params": {
+				"entityId": "${issue.id}"
+			}
+		},
+		{
+			"method": "queryEntityRelations",
+			"params": {
+				"entityId": "${issue.shortReference}",
+				"direction": "both",
+				"types": []
+			}
+		}
+	]
+}

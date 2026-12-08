@@ -1,0 +1,57 @@
+{
+	"id": "cli/relations-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "relations-human-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"First issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "first"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Second issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "second"
+		},
+		{
+			"argv": [
+				"link",
+				"${first.reference}",
+				"blocks",
+				"${second.reference}",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"relations",
+		"${first.reference}"
+	],
+	"stdout": "text"
+}

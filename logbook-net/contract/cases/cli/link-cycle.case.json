@@ -1,0 +1,61 @@
+{
+	"id": "cli/link-cycle",
+	"surface": "cli",
+	"workspace": {
+		"folder": "link-cycle-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"First issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "first"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Second issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "second"
+		},
+		{
+			"argv": [
+				"link",
+				"${first.reference}",
+				"blocks",
+				"${second.reference}",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"link",
+		"${second.reference}",
+		"blocks",
+		"${first.reference}",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

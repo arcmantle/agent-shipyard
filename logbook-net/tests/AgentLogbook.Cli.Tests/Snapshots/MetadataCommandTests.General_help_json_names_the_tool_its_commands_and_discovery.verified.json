@@ -87,6 +87,27 @@
       ]
     },
     {
+      "name": "link",
+      "summary": "Create a relation between entities, or from a Plan entry to an issue.",
+      "usage": [
+        "agent-logbook link \u003CfromId\u003E \u003CrelationType\u003E \u003CtoId\u003E"
+      ]
+    },
+    {
+      "name": "unlink",
+      "summary": "Remove one relation between entities, or from a Plan entry to an issue.",
+      "usage": [
+        "agent-logbook unlink \u003CfromId\u003E \u003CrelationType\u003E \u003CtoId\u003E"
+      ]
+    },
+    {
+      "name": "relations",
+      "summary": "Show incoming and outgoing relations for one entity.",
+      "usage": [
+        "agent-logbook relations \u003Cid\u003E [--direction \u003Cincoming|outgoing|both\u003E] [--type \u003Ccomma-separated types\u003E]"
+      ]
+    },
+    {
       "name": "history",
       "summary": "Read one entity or context revision.",
       "usage": [

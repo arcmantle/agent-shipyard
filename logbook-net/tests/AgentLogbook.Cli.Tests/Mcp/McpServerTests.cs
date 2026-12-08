@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "relation_link", "relation_unlink", "relation_query"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -258,6 +258,47 @@ public class McpServerTests
 		var archived = Text(await mcp.CallToolAsync("entity_archive", Arguments(("entityId", reference))));
 		await Assert.That(archived["entity"]!["status"]!.GetValue<string>()).IsEqualTo("done");
 		await Assert.That(archived["previousStatus"]!.GetValue<string>()).IsEqualTo("in-progress");
+	}
+
+	[Test]
+	public async Task The_relation_tools_link_page_through_the_relations_and_unlink()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-relations");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!;
+		var parent = initiative["reference"]!.GetValue<string>();
+		var first = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "First", "--parent", parent, "--json"))!["reference"]!.GetValue<string>();
+		var second = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Second", "--parent", parent, "--json"))!["reference"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var linked = Text(await mcp.CallToolAsync("relation_link", Arguments(("fromId", first), ("relationType", "blocks"), ("toId", second))));
+		await Assert.That(linked["created"]!.GetValue<bool>()).IsTrue();
+		var cycle = await mcp.CallToolAsync("relation_link", Arguments(("fromId", second), ("relationType", "blocks"), ("toId", first)));
+		await Assert.That(cycle["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(cycle["content"]![0]!["text"]!.GetValue<string>()).Contains("would create a cycle");
+
+		var page = Text(await mcp.CallToolAsync("relation_query", Arguments(("entityId", second))));
+		await Assert.That(page["incoming"]!.AsArray().Count).IsEqualTo(2);
+		await Assert.That(page["outgoing"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That(page["nextContinuation"]).IsNull();
+		var filtered = Text(await mcp.CallToolAsync("relation_query", Arguments(("entityId", second), ("direction", "incoming"), ("types", new JsonArray("blocks")))));
+		await Assert.That(filtered["incoming"]!.AsArray().Select(link => link!["relationType"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["blocks"]);
+
+		var sideways = await mcp.CallToolAsync("relation_query", Arguments(("entityId", second), ("direction", "sideways")));
+		await Assert.That(sideways["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(sideways["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid relation_query input");
+		var emptyId = await mcp.CallToolAsync("relation_link", Arguments(("fromId", ""), ("relationType", "blocks"), ("toId", second)));
+		await Assert.That(emptyId["isError"]!.GetValue<bool>()).IsTrue();
+
+		var invalid = await mcp.CallToolAsync("relation_query", Arguments(("entityId", second), ("continuation", "not-a-token")));
+		await Assert.That(invalid["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(invalid["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Invalid relation_query continuation or changed request. Restart without continuation.");
+
+		var unlinked = Text(await mcp.CallToolAsync("relation_unlink", Arguments(("fromId", first), ("relationType", "blocks"), ("toId", second))));
+		await Assert.That(unlinked["removed"]!.GetValue<bool>()).IsTrue();
 	}
 
 	[Test]

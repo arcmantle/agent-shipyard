@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Relation not found: <ref#1> -> <ref#2> as blocks\"}\n",
+	"stdout": ""
+}

@@ -16,6 +16,8 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 {
 	private readonly ConfirmationTokens confirmations = new(() => DateTimeOffset.UtcNow);
 
+	private readonly PageContinuations continuations = new();
+
 	/// <summary>The most bytes of one tool result, as in the TypeScript server.</summary>
 	private const int ResponseBudgetBytes = 65536;
 
@@ -165,6 +167,104 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 				new RestoreEntityRevisionRequest(entityId, revision, head.HeadRevision, ContentHash.ForEntity(head.Title, head.Body)),
 				cancellationToken);
 		}, cancellationToken);
+
+	// ---- relation tools ----
+
+	public Task<CallToolResult> RelationLinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Relation link failed.", store => RequireText(fromId, relationType, toId) ? store.LinkEntitiesAsync(fromId, toId, relationType, cancellationToken) : throw new ToolInputException(RelationInputMessage), cancellationToken);
+
+	public Task<CallToolResult> RelationUnlinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Relation unlink failed.", store => RequireText(fromId, relationType, toId) ? store.UnlinkEntitiesAsync(fromId, toId, relationType, cancellationToken) : throw new ToolInputException(RelationInputMessage), cancellationToken);
+
+	private const string RelationInputMessage = "fromId, relationType and toId must not be empty.";
+
+	private static bool RequireText(params string[] values) => values.All(value => !string.IsNullOrEmpty(value));
+
+	public async Task<CallToolResult> RelationQueryAsync(
+		McpServer server, string entityId, CancellationToken cancellationToken, string? direction = null, string[]? types = null, string? continuation = null)
+	{
+		const string fallback = "Relation page read failed.";
+		if (string.IsNullOrEmpty(entityId)
+			|| direction is not (null or "incoming" or "outgoing" or "both")
+			|| types?.Any(string.IsNullOrEmpty) == true
+			|| continuation is { Length: 0 or > 2048 })
+		{
+			return Failure("Invalid relation_query input: entityId, direction (incoming, outgoing or both), types and continuation (1 to 2048 characters) must be valid.", fallback, fallback);
+		}
+
+		try
+		{
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			var result = await store.QueryEntityRelationsAsync(new QueryEntityRelationsRequest { EntityId = entityId, Direction = direction, Types = types }, cancellationToken);
+			var requestHash = PageContinuations.RequestHash(new JsonObject
+			{
+				["operation"] = "relation_query",
+				["projectIdentity"] = scope.ProjectIdentity,
+				["workspaceRoot"] = scope.WorkspaceRoot,
+				["entityId"] = result.Entity.Id,
+				["direction"] = direction ?? "both",
+				["types"] = types is null ? null : new JsonArray([.. types.Distinct().Order(StringComparer.Ordinal).Select(type => (JsonNode)type)]),
+				["order"] = "section-type-id-asc",
+			});
+			var after = continuations.Read(continuation, requestHash, "relation_query");
+			return FormatRelationPage(result, after, requestHash);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, fallback, "Relation page read failed. Use resource_show with resource entity for related entity details.");
+		}
+	}
+
+	/// <summary>The relations that fit in the response budget after the key of the continuation, in key order, and the token for the rest.</summary>
+	private CallToolResult FormatRelationPage(EntityRelations result, string? after, string requestHash)
+	{
+		var remaining = result.Incoming.Select(link => (Direction: "incoming", Link: link))
+			.Concat(result.Outgoing.Select(link => (Direction: "outgoing", Link: link)))
+			.Select(item => (item.Direction, item.Link, Key: JsonSerializer.Serialize(new[] { item.Direction, item.Link.RelationType, item.Link.Entity.Id }, Json)))
+			.Where(item => after is null || string.CompareOrdinal(item.Key, after) > 0)
+			.OrderBy(item => item.Key, StringComparer.Ordinal)
+			.ToList();
+		var entity = new { result.Entity.Id, result.Entity.Reference, result.Entity.Kind, result.Entity.Revision };
+
+		CallToolResult ResponseAt(int count)
+		{
+			var page = remaining.Take(count).ToList();
+			return Result(new
+			{
+				entity,
+				incoming = page.Where(item => item.Direction == "incoming").Select(item => item.Link),
+				outgoing = page.Where(item => item.Direction == "outgoing").Select(item => item.Link),
+				planEntries = Array.Empty<object>(),
+				nextContinuation = count > 0 && count < remaining.Count ? continuations.Issue(requestHash, remaining[count - 1].Key) : null,
+			});
+		}
+
+		var response = ResponseAt(0);
+		if (Size(response) > ResponseBudgetBytes)
+		{
+			throw new InvalidOperationException("Relation identity exceeds the 65536-byte response budget. No page was returned.");
+		}
+
+		for (var count = 1; count <= remaining.Count; count++)
+		{
+			var candidate = ResponseAt(count);
+			if (Size(candidate) > ResponseBudgetBytes)
+			{
+				if (count == 1)
+				{
+					throw new InvalidOperationException(
+						$"Relation summary exceeds the 65536-byte response budget. No page was returned. Use resource_show with resource entity and reference {remaining[0].Link.Entity.Reference}.");
+				}
+
+				break;
+			}
+
+			response = candidate;
+		}
+
+		return response;
+	}
 
 	/// <summary>Opens the store of the workspace, runs one entity operation, and returns its result as the tool result. A failure is a tool error with its message.</summary>
 	private async Task<CallToolResult> RunEntityToolAsync(McpServer server, string fallback, Func<HttpStore, Task<object?>> operation, CancellationToken cancellationToken)

@@ -42,18 +42,25 @@ internal static class EntityOutput
 		}));
 	}
 
-	public static string RenderDetails(EntityDetails details)
+	public static string RenderDetails(EntityDetails details) =>
+		RenderFocus(details.Entity.Reference, details.Entity.Kind, details.Entity.Type, details.Entity.Status, details.Entity.Title, details.Incoming, details.Outgoing);
+
+	public static string RenderRelations(EntityRelations relations) =>
+		RenderFocus(relations.Entity.Reference, relations.Entity.Kind, relations.Entity.Type, relations.Entity.Status, relations.Entity.Title, relations.Incoming, relations.Outgoing);
+
+	private static string RenderFocus(
+		string reference, string kind, string? entityType, string status, string title,
+		IReadOnlyList<EntityRelationLink> incomingLinks, IReadOnlyList<EntityRelationLink> outgoingLinks)
 	{
-		var entity = details.Entity;
-		var incoming = details.Incoming.Count > 0
-			? string.Join("\n", details.Incoming.Select(link => $"{link.Entity.Reference} {link.Entity.Kind} --{link.RelationType}--> {entity.Reference}"))
+		var incoming = incomingLinks.Count > 0
+			? string.Join("\n", incomingLinks.Select(link => $"{link.Entity.Reference} {link.Entity.Kind} --{link.RelationType}--> {reference}"))
 			: "none";
-		var outgoing = details.Outgoing.Count > 0
-			? string.Join("\n", details.Outgoing.Select(link => $"{entity.Reference} --{link.RelationType}--> {link.Entity.Reference} {link.Entity.Kind}"))
+		var outgoing = outgoingLinks.Count > 0
+			? string.Join("\n", outgoingLinks.Select(link => $"{reference} --{link.RelationType}--> {link.Entity.Reference} {link.Entity.Kind}"))
 			: "none";
-		var type = entity.Type is null ? string.Empty : $" {entity.Type}";
+		var type = entityType is null ? string.Empty : $" {entityType}";
 		return new StringBuilder()
-			.Append(entity.Reference).Append(' ').Append(entity.Kind).Append(type).Append(' ').Append(entity.Status).Append(' ').Append(entity.Title).Append('\n')
+			.Append(reference).Append(' ').Append(kind).Append(type).Append(' ').Append(status).Append(' ').Append(title).Append('\n')
 			.Append("Incoming:\n").Append(incoming).Append('\n')
 			.Append("Outgoing:\n").Append(outgoing).Append('\n')
 			.Append("Related Plan entries:\nnone")

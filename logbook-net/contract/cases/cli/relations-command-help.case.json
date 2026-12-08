@@ -1,0 +1,12 @@
+{
+	"id": "cli/relations-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "relations-command-help-project"
+	},
+	"argv": [
+		"help",
+		"relations"
+	],
+	"stdout": "text"
+}

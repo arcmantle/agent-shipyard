@@ -114,6 +114,20 @@
 					"remainder": "The other project identity tests need relations, project registration and project moves, and belong to the later Port slices that port them."
 				}
 			]
+		},
+		{
+			"id": "relations",
+			"claimed": true,
+			"description": "Relation link, unlink and query through the Local API host and the CLI, with the permitted pairs, cycle rejection, structural-ownership and orphan rules. The MCP tools relation_link, relation_unlink and relation_query exist, but the TypeScript MCP server needs a store for them, so their cases are recorded later. The website route /api/entity-relations needs the site surface of the case format. Project and initiative reads, next-work, orphans and the user directory are not part of this claim yet.",
+			"surfaces": [
+				"cli:link",
+				"cli:unlink",
+				"cli:relations",
+				"rpc:linkEntities",
+				"rpc:unlinkEntities",
+				"rpc:queryEntityRelations"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -135,11 +149,8 @@
 			"group": "CLI family: entities",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"cli:link",
 				"cli:next-work",
-				"cli:orphans",
-				"cli:relations",
-				"cli:unlink"
+				"cli:orphans"
 			]
 		},
 		{
@@ -289,12 +300,9 @@
 				"rpc:getProjectDiscovery",
 				"rpc:getProjectSummary",
 				"rpc:getSnapshotSignature",
-				"rpc:linkEntities",
 				"rpc:listAllRelations",
 				"rpc:listOrphans",
-				"rpc:listProjectAdrs",
-				"rpc:queryEntityRelations",
-				"rpc:unlinkEntities"
+				"rpc:listProjectAdrs"
 			]
 		},
 		{
@@ -423,7 +431,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",

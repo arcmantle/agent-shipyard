@@ -140,6 +140,32 @@ public static class EntityStore
 		return RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreAsync(actorSubject, request), cancellationToken);
 	}
 
+	/// <summary>Creates a relation between two entities. A relation that exists already is reported as not created.</summary>
+	/// <exception cref="EntityException">The pair is not allowed, the relation would form a cycle, or an entity does not exist.</exception>
+	public static Task<LinkResult> LinkAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RelationRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.LinkAsync(actorSubject, request), cancellationToken);
+	}
+
+	/// <summary>Removes a relation. A structural relation that would leave a subtree without an initiative, or an entity without its last parent, is refused.</summary>
+	/// <exception cref="EntityException">The relation does not exist, or removing it breaks a structure rule.</exception>
+	public static Task<UnlinkResult> UnlinkAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, RelationRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.UnlinkAsync(request), cancellationToken);
+	}
+
+	/// <summary>The relations around an entity, by direction and type, with derived statuses.</summary>
+	public static Task<EntityRelations> QueryRelationsAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, QueryEntityRelationsRequest request, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(request);
+		return RunAsync(dataSource, tenantId, projectIdentity, session => session.QueryRelationsAsync(request), cancellationToken);
+	}
+
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
 		string tenantId,

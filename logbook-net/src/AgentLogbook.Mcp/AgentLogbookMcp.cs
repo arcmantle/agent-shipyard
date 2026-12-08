@@ -59,6 +59,20 @@ public static class AgentLogbookMcp
 					tools.EntityMoveAsync,
 					new McpServerToolCreateOptions { Name = "entity_move", Description = "Move a tracker entity to a new parent." }),
 				McpServerTool.Create(
+					tools.RelationLinkAsync,
+					new McpServerToolCreateOptions { Name = "relation_link", Description = "Link two tracker entities with a relation." }),
+				McpServerTool.Create(
+					tools.RelationUnlinkAsync,
+					new McpServerToolCreateOptions { Name = "relation_unlink", Description = "Remove a relation between two tracker entities." }),
+				McpServerTool.Create(
+					tools.RelationQueryAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "relation_query",
+						Description = "Read relation and linked Plan provenance summaries within 65536 serialized UTF-8 JSON bytes. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Copy nextContinuation into continuation with the same request until null; join all sections across pages. Continuation is bound to the entity, tenant, workspace/project, direction, type filters, and server process. Pages are live reads, not a snapshot: later keys use current metadata; removed links disappear; keys at or before the cursor are not revisited. Invalid continuation or oversized metadata returns a bounded error with no page. Bodies use separate detail reads.",
+						ReadOnly = true,
+					}),
+				McpServerTool.Create(
 					tools.EntityStatusAsync,
 					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status." }),
 				McpServerTool.Create(

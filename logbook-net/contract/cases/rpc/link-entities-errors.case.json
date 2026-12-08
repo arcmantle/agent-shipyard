@@ -1,0 +1,85 @@
+{
+	"id": "rpc/link-entities-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "first",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "First issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "second",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Second issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "third",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Third issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${first.id}",
+				"toId": "${second.id}",
+				"relationType": "blocks"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${first.id}",
+				"toId": "${first.id}",
+				"relationType": "blocks"
+			},
+			"expectError": true
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${second.id}",
+				"toId": "${first.id}",
+				"relationType": "blocks"
+			},
+			"expectError": true
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${first.id}",
+				"toId": "${initiative.id}",
+				"relationType": "blocks"
+			},
+			"expectError": true
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "missing",
+				"toId": "${first.id}",
+				"relationType": "blocks"
+			},
+			"expectError": true
+		}
+	]
+}

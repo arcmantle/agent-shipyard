@@ -1,0 +1,12 @@
+{
+	"id": "cli/unlink-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "unlink-help-project"
+	},
+	"argv": [
+		"unlink",
+		"--help"
+	],
+	"stdout": "text"
+}
