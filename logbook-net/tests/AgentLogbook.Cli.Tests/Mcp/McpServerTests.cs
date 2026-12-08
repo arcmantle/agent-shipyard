@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "relation_link", "relation_unlink", "relation_query"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -258,6 +258,37 @@ public class McpServerTests
 		var archived = Text(await mcp.CallToolAsync("entity_archive", Arguments(("entityId", reference))));
 		await Assert.That(archived["entity"]!["status"]!.GetValue<string>()).IsEqualTo("done");
 		await Assert.That(archived["previousStatus"]!.GetValue<string>()).IsEqualTo("in-progress");
+	}
+
+	[Test]
+	public async Task The_next_work_tool_lists_the_most_unblocking_available_issue_first_and_bounds_its_input()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-next-work");
+		var parent = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		var blocker = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Blocker", "--parent", parent, "--json"))!["reference"]!.GetValue<string>();
+		var blocked = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Blocked", "--parent", parent, "--json"))!["reference"]!.GetValue<string>();
+		RunCli(workspace, shipyard, "create", "issue", "--title", "Free", "--parent", parent, "--json");
+		RunCli(workspace, shipyard, "link", blocker, "blocks", blocked, "--json");
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var work = Text(await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", blocked))));
+		var limited = Text(await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", parent), ("limit", 1))));
+
+		await Assert.That(work["initiative"]!["reference"]!.GetValue<string>()).IsEqualTo(parent);
+		await Assert.That(work["counts"]!["available"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(work["counts"]!["blocked"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(work["available"]![0]!["issue"]!["reference"]!.GetValue<string>()).IsEqualTo(blocker);
+		await Assert.That(work["available"]![0]!["unfinishedUnblockCount"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(limited["available"]!.AsArray().Count).IsEqualTo(1);
+		await Assert.That(limited["hasMore"]!.GetValue<bool>()).IsTrue();
+		var tooMany = await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", parent), ("limit", 21)));
+		await Assert.That(tooMany["isError"]!.GetValue<bool>()).IsTrue();
+		var unknown = await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", "ISS99999")));
+		await Assert.That(unknown["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Entity not found: ISS99999");
 	}
 
 	[Test]

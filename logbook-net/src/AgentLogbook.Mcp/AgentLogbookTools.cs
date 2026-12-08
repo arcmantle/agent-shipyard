@@ -168,6 +168,64 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 				cancellationToken);
 		}, cancellationToken);
 
+	// ---- next work ----
+
+	private const string NextWorkFallback = "Next-work read failed.";
+
+	/// <summary>The next-in-line available issues of the initiative that contains the scope: the most unblocking first, then by issue ID.</summary>
+	public async Task<CallToolResult> EntityNextWorkAsync(McpServer server, string scopeId, CancellationToken cancellationToken, int limit = 5)
+	{
+		if (string.IsNullOrEmpty(scopeId) || limit is < 1 or > 20)
+		{
+			return Failure("Invalid entity_next_work input: scopeId must not be empty and limit must be 1 to 20.", NextWorkFallback, NextWorkFallback);
+		}
+
+		try
+		{
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			var work = await NextWork.ReadAsync(store, scopeId, cancellationToken);
+			var candidates = work.Available
+				.OrderByDescending(item => item.Unblocks.Count)
+				.ThenBy(item => item.Issue.Id, StringComparer.Ordinal)
+				.Take(limit)
+				.ToList();
+			var response = Result(new
+			{
+				initiative = WithReads(work.Initiative),
+				available = candidates.Select(item => new { issue = WithReads(item.Issue), unfinishedUnblockCount = item.Unblocks.Count }),
+				counts = new { available = work.Available.Count, blocked = work.Blocked.Count },
+				hasMore = work.Available.Count > candidates.Count,
+			});
+			return Size(response) > ResponseBudgetBytes
+				? Failure(
+					$"Next-work candidates exceed the response budget. No candidates were returned. Use agent-logbook next-work {work.Initiative.Reference} --json for complete details.",
+					NextWorkFallback,
+					"Next-work read failed. No candidates were returned. Use agent-logbook next-work <initiative> --json for complete details.")
+				: response;
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, NextWorkFallback, "Next-work read failed. No candidates were returned. Use agent-logbook next-work <initiative> --json for complete details.");
+		}
+	}
+
+	/// <summary>An entity summary with the reads that return its body and details.</summary>
+	private static JsonObject WithReads(EntityRecord entity)
+	{
+		var node = (JsonObject)JsonSerializer.SerializeToNode(entity.ToSummary(), Json)!;
+		node["reads"] = new JsonObject
+		{
+			["body"] = new JsonObject
+			{
+				["tool"] = "resource_body",
+				["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["entityId"] = entity.Reference } },
+			},
+			["details"] = new JsonObject { ["command"] = "agent-logbook", ["arguments"] = new JsonArray("show", entity.Reference, "--json") },
+		};
+		return node;
+	}
+
 	// ---- relation tools ----
 
 	public Task<CallToolResult> RelationLinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>

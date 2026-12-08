@@ -73,6 +73,14 @@ public static class AgentLogbookMcp
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
+					tools.EntityNextWorkAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "entity_next_work",
+						Description = "Read next-in-line available issue candidates within 65536 UTF-8 JSON bytes. Resolves the scope to its initiative. Returns up to five candidates by default; limit accepts one to 20. Candidates sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation, blocked collection, dependency links, or continuation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes. Oversized responses return a bounded error with a complete CLI detail reference.",
+						ReadOnly = true,
+					}),
+				McpServerTool.Create(
 					tools.EntityStatusAsync,
 					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status." }),
 				McpServerTool.Create(
