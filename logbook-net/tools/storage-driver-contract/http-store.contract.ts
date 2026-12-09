@@ -2,8 +2,12 @@
 // `run.ts` starts it and selects the tests of the ported slices; nothing else in the contract applies to the .NET API yet.
 import { createHash, randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { HttpStore } from "../../../logbook/packages/core/dist/index.js";
-import { runStorageDriverContractSuite } from "../../../logbook/packages/core/dist/features/storage-driver/storage-driver-contract.js";
+import path from "node:path";
+
+// The built TypeScript packages. AGENT_LOGBOOK_TS_ROOT points to another checkout (for example a worktree without a build).
+const tsRoot = path.resolve(process.env.AGENT_LOGBOOK_TS_ROOT ?? path.join(import.meta.dirname, "../../../logbook"));
+const { HttpStore } = await import(path.join(tsRoot, "packages/core/dist/index.js"));
+const { runStorageDriverContractSuite } = await import(path.join(tsRoot, "packages/core/dist/features/storage-driver/storage-driver-contract.js"));
 
 const baseUrl = process.env.AGENT_LOGBOOK_API_URL;
 if (!baseUrl) throw new Error("AGENT_LOGBOOK_API_URL must name the .NET API host. Start it with run.ts.");
@@ -54,12 +58,37 @@ const withTestProjects = <T extends { getProjectDiscovery: () => Promise<any> }>
 		}
 	});
 
-runStorageDriverContractSuite({
-	label: "HttpStore over the .NET API host",
-	openStore: () => (isContextTest() ? open(`context-${randomUUID().slice(0, 12)}`) : open()),
-	openStoreForProject: (projectIdentity: string) => {
-		if (projectIdentity.startsWith("comment-project-") || isProjectSelector(projectIdentity)) return open(projectIdentity);
-		const suffix = testSuffix();
-		return withTestProjects(open(`${projectIdentity}${suffix}`), suffix);
-	}
-});
+// The authenticated test host (tests/AgentLogbook.Api.TestHost) takes a fake token that names tenant, user and display name. A test then has a tenant of
+// its own and can switch the user with withAuthenticatedIdentity, as the TypeScript contract run does. The token is no credential of any real account.
+const testToken = (identity: { tenantId: string; userId: string; displayName?: string }) =>
+	`test.${Buffer.from(JSON.stringify({ tenant: identity.tenantId, subject: identity.userId, displayName: identity.displayName })).toString("base64url")}`;
+const openAuthenticated = () => {
+	const tenantId = `contract-${randomUUID()}`;
+	return new HttpStore({
+		baseUrl,
+		tenantId,
+		bearerToken: testToken({ tenantId, userId: "contract" }),
+		identityBearerToken: testToken,
+		fetchImpl: renameHeaders
+	});
+};
+
+if (process.env.AGENT_LOGBOOK_API_AUTHENTICATED === "1") {
+	runStorageDriverContractSuite({
+		label: "HttpStore over the authenticated .NET API test host",
+		openStore: openAuthenticated,
+		openStoreForProject: () => {
+			throw new Error("The groups of the authenticated test host open no project store.");
+		}
+	});
+} else {
+	runStorageDriverContractSuite({
+		label: "HttpStore over the .NET API host",
+		openStore: () => (isContextTest() ? open(`context-${randomUUID().slice(0, 12)}`) : open()),
+		openStoreForProject: (projectIdentity: string) => {
+			if (projectIdentity.startsWith("comment-project-") || isProjectSelector(projectIdentity)) return open(projectIdentity);
+			const suffix = testSuffix();
+			return withTestProjects(open(`${projectIdentity}${suffix}`), suffix);
+		}
+	});
+}

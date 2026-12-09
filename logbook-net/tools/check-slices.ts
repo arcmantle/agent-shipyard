@@ -4,7 +4,9 @@
 //   1. the coverage check (`src/coverage.ts`): every surface is classified and each claimed surface has its cases;
 //   2. a Local API host on a PostgreSQL database that the check empties (use a database that has no other use);
 //   3. every parity case against that host, each on empty tables, with the intended differences of the contract;
-//   4. the selected TypeScript HttpStore storage-driver groups of the claimed slices against the same host on empty tables.
+//   4. the selected TypeScript HttpStore storage-driver groups of the claimed slices against the same host on empty tables;
+//   5. the storage-driver tests that need an authenticated host (the user directory) against the authenticated test host (tests/AgentLogbook.Api.TestHost).
+//      It uses a fake token login and the same database. Each test has a tenant of its own, so it needs no empty tables.
 //
 // `--candidate-cli` is a JSON array or words that start the .NET CLI. Default: the Debug build of AgentLogbook.Cli.
 // The TypeScript packages of `logbook/` must be built (core, for step 4). Exit code 0 only when every step passes.
@@ -76,6 +78,37 @@ const emptyTables = async () => {
 	await database.unsafe(`TRUNCATE ${tables.join(", ")} RESTART IDENTITY CASCADE`);
 };
 
+/** Builds and starts the authenticated test host, runs the claimed tests that need it, and stops it. */
+async function runAuthenticatedContract() {
+	const project = path.join(netRoot, "tests/AgentLogbook.Api.TestHost");
+	if (!run("build the authenticated test host", ["dotnet", "build", project, "--nologo", "-v", "quiet"], {}, true)) return;
+	const testHost = spawn("dotnet", [path.join(project, "bin/Debug/net11.0/AgentLogbook.Api.TestHost.dll")], {
+		env: { ...process.env, AGENT_LOGBOOK_TEST_PG_URL: pgUrl },
+		stdio: ["ignore", "pipe", "inherit"]
+	});
+	const exited = new Promise((resolve) => testHost.once("exit", resolve));
+	testHost.once("error", () => testHost.emit("exit", 1));
+	try {
+		const testUrl = await new Promise<string>((resolve, reject) => {
+			let text = "";
+			testHost.stdout.on("data", (chunk) => {
+				text += chunk;
+				const found = /listening on (http:\/\/\S+) /.exec(text);
+				if (found) resolve(found[1]);
+			});
+			testHost.once("exit", (code) => reject(new Error(`the authenticated test host exited with ${code} before it was ready`)));
+			setTimeout(() => reject(new Error("the authenticated test host did not start within 60 seconds")), 60_000);
+		});
+		run("storage-driver contract (authenticated test host)", ["bun", "storage-driver-contract/run.ts", testUrl, "--authenticated"]);
+	} catch (error) {
+		failures.push("authenticated test host");
+		console.error(String((error as Error).message ?? error));
+	} finally {
+		testHost.kill("SIGTERM");
+		await exited;
+	}
+}
+
 try {
 	// 3. Parity cases. Each case runs on empty tables, because the Local API host has one tenant.
 	for (const testCase of loadCases(path.join(netRoot, "contract/cases"))) {
@@ -85,6 +118,8 @@ try {
 	// 4. The storage-driver contract of the claimed slices.
 	await emptyTables();
 	run("storage-driver contract", ["bun", "storage-driver-contract/run.ts", apiUrl]);
+	// 5. The authenticated test host.
+	await runAuthenticatedContract();
 } finally {
 	// The host removes its discovery file on shutdown, so the folder stays until the host has exited.
 	const exited = new Promise((resolve) => host.once("exit", resolve));

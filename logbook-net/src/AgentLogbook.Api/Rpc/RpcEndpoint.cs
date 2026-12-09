@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Storage.Postgres.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -66,6 +67,11 @@ internal static partial class RpcEndpoint
 				context.RequestAborted);
 			try
 			{
+				if (!string.IsNullOrWhiteSpace(identity.DisplayName))
+				{
+					await EntityStore.UpsertUserAsync(dataSource, identity.TenantId, null, identity.UserName, identity.DisplayName, context.RequestAborted);
+				}
+
 				return Result(id, await handler(call));
 			}
 			catch (RpcDomainException exception)
