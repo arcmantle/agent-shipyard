@@ -477,7 +477,7 @@
 		{
 			"method": "search",
 			"params": {
-				"query": "1",
+				"query": "1x",
 				"scope": {
 					"type": "all-projects"
 				}

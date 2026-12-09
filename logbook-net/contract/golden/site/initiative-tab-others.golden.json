@@ -52,6 +52,31 @@
 		},
 		{
 			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "88bf5a2877deb3c88751114482d28738c0a268a51d1b589401b942fc9b78f082",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Lone initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
 				"records": [
 					{
 						"body": "",
@@ -127,54 +152,27 @@
 						"body": "",
 						"bodySource": "authored",
 						"category": null,
-						"contentHash": "ea4fc317590f8be8eac9a286899571f7898d1f67c529e6b5d207198fbbf27a8a",
+						"contentHash": "88bf5a2877deb3c88751114482d28738c0a268a51d1b589401b942fc9b78f082",
 						"createdAt": "<timestamp>",
 						"createdBy": "<uuid#1>",
-						"id": "<uuid#2>",
+						"id": "<uuid#4>",
 						"kind": "initiative",
 						"priority": null,
-						"reference": "<ref#1>",
+						"reference": "<ref#3>",
 						"revision": 1,
-						"shortReference": "<sref#1>",
+						"shortReference": "<sref#3>",
 						"status": "draft",
-						"title": "Tab initiative",
-						"type": null,
-						"updatedAt": "<timestamp>",
-						"updatedBy": "<uuid#1>"
-					},
-					{
-						"body": "",
-						"bodySource": "authored",
-						"category": null,
-						"contentHash": "cc915dd2af4245df228a49a51d564df8660e4980e8a99a1107203d8293f535e3",
-						"createdAt": "<timestamp>",
-						"createdBy": "<uuid#1>",
-						"id": "<uuid#3>",
-						"kind": "adr",
-						"priority": null,
-						"reference": "<ref#2>",
-						"revision": 1,
-						"shortReference": "<sref#2>",
-						"status": "current",
-						"title": "Tab ADR",
+						"title": "Lone initiative",
 						"type": null,
 						"updatedAt": "<timestamp>",
 						"updatedBy": "<uuid#1>"
 					}
 				],
-				"relations": [
-					{
-						"createdAt": "<timestamp>",
-						"createdBy": "<uuid#4>",
-						"fromId": "<uuid#2>",
-						"toId": "<uuid#3>",
-						"type": "records"
-					}
-				],
+				"relations": [],
 				"tab": "graph"
 			},
 			"method": "GET",
-			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=graph",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#4>&tab=graph",
 			"status": 200
 		},
 		{
