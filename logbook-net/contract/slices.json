@@ -295,7 +295,7 @@
 		{
 			"id": "issue-comments",
 			"claimed": true,
-			"description": "Issue comments through the Local API host, the CLI and the TypeScript HttpStore: create, edit, delete, list with the newest-page cursor and the all option, the referenced issues, tombstone placeholders, the revision history, project isolation, and the newest comment page in an issue detail read. A comment stays an issue-owned record and is not an entity. The parity cases do not use referenced issues in a success path, because the content hash includes the random IDs of the referenced issues; the storage tests and the .NET tests cover them. The cursor has no parity case, because it holds a creation time and a random reference; the storage test of the cursor covers it. The JSON list of a CLI case with comments is not a case, because the TypeScript local store names its user local:<name> with a display name where the .NET host names the user <name> without one; the RPC cases of the list cover the users. The storage test that creates a comment as a second authenticated user needs a host with authentication, which the no-auth Local API host is not, so it is the remainder. The MCP tools of the comment resource and the website route GET /api/issue-comments are not part of this claim yet.",
+			"description": "Issue comments through the Local API host, the CLI and the TypeScript HttpStore: create, edit, delete, list with the newest-page cursor and the all option, the referenced issues, tombstone placeholders, the revision history, project isolation, and the newest comment page in an issue detail read. A comment stays an issue-owned record and is not an entity. The parity cases do not use referenced issues in a success path, because the content hash includes the random IDs of the referenced issues; the storage tests and the .NET tests cover them. The cursor has no parity case, because it holds a creation time and a random reference; the storage test of the cursor covers it. The JSON list of a CLI case with comments is not a case, because the TypeScript local store names its user local:<name> with a display name where the .NET host names the user <name> without one; the RPC cases of the list cover the users. The storage test that creates a comment as a second authenticated user needs a host with authentication, which the no-auth Local API host is not, so it is the remainder. The website route GET /api/issue-comments has site cases. The MCP tools of the comment resource are not part of this claim yet.",
 			"surfaces": [
 				"cli:comment add",
 				"cli:comment delete",
@@ -306,7 +306,8 @@
 				"rpc:deleteIssueComment",
 				"rpc:listIssueCommentHistory",
 				"rpc:listIssueComments",
-				"rpc:updateIssueComment"
+				"rpc:updateIssueComment",
+				"route:GET /api/issue-comments"
 			],
 			"storage": [
 				{
@@ -601,7 +602,6 @@
 				"route:GET /api/instructions/revision",
 				"route:GET /api/instructions/source",
 				"route:POST /api/instructions/source",
-				"route:GET /api/issue-comments",
 				"route:GET /api/plan-entries",
 				"route:GET /api/project-debt",
 				"route:GET /api/project-graph",

@@ -1,0 +1,14 @@
+{
+	"id": "site/issue-comments-invalid",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/api/issue-comments",
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/issue-comments?issue=%20%20",
+			"expectStatus": 400
+		}
+	]
+}

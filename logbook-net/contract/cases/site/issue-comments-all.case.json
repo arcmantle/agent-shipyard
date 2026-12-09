@@ -1,0 +1,59 @@
+{
+	"id": "site/issue-comments-all",
+	"surface": "site",
+	"projectIdentity": "site-issue-comments-all",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Comment owner"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Commented issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "a",
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "First."
+			}
+		},
+		{
+			"as": "b",
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Second."
+			}
+		},
+		{
+			"as": "c",
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Third."
+			}
+		},
+		{
+			"method": "deleteIssueComment",
+			"params": {
+				"commentId": "${b.id}",
+				"expectedRevision": 1,
+				"expectedContentHash": "${b.contentHash}"
+			}
+		},
+		{
+			"get": "/api/issue-comments?project=site-issue-comments-all&issue=${issue.id}&all=true"
+		}
+	]
+}

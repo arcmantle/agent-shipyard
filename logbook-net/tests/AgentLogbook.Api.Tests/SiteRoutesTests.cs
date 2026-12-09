@@ -103,4 +103,20 @@ public class SiteRoutesTests
 		await Assert.That(directory.ToString()).Contains("Order");
 		await Assert.That(directory.ToString()).DoesNotContain("Release");
 	}
+
+	[Test]
+	public async Task The_issue_comments_route_answers_the_comments_of_an_issue_of_the_selected_project_only()
+	{
+		await using var host = await StartAsync();
+		using var client = new HttpClient { BaseAddress = host.Url };
+		var issue = await RpcAsync(client, "createEntity", new { kind = "issue", title = "Commented" }, "site-a");
+		var issueId = issue.GetProperty("id").GetString();
+		await RpcAsync(client, "createIssueComment", new { issueId, body = "Visible note." }, "site-a");
+
+		var own = await client.GetStringAsync($"/api/issue-comments?project=site-a&issue={issueId}");
+		var other = await client.GetStringAsync($"/api/issue-comments?project=site-b&issue={issueId}");
+
+		await Assert.That(own).Contains("Visible note.");
+		await Assert.That(JsonElement.Parse(other).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+	}
 }
