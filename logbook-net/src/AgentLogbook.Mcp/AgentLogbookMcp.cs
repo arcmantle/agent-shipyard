@@ -40,7 +40,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_show",
-						Description = "Read resource metadata without authored bodies. Set request.resource to entity with reference. Bodies use resource_body. Follow returned read references.",
+						Description = "Read resource metadata without authored bodies. Set request.resource to entity with reference, or planEntry with entryId. Plan-entry view summary is the default; view details returns complete metadata in bounded JSON parts: copy nextOffset into request.offset with the same entry, revision, view, and documentHash until null, join the second text blocks without separators, then parse JSON. Bodies use resource_body. Follow returned read references.",
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
@@ -48,7 +48,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_list",
-						Description = "List resources without changes. Set request.resource to orphanEntity (optional kind). Keep each request unchanged during traversal. Paged routes return nextContinuation; copy it into request.continuation until null. Pages are live reads, not snapshots. Use returned read references for complete details.",
+						Description = "List resources without changes. Set request.resource to orphanEntity (optional kind) or planEntry (required planId). Keep each request unchanged during traversal. Paged routes return nextContinuation; copy it into request.continuation until null. Pages are live reads, not snapshots. Use returned read references for complete details.",
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
@@ -153,7 +153,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_history",
-						Description = "Read entity revision metadata without historical text. Use action revision with entity and a positive revision. Follow the returned resource_body reference for the text.",
+						Description = "Read resource revision metadata without historical text. Use action revision with entity and a positive revision, or action list with planEntry and entryId (pages: copy nextContinuation into request.continuation until null). Follow the returned resource_body reference for the text.",
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(

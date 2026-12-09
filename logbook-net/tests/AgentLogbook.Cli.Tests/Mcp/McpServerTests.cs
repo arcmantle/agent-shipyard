@@ -543,6 +543,130 @@ public class McpServerTests
 		await Assert.That(badContinuation["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
+	[Test]
+	public async Task The_plan_entry_reads_show_list_and_page_the_entries_and_their_revisions_without_bodies()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-plan-reads");
+		File.WriteAllText(Path.Combine(workspace, "body.md"), "Use PostgreSQL.\n");
+		File.WriteAllText(Path.Combine(workspace, "second.md"), "Use SQLite.\n");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		var plan = JsonNode.Parse(RunCli(workspace, shipyard, "create", "plan", "--title", "Plan", "--parent", initiative, "--json"))!["reference"]!.GetValue<string>();
+		var entry = JsonNode.Parse(RunCli(workspace, shipyard, "plan-entry", "add", plan, "--role", "decision", "--body-file", "body.md", "--json"))!["reference"]!.GetValue<string>();
+		RunCli(workspace, shipyard, "plan-entry", "edit", plan, entry, "--body-file", "second.md", "--json");
+		for (var index = 0; index < 90; index++)
+		{
+			RunCli(workspace, shipyard, "plan-entry", "add", plan, "--role", "consideration", "--body-file", "body.md", "--json");
+		}
+
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var summary = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("entryId", entry)));
+		var details = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("view", "details"), ("entryId", entry)));
+		var firstRevision = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("view", "details"), ("entryId", entry), ("revision", 1)));
+		var missingRevision = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("view", "details"), ("entryId", entry), ("revision", 9)));
+		var offsetWithoutHash = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("view", "details"), ("entryId", entry), ("offset", 5)));
+		var wrongHash = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("view", "details"), ("entryId", entry), ("documentHash", new string('a', 64))));
+		var summaryWithOffset = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("entryId", entry), ("offset", 1)));
+		var missingEntry = await mcp.CallToolAsync("resource_show", Request(("resource", "planEntry"), ("entryId", "PLAN_ENTRY_NOSUCH")));
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "planEntry"), ("action", "list"), ("entryId", entry)));
+		var historyNeedsList = await mcp.CallToolAsync("resource_history", Request(("resource", "planEntry"), ("action", "revision"), ("entryId", entry)));
+		var entityRevisionNeedsId = await mcp.CallToolAsync("resource_history", Request(("resource", "entity"), ("action", "revision"), ("revision", 1)));
+		var firstPage = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", plan)));
+		var continuation = firstPage["structuredContent"]!["nextContinuation"]!.GetValue<string>();
+		var pages = new List<JsonNode> { firstPage };
+		for (var next = continuation; next is not null;)
+		{
+			var page = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", plan), ("continuation", next)));
+			pages.Add(page);
+			next = page["structuredContent"]!["nextContinuation"]?.GetValue<string>();
+		}
+
+		var otherRequest = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", initiative), ("continuation", continuation)));
+		var noPlan = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry")));
+		var kindOnPlanList = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", plan), ("kind", "issue")));
+		var planOnOrphanList = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity"), ("planId", plan)));
+
+		var shown = summary["structuredContent"]!["entry"]!;
+		await Assert.That(shown["reference"]!.GetValue<string>()).IsEqualTo(entry);
+		await Assert.That(shown["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(shown.AsObject().ContainsKey("body")).IsFalse();
+		await Assert.That(summary["structuredContent"]!["reads"]!["body"]!["arguments"]!["request"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(summary["structuredContent"]!["reads"]!["details"]!["arguments"]!["request"]!["view"]!.GetValue<string>()).IsEqualTo("details");
+
+		var detailMeta = JsonNode.Parse(details["content"]![0]!["text"]!.GetValue<string>())!;
+		var detailText = JsonNode.Parse(details["content"]![1]!["text"]!.GetValue<string>())!;
+		await Assert.That(detailMeta["reference"]!.GetValue<string>()).IsEqualTo(entry);
+		await Assert.That(detailMeta["format"]!.GetValue<string>()).IsEqualTo("json");
+		await Assert.That(detailMeta["nextOffset"]).IsNull();
+		await Assert.That(detailMeta["documentHash"]!.GetValue<string>().Length).IsEqualTo(64);
+		await Assert.That(detailText["role"]!.GetValue<string>()).IsEqualTo("decision");
+		await Assert.That(detailText["referencedEntityIds"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That(detailText.AsObject().ContainsKey("body")).IsFalse();
+		var firstText = JsonNode.Parse(firstRevision["content"]![1]!["text"]!.GetValue<string>())!;
+		await Assert.That(firstText["targetRevision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(firstText["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(firstText["planId"]!.GetValue<string>()).IsEqualTo(detailText["planId"]!.GetValue<string>());
+		await Assert.That(firstText.AsObject().ContainsKey("headRevision")).IsFalse();
+		await Assert.That(firstText.AsObject().ContainsKey("body")).IsFalse();
+		foreach (var refused in new[] { missingRevision, offsetWithoutHash, wrongHash, summaryWithOffset, missingEntry, historyNeedsList, entityRevisionNeedsId, noPlan, kindOnPlanList, planOnOrphanList, otherRequest })
+		{
+			await Assert.That(refused["isError"]!.GetValue<bool>()).IsTrue();
+		}
+
+		await Assert.That(missingRevision["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Plan-entry revision 9 is unavailable.");
+		await Assert.That(offsetWithoutHash["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Continuation requires documentHash.");
+		await Assert.That(wrongHash["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Document changed or documentHash belongs to another source.");
+
+		var revisions = history["structuredContent"]!["history"]!.AsArray();
+		await Assert.That(string.Join(",", revisions.Select(revision => revision!["targetRevision"]!.GetValue<int>()))).IsEqualTo("1,2");
+		await Assert.That(revisions[0]!.AsObject().ContainsKey("body")).IsFalse();
+		await Assert.That(revisions[0]!["reads"]!["body"]!["arguments"]!["request"]!["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(history["structuredContent"]!["nextContinuation"]).IsNull();
+
+		var firstEntries = firstPage["structuredContent"]!["entries"]!.AsArray();
+		var ids = pages.SelectMany(page => page["structuredContent"]!["entries"]!.AsArray()).Select(item => item!["id"]!.GetValue<string>()).ToList();
+		await Assert.That(ids.Count).IsEqualTo(91);
+		await Assert.That(ids.SequenceEqual(ids.Order(StringComparer.Ordinal))).IsTrue();
+		await Assert.That(ids.Distinct().Count()).IsEqualTo(91);
+		await Assert.That(firstEntries.Count).IsLessThan(91);
+		await Assert.That(pages.Count).IsGreaterThan(1);
+		await Assert.That(firstEntries[0]!.AsObject().ContainsKey("body")).IsFalse();
+	}
+
+	[Test]
+	public async Task A_text_document_is_cut_into_parts_that_fit_the_budget_and_join_to_the_whole_without_splitting_a_surrogate_pair()
+	{
+		var body = string.Concat(Enumerable.Repeat("ab\U0001F600å", 40000));
+		var metadata = new JsonObject { ["reference"] = "R", ["revision"] = 1, ["format"] = "json" };
+		var joined = new System.Text.StringBuilder();
+		var offset = 0;
+		var parts = 0;
+		string? hash = null;
+		while (true)
+		{
+			var part = AgentLogbookTools.FormatMarkdownParts(body, metadata, "h", "resource_show", offset, hash);
+			var meta = JsonNode.Parse(((ModelContextProtocol.Protocol.TextContentBlock)part.Content[0]).Text)!;
+			joined.Append(((ModelContextProtocol.Protocol.TextContentBlock)part.Content[1]).Text);
+			parts++;
+			hash = meta["documentHash"]!.GetValue<string>();
+			if (meta["nextOffset"] is not { } next)
+			{
+				break;
+			}
+
+			offset = next.GetValue<int>();
+		}
+
+		await Assert.That(parts).IsGreaterThan(1);
+		await Assert.That(joined.ToString()).IsEqualTo(body);
+		await Assert.That(() => AgentLogbookTools.FormatMarkdownParts("a\U0001F600", metadata, "h", "resource_show", 2, "h")).Throws<InvalidOperationException>();
+		await Assert.That(() => AgentLogbookTools.FormatMarkdownParts("abc", metadata, "h", "resource_show", 3, "h")).Throws<InvalidOperationException>();
+	}
+
 	private static string RunCli(string workspace, string shipyardHome, params string[] args)
 	{
 		var stdout = new StringWriter();
