@@ -23,7 +23,7 @@ internal sealed partial class AgentLogbookTools
 			: "Resource metadata read failed. Error details exceed the response budget. No metadata was returned. Check the resource identifiers or use the complete CLI detail read.";
 		try
 		{
-			if (string.IsNullOrEmpty(request.EntryId) || request.View is not (null or "summary" or "details")
+			if (string.IsNullOrEmpty(request.EntryId) || request.ScopeRef is not null || request.Term is not null || request.View is not (null or "summary" or "details")
 				|| request.Revision is <= 0 || request.Offset is < 0
 				|| request.DocumentHash is { } hash && !IsDigest(hash)
 				|| !details && (request.Revision is not null || request.Offset is not null || request.DocumentHash is not null))
@@ -145,7 +145,7 @@ internal sealed partial class AgentLogbookTools
 		const string oversized = "Plan-entry history failed. No page was returned. Check the entry and restart without continuation.";
 		try
 		{
-			if (request.Action != "list" || string.IsNullOrEmpty(request.EntryId) || request.Revision is not null || request.EntityId is not null || request.Continuation is { Length: 0 or > 2048 })
+			if (request.Action != "list" || string.IsNullOrEmpty(request.EntryId) || request.Revision is not null || request.EntityId is not null || request.ScopeRef is not null || request.Term is not null || request.Continuation is { Length: 0 or > 2048 })
 			{
 				throw new ToolInputException("Invalid resource_history input: a planEntry history needs action list and entryId; continuation must have 1 to 2048 characters.");
 			}

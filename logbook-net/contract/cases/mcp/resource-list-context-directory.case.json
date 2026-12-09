@@ -1,0 +1,98 @@
+{
+	"id": "mcp/resource-list-context-directory",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-context-directory",
+		"files": {
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n",
+			"order2.md": "A confirmed purchase request.\n"
+		}
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"context",
+				"define",
+				"Order",
+				"--body-file",
+				"order.md",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"context",
+				"define",
+				"Order",
+				"--body-file",
+				"order2.md",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"context",
+				"define",
+				"Item",
+				"--body-file",
+				"item.md",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"context",
+				"define",
+				"Order",
+				"--body-file",
+				"item.md",
+				"--scope",
+				"${initiative.reference}",
+				"--json"
+			]
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_list",
+				"arguments": {
+					"request": {
+						"resource": "context",
+						"view": "directory"
+					}
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		}
+	]
+}

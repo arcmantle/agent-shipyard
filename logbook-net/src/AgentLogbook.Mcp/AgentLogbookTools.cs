@@ -43,9 +43,14 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return await ReadPlanEntryAsync(server, request, cancellationToken);
 		}
 
+		if (request.Resource is "context" or "contextTerm")
+		{
+			return await ReadContextAsync(server, request, cancellationToken);
+		}
+
 		if (request.Resource != "entity")
 		{
-			return Failure($"Unsupported resource: {request.Resource}. This release reads the entity and planEntry resources only.", string.Empty, string.Empty);
+			return Failure($"Unsupported resource: {request.Resource}. This release reads the entity, planEntry, context and contextTerm resources only.", string.Empty, string.Empty);
 		}
 
 		try
@@ -148,14 +153,16 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	public Task<CallToolResult> ResourceHistoryAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
 		request.Resource == "planEntry"
 			? ListPlanEntryHistoryAsync(server, request, cancellationToken)
+			: request.Resource is "context" or "contextTerm"
+			? ReadContextRevisionAsync(server, request, cancellationToken)
 			: RunEntityToolAsync(server, "Resource history read failed.", async store =>
 		{
 			if (request.Resource != "entity" || request.Action != "revision")
 			{
-				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity revisions and Plan entry histories only.");
+				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity, context and contextTerm revisions and Plan entry histories only.");
 			}
 
-			if (string.IsNullOrEmpty(request.EntityId) || request.Revision is not > 0 || request.EntryId is not null || request.Continuation is not null)
+			if (string.IsNullOrEmpty(request.EntityId) || request.Revision is not > 0 || request.EntryId is not null || request.Continuation is not null || request.ScopeRef is not null || request.Term is not null)
 			{
 				throw new ToolInputException("Invalid resource_history input: an entity revision needs entityId and a positive revision.");
 			}
@@ -199,12 +206,17 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return await ListPlanEntriesAsync(server, request, cancellationToken);
 		}
 
-		if (request.Resource != "orphanEntity")
+		if (request.Resource == "context")
 		{
-			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity and planEntry resources only.", fallback, oversized);
+			return await ListContextsAsync(server, request, cancellationToken);
 		}
 
-		if (request.Kind is "" || request.PlanId is not null || request.Continuation is { Length: 0 or > 2048 })
+		if (request.Resource != "orphanEntity")
+		{
+			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity, planEntry and context resources only.", fallback, oversized);
+		}
+
+		if (request.Kind is "" || request.PlanId is not null || request.View is not null || request.Continuation is { Length: 0 or > 2048 })
 		{
 			return Failure("Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.", fallback, oversized);
 		}
@@ -620,7 +632,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				["order"] = "section-key-asc",
 			});
 			var after = continuations.Read(continuation, requestHash, "context_search");
-			return FormatContextDirectoryPage(directory, after, requestHash);
+			return FormatContextDirectoryPage(directory.Shared, directory.Initiatives, directory.Terms, directory, after, requestHash);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -628,16 +640,18 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		}
 	}
 
-	private CallToolResult FormatContextDirectoryPage(QueryContextDirectoryResult directory, string? after, string requestHash)
+	/// <summary>A page of the merged glossaries. The echo of the query (query, view, conflictsOnly) is set for a search only.</summary>
+	private CallToolResult FormatContextDirectoryPage(
+		ContextDetails? shared, IReadOnlyList<ContextDetails> initiatives, IReadOnlyList<ContextDirectoryTerm> directoryTerms, QueryContextDirectoryResult? query, string? after, string requestHash)
 	{
-		var details = (directory.Shared is null ? [] : new[] { directory.Shared }).Concat(directory.Initiatives).ToList();
+		var details = (shared is null ? [] : new[] { shared }).Concat(initiatives).ToList();
 		var contextsByKey = details.ToDictionary(item => item.Context.Key);
 		var items = details
 			.Select(item => (
-				Section: item == directory.Shared ? "shared" : "initiatives",
-				Key: JsonSerializer.Serialize(new[] { item == directory.Shared ? "shared" : "initiatives", item.Context.Key }, Json),
+				Section: item == shared ? "shared" : "initiatives",
+				Key: JsonSerializer.Serialize(new[] { item == shared ? "shared" : "initiatives", item.Context.Key }, Json),
 				Value: (JsonNode)ContextPageSummary(item.Context, item.Terms.Count)))
-			.Concat(directory.Terms.Select(term => (
+			.Concat(directoryTerms.Select(term => (
 				Section: "terms",
 				Key: JsonSerializer.Serialize(new[] { "terms", term.Term.ToLowerInvariant(), term.Term }, Json),
 				Value: (JsonNode)ContextTermPageSummary(term, contextsByKey))))
@@ -649,17 +663,26 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		{
 			var page = items.Take(count).ToList();
 			var termItems = page.Where(item => item.Section == "terms").Select(item => item.Value).ToList();
-			var result = new JsonObject
+			var result = new JsonObject();
+			if (query is not null)
 			{
-				["query"] = directory.Query,
-				["view"] = directory.View,
-				["conflictsOnly"] = directory.ConflictsOnly,
+				result["query"] = query.Query;
+				result["view"] = query.View;
+				result["conflictsOnly"] = query.ConflictsOnly;
+			}
+
+			foreach (var (key, value) in new JsonObject
+			{
 				["shared"] = page.FirstOrDefault(item => item.Section == "shared").Value?.DeepClone(),
 				["initiatives"] = new JsonArray([.. page.Where(item => item.Section == "initiatives").Select(item => item.Value.DeepClone())]),
 				["terms"] = new JsonArray([.. termItems.Select(item => item!.DeepClone())]),
 				["duplicateTerms"] = new JsonArray([.. termItems.Where(item => item!["hasDuplicates"]!.GetValue<bool>()).Select(item => (JsonNode)item!["term"]!.GetValue<string>())]),
 				["nextContinuation"] = count > 0 && count < items.Count ? continuations.Issue(requestHash, items[count - 1].Key) : null,
-			};
+			}.ToList())
+			{
+				result[key] = value?.DeepClone();
+			}
+
 			return Result(result);
 		}
 
@@ -711,11 +734,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		arguments.Add("--json");
 		return new JsonObject
 		{
-			["context"] = JsonSerializer.SerializeToNode(
-				new ContextSummary(
-					context.Id, context.Reference, context.ShortReference, context.CreatedBy, context.UpdatedBy, context.Key, context.ScopeKind, context.ScopeEntityId,
-					context.ScopeLabel, context.Title, context.Revision, context.ContentHash, context.CreatedAt, context.UpdatedAt, context.Exists),
-				Json),
+			["context"] = JsonSerializer.SerializeToNode(ToContextSummary(context), Json),
 			["termCount"] = termCount,
 			["reads"] = new JsonObject
 			{
@@ -1000,12 +1019,18 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private sealed class ToolInputException(string message) : Exception(message);
 }
 
-/// <summary>The input of <c>resource_show</c>: the entity and planEntry resources. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_show</c>: the entity, planEntry, context and contextTerm resources. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceShowRequest
 {
-	[System.ComponentModel.Description("The resource kind: entity or planEntry.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry")]
+	[System.ComponentModel.Description("The resource kind: entity, planEntry, context or contextTerm.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "context", "contextTerm")]
 	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("context and contextTerm only: the ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
+	public string? ScopeRef { get; init; }
+
+	[System.ComponentModel.Description("contextTerm only: the term to read. Required for contextTerm.")]
+	public string? Term { get; init; }
 
 	[System.ComponentModel.Description("The ID, reference, or short reference of the entity. Required for entity.")]
 	public string? Reference { get; init; }
@@ -1027,12 +1052,16 @@ public sealed record ResourceShowRequest
 	public string? DocumentHash { get; init; }
 }
 
-/// <summary>The input of <c>resource_list</c>: the entities without a structural owner, and the entries of a Plan. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_list</c>: the entities without a structural owner, the entries of a Plan, and the glossaries. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceListRequest
 {
-	[System.ComponentModel.Description("The resource kind: orphanEntity or planEntry.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity", "planEntry")]
+	[System.ComponentModel.Description("The resource kind: orphanEntity, planEntry or context.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity", "planEntry", "context")]
 	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("context only: list (default) for the glossaries, or directory for the merged glossaries and terms.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("list", "directory")]
+	public string? View { get; init; }
 
 	[System.ComponentModel.Description("orphanEntity only: only entities of this kind.")]
 	public string? Kind { get; init; }
@@ -1088,21 +1117,27 @@ public sealed record ResourceDeleteRequest
 	public string? ConfirmationToken { get; init; }
 }
 
-/// <summary>The input of <c>resource_history</c>: one revision of an entity, and the revision list of a Plan entry. The other histories are not ported yet.</summary>
+/// <summary>The input of <c>resource_history</c>: one revision of an entity, a glossary or a term, and the revision list of a Plan entry. The other histories are not ported yet.</summary>
 public sealed record ResourceHistoryRequest
 {
-	[System.ComponentModel.Description("The resource kind: entity or planEntry.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry")]
+	[System.ComponentModel.Description("The resource kind: entity, planEntry, context or contextTerm.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "context", "contextTerm")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("revision for entity; list for planEntry.")]
+	[System.ComponentModel.Description("context and contextTerm only: the ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
+	public string? ScopeRef { get; init; }
+
+	[System.ComponentModel.Description("contextTerm only: the term to read. Required for contextTerm.")]
+	public string? Term { get; init; }
+
+	[System.ComponentModel.Description("revision for entity, context and contextTerm; list for planEntry.")]
 	[System.ComponentModel.DataAnnotations.AllowedValues("revision", "list")]
 	public required string Action { get; init; }
 
 	[System.ComponentModel.Description("entity only: the ID, reference, or short reference of the entity.")]
 	public string? EntityId { get; init; }
 
-	[System.ComponentModel.Description("entity only: the revision to read, from 1.")]
+	[System.ComponentModel.Description("entity, context and contextTerm only: the revision to read, from 1.")]
 	public int? Revision { get; init; }
 
 	[System.ComponentModel.Description("planEntry only: the ID, reference, or short reference of the Plan entry.")]

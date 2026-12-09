@@ -135,7 +135,7 @@ public class McpServerTests
 		await mcp.InitializeAsync();
 
 		var noHost = await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = "ISS_ANY" } });
-		var notPorted = await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "context" } });
+		var notPorted = await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "comment" } });
 
 		await Assert.That(noHost["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(noHost["content"]![0]!["text"]!.GetValue<string>()).StartsWith("The Local API host did not start.");
@@ -382,7 +382,7 @@ public class McpServerTests
 		await mcp.InitializeAsync();
 
 		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "comment"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
-		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "context"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "comment"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
 
 		await Assert.That(edit["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(history["isError"]!.GetValue<bool>()).IsTrue();
@@ -433,6 +433,78 @@ public class McpServerTests
 		var stale = await mcp.CallToolAsync("context_term_define", Arguments(("term", "Order"), ("definition", "Changed.")));
 		await Assert.That(stale["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(stale["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Stale edit for context term Order");
+	}
+
+	[Test]
+	public async Task The_context_reads_show_list_and_page_the_glossaries_and_their_revisions_without_summary_text_or_definitions()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-context-reads");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+		var first = Text(await mcp.CallToolAsync("context_term_define", Arguments(("term", "Order"), ("definition", "A purchase."))));
+		await mcp.CallToolAsync("context_term_define", Arguments(
+			("term", "Order"), ("definition", "A customer purchase."), ("expectedRevision", first["term"]!["revision"]!.DeepClone()), ("expectedContentHash", first["term"]!["contentHash"]!.DeepClone())));
+		await mcp.CallToolAsync("context_term_define", Arguments(("scopeRef", initiative), ("term", "Order"), ("definition", "A work item.")));
+
+		var shown = Text(await mcp.CallToolAsync("resource_show", Request(("resource", "context"))));
+		var scopedShown = Text(await mcp.CallToolAsync("resource_show", Request(("resource", "context"), ("scopeRef", initiative))));
+		var term = Text(await mcp.CallToolAsync("resource_show", Request(("resource", "contextTerm"), ("term", "Order"))));
+		var missingTerm = await mcp.CallToolAsync("resource_show", Request(("resource", "contextTerm"), ("term", "Nothing")));
+		var noTerm = await mcp.CallToolAsync("resource_show", Request(("resource", "contextTerm")));
+		var termOnContext = await mcp.CallToolAsync("resource_show", Request(("resource", "context"), ("term", "Order")));
+		var list = Text(await mcp.CallToolAsync("resource_list", Request(("resource", "context"))));
+		var directory = Text(await mcp.CallToolAsync("resource_list", Request(("resource", "context"), ("view", "directory"))));
+		var badView = await mcp.CallToolAsync("resource_list", Request(("resource", "context"), ("view", "sideways")));
+		var badContinuation = await mcp.CallToolAsync("resource_list", Request(("resource", "context"), ("continuation", "not-a-token")));
+		var contextRevision = Text(await mcp.CallToolAsync("resource_history", Request(("resource", "context"), ("action", "revision"), ("revision", 1))));
+		var termRevision = Text(await mcp.CallToolAsync("resource_history", Request(("resource", "contextTerm"), ("action", "revision"), ("term", "Order"), ("revision", 1))));
+		var missingRevision = await mcp.CallToolAsync("resource_history", Request(("resource", "contextTerm"), ("action", "revision"), ("term", "Order"), ("revision", 9)));
+		var listAction = await mcp.CallToolAsync("resource_history", Request(("resource", "context"), ("action", "list")));
+		var termWithoutName = await mcp.CallToolAsync("resource_history", Request(("resource", "contextTerm"), ("action", "revision"), ("revision", 1)));
+
+		await Assert.That(shown["context"]!["scopeKind"]!.GetValue<string>()).IsEqualTo("project");
+		await Assert.That(shown["context"]!.AsObject().ContainsKey("summary")).IsFalse();
+		await Assert.That(shown["terms"]!.AsArray().Count).IsEqualTo(1);
+		await Assert.That(shown["terms"]![0]!["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(shown["terms"]![0]!.AsObject().ContainsKey("definition")).IsFalse();
+		await Assert.That(shown["terms"]![0]!["reads"]!["body"]!["arguments"]!["request"]!["term"]!.GetValue<string>()).IsEqualTo("Order");
+		await Assert.That(shown["reads"]!["details"]!["arguments"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray()).IsEquivalentTo(["context", "show", "--json"]);
+		await Assert.That(scopedShown["context"]!["scopeKind"]!.GetValue<string>()).IsEqualTo("initiative");
+		await Assert.That(scopedShown["reads"]!["body"]!["arguments"]!["request"]!["scopeRef"]!.GetValue<string>()).IsEqualTo(initiative);
+		await Assert.That(scopedShown["reads"]!["details"]!["arguments"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray()).IsEquivalentTo(["context", "show", initiative, "--json"]);
+		await Assert.That(term["term"]!["term"]!.GetValue<string>()).IsEqualTo("Order");
+		await Assert.That(term["term"]!.AsObject().ContainsKey("definition")).IsFalse();
+		await Assert.That(term["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
+		await Assert.That(missingTerm["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Context term not found.");
+		await Assert.That(noTerm["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(termOnContext["isError"]!.GetValue<bool>()).IsTrue();
+
+		await Assert.That(list["contexts"]!.AsArray().Count).IsEqualTo(2);
+		await Assert.That(list["contexts"]![0]!["context"]!.AsObject().ContainsKey("summary")).IsFalse();
+		await Assert.That(list["contexts"]![0]!["termCount"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(list["nextContinuation"]).IsNull();
+		await Assert.That(directory["shared"]!["context"]!["scopeKind"]!.GetValue<string>()).IsEqualTo("project");
+		await Assert.That(directory["initiatives"]!.AsArray().Count).IsEqualTo(1);
+		await Assert.That(directory["terms"]![0]!["hasDuplicates"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(directory.AsObject().ContainsKey("query")).IsFalse();
+		await Assert.That(badView["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(badContinuation["isError"]!.GetValue<bool>()).IsTrue();
+
+		await Assert.That(contextRevision["targetRevision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(contextRevision.AsObject().ContainsKey("summary")).IsFalse();
+		await Assert.That(contextRevision["reads"]!["body"]!["arguments"]!["request"]!["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(termRevision["targetRevision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(termRevision["headRevision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(termRevision.AsObject().ContainsKey("definition")).IsFalse();
+		await Assert.That(termRevision["reference"]!.GetValue<string>()).StartsWith("TERM_");
+		await Assert.That(termRevision["reads"]!["body"]!["arguments"]!["request"]!["term"]!.GetValue<string>()).IsEqualTo("Order");
+		await Assert.That(missingRevision["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(listAction["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(termWithoutName["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
 	[Test]
