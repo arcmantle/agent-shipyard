@@ -61,6 +61,9 @@ internal static partial class SiteRoutes
 				? Json(Unavailable())
 				: Json(await site.CallAsync(ProjectReadRpc.GetProjectSummaryMethod, new JsonObject { ["projectId"] = site.Project }, withProject: false)));
 
+		MapRead("/api/project-context", async site =>
+			Json(await site.CallAsync(ContextRpc.GetDirectoryMethod, null)));
+
 		MapRead("/api/entity-relations", async site =>
 		{
 			var entity = Trimmed(site.Query["entity"]);
