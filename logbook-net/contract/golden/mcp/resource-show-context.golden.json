@@ -1,0 +1,360 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"context": {
+							"contentHash": "3a236fd743b6be512044cc5f75660b8383afaddb7c4c77da3a7c03ccb0516e29",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"exists": true,
+							"id": "<uuid#2>",
+							"key": "default:<uuid#3>",
+							"reference": "<ref#1>",
+							"revision": 1,
+							"scopeEntityId": "<uuid#3>",
+							"scopeKind": "project",
+							"scopeLabel": "mcp-context-show",
+							"shortReference": "<sref#1>",
+							"title": "mcp-context-show Context",
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						"reads": {
+							"body": {
+								"arguments": {
+									"request": {
+										"resource": "context",
+										"revision": 1
+									}
+								},
+								"tool": "resource_body"
+							},
+							"details": {
+								"arguments": [
+									"context",
+									"show",
+									"--json"
+								],
+								"command": "agent-issues"
+							}
+						},
+						"terms": [
+							{
+								"avoid": [],
+								"contentHash": "9d21d1202010e0f79d1f3055fb57b0f4190f404e714a9fcdb521a37845688054",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#4>",
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "contextTerm",
+												"revision": 1,
+												"term": "Item"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"reference": "<ref#2>",
+								"revision": 1,
+								"shortReference": "<sref#2>",
+								"term": "Item",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							{
+								"avoid": [],
+								"contentHash": "0f23b53ef51c6e202e04274dff74de62411c9c738d7fdb1fa0f413a43a9905de",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#5>",
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "contextTerm",
+												"revision": 2,
+												"term": "Order"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"reference": "<ref#3>",
+								"revision": 2,
+								"shortReference": "<sref#3>",
+								"term": "Order",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"context": {
+							"contentHash": "b1f1caaeb0488e4436a5b57472dfdaf84c0483df139f5360de7c7073b3c0b17e",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"exists": true,
+							"id": "<uuid#6>",
+							"key": "<uuid#7>",
+							"reference": "<ref#4>",
+							"revision": 1,
+							"scopeEntityId": "<uuid#7>",
+							"scopeKind": "initiative",
+							"scopeLabel": "Parity initiative",
+							"shortReference": "<sref#4>",
+							"title": "Parity initiative Context",
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						"reads": {
+							"body": {
+								"arguments": {
+									"request": {
+										"resource": "context",
+										"revision": 1,
+										"scopeRef": "<ref#5>"
+									}
+								},
+								"tool": "resource_body"
+							},
+							"details": {
+								"arguments": [
+									"context",
+									"show",
+									"<ref#5>",
+									"--json"
+								],
+								"command": "agent-issues"
+							}
+						},
+						"terms": [
+							{
+								"avoid": [],
+								"contentHash": "74c30ffb4f6d0612e45a2595a71785caeffbdc106925bb3eb6267ee47b9a717a",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#8>",
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "contextTerm",
+												"revision": 1,
+												"scopeRef": "<ref#5>",
+												"term": "Order"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<ref#5>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"reference": "<ref#6>",
+								"revision": 1,
+								"shortReference": "<sref#5>",
+								"term": "Order",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"reads": {
+							"body": {
+								"arguments": {
+									"request": {
+										"resource": "contextTerm",
+										"revision": 2,
+										"term": "Order"
+									}
+								},
+								"tool": "resource_body"
+							},
+							"details": {
+								"arguments": [
+									"context",
+									"show",
+									"--json"
+								],
+								"command": "agent-issues"
+							}
+						},
+						"term": {
+							"avoid": [],
+							"contentHash": "0f23b53ef51c6e202e04274dff74de62411c9c738d7fdb1fa0f413a43a9905de",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#5>",
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "contextTerm",
+											"revision": 2,
+											"term": "Order"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"reference": "<ref#3>",
+							"revision": 2,
+							"shortReference": "<sref#3>",
+							"term": "Order",
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"reads": {
+							"body": {
+								"arguments": {
+									"request": {
+										"resource": "contextTerm",
+										"revision": 1,
+										"scopeRef": "<ref#5>",
+										"term": "Order"
+									}
+								},
+								"tool": "resource_body"
+							},
+							"details": {
+								"arguments": [
+									"context",
+									"show",
+									"<ref#5>",
+									"--json"
+								],
+								"command": "agent-issues"
+							}
+						},
+						"term": {
+							"avoid": [],
+							"contentHash": "74c30ffb4f6d0612e45a2595a71785caeffbdc106925bb3eb6267ee47b9a717a",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#8>",
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "contextTerm",
+											"revision": 1,
+											"scopeRef": "<ref#5>",
+											"term": "Order"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<ref#5>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"reference": "<ref#6>",
+							"revision": 1,
+							"shortReference": "<sref#5>",
+							"term": "Order",
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Context term not found.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

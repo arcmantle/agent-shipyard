@@ -1,0 +1,123 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"contexts": [
+							{
+								"context": {
+									"contentHash": "",
+									"createdAt": null,
+									"createdBy": null,
+									"exists": false,
+									"id": null,
+									"key": "default:<uuid#1>",
+									"reference": null,
+									"revision": 0,
+									"scopeEntityId": "<uuid#1>",
+									"scopeKind": "project",
+									"scopeLabel": "mcp-context-list-empty",
+									"shortReference": null,
+									"title": "mcp-context-list-empty Context",
+									"updatedAt": null,
+									"updatedBy": null
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"scopeRef": "<uuid#1>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#1>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 0
+							}
+						],
+						"nextContinuation": null
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"duplicateTerms": [],
+						"initiatives": [],
+						"nextContinuation": null,
+						"shared": {
+							"context": {
+								"contentHash": "",
+								"createdAt": null,
+								"createdBy": null,
+								"exists": false,
+								"id": null,
+								"key": "default:<uuid#1>",
+								"reference": null,
+								"revision": 0,
+								"scopeEntityId": "<uuid#1>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-list-empty",
+								"shortReference": null,
+								"title": "mcp-context-list-empty Context",
+								"updatedAt": null,
+								"updatedBy": null
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"scopeRef": "<uuid#1>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#1>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 0
+						},
+						"terms": []
+					}
+				}
+			}
+		}
+	]
+}

@@ -1,0 +1,267 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"contexts": [
+							{
+								"context": {
+									"contentHash": "",
+									"createdAt": null,
+									"createdBy": null,
+									"exists": false,
+									"id": null,
+									"key": "<uuid#1>",
+									"reference": null,
+									"revision": 0,
+									"scopeEntityId": "<uuid#1>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": null,
+									"title": "Parity initiative Context",
+									"updatedAt": null,
+									"updatedBy": null
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"scopeRef": "<uuid#1>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#1>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 0
+							},
+							{
+								"context": {
+									"contentHash": "b740191361560057c57bf8b5f25abaa609d4682696ad665b84ee9c9eabc576ee",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#2>",
+									"exists": true,
+									"id": "<uuid#3>",
+									"key": "default:<uuid#4>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#4>",
+									"scopeKind": "project",
+									"scopeLabel": "mcp-context-list",
+									"shortReference": "<sref#1>",
+									"title": "mcp-context-list Context",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#2>"
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"revision": 1,
+												"scopeRef": "<uuid#4>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#4>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 2
+							}
+						],
+						"nextContinuation": null
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"duplicateTerms": [],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "",
+									"createdAt": null,
+									"createdBy": null,
+									"exists": false,
+									"id": null,
+									"key": "<uuid#1>",
+									"reference": null,
+									"revision": 0,
+									"scopeEntityId": "<uuid#1>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": null,
+									"title": "Parity initiative Context",
+									"updatedAt": null,
+									"updatedBy": null
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"scopeRef": "<uuid#1>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#1>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 0
+							}
+						],
+						"nextContinuation": null,
+						"shared": {
+							"context": {
+								"contentHash": "b740191361560057c57bf8b5f25abaa609d4682696ad665b84ee9c9eabc576ee",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#2>",
+								"exists": true,
+								"id": "<uuid#3>",
+								"key": "default:<uuid#4>",
+								"reference": "<ref#1>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#4>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-list",
+								"shortReference": "<sref#1>",
+								"title": "mcp-context-list Context",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#2>"
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"revision": 1,
+											"scopeRef": "<uuid#4>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#4>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 2
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [],
+										"contextKey": "default:<uuid#4>",
+										"contextTitle": "mcp-context-list Context",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#4>",
+														"term": "Item"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#4>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-list",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Item"
+							},
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [],
+										"contextKey": "default:<uuid#4>",
+										"contextTitle": "mcp-context-list Context",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 2,
+														"scopeRef": "<uuid#4>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#4>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-list",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						]
+					}
+				}
+			}
+		}
+	]
+}
