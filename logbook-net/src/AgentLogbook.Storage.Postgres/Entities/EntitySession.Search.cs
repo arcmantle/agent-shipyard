@@ -1,0 +1,203 @@
+using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.Identity;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.Search;
+using AgentLogbook.Core.Workspaces;
+
+namespace AgentLogbook.Storage.Postgres.Entities;
+
+internal sealed partial class EntitySession
+{
+	private sealed class SearchDocumentRow
+	{
+		public string SourceType { get; init; } = "";
+
+		public string SourceId { get; init; } = "";
+
+		public string? Reference { get; init; }
+
+		public string ShortReference { get; init; } = "";
+
+		public string Title { get; init; } = "";
+
+		public string? ParentId { get; init; }
+
+		public string? ParentLabel { get; init; }
+
+		public string ProjectId { get; init; } = "";
+
+		public string ProjectLabel { get; init; } = "";
+
+		public string? StatusOrRole { get; init; }
+
+		public string UpdatedAt { get; init; } = "";
+
+		public string Body { get; init; } = "";
+	}
+
+	private sealed class CompletionObservationCompatibilityRow
+	{
+		public string IssueId { get; init; } = "";
+
+		public string? RepositoryIdentity { get; init; }
+
+		public string? CommitSha { get; init; }
+
+		public string CalculatedVersionState { get; init; } = "";
+
+		public string? CalculatedVersion { get; init; }
+	}
+
+	/// <summary>Searches every project of the tenant. A parse error, an unreadable request and a failed read are answers, not exceptions, as in the TypeScript host.</summary>
+	public async Task<SearchResponse> SearchAsync(SearchRequest? input)
+	{
+		if (input is null)
+		{
+			return new SearchResponse("operational-error");
+		}
+
+		try
+		{
+			var query = JavaScriptWhiteSpace.Trim(input.Query);
+			if (input.SourceTypes is { Count: 0 } || query.Length == 0)
+			{
+				return new SearchResponse("available", [], input.RetrievalDiagnostics);
+			}
+
+			var parsed = SearchQueryParser.Parse(query);
+			if (parsed.Expression is not { } expression)
+			{
+				return new SearchResponse("parse-error", Error: parsed.Error);
+			}
+
+			var documents = (await ListSearchDocumentsAsync(SearchRanking.ToIndexedTsQuery(expression)))
+				.Where(document => input.SourceTypes is null || input.SourceTypes.Contains(document.SourceType))
+				.ToList();
+			if (input.ScopeMissing && documents.Count > 0)
+			{
+				// The TypeScript host reads the scope of each document, and fails at the first one.
+				return new SearchResponse("operational-error");
+			}
+
+			documents = documents.Where(document => !input.CurrentProject || document.ProjectId == input.ProjectId).ToList();
+			var ranked = documents.Select(document => SearchRanking.Rank(document, query, expression)).OfType<RankedSearchDocument>().ToList();
+			var compatibilities = input.RetrievalContext is { } context ? await ListCodeCompatibilitiesAsync(ranked, context) : new Dictionary<string, CodeCompatibility>();
+			var compareCompatibility = input.RetrievalContext is not { HasDiagnostics: true };
+			var limited = ranked
+				.Select(document => document with
+				{
+					CodeCompatibility = compatibilities.TryGetValue(document.Document.SourceId, out var compatibility)
+						? compatibility
+						: input.RetrievalContext is not null && document.Document.SourceType == "entity" && document.Document.StatusOrRole == "done" ? CodeCompatibility.Unknown : null,
+				})
+				.OrderBy(document => document, Comparer<RankedSearchDocument>.Create((left, right) => SearchRanking.Compare(left, right, compareCompatibility)))
+				.Take(SearchRpc.MaximumCandidates)
+				.ToList();
+			var results = limited.Take(SearchRanking.ResultCount(input.Limit, limited.Count)).Select(document => SearchRanking.ToResult(document, expression)).ToList();
+			return new SearchResponse("available", results, input.RetrievalDiagnostics);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			// The transaction of a failed statement is aborted, so the answer is the state and not a second read.
+			return new SearchResponse("operational-error");
+		}
+	}
+
+	private async Task<IReadOnlyList<SearchDocument>> ListSearchDocumentsAsync(string? indexedTsQuery)
+	{
+		var narrowed = indexedTsQuery is not null;
+		string Filter(string condition) => narrowed ? $" AND {condition}" : string.Empty;
+		var entityFilter = Filter("to_tsvector('simple', entity.title || ' ' || entity.body) @@ to_tsquery('simple', @indexedTsQuery)");
+		var planFilter = Filter("(to_tsvector('simple', entry.body) @@ to_tsquery('simple', @indexedTsQuery) OR to_tsvector('simple', plan.title) @@ to_tsquery('simple', @indexedTsQuery))");
+		var commentFilter = Filter("(to_tsvector('simple', comment.body) @@ to_tsquery('simple', @indexedTsQuery) OR to_tsvector('simple', issue.title) @@ to_tsquery('simple', @indexedTsQuery))");
+		var contextFilter = Filter("to_tsvector('simple', context.title || ' ' || context.summary) @@ to_tsquery('simple', @indexedTsQuery)");
+		var termFilter = Filter("to_tsvector('simple', term.term || ' ' || term.definition) @@ to_tsquery('simple', @indexedTsQuery)");
+		var rows = await Query<SearchDocumentRow>(
+			$"""
+			WITH structural_parents AS (
+				SELECT DISTINCT ON (tenant_id, to_id) tenant_id, to_id, from_id
+				FROM relations
+				WHERE type IN ('owns', 'tracks', 'decomposes', 'creates', 'records')
+				ORDER BY tenant_id, to_id, from_id
+			)
+			SELECT 'entity' AS SourceType, entity.id::text AS SourceId, entity.reference AS Reference, entity.short_reference AS ShortReference,
+				entity.title AS Title, parent.id::text AS ParentId, parent.title AS ParentLabel, entity.project_id::text AS ProjectId,
+				project.title AS ProjectLabel, entity.status AS StatusOrRole, entity.updated_at AS UpdatedAt, entity.body AS Body
+			FROM entities AS entity
+			JOIN entities AS project ON project.tenant_id = entity.tenant_id AND project.id = entity.project_id AND project.kind = 'project'
+			LEFT JOIN structural_parents AS structural_parent ON structural_parent.tenant_id = entity.tenant_id AND structural_parent.to_id = entity.id
+			LEFT JOIN entities AS parent ON parent.tenant_id = entity.tenant_id AND parent.id = structural_parent.from_id
+			WHERE entity.tombstone = FALSE{entityFilter}
+			UNION ALL
+			SELECT 'plan-entry' AS SourceType, entry.id::text AS SourceId, entry.reference AS Reference, entry.short_reference AS ShortReference,
+				plan.title AS Title, plan.id::text AS ParentId, plan.title AS ParentLabel, plan.project_id::text AS ProjectId,
+				project.title AS ProjectLabel, entry.role AS StatusOrRole, entry.updated_at AS UpdatedAt, entry.body AS Body
+			FROM plan_entries AS entry
+			JOIN entities AS plan ON plan.tenant_id = entry.tenant_id AND plan.id = entry.plan_id
+			JOIN entities AS project ON project.tenant_id = entry.tenant_id AND project.id = plan.project_id AND project.kind = 'project'
+			WHERE entry.tombstone = FALSE{planFilter}
+			UNION ALL
+			SELECT 'issue-comment' AS SourceType, comment.id::text AS SourceId, comment.reference AS Reference, comment.short_reference AS ShortReference,
+				issue.title AS Title, issue.id::text AS ParentId, issue.title AS ParentLabel, issue.project_id::text AS ProjectId,
+				project.title AS ProjectLabel, NULL AS StatusOrRole, comment.updated_at AS UpdatedAt, comment.body AS Body
+			FROM issue_comments AS comment
+			JOIN entities AS issue ON issue.tenant_id = comment.tenant_id AND issue.id = comment.issue_id
+			JOIN entities AS project ON project.tenant_id = comment.tenant_id AND project.id = issue.project_id AND project.kind = 'project'
+			WHERE comment.tombstone = FALSE{commentFilter}
+			UNION ALL
+			SELECT 'context' AS SourceType, context.id::text AS SourceId, context.reference AS Reference, context.short_reference AS ShortReference,
+				context.title AS Title, scope.id::text AS ParentId, scope.title AS ParentLabel, project.id::text AS ProjectId,
+				project.title AS ProjectLabel, NULL AS StatusOrRole, context.updated_at AS UpdatedAt, context.summary AS Body
+			FROM contexts AS context
+			LEFT JOIN entities AS scope ON scope.tenant_id = context.tenant_id AND scope.id = context.scope_entity_id
+			JOIN entities AS project ON project.tenant_id = context.tenant_id AND project.id = COALESCE(scope.project_id, @defaultProjectId::uuid) AND project.kind = 'project'
+			WHERE TRUE{contextFilter}
+			UNION ALL
+			SELECT 'context-term' AS SourceType, term.id::text AS SourceId, NULL AS Reference, term.short_reference AS ShortReference,
+				term.term AS Title, scope.id::text AS ParentId, scope.title AS ParentLabel, project.id::text AS ProjectId,
+				project.title AS ProjectLabel, NULL AS StatusOrRole, term.updated_at AS UpdatedAt, term.definition AS Body
+			FROM context_terms AS term
+			JOIN contexts AS context ON context.tenant_id = term.tenant_id AND context.key = term.context_key
+			LEFT JOIN entities AS scope ON scope.tenant_id = context.tenant_id AND scope.id = context.scope_entity_id
+			JOIN entities AS project ON project.tenant_id = context.tenant_id AND project.id = COALESCE(scope.project_id, @defaultProjectId::uuid) AND project.kind = 'project'
+			WHERE term.tombstone = FALSE{termFilter}
+			""",
+			new { indexedTsQuery, defaultProjectId = DefaultWorkspace.Project.StableId });
+		return rows.Select(row => new SearchDocument(
+			row.SourceType,
+			row.SourceId,
+			row.Reference ?? CanonicalReference.Encode(ReferenceKind.ContextTerm, row.SourceId),
+			row.ShortReference,
+			row.Title,
+			row.ParentId,
+			row.ParentLabel,
+			row.ProjectId,
+			row.ProjectLabel,
+			row.StatusOrRole,
+			row.UpdatedAt,
+			VisibleMarkdown.ToText(row.Body))).ToList();
+	}
+
+	/// <summary>The compatibility of each completed entity of the ranked documents, from the latest completion observation of its issue.</summary>
+	private async Task<Dictionary<string, CodeCompatibility>> ListCodeCompatibilitiesAsync(IReadOnlyList<RankedSearchDocument> documents, WorkspaceRetrievalContext context)
+	{
+		var issueIds = documents.Where(document => document.Document is { SourceType: "entity", StatusOrRole: "done" }).Select(document => document.Document.SourceId).ToArray();
+		if (issueIds.Length == 0)
+		{
+			return [];
+		}
+
+		var rows = await Query<CompletionObservationCompatibilityRow>(
+			"""
+			SELECT DISTINCT ON (issue_id) issue_id::text AS IssueId, repository_identity AS RepositoryIdentity, commit_sha AS CommitSha,
+				calculated_version_state AS CalculatedVersionState, calculated_version AS CalculatedVersion
+			FROM completion_observations
+			WHERE tenant_id = @tenantId AND issue_id = ANY(@issueIds::uuid[])
+			ORDER BY issue_id, completion_ordinal DESC
+			""",
+			new { tenantId, issueIds });
+		return rows.ToDictionary(
+			row => row.IssueId,
+			row => CodeCompatibilityRules.Get(new CompletionObservationSource(row.RepositoryIdentity, row.CommitSha, row.CalculatedVersionState, row.CalculatedVersion), context));
+	}
+}

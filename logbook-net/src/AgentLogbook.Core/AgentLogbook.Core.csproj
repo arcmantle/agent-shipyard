@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Markdig" />
     <EmbeddedResource Include="WorkflowSchema/workflow-schema.json" LogicalName="AgentLogbook.Core.WorkflowSchema.workflow-schema.json" />
   </ItemGroup>
   <ItemGroup>

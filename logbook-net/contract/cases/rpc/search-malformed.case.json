@@ -1,0 +1,57 @@
+{
+	"id": "rpc/search-malformed",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Malformed owner"
+			}
+		},
+		{
+			"method": "search",
+			"params": {}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "malformed"
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "malformed",
+				"scope": null
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": 7,
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "",
+				"scope": null
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "malformed",
+				"scope": {
+					"type": "all-projects"
+				},
+				"retrievalContext": {}
+			}
+		}
+	]
+}

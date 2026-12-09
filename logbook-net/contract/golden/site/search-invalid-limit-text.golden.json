@@ -1,0 +1,10 @@
+{
+	"steps": [
+		{
+			"body": "Invalid search request.",
+			"method": "GET",
+			"path": "/api/search?query=a&scope=all-projects&limit=ten",
+			"status": 400
+		}
+	]
+}

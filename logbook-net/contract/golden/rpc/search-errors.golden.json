@@ -1,0 +1,381 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "313d181c59f54fa81fc60fdc17a50400365dbb6a105caee63c1847933a6d8187",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Error owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 9,
+						"message": "Expected a search term.",
+						"start": 9
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 10,
+						"message": "Expected a search term.",
+						"start": 10
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 3,
+						"message": "Expected a search term.",
+						"start": 3
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 1,
+						"message": "Expected a closing parenthesis.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 7,
+						"message": "Unexpected search syntax.",
+						"start": 6
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 2,
+						"message": "Expected a search term.",
+						"start": 1
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 7,
+						"message": "Expected a closing quote.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 2,
+						"message": "A phrase must contain text.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 4,
+						"message": "A phrase must contain text.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 11,
+						"message": "Expected a search term.",
+						"start": 11
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 12,
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 13,
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 15,
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 13,
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 12,
+						"message": "NEAR requires a term or quoted phrase on the left.",
+						"start": 8
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 12,
+						"message": "Expected a search term.",
+						"start": 11
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 12,
+						"message": "Expected a closing parenthesis.",
+						"start": 11
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 1,
+						"message": "Expected a search term.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 1,
+						"message": "Expected a search term.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 2,
+						"message": "Expected a search term.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 3,
+						"message": "Expected a search term.",
+						"start": 3
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 19,
+						"message": "Expected a closing quote.",
+						"start": 6
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		}
+	]
+}

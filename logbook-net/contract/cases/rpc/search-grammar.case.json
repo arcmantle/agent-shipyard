@@ -1,0 +1,496 @@
+{
+	"id": "rpc/search-grammar",
+	"surface": "rpc",
+	"projectIdentity": "search-grammar",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Grammar owner"
+			}
+		},
+		{
+			"as": "a",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Alpha beta gamma",
+				"parentId": "${initiative.id}",
+				"body": "The quick brown fox jumps over the lazy dog near the river bank."
+			}
+		},
+		{
+			"as": "b",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Beta delta",
+				"parentId": "${initiative.id}",
+				"body": "Café Müller serves crème brûlée every Tuesday."
+			}
+		},
+		{
+			"as": "c",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Epsilon",
+				"parentId": "${initiative.id}",
+				"body": "Deployment pipelines and deploying services with deployer tools. The well-known snake_case name."
+			}
+		},
+		{
+			"as": "d",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Quick fox",
+				"parentId": "${initiative.id}",
+				"body": "fox then quick in the reverse order."
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha beta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha AND delta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha delta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha OR delta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha OR epsilon",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "beta NOT delta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "beta -delta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "-delta beta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "NOT alpha",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "-alpha -beta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"alpha beta\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"beta alpha\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"quick brown fox\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"QUICK, BROWN!\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"brown quick\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "deploy*",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "depl*",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "deploy* tools",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "quick NEAR fox",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "quick NEAR/2 dog",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "quick NEAR/1 dog",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "fox NEAR/3 quick",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"quick brown\" NEAR/3 dog",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "(alpha OR epsilon) beta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "(alpha OR epsilon) AND NOT beta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha (beta OR delta) NOT gamma",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alhpa",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "gamna",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alph",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "deployement",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "quikc",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "-alhpa",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "cafe muller",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "creme brulee",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "Café",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "wellknown",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "well-known",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "snake_case",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "snakecase",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "the",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "what is the",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "the alpha",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "what is alpha or beta",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "zzzz",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha zzzz",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "alpha OR zzzz",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "1",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "tuesday",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		}
+	]
+}

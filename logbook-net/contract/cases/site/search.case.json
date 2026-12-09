@@ -1,0 +1,138 @@
+{
+	"id": "site/search",
+	"surface": "site",
+	"projectIdentity": "site-search",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Billing platform",
+				"body": "Handles invoicing and the **ledger** reconciliation.\n\n- first item about *payments*\n- see [the docs](https://example.com/docs)\n\n`code span` & <b>html</b> \"quoted\" it's"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Reconcile ledger entries",
+				"parentId": "${initiative.id}",
+				"body": "Ensure the ledger balances nightly.\n\n```ts\nconst retry = 3;\n```\n\nRetry on timeout."
+			}
+		},
+		{
+			"as": "late",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Late match",
+				"parentId": "${initiative.id}",
+				"body": "Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. The ledger shows up late in this body, after the first one hundred and sixty characters."
+			}
+		},
+		{
+			"as": "plain",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Unrelated work",
+				"parentId": "${initiative.id}",
+				"body": "Nothing to see."
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Billing plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "entry",
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which storage holds the ledger?"
+			}
+		},
+		{
+			"as": "comment",
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Rounding in the ledger is off by one cent."
+			}
+		},
+		{
+			"as": "context",
+			"method": "upsertContext",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"title": "Billing context",
+				"summary": "The ledger glossary of billing."
+			}
+		},
+		{
+			"as": "term",
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Ledger",
+				"definition": "A record of **accounts** and balances.",
+				"avoid": [
+					"book"
+				]
+			}
+		},
+		{
+			"as": "defaultTerm",
+			"method": "defineContextTerm",
+			"params": {
+				"term": "Tenant ledger",
+				"definition": "The ledger of one tenant."
+			}
+		},
+		{
+			"get": "/api/search?project=site-search&query=ledger&scope=all-projects",
+			"as": "found"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=all-projects&sourceTypes=context-term,issue-comment"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=all-projects&sourceTypes=entity,entity"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=all-projects&sourceTypes=,entity,"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=all-projects&sourceTypes="
+		},
+		{
+			"get": "/api/search?query=ledger&scope=all-projects&limit=1"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=all-projects&limit=100"
+		},
+		{
+			"get": "/api/search?query=%20ledger%20&scope=all-projects"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=current-project&project=${found.results.0.projectId}"
+		},
+		{
+			"get": "/api/search?query=ledger&scope=current-project&project=00000000-0000-4000-8000-000000000000"
+		},
+		{
+			"get": "/api/search?query=search%20OR&scope=all-projects"
+		},
+		{
+			"get": "/api/search?query=zzzz&scope=all-projects"
+		}
+	]
+}

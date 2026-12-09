@@ -120,9 +120,14 @@
 						"records structural moves in the revision chain",
 						"records deletion as a tombstone while hiding the live entity",
 						"restores a prior revision as a new head and preserves the existing chain",
-						"listEntityHistory returns full revision facts from the reverse-delta chain"
+						"listEntityHistory returns full revision facts from the reverse-delta chain",
+						"ranks an exact completion commit in global search before the caller limit",
+						"returns unknown compatibility for a completed search result without an observation",
+						"orders equal global-search matches by calculated-version compatibility",
+						"keeps global-search text relevance ahead of code compatibility",
+						"keeps normal global-search order when workspace calculation fails"
 					],
-					"remainder": "The completion-observation import tests need canonical-chain import. The ranking tests need entity search. Each belongs to the later Port slice of that feature."
+					"remainder": "The completion-observation import tests need canonical-chain import. They belong to the later Port slice of that feature."
 				},
 				{
 					"group": "project identity",
@@ -343,6 +348,28 @@
 					"tests": "all"
 				}
 			]
+		},
+		{
+			"id": "search",
+			"claimed": true,
+			"description": "Search through the Local API host and the TypeScript HttpStore: the RPC methods search, getSearchCapability and getSearchDiagnostics, and the website routes GET /api/search and GET /api/search/capability. The grammar (words with typo matching, phrases, prefixes, AND, OR, NOT, a leading minus, parentheses, NEAR), the typed parse errors, identity matches by ID, reference and short reference, the match ranking, the scopes (all projects, current project), the source type filter, the limit, the snippets, the navigation targets of entities, contexts, glossary terms, issue comments and Plan entries, and the code compatibility ranking with a workspace retrieval context. The host matches in the database with the PostgreSQL full-text indexes of the baseline schema and decides the match in the process, as the TypeScript host does; the text of a Markdown body comes from Markdig where the TypeScript host uses marked, so a body with unusual Markdown may differ in its snippet. The search diagnostics of the TypeScript host live in the store of one request, so getSearchDiagnostics always answers an empty list; this host answers the same and keeps none. The route answers unsupported for a tenant other than the one of the login. The project boundary test of the storage-driver group needs the database snapshot read of a later slice, so a .NET test covers the boundary of projects and tenants. There is no search CLI command and no search MCP tool in the TypeScript release.",
+			"surfaces": [
+				"rpc:getSearchCapability",
+				"rpc:getSearchDiagnostics",
+				"rpc:search",
+				"route:GET /api/search",
+				"route:GET /api/search/capability"
+			],
+			"storage": [
+				{
+					"group": "Search",
+					"tests": [
+						"reports availability and returns an exact entity identity match",
+						"returns a typed parse error for invalid search grammar"
+					],
+					"remainder": "The test of current-project searches reads two projects through getDatabaseSnapshot, which belongs to the later Port slice of project-scoped snapshots. The .NET storage tests cover the project and tenant boundaries of search."
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -517,15 +544,6 @@
 			]
 		},
 		{
-			"group": "RPC owner: search-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:getSearchCapability",
-				"rpc:getSearchDiagnostics",
-				"rpc:search"
-			]
-		},
-		{
 			"group": "MCP tools",
 			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink, relation_query, resource_edit, resource_delete, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
@@ -589,8 +607,6 @@
 				"route:GET /api/project-graph",
 				"route:POST /api/project-mutation",
 				"route:GET /api/projects",
-				"route:GET /api/search",
-				"route:GET /api/search/capability",
 				"route:GET /api/snapshot",
 				"route:GET /site-config.json",
 				"route:POST /__agent_issues/stop"
@@ -601,7 +617,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"storage:Prospector settings",
-				"storage:Search",
 				"storage:canonical revision patch hashes",
 				"storage:canonical-chain import",
 				"storage:history diagnostics",

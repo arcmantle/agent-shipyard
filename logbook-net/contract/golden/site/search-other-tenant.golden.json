@@ -1,0 +1,51 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "6c5011375965084967952c15771ab269ba48a4ce440c61bd4d63e238c4daaf89",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Tenant owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"state": "unsupported"
+			},
+			"method": "GET",
+			"path": "/api/search?query=tenant&scope=all-projects&tenant=another-tenant",
+			"status": 200
+		},
+		{
+			"body": {
+				"state": "unsupported"
+			},
+			"method": "GET",
+			"path": "/api/search/capability?tenant=another-tenant",
+			"status": 200
+		},
+		{
+			"body": "Invalid search request.",
+			"method": "GET",
+			"path": "/api/search?query=tenant&scope=current-project&tenant=another-tenant",
+			"status": 400
+		}
+	]
+}

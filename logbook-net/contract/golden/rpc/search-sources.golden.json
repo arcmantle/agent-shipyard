@@ -1,0 +1,1519 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "a01213a35541b56f2bec566e2b4723bbf3262fadfc5699782320d25a0f713153",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Billing platform",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "d1220f14462756d60ac000d7d252822e3ad9dfad9b69e6c76fe2eba3a14c6426",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Reconcile ledger entries",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "598eb50bcc669df65c3a0421f8531a86943f340fb9b4cd1309026a27385ff042",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "todo",
+					"title": "Late match",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "bb2da77482958febba9543d6fa50bf49dd95033d127e51935ba8e2005fc914ae",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Unrelated work",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "8658ef27d9ea50ddc6649816e43ac08f5da958dbd11fe68c63085a60e3923424",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "plan",
+					"priority": null,
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "draft",
+					"title": "Billing plan",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "3fbdaf96aff3c3c28cfb1fc205c07c21d5a317a6f6aec85506abab8ce02dd0f7",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#7>",
+					"planId": "<uuid#6>",
+					"reference": "<ref#6>",
+					"referencedEntityIds": [],
+					"revision": 1,
+					"role": "question",
+					"scopeDirection": null,
+					"shortReference": "<sref#6>",
+					"supersededEntryIds": [],
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createPlanEntry",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contentHash": "800db79bdc7ee2c1a02e9d5b8c8fde03677ee69320bf64fdf52e215c204409c1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#8>",
+					"issueId": "<uuid#3>",
+					"reference": "<ref#7>",
+					"referencedIssueIds": [],
+					"revision": 1,
+					"shortReference": "<sref#7>",
+					"tombstone": false,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createIssueComment",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "b3f6e9d3d477ebcff5bea4a80e1ae95eff3c5caa8c1c49919d44ee88e7f405a5",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#9>",
+						"key": "<uuid#2>",
+						"reference": "<ref#8>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Billing platform",
+						"shortReference": "<sref#8>",
+						"title": "Billing context",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "upsertContext",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "b3f6e9d3d477ebcff5bea4a80e1ae95eff3c5caa8c1c49919d44ee88e7f405a5",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#9>",
+						"key": "<uuid#2>",
+						"reference": "<ref#8>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Billing platform",
+						"shortReference": "<sref#8>",
+						"title": "Billing context",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"created": true,
+					"term": {
+						"avoid": [
+							"book"
+						],
+						"contentHash": "cd21cb223c56c190e41c367abf41a12e30de6d5f4bea77379bf642f85f96ff54",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#10>",
+						"reference": "<ref#9>",
+						"revision": 1,
+						"shortReference": "<sref#9>",
+						"term": "Ledger",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "defineContextTerm",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "9382df49fb0c9e2ea06155d34fe3895156e8ec111a09ca77a1725619f6f5c171",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#11>",
+						"key": "default:<uuid#12>",
+						"reference": "<ref#10>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#12>",
+						"scopeKind": "project",
+						"scopeLabel": "search-sources",
+						"shortReference": "<sref#10>",
+						"title": "search-sources Context",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"created": true,
+					"term": {
+						"avoid": [],
+						"contentHash": "e1dbba227d4cb6e3a224e52137173c774321945534fa9ac8dad609b7242eb448",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#13>",
+						"reference": "<ref#11>",
+						"revision": 1,
+						"shortReference": "<sref#11>",
+						"term": "Tenant ledger",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "defineContextTerm",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context-term:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"term": "Ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Ledger",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "context-term:<uuid#13>",
+							"identity": {
+								"reference": "<ref#11>",
+								"shortReference": "<sref#11>",
+								"sourceId": "<uuid#13>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#12>",
+								"term": "Tenant ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "search-sources",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Tenant ledger",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "issue-comment:<uuid#8>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "issue-comment"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"commentId": "<uuid#8>",
+								"issueId": "<uuid#3>",
+								"type": "issue-comment"
+							},
+							"parentLabel": "Reconcile ledger entries",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "todo",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "context:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "context"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"type": "context"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 10,
+										"start": 4
+									}
+								],
+								"text": "The ledger glossary of billing."
+							},
+							"title": "Billing context",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "plan-entry:<uuid#7>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "plan-entry"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entryId": "<uuid#7>",
+								"planId": "<uuid#6>",
+								"type": "plan-entry"
+							},
+							"parentLabel": "Billing plan",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 30,
+										"start": 24
+									}
+								],
+								"text": "Which storage holds the ledger?"
+							},
+							"statusOrRole": "question",
+							"title": "Billing plan",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [],
+								"text": "Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler wor"
+							},
+							"statusOrRole": "todo",
+							"title": "Late match",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 32,
+										"start": 26
+									}
+								],
+								"text": "Handles invoicing and the ledger reconciliation. first item about payments see the docs code span & html \"quoted\" it's"
+							},
+							"statusOrRole": "draft",
+							"title": "Billing platform",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "todo",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [],
+								"text": "Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler wor"
+							},
+							"statusOrRole": "todo",
+							"title": "Late match",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 32,
+										"start": 26
+									}
+								],
+								"text": "Handles invoicing and the ledger reconciliation. first item about payments see the docs code span & html \"quoted\" it's"
+							},
+							"statusOrRole": "draft",
+							"title": "Billing platform",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "context"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"type": "context"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 10,
+										"start": 4
+									}
+								],
+								"text": "The ledger glossary of billing."
+							},
+							"title": "Billing context",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context-term:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"term": "Ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Ledger",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "context-term:<uuid#13>",
+							"identity": {
+								"reference": "<ref#11>",
+								"shortReference": "<sref#11>",
+								"sourceId": "<uuid#13>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#12>",
+								"term": "Tenant ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "search-sources",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Tenant ledger",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "issue-comment:<uuid#8>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "issue-comment"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"commentId": "<uuid#8>",
+								"issueId": "<uuid#3>",
+								"type": "issue-comment"
+							},
+							"parentLabel": "Reconcile ledger entries",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "plan-entry:<uuid#7>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "plan-entry"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entryId": "<uuid#7>",
+								"planId": "<uuid#6>",
+								"type": "plan-entry"
+							},
+							"parentLabel": "Billing plan",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 30,
+										"start": 24
+									}
+								],
+								"text": "Which storage holds the ledger?"
+							},
+							"statusOrRole": "question",
+							"title": "Billing plan",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context-term:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"term": "Ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Ledger",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "context-term:<uuid#13>",
+							"identity": {
+								"reference": "<ref#11>",
+								"shortReference": "<sref#11>",
+								"sourceId": "<uuid#13>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#12>",
+								"term": "Tenant ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "search-sources",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Tenant ledger",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context-term:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"term": "Ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Ledger",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context-term:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"term": "Ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Ledger",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "context-term:<uuid#13>",
+							"identity": {
+								"reference": "<ref#11>",
+								"shortReference": "<sref#11>",
+								"sourceId": "<uuid#13>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#12>",
+								"term": "Tenant ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "search-sources",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Tenant ledger",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "issue-comment:<uuid#8>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "issue-comment"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"commentId": "<uuid#8>",
+								"issueId": "<uuid#3>",
+								"type": "issue-comment"
+							},
+							"parentLabel": "Reconcile ledger entries",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "todo",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "context:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "context"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"type": "context"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 10,
+										"start": 4
+									}
+								],
+								"text": "The ledger glossary of billing."
+							},
+							"title": "Billing context",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "plan-entry:<uuid#7>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "plan-entry"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entryId": "<uuid#7>",
+								"planId": "<uuid#6>",
+								"type": "plan-entry"
+							},
+							"parentLabel": "Billing plan",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 30,
+										"start": 24
+									}
+								],
+								"text": "Which storage holds the ledger?"
+							},
+							"statusOrRole": "question",
+							"title": "Billing plan",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [],
+								"text": "Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler words that come first. Filler wor"
+							},
+							"statusOrRole": "todo",
+							"title": "Late match",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 32,
+										"start": 26
+									}
+								],
+								"text": "Handles invoicing and the ledger reconciliation. first item about payments see the docs code span & html \"quoted\" it's"
+							},
+							"statusOrRole": "draft",
+							"title": "Billing platform",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "issue-comment:<uuid#8>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "issue-comment"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"commentId": "<uuid#8>",
+								"issueId": "<uuid#3>",
+								"type": "issue-comment"
+							},
+							"parentLabel": "Reconcile ledger entries",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "todo",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "issue-comment:<uuid#8>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "issue-comment"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"commentId": "<uuid#8>",
+								"issueId": "<uuid#3>",
+								"type": "issue-comment"
+							},
+							"parentLabel": "Reconcile ledger entries",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "todo",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "context"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"type": "context"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"title": "Billing context",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "in-progress",
+							"title": "Billing plan",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "plan-entry:<uuid#7>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "plan-entry"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entryId": "<uuid#7>",
+								"planId": "<uuid#6>",
+								"type": "plan-entry"
+							},
+							"parentLabel": "Billing plan",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "question",
+							"title": "Billing plan",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"statusOrRole": "draft",
+							"title": "Billing platform",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 74,
+										"start": 66
+									}
+								],
+								"text": "Handles invoicing and the ledger reconciliation. first item about payments see the docs code span & html \"quoted\" it's"
+							},
+							"statusOrRole": "draft",
+							"title": "Billing platform",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 104,
+										"start": 100
+									}
+								],
+								"text": "Handles invoicing and the ledger reconciliation. first item about payments see the docs code span & html \"quoted\" it's"
+							},
+							"statusOrRole": "draft",
+							"title": "Billing platform",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 47,
+										"start": 42
+									}
+								],
+								"text": "Ensure the ledger balances nightly. const retry = 3; Retry on timeout."
+							},
+							"statusOrRole": "todo",
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "issue-comment:<uuid#8>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "issue-comment"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"commentId": "<uuid#8>",
+								"issueId": "<uuid#3>",
+								"type": "issue-comment"
+							},
+							"parentLabel": "Reconcile ledger entries",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 41,
+										"start": 37
+									}
+								],
+								"text": "Rounding in the ledger is off by one cent."
+							},
+							"title": "Reconcile ledger entries",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "context-term:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "context-term"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"scopeRef": "<uuid#2>",
+								"term": "Ledger",
+								"type": "context-term"
+							},
+							"parentLabel": "Billing platform",
+							"projectId": "<uuid#12>",
+							"projectLabel": "search-sources",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 20,
+										"start": 12
+									}
+								],
+								"text": "A record of accounts and balances."
+							},
+							"title": "Ledger",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		}
+	]
+}

@@ -1,0 +1,10 @@
+{
+	"id": "site/search-invalid-scope",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/api/search?query=a&scope=nowhere",
+			"expectStatus": 400
+		}
+	]
+}

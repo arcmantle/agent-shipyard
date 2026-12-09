@@ -25,7 +25,9 @@ const core = {
 	planEntryHash: await import(path.join(coreSrc, "features/plan-entry/plan-entry-types.ts")),
 	patch: await import(path.join(coreSrc, "features/reverse-field-patch/reverse-field-patch.ts")),
 	recordKey: await import(path.join(coreSrc, "features/revision-patch-ledger/record-key.ts")),
-	sanitize: await import(path.join(coreSrc, "utilities/tenant-identity.ts"))
+	sanitize: await import(path.join(coreSrc, "utilities/tenant-identity.ts")),
+	searchQuery: await import(path.join(coreSrc, "features/storage-driver/search-query.ts")),
+	workspaceObservation: await import(path.join(coreSrc, "features/workspace-observation/workspace-observation.ts"))
 };
 const projectIdentity = await loadProjectIdentity();
 
@@ -93,6 +95,8 @@ export const behaviors: Record<string, (input: Input) => Json> = {
 		}, registryFor(i.registry)),
 	"encode-record-key": (i) => encodeKey(i.recordKind, i.value),
 	"decode-record-key": (i) => ({ ...core.recordKey.decodeRevisionPatchRecordKey(i.recordKind, i.recordKey) }),
+	"parse-search-query": (i) => core.searchQuery.parseSearchQuery(i.source),
+	"code-compatibility": (i) => core.workspaceObservation.getCodeCompatibility(i.observation, i.context),
 	"sanitize-path-segment": (i) => core.sanitize.sanitizePathSegment(i.value),
 	"resolve-project-identity": (i) => withFixture(i.fixture, i.environment ?? {}, (directory, environment) =>
 		({ ...projectIdentity.resolveProjectIdentity(directory, environment) }))
@@ -470,6 +474,106 @@ function recordKeyVectors(): VectorFile {
 	};
 }
 
+// ---------------------------------------------------------------- search
+
+function searchVectors(): VectorFile {
+	const queries: [string, string][] = [
+		["one word", "ledger"],
+		["upper case word", "Ledger"],
+		["two words are an AND", "ledger entry"],
+		["explicit AND", "ledger AND entry"],
+		["lower case and is an operator", "ledger and entry"],
+		["OR", "ledger OR entry"],
+		["OR before AND", "a1 OR b2 c3"],
+		["NOT", "ledger NOT entry"],
+		["leading minus", "-entry ledger"],
+		["minus after a parenthesis", "(ledger -entry)"],
+		["hyphen inside a word", "well-known"],
+		["underscore inside a word", "snake_case"],
+		["lone hyphen between words", "ledger - entry"],
+		["double minus", "ledger --entry"],
+		["prefix", "led*"],
+		["prefix next to a word", "led* entry"],
+		["phrase", "\"ledger entry\""],
+		["phrase with punctuation and case", "\"Ledger, Entry!\""],
+		["phrase that normalizes to one word", "\"LEDGER\""],
+		["empty phrase", "\"\""],
+		["phrase of punctuation only", "\"!!\""],
+		["open phrase", "ledger \"entry"],
+		["parentheses", "(ledger OR entry) plan"],
+		["nested parentheses", "((ledger))"],
+		["open parenthesis", "(ledger"],
+		["close parenthesis alone", "ledger)"],
+		["empty parentheses", "()"],
+		["NEAR default distance", "ledger NEAR entry"],
+		["NEAR with distance", "ledger NEAR/5 entry"],
+		["NEAR of phrases", "\"a1 b2\" NEAR/3 \"c3 d4\""],
+		["NEAR distance 100", "ledger NEAR/100 entry"],
+		["NEAR distance 0", "ledger NEAR/0 entry"],
+		["NEAR distance 101", "ledger NEAR/101 entry"],
+		["NEAR distance word", "ledger NEAR/ten entry"],
+		["NEAR distance missing", "ledger NEAR/"],
+		["NEAR distance huge", "ledger NEAR/99999999999999999999 entry"],
+		["NEAR without right operand", "ledger NEAR"],
+		["NEAR with a prefix on the left", "led* NEAR entry"],
+		["NEAR with a group on the right", "ledger NEAR (entry)"],
+		["NEAR after a negation", "NOT ledger NEAR entry"],
+		["only filler words", "what is the"],
+		["filler words next to a keyword stay", "what is the OR entry"],
+		["filler words mixed with a word", "what is ledger"],
+		["empty", ""],
+		["only spaces", "   "],
+		["only punctuation", "!?."],
+		["accents are removed", "Café Müller"],
+		["compatibility forms are decomposed", "ﬁle ① x²"],
+		["digits", "2026 v2"],
+		["non-Latin letters", "日本語 Привет"],
+		["a letter outside the basic plane is skipped", "a1 𝒜 b2"],
+		["tab and newline separate", "ledger\tentry\nplan"],
+		["AND without right operand", "ledger AND"],
+		["OR without right operand", "ledger OR"],
+		["NOT alone", "NOT"],
+		["OR first", "OR ledger"],
+		["double NOT", "NOT NOT ledger"],
+		["NOT of a group", "NOT (a1 OR b2)"],
+		["negated typo term is strict", "-ledger"],
+		["slash alone", "/"],
+		["star alone", "*"],
+		["star after a phrase", "\"a1 b2\"*"],
+		["keyword as prefix", "and*"],
+		["two lone hyphens", "- -"]
+	];
+	const observed = (state: string, version: string | null, repository: string | null = "r1", commit: string | null = "c0") =>
+		({ repositoryIdentity: repository, commitSha: commit, calculatedVersionState: state, calculatedVersion: version });
+	const current = (version: string | undefined, diagnostics: unknown[] = [], repository: string | null = "r1") =>
+		({ ...(repository === null ? {} : { repositoryIdentity: repository }), commitSha: "c1", ...(version === undefined ? {} : { calculatedVersion: version }), diagnostics });
+	const compatibilities: [string, unknown, unknown][] = [
+		["different repository", observed("available", "1.2.3"), current("1.2.3", [], "r2")],
+		["no observed repository", observed("available", "1.2.3", null), current("1.2.3")],
+		["no current repository", observed("available", "1.2.3"), current("1.2.3", [], null)],
+		["a diagnostic", observed("available", "1.2.3"), current("1.2.3", [{ code: "workspace-observation-failed", message: "x" }])],
+		["same commit", observed("unknown", null, "r1", "c1"), current(undefined)],
+		["no current version", observed("available", "1.2.3"), current(undefined)],
+		["unknown observed version", observed("unknown", null), current("1.2.3")],
+		["same version", observed("available", "1.2.3"), current("1.2.3")],
+		["same minor", observed("available", "1.2.0"), current("1.2.3")],
+		["same major", observed("available", "1.3.0"), current("1.2.3")],
+		["different major", observed("available", "2.0.0"), current("1.2.3")],
+		["pre-release and build", observed("available", "1.2.9-rc.1+b5"), current("1.2.3")],
+		["observed version that is not semantic", observed("available", "v1.2"), current("1.2.3")],
+		["current version with a leading zero", observed("available", "1.2.3"), current("01.2.3")],
+		["observed version with a trailing line feed", observed("available", "1.2.4\n"), current("1.2.3")]
+	];
+	return {
+		format: 1,
+		group: "search",
+		vectors: [
+			...make("parse-search-query", queries.map(([name, source]): [string, Json] => [name, { source }])),
+			...make("code-compatibility", compatibilities.map(([name, observation, context]): [string, Json] => [name, { observation, context } as Json]))
+		]
+	};
+}
+
 // ---------------------------------------------------------------- project identity
 
 type Fixture = { files?: Record<string, string>; directories?: string[]; workingDirectory?: string };
@@ -631,7 +735,7 @@ behaviors["literal"] = (input) => NAMESPACES[input.namespace as keyof typeof NAM
 
 export function buildAllVectors(): VectorFile[] {
 	crossCheckNamespaces();
-	return [namespaceVectors(), stableIdVectors(), referenceVectors(), hashVectors(), patchVectors(), recordKeyVectors(), projectIdentityVectors()];
+	return [namespaceVectors(), stableIdVectors(), referenceVectors(), hashVectors(), patchVectors(), recordKeyVectors(), projectIdentityVectors(), searchVectors()];
 }
 
 export function serialize(file: VectorFile): string {

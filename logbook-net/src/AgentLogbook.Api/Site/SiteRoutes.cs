@@ -25,7 +25,7 @@ internal static partial class SiteRoutes
 	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
-		void MapRead(string path, Func<SiteRequest, Task<IResult>> read) => endpoints.MapGet(path, async context =>
+		void MapRead(string path, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null) => endpoints.MapGet(path, async context =>
 		{
 			var identity = await authProvider.AuthenticateAsync(context);
 			if (identity is null)
@@ -40,7 +40,7 @@ internal static partial class SiteRoutes
 			IResult result;
 			try
 			{
-				result = tenant is not null && tenant != identity.TenantId ? Json(Unavailable()) : await read(site);
+				result = tenant is not null && tenant != identity.TenantId ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
 			}
 			catch (RpcDomainException exception) when (exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
 			{
@@ -118,6 +118,8 @@ internal static partial class SiteRoutes
 				? Json(await site.CallAsync(ProjectReadRpc.GetInitiativeDetailMethod, new JsonObject { ["initiativeId"] = initiative }))
 				: Json(Unavailable());
 		});
+
+		MapSearchReads(MapRead);
 	}
 
 	[LoggerMessage(Level = LogLevel.Error, Message = "Site route {Path} failed.")]
