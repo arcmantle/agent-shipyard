@@ -303,5 +303,31 @@
 		"match": "^agent-issues$",
 		"replace": "agent-logbook",
 		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "list-tenants-usage-db-option",
+		"cases": "cli/list-tenants-*help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "list-tenants --db <path> --json",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite)."
+	},
+	{
+		"id": "current-tenant-unknown-option-message",
+		"cases": "cli/current-tenant-error",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues current-tenant [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for current-tenant. Use agent-logbook current-tenant --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "list-tenants-unknown-option-message",
+		"cases": "cli/list-tenants-error",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues list-tenants [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for list-tenants. Use agent-logbook list-tenants --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
 	}
 ]

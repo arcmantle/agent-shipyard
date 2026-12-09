@@ -1,0 +1,23 @@
+{
+	"id": "cli/list-tenants-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "list-tenants-human-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Tenant initiative",
+				"--json"
+			],
+			"as": "initiative"
+		}
+	],
+	"stdout": "text",
+	"argv": [
+		"list-tenants"
+	]
+}

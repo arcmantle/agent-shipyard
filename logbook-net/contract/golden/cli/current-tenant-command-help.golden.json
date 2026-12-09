@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "current-tenant\n\nShow which tenant the CLI would use from the current workspace.\n\nUsage:\n  agent-issues current-tenant\n\nOptions:\n  --db <path> | Use a specific SQLite database path.\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-issues current-tenant\n  agent-issues current-tenant --json\n\nNotes:\n  The CLI always derives the tenant automatically - there is exactly one tenant per OS user.\n  Workspace root discovery walks upward from the current directory and prefers pnpm-workspace.yaml, then .git, then package.json.\n\nOutput:\n  Human-readable:\n    Current tenant, workspace root, and database path\n  JSON fields:\n    command\n    tenantId\n    workspaceRoot\n    dbPath\n"
+}

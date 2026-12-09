@@ -160,6 +160,9 @@ public static class AgentLogbookMcp
 					tools.EntityRestoreInspectAsync,
 					new McpServerToolCreateOptions { Name = "entity_restore_inspect", Description = "Inspect an entity revision restore and get a confirmation token." }),
 				McpServerTool.Create(
+					tools.TenantRenameAsync,
+					new McpServerToolCreateOptions { Name = "tenant_rename", Description = "Rename a tracker tenant." }),
+				McpServerTool.Create(
 					tools.EntityRestoreAsync,
 					new McpServerToolCreateOptions { Name = "entity_restore", Description = "Restore an entity revision after inspection confirmation." }),
 			],

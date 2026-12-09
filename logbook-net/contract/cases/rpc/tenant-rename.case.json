@@ -1,0 +1,41 @@
+{
+	"id": "rpc/tenant-rename",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Tenant initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Tenant issue",
+				"parentId": "${initiative.reference}"
+			}
+		},
+		{
+			"method": "renameTenant",
+			"params": {
+				"previousTenantId": "${tenant.id}",
+				"newTenantId": "${tenant.renamed}"
+			}
+		},
+		{
+			"method": "listTenants"
+		},
+		{
+			"method": "renameTenant",
+			"params": {
+				"previousTenantId": "${tenant.id}",
+				"newTenantId": "${tenant.renamed}"
+			},
+			"expectError": true
+		}
+	]
+}

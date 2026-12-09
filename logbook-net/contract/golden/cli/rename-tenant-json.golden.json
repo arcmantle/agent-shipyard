@@ -1,0 +1,21 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"command": "rename-tenant",
+		"counters": 11,
+		"counts": {
+			"contextTerms": 0,
+			"contexts": 0,
+			"entities": 5,
+			"historyEntries": 5,
+			"relations": 3
+		},
+		"dbPath": "<data-store>",
+		"newDisplayName": "Renamed Tenant",
+		"newTenantId": "renamed-tenant",
+		"previousDisplayName": "<local-tenant-name>",
+		"previousTenantId": "<local-tenant>",
+		"renamed": true
+	}
+}

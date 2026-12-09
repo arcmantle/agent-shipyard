@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_list", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_list", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -258,6 +258,34 @@ public class McpServerTests
 		var archived = Text(await mcp.CallToolAsync("entity_archive", Arguments(("entityId", reference))));
 		await Assert.That(archived["entity"]!["status"]!.GetValue<string>()).IsEqualTo("done");
 		await Assert.That(archived["previousStatus"]!.GetValue<string>()).IsEqualTo("in-progress");
+	}
+
+	[Test]
+	public async Task The_tenant_rename_tool_moves_the_tenant_of_the_login_and_refuses_another_tenant_and_empty_input()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-tenant-rename");
+		RunCli(workspace, shipyard, "create", "initiative", "--title", "Tenant initiative", "--json");
+		var tenant = $"local-{Environment.UserName}";
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var other = await mcp.CallToolAsync("tenant_rename", Arguments(("previousTenantId", "someone-else"), ("newTenantId", "renamed")));
+		await Assert.That(other["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(other["content"]![0]!["text"]!.GetValue<string>()).Contains("own tenant");
+
+		var renamed = await mcp.CallToolAsync("tenant_rename", Arguments(("previousTenantId", tenant), ("newTenantId", $"{tenant}-renamed")));
+		var result = Text(renamed);
+		await Assert.That(result["renamed"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(result["previousTenantId"]!.GetValue<string>()).IsEqualTo(tenant);
+		await Assert.That(result["newTenantId"]!.GetValue<string>()).IsEqualTo($"{tenant}-renamed");
+		await Assert.That(result["counts"]!["entities"]!.GetValue<int>()).IsGreaterThan(0);
+		await Assert.That(renamed["structuredContent"]!.ToJsonString()).IsEqualTo(result.ToJsonString());
+
+		var empty = await mcp.CallToolAsync("tenant_rename", Arguments(("previousTenantId", ""), ("newTenantId", "x")));
+		await Assert.That(empty["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
 	[Test]

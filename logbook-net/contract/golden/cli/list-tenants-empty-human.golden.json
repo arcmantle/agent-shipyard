@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Tenants in <data-store>\n* <local-tenant> (<local-tenant-name>) entities=4 relations=2 contexts=0 terms=0 history=4\n"
+}

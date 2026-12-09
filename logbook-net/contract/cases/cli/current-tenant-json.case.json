@@ -1,0 +1,12 @@
+{
+	"id": "cli/current-tenant-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "current-tenant-json-project"
+	},
+	"argv": [
+		"current-tenant",
+		"--json"
+	],
+	"stdout": "json"
+}

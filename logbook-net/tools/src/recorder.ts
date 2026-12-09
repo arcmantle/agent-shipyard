@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import type { CliCase, McpCase, McpStep, RpcCase, SiteCase } from "./cases.ts";
 import { createNormalizer } from "./normalize.ts";
@@ -69,6 +69,10 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 		}
 		// Where the data lives has no behavior to compare: the SQLite file of the TypeScript CLI, or the API host that a candidate reached (a free port).
 		for (const homeFolder of new Set([home, realpathSync(home)])) literals[path.join(homeFolder, ".agent-issues", "agent-issues.db")] = "<data-store>";
+		// The well-known local tenant is named after the OS user, so a recording does not depend on who made it.
+		const user = userInfo().username.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "user";
+		literals[`local-${user}`] = "<local-tenant>";
+		literals[`Local ${user.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")}`] = "<local-tenant-name>";
 		if (env.AGENT_LOGBOOK_API_URL) literals[env.AGENT_LOGBOOK_API_URL.replace(/\/+$/, "")] = "<data-store>";
 		return { root, home, workspace, env, bindings, literals };
 	} catch (error) {
@@ -268,7 +272,9 @@ export function substitute(value: unknown, bindings: Record<string, unknown>): u
 export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase): Promise<Observation> {
 	const tenantId = target.newTenantId();
 	const token = await target.issueToken(tenantId);
-	const bindings: Record<string, unknown> = {};
+	// A case can name its own tenant: ${tenant.id}, and a free ID for a rename: ${tenant.renamed}.
+	const renamedTenantId = `${tenantId}-renamed`;
+	const bindings: Record<string, unknown> = { tenant: { id: tenantId, renamed: renamedTenantId } };
 	const steps: unknown[] = [];
 	for (const [index, step] of testCase.steps.entries()) {
 		const isGet = "get" in step;
@@ -315,7 +321,17 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 		if (step.as) bindings[step.as] = (body as { result?: unknown } | null)?.result;
 		steps.push({ method: step.method, status, body });
 	}
-	return createNormalizer({ [tenantId]: "<tenant>" })({ steps: target.actorSubject ? maskActor(steps, target.actorSubject) : steps }) as Observation;
+	return createNormalizer({
+		[renamedTenantId]: "<renamed-tenant>",
+		[tenantId]: "<tenant>",
+		[tenantDisplayName(renamedTenantId)]: "<renamed-tenant-name>",
+		[tenantDisplayName(tenantId)]: "<tenant-name>"
+	})({ steps: target.actorSubject ? maskActor(steps, target.actorSubject) : steps }) as Observation;
+}
+
+/** The display name of a tenant ID, as the host writes it: no 12-digit hash suffix, and each word starts with an upper-case letter. */
+function tenantDisplayName(tenantId: string): string {
+	return tenantId.replace(/-[0-9a-f]{12}$/i, "").split(/[-_]+/).filter((segment) => segment.length > 0).map((segment) => `${segment.charAt(0).toUpperCase()}${segment.slice(1)}`).join(" ");
 }
 
 /** The authentication subject of the actor is the login of the host: a fixed name for the TypeScript host, the OS user for the .NET host. A value that is exactly that name is masked. */

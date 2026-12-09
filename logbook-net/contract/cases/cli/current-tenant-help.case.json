@@ -1,0 +1,12 @@
+{
+	"id": "cli/current-tenant-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "current-tenant-help-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"current-tenant",
+		"--help"
+	]
+}

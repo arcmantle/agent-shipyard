@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Deleted tenant <local-tenant> (<local-tenant-name>)\nDatabase: <data-store>\nRemoved rows: entities=5 relations=3 contexts=0 terms=0 history=5 counters=11\n"
+}

@@ -1,0 +1,15 @@
+{
+	"id": "cli/rename-tenant-needs-force",
+	"surface": "cli",
+	"workspace": {
+		"folder": "rename-tenant-needs-force-project"
+	},
+	"stdout": "text",
+	"expectExitCode": 1,
+	"argv": [
+		"rename-tenant",
+		"a",
+		"b",
+		"--json"
+	]
+}

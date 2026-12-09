@@ -267,6 +267,16 @@ The RPC methods `search`, `getSearchCapability` and `getSearchDiagnostics` and t
 - The routes read without a project identity. The `project` parameter of `/api/search` is the project ID of a `current-project` scope. A `tenant` parameter other than the tenant of the login answers `{ "state": "unsupported" }`.
 - The storage-driver test of `current-project` searches needs `getDatabaseSnapshot` and is not claimed; `SearchStoreTests` covers the project and tenant boundaries.
 
+## Tenant administration
+
+The RPC methods `listTenants`, `renameTenant` and `deleteTenant`, the commands `current-tenant`, `list-tenants`, `rename-tenant` and `delete-tenant`, and the tool `tenant_rename` are in `TenantAdmin.cs` (storage), `TenantAdminRpc.cs` (wire) and `TenantCommands.cs` (CLI). The `tenant-administration` slice of `contract/slices.json` claims the RPC methods and the commands.
+
+- A call acts on the tenant of the login only. A request for another tenant ID fails with `<method> may only act on this store's own tenant (<id>), not <id>.`, as the TypeScript PostgreSQL store does. The Local API host has one tenant (`local-<OS user name>`), so `rename-tenant` moves the data away from it, and the next command sees an empty tenant.
+- `rename` copies each row with all its columns (`to_jsonb` and `jsonb_populate_record`) while row-level security points at the new tenant, then deletes the old rows. The TypeScript rename lists columns by hand and loses the entity metadata columns, the completion observations and the issue-breakdown drafts; this host moves them too. A new tenant that has any row is refused with `Target tenant already exists`.
+- `current-tenant` and `list-tenants` ask the host for the tenant, and `dbPath` is the API URL, as for `init`. The recorder replaces the local tenant name and its display name with placeholders, because they depend on the OS user.
+- The shared storage-driver suite has no tenant-administration group. `TenantAdminStoreTests`, `TenantAdminRpcTests` and `TenantCommandTests` cover the guard, the copy, the counts and the CLI refusals that the Parity corpus cannot record.
+- An RPC case can name its tenant with `${tenant.id}`, and a free ID for a rename with `${tenant.renamed}`. A candidate in no-auth mode uses the tenant of its `/.well-known/agent-logbook` answer.
+
 ## MCP server
 
 `agent-logbook --mcp [--project-identity <identity>]` runs the MCP server on standard input and output. Hosts start this installed command through plugin configuration or by hand; there is no `dnx` launch path, no `mcp` subcommand and no proxy. `--mcp` is special only as the first argument: the entry point starts the server before the command parser is built, and `agent-logbook schema --mcp` is an unknown option like any other. Another argument after `--mcp` prints `agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]` on stderr and exits 1.

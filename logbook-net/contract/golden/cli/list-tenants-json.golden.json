@@ -1,0 +1,22 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"command": "list-tenants",
+		"currentTenantId": "<local-tenant>",
+		"dbPath": "<data-store>",
+		"tenants": [
+			{
+				"counts": {
+					"contextTerms": 0,
+					"contexts": 0,
+					"entities": 5,
+					"historyEntries": 5,
+					"relations": 3
+				},
+				"displayName": "<local-tenant-name>",
+				"id": "<local-tenant>"
+			}
+		]
+	}
+}

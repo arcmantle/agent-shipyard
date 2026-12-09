@@ -1,0 +1,45 @@
+{
+	"id": "rpc/tenant-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Tenant initiative"
+			}
+		},
+		{
+			"method": "deleteTenant",
+			"params": {
+				"tenantId": "someone-else"
+			},
+			"expectError": true
+		},
+		{
+			"method": "renameTenant",
+			"params": {
+				"previousTenantId": "someone-else",
+				"newTenantId": "${tenant.renamed}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "renameTenant",
+			"params": {
+				"previousTenantId": "${tenant.id}",
+				"newTenantId": "${tenant.id}"
+			},
+			"expectError": true
+		},
+		{
+			"method": "deleteTenant",
+			"params": {},
+			"expectError": true
+		},
+		{
+			"method": "listTenants"
+		}
+	]
+}

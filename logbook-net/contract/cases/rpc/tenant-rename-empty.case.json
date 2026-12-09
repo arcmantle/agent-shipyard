@@ -1,0 +1,13 @@
+{
+	"id": "rpc/tenant-rename-empty",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "renameTenant",
+			"params": {
+				"previousTenantId": "${tenant.id}",
+				"newTenantId": "${tenant.renamed}"
+			}
+		}
+	]
+}

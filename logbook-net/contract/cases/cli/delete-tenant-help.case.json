@@ -1,0 +1,12 @@
+{
+	"id": "cli/delete-tenant-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "delete-tenant-help-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"delete-tenant",
+		"--help"
+	]
+}

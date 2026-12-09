@@ -1,0 +1,98 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "b0398398ea57f8d95f05a98df75479615200ae1f159906cc879f774b6f0f7923",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Tenant initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "deleteTenant may only act on this store's own tenant (<tenant>), not someone-else."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "deleteTenant",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "renameTenant may only act on this store's own tenant (<tenant>), not someone-else."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "renameTenant",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Source and destination tenant ids are the same."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "renameTenant",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "deleteTenant may only act on this store's own tenant (<tenant>), not undefined."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "deleteTenant",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"counts": {
+							"contextTerms": 0,
+							"contexts": 0,
+							"entities": 3,
+							"historyEntries": 3,
+							"relations": 2
+						},
+						"displayName": "<tenant-name>",
+						"id": "<tenant>"
+					}
+				]
+			},
+			"method": "listTenants",
+			"status": 200
+		}
+	]
+}

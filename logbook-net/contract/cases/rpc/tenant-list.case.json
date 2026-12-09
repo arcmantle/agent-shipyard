@@ -1,0 +1,29 @@
+{
+	"id": "rpc/tenant-list",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "listTenants"
+		},
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Tenant initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Tenant issue",
+				"parentId": "${initiative.reference}"
+			}
+		},
+		{
+			"method": "listTenants"
+		}
+	]
+}

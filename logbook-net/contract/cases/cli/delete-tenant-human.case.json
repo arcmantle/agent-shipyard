@@ -1,0 +1,32 @@
+{
+	"id": "cli/delete-tenant-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "delete-tenant-human-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Tenant initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"current-tenant",
+				"--json"
+			],
+			"as": "tenant"
+		}
+	],
+	"stdout": "text",
+	"argv": [
+		"delete-tenant",
+		"${tenant.tenantId}",
+		"--force"
+	]
+}

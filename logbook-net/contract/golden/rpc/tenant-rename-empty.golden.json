@@ -1,0 +1,27 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"counters": 0,
+					"counts": {
+						"contextTerms": 0,
+						"contexts": 0,
+						"entities": 0,
+						"historyEntries": 0,
+						"relations": 0
+					},
+					"newDisplayName": "<renamed-tenant-name>",
+					"newTenantId": "<renamed-tenant>",
+					"previousDisplayName": "<tenant-name>",
+					"previousTenantId": "<tenant>",
+					"renamed": false
+				}
+			},
+			"method": "renameTenant",
+			"status": 200
+		}
+	]
+}
