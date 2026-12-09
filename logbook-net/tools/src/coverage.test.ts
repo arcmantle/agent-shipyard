@@ -28,7 +28,7 @@ test("the walking skeleton claim is limited to the surfaces that it implements",
 	// Their output lists every command, so they match the TypeScript result only when all commands are ported.
 	for (const notClaimed of ["cli:capabilities", "cli:help", "cli:(default)", "mcp:resource_show", "cli:auth login"]) expect(claimed.surfaces).not.toContain(notClaimed);
 	const pending = new Set(sliceFile.notYetPorted.flatMap((entry) => entry.surfaces));
-	for (const notClaimed of ["cli:capabilities", "cli:help", "mcp:resource_show", "cli:auth login"]) expect(pending.has(notClaimed)).toBe(true);
+	for (const notClaimed of ["cli:capabilities", "cli:help", "mcp:resource_body", "cli:auth login"]) expect(pending.has(notClaimed)).toBe(true);
 });
 
 test("deleting a required case fails the check for the claimed slice", () => {
@@ -60,8 +60,8 @@ test("registering an uncovered surface in a claimed slice fails the check", () =
 	};
 	expect(claim("cli:auth list").some((error) => error.includes("cli:auth list needs a --help or help <command> case"))).toBe(true);
 	expect(claim("rpc:getDatabaseSnapshot")).toContain("slice walking-skeleton: rpc:getDatabaseSnapshot needs an RPC case");
-	expect(claim("mcp:resource_show")).toContain("slice walking-skeleton: mcp:resource_show needs an MCP tools/call case");
-	expect(claim("route:GET /api/entity-detail").some((error) => error.includes("needs a site case"))).toBe(true);
+	expect(claim("mcp:resource_body")).toContain("slice walking-skeleton: mcp:resource_body needs an MCP tools/call case");
+	expect(claim("route:GET /api/project-debt").some((error) => error.includes("needs a site case"))).toBe(true);
 });
 
 test("a surface in no list fails, so a surface cannot be removed silently", () => {

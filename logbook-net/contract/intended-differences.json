@@ -397,24 +397,6 @@
 	{
 		"id": "mcp-resource-list-context-command-2",
 		"cases": "mcp/resource-list-context",
-		"path": "/steps/1/response/result/structuredContent/contexts/1/reads/details/command",
-		"action": "rewrite",
-		"match": "^agent-issues$",
-		"replace": "agent-logbook",
-		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The details read of a glossary names it. The case omits the text block, which holds the same JSON as structuredContent."
-	},
-	{
-		"id": "mcp-resource-list-context-command-3",
-		"cases": "mcp/resource-list-context",
-		"path": "/steps/2/response/result/structuredContent/initiatives/0/reads/details/command",
-		"action": "rewrite",
-		"match": "^agent-issues$",
-		"replace": "agent-logbook",
-		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The details read of a glossary names it. The case omits the text block, which holds the same JSON as structuredContent."
-	},
-	{
-		"id": "mcp-resource-list-context-command-4",
-		"cases": "mcp/resource-list-context",
 		"path": "/steps/2/response/result/structuredContent/shared/reads/details/command",
 		"action": "rewrite",
 		"match": "^agent-issues$",
