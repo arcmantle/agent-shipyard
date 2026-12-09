@@ -13,16 +13,6 @@
 	"setup": [
 		{
 			"argv": [
-				"create",
-				"initiative",
-				"--title",
-				"Parity initiative",
-				"--json"
-			],
-			"as": "initiative"
-		},
-		{
-			"argv": [
 				"context",
 				"define",
 				"Order",
