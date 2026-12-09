@@ -1,0 +1,203 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "946ef36e58a1282b8a7b203012c27e983dfbf33f39d812b6e66c35533a2d7472",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Identity target",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "be9e807c9407d9b30b7004d2ef9eb32a1d0f74e8de3f4e63db2f7bd40059f66e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Identity issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "identity"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#4>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "draft",
+							"title": "Identity target",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "identity"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#4>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "draft",
+							"title": "Identity target",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "identity"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Identity target",
+							"projectId": "<uuid#4>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "todo",
+							"title": "Identity issue",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "identity"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#4>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "draft",
+							"title": "Identity target",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		}
+	]
+}

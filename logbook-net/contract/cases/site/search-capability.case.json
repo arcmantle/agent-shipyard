@@ -1,0 +1,21 @@
+{
+	"id": "site/search-capability",
+	"surface": "site",
+	"projectIdentity": "site-search-capability",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Capability owner"
+			}
+		},
+		{
+			"get": "/api/search/capability"
+		},
+		{
+			"get": "/api/search/capability?project=whatever"
+		}
+	]
+}

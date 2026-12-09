@@ -10,7 +10,7 @@ bun logbook-net/tools/test-vectors.ts --check  # fail if the files differ from a
 bun test logbook-net/tools                     # export, determinism, and mutation checks
 ```
 
-Groups: `namespaces`, `stable-ids`, `references`, `content-hashes`, `reverse-patches`, `record-keys`, `project-identity`.
+Groups: `namespaces`, `stable-ids`, `references`, `content-hashes`, `reverse-patches`, `record-keys`, `project-identity`, `search` (the search grammar parser and the code compatibility rules).
 
 - Each vector has `name`, `behavior`, `input`, and `expected` (`{ "value": ... }` or `{ "error": "message" }`).
 - Expected values are literal. Derivation outputs are never normalized.

@@ -1,0 +1,1854 @@
+{
+	"format": 1,
+	"group": "search",
+	"vectors": [
+		{
+			"name": "one word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger",
+						"expression": {
+							"type": "term",
+							"value": "ledger",
+							"expansion": "fuzzy"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "upper case word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "Ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "Ledger",
+						"expression": {
+							"type": "term",
+							"value": "ledger",
+							"expansion": "fuzzy"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "two words are an AND",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "explicit AND",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger AND entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger AND entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "lower case and is an operator",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger and entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger and entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "OR",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger OR entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger OR entry",
+						"expression": {
+							"type": "or",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "OR before AND",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "a1 OR b2 c3"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "a1 OR b2 c3",
+						"expression": {
+							"type": "or",
+							"operands": [
+								{
+									"type": "term",
+									"value": "a1",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "and",
+									"operands": [
+										{
+											"type": "term",
+											"value": "b2",
+											"expansion": "fuzzy"
+										},
+										{
+											"type": "term",
+											"value": "c3",
+											"expansion": "fuzzy"
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NOT",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NOT entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger NOT entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "not",
+									"operand": {
+										"type": "term",
+										"value": "entry",
+										"expansion": "strict"
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "leading minus",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "-entry ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "-entry ledger",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "not",
+									"operand": {
+										"type": "term",
+										"value": "entry",
+										"expansion": "strict"
+									}
+								},
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "minus after a parenthesis",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "(ledger -entry)"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "(ledger -entry)",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "not",
+									"operand": {
+										"type": "term",
+										"value": "entry",
+										"expansion": "strict"
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "hyphen inside a word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "well-known"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "well-known",
+						"expression": {
+							"type": "term",
+							"value": "wellknown",
+							"expansion": "fuzzy"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "underscore inside a word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "snake_case"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "snake_case",
+						"expression": {
+							"type": "term",
+							"value": "snakecase",
+							"expansion": "fuzzy"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "lone hyphen between words",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger - entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger - entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "not",
+									"operand": {
+										"type": "term",
+										"value": "entry",
+										"expansion": "strict"
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "double minus",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger --entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger --entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "not",
+									"operand": {
+										"type": "term",
+										"value": "entry",
+										"expansion": "strict"
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "prefix",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "led*"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "led*",
+						"expression": {
+							"type": "prefix",
+							"value": "led",
+							"expansion": "strict"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "prefix next to a word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "led* entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "led* entry",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "prefix",
+									"value": "led",
+									"expansion": "strict"
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "phrase",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"ledger entry\""
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "\"ledger entry\"",
+						"expression": {
+							"type": "phrase",
+							"value": "ledger entry",
+							"expansion": "strict"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "phrase with punctuation and case",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"Ledger, Entry!\""
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "\"Ledger, Entry!\"",
+						"expression": {
+							"type": "phrase",
+							"value": "ledger entry",
+							"expansion": "strict"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "phrase that normalizes to one word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"LEDGER\""
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "\"LEDGER\"",
+						"expression": {
+							"type": "phrase",
+							"value": "ledger",
+							"expansion": "strict"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "empty phrase",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"\""
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "A phrase must contain text.",
+						"start": 0,
+						"end": 2
+					}
+				}
+			}
+		},
+		{
+			"name": "phrase of punctuation only",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"!!\""
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "A phrase must contain text.",
+						"start": 0,
+						"end": 4
+					}
+				}
+			}
+		},
+		{
+			"name": "open phrase",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger \"entry"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a closing quote.",
+						"start": 7,
+						"end": 13
+					}
+				}
+			}
+		},
+		{
+			"name": "parentheses",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "(ledger OR entry) plan"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "(ledger OR entry) plan",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "or",
+									"operands": [
+										{
+											"type": "term",
+											"value": "ledger",
+											"expansion": "fuzzy"
+										},
+										{
+											"type": "term",
+											"value": "entry",
+											"expansion": "fuzzy"
+										}
+									]
+								},
+								{
+									"type": "term",
+									"value": "plan",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "nested parentheses",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "((ledger))"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "((ledger))",
+						"expression": {
+							"type": "term",
+							"value": "ledger",
+							"expansion": "fuzzy"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "open parenthesis",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "(ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a closing parenthesis.",
+						"start": 0,
+						"end": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "close parenthesis alone",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger)"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Unexpected search syntax.",
+						"start": 6,
+						"end": 7
+					}
+				}
+			}
+		},
+		{
+			"name": "empty parentheses",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "()"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 1,
+						"end": 2
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR default distance",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger NEAR entry",
+						"expression": {
+							"type": "near",
+							"left": {
+								"type": "term",
+								"value": "ledger",
+								"expansion": "strict"
+							},
+							"right": {
+								"type": "term",
+								"value": "entry",
+								"expansion": "strict"
+							},
+							"distance": 10
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR with distance",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/5 entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger NEAR/5 entry",
+						"expression": {
+							"type": "near",
+							"left": {
+								"type": "term",
+								"value": "ledger",
+								"expansion": "strict"
+							},
+							"right": {
+								"type": "term",
+								"value": "entry",
+								"expansion": "strict"
+							},
+							"distance": 5
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR of phrases",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"a1 b2\" NEAR/3 \"c3 d4\""
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "\"a1 b2\" NEAR/3 \"c3 d4\"",
+						"expression": {
+							"type": "near",
+							"left": {
+								"type": "phrase",
+								"value": "a1 b2",
+								"expansion": "strict"
+							},
+							"right": {
+								"type": "phrase",
+								"value": "c3 d4",
+								"expansion": "strict"
+							},
+							"distance": 3
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR distance 100",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/100 entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger NEAR/100 entry",
+						"expression": {
+							"type": "near",
+							"left": {
+								"type": "term",
+								"value": "ledger",
+								"expansion": "strict"
+							},
+							"right": {
+								"type": "term",
+								"value": "entry",
+								"expansion": "strict"
+							},
+							"distance": 100
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR distance 0",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/0 entry"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12,
+						"end": 13
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR distance 101",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/101 entry"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12,
+						"end": 15
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR distance word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/ten entry"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12,
+						"end": 15
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR distance missing",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12,
+						"end": 12
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR distance huge",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR/99999999999999999999 entry"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "NEAR distance must be an integer from 1 through 100.",
+						"start": 12,
+						"end": 32
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR without right operand",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 11,
+						"end": 11
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR with a prefix on the left",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "led* NEAR entry"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "NEAR requires a term or quoted phrase on the left.",
+						"start": 5,
+						"end": 9
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR with a group on the right",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger NEAR (entry)"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger NEAR (entry)",
+						"expression": {
+							"type": "near",
+							"left": {
+								"type": "term",
+								"value": "ledger",
+								"expansion": "strict"
+							},
+							"right": {
+								"type": "term",
+								"value": "entry",
+								"expansion": "strict"
+							},
+							"distance": 10
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NEAR after a negation",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "NOT ledger NEAR entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "NOT ledger NEAR entry",
+						"expression": {
+							"type": "not",
+							"operand": {
+								"type": "near",
+								"left": {
+									"type": "term",
+									"value": "ledger",
+									"expansion": "strict"
+								},
+								"right": {
+									"type": "term",
+									"value": "entry",
+									"expansion": "strict"
+								},
+								"distance": 10
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "only filler words",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "what is the"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Enter a search term.",
+						"start": 0,
+						"end": 11
+					}
+				}
+			}
+		},
+		{
+			"name": "filler words next to a keyword stay",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "what is the OR entry"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "what is the OR entry",
+						"expression": {
+							"type": "or",
+							"operands": [
+								{
+									"type": "and",
+									"operands": [
+										{
+											"type": "term",
+											"value": "what",
+											"expansion": "fuzzy"
+										},
+										{
+											"type": "term",
+											"value": "is",
+											"expansion": "fuzzy"
+										},
+										{
+											"type": "term",
+											"value": "the",
+											"expansion": "fuzzy"
+										}
+									]
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "filler words mixed with a word",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "what is ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "what is ledger",
+						"expression": {
+							"type": "term",
+							"value": "ledger",
+							"expansion": "fuzzy"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "empty",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": ""
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Enter a search term.",
+						"start": 0,
+						"end": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "only spaces",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "   "
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Enter a search term.",
+						"start": 0,
+						"end": 3
+					}
+				}
+			}
+		},
+		{
+			"name": "only punctuation",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "!?."
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Enter a search term.",
+						"start": 0,
+						"end": 3
+					}
+				}
+			}
+		},
+		{
+			"name": "accents are removed",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "Café Müller"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "Café Müller",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "cafe",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "muller",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "compatibility forms are decomposed",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ﬁle ① x²"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ﬁle ① x²",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "file",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "1",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "x2",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "digits",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "2026 v2"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "2026 v2",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "2026",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "v2",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "non-Latin letters",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "日本語 Привет"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "日本語 Привет",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "日本語",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "привет",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "a letter outside the basic plane is skipped",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "a1 𝒜 b2"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "a1 𝒜 b2",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "a1",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "b2",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "tab and newline separate",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger\tentry\nplan"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "ledger\tentry\nplan",
+						"expression": {
+							"type": "and",
+							"operands": [
+								{
+									"type": "term",
+									"value": "ledger",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "entry",
+									"expansion": "fuzzy"
+								},
+								{
+									"type": "term",
+									"value": "plan",
+									"expansion": "fuzzy"
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "AND without right operand",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger AND"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 10,
+						"end": 10
+					}
+				}
+			}
+		},
+		{
+			"name": "OR without right operand",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "ledger OR"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 9,
+						"end": 9
+					}
+				}
+			}
+		},
+		{
+			"name": "NOT alone",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "NOT"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 3,
+						"end": 3
+					}
+				}
+			}
+		},
+		{
+			"name": "OR first",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "OR ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 0,
+						"end": 2
+					}
+				}
+			}
+		},
+		{
+			"name": "double NOT",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "NOT NOT ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "NOT NOT ledger",
+						"expression": {
+							"type": "not",
+							"operand": {
+								"type": "not",
+								"operand": {
+									"type": "term",
+									"value": "ledger",
+									"expansion": "strict"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "NOT of a group",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "NOT (a1 OR b2)"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "NOT (a1 OR b2)",
+						"expression": {
+							"type": "not",
+							"operand": {
+								"type": "or",
+								"operands": [
+									{
+										"type": "term",
+										"value": "a1",
+										"expansion": "strict"
+									},
+									{
+										"type": "term",
+										"value": "b2",
+										"expansion": "strict"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "negated typo term is strict",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "-ledger"
+			},
+			"expected": {
+				"value": {
+					"ok": true,
+					"query": {
+						"source": "-ledger",
+						"expression": {
+							"type": "not",
+							"operand": {
+								"type": "term",
+								"value": "ledger",
+								"expansion": "strict"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "slash alone",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "/"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 0,
+						"end": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "star alone",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "*"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 0,
+						"end": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "star after a phrase",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "\"a1 b2\"*"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Unexpected search syntax.",
+						"start": 7,
+						"end": 8
+					}
+				}
+			}
+		},
+		{
+			"name": "keyword as prefix",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "and*"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 0,
+						"end": 3
+					}
+				}
+			}
+		},
+		{
+			"name": "two lone hyphens",
+			"behavior": "parse-search-query",
+			"input": {
+				"source": "- -"
+			},
+			"expected": {
+				"value": {
+					"ok": false,
+					"error": {
+						"message": "Expected a search term.",
+						"start": 3,
+						"end": 3
+					}
+				}
+			}
+		},
+		{
+			"name": "different repository",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"repositoryIdentity": "r2",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "no observed repository",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": null,
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "no current repository",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "a diagnostic",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": [
+						{
+							"code": "workspace-observation-failed",
+							"message": "x"
+						}
+					]
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "same commit",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersionState": "unknown",
+					"calculatedVersion": null
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "exact-commit"
+			}
+		},
+		{
+			"name": "no current version",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "unknown observed version",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "unknown",
+					"calculatedVersion": null
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "same version",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "exact-version"
+			}
+		},
+		{
+			"name": "same minor",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.0"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "same-minor-version"
+			}
+		},
+		{
+			"name": "same major",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.3.0"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "same-major-version"
+			}
+		},
+		{
+			"name": "different major",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "2.0.0"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "different-major-version"
+			}
+		},
+		{
+			"name": "pre-release and build",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.9-rc.1+b5"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "same-minor-version"
+			}
+		},
+		{
+			"name": "observed version that is not semantic",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "v1.2"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "current version with a leading zero",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.3"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "01.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		},
+		{
+			"name": "observed version with a trailing line feed",
+			"behavior": "code-compatibility",
+			"input": {
+				"observation": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c0",
+					"calculatedVersionState": "available",
+					"calculatedVersion": "1.2.4\n"
+				},
+				"context": {
+					"repositoryIdentity": "r1",
+					"commitSha": "c1",
+					"calculatedVersion": "1.2.3",
+					"diagnostics": []
+				}
+			},
+			"expected": {
+				"value": "unknown"
+			}
+		}
+	]
+}

@@ -1,0 +1,29 @@
+{
+	"id": "rpc/search-capability",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "getSearchCapability"
+		},
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Searchable initiative"
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "searchable",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "getSearchDiagnostics"
+		}
+	]
+}

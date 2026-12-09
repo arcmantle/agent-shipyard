@@ -1,0 +1,97 @@
+{
+	"id": "rpc/search-ordering",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Ordering owner"
+			}
+		},
+		{
+			"as": "body",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Other subject",
+				"parentId": "${initiative.id}",
+				"body": "Mentions the zebra in the body."
+			}
+		},
+		{
+			"as": "word",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "The zebra crossing",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "exact",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Zebra",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "older",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Zebra herd",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "newer",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Zebra herd",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "zebra",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "ZEBRA",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "zebra",
+				"scope": {
+					"type": "all-projects"
+				},
+				"limit": 3
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "${exact.id}",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		}
+	]
+}

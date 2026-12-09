@@ -1,0 +1,213 @@
+{
+	"id": "rpc/search-errors",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Error owner",
+				"body": "Error body."
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search OR",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search AND",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "NOT",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "(search",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search)",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "()",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"search",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "\"!!\"",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search NEAR",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search NEAR/",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search NEAR/0 error",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search NEAR/101 error",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search NEAR/x error",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search* NEAR error",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "search NEAR* error",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "error NEAR (search",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "*",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "/",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "OR error",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "- -",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		},
+		{
+			"method": "search",
+			"params": {
+				"query": "error \"unterminated",
+				"scope": {
+					"type": "all-projects"
+				}
+			}
+		}
+	]
+}

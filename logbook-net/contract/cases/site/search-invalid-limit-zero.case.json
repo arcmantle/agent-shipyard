@@ -1,0 +1,10 @@
+{
+	"id": "site/search-invalid-limit-zero",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/api/search?query=a&scope=all-projects&limit=0",
+			"expectStatus": 400
+		}
+	]
+}

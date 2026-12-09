@@ -315,6 +315,11 @@ public static class EntityStore
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ApproveIssueBreakdownDraftRequest request, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.ApproveIssueBreakdownDraftAsync(actorSubject, request), cancellationToken);
 
+	/// <summary>Searches the entities, contexts, glossary terms, issue comments and Plan entries of the tenant. A request that cannot be read, and a failed read, answer <c>operational-error</c>.</summary>
+	public static Task<SearchResponse> SearchAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, SearchRequest? request, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.SearchAsync(request), cancellationToken);
+
 	/// <summary>Confirms a Plan when the digest is the digest of its current state and it has no active question.</summary>
 	public static Task<PlanConfirmationResult> ConfirmPlanAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, ConfirmPlanRequest request, CancellationToken cancellationToken = default) =>

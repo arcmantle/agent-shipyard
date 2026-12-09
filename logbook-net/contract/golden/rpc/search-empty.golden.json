@@ -1,0 +1,239 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "10193a7324fc18e9eaf4c5504ca6e92e4205fa12550f2250c760ff494dd3bffe",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Empty owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#3>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "draft",
+							"title": "Empty owner",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#3>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "draft",
+							"title": "Empty owner",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#3>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "draft",
+							"title": "Empty owner",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		}
+	]
+}

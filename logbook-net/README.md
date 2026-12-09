@@ -255,6 +255,17 @@ Differences from the TypeScript implementation, on purpose:
 - The website routes of the lifecycle are not ported yet. The graph-read routes (`/api/project-summary`, `/api/initiative-detail`, `/api/initiative-tab`, `/api/project-adrs`) and `/api/entity-relations` are, with site cases (`src/AgentLogbook.Api/Site/SiteRoutes.cs`). They take the project in the `project` query parameter; the `tenant` parameter may name only the tenant of the login, because the host has one tenant per login. The other website routes are not ported yet.
 - `resource_list` lists the `orphanEntity` resource only; the other resources of the TypeScript tool belong to their own slices.
 
+## Search
+
+The RPC methods `search`, `getSearchCapability` and `getSearchDiagnostics` and the routes `GET /api/search` and `GET /api/search/capability` search the entities, contexts, glossary terms, issue comments and Plan entries of the tenant (`AgentLogbook.Core/Search`, `EntitySession.Search.cs`). There is no search CLI command and no search MCP tool. The `Search` slice of `contract/slices.json` claims them.
+
+- PostgreSQL narrows the read with the full-text indexes of the baseline schema (`to_tsquery('simple', ...)`). The host then decides the match, the rank, the typo distance, NEAR, the snippet and the order in the process, as the TypeScript host does. The parser has test vectors (`contract/test-vectors/search.json`).
+- The text that is matched and shown is the visible text of a Markdown body. Markdig renders it where the TypeScript host uses `marked`, so a body with unusual Markdown can show a different snippet.
+- A request that the host cannot read, and a failed read, answer `{ "state": "operational-error" }`, not an RPC error.
+- `getSearchDiagnostics` always answers `[]`: the TypeScript host keeps the diagnostics in the store of one request, so no later request can read them. This host keeps none.
+- The routes read without a project identity. The `project` parameter of `/api/search` is the project ID of a `current-project` scope. A `tenant` parameter other than the tenant of the login answers `{ "state": "unsupported" }`.
+- The storage-driver test of `current-project` searches needs `getDatabaseSnapshot` and is not claimed; `SearchStoreTests` covers the project and tenant boundaries.
+
 ## MCP server
 
 `agent-logbook --mcp [--project-identity <identity>]` runs the MCP server on standard input and output. Hosts start this installed command through plugin configuration or by hand; there is no `dnx` launch path, no `mcp` subcommand and no proxy. `--mcp` is special only as the first argument: the entry point starts the server before the command parser is built, and `agent-logbook schema --mcp` is an unknown option like any other. Another argument after `--mcp` prints `agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]` on stderr and exits 1.

@@ -1,0 +1,2158 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "201bb6376e033c0ba18a4d52aeda09ba04afe38628ea7125a4e48a8cd3f16ddf",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Grammar owner",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "318e2e9d7a9621f9f0d14f9b1e6d43866a4e56d2df9955c41171e6460d3b63d4",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Alpha beta gamma",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "cbb6cc83e568403ddca29ddf97ba56c3f73699850288775d5ff6ddc562aae60a",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "todo",
+					"title": "Beta delta",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "a2324ef78e13f9a8b159e6e5ad5185f3688ed36093ab2f37a91858711d7eeab8",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Epsilon",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "f231e76007304cda277cb153904e95b8315e106cc1d2ed6496961b6300c35a68",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "todo",
+					"title": "Quick fox",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Quick fox",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "draft",
+							"title": "Grammar owner",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#8>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#8>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "active",
+							"title": "Default Epic",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#7>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#7>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "active",
+							"title": "search-grammar",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#9>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#10>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "active",
+							"title": "Default Epic",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#10>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#10>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "active",
+							"title": "Default Project",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Quick fox",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "draft",
+							"title": "Grammar owner",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#8>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#8>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "active",
+							"title": "Default Epic",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#7>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#7>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "active",
+							"title": "search-grammar",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#9>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#10>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "active",
+							"title": "Default Epic",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#10>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#10>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "active",
+							"title": "Default Project",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 19,
+										"start": 4
+									}
+								],
+								"text": "The quick brown fox jumps over the lazy dog near the river bank."
+							},
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 15,
+										"start": 4
+									}
+								],
+								"text": "The quick brown fox jumps over the lazy dog near the river bank."
+							},
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 6,
+										"start": 0
+									}
+								],
+								"text": "Deployment pipelines and deploying services with deployer tools. The well-known snake_case name."
+							},
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 4,
+										"start": 0
+									}
+								],
+								"text": "Deployment pipelines and deploying services with deployer tools. The well-known snake_case name."
+							},
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 6,
+										"start": 0
+									}
+								],
+								"text": "Deployment pipelines and deploying services with deployer tools. The well-known snake_case name."
+							},
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Quick fox",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 9,
+										"start": 4
+									}
+								],
+								"text": "The quick brown fox jumps over the lazy dog near the river bank."
+							},
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Quick fox",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 19,
+										"start": 16
+									}
+								],
+								"text": "The quick brown fox jumps over the lazy dog near the river bank."
+							},
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [],
+								"text": "Deployment pipelines and deploying services with deployer tools. The well-known snake_case name."
+							},
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Quick fox",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [],
+								"text": "The quick brown fox jumps over the lazy dog near the river bank."
+							},
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#6>",
+							"identity": {
+								"reference": "<ref#5>",
+								"shortReference": "<sref#5>",
+								"sourceId": "<uuid#6>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#6>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Quick fox",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#2>",
+							"identity": {
+								"reference": "<ref#1>",
+								"shortReference": "<sref#1>",
+								"sourceId": "<uuid#2>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#2>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "draft",
+							"title": "Grammar owner",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#8>",
+							"identity": {
+								"reference": "<ref#6>",
+								"shortReference": "<sref#6>",
+								"sourceId": "<uuid#8>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#8>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "active",
+							"title": "Default Epic",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#7>",
+							"identity": {
+								"reference": "<ref#7>",
+								"shortReference": "<sref#7>",
+								"sourceId": "<uuid#7>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#7>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "active",
+							"title": "search-grammar",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#9>",
+							"identity": {
+								"reference": "<ref#8>",
+								"shortReference": "<sref#8>",
+								"sourceId": "<uuid#9>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#9>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#10>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "active",
+							"title": "Default Epic",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#10>",
+							"identity": {
+								"reference": "<ref#9>",
+								"shortReference": "<sref#9>",
+								"sourceId": "<uuid#10>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#10>",
+								"type": "entity"
+							},
+							"projectId": "<uuid#10>",
+							"projectLabel": "Default Project",
+							"statusOrRole": "active",
+							"title": "Default Project",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [],
+								"text": "Café Müller serves crème brûlée every Tuesday."
+							},
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [],
+								"text": "Café Müller serves crème brûlée every Tuesday."
+							},
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#5>",
+							"identity": {
+								"reference": "<ref#4>",
+								"shortReference": "<sref#4>",
+								"sourceId": "<uuid#5>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#5>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [],
+								"text": "Deployment pipelines and deploying services with deployer tools. The well-known snake_case name."
+							},
+							"statusOrRole": "todo",
+							"title": "Epsilon",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [],
+								"text": "Café Müller serves crème brûlée every Tuesday."
+							},
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 3,
+						"message": "Enter a search term.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"error": {
+						"end": 11,
+						"message": "Enter a search term.",
+						"start": 0
+					},
+					"state": "parse-error"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						},
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#3>",
+							"identity": {
+								"reference": "<ref#2>",
+								"shortReference": "<sref#2>",
+								"sourceId": "<uuid#3>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "title"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#3>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"statusOrRole": "todo",
+							"title": "Alpha beta gamma",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"results": [
+						{
+							"id": "entity:<uuid#4>",
+							"identity": {
+								"reference": "<ref#3>",
+								"shortReference": "<sref#3>",
+								"sourceId": "<uuid#4>",
+								"sourceType": "entity"
+							},
+							"match": {
+								"field": "body"
+							},
+							"navigationTarget": {
+								"entityId": "<uuid#4>",
+								"type": "entity"
+							},
+							"parentLabel": "Grammar owner",
+							"projectId": "<uuid#7>",
+							"projectLabel": "search-grammar",
+							"snippet": {
+								"highlights": [
+									{
+										"end": 45,
+										"start": 38
+									}
+								],
+								"text": "Café Müller serves crème brûlée every Tuesday."
+							},
+							"statusOrRole": "todo",
+							"title": "Beta delta",
+							"updatedAt": "<timestamp>"
+						}
+					],
+					"state": "available"
+				}
+			},
+			"method": "search",
+			"status": 200
+		}
+	]
+}
