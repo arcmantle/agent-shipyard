@@ -1,0 +1,77 @@
+{
+	"id": "mcp/resource-list-plan-entry-not-found",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-plan-entry-list-missing",
+		"files": {
+			"first.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_list",
+				"arguments": {
+					"request": {
+						"resource": "planEntry",
+						"planId": "PLAN_NOSUCHPLAN"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_list",
+				"arguments": {
+					"request": {
+						"resource": "planEntry",
+						"planId": "${plan.reference}",
+						"continuation": "not-a-token"
+					}
+				}
+			}
+		}
+	]
+}

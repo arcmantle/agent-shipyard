@@ -1,0 +1,75 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"entries\":[{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"shortReference\":\"<sref#1>\",\"planId\":\"<uuid#2>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"role\":\"decision\",\"scopeDirection\":null,\"referencedEntityIds\":[],\"supersededEntryIds\":[],\"tombstone\":false,\"revision\":1,\"contentHash\":\"97a8298ff08fabeacb4b2a1698424f372d5adae5e8957af2025231b682cc52e3\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\",\"reads\":{\"body\":{\"tool\":\"resource_body\",\"arguments\":{\"request\":{\"resource\":\"planEntry\",\"entryId\":\"<ref#1>\",\"revision\":1}}},\"details\":{\"tool\":\"resource_show\",\"arguments\":{\"request\":{\"resource\":\"planEntry\",\"view\":\"details\",\"entryId\":\"<ref#1>\",\"revision\":1}}}}}],\"nextContinuation\":null}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"entries": [
+							{
+								"contentHash": "97a8298ff08fabeacb4b2a1698424f372d5adae5e8957af2025231b682cc52e3",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#3>",
+								"id": "<uuid#1>",
+								"planId": "<uuid#2>",
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"entryId": "<ref#1>",
+												"resource": "planEntry",
+												"revision": 1
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": {
+											"request": {
+												"entryId": "<ref#1>",
+												"resource": "planEntry",
+												"revision": 1,
+												"view": "details"
+											}
+										},
+										"tool": "resource_show"
+									}
+								},
+								"reference": "<ref#1>",
+								"referencedEntityIds": [],
+								"revision": 1,
+								"role": "decision",
+								"scopeDirection": null,
+								"shortReference": "<sref#1>",
+								"supersededEntryIds": [],
+								"tombstone": false,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#3>"
+							}
+						],
+						"nextContinuation": null
+					}
+				}
+			}
+		}
+	]
+}

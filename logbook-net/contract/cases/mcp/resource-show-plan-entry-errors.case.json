@@ -1,0 +1,119 @@
+{
+	"id": "mcp/resource-show-plan-entry-errors",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-plan-entry-show-errors",
+		"files": {
+			"first.md": "Which storage engine?\n",
+			"second.md": "Use PostgreSQL.\n"
+		}
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"plan",
+				"--title",
+				"Parity plan",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "plan"
+		},
+		{
+			"argv": [
+				"plan-entry",
+				"add",
+				"${plan.reference}",
+				"--role",
+				"question",
+				"--body-file",
+				"first.md",
+				"--json"
+			],
+			"as": "entry"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_show",
+				"arguments": {
+					"request": {
+						"resource": "planEntry",
+						"entryId": "PLAN_ENTRY_NOSUCHENTRY"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_show",
+				"arguments": {
+					"request": {
+						"resource": "planEntry",
+						"view": "details",
+						"entryId": "${entry.reference}",
+						"revision": 7
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_show",
+				"arguments": {
+					"request": {
+						"resource": "planEntry",
+						"view": "details",
+						"entryId": "${entry.reference}",
+						"offset": 3
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_show",
+				"arguments": {
+					"request": {
+						"resource": "planEntry",
+						"view": "details",
+						"entryId": "${entry.reference}",
+						"documentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+					}
+				}
+			}
+		}
+	]
+}

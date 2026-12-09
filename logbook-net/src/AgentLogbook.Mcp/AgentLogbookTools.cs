@@ -14,7 +14,7 @@ using ModelContextProtocol.Server;
 namespace AgentLogbook.Mcp;
 
 /// <summary>The tools of this release. Each one is registered in <see cref="AgentLogbookMcp"/>; there is no stub for a tool that is not ported.</summary>
-internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
+internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 {
 	private readonly ConfirmationTokens confirmations = new(() => DateTimeOffset.UtcNow);
 
@@ -38,13 +38,23 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	public async Task<CallToolResult> ResourceShowAsync(McpServer server, ResourceShowRequest request, CancellationToken cancellationToken)
 	{
+		if (request.Resource == "planEntry")
+		{
+			return await ReadPlanEntryAsync(server, request, cancellationToken);
+		}
+
 		if (request.Resource != "entity")
 		{
-			return Failure($"Unsupported resource: {request.Resource}. This release reads the entity resource only.", string.Empty, string.Empty);
+			return Failure($"Unsupported resource: {request.Resource}. This release reads the entity and planEntry resources only.", string.Empty, string.Empty);
 		}
 
 		try
 		{
+			if (string.IsNullOrEmpty(request.Reference))
+			{
+				throw new ToolInputException("Invalid resource_show input: an entity needs reference.");
+			}
+
 			var scope = await ResolveScopeAsync(server, cancellationToken);
 			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
 			var details = await store.GetEntityDetailsAsync(request.Reference, cancellationToken);
@@ -136,15 +146,22 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 		}, cancellationToken);
 
 	public Task<CallToolResult> ResourceHistoryAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
-		RunEntityToolAsync(server, "Resource history read failed.", async store =>
+		request.Resource == "planEntry"
+			? ListPlanEntryHistoryAsync(server, request, cancellationToken)
+			: RunEntityToolAsync(server, "Resource history read failed.", async store =>
 		{
 			if (request.Resource != "entity" || request.Action != "revision")
 			{
-				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity revisions only.");
+				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity revisions and Plan entry histories only.");
+			}
+
+			if (string.IsNullOrEmpty(request.EntityId) || request.Revision is not > 0 || request.EntryId is not null || request.Continuation is not null)
+			{
+				throw new ToolInputException("Invalid resource_history input: an entity revision needs entityId and a positive revision.");
 			}
 
 			var entity = (await store.GetEntityDetailsAsync(request.EntityId, cancellationToken)).Entity;
-			var selected = await store.MaterializeEntityRevisionAsync(request.EntityId, request.Revision, cancellationToken);
+			var selected = await store.MaterializeEntityRevisionAsync(request.EntityId, request.Revision.Value, cancellationToken);
 			return new EntityRevisionRead(
 				selected.EntityId, selected.TargetRevision, selected.HeadRevision, selected.Title, selected.BodySource, selected.Category, selected.Priority, selected.Type,
 				selected.Status, selected.ParentId, selected.Tombstone, selected.Author, selected.CreatedAt, selected.RestoredFromRevision, entity.Reference,
@@ -177,12 +194,17 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 	{
 		const string fallback = "Orphan list failed.";
 		const string oversized = "Orphan list failed. Error details exceed the response budget. No page was returned. Check authorization and restart without continuation.";
-		if (request.Resource != "orphanEntity")
+		if (request.Resource == "planEntry")
 		{
-			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity resource only.", fallback, oversized);
+			return await ListPlanEntriesAsync(server, request, cancellationToken);
 		}
 
-		if (request.Kind is "" || request.Continuation is { Length: 0 or > 2048 })
+		if (request.Resource != "orphanEntity")
+		{
+			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity and planEntry resources only.", fallback, oversized);
+		}
+
+		if (request.Kind is "" || request.PlanId is not null || request.Continuation is { Length: 0 or > 2048 })
 		{
 			return Failure("Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.", fallback, oversized);
 		}
@@ -978,26 +1000,45 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private sealed class ToolInputException(string message) : Exception(message);
 }
 
-/// <summary>The input of <c>resource_show</c>: the entity resource. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_show</c>: the entity and planEntry resources. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceShowRequest
 {
-	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	[System.ComponentModel.Description("The resource kind: entity or planEntry.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("The ID, reference, or short reference of the entity.")]
-	public required string Reference { get; init; }
+	[System.ComponentModel.Description("The ID, reference, or short reference of the entity. Required for entity.")]
+	public string? Reference { get; init; }
+
+	[System.ComponentModel.Description("The ID, reference, or short reference of the Plan entry. Required for planEntry.")]
+	public string? EntryId { get; init; }
+
+	[System.ComponentModel.Description("Plan entry only: summary (default), or details for the complete metadata in bounded JSON parts.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("summary", "details")]
+	public string? View { get; init; }
+
+	[System.ComponentModel.Description("Plan entry details only: the revision to read, from 1. Default: the current revision.")]
+	public int? Revision { get; init; }
+
+	[System.ComponentModel.Description("Plan entry details only: the nextOffset of the previous part.")]
+	public int? Offset { get; init; }
+
+	[System.ComponentModel.Description("Plan entry details only: the documentHash of the previous part. Required with offset.")]
+	public string? DocumentHash { get; init; }
 }
 
-/// <summary>The input of <c>resource_list</c>: the entities without a structural owner. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_list</c>: the entities without a structural owner, and the entries of a Plan. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceListRequest
 {
-	[System.ComponentModel.Description("The resource kind. Only orphanEntity is available.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity")]
+	[System.ComponentModel.Description("The resource kind: orphanEntity or planEntry.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity", "planEntry")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("Only entities of this kind.")]
+	[System.ComponentModel.Description("orphanEntity only: only entities of this kind.")]
 	public string? Kind { get; init; }
+
+	[System.ComponentModel.Description("planEntry only: the ID, reference, or short reference of the Plan. Required for planEntry.")]
+	public string? PlanId { get; init; }
 
 	[System.ComponentModel.Description("The nextContinuation of the previous page of the same request.")]
 	public string? Continuation { get; init; }
@@ -1047,19 +1088,26 @@ public sealed record ResourceDeleteRequest
 	public string? ConfirmationToken { get; init; }
 }
 
-/// <summary>The input of <c>resource_history</c>: one revision of an entity. The other histories are not ported yet.</summary>
+/// <summary>The input of <c>resource_history</c>: one revision of an entity, and the revision list of a Plan entry. The other histories are not ported yet.</summary>
 public sealed record ResourceHistoryRequest
 {
-	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	[System.ComponentModel.Description("The resource kind: entity or planEntry.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("Only revision is available.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("revision")]
+	[System.ComponentModel.Description("revision for entity; list for planEntry.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("revision", "list")]
 	public required string Action { get; init; }
 
-	public required string EntityId { get; init; }
+	[System.ComponentModel.Description("entity only: the ID, reference, or short reference of the entity.")]
+	public string? EntityId { get; init; }
 
-	[System.ComponentModel.Description("The revision to read, from 1.")]
-	public required int Revision { get; init; }
+	[System.ComponentModel.Description("entity only: the revision to read, from 1.")]
+	public int? Revision { get; init; }
+
+	[System.ComponentModel.Description("planEntry only: the ID, reference, or short reference of the Plan entry.")]
+	public string? EntryId { get; init; }
+
+	[System.ComponentModel.Description("planEntry only: the nextContinuation of the previous page of the same request.")]
+	public string? Continuation { get; init; }
 }
