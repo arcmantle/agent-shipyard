@@ -124,7 +124,7 @@ export type CaseIndex = {
 	mcpTools: Set<string>;
 	mcpToolsList: boolean;
 	mcpResources: Set<string>;
-	/** The website routes that a site case reads, as `GET /api/name`. */
+	/** The website routes that a site case reads or writes, as `GET /api/name` or `POST /api/name`. */
 	siteRoutes: Set<string>;
 };
 
@@ -137,7 +137,10 @@ export function indexCases(cases: Case[], inventory: CoverageInventory): CaseInd
 		} else if (testCase.surface === "rpc") {
 			for (const step of testCase.steps) index.rpc.add(step.method);
 		} else if (testCase.surface === "site") {
-			for (const step of testCase.steps) if ("get" in step) index.siteRoutes.add(`GET ${step.get.split("?")[0]}`);
+			for (const step of testCase.steps) {
+				if ("get" in step) index.siteRoutes.add(`GET ${step.get.split("?")[0]}`);
+				if ("post" in step) index.siteRoutes.add(`POST ${step.post.split("?")[0]}`);
+			}
 		} else {
 			for (const step of testCase.steps) {
 				const params = (step.params ?? {}) as { name?: unknown; uri?: unknown };
@@ -172,7 +175,7 @@ export function missingCases(surface: Surface, inventory: CoverageInventory, ind
 		case "mcp-resource":
 			return index.mcpResources.has(surface.id.slice("mcp-resource:".length)) ? [] : ["an MCP resources/read case"];
 		case "website-route":
-			return index.siteRoutes.has(surface.id.slice("route:".length)) ? [] : ["a site case (a get step of the route)"];
+			return index.siteRoutes.has(surface.id.slice("route:".length)) ? [] : ["a site case (a get or post step of the route)"];
 		case "host-route":
 		case "storage":
 			return [];

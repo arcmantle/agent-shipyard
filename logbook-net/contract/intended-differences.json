@@ -482,5 +482,14 @@
 		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues list-tenants [^\\n]*\\n$",
 		"replace": "agent-logbook: unknown option '--bogus' for list-tenants. Use agent-logbook list-tenants --help.\n",
 		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "resource-delete-missing-token-message",
+		"cases": "mcp/resource-delete-entity",
+		"path": "/steps/1/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool resource_delete: Invalid input: expected string, received undefined at request\\.confirmationToken$",
+		"replace": "The delete action needs the confirmationToken of an inspect call.",
+		"reason": "The TypeScript tool states the missing confirmation token in the validation text of its schema library. The .NET tool refuses the call itself and names the missing token and the inspect action. Both answer an error result."
 	}
 ]

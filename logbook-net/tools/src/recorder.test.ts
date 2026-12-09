@@ -160,6 +160,14 @@ test("a site case takes get steps under /api beside the RPC steps that prepare i
 	expect(() => validateCase({ ...ok, id: "rpc/x" }, "f")).toThrow(CaseError);
 });
 
+test("a site case takes post steps under /api with a body", () => {
+	const ok = { id: "site/x", surface: "site", projectIdentity: "p", steps: [{ post: "/api/project-mutation?project=p", body: { method: "updateEntity" }, expectStatus: 400 }] };
+	expect(validateCase(ok, "f")).toBeDefined();
+	expect(() => validateCase({ ...ok, steps: [{ post: "/rpc", body: {} }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, steps: [{ post: "/api/x" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, steps: [{ post: "/api/x", body: {}, expectStatus: "no" }] }, "f")).toThrow(CaseError);
+});
+
 test("needsStore applies to MCP cases and must be a boolean", () => {
 	const mcp = { id: "mcp/x", surface: "mcp", workspace: { folder: "x" }, steps: [{ method: "initialize" }] };
 	expect(validateCase({ ...mcp, needsStore: true }, "f")).toBeDefined();

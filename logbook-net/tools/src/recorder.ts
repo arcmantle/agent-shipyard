@@ -278,19 +278,23 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 	const steps: unknown[] = [];
 	for (const [index, step] of testCase.steps.entries()) {
 		const isGet = "get" in step;
-		const label = `${testCase.id} step ${index + 1} (${isGet ? `GET ${step.get}` : step.method})`;
+		const isPost = "post" in step;
+		const isSite = isGet || isPost;
+		const label = `${testCase.id} step ${index + 1} (${isGet ? `GET ${step.get}` : isPost ? `POST ${step.post}` : step.method})`;
 		let status: number;
 		let body: unknown;
 		try {
 			const headers = {
 				"content-type": "application/json",
 				...(token ? { authorization: `Bearer ${token}` } : {}),
-				...(testCase.projectIdentity && !isGet ? { [target.projectIdentityHeader]: testCase.projectIdentity } : {}),
+				...(testCase.projectIdentity && !isSite ? { [target.projectIdentityHeader]: testCase.projectIdentity } : {}),
 				// The TypeScript site host reads the tenant of the case from here. The .NET host has one tenant and ignores the header.
-				...(isGet ? { "x-parity-tenant": tenantId } : {})
+				...(isSite ? { "x-parity-tenant": tenantId } : {})
 			};
 			const response = isGet
 				? await fetch(`${target.siteUrl ?? target.url}${substitute(step.get, bindings) as string}`, { headers })
+				: isPost
+				? await fetch(`${target.siteUrl ?? target.url}${substitute(step.post, bindings) as string}`, { method: "POST", headers, body: JSON.stringify(substitute(step.body, bindings)) })
 				: await fetch(`${target.url}/rpc`, {
 					method: "POST",
 					headers,
@@ -307,11 +311,11 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 			if (error instanceof RecordingError) throw new RecordingError(`${label}: ${error.message}`);
 			throw new RecordingError(`${label}: request failed: ${(error as Error).message}`);
 		}
-		if (isGet) {
+		if (isSite) {
 			const expected = step.expectStatus ?? 200;
 			if (status !== expected) throw new RecordingError(`${label}: HTTP ${status}, expected ${expected}: ${JSON.stringify(body)}`);
 			if (step.as) bindings[step.as] = body;
-			steps.push({ method: "GET", path: substitute(step.get, bindings), status, body });
+			steps.push(isGet ? { method: "GET", path: substitute(step.get, bindings), status, body } : { method: "POST", path: substitute(step.post, bindings), status, body });
 			continue;
 		}
 		const failed = status < 200 || status >= 300 || (body as { error?: unknown } | null)?.error !== undefined;

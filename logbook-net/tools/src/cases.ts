@@ -39,7 +39,12 @@ export type SiteGetStep = { as?: string; get: string; expectStatus?: number };
  * A site case drives the website read routes of the host under `/api`. Its steps run in order on one tenant: an RPC step prepares the data, a `get` step
  * reads a route and is observed. `projectIdentity` is the project of the RPC steps; a route names its project in its own `project` query parameter.
  */
-export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; steps: (RpcStep | SiteGetStep)[] };
+export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; steps: (RpcStep | SiteGetStep | SitePostStep)[] };
+/**
+ * One request of a site case that writes: a POST of a JSON `body` to a route under `/api`. `${name.field}` substitution applies to the path and the body.
+ * It is observed like a `get` step (method, path, status, body); `as` binds the parsed response body; `expectStatus` defaults to 200.
+ */
+export type SitePostStep = { as?: string; post: string; body: unknown; expectStatus?: number };
 export type Case = CliCase | RpcCase | McpCase | SiteCase;
 
 export class CaseError extends Error {}
@@ -90,7 +95,13 @@ export function validateCase(value: unknown, source: string): Case {
 				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
 				continue;
 			}
-			if (!step || typeof step.method !== "string") return fail(item.surface === "site" ? "each step needs a method or a get" : "each step needs a method");
+			if (item.surface === "site" && step && typeof step.post === "string") {
+				if (!/^\/api\/[a-z0-9/-]+(\?.*)?$/.test(step.post)) return fail("a post step must be a path under /api");
+				if (step.body === undefined) return fail("a post step needs a body");
+				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
+				continue;
+			}
+			if (!step || typeof step.method !== "string") return fail(item.surface === "site" ? "each step needs a method, a get or a post" : "each step needs a method");
 		}
 	}
 	return item as unknown as Case;

@@ -1,0 +1,37 @@
+{
+	"id": "site/entity-mutation-delete",
+	"surface": "site",
+	"projectIdentity": "site-entity-delete",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"post": "/api/project-mutation?project=site-entity-delete",
+			"body": {
+				"correlationId": "parity-correlation-1",
+				"method": "deleteEntity",
+				"params": {
+					"entityId": "${issue.id}"
+				}
+			}
+		},
+		{
+			"get": "/api/entity-detail?project=site-entity-delete&entity=${issue.id}"
+		}
+	]
+}

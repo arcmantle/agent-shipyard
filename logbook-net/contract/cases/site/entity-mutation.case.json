@@ -1,0 +1,67 @@
+{
+	"id": "site/entity-mutation",
+	"surface": "site",
+	"projectIdentity": "site-entity-mutation",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Parity issue",
+				"parentId": "${initiative.id}",
+				"body": "one"
+			}
+		},
+		{
+			"as": "edited",
+			"post": "/api/project-mutation?project=site-entity-mutation",
+			"body": {
+				"correlationId": "parity-correlation-1",
+				"method": "updateEntity",
+				"params": {
+					"entityId": "${issue.id}",
+					"title": "Renamed issue",
+					"expectedRevision": 1,
+					"expectedContentHash": "${issue.contentHash}"
+				}
+			}
+		},
+		{
+			"as": "body",
+			"post": "/api/project-mutation?project=site-entity-mutation",
+			"body": {
+				"correlationId": "parity-correlation-2",
+				"method": "setEntityBody",
+				"params": {
+					"entityId": "${issue.reference}",
+					"body": "two",
+					"expectedRevision": 2,
+					"expectedContentHash": "${edited.result.contentHash}"
+				}
+			}
+		},
+		{
+			"post": "/api/project-mutation?project=site-entity-mutation",
+			"body": {
+				"correlationId": "parity-correlation-3",
+				"method": "updateEntityStatus",
+				"params": {
+					"entityId": "${issue.id}",
+					"status": "in-progress"
+				}
+			}
+		},
+		{
+			"get": "/api/entity-detail?project=site-entity-mutation&entity=${issue.id}"
+		}
+	]
+}
