@@ -1,0 +1,18 @@
+{
+	"id": "site/project-context-default-project",
+	"surface": "site",
+	"projectIdentity": "site-project-context-default",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Context owner"
+			}
+		},
+		{
+			"get": "/api/project-context"
+		}
+	]
+}

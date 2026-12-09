@@ -89,4 +89,18 @@ public class SiteRoutesTests
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
 		await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("Invalid initiative tab request.");
 	}
+
+	[Test]
+	public async Task The_project_context_route_answers_the_context_directory_of_the_selected_project_only()
+	{
+		await using var host = await StartAsync();
+		using var client = new HttpClient { BaseAddress = host.Url };
+		await RpcAsync(client, "defineContextTerm", new { term = "Order", definition = "A purchase." }, "site-a");
+		await RpcAsync(client, "defineContextTerm", new { term = "Release", definition = "A shipped build." }, "site-b");
+
+		var directory = JsonElement.Parse(await client.GetStringAsync("/api/project-context?project=site-a"));
+
+		await Assert.That(directory.ToString()).Contains("Order");
+		await Assert.That(directory.ToString()).DoesNotContain("Release");
+	}
 }

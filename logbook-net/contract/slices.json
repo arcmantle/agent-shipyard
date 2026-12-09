@@ -258,7 +258,7 @@
 		{
 			"id": "contexts",
 			"claimed": true,
-			"description": "Contexts and glossary terms through the Local API host, the CLI and the TypeScript HttpStore: the shared project glossary, the tenant default glossary, initiative glossaries and the glossary of the owning initiative of a nested entity; define, forget, edit, restore and materialize of contexts and terms with compare-and-set heads; tombstones; the merged directory with duplicate and conflict detection; and the search with token-prefix matching. The three MCP tools context_search, context_conflicts and context_term_define are tested in the .NET MCP process tests because their schema differs from TypeScript. The website route GET /api/project-context needs the site surface of the case format.",
+			"description": "Contexts and glossary terms through the Local API host, the CLI and the TypeScript HttpStore: the shared project glossary, the tenant default glossary, initiative glossaries and the glossary of the owning initiative of a nested entity; define, forget, edit, restore and materialize of contexts and terms with compare-and-set heads; tombstones; the merged directory with duplicate and conflict detection; and the search with token-prefix matching. The three MCP tools context_search, context_conflicts and context_term_define are tested in the .NET MCP process tests because their schema differs from TypeScript. The website route GET /api/project-context has site cases.",
 			"surfaces": [
 				"cli:context",
 				"rpc:defineContextTerm",
@@ -271,7 +271,8 @@
 				"rpc:queryContextDirectory",
 				"rpc:restoreContextRevision",
 				"rpc:restoreContextTermRevision",
-				"rpc:upsertContext"
+				"rpc:upsertContext",
+				"route:GET /api/project-context"
 			],
 			"storage": [
 				{
@@ -584,7 +585,6 @@
 				"route:POST /api/instructions/source",
 				"route:GET /api/issue-comments",
 				"route:GET /api/plan-entries",
-				"route:GET /api/project-context",
 				"route:GET /api/project-debt",
 				"route:GET /api/project-graph",
 				"route:POST /api/project-mutation",
