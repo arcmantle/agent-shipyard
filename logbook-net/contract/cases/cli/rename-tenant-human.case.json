@@ -1,0 +1,33 @@
+{
+	"id": "cli/rename-tenant-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "rename-tenant-human-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Tenant initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"current-tenant",
+				"--json"
+			],
+			"as": "tenant"
+		}
+	],
+	"stdout": "text",
+	"argv": [
+		"rename-tenant",
+		"${tenant.tenantId}",
+		"renamed-tenant",
+		"--force"
+	]
+}

@@ -1,0 +1,14 @@
+{
+	"id": "cli/delete-tenant-needs-force",
+	"surface": "cli",
+	"workspace": {
+		"folder": "delete-tenant-needs-force-project"
+	},
+	"stdout": "text",
+	"expectExitCode": 1,
+	"argv": [
+		"delete-tenant",
+		"some-tenant",
+		"--json"
+	]
+}

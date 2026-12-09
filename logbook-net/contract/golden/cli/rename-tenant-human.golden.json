@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Renamed tenant <local-tenant> (<local-tenant-name>) to renamed-tenant (Renamed Tenant)\nDatabase: <data-store>\nMoved rows: entities=5 relations=3 contexts=0 terms=0 history=5 counters=11\n"
+}

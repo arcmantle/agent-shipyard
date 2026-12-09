@@ -1,0 +1,15 @@
+{
+	"id": "cli/rename-tenant-missing-argument",
+	"surface": "cli",
+	"workspace": {
+		"folder": "rename-tenant-missing-argument-project"
+	},
+	"stdout": "text",
+	"expectExitCode": 1,
+	"argv": [
+		"rename-tenant",
+		"a",
+		"--force",
+		"--json"
+	]
+}

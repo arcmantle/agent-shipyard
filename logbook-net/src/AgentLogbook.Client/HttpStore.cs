@@ -475,4 +475,19 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<MaterializedContextTermRevision>(ContextRpc.RestoreTermMethod, request, cancellationToken)
 		?? throw new HttpStoreProtocolException(ContextRpc.RestoreTermMethod, "the result is empty.");
 
+
+	/// <summary>The tenant of the login with its record counts. A tenant with no rows is not listed.</summary>
+	public async Task<IReadOnlyList<TenantSummary>> ListTenantsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<List<TenantSummary>>(TenantAdminRpc.ListMethod, cancellationToken: cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.ListMethod, "the result is empty.");
+
+	/// <summary>Deletes every row of the tenant of the login. The host refuses another tenant ID.</summary>
+	public async Task<DeleteTenantResult> DeleteTenantAsync(string tenantId, CancellationToken cancellationToken = default) =>
+		await CallAsync<DeleteTenantResult>(TenantAdminRpc.DeleteMethod, new DeleteTenantRequest(tenantId), cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.DeleteMethod, "the result is empty.");
+
+	/// <summary>Moves every row of the tenant of the login to an empty tenant ID. The host refuses another previous tenant ID.</summary>
+	public async Task<RenameTenantResult> RenameTenantAsync(string previousTenantId, string newTenantId, CancellationToken cancellationToken = default) =>
+		await CallAsync<RenameTenantResult>(TenantAdminRpc.RenameMethod, new RenameTenantRequest(previousTenantId, newTenantId), cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.RenameMethod, "the result is empty.");
 }

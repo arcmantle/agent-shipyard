@@ -371,6 +371,21 @@
 					"remainder": "The test of current-project searches reads two projects through getDatabaseSnapshot, which belongs to the later Port slice of project-scoped snapshots. The .NET storage tests cover the project and tenant boundaries of search."
 				}
 			]
+		},
+		{
+			"id": "tenant-administration",
+			"claimed": true,
+			"description": "Tenant administration through the Local API host, the CLI and the TypeScript HttpStore: the RPC methods listTenants, renameTenant and deleteTenant, and the CLI commands current-tenant, list-tenants, rename-tenant and delete-tenant. The host serves one tenant for each login, so every call acts on the tenant of the login only, as the TypeScript PostgreSQL store does; a request for another tenant fails with the own-tenant message. The CLI commands take the tenant from the host, and the dbPath field is the API URL, as it is for init. The rename copies every column of every table of the tenant, and also the completion observations and issue-breakdown drafts, which the TypeScript rename leaves behind (a behavior of the TypeScript release that loses data). The tool tenant_rename is implemented and tested in the .NET MCP process tests, because its recording needs a store. The shared storage-driver suite has no tenant-administration group, so .NET storage and API tests cover the guard, the copy and the counts. The CLI cases for another tenant are .NET tests too, because the TypeScript local store answers them without an error.",
+			"surfaces": [
+				"cli:current-tenant",
+				"cli:list-tenants",
+				"cli:rename-tenant",
+				"cli:delete-tenant",
+				"rpc:listTenants",
+				"rpc:renameTenant",
+				"rpc:deleteTenant"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -419,16 +434,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "CLI family: tenants",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:current-tenant",
-				"cli:delete-tenant",
-				"cli:list-tenants",
-				"cli:rename-tenant"
 			]
 		},
 		{
@@ -530,10 +535,7 @@
 			"group": "RPC owner: storage-driver",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"rpc:deleteTenant",
-				"rpc:getHistoryDiagnostics",
-				"rpc:listTenants",
-				"rpc:renameTenant"
+				"rpc:getHistoryDiagnostics"
 			]
 		},
 		{
@@ -546,7 +548,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink, relation_query, resource_edit, resource_delete, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink, relation_query, resource_edit, resource_delete, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",

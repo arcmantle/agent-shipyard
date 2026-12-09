@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: rename-tenant <tenantId> <newTenantId> --force\"}\n",
+	"stdout": ""
+}

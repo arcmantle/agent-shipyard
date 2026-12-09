@@ -60,13 +60,17 @@ const cliText = options["candidate-cli"];
 const candidateCommand = cliText ? (cliText.trim().startsWith("[") ? (JSON.parse(cliText) as string[]) : cliText.trim().split(/\s+/)) : undefined;
 const candidateUrl = options["candidate-url"];
 const token = options["candidate-token"] ?? "";
+// A host in no-auth mode has one tenant, and a request for another tenant ID is refused by tenant administration: use its tenant.
+const noAuthTenant = candidateUrl
+	? await fetch(`${candidateUrl}/.well-known/agent-logbook`).then((response) => response.json() as Promise<{ auth?: { provider?: string; tenant?: string } }>).then((body) => (body.auth?.provider === "none" ? body.auth.tenant : undefined)).catch(() => undefined)
+	: undefined;
 const candidate = (testCase: Case): Promise<Observation> => {
 	if (testCase.surface === "cli" || testCase.surface === "mcp") {
 		if (!candidateCommand) throw new RecordingError("no --candidate-cli given");
 		return testCase.surface === "cli" ? recordCli({ command: candidateCommand }, testCase) : recordMcp({ command: candidateCommand }, testCase);
 	}
 	if (!candidateUrl) throw new RecordingError("no --candidate-url given");
-	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity", actorSubject: userInfo().username }, testCase);
+	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? noAuthTenant ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity", actorSubject: userInfo().username }, testCase);
 };
 
 let legacy: Awaited<ReturnType<typeof import("./legacy.ts").startLegacy>> | undefined;

@@ -1,0 +1,38 @@
+{
+	"id": "rpc/tenant-delete",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Tenant initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Tenant issue",
+				"parentId": "${initiative.reference}"
+			}
+		},
+		{
+			"method": "deleteTenant",
+			"params": {
+				"tenantId": "${tenant.id}"
+			}
+		},
+		{
+			"method": "listTenants"
+		},
+		{
+			"method": "deleteTenant",
+			"params": {
+				"tenantId": "${tenant.id}"
+			}
+		}
+	]
+}

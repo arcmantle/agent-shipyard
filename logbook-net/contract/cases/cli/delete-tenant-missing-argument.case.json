@@ -1,0 +1,14 @@
+{
+	"id": "cli/delete-tenant-missing-argument",
+	"surface": "cli",
+	"workspace": {
+		"folder": "delete-tenant-missing-argument-project"
+	},
+	"stdout": "text",
+	"expectExitCode": 1,
+	"argv": [
+		"delete-tenant",
+		"--force",
+		"--json"
+	]
+}

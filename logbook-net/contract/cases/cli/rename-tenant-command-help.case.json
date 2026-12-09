@@ -1,0 +1,12 @@
+{
+	"id": "cli/rename-tenant-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "rename-tenant-command-help-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"help",
+		"rename-tenant"
+	]
+}
