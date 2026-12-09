@@ -89,9 +89,14 @@
 						"returns only issue records and their local relations for an initiative Issues tab",
 						"returns all local records and relations for an initiative Graph tab",
 						"returns an initiative body without its related-record collections",
-						"returns the records required by each active initiative record tab"
+						"returns the records required by each active initiative record tab",
+						"derives version coverage from completed tracked issues",
+						"derives Plan coverage from issues referenced by active entries",
+						"groups unknown versions and counts a repeatedly completed issue once per version",
+						"keeps coverage separate for Plans in the same initiative",
+						"returns an initiative rollup and glossary in their own tabs"
 					],
-					"remainder": "The other entity lifecycle tests need relations, handoffs, debt links, Plans, version coverage, or the initiative reads, and belong to the later Port slices that port them."
+					"remainder": "The one other entity lifecycle test lists orphans, project ADRs and a complete initiative bundle through the seam, and needs the database snapshot read (getDatabaseSnapshot) of a later Port slice."
 				},
 				{
 					"group": "entity revision and reverse-delta chain",
@@ -113,25 +118,15 @@
 						"records archive status in the revision chain",
 						"failed lifecycle writes leave the head and revision chain unchanged",
 						"records structural moves in the revision chain",
-						"records deletion as a tombstone while hiding the live entity"
+						"records deletion as a tombstone while hiding the live entity",
+						"restores a prior revision as a new head and preserves the existing chain",
+						"listEntityHistory returns full revision facts from the reverse-delta chain"
 					],
-					"remainder": "The restore and history facts tests need the user directory. The completion-observation import tests need canonical-chain import. The ranking tests need entity search and relation reads. Each belongs to the later Port slice of that feature."
+					"remainder": "The completion-observation import tests need canonical-chain import. The ranking tests need entity search. Each belongs to the later Port slice of that feature."
 				},
 				{
 					"group": "project identity",
-					"tests": [
-						"returns only the selected project's entities from an unfiltered query",
-						"keeps parent-filtered, status-filtered, and limited queries in the selected project",
-						"does not get details for a non-issue outside the selected project",
-						"does not return revision history outside the selected project",
-						"does not include cross-project blockers in query results",
-						"does not derive a selected-project status from a foreign relation",
-						"does not use a foreign parent to filter selected-project entities",
-						"does not query relations for an entity outside the selected project",
-						"does not return a foreign relation neighbor",
-						"lists relations only from the selected project"
-					],
-					"remainder": "The other project identity tests need relations, project registration and project moves, and belong to the later Port slices that port them."
+					"tests": "all"
 				}
 			]
 		},
@@ -187,10 +182,7 @@
 				},
 				{
 					"group": "Project Summary",
-					"tests": [
-						"uses the same direct project epic membership as Project Discovery"
-					],
-					"remainder": "The other test of this group defines glossary terms, which the context slice ports."
+					"tests": "all"
 				},
 				{
 					"group": "snapshot signature",
