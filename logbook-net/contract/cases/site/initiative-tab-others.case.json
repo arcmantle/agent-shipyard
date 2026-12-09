@@ -21,6 +21,14 @@
 			}
 		},
 		{
+			"as": "lone",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Lone initiative"
+			}
+		},
+		{
 			"get": "/api/initiative-tab?project=site-tab-others&initiative=${initiative.id}&tab=adrs"
 		},
 		{
@@ -36,7 +44,7 @@
 			"get": "/api/initiative-tab?project=site-tab-others&initiative=${initiative.id}&tab=debt"
 		},
 		{
-			"get": "/api/initiative-tab?project=site-tab-others&initiative=${initiative.id}&tab=graph"
+			"get": "/api/initiative-tab?project=site-tab-others&initiative=${lone.id}&tab=graph"
 		},
 		{
 			"get": "/api/initiative-tab?project=site-tab-others&initiative=${initiative.id}&tab=context"
