@@ -92,7 +92,7 @@ test("a claimed storage test that the contract lost fails", () => {
 	const kept = sliceFile.slices[0].storage[0].tests[0];
 	const source = `it(${JSON.stringify(kept)}, async () => {})`;
 	const errors = checkCoverage({ inventory, removals, cases, sliceFile, mode: "development", contractSource: source }).errors;
-	const claimedTitles = sliceFile.slices.filter((slice) => slice.claimed).flatMap((slice) => slice.storage.flatMap((claim) => (claim.tests === "all" ? [] : claim.tests)));
+	const claimedTitles = sliceFile.slices.filter((slice) => slice.claimed).flatMap((slice) => slice.storage.flatMap((claim) => [...(claim.tests === "all" ? [] : claim.tests), ...(Array.isArray(claim.authenticated) ? claim.authenticated : [])]));
 	expect(errors.length).toBe(claimedTitles.filter((title) => title !== kept).length);
 	expect(errors.every((error) => error.includes("the storage-driver contract has no test titled"))).toBe(true);
 });
@@ -163,6 +163,9 @@ test("a malformed slices file is rejected", () => {
 	expect(bad((file) => file.slices.push(clone(file.slices[0])))).toThrow(/duplicate/);
 	expect(bad((file) => (file.slices[0].storage[0].remainder = ""))).toThrow(/remainder/);
 	expect(bad((file) => (file.slices[0].storage[0].tests = []))).toThrow(/tests/);
+	expect(bad((file) => (file.slices[0].storage[0].authenticated = []))).toThrow(/authenticated/);
+	expect(bad((file) => ((file.slices[0].storage[0] as { tests: string[] }).tests = ["a"], (file.slices[0].storage[0].remainder = "x"), (file.slices[0].storage[0].authenticated = ["b"])))).toThrow(/not in its tests/);
+	expect(bad((file) => ((file.slices[0].storage[0] as { tests: string[] }).tests = ["a"], (file.slices[0].storage[0].remainder = "x"), (file.slices[0].storage[0].authenticated = "all")))).toThrow(/needs tests "all"/);
 	expect(bad((file) => (file.notYetPorted[0].reason = " "))).toThrow(/reason/);
 	expect(bad((file) => (file.notYetPorted[0].surfaces = []))).toThrow(/surfaces/);
 	expect(() => validateSliceFile({})).toThrow(SliceFileError);

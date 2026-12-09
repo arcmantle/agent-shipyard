@@ -173,7 +173,7 @@
 		{
 			"id": "graph-reads",
 			"claimed": true,
-			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource of resource_list (the one resource that this release lists) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The website routes /api/project-summary, /api/initiative-detail, /api/initiative-tab and /api/project-adrs have site cases. The user-directory storage tests need a tenant of their own or an authenticated host, so the parity cases cover upsertUser and listUsers instead.",
+			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource of resource_list (the one resource that this release lists) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The website routes /api/project-summary, /api/initiative-detail, /api/initiative-tab and /api/project-adrs have site cases. The user-directory storage tests need a tenant of their own and a switched identity, so they run against the authenticated test host (tests/AgentLogbook.Api.TestHost) and not against the Local API host; the parity cases also cover upsertUser and listUsers.",
 			"surfaces": [
 				"cli:next-work",
 				"cli:orphans",
@@ -212,6 +212,11 @@
 				{
 					"group": "deferred issues",
 					"tests": "all"
+				},
+				{
+					"group": "user directory",
+					"tests": "all",
+					"authenticated": "all"
 				}
 			]
 		},
@@ -304,7 +309,7 @@
 		{
 			"id": "issue-comments",
 			"claimed": true,
-			"description": "Issue comments through the Local API host, the CLI and the TypeScript HttpStore: create, edit, delete, list with the newest-page cursor and the all option, the referenced issues, tombstone placeholders, the revision history, project isolation, and the newest comment page in an issue detail read. A comment stays an issue-owned record and is not an entity. The parity cases do not use referenced issues in a success path, because the content hash includes the random IDs of the referenced issues; the storage tests and the .NET tests cover them. The cursor has no parity case, because it holds a creation time and a random reference; the storage test of the cursor covers it. The JSON list of a CLI case with comments is not a case, because the TypeScript local store names its user local:<name> with a display name where the .NET host names the user <name> without one; the RPC cases of the list cover the users. The storage test that creates a comment as a second authenticated user needs a host with authentication, which the no-auth Local API host is not, so it is the remainder. The website route GET /api/issue-comments has site cases. The MCP tools of the comment resource are not part of this claim yet.",
+			"description": "Issue comments through the Local API host, the CLI and the TypeScript HttpStore: create, edit, delete, list with the newest-page cursor and the all option, the referenced issues, tombstone placeholders, the revision history, project isolation, and the newest comment page in an issue detail read. A comment stays an issue-owned record and is not an entity. The parity cases do not use referenced issues in a success path, because the content hash includes the random IDs of the referenced issues; the storage tests and the .NET tests cover them. The cursor has no parity case, because it holds a creation time and a random reference; the storage test of the cursor covers it. The JSON list of a CLI case with comments is not a case, because the TypeScript local store names its user local:<name> with a display name where the .NET host names the user <name> without one; the RPC cases of the list cover the users. The storage test that creates a comment as an authenticated user runs against the authenticated test host (tests/AgentLogbook.Api.TestHost), because the no-auth Local API host has one user. The website route GET /api/issue-comments has site cases. The MCP tools of the comment resource are not part of this claim yet.",
 			"surfaces": [
 				"cli:comment add",
 				"cli:comment delete",
@@ -321,20 +326,8 @@
 			"storage": [
 				{
 					"group": "issue comments",
-					"tests": [
-						"does not attach another project's conversation to an issue detail",
-						"does not list or add comments on another project's issue",
-						"does not delete another project's comment by ID or canonical reference",
-						"does not update another project's comment by ID or canonical reference",
-						"does not return another project's comment history by ID or canonical reference",
-						"edits a comment and atomically replaces its referenced issues",
-						"tombstones a deleted comment and retains its conversation placeholder",
-						"returns immutable prior comment text from comment history",
-						"includes the newest comment page in an issue detail read",
-						"returns a bounded newest comment page with an older-page cursor",
-						"rejects a stale comment edit without overwriting the current comment"
-					],
-					"remainder": "The test that creates a comment as a second authenticated user needs a host with authentication, so it moves to the issue that runs the contract against an authenticated host."
+					"tests": "all",
+					"authenticated": ["creates a comment on an issue and returns it from the conversation"]
 				}
 			]
 		},
@@ -625,13 +618,6 @@
 				"storage:migration bundle",
 				"storage:project archive",
 				"storage:project-scoped snapshots"
-			]
-		},
-		{
-			"group": "Storage-driver group: user directory",
-			"reason": "Every test of this group needs a tenant of its own or an authenticated host that switches the identity. The Local API host has one tenant and one user, so a later slice with an authenticated test host claims them. The parity cases cover upsertUser and listUsers.",
-			"surfaces": [
-				"storage:user directory"
 			]
 		},
 		{

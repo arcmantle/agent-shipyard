@@ -2,8 +2,11 @@ using Microsoft.AspNetCore.Http;
 
 namespace AgentLogbook.Api.Auth;
 
-/// <summary>The tenant and the user that a request acts as.</summary>
-public sealed record ApiIdentity(string TenantId, string UserName);
+/// <summary>
+/// The tenant and the user that a request acts as. A provider that knows the display name of the user sets it, and the host then
+/// registers the name in the user directory of the tenant.
+/// </summary>
+public sealed record ApiIdentity(string TenantId, string UserName, string? DisplayName = null);
 
 /// <summary>
 /// The one place where the API host learns who a request acts as. The production host uses Entra ID.

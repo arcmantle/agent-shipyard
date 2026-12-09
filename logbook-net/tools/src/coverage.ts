@@ -17,7 +17,8 @@ export type CoverageInventory = Inventory & {
 	storageContract: { groups: string[] };
 };
 
-export type StorageClaim = { group: string; tests: string[] | "all"; remainder?: string };
+/** `authenticated` names the claimed tests that run against the authenticated test host and not against the Local API host: "all" or a list of titles. */
+export type StorageClaim = { group: string; tests: string[] | "all"; authenticated?: string[] | "all"; remainder?: string };
 export type Slice = { id: string; claimed: boolean; description: string; surfaces: string[]; storage: StorageClaim[] };
 export type NotYetPorted = { group: string; reason: string; surfaces: string[] };
 export type SliceFile = { slices: Slice[]; notYetPorted: NotYetPorted[] };
@@ -75,7 +76,20 @@ export function validateSliceFile(value: unknown): SliceFile {
 			const tests = claim.tests;
 			if (tests !== "all" && !(Array.isArray(tests) && tests.length > 0 && tests.every(isText))) return fail(`${label}: storage ${claim.group} needs tests "all" or a non-empty list of test titles`);
 			if (tests !== "all" && !isText(claim.remainder)) return fail(`${label}: storage ${claim.group} claims part of the group, so it needs a remainder that says where the other tests go`);
-			return { group: claim.group, tests: tests as StorageClaim["tests"], ...(isText(claim.remainder) ? { remainder: claim.remainder } : {}) };
+			const authenticated = claim.authenticated;
+			if (authenticated !== undefined && authenticated !== "all" && !(Array.isArray(authenticated) && authenticated.length > 0 && authenticated.every(isText))) {
+				return fail(`${label}: storage ${claim.group} needs authenticated "all" or a non-empty list of test titles`);
+			}
+			if (authenticated === "all" && tests !== "all") return fail(`${label}: storage ${claim.group} runs all tests on the authenticated host, so it needs tests "all"`);
+			if (Array.isArray(authenticated) && Array.isArray(tests) && !authenticated.every((title) => tests.includes(title))) {
+				return fail(`${label}: storage ${claim.group} lists an authenticated test that is not in its tests`);
+			}
+			return {
+				group: claim.group,
+				tests: tests as StorageClaim["tests"],
+				...(authenticated !== undefined ? { authenticated: authenticated as StorageClaim["authenticated"] } : {}),
+				...(isText(claim.remainder) ? { remainder: claim.remainder } : {})
+			};
 		});
 		return { id: entry.id, claimed: entry.claimed, description: entry.description, surfaces: entry.surfaces as string[], storage };
 	});
@@ -227,8 +241,9 @@ export function checkCoverage(input: CoverageInput): CoverageReport {
 			if (slice.claimed) for (const need of missingCases(surface, inventory, index)) errors.push(`${label}: ${surfaceId} needs ${need}`);
 		}
 		for (const storage of slice.storage) {
-			if (storage.tests === "all" || input.contractSource === undefined) continue;
-			for (const title of storage.tests) {
+			if (input.contractSource === undefined) continue;
+			const titles = [...(storage.tests === "all" ? [] : storage.tests), ...(Array.isArray(storage.authenticated) ? storage.authenticated : [])];
+			for (const title of titles) {
 				if (!input.contractSource.includes(`it(${JSON.stringify(title)}`)) errors.push(`${label}: the storage-driver contract has no test titled ${JSON.stringify(title)}`);
 			}
 		}

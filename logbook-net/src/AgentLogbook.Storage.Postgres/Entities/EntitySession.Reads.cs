@@ -375,7 +375,7 @@ internal sealed partial class EntitySession
 		}
 
 		await Execute(
-			"INSERT INTO users (tenant_id, id, authentication_subject, display_name, created_at, updated_at) VALUES (@tenantId, @id::uuid, @subject, @name, @now, @now)",
+			"INSERT INTO users (tenant_id, id, authentication_subject, display_name, created_at, updated_at) VALUES (@tenantId, @id::uuid, @subject, @name, @now, @now) ON CONFLICT DO NOTHING",
 			new { tenantId, id = identity.Id, subject = identity.AuthenticationSubject, name, now });
 		return new UserDirectoryRecord(identity.Id, identity.AuthenticationSubject, name, now);
 	}

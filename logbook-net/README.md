@@ -33,7 +33,7 @@ Install, update, and PATH instructions: [docs/installation.md](docs/installation
 - `ParityTests`: every case in `contract/cases` against its golden file with the rules of `contract/intended-differences.json` (`tools/src/parity.ts check`, each case on empty tables). It fails on a difference and on an intended-difference rule that changed no case.
 - `VectorTests`: `tools/test-vectors.ts --check` (the files match a fresh export of the TypeScript source) and a guard that a .NET test reads each file in `contract/test-vectors`. The vectors run against the implementation in `AgentLogbook.Core.Tests`.
 
-The TypeScript storage-driver groups stay in `tools/check-slices.ts` (CI job `parity`), because they need the built TypeScript packages.
+The TypeScript storage-driver groups stay in `tools/check-slices.ts` (CI job `parity`), because they need the built TypeScript packages. The tests that need a tenant of their own and a switched user (the user directory group, and the comment test that acts as an authenticated user) run in the same check against the authenticated test host `tests/AgentLogbook.Api.TestHost`. It is the shared API host with a fake token login (`test.` and base64url JSON with tenant, subject and display name), it listens on a loopback address only, and no package contains it. A claim in `contract/slices.json` marks such tests with `authenticated`.
 
 ## project-identity
 
