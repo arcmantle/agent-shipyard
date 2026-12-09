@@ -64,6 +64,28 @@ internal static partial class SiteRoutes
 		MapRead("/api/project-context", async site =>
 			Json(await site.CallAsync(ContextRpc.GetDirectoryMethod, null)));
 
+		MapRead("/api/issue-comments", async site =>
+		{
+			var issue = Trimmed(site.Query["issue"]);
+			if (issue is null)
+			{
+				return Invalid("Invalid issue comments request.");
+			}
+
+			var parameters = new JsonObject { ["issueId"] = issue };
+			if (Trimmed(site.Query["before"]) is { } before)
+			{
+				parameters["before"] = before;
+			}
+
+			if (site.Query["all"].FirstOrDefault() == "true")
+			{
+				parameters["all"] = true;
+			}
+
+			return Json(await site.CallAsync(IssueCommentRpc.ListMethod, parameters));
+		});
+
 		MapRead("/api/entity-relations", async site =>
 		{
 			var entity = Trimmed(site.Query["entity"]);
