@@ -1,0 +1,138 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "18ec7bfb65999c01259f8d2a906b525a3486af1af62ea1a512d9a0169cb2a2ca",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Scoped initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "bc5b516b69e3a86120b23783498b7a9abfeac69e459bd9dee02e219f6fea304e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Scoped issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/initiative-detail?project=site-scope-b&initiative=<uuid#2>",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-scope-b&initiative=<uuid#2>&tab=issues",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/entity-relations?project=site-scope-b&entity=<uuid#3>",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiative": {
+					"body": "",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "18ec7bfb65999c01259f8d2a906b525a3486af1af62ea1a512d9a0169cb2a2ca",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Scoped initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "GET",
+			"path": "/api/initiative-detail?project=site-scope-a&initiative=%20<uuid#2>%20",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/initiative-detail?project=site-scope-a&tenant=no-such-tenant&initiative=<uuid#2>",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiative": {
+					"body": "",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "18ec7bfb65999c01259f8d2a906b525a3486af1af62ea1a512d9a0169cb2a2ca",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Scoped initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "GET",
+			"path": "/api/initiative-detail?project=site-scope-a&project=site-scope-b&initiative=<uuid#2>",
+			"status": 200
+		}
+	]
+}

@@ -133,7 +133,7 @@
 		{
 			"id": "relations",
 			"claimed": true,
-			"description": "Relation link, unlink and query through the Local API host and the CLI, with the permitted pairs, cycle rejection, structural-ownership and orphan rules, the initial links of create (--link), and the bulk relation methods listAllRelations and applyRelations. The MCP tools relation_link, relation_unlink and relation_query exist, but the TypeScript MCP server needs a store for them, so their cases are recorded later. The website route /api/entity-relations needs the site surface of the case format. Plan-entry links belong to the Plans slice.",
+			"description": "Relation link, unlink and query through the Local API host and the CLI, with the permitted pairs, cycle rejection, structural-ownership and orphan rules, the initial links of create (--link), and the bulk relation methods listAllRelations and applyRelations. The MCP tools relation_link, relation_unlink and relation_query exist, but the TypeScript MCP server needs a store for them, so their cases are recorded later. The website route /api/entity-relations has site cases. Plan-entry links belong to the Plans slice. Known difference, with no case: the RPC method unlinkEntities of the TypeScript PostgreSQL host fails with a driver error when it gets a reference, because only the CLI resolves references before it calls; the .NET host resolves them. The CLI cases cover the reference path. A rule of intended-differences.json rewrites strings only, so it cannot hold an error against a success.",
 			"surfaces": [
 				"cli:link",
 				"cli:unlink",
@@ -142,7 +142,8 @@
 				"rpc:unlinkEntities",
 				"rpc:queryEntityRelations",
 				"rpc:applyRelations",
-				"rpc:listAllRelations"
+				"rpc:listAllRelations",
+				"route:GET /api/entity-relations"
 			],
 			"storage": [
 				{
@@ -158,7 +159,7 @@
 		{
 			"id": "graph-reads",
 			"claimed": true,
-			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource list need a store in the TypeScript MCP server, and the website routes need the site surface of the case format, so their cases are recorded later. The user-directory storage tests need a tenant of their own or an authenticated host, so the parity cases cover upsertUser and listUsers instead.",
+			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource of resource_list (the one resource that this release lists) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The website routes /api/project-summary, /api/initiative-detail, /api/initiative-tab and /api/project-adrs have site cases. The user-directory storage tests need a tenant of their own or an authenticated host, so the parity cases cover upsertUser and listUsers instead.",
 			"surfaces": [
 				"cli:next-work",
 				"cli:orphans",
@@ -169,7 +170,13 @@
 				"rpc:getInitiativeTab",
 				"rpc:listProjectAdrs",
 				"rpc:listUsers",
-				"rpc:upsertUser"
+				"rpc:upsertUser",
+				"mcp:entity_next_work",
+				"mcp:resource_list",
+				"route:GET /api/project-summary",
+				"route:GET /api/initiative-detail",
+				"route:GET /api/initiative-tab",
+				"route:GET /api/project-adrs"
 			],
 			"storage": [
 				{
@@ -517,7 +524,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, entity_next_work, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource, but the TypeScript MCP server needs a store for them, so no case can be recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink, relation_query, resource_show, resource_edit, resource_delete, resource_history, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",
@@ -526,7 +533,6 @@
 				"mcp:context_term_define",
 				"mcp:entity_archive",
 				"mcp:entity_move",
-				"mcp:entity_next_work",
 				"mcp:entity_restore",
 				"mcp:entity_restore_inspect",
 				"mcp:entity_status",
@@ -550,20 +556,16 @@
 				"mcp:resource_delete",
 				"mcp:resource_edit",
 				"mcp:resource_history",
-				"mcp:resource_list",
 				"mcp:resource_show",
 				"mcp:tenant_rename"
 			]
 		},
 		{
 			"group": "Website routes",
-			"reason": "Owned by the Website integration slices. The case format has no site surface yet.",
+			"reason": "Owned by the Website integration slices. A site case reads the routes that a slice claims; the routes listed here have no case yet.",
 			"surfaces": [
 				"route:GET /events",
 				"route:GET /api/entity-detail",
-				"route:GET /api/entity-relations",
-				"route:GET /api/initiative-detail",
-				"route:GET /api/initiative-tab",
 				"route:GET /api/instructions/catalog",
 				"route:POST /api/instructions/changes",
 				"route:GET /api/instructions/compare",
@@ -582,12 +584,10 @@
 				"route:POST /api/instructions/source",
 				"route:GET /api/issue-comments",
 				"route:GET /api/plan-entries",
-				"route:GET /api/project-adrs",
 				"route:GET /api/project-context",
 				"route:GET /api/project-debt",
 				"route:GET /api/project-graph",
 				"route:POST /api/project-mutation",
-				"route:GET /api/project-summary",
 				"route:GET /api/projects",
 				"route:GET /api/search",
 				"route:GET /api/search/capability",

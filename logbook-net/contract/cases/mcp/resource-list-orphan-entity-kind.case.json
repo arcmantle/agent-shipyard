@@ -1,0 +1,80 @@
+{
+	"id": "mcp/resource-list-orphan-entity-kind",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-orphans-kind"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Attached issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "attached"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Loose issue",
+				"--json"
+			],
+			"as": "loose"
+		},
+		{
+			"argv": [
+				"create",
+				"adr",
+				"--title",
+				"Loose decision",
+				"--json"
+			],
+			"as": "adr"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_list",
+				"arguments": {
+					"request": {
+						"resource": "orphanEntity",
+						"kind": "issue"
+					}
+				}
+			}
+		}
+	]
+}

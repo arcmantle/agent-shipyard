@@ -1,0 +1,114 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"initiative\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"shortReference\":\"<sref#1>\",\"createdBy\":\"<uuid#2>\",\"updatedBy\":\"<uuid#2>\",\"kind\":\"initiative\",\"title\":\"Parity initiative\",\"status\":\"active\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\",\"reads\":{\"body\":{\"tool\":\"resource_body\",\"arguments\":{\"request\":{\"resource\":\"entity\",\"entityId\":\"<ref#1>\"}}},\"details\":{\"command\":\"agent-issues\",\"arguments\":[\"show\",\"<ref#1>\",\"--json\"]}}},\"available\":[{\"issue\":{\"id\":\"<uuid#3>\",\"reference\":\"<ref#2>\",\"shortReference\":\"<sref#2>\",\"createdBy\":\"<uuid#2>\",\"updatedBy\":\"<uuid#2>\",\"kind\":\"issue\",\"title\":\"Blocker issue\",\"status\":\"todo\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"5e91c374cfabbca5f668ce8903add3a29d054ed8759a05bc0c9377d02735db9b\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\",\"reads\":{\"body\":{\"tool\":\"resource_body\",\"arguments\":{\"request\":{\"resource\":\"entity\",\"entityId\":\"<ref#2>\"}}},\"details\":{\"command\":\"agent-issues\",\"arguments\":[\"show\",\"<ref#2>\",\"--json\"]}}},\"unfinishedUnblockCount\":1}],\"counts\":{\"available\":1,\"blocked\":1},\"hasMore\":false}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"available": [
+							{
+								"issue": {
+									"category": null,
+									"contentHash": "5e91c374cfabbca5f668ce8903add3a29d054ed8759a05bc0c9377d02735db9b",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#2>",
+									"id": "<uuid#3>",
+									"kind": "issue",
+									"priority": null,
+									"reads": {
+										"body": {
+											"arguments": {
+												"request": {
+													"entityId": "<ref#2>",
+													"resource": "entity"
+												}
+											},
+											"tool": "resource_body"
+										},
+										"details": {
+											"arguments": [
+												"show",
+												"<ref#2>",
+												"--json"
+											],
+											"command": "agent-issues"
+										}
+									},
+									"reference": "<ref#2>",
+									"revision": 1,
+									"shortReference": "<sref#2>",
+									"status": "todo",
+									"title": "Blocker issue",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#2>"
+								},
+								"unfinishedUnblockCount": 1
+							}
+						],
+						"counts": {
+							"available": 1,
+							"blocked": 1
+						},
+						"hasMore": false,
+						"initiative": {
+							"category": null,
+							"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#2>",
+							"id": "<uuid#1>",
+							"kind": "initiative",
+							"priority": null,
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"entityId": "<ref#1>",
+											"resource": "entity"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"show",
+										"<ref#1>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "active",
+							"title": "Parity initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#2>"
+						}
+					}
+				}
+			}
+		}
+	]
+}

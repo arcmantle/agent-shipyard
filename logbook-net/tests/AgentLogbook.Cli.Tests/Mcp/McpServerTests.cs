@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_list", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -513,6 +513,34 @@ public class McpServerTests
 		await Assert.That(approved["createdIssueReferences"]!.AsArray().Count).IsEqualTo(1);
 		await Assert.That(bad["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(invalid["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task The_orphan_list_returns_summaries_in_ID_order_filters_by_kind_and_refuses_other_resources_and_a_bad_continuation()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-orphans");
+		var first = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Loose one", "--json"))!["id"]!.GetValue<string>();
+		var second = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Loose two", "--json"))!["id"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var all = await mcp.CallToolAsync("resource_list", new JsonObject { ["request"] = new JsonObject { ["resource"] = "orphanEntity" } });
+		var onlyAdrs = await mcp.CallToolAsync("resource_list", new JsonObject { ["request"] = new JsonObject { ["resource"] = "orphanEntity", ["kind"] = "adr" } });
+		var other = await mcp.CallToolAsync("resource_list", new JsonObject { ["request"] = new JsonObject { ["resource"] = "tenant" } });
+		var badContinuation = await mcp.CallToolAsync("resource_list", new JsonObject { ["request"] = new JsonObject { ["resource"] = "orphanEntity", ["continuation"] = "not-a-token" } });
+
+		var entities = all["structuredContent"]!["entities"]!.AsArray();
+		await Assert.That(string.Join(",", entities.Select(entity => entity!["id"]!.GetValue<string>()))).IsEqualTo(string.Join(",", new[] { first, second }.Order(StringComparer.Ordinal)));
+		await Assert.That(entities[0]!["reads"]!["details"]!["command"]!.GetValue<string>()).IsEqualTo("agent-logbook");
+		await Assert.That(entities[0]!.AsObject().ContainsKey("body")).IsFalse();
+		await Assert.That(all["structuredContent"]!["nextContinuation"]).IsNull();
+		await Assert.That(onlyAdrs["structuredContent"]!["entities"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That(other["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(other["content"]![0]!["text"]!.GetValue<string>()).Contains("orphanEntity");
+		await Assert.That(badContinuation["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
 	private static string RunCli(string workspace, string shipyardHome, params string[] args)

@@ -14,6 +14,8 @@ export function caseSurfaces(testCase: Case, inventory: CoverageInventory): stri
 		const found = classifyCliCase(testCase, inventory.cli.commands);
 		return found ? [found.target] : [];
 	}
+	// The RPC steps of a site case only prepare its data. The surfaces of a site case are the routes that it reads.
+	if (testCase.surface === "site") return [...new Set(testCase.steps.flatMap((step) => ("get" in step ? [`route:GET ${step.get.split("?")[0]}`] : [])))];
 	if (testCase.surface === "rpc") return [...new Set(testCase.steps.map((step) => `rpc:${step.method}`))];
 	const surfaces = new Set<string>();
 	for (const step of testCase.steps) {

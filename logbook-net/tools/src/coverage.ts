@@ -124,16 +124,20 @@ export type CaseIndex = {
 	mcpTools: Set<string>;
 	mcpToolsList: boolean;
 	mcpResources: Set<string>;
+	/** The website routes that a site case reads, as `GET /api/name`. */
+	siteRoutes: Set<string>;
 };
 
 export function indexCases(cases: Case[], inventory: CoverageInventory): CaseIndex {
-	const index: CaseIndex = { cli: new Map(), rpc: new Set(), mcpTools: new Set(), mcpToolsList: false, mcpResources: new Set() };
+	const index: CaseIndex = { cli: new Map(), rpc: new Set(), mcpTools: new Set(), mcpToolsList: false, mcpResources: new Set(), siteRoutes: new Set() };
 	for (const testCase of cases) {
 		if (testCase.surface === "cli") {
 			const found = classifyCliCase(testCase, inventory.cli.commands);
 			if (found) index.cli.set(found.target, (index.cli.get(found.target) ?? new Set()).add(found.kind));
 		} else if (testCase.surface === "rpc") {
 			for (const step of testCase.steps) index.rpc.add(step.method);
+		} else if (testCase.surface === "site") {
+			for (const step of testCase.steps) if ("get" in step) index.siteRoutes.add(`GET ${step.get.split("?")[0]}`);
 		} else {
 			for (const step of testCase.steps) {
 				const params = (step.params ?? {}) as { name?: unknown; uri?: unknown };
@@ -168,7 +172,7 @@ export function missingCases(surface: Surface, inventory: CoverageInventory, ind
 		case "mcp-resource":
 			return index.mcpResources.has(surface.id.slice("mcp-resource:".length)) ? [] : ["an MCP resources/read case"];
 		case "website-route":
-			return ["a site case (the case format has no site surface yet, so a slice cannot claim a website route)"];
+			return index.siteRoutes.has(surface.id.slice("route:".length)) ? [] : ["a site case (a get step of the route)"];
 		case "host-route":
 		case "storage":
 			return [];

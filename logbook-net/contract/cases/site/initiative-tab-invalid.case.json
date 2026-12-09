@@ -1,0 +1,14 @@
+{
+	"id": "site/initiative-tab-invalid",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/api/initiative-tab?initiative=x&tab=bogus",
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/initiative-tab?tab=issues",
+			"expectStatus": 400
+		}
+	]
+}

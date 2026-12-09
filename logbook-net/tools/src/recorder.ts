@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CliCase, McpCase, McpStep, RpcCase } from "./cases.ts";
+import type { CliCase, McpCase, McpStep, RpcCase, SiteCase } from "./cases.ts";
 import { createNormalizer } from "./normalize.ts";
 
 export type Observation = Record<string, unknown>;
@@ -9,9 +9,18 @@ export type Observation = Record<string, unknown>;
 /** A recording failed. The recorder must not write a golden file for it. */
 export class RecordingError extends Error {}
 
-export type CliTarget = { command: string[]; timeoutMs?: number };
+/** `storeMcpCommand` starts an MCP server that works over the store of the case, for a case with `needsStore`: the TypeScript release server cannot (see legacy-mcp.ts). */
+export type CliTarget = { command: string[]; timeoutMs?: number; storeMcpCommand?: string[] };
 /** `projectIdentityHeader` is the name of the header that carries the project identity: the TypeScript release and the .NET host name it differently. */
-export type RpcTarget = { url: string; issueToken(tenantId: string): Promise<string>; newTenantId(): string; projectIdentityHeader: string; actorSubject?: string };
+export type RpcTarget = {
+	url: string;
+	/** The base URL of the website routes when they are not served at `url`: the TypeScript release has them in a host of their own. */
+	siteUrl?: string;
+	issueToken(tenantId: string): Promise<string>;
+	newTenantId(): string;
+	projectIdentityHeader: string;
+	actorSubject?: string;
+};
 
 // AGENT_LOGBOOK_API_URL points the .NET candidate at the API host that a parity check starts; the TypeScript CLI ignores it.
 const PASSTHROUGH_ENV = ["PATH", "LANG", "TMPDIR", "SystemRoot", "AGENT_LOGBOOK_API_URL"];
@@ -97,7 +106,7 @@ export async function recordMcp(target: CliTarget, testCase: McpCase): Promise<O
 		const timeoutMs = target.timeoutMs ?? 60_000;
 		let child: ReturnType<typeof Bun.spawn>;
 		try {
-			child = Bun.spawn([...target.command, "--mcp"], { cwd: workspace, env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+			child = Bun.spawn([...(testCase.needsStore && target.storeMcpCommand ? target.storeMcpCommand : target.command), "--mcp"], { cwd: workspace, env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
 		} catch (error) {
 			throw new RecordingError(`${testCase.id}: cannot start ${target.command.join(" ")} --mcp: ${(error as Error).message}`);
 		}
@@ -256,25 +265,31 @@ export function substitute(value: unknown, bindings: Record<string, unknown>): u
 	return value;
 }
 
-export async function recordRpc(target: RpcTarget, testCase: RpcCase): Promise<Observation> {
+export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase): Promise<Observation> {
 	const tenantId = target.newTenantId();
 	const token = await target.issueToken(tenantId);
 	const bindings: Record<string, unknown> = {};
 	const steps: unknown[] = [];
 	for (const [index, step] of testCase.steps.entries()) {
-		const label = `${testCase.id} step ${index + 1} (${step.method})`;
+		const isGet = "get" in step;
+		const label = `${testCase.id} step ${index + 1} (${isGet ? `GET ${step.get}` : step.method})`;
 		let status: number;
 		let body: unknown;
 		try {
-			const response = await fetch(`${target.url}/rpc`, {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					...(token ? { authorization: `Bearer ${token}` } : {}),
-					...(testCase.projectIdentity ? { [target.projectIdentityHeader]: testCase.projectIdentity } : {})
-				},
-				body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: step.method, params: substitute(step.params ?? {}, bindings) })
-			});
+			const headers = {
+				"content-type": "application/json",
+				...(token ? { authorization: `Bearer ${token}` } : {}),
+				...(testCase.projectIdentity && !isGet ? { [target.projectIdentityHeader]: testCase.projectIdentity } : {}),
+				// The TypeScript site host reads the tenant of the case from here. The .NET host has one tenant and ignores the header.
+				...(isGet ? { "x-parity-tenant": tenantId } : {})
+			};
+			const response = isGet
+				? await fetch(`${target.siteUrl ?? target.url}${substitute(step.get, bindings) as string}`, { headers })
+				: await fetch(`${target.url}/rpc`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: step.method, params: substitute(step.params ?? {}, bindings) })
+				});
 			status = response.status;
 			const text = await response.text();
 			try {
@@ -285,6 +300,13 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase): Promise<O
 		} catch (error) {
 			if (error instanceof RecordingError) throw new RecordingError(`${label}: ${error.message}`);
 			throw new RecordingError(`${label}: request failed: ${(error as Error).message}`);
+		}
+		if (isGet) {
+			const expected = step.expectStatus ?? 200;
+			if (status !== expected) throw new RecordingError(`${label}: HTTP ${status}, expected ${expected}: ${JSON.stringify(body)}`);
+			if (step.as) bindings[step.as] = body;
+			steps.push({ method: "GET", path: substitute(step.get, bindings), status, body });
+			continue;
 		}
 		const failed = status < 200 || status >= 300 || (body as { error?: unknown } | null)?.error !== undefined;
 		if (failed !== (step.expectError === true)) {

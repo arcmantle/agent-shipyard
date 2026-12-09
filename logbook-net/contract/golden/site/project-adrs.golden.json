@@ -1,0 +1,149 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Parity initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "5de71408b16028d24782e060c99baeef22d480980498ddc7b8064086be011393",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "adr",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "current",
+					"title": "Recorded ADR",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "f9935ed3b52b43d908da71cebbb9bcb3070e6183ecc08149160d9bb6abf96e8f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "adr",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "current",
+					"title": "Project ADR",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiativeAdrs": [
+					{
+						"adrs": [
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "5de71408b16028d24782e060c99baeef22d480980498ddc7b8064086be011393",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#3>",
+								"kind": "adr",
+								"priority": null,
+								"reference": "<ref#2>",
+								"revision": 1,
+								"shortReference": "<sref#2>",
+								"status": "current",
+								"title": "Recorded ADR",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							}
+						],
+						"initiative": {
+							"category": null,
+							"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "draft",
+							"title": "Parity initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				],
+				"projectAdrs": [
+					{
+						"body": "",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "f9935ed3b52b43d908da71cebbb9bcb3070e6183ecc08149160d9bb6abf96e8f",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#4>",
+						"kind": "adr",
+						"priority": null,
+						"reference": "<ref#3>",
+						"revision": 1,
+						"shortReference": "<sref#3>",
+						"status": "current",
+						"title": "Project ADR",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				]
+			},
+			"method": "GET",
+			"path": "/api/project-adrs?project=site-project-adrs",
+			"status": 200
+		}
+	]
+}

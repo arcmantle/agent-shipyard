@@ -1,0 +1,10 @@
+{
+	"steps": [
+		{
+			"body": "Invalid initiative detail request.",
+			"method": "GET",
+			"path": "/api/initiative-detail",
+			"status": 400
+		}
+	]
+}

@@ -27,7 +27,7 @@ if (cases.length === 0) {
 }
 
 // Only an rpc case needs the TypeScript API host and PostgreSQL; cli and mcp cases run the built CLI alone.
-const legacy = cases.some((testCase) => testCase.surface === "rpc") ? await startLegacy(logbookRoot) : undefined;
+const legacy = cases.some((testCase) => testCase.surface === "rpc" || testCase.surface === "site") ? await startLegacy(logbookRoot) : undefined;
 const cli = legacy?.cli ?? legacyCli(logbookRoot);
 let failures = 0;
 try {

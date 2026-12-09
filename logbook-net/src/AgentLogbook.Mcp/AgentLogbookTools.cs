@@ -170,6 +170,74 @@ internal sealed class AgentLogbookTools(AgentLogbookMcpOptions options)
 				cancellationToken);
 		}, cancellationToken);
 
+	// ---- resource list ----
+
+	/// <summary>The entities without a structural owner, as pages of summaries in entity ID order. The other resources of the TypeScript tool are not ported yet.</summary>
+	public async Task<CallToolResult> ResourceListAsync(McpServer server, ResourceListRequest request, CancellationToken cancellationToken)
+	{
+		const string fallback = "Orphan list failed.";
+		const string oversized = "Orphan list failed. Error details exceed the response budget. No page was returned. Check authorization and restart without continuation.";
+		if (request.Resource != "orphanEntity")
+		{
+			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity resource only.", fallback, oversized);
+		}
+
+		if (request.Kind is "" || request.Continuation is { Length: 0 or > 2048 })
+		{
+			return Failure("Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.", fallback, oversized);
+		}
+
+		try
+		{
+			var scope = await ResolveScopeAsync(server, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			var requestHash = PageContinuations.RequestHash(new JsonObject
+			{
+				["tool"] = "resource_list",
+				["resource"] = "orphanEntity",
+				["operation"] = "list",
+				["projectIdentity"] = scope.ProjectIdentity,
+				["workspaceRoot"] = scope.WorkspaceRoot,
+				["kind"] = request.Kind,
+				["order"] = "id-asc",
+			});
+			var after = continuations.Read(request.Continuation, requestHash, "entity_orphans");
+			var orphans = (await store.ListOrphansAsync(request.Kind, cancellationToken))
+				.Where(entity => after is null || string.CompareOrdinal(entity.Id, after) > 0)
+				.OrderBy(entity => entity.Id, StringComparer.Ordinal)
+				.ToList();
+
+			CallToolResult ResponseAt(int count) => Result(new JsonObject
+			{
+				["entities"] = new JsonArray([.. orphans.Take(count).Select(entity => (JsonNode)WithReads(entity))]),
+				["nextContinuation"] = count > 0 && count < orphans.Count ? continuations.Issue(requestHash, orphans[count - 1].Id) : null,
+			});
+
+			var response = ResponseAt(0);
+			for (var count = 1; count <= orphans.Count; count++)
+			{
+				var candidate = ResponseAt(count);
+				if (Size(candidate) > ResponseBudgetBytes)
+				{
+					if (count == 1)
+					{
+						throw new InvalidOperationException($"Entity summary exceeds the 65536-byte response budget. No page was returned. Use agent-logbook show {orphans[0].Reference} --json for complete details.");
+					}
+
+					break;
+				}
+
+				response = candidate;
+			}
+
+			return response;
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return Failure(exception.Message, fallback, oversized);
+		}
+	}
+
 	// ---- next work ----
 
 	private const string NextWorkFallback = "Next-work read failed.";
@@ -919,6 +987,20 @@ public sealed record ResourceShowRequest
 
 	[System.ComponentModel.Description("The ID, reference, or short reference of the entity.")]
 	public required string Reference { get; init; }
+}
+
+/// <summary>The input of <c>resource_list</c>: the entities without a structural owner. The other resources of the TypeScript tool are not ported yet.</summary>
+public sealed record ResourceListRequest
+{
+	[System.ComponentModel.Description("The resource kind. Only orphanEntity is available.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity")]
+	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("Only entities of this kind.")]
+	public string? Kind { get; init; }
+
+	[System.ComponentModel.Description("The nextContinuation of the previous page of the same request.")]
+	public string? Continuation { get; init; }
 }
 
 /// <summary>The input of <c>resource_edit</c>: an entity edit. The other resources of the TypeScript tool are not ported yet.</summary>

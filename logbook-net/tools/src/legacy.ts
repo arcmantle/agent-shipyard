@@ -1,4 +1,6 @@
+import { createServer, type Server } from "node:http";
 import path from "node:path";
+import { legacyStoreMcpCommand } from "./legacy-mcp.ts";
 import type { CliTarget, RpcTarget } from "./recorder.ts";
 
 /** The TypeScript checkout with built packages. `AGENT_LOGBOOK_TS_ROOT` points to another checkout (for example a worktree without a build). */
@@ -11,7 +13,15 @@ export function legacyCli(logbookRoot: string): CliTarget {
 	// The recorded process runs with an isolated HOME, so a version-manager shim for `node` would not work: use the real binary.
 	const nodeBinary = Bun.spawnSync(["node", "-p", "process.execPath"]).stdout.toString().trim();
 	if (!nodeBinary) throw new Error("cannot resolve the node binary");
-	return { command: [nodeBinary, path.join(logbookRoot, "packages/cli/dist/cli.js")] };
+	// The MCP cases that need a store run the tool code of the checkout through a bundle of legacy-mcp.ts, not the release server with its background daemon.
+	let storeMcpCommand: string[] | undefined;
+	return {
+		command: [nodeBinary, path.join(logbookRoot, "packages/cli/dist/cli.js")],
+		// The bundle takes a few seconds to build, so it is built when the first case that needs a store asks for it.
+		get storeMcpCommand() {
+			return (storeMcpCommand ??= legacyStoreMcpCommand(logbookRoot, nodeBinary));
+		}
+	};
 }
 
 export type Legacy = { cli: CliTarget; rpc: RpcTarget; close(): Promise<void> };
@@ -23,9 +33,13 @@ const APP_URL = process.env.AGENT_ISSUES_TEST_PG_APP_URL ?? "postgres://agent_is
 export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 	const api = await import(path.join(logbookRoot, "packages/api-pg/dist/index.js"));
 	const cleanup = await import(path.join(logbookRoot, "packages/api-pg/dist/db/test-tenant-cleanup.js"));
+	const core = await import(path.join(logbookRoot, "packages/core/dist/index.js"));
+	const siteRoutes = await import(path.join(logbookRoot, "packages/core/dist/site/site-routes.js"));
+	const confirmations = await import(path.join(logbookRoot, "packages/core/dist/site/confirmation-tokens.js"));
 	const adminPool = api.createPgPool({ connectionString: ADMIN_URL });
 	const appPool = api.createPgPool({ connectionString: APP_URL });
 	let server: { server: { close(): void; address(): unknown; once(event: string, listener: () => void): void } } | undefined;
+	let site: Server | undefined;
 	try {
 		await api.migratePgDatabase(adminPool);
 		const authProvider = new api.LocalAuthProvider({ secret: "parity-recorder-only-secret" });
@@ -36,16 +50,42 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 			port: 0
 		});
 		await new Promise<void>((resolve) => server!.server.once("listening", resolve));
+		const apiUrl = `http://127.0.0.1:${(server.server.address() as { port: number }).port}`;
+		// The website routes of the release (site-routes.ts) over an HttpStore of the API host, as the cloud site reads. A site request names the tenant
+		// and the login of its case in headers, because the host serves every case in turn.
+		site = createServer((request, response) => {
+			const tenant = String(request.headers["x-parity-tenant"] ?? "");
+			const bearer = String(request.headers.authorization ?? "").replace(/^Bearer /, "");
+			void siteRoutes.handleSiteRequest(request, response, {
+				defaultTenant: tenant,
+				clients: new Set(),
+				confirmationTokens: new confirmations.ConfirmationTokenStore(Date.now),
+				instructionVersion: () => "parity",
+				resolveAsset: () => undefined,
+				openStore: async (scope: { projectIdentity?: string }) => ({
+					store: new core.HttpStore({ baseUrl: apiUrl, bearerToken: bearer, tenantId: tenant, projectIdentity: scope.projectIdentity }),
+					dbPath: apiUrl,
+					owner: { type: "cloud", tenantId: tenant, userId: "parity-user" },
+					backend: "cloud"
+				})
+			}).catch((error: unknown) => {
+				response.writeHead(500, { "Content-Type": "text/plain" });
+				response.end(error instanceof Error ? error.message : "site route failed");
+			});
+		});
+		await new Promise<void>((resolve) => site!.listen(0, "127.0.0.1", resolve));
 		return {
 			cli: legacyCli(logbookRoot),
 			rpc: {
-				url: `http://127.0.0.1:${(server.server.address() as { port: number }).port}`,
+				url: apiUrl,
+				siteUrl: `http://127.0.0.1:${(site.address() as { port: number }).port}`,
 				issueToken: (tenantId: string) => authProvider.issueToken({ userId: "parity-user", tenantId }) as Promise<string>,
 				newTenantId: () => cleanup.createTestTenantId() as string,
 				projectIdentityHeader: "x-agent-issues-project-identity",
 				actorSubject: "parity-user"
 			},
 			async close() {
+				site?.close();
 				server?.server.close();
 				await cleanup.cleanupTestTenants(adminPool);
 				await adminPool.end();
@@ -53,6 +93,7 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 			}
 		};
 	} catch (error) {
+		site?.close();
 		server?.server.close();
 		await adminPool.end();
 		await appPool.end();

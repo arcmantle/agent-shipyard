@@ -1,0 +1,10 @@
+{
+	"steps": [
+		{
+			"body": "Invalid entity relations request.",
+			"method": "GET",
+			"path": "/api/entity-relations",
+			"status": 400
+		}
+	]
+}

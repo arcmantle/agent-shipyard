@@ -1,0 +1,42 @@
+{
+	"id": "site/scoping",
+	"surface": "site",
+	"projectIdentity": "site-scope-a",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Scoped initiative"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Scoped issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"get": "/api/initiative-detail?project=site-scope-b&initiative=${initiative.id}"
+		},
+		{
+			"get": "/api/initiative-tab?project=site-scope-b&initiative=${initiative.id}&tab=issues"
+		},
+		{
+			"get": "/api/entity-relations?project=site-scope-b&entity=${issue.id}"
+		},
+		{
+			"get": "/api/initiative-detail?project=site-scope-a&initiative=%20${initiative.id}%20"
+		},
+		{
+			"get": "/api/initiative-detail?project=site-scope-a&tenant=no-such-tenant&initiative=${initiative.id}"
+		},
+		{
+			"get": "/api/initiative-detail?project=site-scope-a&project=site-scope-b&initiative=${initiative.id}"
+		}
+	]
+}

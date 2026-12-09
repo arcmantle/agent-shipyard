@@ -1,0 +1,19 @@
+{
+	"id": "site/initiative-detail",
+	"surface": "site",
+	"projectIdentity": "site-initiative-detail",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative",
+				"body": "Initiative body"
+			}
+		},
+		{
+			"get": "/api/initiative-detail?project=site-initiative-detail&initiative=${initiative.id}"
+		}
+	]
+}

@@ -1,0 +1,212 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "ea4fc317590f8be8eac9a286899571f7898d1f67c529e6b5d207198fbbf27a8a",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Tab initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "cc915dd2af4245df228a49a51d564df8660e4980e8a99a1107203d8293f535e3",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "adr",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "current",
+					"title": "Tab ADR",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [
+					{
+						"body": "",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "cc915dd2af4245df228a49a51d564df8660e4980e8a99a1107203d8293f535e3",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#3>",
+						"kind": "adr",
+						"priority": null,
+						"reference": "<ref#2>",
+						"revision": 1,
+						"shortReference": "<sref#2>",
+						"status": "current",
+						"title": "Tab ADR",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				],
+				"relations": [],
+				"tab": "adrs"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=adrs",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [],
+				"relations": [],
+				"tab": "plans"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=plans",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [],
+				"relations": [],
+				"tab": "prds"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=prds",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [],
+				"relations": [],
+				"tab": "userStories"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=userStories",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [],
+				"relations": [],
+				"tab": "debt"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=debt",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [
+					{
+						"body": "",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "ea4fc317590f8be8eac9a286899571f7898d1f67c529e6b5d207198fbbf27a8a",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#2>",
+						"kind": "initiative",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "draft",
+						"title": "Tab initiative",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					{
+						"body": "",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "cc915dd2af4245df228a49a51d564df8660e4980e8a99a1107203d8293f535e3",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#3>",
+						"kind": "adr",
+						"priority": null,
+						"reference": "<ref#2>",
+						"revision": 1,
+						"shortReference": "<sref#2>",
+						"status": "current",
+						"title": "Tab ADR",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				],
+				"relations": [
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#4>",
+						"fromId": "<uuid#2>",
+						"toId": "<uuid#3>",
+						"type": "records"
+					}
+				],
+				"tab": "graph"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=graph",
+			"status": 200
+		},
+		{
+			"body": {
+				"context": {
+					"context": {
+						"contentHash": "",
+						"createdAt": null,
+						"createdBy": null,
+						"exists": false,
+						"id": null,
+						"key": "<uuid#2>",
+						"reference": null,
+						"revision": 0,
+						"scopeEntityId": "<uuid#2>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Tab initiative",
+						"shortReference": null,
+						"summary": "Glossary of initiative-specific domain terms for Tab initiative.",
+						"title": "Tab initiative Context",
+						"updatedAt": null,
+						"updatedBy": null
+					},
+					"terms": []
+				},
+				"records": [],
+				"relations": [],
+				"tab": "context"
+			},
+			"method": "GET",
+			"path": "/api/initiative-tab?project=site-tab-others&initiative=<uuid#2>&tab=context",
+			"status": 200
+		}
+	]
+}

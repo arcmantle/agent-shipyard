@@ -71,7 +71,7 @@ const candidate = (testCase: Case): Promise<Observation> => {
 
 let legacy: Awaited<ReturnType<typeof import("./legacy.ts").startLegacy>> | undefined;
 const legacyModule = mode === "diff" ? await import("./legacy.ts") : undefined;
-if (legacyModule && cases.some((testCase) => testCase.surface === "rpc")) legacy = await legacyModule.startLegacy(legacyModule.legacyRoot(netRoot));
+if (legacyModule && cases.some((testCase) => testCase.surface === "rpc" || testCase.surface === "site")) legacy = await legacyModule.startLegacy(legacyModule.legacyRoot(netRoot));
 const legacyCliTarget = legacyModule?.legacyCli(legacyModule.legacyRoot(netRoot));
 const goldenRoot = path.join(netRoot, "contract/golden");
 let report;

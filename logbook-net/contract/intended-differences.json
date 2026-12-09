@@ -258,5 +258,50 @@
 		"match": "^<ref#1> revision",
 		"replace": "<uuid#1> revision",
 		"reason": "The TypeScript CLI recording ran over the local SQLite store, which reports the reference of a materialized entity revision. The API host over PostgreSQL, which the .NET tool always uses, reports the stable ID (see the rpc/entity-history recording)."
+	},
+	{
+		"id": "mcp-next-work-text-command",
+		"cases": "mcp/entity-next-work",
+		"path": "/steps/1/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "(?<=\"command\":\")agent-issues(?=\")",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-next-work-initiative-command",
+		"cases": "mcp/entity-next-work",
+		"path": "/steps/1/response/result/structuredContent/initiative/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-next-work-issue-command",
+		"cases": "mcp/entity-next-work",
+		"path": "/steps/1/response/result/structuredContent/available/0/issue/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-orphan-list-text-command",
+		"cases": "mcp/resource-list-orphan-entity*",
+		"path": "/steps/1/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "(?<=\"command\":\")agent-issues(?=\")",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-orphan-list-entity-command",
+		"cases": "mcp/resource-list-orphan-entity*",
+		"path": "/steps/1/response/result/structuredContent/entities/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
 	}
 ]

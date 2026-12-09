@@ -150,3 +150,19 @@ test("MCP cases need an initialize step first, and tools only apply to tools/lis
 	expect(() => validateCase({ ...base, steps: [{ method: "initialize" }, { method: "tools/list", omit: "x" }] }, "f")).toThrow(CaseError);
 	expect(validateCase({ ...base, steps: [{ method: "initialize" }] }, "f").surface).toBe("mcp");
 });
+
+test("a site case takes get steps under /api beside the RPC steps that prepare its data", () => {
+	const ok = { id: "site/x", surface: "site", projectIdentity: "p", steps: [{ method: "createEntity", params: {} }, { get: "/api/project-adrs?project=p", expectStatus: 200 }] };
+	expect(validateCase(ok, "f")).toBeDefined();
+	expect(() => validateCase({ ...ok, steps: [{ get: "/rpc" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, steps: [{ get: "/api/x", expectStatus: "ok" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, steps: [{ path: "/api/x" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, id: "rpc/x" }, "f")).toThrow(CaseError);
+});
+
+test("needsStore applies to MCP cases and must be a boolean", () => {
+	const mcp = { id: "mcp/x", surface: "mcp", workspace: { folder: "x" }, steps: [{ method: "initialize" }] };
+	expect(validateCase({ ...mcp, needsStore: true }, "f")).toBeDefined();
+	expect(() => validateCase({ ...mcp, needsStore: "yes" }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ id: "cli/x", surface: "cli", workspace: { folder: "x" }, argv: [], stdout: "json", needsStore: true }, "f")).toThrow(CaseError);
+});

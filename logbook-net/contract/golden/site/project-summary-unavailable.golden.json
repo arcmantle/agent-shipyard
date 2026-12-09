@@ -1,0 +1,12 @@
+{
+	"steps": [
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/project-summary",
+			"status": 200
+		}
+	]
+}

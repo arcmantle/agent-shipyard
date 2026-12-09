@@ -1,0 +1,56 @@
+{
+	"id": "site/initiative-tab",
+	"surface": "site",
+	"projectIdentity": "site-initiative-tab",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"as": "prd",
+			"method": "createEntity",
+			"params": {
+				"kind": "prd",
+				"title": "Tab PRD",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "story",
+			"method": "createEntity",
+			"params": {
+				"kind": "userStory",
+				"title": "Tab story",
+				"parentId": "${prd.id}"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Tab issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${issue.id}",
+				"toId": "${story.id}",
+				"relationType": "fixes"
+			}
+		},
+		{
+			"get": "/api/initiative-tab?project=site-initiative-tab&initiative=${initiative.id}&tab=issues"
+		},
+		{
+			"get": "/api/initiative-tab?project=site-initiative-tab&initiative=${initiative.id}&tab=overview"
+		}
+	]
+}

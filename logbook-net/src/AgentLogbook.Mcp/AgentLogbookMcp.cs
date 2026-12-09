@@ -44,6 +44,14 @@ public static class AgentLogbookMcp
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
+					tools.ResourceListAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "resource_list",
+						Description = "List resources without changes. Set request.resource to orphanEntity (optional kind). Keep each request unchanged during traversal. Paged routes return nextContinuation; copy it into request.continuation until null. Pages are live reads, not snapshots. Use returned read references for complete details.",
+						ReadOnly = true,
+					}),
+				McpServerTool.Create(
 					tools.ResourceEditAsync,
 					new McpServerToolCreateOptions
 					{

@@ -21,15 +21,26 @@ export type RpcCase = { id: string; surface: "rpc"; projectIdentity?: string; st
  * the `result` (after `tools`) from the observation of both implementations: use it only for a protocol detail of the SDK version that has no behavior, and name it in the case. `as` binds the response `result` for `${name.field}`.
  */
 export type McpStep = { method: string; params?: unknown; as?: string; tools?: string[]; pick?: string[]; omit?: string[] };
-/** An MCP case runs the CLI with `--mcp` in the workspace. `setup` is the same as for a CLI case. */
+/**
+ * An MCP case runs the CLI with `--mcp` in the workspace. `setup` is the same as for a CLI case. `needsStore` marks a case whose tools read or write the
+ * store: the TypeScript server then runs through `legacy-mcp.ts`, over the store that the setup commands filled.
+ */
 export type McpCase = {
 	id: string;
 	surface: "mcp";
 	workspace: { folder: string; files?: Record<string, string> };
 	setup?: { argv: string[]; as?: string }[];
+	needsStore?: boolean;
 	steps: McpStep[];
 };
-export type Case = CliCase | RpcCase | McpCase;
+/** One request of a site case: a GET of a website route under `/api`. `as` binds the parsed JSON body; `expectStatus` is the HTTP status that the case expects (default 200). */
+export type SiteGetStep = { as?: string; get: string; expectStatus?: number };
+/**
+ * A site case drives the website read routes of the host under `/api`. Its steps run in order on one tenant: an RPC step prepares the data, a `get` step
+ * reads a route and is observed. `projectIdentity` is the project of the RPC steps; a route names its project in its own `project` query parameter.
+ */
+export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; steps: (RpcStep | SiteGetStep)[] };
+export type Case = CliCase | RpcCase | McpCase | SiteCase;
 
 export class CaseError extends Error {}
 
@@ -40,7 +51,7 @@ export function validateCase(value: unknown, source: string): Case {
 	if (!value || typeof value !== "object") return fail("case must be an object");
 	const item = value as Record<string, unknown>;
 	if (typeof item.id !== "string" || !/^[a-z0-9-]+\/[a-z0-9-]+$/.test(item.id)) return fail("id must be <surface>/<name>");
-	if (item.surface !== "cli" && item.surface !== "rpc" && item.surface !== "mcp") return fail("surface must be cli, rpc or mcp");
+	if (item.surface !== "cli" && item.surface !== "rpc" && item.surface !== "mcp" && item.surface !== "site") return fail("surface must be cli, rpc, mcp or site");
 	if (!item.id.startsWith(`${item.surface}/`)) return fail("id must start with the surface");
 	if (item.surface === "cli" || item.surface === "mcp") {
 		const workspace = item.workspace as { folder?: unknown } | undefined;
@@ -53,6 +64,7 @@ export function validateCase(value: unknown, source: string): Case {
 				if (step.as !== undefined && typeof step.as !== "string") return fail("setup as must be a string");
 			}
 		}
+		if (item.needsStore !== undefined && (item.surface !== "mcp" || typeof item.needsStore !== "boolean")) return fail("needsStore must be a boolean and applies to mcp cases only");
 		if (item.surface === "cli") {
 			if (item.stdout !== "json" && item.stdout !== "text") return fail("stdout must be json or text");
 			if (item.expectExitCode !== undefined && !Number.isInteger(item.expectExitCode)) return fail("expectExitCode must be an integer");
@@ -73,7 +85,12 @@ export function validateCase(value: unknown, source: string): Case {
 		if (!Array.isArray(item.steps) || item.steps.length === 0) return fail("steps must be a non-empty array");
 		if (item.projectIdentity !== undefined && (typeof item.projectIdentity !== "string" || item.projectIdentity.length === 0)) return fail("projectIdentity must be a non-empty string");
 		for (const step of item.steps as Record<string, unknown>[]) {
-			if (!step || typeof step.method !== "string") return fail("each step needs a method");
+			if (item.surface === "site" && step && typeof step.get === "string") {
+				if (!/^\/api\/[a-z0-9/-]+(\?.*)?$/.test(step.get)) return fail("a get step must be a path under /api");
+				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
+				continue;
+			}
+			if (!step || typeof step.method !== "string") return fail(item.surface === "site" ? "each step needs a method or a get" : "each step needs a method");
 		}
 	}
 	return item as unknown as Case;
