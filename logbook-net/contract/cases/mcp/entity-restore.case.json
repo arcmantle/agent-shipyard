@@ -1,0 +1,114 @@
+{
+	"id": "mcp/entity-restore",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-life-restore"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Parity issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		},
+		{
+			"argv": [
+				"show",
+				"${issue.reference}",
+				"--json"
+			],
+			"as": "shown"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_edit",
+				"arguments": {
+					"request": {
+						"resource": "entity",
+						"entityId": "${issue.reference}",
+						"title": "Edited",
+						"expectedRevision": 1,
+						"expectedContentHash": "${shown.entity.contentHash}"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "entity_restore_inspect",
+				"arguments": {
+					"entityId": "${issue.id}",
+					"revision": 1
+				}
+			},
+			"as": "inspection"
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "entity_restore",
+				"arguments": {
+					"entityId": "${issue.id}",
+					"revision": 1,
+					"confirmationToken": "${inspection.structuredContent.confirmationToken}"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "entity_restore",
+				"arguments": {
+					"entityId": "${issue.id}",
+					"revision": 1,
+					"confirmationToken": "00000000-0000-4000-8000-000000000000"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "entity_restore_inspect",
+				"arguments": {
+					"entityId": "${issue.id}",
+					"revision": 99
+				}
+			}
+		}
+	]
+}

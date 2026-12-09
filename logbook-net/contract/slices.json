@@ -41,7 +41,7 @@
 		{
 			"id": "entity-lifecycle",
 			"claimed": true,
-			"description": "Entity edit, status change, body replacement, archive, move, delete, revision history, materialization and restore through the Local API host, the CLI, and the TypeScript HttpStore. The MCP tools of the lifecycle and the website routes are not part of this claim yet.",
+			"description": "Entity edit, status change, body replacement, archive, move, delete, revision history, materialization and restore through the Local API host, the CLI, the MCP tools, the website routes, and the TypeScript HttpStore. The website reads an entity through GET /api/entity-detail and writes through POST /api/project-mutation; the TypeScript website has no route for history or materialization, which stay RPC methods and the MCP tool resource_history.",
 			"surfaces": [
 				"cli:status",
 				"cli:edit",
@@ -58,7 +58,16 @@
 				"rpc:deleteEntity",
 				"rpc:listEntityHistory",
 				"rpc:materializeEntityRevision",
-				"rpc:restoreEntityRevision"
+				"rpc:restoreEntityRevision",
+				"mcp:resource_edit",
+				"mcp:resource_delete",
+				"mcp:entity_status",
+				"mcp:entity_move",
+				"mcp:entity_archive",
+				"mcp:entity_restore_inspect",
+				"mcp:entity_restore",
+				"route:GET /api/entity-detail",
+				"route:POST /api/project-mutation"
 			],
 			"storage": [
 				{
@@ -548,18 +557,13 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink, relation_query, resource_edit, resource_delete, entity_status, entity_move, entity_archive, entity_restore_inspect and entity_restore are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink and relation_query are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",
 				"mcp:context_conflicts",
 				"mcp:context_search",
 				"mcp:context_term_define",
-				"mcp:entity_archive",
-				"mcp:entity_move",
-				"mcp:entity_restore",
-				"mcp:entity_restore_inspect",
-				"mcp:entity_status",
 				"mcp:initiative_bundle",
 				"mcp:instruction_inspect",
 				"mcp:instruction_reset",
@@ -577,8 +581,6 @@
 				"mcp:relation_unlink",
 				"mcp:resource_body",
 				"mcp:resource_create",
-				"mcp:resource_delete",
-				"mcp:resource_edit",
 				"mcp:tenant_rename"
 			]
 		},
@@ -587,7 +589,6 @@
 			"reason": "Owned by the Website integration slices. A site case reads the routes that a slice claims; the routes listed here have no case yet.",
 			"surfaces": [
 				"route:GET /events",
-				"route:GET /api/entity-detail",
 				"route:GET /api/instructions/catalog",
 				"route:POST /api/instructions/changes",
 				"route:GET /api/instructions/compare",
@@ -607,7 +608,6 @@
 				"route:GET /api/plan-entries",
 				"route:GET /api/project-debt",
 				"route:GET /api/project-graph",
-				"route:POST /api/project-mutation",
 				"route:GET /api/projects",
 				"route:GET /api/snapshot",
 				"route:GET /site-config.json",

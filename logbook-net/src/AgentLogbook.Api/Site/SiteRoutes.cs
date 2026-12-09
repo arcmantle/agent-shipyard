@@ -141,6 +141,22 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
+		MapRead("/api/entity-detail", async site =>
+		{
+			var entity = Trimmed(site.Query["entity"]);
+			if (entity is null)
+			{
+				return Invalid("Invalid entity detail request.");
+			}
+
+			var details = (await site.CallAsync(EntityRpc.GetDetailsMethod, new JsonObject { ["entityId"] = entity }))!;
+			return await site.HasSelectedProjectEntityAsync(details["entity"]!["kind"]!.GetValue<string>(), details["entity"]!["id"]!.GetValue<string>())
+				? Json(details)
+				: Json(Unavailable());
+		});
+
+		MapProjectMutation(endpoints, authProvider, dataSource, registry, logger);
+
 		MapSearchReads(MapRead);
 	}
 

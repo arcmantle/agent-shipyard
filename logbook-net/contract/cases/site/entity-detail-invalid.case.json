@@ -1,0 +1,10 @@
+{
+	"id": "site/entity-detail-invalid",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/api/entity-detail",
+			"expectStatus": 400
+		}
+	]
+}
