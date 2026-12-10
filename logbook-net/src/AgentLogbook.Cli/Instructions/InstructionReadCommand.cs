@@ -11,7 +11,7 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Cli.Instructions;
 
 /// <summary>
-/// The read side of the <c>instruction</c> family (the command, its subcommand map and its dispatch are in InstructionWriteCommands.cs): retrieve, preview, list, compare, dependencies, history and revision. Each subcommand sends
+/// The read side of the <c>instruction</c> family (the command, its subcommand map and its dispatch are in InstructionWriteCommands.cs): retrieve, preview, list, read, compare, dependencies, history and revision. Each subcommand sends
 /// the RPC call that the TypeScript command sends, for the release of this tool, and prints the same text or JSON. The RPC results split a text in
 /// <c>frontmatter</c> and <c>body</c>; the human output joins them again, as the TypeScript host gives the whole text.
 /// </summary>
@@ -49,6 +49,15 @@ internal sealed partial class InstructionCommand
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
 		var result = await store.ListInstructionSourcesAsync(CliApp.Version, cancellationToken);
 		Print(invocation, result, string.Join("\n", result.Items.Select(item => $"{item.Key}\t{item.Source.Type}\trevision {item.Source.Revision}")), keepNulls: true);
+		return 0;
+	}
+
+	private static async Task<int> ReadAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var key = RequirePositional(invocation, "instruction read <key> [--json]");
+		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
+		var result = await store.ReadInstructionSourceAsync(CliApp.Version, key, cancellationToken);
+		PrintText(invocation, result, result.Frontmatter + result.Body);
 		return 0;
 	}
 

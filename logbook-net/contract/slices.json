@@ -543,6 +543,7 @@
 				"rpc:retrieveInstruction",
 				"cli:instruction list",
 				"cli:instruction preview",
+				"cli:instruction read",
 				"cli:instruction retrieve",
 				"mcp:instruction_retrieve"
 			],
@@ -629,13 +630,6 @@
 			"reason": "Ported and tested in .NET (CloudMigrateCommandTests), with parity cases for its failures (no remote saved login, with and without --json, and an unknown option). The success path, the dry-run output and the help need a remote service with a remote saved login, which no case can create, and the TypeScript help has no entry for cloud migrate.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "CLI family: instructions",
-			"reason": "The command read is in the help of the TypeScript CLI (instruction read <key>, with --json) and has no .NET command: the .NET family has no read subcommand, so a case would fail on the .NET side. The method readInstructionSource is ported (slice instruction-reads). Port the command, then add the cases cli/instruction-read-json-success and -human-success.",
-			"surfaces": [
-				"cli:instruction read"
 			]
 		},
 		{

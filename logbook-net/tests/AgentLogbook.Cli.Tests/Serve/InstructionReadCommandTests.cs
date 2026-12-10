@@ -55,6 +55,22 @@ public class InstructionReadCommandTests
 	}
 
 	[Test]
+	public async Task Read_prints_the_source_text_with_its_includes_and_with_json_the_result()
+	{
+		await using var host = await StartHostAsync();
+		var workspace = NewWorkspace();
+
+		var json = JsonElement.Parse(Run(workspace, host, "instruction", "read", Skill, "--json").Out);
+		var human = Run(workspace, host, "instruction", "read", Skill);
+
+		await Assert.That(json.GetProperty("key").GetString()).IsEqualTo(Skill);
+		await Assert.That(json.GetProperty("version").GetString()).IsEqualTo(CliApp.Version);
+		await Assert.That(human.Exit).IsEqualTo(0);
+		await Assert.That(human.Out).IsEqualTo(json.GetProperty("frontmatter").GetString() + json.GetProperty("body").GetString());
+		await Assert.That(human.Out).Contains("<!-- include:");
+	}
+
+	[Test]
 	public async Task List_prints_one_line_for_each_instruction()
 	{
 		await using var host = await StartHostAsync();
