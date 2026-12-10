@@ -1,0 +1,54 @@
+{
+	"id": "cli/backfill-bodies-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "backfill-bodies-human-project",
+		"files": {
+			"authored.md": "Authored body.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Empty issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Authored issue",
+				"--parent",
+				"${initiative.reference}",
+				"--body-file",
+				"authored.md",
+				"--json"
+			],
+			"as": "authored"
+		}
+	],
+	"argv": [
+		"backfill-bodies",
+		"--kinds",
+		"initiative,issue"
+	],
+	"stdout": "text"
+}

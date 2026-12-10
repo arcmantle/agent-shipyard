@@ -180,6 +180,12 @@ public static class AgentLogbookMcp
 				McpServerTool.Create(
 					tools.EntityRestoreAsync,
 					new McpServerToolCreateOptions { Name = "entity_restore", Description = "Restore an entity revision after inspection confirmation." }),
+				McpServerTool.Create(
+					tools.BodyBackfillInspectAsync,
+					new McpServerToolCreateOptions { Name = "body_backfill_inspect", Description = "Inspect body backfill impact and get a confirmation token." }),
+				McpServerTool.Create(
+					tools.BodyBackfillAsync,
+					new McpServerToolCreateOptions { Name = "body_backfill", Description = "Backfill tracker bodies after inspection confirmation." }),
 			],
 		});
 		await server.RunAsync(cancellationToken);

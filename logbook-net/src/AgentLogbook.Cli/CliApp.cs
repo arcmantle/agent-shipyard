@@ -50,6 +50,7 @@ public static class CliApp
 		new DeleteTenantCommand(),
 		new RenameTenantCommand(),
 		new SqlCommand(),
+		new BackfillBodiesCommand(),
 		new HostCommand(),
 		new HelpCommand(),
 		new SchemaCommand(),

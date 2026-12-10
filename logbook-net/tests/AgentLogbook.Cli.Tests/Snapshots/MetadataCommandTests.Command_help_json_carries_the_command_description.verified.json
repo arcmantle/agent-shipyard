@@ -226,6 +226,14 @@
       ]
     },
     {
+      "name": "backfill-bodies",
+      "summary": "Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.",
+      "usage": [
+        "agent-logbook backfill-bodies [--kinds \u003Ccomma-separated kinds\u003E] [--dry-run] [--force]",
+        "agent-logbook backfill-bodies --all-tenants --json"
+      ]
+    },
+    {
       "name": "host",
       "summary": "Show, stop, or restart the background Local API host.",
       "usage": [

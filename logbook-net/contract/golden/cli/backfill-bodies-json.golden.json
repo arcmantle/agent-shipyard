@@ -1,0 +1,91 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"command": "backfill-bodies",
+		"dbPath": "<data-store>",
+		"dryRun": false,
+		"force": false,
+		"kinds": [
+			"project",
+			"epic",
+			"version",
+			"initiative",
+			"issue",
+			"prd",
+			"userStory",
+			"adr"
+		],
+		"scope": "current-tenant",
+		"tenants": [
+			{
+				"byKind": [
+					{
+						"considered": 1,
+						"kind": "project",
+						"skipped": 0,
+						"updated": 1
+					},
+					{
+						"considered": 1,
+						"kind": "epic",
+						"skipped": 0,
+						"updated": 1
+					},
+					{
+						"considered": 0,
+						"kind": "version",
+						"skipped": 0,
+						"updated": 0
+					},
+					{
+						"considered": 1,
+						"kind": "initiative",
+						"skipped": 0,
+						"updated": 1
+					},
+					{
+						"considered": 2,
+						"kind": "issue",
+						"skipped": 1,
+						"updated": 1
+					},
+					{
+						"considered": 0,
+						"kind": "prd",
+						"skipped": 0,
+						"updated": 0
+					},
+					{
+						"considered": 0,
+						"kind": "userStory",
+						"skipped": 0,
+						"updated": 0
+					},
+					{
+						"considered": 0,
+						"kind": "adr",
+						"skipped": 0,
+						"updated": 0
+					}
+				],
+				"considered": 5,
+				"dryRun": false,
+				"force": false,
+				"kinds": [
+					"project",
+					"epic",
+					"version",
+					"initiative",
+					"issue",
+					"prd",
+					"userStory",
+					"adr"
+				],
+				"skipped": 1,
+				"tenantId": "<local-tenant>",
+				"updated": 4
+			}
+		]
+	}
+}
