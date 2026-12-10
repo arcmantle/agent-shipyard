@@ -543,7 +543,7 @@
 		},
 		{
 			"group": "CLI family: plugin",
-			"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install. The .NET command writes the generated Local plugin folder to logbook/plugin in the Shipyard data folder and does not run a host CLI, so no parity case drives it. It is tested in .NET (PluginInstallCommandTests, PluginPackageTests). The host options of plugin install belong to a later issue.",
+			"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install. The .NET command writes the generated Local plugin folder to logbook/plugin in the Shipyard data folder and does not run a host CLI, so no parity case drives it. It is tested in .NET (PluginInstallCommandTests, PluginPackageTests). The host options (--host, --vscode) and the version warning of MCP are tested in .NET with a fake host runner (PluginHostOptionTests, PluginVersionCheckTests, McpServerTests).",
 			"surfaces": [
 				"cli:agent init"
 			]

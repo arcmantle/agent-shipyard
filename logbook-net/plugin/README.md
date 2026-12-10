@@ -20,6 +20,20 @@ The command writes the plugin to `logbook/plugin` in the Shipyard data folder (`
 
 The plugin folder is a local plugin and a local marketplace. It is not published.
 
+Add the plugin to a host with one command:
+
+```bash
+agent-logbook plugin install --host copilot
+agent-logbook plugin install --host claude
+agent-logbook plugin install --vscode
+```
+
+`--host` adds the folder as a local marketplace and installs the plugin with the host command line. `--vscode` adds the folder to the VS Code setting `chat.pluginLocations`. Use `--vscode-settings <file>` for another settings file. A settings file with comments is not changed; add the folder by hand.
+
+For any other host, configure an MCP server by hand with the command `agent-logbook` and the argument `--mcp`. The generated `mcp.json` in the plugin folder shows the entry.
+
+If the version of the installed plugin differs from the tool version, the MCP server prints a warning on standard error. It does not change the plugin folder. Run `agent-logbook plugin install` again.
+
 ## Included
 
 - An issue-first Agent Logbook custom agent for scoped implementation work.

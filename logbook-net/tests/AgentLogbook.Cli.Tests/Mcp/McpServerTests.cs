@@ -38,6 +38,22 @@ public class McpServerTests
 	}
 
 	[Test]
+	public async Task The_server_warns_on_standard_error_when_the_plugin_version_differs_and_does_not_change_the_plugin_folder()
+	{
+		var home = Directory.CreateTempSubdirectory("logbook-mcp-home-").FullName;
+		var plugin = Path.Combine(home, "logbook", "plugin");
+		AgentLogbook.Instructions.PluginInstaller.Install(AgentLogbook.Instructions.PluginPackage.Create("0.0.1-old"), plugin);
+		var manifest = Path.Combine(plugin, "plugin.json");
+		var before = File.ReadAllText(manifest);
+		await using var mcp = McpProcess.Start(NewWorkspace("version-warning"), home, []);
+
+		await mcp.InitializeAsync();
+
+		await Assert.That(mcp.Error).Contains("warning:").And.Contains("version 0.0.1-old").And.Contains($"tool has version {CliApp.Version}");
+		await Assert.That(File.ReadAllText(manifest)).IsEqualTo(before);
+	}
+
+	[Test]
 	public async Task Project_identity_uses_the_folder_of_the_process_when_the_host_offers_no_root()
 	{
 		var workspace = NewWorkspace("fallback-folder");

@@ -12,6 +12,8 @@ using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
 using AgentLogbook.Cli.Serve;
+using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Instructions;
 using AgentLogbook.Mcp;
 
 namespace AgentLogbook.Cli;
@@ -100,6 +102,19 @@ public static class CliApp
 		{
 			HumanConsole.WriteLine(stderr, $"{CommandName}: {usage}");
 			return 1;
+		}
+
+		try
+		{
+			var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable ?? Environment.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+			if (PluginVersionCheck.Warning(Path.Combine(folder.Path, PluginInstallCommand.FolderName), Version) is { } warning)
+			{
+				HumanConsole.WriteLine(stderr, $"{CommandName}: warning: {warning}");
+			}
+		}
+		catch (ShipyardDataFolderException)
+		{
+			// The version check is a hint. An unusable data folder fails later, where the server needs it.
 		}
 
 		await AgentLogbookMcp.RunStdioAsync(
