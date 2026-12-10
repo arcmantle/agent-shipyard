@@ -198,7 +198,14 @@ internal static partial class ArchiveSchema
 
 	private static readonly Rule Hash = Pattern(HashPattern, "expected a SHA-256 hash in lower-case hexadecimal");
 
-	private static readonly Rule Time = Pattern(TimePattern, "expected a UTC date and time");
+	private static readonly Rule Time = (value, path) =>
+	{
+		Pattern(TimePattern, "expected a UTC date and time")(value, path);
+		if (!DateTime.TryParse(((JsonValue)value!).GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out _))
+		{
+			throw Invalid(path, "expected a UTC date and time");
+		}
+	};
 
 	private static readonly Rule Base64 = Pattern(Base64Pattern, "expected base64 text");
 

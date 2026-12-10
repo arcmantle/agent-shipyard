@@ -70,7 +70,7 @@ internal static partial class ProjectArchive
 
 		if (exists)
 		{
-			ArchiveSchema.ValidateManifest(ParseJson(File.ReadAllText(manifestPath, Utf8), "manifest.json"));
+			ArchiveSchema.ValidateManifest(ParseJson(Utf8.GetString(File.ReadAllBytes(manifestPath)), "manifest.json"));
 		}
 
 		var parent = Path.GetDirectoryName(output) ?? output;
@@ -80,7 +80,12 @@ internal static partial class ProjectArchive
 		var files = new List<string>();
 		void WriteFile(string file, string content)
 		{
-			var target = Path.Combine(staging, file);
+			var target = Path.GetFullPath(Path.Combine(staging, file));
+			if (!target.StartsWith(staging + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+			{
+				throw new ArchiveException($"Invalid archive path: {file}.");
+			}
+
 			Directory.CreateDirectory(Path.GetDirectoryName(target)!);
 			File.WriteAllText(target, content, Utf8);
 			files.Add(Path.Combine(output, file));
@@ -215,7 +220,7 @@ internal static partial class ProjectArchive
 
 			try
 			{
-				return File.ReadAllText(resolved, Utf8);
+				return Utf8.GetString(File.ReadAllBytes(resolved));
 			}
 			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 			{
@@ -425,9 +430,12 @@ internal static partial class ProjectArchive
 	{
 		try
 		{
-			return JsonNode.Parse(text);
+			var node = JsonNode.Parse(text);
+			// JsonNode accepts duplicate member names and fails later, so the document parser (which refuses them) checks the text here.
+			using var checkedDocument = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+			return node;
 		}
-		catch (JsonException exception)
+		catch (Exception exception) when (exception is JsonException or ArgumentException)
 		{
 			throw new ArchiveException($"Invalid project archive: {file}: {exception.Message}");
 		}

@@ -1,0 +1,132 @@
+{
+	"id": "rpc/migration-bundle-instructions",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "counts",
+			"method": "importMigrationBundle",
+			"params": {
+				"bundle": {
+					"chains": {
+						"entities": [],
+						"contexts": [],
+						"contextTerms": [],
+						"issueComments": [],
+						"planEntries": [],
+						"users": []
+					},
+					"relations": [],
+					"issueBreakdownDrafts": [],
+					"projectSettings": [],
+					"instructions": {
+						"overrides": [
+							{
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"body": "Use short sentences.\n",
+								"revision": 2,
+								"contentHash": "eb52d91cb3c1f82bf8130a16a857cf9a781dd0596bbd7a9c25db7f4ab826f217",
+								"defaultVersion": "1.0.0"
+							}
+						],
+						"personalFragments": [
+							{
+								"itemKey": "fragment/personal-note",
+								"body": "Always name the issue.\n",
+								"revision": 1,
+								"contentHash": "39ce948cef5752719da8188e6d97fd8e934b91962230686e29f1a2500a77e5a2",
+								"removed": false
+							}
+						],
+						"history": [
+							{
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"body": "Use plain sentences.\n",
+								"revision": 1,
+								"contentHash": "de96260ad584fb1248d4f24d2b9d4d34eeceeba2a98f62362d6a2c4454cec804",
+								"defaultVersion": "1.0.0",
+								"isDefault": true
+							},
+							{
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"body": "Use short sentences.\n",
+								"revision": 2,
+								"contentHash": "eb52d91cb3c1f82bf8130a16a857cf9a781dd0596bbd7a9c25db7f4ab826f217",
+								"defaultVersion": "1.0.0",
+								"isDefault": false
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"method": "countMigrationRecords"
+		},
+		{
+			"method": "exportMigrationBundle"
+		},
+		{
+			"method": "importMigrationBundle",
+			"params": {
+				"bundle": {
+					"chains": {
+						"entities": [],
+						"contexts": [],
+						"contextTerms": [],
+						"issueComments": [],
+						"planEntries": [],
+						"users": []
+					},
+					"relations": [],
+					"issueBreakdownDrafts": [],
+					"projectSettings": [],
+					"instructions": {
+						"overrides": [
+							{
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"body": "Use short sentences.\n",
+								"revision": 2,
+								"contentHash": "eb52d91cb3c1f82bf8130a16a857cf9a781dd0596bbd7a9c25db7f4ab826f217",
+								"defaultVersion": "1.0.0"
+							}
+						],
+						"personalFragments": [
+							{
+								"itemKey": "fragment/personal-note",
+								"body": "Always name the issue.\n",
+								"revision": 1,
+								"contentHash": "39ce948cef5752719da8188e6d97fd8e934b91962230686e29f1a2500a77e5a2",
+								"removed": false
+							}
+						],
+						"history": [
+							{
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"body": "Use plain sentences.\n",
+								"revision": 1,
+								"contentHash": "de96260ad584fb1248d4f24d2b9d4d34eeceeba2a98f62362d6a2c4454cec804",
+								"defaultVersion": "1.0.0",
+								"isDefault": true
+							},
+							{
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"body": "Use short sentences.\n",
+								"revision": 2,
+								"contentHash": "eb52d91cb3c1f82bf8130a16a857cf9a781dd0596bbd7a9c25db7f4ab826f217",
+								"defaultVersion": "1.0.0",
+								"isDefault": false
+							}
+						]
+					}
+				}
+			},
+			"expectError": true
+		}
+	]
+}

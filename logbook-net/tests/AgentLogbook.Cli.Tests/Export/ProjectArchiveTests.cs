@@ -207,8 +207,20 @@ public class ProjectArchiveTests
 		await Assert.That(Damage(node => node["extra"] = 1)).Contains("structure.json.extra: unrecognized member");
 		await Assert.That(Damage(node => node["chains"]!["entities"]![0]!["head"]!["contentHash"] = "ABC")).Contains("contentHash: expected a SHA-256 hash");
 		await Assert.That(Damage(node => node["chains"]!["entities"]![0]!["head"]!["createdAt"] = "yesterday")).Contains("createdAt: expected a UTC date and time");
+		await Assert.That(Damage(node => node["chains"]!["entities"]![0]!["head"]!["createdAt"] = "2026-13-45T99:99:99Z")).Contains("createdAt: expected a UTC date and time");
 		await Assert.That(Damage(node => node["chains"]!["entities"]![0]!["head"]!["kind"] = "nonsense")).Contains("kind: unknown value");
 		await Assert.That(Damage(node => node["chains"]!["entities"]![0]!["deltas"] = JsonNode.Parse("""[{"x":1}]"""))).Contains("deltas[0]");
+	}
+
+	[Test]
+	public async Task A_manifest_with_duplicate_member_names_is_an_archive_error()
+	{
+		var folder = UnpackFixture();
+		File.WriteAllText(Path.Combine(folder, "manifest.json"), """{"format":"agent-logbook-project","version":1,"version":1}""");
+
+		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(folder));
+
+		await Assert.That(failure.Message).StartsWith("Invalid project archive: manifest.json");
 	}
 
 	[Test]

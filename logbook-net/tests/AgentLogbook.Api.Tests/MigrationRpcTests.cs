@@ -73,6 +73,44 @@ public class MigrationRpcTests
 	}
 
 	[Test]
+	public async Task The_personal_instructions_of_the_login_move_with_the_bundle_and_count()
+	{
+		var (host, dataSource) = await StartAsync();
+		await using var hostScope = host;
+		await using var dataScope = dataSource;
+		var body = "Use short sentences.\n";
+		var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)));
+		var bundle = new
+		{
+			chains = new { entities = Array.Empty<object>(), contexts = Array.Empty<object>(), contextTerms = Array.Empty<object>(), issueComments = Array.Empty<object>(), planEntries = Array.Empty<object>(), users = Array.Empty<object>() },
+			relations = Array.Empty<object>(),
+			issueBreakdownDrafts = Array.Empty<object>(),
+			projectSettings = Array.Empty<object>(),
+			instructions = new
+			{
+				overrides = new[] { new { itemKey = "skill/example", kind = "skill", body, revision = 2, contentHash = hash, defaultVersion = "1.0.0" } },
+				personalFragments = new[] { new { itemKey = "fragment/note", body, revision = 1, contentHash = hash, removed = false } },
+				history = new[] { new { itemKey = "skill/example", kind = "skill", body, revision = 2, contentHash = hash, defaultVersion = "1.0.0", isDefault = false } },
+			},
+		};
+
+		var imported = (await CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle })).GetProperty("result");
+		var counts = (await CallAsync(host, MigrationRpc.CountMigrationRecordsMethod)).GetProperty("result");
+		var exported = (await CallAsync(host, MigrationRpc.ExportMigrationBundleMethod)).GetProperty("result").GetProperty("instructions");
+		var again = await CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle });
+
+		await Assert.That(imported.GetProperty("instructionOverrides").GetInt32()).IsEqualTo(1);
+		await Assert.That(imported.GetProperty("instructionPersonalFragments").GetInt32()).IsEqualTo(1);
+		await Assert.That(imported.GetProperty("instructionHistory").GetInt32()).IsEqualTo(1);
+		await Assert.That(counts.GetRawText()).IsEqualTo(imported.GetRawText());
+		await Assert.That(exported.GetProperty("overrides")[0].GetProperty("body").GetString()).IsEqualTo(body);
+		await Assert.That(exported.GetProperty("personalFragments")[0].GetProperty("itemKey").GetString()).IsEqualTo("fragment/note");
+		await Assert.That(exported.GetProperty("history").GetArrayLength()).IsEqualTo(1);
+		await Assert.That(again.GetProperty("error").GetProperty("message").GetString())
+			.IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
+	}
+
+	[Test]
 	public async Task A_missing_bundle_or_section_is_an_invalid_migration_bundle()
 	{
 		var (host, dataSource) = await StartAsync();

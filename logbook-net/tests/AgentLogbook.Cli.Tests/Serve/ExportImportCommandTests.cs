@@ -123,6 +123,42 @@ public class ExportImportCommandTests
 	}
 
 	[Test]
+	public async Task The_personal_instructions_of_the_login_travel_in_the_archive_only_with_include_instructions()
+	{
+		await using var source = await StartHostAsync();
+		var sourceWorkspace = NewWorkspace("archive-owner-source");
+		Printed(Run(sourceWorkspace, source, null, "create", "initiative", "--title", "With instructions", "--json"));
+		var plain = Printed(Run(sourceWorkspace, source, null, "export", "project", "--output", "plain", "--json"));
+		var read = ProjectArchive.Read(plain.GetProperty("outputPath").GetString()!);
+		static string Hash(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+		var instructions = new MigrationInstructions(
+			[new("skill/review", "skill", "Override.\n", 2, Hash("Override.\n"), "1.0.0")],
+			[new("fragment/note", 1, "Note.\n", Hash("Note.\n"), false)],
+			[new("skill/review", 1, "skill", "Default.\n", Hash("Default.\n"), "1.0.0", true)]);
+		var archiveFolder = Path.Combine(sourceWorkspace, "with-instructions");
+		ProjectArchive.Write(read.Bundle with { Instructions = instructions }, read.Manifest.ProjectId, archiveFolder, sourceWorkspace, includeInstructions: true, force: false);
+
+		await using var destination = await StartHostAsync();
+		var destinationWorkspace = NewWorkspace("archive-owner-destination");
+		var imported = Printed(Run(destinationWorkspace, destination, null, "import", archiveFolder, "--include-instructions", "--json"));
+		var projectId = imported.GetProperty("projectId").GetString()!;
+		var withInstructions = Printed(Run(destinationWorkspace, destination, projectId, "export", "project", "--output", "again", "--include-instructions", "--json"));
+		var without = Printed(Run(destinationWorkspace, destination, projectId, "export", "project", "--output", "again-plain", "--json"));
+
+		await Assert.That(imported.GetProperty("counts").GetProperty("instructionOverrides").GetInt32()).IsEqualTo(1);
+		await Assert.That(imported.GetProperty("counts").GetProperty("instructionPersonalFragments").GetInt32()).IsEqualTo(1);
+		await Assert.That(imported.GetProperty("counts").GetProperty("instructionHistory").GetInt32()).IsEqualTo(1);
+		var again = ProjectArchive.Read(withInstructions.GetProperty("outputPath").GetString()!);
+		await Assert.That(again.Manifest.InstructionsIncluded).IsTrue();
+		await Assert.That(again.Bundle.Instructions.Overrides.Single().Body).IsEqualTo("Override.\n");
+		await Assert.That(again.Bundle.Instructions.PersonalFragments.Single().ItemKey).IsEqualTo("fragment/note");
+		await Assert.That(again.Bundle.Instructions.History.Single().IsDefault).IsTrue();
+		await Assert.That(ProjectArchive.Read(without.GetProperty("outputPath").GetString()!).Bundle.Instructions.Count).IsEqualTo(0);
+		await Assert.That(RelativeFiles(without).Any(file => file.StartsWith("instructions", StringComparison.Ordinal))).IsFalse();
+		await Assert.That(RelativeFiles(withInstructions).Count(file => file.StartsWith("instructions", StringComparison.Ordinal))).IsEqualTo(3);
+	}
+
+	[Test]
 	public async Task An_archive_with_the_instruction_flag_needs_include_instructions_to_import()
 	{
 		await using var source = await StartHostAsync();

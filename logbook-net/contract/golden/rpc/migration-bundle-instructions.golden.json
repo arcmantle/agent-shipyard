@@ -1,0 +1,132 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": 0,
+					"contextTerms": 0,
+					"contexts": 0,
+					"entities": 0,
+					"instructionHistory": 2,
+					"instructionOverrides": 1,
+					"instructionPersonalFragments": 1,
+					"issueBreakdownDrafts": 0,
+					"issueComments": 0,
+					"planEntries": 0,
+					"projectSettings": 0,
+					"relations": 0,
+					"revisionEntries": 0
+				}
+			},
+			"method": "importMigrationBundle",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": 0,
+					"contextTerms": 0,
+					"contexts": 0,
+					"entities": 0,
+					"instructionHistory": 2,
+					"instructionOverrides": 1,
+					"instructionPersonalFragments": 1,
+					"issueBreakdownDrafts": 0,
+					"issueComments": 0,
+					"planEntries": 0,
+					"projectSettings": 0,
+					"relations": 0,
+					"revisionEntries": 0
+				}
+			},
+			"method": "countMigrationRecords",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"chains": {
+						"completionObservations": [],
+						"contextTerms": [],
+						"contexts": [],
+						"entities": [],
+						"issueComments": [],
+						"planEntries": [],
+						"users": [
+							{
+								"authenticationSubject": "<actor>",
+								"displayName": null,
+								"id": "<uuid#1>",
+								"updatedAt": "<timestamp>"
+							}
+						]
+					},
+					"instructions": {
+						"history": [
+							{
+								"body": "Use plain sentences.\n",
+								"contentHash": "de96260ad584fb1248d4f24d2b9d4d34eeceeba2a98f62362d6a2c4454cec804",
+								"defaultVersion": "1.0.0",
+								"isDefault": true,
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"revision": 1
+							},
+							{
+								"body": "Use short sentences.\n",
+								"contentHash": "eb52d91cb3c1f82bf8130a16a857cf9a781dd0596bbd7a9c25db7f4ab826f217",
+								"defaultVersion": "1.0.0",
+								"isDefault": false,
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"revision": 2
+							}
+						],
+						"overrides": [
+							{
+								"body": "Use short sentences.\n",
+								"contentHash": "eb52d91cb3c1f82bf8130a16a857cf9a781dd0596bbd7a9c25db7f4ab826f217",
+								"defaultVersion": "1.0.0",
+								"itemKey": "skill/example",
+								"kind": "skill",
+								"revision": 2
+							}
+						],
+						"personalFragments": [
+							{
+								"body": "Always name the issue.\n",
+								"contentHash": "39ce948cef5752719da8188e6d97fd8e934b91962230686e29f1a2500a77e5a2",
+								"itemKey": "fragment/personal-note",
+								"removed": false,
+								"revision": 1
+							}
+						]
+					},
+					"issueBreakdownDrafts": [],
+					"projectSettings": [],
+					"relations": []
+				}
+			},
+			"method": "exportMigrationBundle",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "The migration target already contains records. Migrate only into an empty tenant."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "importMigrationBundle",
+			"status": 200
+		}
+	]
+}
