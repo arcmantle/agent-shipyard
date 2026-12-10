@@ -13,6 +13,7 @@ public sealed class CommandCatalog
 	public const string JsonOption = "--json";
 	public const string PrettyOption = "--pretty";
 	public const string HelpOption = "--help";
+	public const string ProjectIdentityOption = "--project-identity";
 	public const string VersionOption = "--version";
 
 	public static IReadOnlyList<OptionSpec> GlobalOptions { get; } =
@@ -126,6 +127,8 @@ public sealed class CommandCatalog
 		command.Options.Add(new Option<bool>(JsonOption) { Description = GlobalOptions[0].Description, Arity = ArgumentArity.Zero });
 		command.Options.Add(new Option<bool>(PrettyOption) { Description = GlobalOptions[1].Description, Arity = ArgumentArity.Zero });
 		command.Options.Add(new Option<bool>(HelpOption, "-h") { Description = GlobalOptions[2].Description, Arity = ArgumentArity.Zero });
+		// Every TypeScript command accepts this option, and its help does not list it, so no spec names it either.
+		command.Options.Add(new Option<string>(ProjectIdentityOption) { Description = "Use this project identity instead of the identity of the workspace.", Arity = ArgumentArity.ExactlyOne, Hidden = true });
 	}
 
 	private static string[] OptionNames(OptionSpec spec)
