@@ -48,14 +48,19 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return await ReadContextAsync(server, request, cancellationToken);
 		}
 
+		if (request.Resource == "issueBreakdown")
+		{
+			return await ReadIssueBreakdownAsync(server, request, cancellationToken);
+		}
+
 		if (request.Resource != "entity")
 		{
-			return Failure($"Unsupported resource: {request.Resource}. This release reads the entity, planEntry, context and contextTerm resources only.", string.Empty, string.Empty);
+			return Failure($"Unsupported resource: {request.Resource}. This release reads the entity, planEntry, context, contextTerm and issueBreakdown resources only.", string.Empty, string.Empty);
 		}
 
 		try
 		{
-			if (string.IsNullOrEmpty(request.Reference))
+			if (string.IsNullOrEmpty(request.Reference) || request.Action is not null || request.DraftId is not null || request.TargetId is not null)
 			{
 				throw new ToolInputException("Invalid resource_show input: an entity needs reference.");
 			}
@@ -1046,12 +1051,22 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private sealed class ToolInputException(string message) : Exception(message);
 }
 
-/// <summary>The input of <c>resource_show</c>: the entity, planEntry, context and contextTerm resources. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_show</c>: the entity, planEntry, context, contextTerm and issueBreakdown resources. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceShowRequest
 {
-	[System.ComponentModel.Description("The resource kind: entity, planEntry, context or contextTerm.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "context", "contextTerm")]
+	[System.ComponentModel.Description("The resource kind: entity, planEntry, context, contextTerm or issueBreakdown.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "context", "contextTerm", "issueBreakdown")]
 	public required string Resource { get; init; }
+
+	[System.ComponentModel.Description("issueBreakdown only: show (with draftId) or latest (with targetId).")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("show", "latest")]
+	public string? Action { get; init; }
+
+	[System.ComponentModel.Description("issueBreakdown show only: the ID of the draft.")]
+	public string? DraftId { get; init; }
+
+	[System.ComponentModel.Description("issueBreakdown latest only: the ID, reference, or short reference of the initiative or user story.")]
+	public string? TargetId { get; init; }
 
 	[System.ComponentModel.Description("context and contextTerm only: the ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
 	public string? ScopeRef { get; init; }

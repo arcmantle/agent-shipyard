@@ -1,0 +1,82 @@
+{
+	"id": "mcp/resource-show-issue-breakdown",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-breakdown-show",
+		"files": {
+			"issues.json": "{\"issues\":[{\"key\":\"first\",\"title\":\"Issue first\",\"outcome\":\"Outcome first.\",\"workMode\":\"AFK\",\"scope\":[\"Scope item.\"],\"acceptanceCriteria\":[\"Criterion.\"],\"relationReferences\":[]}]}\n"
+		}
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"issue-breakdown",
+				"create",
+				"${initiative.reference}",
+				"--input-file",
+				"issues.json",
+				"--json"
+			],
+			"as": "draft"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_show",
+				"arguments": {
+					"request": {
+						"resource": "issueBreakdown",
+						"action": "show",
+						"draftId": "${draft.id}"
+					}
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_show",
+				"arguments": {
+					"request": {
+						"resource": "issueBreakdown",
+						"action": "latest",
+						"targetId": "${initiative.reference}"
+					}
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		}
+	]
+}
