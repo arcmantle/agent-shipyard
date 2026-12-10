@@ -311,7 +311,7 @@ The RPC methods `exportMigrationBundle`, `importMigrationBundle`, `restoreProjec
 - Difference on purpose: a call without a bundle, or with a missing section, fails with `Invalid migration bundle: <section> must be ...`. The TypeScript host fails there with a TypeError. A project bundle with a missing parent entity fails with `Archive parent is missing: <reference>.`, where TypeScript fails with a TypeError.
 - The parity cases are `export-migration-bundle` (an empty tenant), `import-migration-bundle`, `migration-bundle-instructions` (personal instructions), `restore-project-bundle` and `restore-project-bundle-errors`. They use literal bundles and compare the counts; they do not export after an import, because the export lists rows by creation time and ID (see canonical chains) and the import adds a user for the login.
 - `MigrationBundleStoreTests` and `MigrationRpcTests` cover the move between two tenants, the rollback, the owner rule, the restore and the validation rules.
-- Not part of this slice: the Markdown exports, and the storage-driver groups "migration bundle" and "project archive" (they use `setProspectorSettings` and `getDatabaseSnapshot`, so they stay unclaimed until those methods are ported). The project archive files and the commands `export` and `import` are in the next section.
+- Not part of this slice: the Markdown exports. The storage-driver groups "migration bundle" and "project archive" run on the authenticated test host, because their tests need a tenant of their own. The project archive files and the commands `export` and `import` are in the next section.
 
 ## Project archive, export project and import
 
