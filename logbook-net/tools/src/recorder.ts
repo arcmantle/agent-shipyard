@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import type { CliCase, McpCase, McpStep, RpcCase, SiteCase } from "./cases.ts";
@@ -25,6 +25,8 @@ export type RpcTarget = {
 // AGENT_LOGBOOK_API_URL points the .NET candidate at the API host that a parity check starts; the TypeScript CLI ignores it.
 const PASSTHROUGH_ENV = ["PATH", "LANG", "TMPDIR", "SystemRoot", "AGENT_LOGBOOK_API_URL"];
 
+const FAKE_CREDENTIAL_TOOL = path.join(import.meta.dir, "fake-credential-tool.ts");
+
 type Prepared = { root: string; home: string; workspace: string; env: Record<string, string>; bindings: Record<string, unknown>; literals: Record<string, string> };
 
 /**
@@ -47,6 +49,7 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 		}
 		const env: Record<string, string> = { HOME: home, USERPROFILE: home, AGENT_ISSUES_NO_DAEMON: "1", NO_COLOR: "1", VITEST: "true" };
 		for (const key of PASSTHROUGH_ENV) if (process.env[key] !== undefined) env[key] = process.env[key]!;
+		if ("fakeCredentialStore" in testCase && testCase.fakeCredentialStore) installFakeCredentialTools(root, env, testCase.id);
 
 		// Setup commands run first in the same home and workspace. Their JSON output binds `${name.field}` for later arguments.
 		const bindings: Record<string, unknown> = {};
@@ -78,6 +81,26 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 	} catch (error) {
 		rmSync(root, { recursive: true, force: true });
 		throw error;
+	}
+}
+
+/**
+ * Puts fake `security` and `secret-tool` programs first in PATH, backed by a file in the case folder, so a command that writes the saved login
+ * cannot reach the real operating-system credential store. The recording fails when PATH does not resolve to the fake.
+ */
+function installFakeCredentialTools(root: string, env: Record<string, string>, caseId: string): void {
+	if (process.platform === "win32") throw new RecordingError(`${caseId}: fakeCredentialStore has no fake for Windows`);
+	const binFolder = path.join(root, "fake-bin");
+	mkdirSync(binFolder);
+	for (const name of ["security", "secret-tool"]) {
+		const wrapper = path.join(binFolder, name);
+		writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${FAKE_CREDENTIAL_TOOL}" "$0" "$@"\n`);
+		chmodSync(wrapper, 0o755);
+	}
+	env.PATH = `${binFolder}${path.delimiter}${env.PATH ?? ""}`;
+	env.FAKE_CREDENTIAL_STORE = path.join(root, "fake-credentials.json");
+	for (const name of ["security", "secret-tool"]) {
+		if (Bun.which(name, { PATH: env.PATH }) !== path.join(binFolder, name)) throw new RecordingError(`${caseId}: PATH does not resolve ${name} to the fake credential tool`);
 	}
 }
 

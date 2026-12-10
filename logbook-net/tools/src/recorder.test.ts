@@ -174,3 +174,29 @@ test("needsStore applies to MCP cases and must be a boolean", () => {
 	expect(() => validateCase({ ...mcp, needsStore: "yes" }, "f")).toThrow(CaseError);
 	expect(() => validateCase({ id: "cli/x", surface: "cli", workspace: { folder: "x" }, argv: [], stdout: "json", needsStore: true }, "f")).toThrow(CaseError);
 });
+
+const credentialScript = path.join(dir, "credential-cli.mjs");
+writeFileSync(credentialScript, `
+import { spawnSync } from "node:child_process";
+const run = (...args) => spawnSync("security", args, { encoding: "utf8" });
+const before = run("find-generic-password", "-a", "account", "-s", "service", "-w");
+run("add-generic-password", "-a", "account", "-s", "service", "-w", "secret", "-U");
+const after = run("find-generic-password", "-a", "account", "-s", "service", "-w");
+console.log(JSON.stringify({ before: before.status, after: after.stdout, path: process.env.PATH.split(":")[0] }));
+`);
+
+test("fakeCredentialStore routes the credential tools to a fake in the case folder", async () => {
+	if (process.platform === "win32") return;
+	const recorded = await recordCli({ command: [process.execPath, credentialScript], timeoutMs: 10000 }, cliCase([], { fakeCredentialStore: true }));
+	const observed = recorded.stdout as { before: number; after: string; path: string };
+	expect(observed.before).toBe(44);
+	expect(observed.after).toBe("secret\n");
+	expect(observed.path).toContain("fake-bin");
+});
+
+test("fakeCredentialStore applies to cli cases and must be a boolean", () => {
+	const base = { id: "cli/x", surface: "cli", workspace: { folder: "x" }, argv: [], stdout: "json" };
+	expect(validateCase({ ...base, fakeCredentialStore: true }, "f")).toBeDefined();
+	expect(() => validateCase({ ...base, fakeCredentialStore: "yes" }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ id: "mcp/x", surface: "mcp", workspace: { folder: "x" }, steps: [{ method: "initialize" }], fakeCredentialStore: true }, "f")).toThrow(CaseError);
+});

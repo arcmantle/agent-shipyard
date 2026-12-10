@@ -24,7 +24,7 @@ internal static class CliStore
 	/// <summary>The failures of routing, transport and the API host. Anything else is a defect and is not hidden.</summary>
 	public static bool IsReportable(Exception exception) => exception is ShipyardDataFolderException or InvalidBackendRouteException
 		or LocalApiUnavailableException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
-		or RpcException or NextWorkException or JsonException or UriFormatException;
+		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or JsonException or UriFormatException;
 
 	/// <summary>Prints a failure and returns the exit code: <c>{"error":"..."}</c> with <c>--json</c>, else <c>agent-logbook &lt;command&gt;: ...</c>.</summary>
 	public static int Fail(CliInvocation invocation, string command, string message)

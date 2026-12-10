@@ -1,0 +1,13 @@
+{
+	"id": "cli/sql-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "sql-command-help-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"argv": [
+		"help",
+		"sql"
+	]
+}

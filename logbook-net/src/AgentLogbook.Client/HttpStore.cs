@@ -391,6 +391,92 @@ public sealed class HttpStore : IDisposable
 		return content;
 	}
 
+	/// <summary>
+	/// Runs one read-only statement through the direct query endpoint (<c>POST /direct-query</c>) of the Local API host and returns the rows
+	/// as JSON objects. A deployment host does not map the endpoint, so the answer is HTTP 404 and this method throws
+	/// <see cref="DirectQueryUnavailableException"/>. A statement that PostgreSQL refuses throws <see cref="DirectQueryException"/>.
+	/// </summary>
+	public async Task<IReadOnlyList<JsonElement>> DirectQueryAsync(string statement, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(statement);
+		if (closed)
+		{
+			throw new InvalidOperationException("HttpStore is closed; open a new store instead of reusing a closed one.");
+		}
+
+		var url = new Uri(options.BaseUrl.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/direct-query");
+		using var request = new HttpRequestMessage(HttpMethod.Post, url)
+		{
+			Content = new StringContent(JsonSerializer.Serialize(new { statement }), Encoding.UTF8, "application/json"),
+		};
+		if (options.BearerToken is not null)
+		{
+			request.Headers.TryAddWithoutValidation("authorization", $"Bearer {options.BearerToken}");
+		}
+
+		HttpResponseMessage response;
+		try
+		{
+			response = await client.SendAsync(request, cancellationToken);
+		}
+		catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+		{
+			throw new HttpStoreTransportException("directQuery", url, exception);
+		}
+
+		using (response)
+		{
+			JsonDocument body;
+			try
+			{
+				await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+				body = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+			}
+			catch (JsonException)
+			{
+				if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+				{
+					throw new DirectQueryUnavailableException();
+				}
+
+				if (response.IsSuccessStatusCode)
+				{
+					throw new HttpStoreProtocolException("directQuery", "the body is not JSON.");
+				}
+
+				throw new HttpStoreStatusException("directQuery", (int)response.StatusCode);
+			}
+			catch (Exception exception) when ((exception is HttpRequestException or IOException or TaskCanceledException) && !cancellationToken.IsCancellationRequested)
+			{
+				throw new HttpStoreTransportException("directQuery", url, exception);
+			}
+
+			using (body)
+			{
+				var root = body.RootElement;
+				if (response.IsSuccessStatusCode)
+				{
+					return root.ValueKind == JsonValueKind.Object && root.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array
+						? rows.EnumerateArray().Select(row => row.Clone()).ToList()
+						: throw new HttpStoreProtocolException("directQuery", "the body has no rows array.");
+				}
+
+				if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
+					&& error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+				{
+					throw new DirectQueryException(message.GetString()!, error.TryGetProperty("sqlState", out var state) && state.ValueKind == JsonValueKind.String ? state.GetString() : null);
+				}
+
+				if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+				{
+					throw new DirectQueryUnavailableException();
+				}
+
+				throw new HttpStoreStatusException("directQuery", (int)response.StatusCode);
+			}
+		}
+	}
+
 	private static void AddHeader(HttpRequestMessage request, string name, string? value)
 	{
 		if (value is not null)

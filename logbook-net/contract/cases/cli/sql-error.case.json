@@ -1,0 +1,14 @@
+{
+	"id": "cli/sql-error",
+	"surface": "cli",
+	"workspace": {
+		"folder": "sql-error-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"sql",
+		"--json"
+	]
+}
