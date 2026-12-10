@@ -1,0 +1,13 @@
+{
+	"id": "cli/import-missing-argument",
+	"surface": "cli",
+	"workspace": {
+		"folder": "import-missing-project"
+	},
+	"argv": [
+		"import",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

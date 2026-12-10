@@ -98,6 +98,69 @@ public class MigrationBundleStoreTests
 		await Assert.That(error!.Message).IsEqualTo("Importing personal instructions requires an authenticated owner.");
 	}
 
+	private static MigrationInstructions SomeInstructions()
+	{
+		static string Hash(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+		return new MigrationInstructions(
+			[new("skill/review", "skill", "Override.\n", 2, Hash("Override.\n"), "1.0.0")],
+			[new("fragment/note", 1, "Note.\n", Hash("Note.\n"), false)],
+			[new("skill/review", 1, "skill", "Default.\n", Hash("Default.\n"), "1.0.0", true), new("skill/review", 2, "skill", "Override.\n", Hash("Override.\n"), "1.0.0", false)]);
+	}
+
+	[Test]
+	public async Task The_personal_instructions_of_one_owner_move_with_the_bundle_and_stay_hidden_from_other_owners()
+	{
+		await using var runtime = await StartAsync();
+		await FillSourceAsync(runtime);
+		var instructions = SomeInstructions();
+		var bundle = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = instructions };
+
+		var counts = await MigrationBundleStore.ImportAsync(runtime, Target, bundle, "owner-a");
+
+		await Assert.That(counts.InstructionOverrides).IsEqualTo(1);
+		await Assert.That(counts.InstructionPersonalFragments).IsEqualTo(1);
+		await Assert.That(counts.InstructionHistory).IsEqualTo(2);
+		await Assert.That(await MigrationBundleStore.CountAsync(runtime, Target, "owner-a")).IsEqualTo(counts);
+		await Assert.That(System.Text.Json.JsonSerializer.Serialize((await MigrationBundleStore.ExportAsync(runtime, Target, "owner-a")).Instructions)).IsEqualTo(System.Text.Json.JsonSerializer.Serialize(instructions));
+		var other = await MigrationBundleStore.CountAsync(runtime, Target, "owner-b");
+		await Assert.That(other.InstructionOverrides + other.InstructionPersonalFragments + other.InstructionHistory).IsEqualTo(0);
+		await Assert.That((await MigrationBundleStore.ExportAsync(runtime, Target, "owner-b")).Instructions.Count).IsEqualTo(0);
+		await Assert.That((await MigrationBundleStore.ExportAsync(runtime, Target)).Instructions.Count).IsEqualTo(0);
+		var second = async () => await MigrationBundleStore.ImportAsync(runtime, Target, bundle, "owner-a");
+		await Assert.That((await Assert.ThrowsAsync<SynchronizeException>(second))!.Message).IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
+	}
+
+	[Test]
+	public async Task A_project_restore_takes_the_instructions_of_the_owner_and_verifies_their_counts()
+	{
+		await using var runtime = await StartAsync();
+		var (projectId, _) = await FillSourceAsync(runtime);
+		var instructions = SomeInstructions();
+		var exported = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = instructions };
+		var bundle = ProjectBundle.Select(exported, projectId, includeInstructions: true);
+
+		var counts = await MigrationBundleStore.RestoreProjectAsync(runtime, Target, bundle, "owner-a");
+
+		await Assert.That(counts).IsEqualTo(ProjectBundle.ExpectedCounts(bundle));
+		await Assert.That(counts.InstructionHistory).IsEqualTo(2);
+		await Assert.That(System.Text.Json.JsonSerializer.Serialize((await MigrationBundleStore.ExportAsync(runtime, Target, "owner-a")).Instructions)).IsEqualTo(System.Text.Json.JsonSerializer.Serialize(instructions));
+		await Assert.That(ProjectBundle.Select(exported, projectId).Instructions.Count).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task A_project_restore_without_an_owner_refuses_instructions_and_writes_nothing()
+	{
+		await using var runtime = await StartAsync();
+		var (projectId, _) = await FillSourceAsync(runtime);
+		var exported = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = SomeInstructions() };
+		var bundle = ProjectBundle.Select(exported, projectId, includeInstructions: true);
+
+		var failing = async () => await MigrationBundleStore.RestoreProjectAsync(runtime, Target, bundle);
+
+		await Assert.That((await Assert.ThrowsAsync<SynchronizeException>(failing))!.Message).IsEqualTo("Importing personal instructions requires an authenticated owner.");
+		await Assert.That(await CountAsync(runtime, Target, "entities")).IsEqualTo(0);
+	}
+
 	[Test]
 	public async Task A_project_restore_takes_one_project_only_and_a_second_restore_fails()
 	{

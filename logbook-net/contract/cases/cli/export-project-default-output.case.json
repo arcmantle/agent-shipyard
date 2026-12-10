@@ -1,0 +1,24 @@
+{
+	"id": "cli/export-project-default-output",
+	"surface": "cli",
+	"workspace": {
+		"folder": "export-project-default-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Archive initiative",
+				"--json"
+			],
+			"as": "initiative"
+		}
+	],
+	"argv": [
+		"export",
+		"project"
+	],
+	"stdout": "text"
+}

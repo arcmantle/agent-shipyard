@@ -743,5 +743,141 @@
 		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected number to be >0 at expectedRevision$",
 		"replace": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
 		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "export-help-summary",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "Export a project archive, or an initiative Markdown report\\.",
+		"replace": "Export a project archive.",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-usage-initiative",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "export <initiativeId> \\[--output <path>\\] \\[--force\\]",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-usage-single-file",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "export <initiativeId\\|project> --single-file",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-argument",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "initiativeId\\|project \\| One initiative ID, or `project` for the current project\\.",
+		"replace": "project | The word `project`, for the current project.",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-option-output",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "Directory path for grouped export output, or a file path when used with `--single-file`\\.",
+		"replace": "Directory path for the project archive.",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-option-single-file",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "--single-file \\| Emit one markdown document",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-examples-initiative",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "agent-logbook export INIT1",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-notes-grouped",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "Grouped export is the default: it creates a folder tree",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-notes-single-file",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "Single-file export remains available with `--single-file`",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-notes-import",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "Import accepts project archives only\\. Single-file and initiative reports are not import formats\\.",
+		"replace": "Import accepts project archives only.",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-output-human",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "Default: export summary with output path and file count for a grouped folder export",
+		"replace": "Export summary with output path and file count",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-output-single-file",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "With `--single-file`: one markdown document with YAML frontmatter",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-help-output-json",
+		"cases": "cli/export-help",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^ {4}(initiativeId|generatedAt|markdown)$",
+		"reason": "The .NET command `export project` writes the project archive only. The export of an initiative and the single-file report need the project snapshot and are not ported yet."
+	},
+	{
+		"id": "export-default-output-folder",
+		"cases": "cli/export-project-default-output",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "agent-issues-export/project",
+		"replace": "agent-logbook-export/project",
+		"reason": "The default output folder follows the product rename (Command name and aliases): agent-logbook-export/project."
+	},
+	{
+		"id": "import-help-no-db-usage",
+		"cases": "cli/import-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import <archive-directory> \\[--db <path>\\] ",
+		"replace": "import <archive-directory> ",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite). The usage line does not name the option."
+	},
+	{
+		"id": "import-help-no-db-example",
+		"cases": "cli/import-help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import \\./project-export --db \\./restored\\.db",
+		"replace": "import ./project-export",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite). The example does not name the option."
 	}
 ]

@@ -1,0 +1,17 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"files": [
+			"<workspace>/archive/entities/epic/<ref#1>--default-epic.md",
+			"<workspace>/archive/entities/project/<ref#2>--export-project-json-project.md",
+			"<workspace>/archive/history/<ref#1>/r1.md",
+			"<workspace>/archive/history/<ref#2>/r1.md",
+			"<workspace>/archive/manifest.json",
+			"<workspace>/archive/structure.json"
+		],
+		"mode": "directory",
+		"outputPath": "<workspace>/archive",
+		"scope": "project"
+	}
+}

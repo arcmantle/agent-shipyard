@@ -1,11 +1,13 @@
 using AgentLogbook.Cli.Rendering;
 using System.Text.Json;
 using AgentLogbook.Cli.Commands;
+using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Serve;
 using AgentLogbook.Client;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Core.Synchronize;
 
 namespace AgentLogbook.Cli.Storage;
 
@@ -16,15 +18,16 @@ namespace AgentLogbook.Cli.Storage;
 internal static class CliStore
 {
 	/// <summary>Opens the store of the current workspace. The caller disposes it.</summary>
-	public static async Task<HttpStore> OpenAsync(CliRuntime runtime, CancellationToken cancellationToken)
+	public static async Task<HttpStore> OpenAsync(CliRuntime runtime, CancellationToken cancellationToken, string? projectIdentity = null)
 	{
-		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, cancellationToken: cancellationToken, localApiLaunch: ServeLaunch.Current());
+		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, projectIdentity, cancellationToken: cancellationToken, localApiLaunch: ServeLaunch.Current());
 	}
 
 	/// <summary>The failures of routing, transport and the API host. Anything else is a defect and is not hidden.</summary>
 	public static bool IsReportable(Exception exception) => exception is ShipyardDataFolderException or InvalidBackendRouteException
 		or LocalApiUnavailableException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
-		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or BackfillKindException or JsonException or UriFormatException;
+		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or BackfillKindException or JsonException or UriFormatException
+		or ArchiveException or SynchronizeException;
 
 	/// <summary>Prints a failure and returns the exit code: <c>{"error":"..."}</c> with <c>--json</c>, else <c>agent-logbook &lt;command&gt;: ...</c>.</summary>
 	public static int Fail(CliInvocation invocation, string command, string message)
