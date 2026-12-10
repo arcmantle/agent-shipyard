@@ -23,7 +23,7 @@ internal sealed partial class AgentLogbookTools
 			: "Resource metadata read failed. Error details exceed the response budget. No metadata was returned. Check the resource identifiers or use the complete CLI detail read.";
 		try
 		{
-			if (string.IsNullOrEmpty(request.EntryId) || request.Action is not null || request.DraftId is not null || request.TargetId is not null || request.ScopeRef is not null || request.Term is not null || request.View is not (null or "summary" or "details")
+			if (string.IsNullOrEmpty(request.EntryId) || request.Action is not null || request.DraftId is not null || request.TargetId is not null || request.ScopeRef is not null || request.Term is not null || request.Reference is not null || request.View is not (null or "summary" or "details")
 				|| request.Revision is <= 0 || request.Offset is < 0
 				|| request.DocumentHash is { } hash && !IsDigest(hash)
 				|| !details && (request.Revision is not null || request.Offset is not null || request.DocumentHash is not null))
@@ -94,9 +94,9 @@ internal sealed partial class AgentLogbookTools
 		const string oversized = "Plan-entry list failed. No page was returned. Check the Plan and restart without continuation.";
 		try
 		{
-			if (string.IsNullOrEmpty(request.PlanId) || request.Kind is not null || request.IssueId is not null || request.Before is not null || request.All is not null || request.Continuation is { Length: 0 or > 2048 })
+			if (string.IsNullOrEmpty(request.PlanId) || request.Kind is not null || request.View is not null || request.IssueId is not null || request.Before is not null || request.All is not null || request.Continuation is { Length: 0 or > 2048 })
 			{
-				throw new ToolInputException("Invalid resource_list input: a planEntry needs planId and takes no kind; continuation must have 1 to 2048 characters.");
+				throw new ToolInputException("Invalid resource_list input: a planEntry needs planId and takes only an optional continuation, which must have 1 to 2048 characters.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);

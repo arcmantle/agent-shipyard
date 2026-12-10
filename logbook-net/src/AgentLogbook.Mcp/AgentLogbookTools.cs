@@ -60,9 +60,9 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 		try
 		{
-			if (string.IsNullOrEmpty(request.Reference) || request.Action is not null || request.DraftId is not null || request.TargetId is not null)
+			if (string.IsNullOrEmpty(request.Reference) || request.Action is not null || request.DraftId is not null || request.TargetId is not null || request.ScopeRef is not null || request.Term is not null || request.EntryId is not null || request.View is not null || request.Revision is not null || request.Offset is not null || request.DocumentHash is not null)
 			{
-				throw new ToolInputException("Invalid resource_show input: an entity needs reference.");
+				throw new ToolInputException("Invalid resource_show input: an entity needs reference and nothing else.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
