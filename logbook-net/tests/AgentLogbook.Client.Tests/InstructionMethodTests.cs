@@ -85,4 +85,37 @@ public class InstructionMethodTests
 		await Assert.That(failure!.Message).IsEqualTo("Instruction fragment not found: fragment/x");
 		await Assert.That(failure.ErrorData!.Value.GetProperty("reason").GetString()).IsEqualTo(InstructionRpc.InvalidSourceReason);
 	}
+
+	[Test]
+	public async Task Save_sends_the_two_text_fields_and_reads_the_split_result()
+	{
+		await using var server = await RpcTestServer.StartAsync();
+		server.Answer = _ => (200, Reply(Fill("""{"key":"skill/demo","kind":"skill","frontmatter":"---\na\n---\n","body":"B","source":@SRC@,"version":"2.0.0"}""")));
+		using var store = Store(server);
+
+		var result = await store.SaveInstructionSourceAsync("2.0.0", "skill/demo", "---\na\n---\n", "B", 2);
+
+		var (method, parameters) = await RequestOfAsync(server);
+		await Assert.That(method).IsEqualTo("saveInstructionSource");
+		await Assert.That(parameters.GetRawText()).IsEqualTo("""{"version":"2.0.0","key":"skill/demo","frontmatter":"---\na\n---\n","body":"B","expectedRevision":2}""");
+		await Assert.That(result.Frontmatter).IsEqualTo("---\na\n---\n");
+		await Assert.That(result.Body).IsEqualTo("B");
+	}
+
+	[Test]
+	public async Task A_refused_save_and_a_refused_fragment_request_become_typed_exceptions()
+	{
+		await using var server = await RpcTestServer.StartAsync();
+		server.Answer = request => (200, request.Body.Contains("saveInstructionSource", StringComparison.Ordinal)
+			? """{"jsonrpc":"2.0","id":"x","error":{"code":-32000,"message":"Instruction revision conflict","data":{"instructionWriteError":true,"reason":"revision-conflict","currentSource":{}}}}"""
+			: """{"jsonrpc":"2.0","id":"x","error":{"code":-32000,"message":"Instruction fragment is referenced by: skill/demo","data":{"instructionFragmentError":true,"reason":"referenced","affectedReferences":["skill/demo"]}}}""");
+		using var store = Store(server);
+
+		var write = await Assert.That(async () => await store.SaveInstructionSourceAsync("2.0.0", "skill/demo", null, "B", 1)).Throws<InstructionWriteRpcException>();
+		var fragment = await Assert.That(async () => await store.RemoveInstructionFragmentAsync("2.0.0", "fragment/a", 1)).Throws<InstructionFragmentRpcException>();
+
+		await Assert.That(write!.Reason).IsEqualTo("revision-conflict");
+		await Assert.That(fragment!.Reason).IsEqualTo("referenced");
+		await Assert.That(fragment.AffectedReferences.Single()).IsEqualTo("skill/demo");
+	}
 }

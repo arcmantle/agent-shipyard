@@ -97,6 +97,8 @@ public class RpcResponseTests
 			ContextRevisionException => "context-revision",
 			CompletionObservationConflictException => "observation-conflict",
 			SynchronizeConflictException => "synchronize-conflict",
+			InstructionWriteRpcException => "instruction-write",
+			InstructionFragmentRpcException => "instruction-fragment",
 		};
 
 		var kind = Kind(RpcErrorMapper.Map(new RpcErrorObject(-32000, "m", JsonElement.Parse("""{"observationId":"o1"}"""))));

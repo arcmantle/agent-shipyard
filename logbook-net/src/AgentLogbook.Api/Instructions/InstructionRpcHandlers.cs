@@ -33,6 +33,42 @@ internal static class InstructionRpcHandlers
 			var request = RelationRpcHandlers.Read<RetrieveInstructionRequest>(call, InstructionRpc.ReadSourceMethod);
 			return await InstructionStore.ReadSourceAsync(
 				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), call.CancellationToken);
+		})
+		.Add(InstructionRpc.SaveSourceMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<SaveInstructionSourceRequest>(call, InstructionRpc.SaveSourceMethod);
+			return await InstructionStore.SaveAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version"), Key = Required(request.Key, "key") }, call.CancellationToken);
+		})
+		.Add(InstructionRpc.CompareSourceMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<RetrieveInstructionRequest>(call, InstructionRpc.CompareSourceMethod);
+			return await InstructionStore.CompareAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), call.CancellationToken);
+		})
+		.Add(InstructionRpc.InspectDependenciesMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<RetrieveInstructionRequest>(call, InstructionRpc.InspectDependenciesMethod);
+			return await InstructionStore.InspectDependenciesAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), call.CancellationToken);
+		})
+		.Add(InstructionRpc.CreateFragmentMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<CreateInstructionFragmentRequest>(call, InstructionRpc.CreateFragmentMethod);
+			return await InstructionStore.CreateFragmentAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version"), Key = Required(request.Key, "key") }, call.CancellationToken);
+		})
+		.Add(InstructionRpc.RemoveFragmentMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<RemoveInstructionFragmentRequest>(call, InstructionRpc.RemoveFragmentMethod);
+			return await InstructionStore.RemoveFragmentAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version"), Key = Required(request.Key, "key") }, call.CancellationToken);
+		})
+		.Add(InstructionRpc.CommitChangesMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<CommitInstructionChangesRequest>(call, InstructionRpc.CommitChangesMethod);
+			return await InstructionStore.CommitChangesAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version") }, call.CancellationToken);
 		});
 
 	private static string Required(string? value, string name) =>

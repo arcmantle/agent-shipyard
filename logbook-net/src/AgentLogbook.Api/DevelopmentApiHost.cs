@@ -57,14 +57,17 @@ public static class DevelopmentApiHost
 		try
 		{
 			await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
-			await InstructionDefaultsStore.ImportAsync(dataSource, EmbeddedInstructions.CreateBundle(toolVersion), cancellationToken: cancellationToken);
+			// A development build installs its instruction defaults as <version>-dev.<sha256 of the items>. A changed text then gets a new release name
+			// and cannot hit the immutability rule of a database that outlives the build. The host serves, and reports, that version.
+			var bundle = EmbeddedInstructions.CreateBundle(toolVersion, development: true);
+			await InstructionDefaultsStore.ImportAsync(dataSource, bundle, cancellationToken: cancellationToken);
 
 			return await ApiHost.StartAsync(
 				new ApiHostOptions
 				{
 					AuthProvider = LocalNoAuthProvider.Enable(osUserName),
 					DataSource = dataSource,
-					ToolVersion = toolVersion,
+					ToolVersion = bundle.Version,
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = port,
 				},

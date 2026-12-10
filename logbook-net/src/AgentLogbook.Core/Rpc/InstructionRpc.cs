@@ -12,6 +12,12 @@ public static class InstructionRpc
 	public const string PreviewMethod = "previewInstruction";
 	public const string ListSourcesMethod = "listInstructionSources";
 	public const string ReadSourceMethod = "readInstructionSource";
+	public const string SaveSourceMethod = "saveInstructionSource";
+	public const string CompareSourceMethod = "compareInstructionSource";
+	public const string InspectDependenciesMethod = "inspectInstructionDependencies";
+	public const string CreateFragmentMethod = "createInstructionFragment";
+	public const string RemoveFragmentMethod = "removeInstructionFragment";
+	public const string CommitChangesMethod = "commitInstructionChanges";
 
 	/// <summary>The <c>reason</c> of the error data when a source or a pending change breaks the include rules.</summary>
 	public const string InvalidSourceReason = "invalid-source";
@@ -110,6 +116,130 @@ public sealed record PreviewInstructionRequest
 	public string? Key { get; init; }
 
 	public IReadOnlyList<PreviewInstructionChange?>? Changes { get; init; }
+}
+
+/// <summary>
+/// A save of one instruction source. Without <see cref="Frontmatter"/>, <see cref="Body"/> is the complete text; with it, the text is
+/// <c>Frontmatter + Body</c>, as the editor holds the two fields.
+/// </summary>
+public sealed record SaveInstructionSourceRequest
+{
+	public string? Version { get; init; }
+
+	public string? Key { get; init; }
+
+	public string? Frontmatter { get; init; }
+
+	public string? Body { get; init; }
+
+	public long? ExpectedRevision { get; init; }
+}
+
+/// <summary>A new personal fragment. <see cref="Frontmatter"/> and <see cref="Body"/> are joined as in <see cref="SaveInstructionSourceRequest"/>.</summary>
+public sealed record CreateInstructionFragmentRequest
+{
+	public string? Version { get; init; }
+
+	public string? Key { get; init; }
+
+	public string? Frontmatter { get; init; }
+
+	public string? Body { get; init; }
+}
+
+public sealed record RemoveInstructionFragmentRequest
+{
+	public string? Version { get; init; }
+
+	public string? Key { get; init; }
+
+	public long? ExpectedRevision { get; init; }
+}
+
+/// <summary>One change of a commit. <see cref="Operation"/> is <c>save</c> (text and revision) or <c>remove</c> (revision only).</summary>
+public sealed record InstructionChangeRequest
+{
+	public string? Operation { get; init; }
+
+	public string? Key { get; init; }
+
+	public string? Frontmatter { get; init; }
+
+	public string? Body { get; init; }
+
+	public long? ExpectedRevision { get; init; }
+}
+
+public sealed record CommitInstructionChangesRequest
+{
+	public string? Version { get; init; }
+
+	public IReadOnlyList<InstructionChangeRequest?>? Changes { get; init; }
+}
+
+/// <summary>The current source of an instruction beside its default of the requested release. <see cref="Different"/> is null for a personal fragment.</summary>
+public sealed record InstructionComparison(
+	string Version,
+	string Key,
+	InstructionSourceDocument CurrentSource,
+	InstructionSourceDocument? DefaultSource,
+	bool? Different,
+	IReadOnlyList<string> NewerDefaultVersions);
+
+/// <summary>One include target. <see cref="Reason"/> is <c>missing</c> or <c>not-fragment</c> when the target is not a usable fragment.</summary>
+public sealed record InstructionDependency(
+	string Key,
+	bool Direct,
+	InstructionSource? Source,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null);
+
+public sealed record InstructionDependencyInspection(
+	string Version,
+	string Key,
+	InstructionSource Source,
+	IReadOnlyList<InstructionDependency> Dependencies,
+	IReadOnlyList<string> AffectedInstructions,
+	IReadOnlyList<string> ModifiedFragments);
+
+public sealed record InstructionChangeResult(string Operation, InstructionSourceDocument Source);
+
+public sealed record InstructionChangesResult(string Version, IReadOnlyList<InstructionChangeResult> Changes);
+
+/// <summary>
+/// A save or a commit that the source rules refuse. The error data has <c>instructionWriteError</c>, <c>reason</c> (<c>revision-conflict</c> or
+/// <c>invalid-source</c>) and <c>currentSource</c>, the stored source that the caller must use for a new try.
+/// </summary>
+public sealed class InstructionWriteException(string message, string reason, InstructionSourceDocument currentSource) : RpcDomainException(message)
+{
+	public override object? ErrorData => new Dictionary<string, object?>
+	{
+		["instructionWriteError"] = true,
+		["reason"] = reason,
+		["currentSource"] = currentSource,
+	};
+}
+
+/// <summary>
+/// A fragment request that the rules refuse. The error data has <c>instructionFragmentError</c>, <c>reason</c> (<c>invalid-source</c>,
+/// <c>revision-conflict</c>, <c>referenced</c>, <c>already-exists</c> or <c>not-personal</c>), <c>currentSource</c> when one exists, and <c>affectedReferences</c>.
+/// </summary>
+public sealed class InstructionFragmentException(string message, string reason, InstructionSourceDocument? currentSource = null, IReadOnlyList<string>? affectedReferences = null)
+	: RpcDomainException(message)
+{
+	public override object? ErrorData
+	{
+		get
+		{
+			var data = new Dictionary<string, object?> { ["instructionFragmentError"] = true, ["reason"] = reason };
+			if (currentSource is not null)
+			{
+				data["currentSource"] = currentSource;
+			}
+
+			data["affectedReferences"] = affectedReferences ?? [];
+			return data;
+		}
+	}
 }
 
 /// <summary>An instruction request that the data does not allow. Error data of the include rules has <c>instructionError</c>, <c>reason</c> and <c>key</c>.</summary>

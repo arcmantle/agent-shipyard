@@ -274,6 +274,14 @@ public static partial class InstructionBuilder
 		bytes.Clear();
 	}
 
+	/// <summary>The JSON text of a string, as <c>JSON.stringify</c> writes it.</summary>
+	public static string JsonString(string value)
+	{
+		var json = new StringBuilder();
+		AppendJsonString(json, value);
+		return json.ToString();
+	}
+
 	private static void AppendJsonString(StringBuilder json, string value)
 	{
 		json.Append('"');

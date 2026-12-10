@@ -364,6 +364,48 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<InstructionSourceDocument>(InstructionRpc.ReadSourceMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
 		?? throw new HttpStoreProtocolException(InstructionRpc.ReadSourceMethod, "the result is empty.");
 
+	/// <summary>
+	/// Saves the text of an instruction at a known revision. Without <paramref name="frontmatter"/>, <paramref name="body"/> is the complete text.
+	/// A stale revision or a source that breaks the include rules fails with <see cref="InstructionWriteRpcException"/>.
+	/// </summary>
+	public async Task<InstructionSourceDocument> SaveInstructionSourceAsync(string version, string key, string? frontmatter, string body, long expectedRevision, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(
+			InstructionRpc.SaveSourceMethod,
+			new SaveInstructionSourceRequest { Version = version, Key = key, Frontmatter = frontmatter, Body = body, ExpectedRevision = expectedRevision },
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.SaveSourceMethod, "the result is empty.");
+
+	/// <summary>The source of an instruction beside its default of the release, and the newer releases that have it.</summary>
+	public async Task<InstructionComparison> CompareInstructionSourceAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionComparison>(InstructionRpc.CompareSourceMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.CompareSourceMethod, "the result is empty.");
+
+	/// <summary>The fragments that an instruction includes and the instructions that a change of it affects.</summary>
+	public async Task<InstructionDependencyInspection> InspectInstructionDependenciesAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionDependencyInspection>(InstructionRpc.InspectDependenciesMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.InspectDependenciesMethod, "the result is empty.");
+
+	/// <summary>Creates a personal fragment. A known key fails with <see cref="InstructionFragmentRpcException"/> (<c>already-exists</c>).</summary>
+	public async Task<InstructionSourceDocument> CreateInstructionFragmentAsync(string version, string key, string? frontmatter, string body, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(
+			InstructionRpc.CreateFragmentMethod,
+			new CreateInstructionFragmentRequest { Version = version, Key = key, Frontmatter = frontmatter, Body = body },
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.CreateFragmentMethod, "the result is empty.");
+
+	/// <summary>Removes a personal fragment that no saved instruction includes.</summary>
+	public async Task<InstructionSourceDocument> RemoveInstructionFragmentAsync(string version, string key, long expectedRevision, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(
+			InstructionRpc.RemoveFragmentMethod,
+			new RemoveInstructionFragmentRequest { Version = version, Key = key, ExpectedRevision = expectedRevision },
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.RemoveFragmentMethod, "the result is empty.");
+
+	/// <summary>Saves and removes several instructions as one unit. Nothing is written when one change fails.</summary>
+	public async Task<InstructionChangesResult> CommitInstructionChangesAsync(string version, IReadOnlyList<InstructionChangeRequest> changes, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionChangesResult>(InstructionRpc.CommitChangesMethod, new CommitInstructionChangesRequest { Version = version, Changes = [.. changes] }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.CommitChangesMethod, "the result is empty.");
+
 	/// <summary>Stores a proposed issue graph for a target. The issues keep the JSON of the input.</summary>
 	public async Task<IssueBreakdownDraft> CreateIssueBreakdownDraftAsync(string targetId, System.Text.Json.Nodes.JsonArray issues, CancellationToken cancellationToken = default) =>
 		await CallAsync<IssueBreakdownDraft>(IssueBreakdownRpc.CreateMethod, new CreateIssueBreakdownDraftRequest(targetId, issues), cancellationToken)
