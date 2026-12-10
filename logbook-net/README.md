@@ -387,3 +387,11 @@ The RPC methods `getProspectorSettings` and `setProspectorSettings` are in `Pros
 - The settings are one JSON text in `project_settings.prospector_settings`. A project without a row has `{}`.
 - A set replaces all settings. It keeps `trunkBranches`, `tagPrefix`, `enableCommitBumps`, `commitBumpPatterns` and `maxCommitScan` (in that order), drops every other key, and returns what it stored. A `commitBumpPatterns` value of null becomes `{}`, as in TypeScript.
 - A value that is not an object, or a `trunkBranches` value that is not an array, fails with `Invalid parameters for setProspectorSettings.`. Stored text that is not valid settings fails a read with `Stored Prospector settings are invalid.`. `ProspectorSettingsStoreTests` cover these cases.
+
+## Database snapshot
+
+- The RPC methods `getDatabaseSnapshot` (the current project, or the project that `{ projectId }` names, or `{ "kind": "unavailable" }`) and `getSnapshotSignature` are in `EntitySession.Snapshot.cs`, `SnapshotSignature.cs`, and `HttpStore.GetDatabaseSnapshotAsync`. The slice `database-snapshot` claims them.
+- The snapshot holds the project entities, the relations, the orphans, the ADRs of the project, one bundle for each initiative, the newest comment page of each issue, the Plan entries, the users, and the shared and initiative glossaries. The project snapshot keeps what the project entity reaches along structural relations, and the initiative bundles are limited to what each initiative reaches along structural relations.
+- The TypeScript host leaves the order of its lists open, so the cases use `unordered` (`tools/README.md`) and compare them as sets. The .NET host sorts entities by ID.
+- The signature reads the whole tenant without resolving a project, as the TypeScript host does, so a read of an unused tenant registers no default project. The relation digest hashes random IDs, so only the signature of an empty tenant has a case.
+- A comment and a Plan entry belong to the project of the RPC step, so the project-snapshot case has neither. The .NET tests check the project snapshot and the main snapshot.

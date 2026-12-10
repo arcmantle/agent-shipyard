@@ -223,8 +223,18 @@ public static class EntityStore
 
 	/// <summary>A text that changes when the data of the tenant changes.</summary>
 	public static Task<string> GetSnapshotSignatureAsync(
+		NpgsqlDataSource dataSource, string tenantId, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(dataSource, tenantId, (connection, transaction) => SnapshotSignature.ReadAsync(connection, transaction, tenantId, cancellationToken), cancellationToken);
+
+	/// <summary>The data of the current project, or of the selected project, for the website and for export.</summary>
+	public static Task<DatabaseSnapshot> GetDatabaseSnapshotAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetSnapshotSignatureAsync(), cancellationToken);
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetDatabaseSnapshotAsync(), cancellationToken);
+
+	/// <summary>The data that one project reaches along structural relations. A project that does not exist is <c>unavailable</c>.</summary>
+	public static Task<ProjectSnapshot> GetProjectSnapshotAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string projectId, CancellationToken cancellationToken = default) =>
+		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetProjectSnapshotAsync(projectId), cancellationToken);
 
 	/// <summary>Adds an entry to a Plan. A draft Plan with its first entry becomes in-progress, and a ready Plan is reopened.</summary>
 	public static Task<PlanEntrySummary> CreatePlanEntryAsync(
