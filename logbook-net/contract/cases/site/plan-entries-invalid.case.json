@@ -1,0 +1,14 @@
+{
+	"id": "site/plan-entries-invalid",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/api/plan-entries",
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/plan-entries?plan=%20%20",
+			"expectStatus": 400
+		}
+	]
+}

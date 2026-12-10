@@ -229,7 +229,7 @@
 		{
 			"id": "plans",
 			"claimed": true,
-			"description": "Plans, Plan entries and exact-snapshot confirmation through the Local API host, the CLI and the MCP server: Plan entry create, edit, delete, list, history, roles, scope direction, tombstones, supersession and entity provenance; the Plan coverage derived from the referenced issues; the confirm of the exact reviewed snapshot digest; and the two MCP UI resources. The success path of confirmPlan has no parity case because the digest includes the random Plan reference, so the storage tests and the .NET tests cover it. The Plan entry reads of the MCP tools resource_show, resource_list and resource_history (summary, details view in parts, page of the entries of a Plan, revision list) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The entity resource of resource_show and resource_history is tested in the .NET MCP process tests and has no case yet. The cases of the details view pick the second block (the metadata JSON) only, because the documentHash of the first block depends on the server; the part paging has no case, because a part is cut at 65536 bytes and the metadata of a parity entry is small, and the .NET tests cover both. The MCP tools plan_preview, plan_confirm, plan_entry_entity_link and plan_entry_entity_unlink need a store in the TypeScript MCP server, so their behavior is tested in the .NET MCP process tests. The website route GET /api/plan-entries needs the site surface of the case format.",
+			"description": "Plans, Plan entries and exact-snapshot confirmation through the Local API host, the CLI and the MCP server: Plan entry create, edit, delete, list, history, roles, scope direction, tombstones, supersession and entity provenance; the Plan coverage derived from the referenced issues; the confirm of the exact reviewed snapshot digest; and the two MCP UI resources. The success path of confirmPlan has no parity case because the digest includes the random Plan reference, so the storage tests and the .NET tests cover it. The Plan entry reads of the MCP tools resource_show, resource_list and resource_history (summary, details view in parts, page of the entries of a Plan, revision list) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The entity resource of resource_show and resource_history is tested in the .NET MCP process tests and has no case yet. The cases of the details view pick the second block (the metadata JSON) only, because the documentHash of the first block depends on the server; the part paging has no case, because a part is cut at 65536 bytes and the metadata of a parity entry is small, and the .NET tests cover both. The MCP tools plan_preview, plan_confirm, plan_entry_entity_link and plan_entry_entity_unlink have MCP cases that the TypeScript MCP server answers over a store. The plan_preview case picks the structured content of the Plan, because the text holds the snapshot digest, which hashes the random Plan reference. The plan_confirm cases cover the error paths only; a malformed digest has no case, because the message of the input validation depends on the SDK, and the .NET tests cover it. The website route GET /api/plan-entries has site cases for the page, the all flag, the invalid request and the other tenant.",
 			"surfaces": [
 				"cli:plan-entry add",
 				"cli:plan-entry delete",
@@ -248,6 +248,11 @@
 				"rpc:updatePlanEntry",
 				"mcp:resource_show",
 				"mcp:resource_history",
+				"mcp:plan_preview",
+				"mcp:plan_confirm",
+				"mcp:plan_entry_entity_link",
+				"mcp:plan_entry_entity_unlink",
+				"route:GET /api/plan-entries",
 				"mcp-resource:ui://agent-issues/issue-preview.html",
 				"mcp-resource:ui://agent-issues/plan-preview.html"
 			],
@@ -582,7 +587,7 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools plan_preview, plan_confirm, plan_entry_entity_link, plan_entry_entity_unlink, relation_link, relation_unlink and relation_query are implemented for the entity resource. A case with needsStore runs the TypeScript tools over a store, so their cases can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
+			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink and relation_query are implemented for the entity resource. The Plan tools have cases in the plans slice. A case with needsStore runs the TypeScript tools over a store, so the cases of the tools below can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
 				"mcp:body_backfill",
 				"mcp:body_backfill_inspect",
@@ -597,10 +602,6 @@
 				"mcp:issue_breakdown_approve",
 				"mcp:issue_breakdown_create",
 				"mcp:issue_breakdown_preview",
-				"mcp:plan_confirm",
-				"mcp:plan_entry_entity_link",
-				"mcp:plan_entry_entity_unlink",
-				"mcp:plan_preview",
 				"mcp:relation_link",
 				"mcp:relation_query",
 				"mcp:relation_unlink",
@@ -630,7 +631,6 @@
 				"route:GET /api/instructions/revision",
 				"route:GET /api/instructions/source",
 				"route:POST /api/instructions/source",
-				"route:GET /api/plan-entries",
 				"route:GET /api/project-debt",
 				"route:GET /api/project-graph",
 				"route:GET /api/projects",
