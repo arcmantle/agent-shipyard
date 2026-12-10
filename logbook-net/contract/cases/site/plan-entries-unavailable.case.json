@@ -1,0 +1,54 @@
+{
+	"id": "site/plan-entries-unavailable",
+	"surface": "site",
+	"projectIdentity": "site-plan-entries-tenant",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Plan owner"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Parity plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "q",
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which storage engine?"
+			}
+		},
+		{
+			"as": "d",
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "decision",
+				"body": "Use PostgreSQL."
+			}
+		},
+		{
+			"as": "s",
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which scale?"
+			}
+		},
+		{
+			"get": "/api/plan-entries?project=site-plan-entries-tenant&plan=${plan.id}&tenant=no-such-tenant"
+		}
+	]
+}

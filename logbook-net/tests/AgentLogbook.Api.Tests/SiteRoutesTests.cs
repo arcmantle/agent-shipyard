@@ -119,4 +119,21 @@ public class SiteRoutesTests
 		await Assert.That(own).Contains("Visible note.");
 		await Assert.That(JsonElement.Parse(other).GetProperty("kind").GetString()).IsEqualTo("unavailable");
 	}
+
+	[Test]
+	public async Task The_plan_entries_route_answers_the_entries_of_a_plan_and_rejects_a_request_without_one()
+	{
+		await using var host = await StartAsync();
+		using var client = new HttpClient { BaseAddress = host.Url };
+		var initiative = await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Owner" }, "site-a");
+		var plan = await RpcAsync(client, "createEntity", new { kind = "plan", title = "Plan", parentId = initiative.GetProperty("id").GetString() }, "site-a");
+		var planId = plan.GetProperty("id").GetString();
+		await RpcAsync(client, "createPlanEntry", new { planId, role = "question", body = "Visible question?" }, "site-a");
+
+		var own = await client.GetStringAsync($"/api/plan-entries?project=site-a&plan={planId}");
+		var invalid = await client.GetAsync("/api/plan-entries?project=site-a");
+
+		await Assert.That(own).Contains("Visible question?");
+		await Assert.That((int)invalid.StatusCode).IsEqualTo(400);
+	}
 }

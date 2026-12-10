@@ -86,6 +86,28 @@ internal static partial class SiteRoutes
 			return Json(await site.CallAsync(IssueCommentRpc.ListMethod, parameters));
 		});
 
+		MapRead("/api/plan-entries", async site =>
+		{
+			var plan = Trimmed(site.Query["plan"]);
+			if (plan is null)
+			{
+				return Invalid("Invalid Plan entries request.");
+			}
+
+			var parameters = new JsonObject { ["planId"] = plan };
+			if (Trimmed(site.Query["before"]) is { } before)
+			{
+				parameters["before"] = before;
+			}
+
+			if (site.Query["all"].FirstOrDefault() == "true")
+			{
+				parameters["all"] = true;
+			}
+
+			return Json(await site.CallAsync(PlanEntryRpc.ListPageMethod, parameters));
+		});
+
 		MapRead("/api/entity-relations", async site =>
 		{
 			var entity = Trimmed(site.Query["entity"]);

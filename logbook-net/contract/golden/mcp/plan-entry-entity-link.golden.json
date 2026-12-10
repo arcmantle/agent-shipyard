@@ -1,0 +1,127 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"relation\":{\"fromId\":\"<uuid#1>\",\"toId\":\"<uuid#2>\",\"type\":\"informs\",\"createdBy\":\"<uuid#3>\",\"createdAt\":\"<timestamp>\"},\"created\":true}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"created": true,
+						"relation": {
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"fromId": "<uuid#1>",
+							"toId": "<uuid#2>",
+							"type": "informs"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"relation\":{\"fromId\":\"<uuid#1>\",\"toId\":\"<uuid#2>\",\"type\":\"informs\",\"createdBy\":\"<uuid#3>\",\"createdAt\":\"<timestamp>\"},\"created\":false}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"created": false,
+						"relation": {
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"fromId": "<uuid#1>",
+							"toId": "<uuid#2>",
+							"type": "informs"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Entity not found: missing",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"relation\":{\"fromId\":\"<uuid#1>\",\"toId\":\"<uuid#2>\",\"type\":\"informs\",\"createdBy\":\"<uuid#3>\",\"createdAt\":\"<timestamp>\"},\"removed\":true}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"relation": {
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"fromId": "<uuid#1>",
+							"toId": "<uuid#2>",
+							"type": "informs"
+						},
+						"removed": true
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"relation\":{\"fromId\":\"<uuid#1>\",\"toId\":\"<uuid#2>\",\"type\":\"informs\",\"createdBy\":\"<uuid#3>\",\"createdAt\":\"<timestamp>\"},\"removed\":false}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"relation": {
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"fromId": "<uuid#1>",
+							"toId": "<uuid#2>",
+							"type": "informs"
+						},
+						"removed": false
+					}
+				}
+			}
+		}
+	]
+}

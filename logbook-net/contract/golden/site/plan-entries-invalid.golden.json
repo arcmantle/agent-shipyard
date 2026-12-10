@@ -1,0 +1,16 @@
+{
+	"steps": [
+		{
+			"body": "Invalid Plan entries request.",
+			"method": "GET",
+			"path": "/api/plan-entries",
+			"status": 400
+		},
+		{
+			"body": "Invalid Plan entries request.",
+			"method": "GET",
+			"path": "/api/plan-entries?plan=%20%20",
+			"status": 400
+		}
+	]
+}
