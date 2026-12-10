@@ -1,0 +1,70 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"relation\":{\"fromId\":\"<uuid#1>\",\"toId\":\"<uuid#2>\",\"type\":\"blocks\",\"createdBy\":\"<uuid#3>\",\"createdAt\":\"<timestamp>\"},\"removed\":true}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"relation": {
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"fromId": "<uuid#1>",
+							"toId": "<uuid#2>",
+							"type": "blocks"
+						},
+						"removed": true
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Relation not found: <ref#1> -> <ref#2> as blocks",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_unlink: Too small: expected string to have >=1 characters at fromId",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

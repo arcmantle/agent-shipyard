@@ -527,5 +527,221 @@
 		"match": "^Unknown Syntax Error: Command not found; did you mean one of:\\n[\\s\\S]*\\nWhile running plan-entry bogus\\n$",
 		"replace": "agent-logbook: unexpected argument 'bogus' for plan-entry. Use agent-logbook plan-entry --help.\n",
 		"reason": "The .NET tool prints one line for an unknown subcommand and no clipanion list of the subcommand usages (Command name and aliases). The one line names the argument, the command, and the help command."
+	},
+	{
+		"id": "mcp-orphan-list-paging-command-2",
+		"cases": "mcp/resource-list-orphan-entity-paging",
+		"path": "/steps/2/response/result/structuredContent/entities/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-orphan-list-paging-command-3",
+		"cases": "mcp/resource-list-orphan-entity-paging",
+		"path": "/steps/3/response/result/structuredContent/entities/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-orphan-list-empty-kind-message",
+		"cases": "mcp/resource-list-orphan-entity-padded",
+		"path": "/steps/4/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool resource_list: Too small: expected string to have >=1 characters at request\\.kind$",
+		"replace": "Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with one text for the kind and the continuation. Both answer an error result."
+	},
+	{
+		"id": "mcp-orphan-list-empty-continuation-message",
+		"cases": "mcp/resource-list-orphan-entity-padded",
+		"path": "/steps/7/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool resource_list: Too small: expected string to have >=1 characters at request\\.continuation$",
+		"replace": "Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with one text for the kind and the continuation. Both answer an error result."
+	},
+	{
+		"id": "mcp-relation-link-validation-1",
+		"cases": "mcp/relation-link",
+		"path": "/steps/6/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool relation_link: Too small: expected string to have >=1 characters at toId$",
+		"replace": "fromId, relationType and toId must not be empty.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-relation-unlink-validation-1",
+		"cases": "mcp/relation-unlink",
+		"path": "/steps/3/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool relation_unlink: Too small: expected string to have >=1 characters at fromId$",
+		"replace": "fromId, relationType and toId must not be empty.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-relation-query-validation-1",
+		"cases": "mcp/relation-query",
+		"path": "/steps/6/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool relation_query: Invalid option: expected one of \"incoming\"\\|\"outgoing\"\\|\"both\" at direction$",
+		"replace": "Invalid relation_query input: entityId, direction (incoming, outgoing or both), types and continuation (1 to 2048 characters) must be valid.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-relation-query-validation-2",
+		"cases": "mcp/relation-query",
+		"path": "/steps/9/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool relation_query: Too small: expected string to have >=1 characters at entityId$",
+		"replace": "Invalid relation_query input: entityId, direction (incoming, outgoing or both), types and continuation (1 to 2048 characters) must be valid.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-search-command-1",
+		"cases": "mcp/context-search",
+		"path": "/steps/1/response/result/structuredContent/initiatives/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-2",
+		"cases": "mcp/context-search",
+		"path": "/steps/1/response/result/structuredContent/shared/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-3",
+		"cases": "mcp/context-search",
+		"path": "/steps/2/response/result/structuredContent/initiatives/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-4",
+		"cases": "mcp/context-search",
+		"path": "/steps/2/response/result/structuredContent/shared/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-5",
+		"cases": "mcp/context-search",
+		"path": "/steps/3/response/result/structuredContent/initiatives/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-6",
+		"cases": "mcp/context-search",
+		"path": "/steps/3/response/result/structuredContent/shared/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-7",
+		"cases": "mcp/context-search",
+		"path": "/steps/5/response/result/structuredContent/shared/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-8",
+		"cases": "mcp/context-search",
+		"path": "/steps/6/response/result/structuredContent/initiatives/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-command-9",
+		"cases": "mcp/context-search",
+		"path": "/steps/7/response/result/structuredContent/shared/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-context-search-validation-10",
+		"cases": "mcp/context-search",
+		"path": "/steps/8/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_search: Invalid option: expected one of \"all\"\\|\"global\"\\|\"initiatives\" at view$",
+		"replace": "Invalid context_search input: query must not be empty, view must be all, global or initiatives, and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-search-validation-11",
+		"cases": "mcp/context-search",
+		"path": "/steps/9/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_search: Too small: expected string to have >=1 characters at query$",
+		"replace": "Invalid context_search input: query must not be empty, view must be all, global or initiatives, and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-conflicts-validation-1",
+		"cases": "mcp/context-conflicts",
+		"path": "/steps/6/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_conflicts: Invalid option: expected one of \"all\"\\|\"initiatives\" at view$",
+		"replace": "Invalid context_conflicts input: query must not be empty and view must be all or initiatives.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-conflicts-validation-2",
+		"cases": "mcp/context-conflicts",
+		"path": "/steps/7/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_conflicts: Too small: expected string to have >=1 characters at query$",
+		"replace": "Invalid context_conflicts input: query must not be empty and view must be all or initiatives.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-term-define-validation-1",
+		"cases": "mcp/context-term-define",
+		"path": "/steps/7/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected string to have >=1 characters at term$",
+		"replace": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-term-define-validation-2",
+		"cases": "mcp/context-term-define",
+		"path": "/steps/8/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected string to have >=1 characters at definition$",
+		"replace": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-context-term-define-validation-3",
+		"cases": "mcp/context-term-define",
+		"path": "/steps/9/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected number to be >0 at expectedRevision$",
+		"replace": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
 	}
 ]

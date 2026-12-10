@@ -1,0 +1,150 @@
+{
+	"id": "mcp/context-term-define",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-context-term-define",
+		"files": {
+			"summary.md": "Shared language of the workstream.\n",
+			"order.md": "A purchase request from a customer.\n",
+			"item.md": "A unit of work.\n"
+		}
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Order",
+					"definition": "A purchase request from a customer."
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Order",
+					"definition": "A purchase request.",
+					"avoid": [
+						"Purchase",
+						"Sale"
+					]
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Order",
+					"definition": "Stale edit.",
+					"expectedRevision": 1
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Order",
+					"definition": "Stale hash.",
+					"expectedContentHash": "0000000000000000000000000000000000000000000000000000000000000000"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Item",
+					"definition": "A unit of work.",
+					"scopeRef": "${initiative.reference}"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Item",
+					"definition": "A unit.",
+					"scopeRef": "ISS_NOSUCHSCOPE"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "",
+					"definition": "No term."
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Empty",
+					"definition": ""
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": "Zero",
+					"definition": "Zero revision.",
+					"expectedRevision": 0
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "context_term_define",
+				"arguments": {
+					"term": " Padded ",
+					"definition": " Padded definition. "
+				}
+			}
+		}
+	]
+}
