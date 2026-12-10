@@ -30,6 +30,31 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
+					"category": null,
+					"contentHash": "830802d604ed72479befd5a211b617de0ae0e6e18432e4e3a77aa8421f7e8c8e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Graph issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
 					"records": [
 						{
 							"body": "",
@@ -49,9 +74,36 @@
 							"type": null,
 							"updatedAt": "<timestamp>",
 							"updatedBy": "<uuid#1>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "830802d604ed72479befd5a211b617de0ae0e6e18432e4e3a77aa8421f7e8c8e",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#3>",
+							"kind": "issue",
+							"priority": null,
+							"reference": "<ref#2>",
+							"revision": 1,
+							"shortReference": "<sref#2>",
+							"status": "todo",
+							"title": "Graph issue",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
 						}
 					],
-					"relations": [],
+					"relations": [
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#4>",
+							"fromId": "<uuid#2>",
+							"toId": "<uuid#3>",
+							"type": "tracks"
+						}
+					],
 					"tab": "graph"
 				}
 			},

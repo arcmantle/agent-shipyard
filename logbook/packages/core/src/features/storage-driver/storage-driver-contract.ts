@@ -2446,7 +2446,8 @@ export function runStorageDriverContractSuite(options: StorageDriverContractOpti
 
 				const tab = await store.getInitiativeTab({ initiativeId: initiative.id, tab: "graph" });
 
-				expect(tab.records.map((record) => record.id).sort()).toEqual([initiative.id, issue.id, adr.id].sort());
+				// The Graph tab orders records by kind, title and id.
+				expect(tab.records.map((record) => record.id)).toEqual([adr.id, initiative.id, issue.id]);
 				expect(tab.records.map((record) => record.id)).not.toContain(otherIssue.id);
 				expect(tab.relations).toContainEqual(expect.objectContaining({ fromId: adr.id, toId: issue.id, type: "constrains" }));
 			} finally {

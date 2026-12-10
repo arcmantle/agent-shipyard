@@ -1091,6 +1091,17 @@ export function getInitiativeDetail(executor: SqliteExecutor, input: { initiativ
 	return { initiative: applyDerivedStatus(initiative, getDerivedStatusMap(executor)) };
 }
 
+/** The graph tab order: kind, then title, then id, each compared by UTF-16 code units, so equal data gives equal order in every host. */
+function compareGraphRecords(left: EntityRecord, right: EntityRecord): number {
+	for (const [a, b] of [[left.kind, right.kind], [left.title, right.title], [left.id, right.id]]) {
+		if (a !== b) {
+			return a < b ? -1 : 1;
+		}
+	}
+
+	return 0;
+}
+
 export function getInitiativeTab(
 	executor: SqliteExecutor,
 	input: { initiativeId: string; tab: InitiativeTab }
@@ -1142,7 +1153,7 @@ export function getInitiativeTab(
 			records = bundle.entities.filter((entity) => entity.kind === "debt");
 			break;
 		case "graph":
-			records = bundle.entities;
+			records = [...bundle.entities].sort(compareGraphRecords);
 			break;
 		default:
 			throw new Error(`Initiative tab ${input.tab} is not supported.`);

@@ -2318,6 +2318,17 @@ export async function getInitiativeDetail(
 	return { initiative: applyDerivedStatus(initiative, await getDerivedStatusMap(executor)) };
 }
 
+/** The graph tab order: kind, then title, then id, each compared by UTF-16 code units, so equal data gives equal order in every host. */
+function compareGraphRecords(left: EntityRecord, right: EntityRecord): number {
+	for (const [a, b] of [[left.kind, right.kind], [left.title, right.title], [left.id, right.id]]) {
+		if (a !== b) {
+			return a < b ? -1 : 1;
+		}
+	}
+
+	return 0;
+}
+
 export async function getInitiativeTab(
 	executor: TenantExecutor,
 	input: { initiativeId: string; tab: InitiativeTab }
@@ -2369,7 +2380,7 @@ export async function getInitiativeTab(
 			records = bundle.entities.filter((entity) => entity.kind === "debt");
 			break;
 		case "graph":
-			records = bundle.entities;
+			records = [...bundle.entities].sort(compareGraphRecords);
 			break;
 		default:
 			throw new Error(`Initiative tab ${input.tab} is not supported.`);
