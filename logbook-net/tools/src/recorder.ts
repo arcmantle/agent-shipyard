@@ -33,6 +33,13 @@ export type RpcTarget = {
 	newTenantId(): string;
 	projectIdentityHeader: string;
 	actorSubject?: string;
+	/** The target is the .NET candidate: a site step reads `candidateStatus` before `expectStatus`. */
+	candidate?: boolean;
+	/**
+	 * Makes the host read the fixture instruction release (CLI_FIXTURE_RELEASE) in a site case with `instructionRelease`. It returns the names that the output of the host
+	 * uses for the release. A host that already reads the fixture release (the TypeScript site host) has none. This is test-only.
+	 */
+	instructionRelease?(): Promise<{ releaseNames: string[] }>;
 };
 
 // AGENT_LOGBOOK_API_URL points the .NET candidate at the API host that a parity check starts; the TypeScript CLI ignores it.
@@ -433,6 +440,7 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 	const renamedTenantId = `${tenantId}-renamed`;
 	const bindings: Record<string, unknown> = { tenant: { id: tenantId, renamed: renamedTenantId } };
 	const steps: unknown[] = [];
+	const releaseNames = testCase.surface === "site" && testCase.instructionRelease && target.instructionRelease ? (await target.instructionRelease()).releaseNames : [];
 	for (const [index, step] of testCase.steps.entries()) {
 		if ("events" in step) {
 			const label = `${testCase.id} step ${index + 1} (GET ${step.events})`;
@@ -482,7 +490,7 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 			throw new RecordingError(`${label}: request failed: ${(error as Error).message}`);
 		}
 		if (isSite) {
-			const expected = step.expectStatus ?? 200;
+			const expected = (target.candidate ? step.candidateStatus : undefined) ?? step.expectStatus ?? 200;
 			if (status !== expected) throw new RecordingError(`${label}: HTTP ${status}, expected ${expected}: ${JSON.stringify(body)}`);
 			if (step.as) bindings[step.as] = body;
 			steps.push(isGet
@@ -498,6 +506,7 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 		steps.push({ method: step.method, status, body });
 	}
 	const observation = createNormalizer({
+		...Object.fromEntries(releaseNames.map((name) => [name, CLI_FIXTURE_RELEASE])),
 		[renamedTenantId]: "<renamed-tenant>",
 		[tenantId]: "<tenant>",
 		[tenantDisplayName(renamedTenantId)]: "<renamed-tenant-name>",

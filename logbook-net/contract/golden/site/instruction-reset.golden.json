@@ -1,0 +1,190 @@
+{
+	"steps": [
+		{
+			"body": {
+				"body": "Edited inner.\n",
+				"key": "fragment/inner",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+					"defaultVersion": "2.0.0",
+					"revision": 2,
+					"type": "override"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/source",
+			"status": 200
+		},
+		{
+			"body": {
+				"affectedInstructions": [
+					"skill/demo"
+				],
+				"currentSource": {
+					"body": "Edited inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				},
+				"key": "fragment/inner",
+				"modifiedFragments": [],
+				"proposedSource": {
+					"body": "Inner text.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+						"revision": 3,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/reset/inspect?key=fragment/inner",
+			"status": 200
+		},
+		{
+			"body": {
+				"affectedInstructions": [
+					"skill/demo"
+				],
+				"currentSource": {
+					"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+					"key": "fragment/outer",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+						"revision": 1,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"key": "fragment/outer",
+				"modifiedFragments": [
+					"fragment/inner"
+				],
+				"proposedSource": {
+					"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+					"key": "fragment/outer",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+						"revision": 2,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/reset/inspect?key=fragment/outer",
+			"status": 200
+		},
+		{
+			"body": "An instruction key is required.",
+			"method": "GET",
+			"path": "/api/instructions/reset/inspect",
+			"status": 400
+		},
+		{
+			"body": "Instruction default not found: skill/none",
+			"method": "GET",
+			"path": "/api/instructions/reset/inspect?key=skill/none",
+			"status": 400
+		},
+		{
+			"body": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+			"method": "POST",
+			"path": "/api/instructions/reset",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction reset revision.",
+			"method": "POST",
+			"path": "/api/instructions/reset",
+			"status": 400
+		},
+		{
+			"body": "An instruction key is required.",
+			"method": "POST",
+			"path": "/api/instructions/reset",
+			"status": 400
+		},
+		{
+			"body": {
+				"body": "Inner text.\n",
+				"key": "fragment/inner",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+					"revision": 3,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/reset",
+			"status": 200
+		},
+		{
+			"body": {
+				"key": "fragment/inner",
+				"revisions": [
+					{
+						"body": "Inner text.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 3,
+							"type": "default"
+						},
+						"version": "2.0.0"
+					},
+					{
+						"body": "Edited inner.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					}
+				],
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/history?key=fragment/inner",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "Inner text.\n",
+				"key": "fragment/inner",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+					"revision": 3,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/source?key=fragment/inner",
+			"status": 200
+		}
+	]
+}

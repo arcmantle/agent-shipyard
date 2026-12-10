@@ -1,0 +1,57 @@
+{
+	"id": "site/instruction-reads",
+	"surface": "site",
+	"instructionRelease": true,
+	"steps": [
+		{
+			"get": "/api/instructions/catalog"
+		},
+		{
+			"get": "/api/instructions/source?key=skill/demo"
+		},
+		{
+			"get": "/api/instructions/source?key=agent/demo-agent"
+		},
+		{
+			"get": "/api/instructions/source?key=fragment/outer"
+		},
+		{
+			"get": "/api/instructions/compare?key=fragment/inner"
+		},
+		{
+			"get": "/api/instructions/dependencies?key=skill/demo"
+		},
+		{
+			"get": "/api/instructions/history?key=fragment/inner"
+		},
+		{
+			"post": "/api/instructions/source",
+			"body": {
+				"key": "fragment/inner",
+				"frontmatter": "",
+				"body": "Edited inner.\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"get": "/api/instructions/history?key=fragment/inner"
+		},
+		{
+			"get": "/api/instructions/revision?key=fragment/inner&revision=2"
+		},
+		{
+			"get": "/api/instructions/revision?key=fragment/inner&revision=1",
+			"expectStatus": 500,
+			"candidateStatus": 422
+		},
+		{
+			"get": "/api/instructions/compare?key=fragment/inner"
+		},
+		{
+			"get": "/api/instructions/dependencies?key=fragment/outer"
+		},
+		{
+			"get": "/api/instructions/catalog"
+		}
+	]
+}

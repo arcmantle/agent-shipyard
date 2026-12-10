@@ -612,6 +612,30 @@
 				"route:GET /site-config.json"
 			],
 			"storage": []
+		},
+		{
+			"id": "site-instruction-routes",
+			"claimed": true,
+			"description": "The instruction routes of the website under /api/instructions, served by the Local API host and the production API host (SiteRoutes.Instructions.cs): catalog, source (GET and POST), compare, dependencies, history, revision, preview, changes, fragments/create, fragments/remove, restore, reset, reset/inspect, reset-all and reset-all/inspect. They call the instruction RPC methods of the host with the tool version as the release, so a text is split in frontmatter and body, and a request that a method refuses answers HTTP 422 (HTTP 409 for a stale Reset All) with the JSON { error, data }, where the TypeScript site routes answer HTTP 400 or 500 with a text. A request that is not valid answers HTTP 400 with a text, and a wrong HTTP method answers 405, as in the TypeScript host. The site cases read the fixture release 2.0.0 in both hosts (case field instructionRelease, README section Release of the instruction cases); the writes of the cases use fragments, because the request body of the TypeScript save carries the whole text in body and the .NET body has the frontmatter apart. The frontmatter that a request must keep (HTTP 400) is tested in .NET (SiteInstructionRoutesTests).",
+			"surfaces": [
+				"route:GET /api/instructions/catalog",
+				"route:GET /api/instructions/compare",
+				"route:GET /api/instructions/dependencies",
+				"route:GET /api/instructions/history",
+				"route:GET /api/instructions/reset-all/inspect",
+				"route:GET /api/instructions/reset/inspect",
+				"route:GET /api/instructions/revision",
+				"route:GET /api/instructions/source",
+				"route:POST /api/instructions/changes",
+				"route:POST /api/instructions/fragments/create",
+				"route:POST /api/instructions/fragments/remove",
+				"route:POST /api/instructions/preview",
+				"route:POST /api/instructions/reset",
+				"route:POST /api/instructions/reset-all",
+				"route:POST /api/instructions/restore",
+				"route:POST /api/instructions/source"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -680,29 +704,6 @@
 				"route:GET /api/projects",
 				"route:GET /api/snapshot",
 				"route:POST /__agent_issues/stop"
-			]
-		},
-		{
-			"group": "Website routes: instructions",
-			"reason": "Ported in .NET (SiteRoutes.Instructions.cs) with the .NET tests of SiteInstructionRoutesTests, which check every route, the split of the text into frontmatter and body, the error data of a refusal as the JSON { error, data } (HTTP 422, or 409 for a stale Reset All), and the confirmation token of Reset All. No site case drives them yet: the TypeScript site host of the recorder reads the instruction release parity and the .NET site routes read the release of the host (its tool version), so one case cannot read the same defaults in both. A case needs a test-only release for both site hosts.",
-			"surfaces": [
-				"route:GET /api/instructions/catalog",
-				"route:POST /api/instructions/changes",
-				"route:GET /api/instructions/compare",
-				"route:GET /api/instructions/dependencies",
-				"route:POST /api/instructions/fragments/create",
-				"route:POST /api/instructions/fragments/remove",
-				"route:GET /api/instructions/history",
-				"route:POST /api/instructions/preview",
-				"route:POST /api/instructions/reset",
-				"route:POST /api/instructions/reset-all",
-				"route:GET /api/instructions/reset-all/inspect",
-				"route:GET /api/instructions/reset/inspect",
-				"route:POST /api/instructions/restore",
-				"route:GET /api/instructions/revision",
-				"route:GET /api/instructions/source",
-				"route:POST /api/instructions/source"
-
 			]
 		},
 		{

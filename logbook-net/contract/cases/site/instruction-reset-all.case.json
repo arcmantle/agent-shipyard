@@ -1,0 +1,111 @@
+{
+	"id": "site/instruction-reset-all",
+	"surface": "site",
+	"instructionRelease": true,
+	"steps": [
+		{
+			"get": "/api/instructions/reset-all/inspect",
+			"as": "empty"
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": [],
+				"confirmationToken": "${empty.confirmationToken}"
+			}
+		},
+		{
+			"post": "/api/instructions/source",
+			"body": {
+				"key": "fragment/inner",
+				"frontmatter": "",
+				"body": "Edited inner.\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {
+				"key": "fragment/mine",
+				"body": "Mine.\n"
+			}
+		},
+		{
+			"get": "/api/instructions/reset-all/inspect",
+			"as": "full"
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": [],
+				"confirmationToken": "unknown-token"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": []
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"confirmationToken": "${full.confirmationToken}"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/source",
+			"body": {
+				"key": "fragment/inner",
+				"frontmatter": "",
+				"body": "Edited again.\n",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": "${full.expectedRevisions}",
+				"confirmationToken": "${full.confirmationToken}"
+			},
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/instructions/reset-all/inspect",
+			"as": "again"
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": [],
+				"confirmationToken": "${again.confirmationToken}"
+			},
+			"expectStatus": 409
+		},
+		{
+			"get": "/api/instructions/reset-all/inspect",
+			"as": "fresh"
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": "${fresh.expectedRevisions}",
+				"confirmationToken": "${fresh.confirmationToken}"
+			}
+		},
+		{
+			"post": "/api/instructions/reset-all",
+			"body": {
+				"expectedRevisions": "${fresh.expectedRevisions}",
+				"confirmationToken": "${fresh.confirmationToken}"
+			},
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/instructions/catalog"
+		}
+	]
+}

@@ -1,4 +1,5 @@
-import { CLI_FIXTURE_RELEASE } from "./instruction-fixtures.ts";
+import { SQL } from "bun";
+import { CLI_FIXTURE_RELEASE, replaceReleaseWithFixture } from "./instruction-fixtures.ts";
 import type { CliTarget } from "./recorder.ts";
 
 /**
@@ -39,5 +40,26 @@ export function netInstructionRelease(command: string[]): NonNullable<CliTarget[
 		});
 		env.AGENT_LOGBOOK_API_URL = `http://127.0.0.1:${server.port}`;
 		return { releaseNames: [toolVersion], dispose: () => void server.stop(true) };
+	};
+}
+
+/**
+ * Makes the .NET site routes read the fixture instruction release. The routes call the instruction methods in the host process with the tool version of the host, so
+ * no request can name another release. Instead the database of the host (`databaseUrl`) gets the fixture items under the tool version, in place of the shipped defaults of
+ * that release. The tool version is the release name that the output uses. This is test-only: no shipped command or route has an override of its release.
+ */
+export function netSiteInstructionRelease(command: string[], databaseUrl: string | undefined): () => Promise<{ releaseNames: string[] }> {
+	let toolVersion: string | undefined;
+	return async () => {
+		if (!databaseUrl) throw new Error("AGENT_LOGBOOK_LOCAL_PG_URL must name the database of the API host so that a site case can read the fixture instruction release");
+		toolVersion ??= Bun.spawnSync([...command, "--version"]).stdout.toString().trim();
+		if (!toolVersion) throw new Error("cannot read the tool version of the candidate");
+		const database = new SQL(databaseUrl);
+		try {
+			await replaceReleaseWithFixture(database, toolVersion);
+		} finally {
+			await database.close();
+		}
+		return { releaseNames: [toolVersion] };
 	};
 }

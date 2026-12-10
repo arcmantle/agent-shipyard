@@ -1,0 +1,67 @@
+{
+	"id": "site/instruction-reset",
+	"surface": "site",
+	"instructionRelease": true,
+	"steps": [
+		{
+			"post": "/api/instructions/source",
+			"body": {
+				"key": "fragment/inner",
+				"frontmatter": "",
+				"body": "Edited inner.\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"get": "/api/instructions/reset/inspect?key=fragment/inner"
+		},
+		{
+			"get": "/api/instructions/reset/inspect?key=fragment/outer"
+		},
+		{
+			"get": "/api/instructions/reset/inspect",
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/instructions/reset/inspect?key=skill/none",
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/reset",
+			"body": {
+				"key": "fragment/inner",
+				"expectedRevision": 1
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/reset",
+			"body": {
+				"key": "fragment/inner"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/reset",
+			"body": {
+				"expectedRevision": 2
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/reset",
+			"body": {
+				"key": "fragment/inner",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"get": "/api/instructions/history?key=fragment/inner"
+		},
+		{
+			"get": "/api/instructions/source?key=fragment/inner"
+		}
+	]
+}

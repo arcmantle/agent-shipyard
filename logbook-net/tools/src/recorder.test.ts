@@ -231,3 +231,27 @@ test("savedLogins need fakeCredentialStore, a cli case and complete logins", () 
 	expect(() => validateCase({ ...base, savedLogins: [{ name: "work" }] }, "f")).toThrow(CaseError);
 	expect(() => validateCase({ ...base, fakeCredentialStore: undefined, savedLogins: [seededLogin] }, "f")).toThrow(CaseError);
 });
+
+test("a site case takes candidateStatus and instructionRelease, and an rpc case refuses instructionRelease", () => {
+	const ok = { id: "site/x", surface: "site", instructionRelease: true, steps: [{ get: "/api/instructions/source?key=a", expectStatus: 500, candidateStatus: 422 }, { post: "/api/instructions/source", body: {}, expectStatus: 400, candidateStatus: 422 }] };
+	expect(validateCase(ok, "f")).toBeDefined();
+	expect(() => validateCase({ ...ok, instructionRelease: "yes" }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, steps: [{ get: "/api/x", candidateStatus: "no" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...ok, steps: [{ post: "/api/x", body: {}, candidateStatus: "no" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ id: "rpc/x", surface: "rpc", instructionRelease: true, steps: [{ method: "m" }] }, "f")).toThrow(CaseError);
+});
+
+test("a site step expects candidateStatus on the .NET candidate and expectStatus on the TypeScript host, and the release names become the fixture release", async () => {
+	const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response(JSON.stringify({ version: "9.9.9-dev.abc" }), { status: 422 }) });
+	try {
+		const testCase = validateCase({ id: "site/x", surface: "site", instructionRelease: true, steps: [{ get: "/api/instructions/source?key=a", expectStatus: 500, candidateStatus: 422 }] }, "f") as any;
+		const target = { url: `http://127.0.0.1:${server.port}`, issueToken: async () => "", newTenantId: () => "tenant-xyz-1", projectIdentityHeader: "h" };
+		const released: string[] = [];
+		const candidate = await recordRpc({ ...target, candidate: true, instructionRelease: async () => (released.push("net"), { releaseNames: ["9.9.9-dev.abc"] }) }, testCase);
+		expect(released).toEqual(["net"]);
+		expect((candidate as any).steps[0]).toEqual({ method: "GET", path: "/api/instructions/source?key=a", status: 422, body: { version: "2.0.0" } });
+		await expect(recordRpc(target, testCase)).rejects.toThrow("HTTP 422, expected 500");
+	} finally {
+		server.stop(true);
+	}
+});

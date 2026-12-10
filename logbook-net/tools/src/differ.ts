@@ -10,13 +10,14 @@ import { retainedProbes } from "./rename.ts";
  * `rewrite` and `remove-line` change a string of the legacy side by the regular expression `match`. The two structural actions need no `match`:
  * `split-frontmatter` takes a string value that holds an instruction text and gives it the shape of the .NET host: the value keeps the text after the
  * frontmatter block, and a new sibling key `frontmatter` holds the block (empty without one). `add-field` adds the key that `path` names, which the legacy side does not have,
- * with the JSON value in `replace`.
+ * with the JSON value in `replace`. `set-value` gives the existing value at `path` (of any JSON type) the JSON value in `replace`: use it where a refused request has another HTTP
+ * status and error body in the legacy host (a site route), which no text rule can express.
  */
 export type IntendedDifference = {
 	id: string;
 	cases: string;
 	path: string;
-	action: "rewrite" | "remove-line" | "split-frontmatter" | "add-field";
+	action: "rewrite" | "remove-line" | "split-frontmatter" | "add-field" | "set-value";
 	match?: string;
 	replace?: string;
 	reason: string;
@@ -62,19 +63,19 @@ export function validateRules(value: unknown, source: string): IntendedDifferenc
 		const item = rule as unknown as IntendedDifference;
 		if (seen.has(item.id)) return fail(`${label}: duplicate id`);
 		seen.add(item.id);
-		if (!/^(cli|rpc|mcp)\/[a-z0-9*-]+$/.test(item.cases) || item.cases.split("/")[1].replace(/[*-]/g, "").length < 4) {
+		if (!/^(cli|rpc|mcp|site)\/[a-z0-9*-]+$/.test(item.cases) || item.cases.split("/")[1].replace(/[*-]/g, "").length < 4) {
 			return fail(`${label}: cases must name one surface and at least four letters of a case name, for example cli/*-help`);
 		}
 		if (!/^(\/[^/]+)+$/.test(item.path)) return fail(`${label}: path must be a JSON Pointer to one value, for example /stdout`);
-		if (![...PATTERN_ACTIONS, "split-frontmatter", "add-field"].includes(item.action)) return fail(`${label}: action must be rewrite, remove-line, split-frontmatter or add-field`);
+		if (![...PATTERN_ACTIONS, "split-frontmatter", "add-field", "set-value"].includes(item.action)) return fail(`${label}: action must be rewrite, remove-line, split-frontmatter, add-field or set-value`);
 		if (!PATTERN_ACTIONS.includes(item.action)) {
 			if (item.match !== undefined) return fail(`${label}: a ${item.action} rule has no match`);
 			if (item.action === "split-frontmatter" && item.replace !== undefined) return fail(`${label}: a split-frontmatter rule has no replace`);
-			if (item.action === "add-field") {
+			if (item.action === "add-field" || item.action === "set-value") {
 				try {
 					JSON.parse(item.replace ?? "");
 				} catch {
-					return fail(`${label}: an add-field rule needs replace with the JSON text of the new value`);
+					return fail(`${label}: an ${item.action} rule needs replace with the JSON text of the new value`);
 				}
 			}
 			return item;
@@ -144,6 +145,17 @@ export function applyIntended(caseId: string, legacy: Observation, rules: Intend
 			const parent = keys.reduce<unknown>((current, key) => child(current, key), expected);
 			if (!parent || typeof parent !== "object" || Array.isArray(parent) || Object.hasOwn(parent, last)) continue;
 			(parent as Record<string, unknown>)[last] = JSON.parse(rule.replace!);
+			use.set(rule.id, [...(use.get(rule.id) ?? []), caseId]);
+			continue;
+		}
+		if (rule.action === "set-value") {
+			const keys = pointerKeys(rule.path);
+			const last = keys.pop()!;
+			const parent = keys.reduce<unknown>((current, key) => child(current, key), expected);
+			if (!parent || typeof parent !== "object" || !Object.hasOwn(parent, last)) continue;
+			const value = JSON.parse(rule.replace!);
+			if (JSON.stringify((parent as Record<string, unknown>)[last]) === JSON.stringify(value)) continue;
+			(parent as Record<string, unknown>)[last] = value;
 			use.set(rule.id, [...(use.get(rule.id) ?? []), caseId]);
 			continue;
 		}

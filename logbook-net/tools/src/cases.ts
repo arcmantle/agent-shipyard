@@ -53,6 +53,8 @@ export type SiteGetStep = {
 	as?: string;
 	get: string;
 	expectStatus?: number;
+	/** The status that the .NET candidate gives where it differs from `expectStatus` of the TypeScript host (an intended difference). */
+	candidateStatus?: number;
 	/** Response headers (lower-case names) that the observation keeps, as `headers`. Use it for a route whose headers are its contract, such as a served file. */
 	headers?: string[];
 	/** The observation keeps no body. Use it for a served file, whose bytes differ by design between the two releases. */
@@ -68,12 +70,12 @@ export type SiteEventsStep = { events: string; take: number; headers?: string[];
  * A site case drives the website read routes of the host under `/api`. Its steps run in order on one tenant: an RPC step prepares the data, a `get` step
  * reads a route and is observed. `projectIdentity` is the project of the RPC steps; a route names its project in its own `project` query parameter.
  */
-export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; steps: (RpcStep | SiteGetStep | SitePostStep | SiteEventsStep)[] };
+export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; /** The case reads the fixture instruction release (CLI_FIXTURE_RELEASE) in both site hosts. */ instructionRelease?: boolean; steps: (RpcStep | SiteGetStep | SitePostStep | SiteEventsStep)[] };
 /**
  * One request of a site case that writes: a POST of a JSON `body` to a route under `/api`. `${name.field}` substitution applies to the path and the body.
  * It is observed like a `get` step (method, path, status, body); `as` binds the parsed response body; `expectStatus` defaults to 200.
  */
-export type SitePostStep = { as?: string; post: string; body: unknown; expectStatus?: number };
+export type SitePostStep = { as?: string; post: string; body: unknown; expectStatus?: number; candidateStatus?: number };
 /**
  * The route that a GET path of a site case belongs to. The served files of the website (`/` and `/index.html`) are no route of the TypeScript source, so the inventory
  * has no surface for them; they belong to `/site-config.json`, the first route that the website loads.
@@ -132,12 +134,14 @@ export function validateCase(value: unknown, source: string): Case {
 		}
 	} else {
 		if (!Array.isArray(item.steps) || item.steps.length === 0) return fail("steps must be a non-empty array");
+		if (item.instructionRelease !== undefined && (item.surface !== "site" || typeof item.instructionRelease !== "boolean")) return fail("instructionRelease must be a boolean");
 		if (item.projectIdentity !== undefined && (typeof item.projectIdentity !== "string" || item.projectIdentity.length === 0)) return fail("projectIdentity must be a non-empty string");
 		for (const step of item.steps as Record<string, unknown>[]) {
 			if (item.surface === "site" && step && typeof step.get === "string") {
 				if (!/^(\/api\/[a-z0-9/-]+|\/site-config\.json|\/index\.html|\/)(\?.*)?$/.test(step.get)) return fail("a get step must be a path under /api, /site-config.json, /index.html or /");
 				if (step.headers !== undefined && (!Array.isArray(step.headers) || !step.headers.every((name) => typeof name === "string" && name === name.toLowerCase()))) return fail("step headers must be an array of lower-case names");
 				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
+				if (step.candidateStatus !== undefined && !Number.isInteger(step.candidateStatus)) return fail("candidateStatus must be an integer");
 				continue;
 			}
 			if (item.surface === "site" && step && typeof step.events === "string") {
@@ -151,6 +155,7 @@ export function validateCase(value: unknown, source: string): Case {
 				if (!/^\/api\/[a-z0-9/-]+(\?.*)?$/.test(step.post)) return fail("a post step must be a path under /api");
 				if (step.body === undefined) return fail("a post step needs a body");
 				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
+				if (step.candidateStatus !== undefined && !Number.isInteger(step.candidateStatus)) return fail("candidateStatus must be an integer");
 				continue;
 			}
 			if (!step || typeof step.method !== "string") return fail(item.surface === "site" ? "each step needs a method, a get or a post" : "each step needs a method");

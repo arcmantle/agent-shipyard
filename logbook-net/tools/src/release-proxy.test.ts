@@ -38,3 +38,8 @@ test("a case with instructionRelease must be a boolean", () => {
 	expect(() => validateCase({ ...base, instructionRelease: true }, "x")).not.toThrow();
 	expect(() => validateCase({ ...base, instructionRelease: "yes" }, "x")).toThrow("instructionRelease must be a boolean");
 });
+
+test("the site release needs the database of the host", async () => {
+	const { netSiteInstructionRelease } = await import("./release-proxy.ts");
+	await expect(netSiteInstructionRelease(["sh", "-c", "echo 7.7.7", "tool"], undefined)()).rejects.toThrow("AGENT_LOGBOOK_LOCAL_PG_URL");
+});

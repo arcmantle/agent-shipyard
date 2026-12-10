@@ -1,0 +1,117 @@
+{
+	"id": "site/instruction-fragments",
+	"surface": "site",
+	"instructionRelease": true,
+	"steps": [
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {
+				"key": "fragment/mine",
+				"body": "Mine.\n"
+			}
+		},
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {
+				"key": "fragment/mine",
+				"body": "Again.\n"
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {
+				"key": "fragment/bad",
+				"body": "<!-- include:fragment/nothing -->\n"
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {
+				"key": "skill/mine",
+				"body": "x"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {
+				"key": "fragment/mine"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/fragments/create",
+			"body": {},
+			"expectStatus": 400
+		},
+		{
+			"get": "/api/instructions/source?key=fragment/mine"
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "save",
+						"key": "fragment/mine",
+						"frontmatter": "",
+						"body": "Mine edited.\n",
+						"expectedRevision": 1
+					}
+				]
+			}
+		},
+		{
+			"post": "/api/instructions/fragments/remove",
+			"body": {
+				"key": "fragment/mine",
+				"expectedRevision": 1
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/fragments/remove",
+			"body": {
+				"key": "fragment/inner",
+				"expectedRevision": 1
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/fragments/remove",
+			"body": {
+				"key": "fragment/mine"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/fragments/remove",
+			"body": {
+				"key": "skill/mine",
+				"expectedRevision": 1
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/fragments/remove",
+			"body": {
+				"key": "fragment/mine",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"get": "/api/instructions/source?key=fragment/mine",
+			"expectStatus": 500,
+			"candidateStatus": 422
+		},
+		{
+			"get": "/api/instructions/catalog"
+		}
+	]
+}
