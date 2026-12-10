@@ -2046,5 +2046,14 @@
 		"path": "/steps/1/body/result/overrides/0/currentSource/body",
 		"action": "split-frontmatter",
 		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-help-agent-key",
+		"cases": "cli/instruction-*help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "instruction retrieve agent/agent-issues",
+		"replace": "instruction retrieve agent/agent-logbook",
+		"reason": "The .NET tool names its agent instruction agent/agent-logbook (InstructionBuilder.Agents), so the help example names that key."
 	}
 ]

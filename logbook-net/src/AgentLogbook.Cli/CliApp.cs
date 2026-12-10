@@ -8,6 +8,7 @@ using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Init;
+using AgentLogbook.Cli.Instructions;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
@@ -45,6 +46,7 @@ public static class CliApp
 		new RelationsCommand(),
 		new PlanEntryCommand(),
 		new CommentCommand(),
+		new InstructionCommand(),
 		new IssueBreakdownCommand(),
 		new ContextCommand(),
 		new NextWorkCommand(),

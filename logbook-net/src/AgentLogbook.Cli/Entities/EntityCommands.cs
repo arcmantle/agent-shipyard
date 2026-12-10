@@ -106,7 +106,7 @@ internal sealed class CreateCommand : EntityCommand
 	}
 
 	/// <summary>The markdown body: the file at <paramref name="path"/>, or standard input for <c>-</c>. Null when the option is not set.</summary>
-	internal static async Task<string?> ReadBodyFileAsync(string? path, string workingDirectory, CancellationToken cancellationToken)
+	internal static async Task<string?> ReadBodyFileAsync(string? path, string workingDirectory, CancellationToken cancellationToken, string flagName = "--body-file")
 	{
 		if (path is null)
 		{
@@ -128,8 +128,8 @@ internal sealed class CreateCommand : EntityCommand
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
 		{
 			throw new CommandInputException(path == "-"
-				? $"Could not read --body-file from stdin: {exception.Message}"
-				: $"Could not read --body-file {path}: {exception.Message}");
+				? $"Could not read {flagName} from stdin: {exception.Message}"
+				: $"Could not read {flagName} {path}: {exception.Message}");
 		}
 	}
 

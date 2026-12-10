@@ -131,6 +131,29 @@
       ]
     },
     {
+      "name": "instruction",
+      "summary": "Read and save personal instruction Markdown for the running CLI release.",
+      "usage": [
+        "agent-logbook instruction retrieve \u003Ckey\u003E [--json]",
+        "agent-logbook instruction preview \u003Ckey\u003E --input-file \u003Cpath|-\u003E [--json]",
+        "agent-logbook instruction list [--json]",
+        "agent-logbook instruction read \u003Ckey\u003E [--json]",
+        "agent-logbook instruction compare \u003Ckey\u003E [--json]",
+        "agent-logbook instruction dependencies \u003Ckey\u003E [--json]",
+        "agent-logbook instruction save \u003Ckey\u003E --body-file \u003Cpath|-\u003E --expected-revision \u003Crevision\u003E [--json]",
+        "agent-logbook instruction history \u003Ckey\u003E [--json]",
+        "agent-logbook instruction revision \u003Ckey\u003E --revision \u003Crevision\u003E [--json]",
+        "agent-logbook instruction restore \u003Ckey\u003E --revision \u003Crevision\u003E --expected-revision \u003Crevision\u003E [--json]",
+        "agent-logbook instruction reset-inspect \u003Ckey\u003E [--json]",
+        "agent-logbook instruction reset \u003Ckey\u003E --expected-revision \u003Crevision\u003E --yes [--json]",
+        "agent-logbook instruction reset-all-inspect [--json]",
+        "agent-logbook instruction reset-all --input-file \u003Cpath|-\u003E --yes [--json]",
+        "agent-logbook instruction commit --input-file \u003Cpath|-\u003E [--json]",
+        "agent-logbook instruction fragment create \u003Ckey\u003E --body-file \u003Cpath|-\u003E [--json]",
+        "agent-logbook instruction fragment remove \u003Ckey\u003E --expected-revision \u003Crevision\u003E [--json]"
+      ]
+    },
+    {
       "name": "issue-breakdown",
       "summary": "Create, read, and approve issue-breakdown drafts before issue creation.",
       "usage": [
