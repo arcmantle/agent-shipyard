@@ -3,7 +3,7 @@ import { LitElement, css, html } from "lit";
 import { choose } from "lit/directives/choose.js";
 import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
-import type { SearchNavigationTarget, SearchResult, SearchSourceType } from "@agent-logbook/core";
+import type { SearchNavigationTarget, SearchResult, SearchSourceType } from "../contract.js";
 import type { AgentLogbookStore, GlobalSearchRecent } from "../services/agent-logbook-store.js";
 
 const SEARCH_SOURCE_ICONS: Record<SearchSourceType, string> = {

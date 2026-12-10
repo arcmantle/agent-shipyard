@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 async function mountPendingInstructions(
-	save?: (request: { key: string; body: string; expectedRevision: number }, url: URL) => Promise<Response>,
+	save?: (request: { key: string; frontmatter: string; body: string; expectedRevision: number }, url: URL) => Promise<Response>,
 	read?: (url: URL) => Promise<Response> | undefined,
 	selectedKey = "skill/prepare"
 ) {
@@ -41,7 +41,7 @@ async function mountPendingInstructions(
 		if (response) return response;
 		return Response.json(url.pathname.endsWith("catalog")
 			? { version: "0.2.0", items, owner: { type: "local" } }
-			: { ...items.find((item) => item.key === url.searchParams.get("key")), version: "0.2.0" });
+			: { ...items.find((item) => item.key === url.searchParams.get("key")), frontmatter: "", version: "0.2.0" });
 	});
 	const store = new AgentLogbookStore();
 	await store.openInstructions();
@@ -98,7 +98,7 @@ describe("instruction editor", () => {
 	});
 
 	it("opens a created fragment without leaving Edit Together", async () => {
-		const created = { key: "fragment/new", kind: "fragment", body: "", version: "0.2.0", source: { type: "personal", revision: 1, contentHash: "new" } };
+		const created = { key: "fragment/new", kind: "fragment", frontmatter: "", body: "", version: "0.2.0", source: { type: "personal", revision: 1, contentHash: "new" } };
 		const { store, view, pending } = await mountPendingInstructions(async () => Response.json(created), (url) => url.searchParams.get("key") === created.key ? Promise.resolve(Response.json(created)) : undefined, "fragment/personal");
 		view.shadowRoot!.querySelector<HTMLButtonElement>("[data-edit-together]")!.click();
 		view.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Create fragment"]')!.click();
@@ -141,7 +141,7 @@ describe("instruction editor", () => {
 		await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
 		store.selectedTenant.set("another-owner");
 		await view.updateComplete;
-		finish(Response.json({ version: "0.2.0", changes: [{ operation: "save", source: { ...items[0], version: "0.2.0", body: "Old owner text", source: { type: "override", revision: 2 } } }] }));
+		finish(Response.json({ version: "0.2.0", changes: [{ operation: "save", source: { ...items[0], frontmatter: "", version: "0.2.0", body: "Old owner text", source: { type: "override", revision: 2 } } }] }));
 		await vi.waitFor(() => expect(store.instructionSaving.get()).toBe(false));
 		expect(store.instructionCatalog.get()).toBe(catalog);
 		expect(store.instructionSource.get()).toBe(source);
@@ -166,7 +166,7 @@ describe("instruction editor", () => {
 		expect(dialog.textContent).toContain("Cancel");
 		fetch.mockClear();
 		fetch.mockResolvedValue(choice === "failed-save" ? new Response("Invalid instruction graph", { status: 400 }) : Response.json({ version: "0.2.0", changes: [
-			{ operation: "save", source: { ...items[0], version: "0.2.0", body: pending, source: { type: "override", revision: 2, contentHash: "saved", defaultVersion: "0.2.0" } } }
+			{ operation: "save", source: { ...items[0], frontmatter: "", version: "0.2.0", body: pending, source: { type: "override", revision: 2, contentHash: "saved", defaultVersion: "0.2.0" } } }
 		] }));
 		view.shadowRoot!.querySelector<HTMLButtonElement>(`[data-${choice === "failed-save" ? "save" : choice}-navigation]`)!.click();
 		if (choice === "save" || choice === "discard") {
@@ -182,7 +182,7 @@ describe("instruction editor", () => {
 		else {
 			expect(fetch).toHaveBeenCalledTimes(1);
 			expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({ changes: [
-				{ operation: "save", key: "skill/prepare", body: pending, expectedRevision: 1 }
+				{ operation: "save", key: "skill/prepare", frontmatter: "", body: pending, expectedRevision: 1 }
 			] });
 		}
 	});
@@ -201,8 +201,8 @@ describe("instruction editor", () => {
 		const current = store.instructionSource.get();
 		fetch.mockClear();
 		fetch.mockResolvedValue(succeed ? Response.json({ version: "0.2.0", changes: [
-			{ operation: "save", source: { ...items[0], version: "0.2.0", body: pending, source: { type: "override", revision: 2, contentHash: "saved-prepare", defaultVersion: "0.2.0" } } },
-			{ operation: "save", source: { ...items[1], version: "0.2.0", body: planBody, source: { type: "override", revision: 2, contentHash: "saved-plan", defaultVersion: "0.2.0" } } }
+			{ operation: "save", source: { ...items[0], frontmatter: "", version: "0.2.0", body: pending, source: { type: "override", revision: 2, contentHash: "saved-prepare", defaultVersion: "0.2.0" } } },
+			{ operation: "save", source: { ...items[1], frontmatter: "", version: "0.2.0", body: planBody, source: { type: "override", revision: 2, contentHash: "saved-plan", defaultVersion: "0.2.0" } } }
 		] }) : new Response("Instruction revision conflict", { status: 400 }));
 		const saveAll = view.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-all]");
 		expect(saveAll).toBeTruthy();
@@ -212,8 +212,8 @@ describe("instruction editor", () => {
 		const [input, options] = fetch.mock.calls[0]!;
 		expect(new URL(String(input), window.location.origin).pathname).toBe("/api/instructions/changes");
 		expect(JSON.parse(String(options?.body))).toEqual({ changes: [
-			{ operation: "save", key: "skill/prepare", body: pending, expectedRevision: 1 },
-			{ operation: "save", key: "skill/plan", body: planBody, expectedRevision: 1 }
+			{ operation: "save", key: "skill/prepare", frontmatter: "", body: pending, expectedRevision: 1 },
+			{ operation: "save", key: "skill/plan", frontmatter: "", body: planBody, expectedRevision: 1 }
 		] });
 		if (succeed) {
 			expect(store.instructionSource.get()?.source.revision).toBe(2);
@@ -246,7 +246,7 @@ describe("instruction editor", () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 		const [input, options] = fetch.mock.calls[0]!;
 		expect(new URL(String(input), window.location.origin).pathname).toBe("/api/instructions/preview");
-		expect(JSON.parse(String(options?.body))).toEqual({ key: "fragment/rules", changes: [{ key: "skill/prepare", body: pending }, { key: "fragment/rules", body: fragmentBody }] });
+		expect(JSON.parse(String(options?.body))).toEqual({ key: "fragment/rules", changes: [{ key: "skill/prepare", frontmatter: "", body: pending }, { key: "fragment/rules", frontmatter: "", body: fragmentBody }] });
 	});
 
 	it("retains staged text when switching items in Edit Together", async () => {
@@ -363,7 +363,7 @@ describe("instruction editor", () => {
 
 	it.each(["fragment/personal", "skill/prepare"])("confirms every Reset All removal and refreshes selection %s", async (selectedKey) => {
 		const { store, view, editor, pending, fetch, items } = await mountPendingInstructions(undefined, undefined, selectedKey);
-		const override = { ...items[0], version: "0.2.0", body: "Personal preparation", source: { type: "override", revision: 3, contentHash: "override", defaultVersion: "0.1.0" } };
+		const override = { ...items[0], frontmatter: "", version: "0.2.0", body: "Personal preparation", source: { type: "override", revision: 3, contentHash: "override", defaultVersion: "0.1.0" } };
 		const proposedSource = { ...items[0], version: "0.2.0" };
 		const personal = { ...items[3], version: "0.2.0" };
 		const expectedRevisions = [
@@ -597,7 +597,7 @@ describe("instruction editor", () => {
 		expect(await editor.readMarkdown()).toBe(pending);
 		expect(store.instructionSource.get()).toBe(source);
 		expect(store.instructionCatalog.get()).toBe(catalog);
-		const created = { key: key.value, kind: "fragment", body: "", version: "0.2.0", source: { type: "personal", revision: 1, contentHash: "new" } };
+		const created = { key: key.value, kind: "fragment", frontmatter: "", body: "", version: "0.2.0", source: { type: "personal", revision: 1, contentHash: "new" } };
 		fetch.mockResolvedValueOnce(Response.json(created));
 		view.shadowRoot!.querySelector<HTMLButtonElement>("[data-confirm-create-fragment]")!.click();
 		await vi.waitFor(() => expect(view.shadowRoot!.querySelector("[data-cancel-navigation]")).toBeTruthy());
@@ -638,8 +638,8 @@ describe("instruction editor", () => {
 		const currentSource = { ...source!, body: "Newer saved content", source: { ...source!.source, revision: 2 } };
 		fetch.mockResolvedValueOnce(reason === "storage unavailable"
 			? new Response("Storage unavailable", { status: 500 })
-			: Response.json({ message: "Fragment removal is blocked.", reason, currentSource,
-				affectedReferences: reason === "referenced" ? ["skill/prepare", "agent/issues"] : [] }, { status: 400 }));
+			: Response.json({ error: "Fragment removal is blocked.", data: { instructionFragmentError: true, reason, currentSource,
+				affectedReferences: reason === "referenced" ? ["skill/prepare", "agent/issues"] : [] } }, { status: 400 }));
 		view.shadowRoot!.querySelector<HTMLButtonElement>("[data-confirm-remove-fragment]")!.click();
 		await vi.waitFor(() => expect(view.shadowRoot!.querySelector(".fragment-dialog [role='alert']")).toBeTruthy());
 		const dialog = view.shadowRoot!.querySelector(".fragment-dialog")!;
@@ -701,7 +701,7 @@ describe("instruction editor", () => {
 		await view.updateComplete;
 		store.selectedTenant.set("owner-a");
 		await view.updateComplete;
-		const created = { key: "fragment/new-personal", kind: "fragment", body: "", version: "0.2.0", source: { type: "personal", revision: 1, contentHash: "personal" } };
+		const created = { key: "fragment/new-personal", kind: "fragment", frontmatter: "", body: "", version: "0.2.0", source: { type: "personal", revision: 1, contentHash: "personal" } };
 		fetch.mockResolvedValueOnce(Response.json(created)).mockResolvedValueOnce(Response.json(created));
 		const create = view.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Create fragment"]');
 		expect(create).toBeTruthy();
@@ -714,14 +714,14 @@ describe("instruction editor", () => {
 		view.shadowRoot!.querySelector<HTMLButtonElement>("[data-confirm-create-fragment]")!.click();
 		await vi.waitFor(() => expect(store.selectedInstructionKey.get()).toBe(created.key));
 		expect(store.instructionSource.get()).toEqual(created);
-		expect(store.instructionCatalog.get()?.items.find((item) => item.key === created.key)).toEqual(created);
+		expect(store.instructionCatalog.get()?.items.find((item) => item.key === created.key)).toEqual({ key: created.key, kind: created.kind, body: "", source: created.source });
 		expect(store.instructionCatalog.get()?.items.filter((item) => item.kind === "skill")).toHaveLength(2);
 		const [input, options] = fetch.mock.calls[0];
 		const url = new URL(String(input), window.location.origin);
 		expect(url.pathname).toBe("/api/instructions/fragments/create");
 		expect(url.searchParams.get("tenant")).toBe("owner-a");
 		expect(url.searchParams.has("project")).toBe(false);
-		expect(JSON.parse(String(options?.body))).toEqual({ key: created.key, body: "" });
+		expect(JSON.parse(String(options?.body))).toEqual({ key: created.key, frontmatter: "", body: "" });
 		const editor = view.shadowRoot!.querySelector("agent-logbook-instruction-editor")!;
 		await vi.waitFor(() => expect(editor.shadowRoot?.querySelector('[contenteditable="true"]')).toBeTruthy());
 		editor.shadowRoot!.querySelector<HTMLButtonElement>("[data-insert-fragment]")!.click();
@@ -1016,7 +1016,7 @@ describe("instruction editor", () => {
 		expect(url.searchParams.get("tenant")).toBe("owner-a");
 		expect(url.searchParams.has("project")).toBe(false);
 		expect(options?.method).toBe("POST");
-		expect(JSON.parse(String(options?.body))).toEqual({ key: "skill/prepare", changes: [{ key: "skill/prepare", body: pending }] });
+		expect(JSON.parse(String(options?.body))).toEqual({ key: "skill/prepare", changes: [{ key: "skill/prepare", frontmatter: "", body: pending }] });
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect(view.shadowRoot!.textContent).toContain("Pending");
 		expect(view.shadowRoot!.querySelector("[data-instruction-preview] strong")?.textContent).toBe("Rules content");
@@ -1132,7 +1132,7 @@ describe("instruction editor", () => {
 			expect(request.expectedRevision).toBe(1);
 			savedBody = request.body;
 			await writing;
-			return Response.json({ key: request.key, kind: "skill", body: request.body, version: "0.2.0", source: { type: "override", revision: 2, contentHash: "saved", defaultVersion: "0.2.0" } });
+			return Response.json({ key: request.key, kind: "skill", frontmatter: request.frontmatter, body: request.body, version: "0.2.0", source: { type: "override", revision: 2, contentHash: "saved", defaultVersion: "0.2.0" } });
 		});
 		store.selectedTenant.set("owner-a");
 		view.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-instruction]")!.click();
@@ -1178,7 +1178,7 @@ describe("instruction editor", () => {
 			expect(request.expectedRevision).toBe(1);
 			savedBody = request.body;
 			await writing;
-			return Response.json({ key: request.key, kind: "skill", body: request.body, version: "0.2.0", source: { type: "override", revision: 2, contentHash: "saved", defaultVersion: "0.2.0" } });
+			return Response.json({ key: request.key, kind: "skill", frontmatter: request.frontmatter, body: request.body, version: "0.2.0", source: { type: "override", revision: 2, contentHash: "saved", defaultVersion: "0.2.0" } });
 		});
 		view.shadowRoot!.querySelector<HTMLButtonElement>('[data-instruction-key="skill/plan"]')!.click();
 		await view.updateComplete;
@@ -1232,7 +1232,7 @@ describe("instruction editor", () => {
 			}
 			expect(request.expectedRevision).toBe(2);
 			expect(request.body).toBe(pending);
-			return Response.json({ key: request.key, kind: "skill", body: request.body, version: "0.2.0", source: { type: "override", revision: 3, contentHash: "retried", defaultVersion: "0.2.0" } });
+			return Response.json({ key: request.key, kind: "skill", frontmatter: request.frontmatter, body: request.body, version: "0.2.0", source: { type: "override", revision: 3, contentHash: "retried", defaultVersion: "0.2.0" } });
 		});
 		items[0].body = "Another saved change";
 		items[0].source = { type: "default", revision: 2, contentHash: "newer" };
@@ -1262,7 +1262,7 @@ describe("instruction editor", () => {
 			if (options?.method === "POST") return new Response(message, { status: 400 });
 			return Response.json(url.pathname.endsWith("catalog")
 				? { version: "0.2.0", items, owner: { type: "local" } }
-				: { ...items[0], version: "0.2.0" });
+				: { ...items[0], frontmatter: "", version: "0.2.0" });
 		});
 		const store = new AgentLogbookStore();
 		await store.openInstructions();
@@ -1284,12 +1284,12 @@ describe("instruction editor", () => {
 		expect(view.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-instruction]")!.disabled).toBe(false);
 	});
 
-	it("shows read-only frontmatter and saves inserted fragment references without changing it", async () => {
+	it("shows read-only frontmatter and sends it unchanged beside the body when saving inserted fragment references", async () => {
 		const frontmatter = "---\nname: prepare\ndescription: Plugin metadata\n---\n";
-		let body = `${frontmatter}# Prepare\n\n<!-- include:fragment/rules -->`;
+		let body = "# Prepare\n\n<!-- include:fragment/rules -->";
 		let revision = 1;
 		const items = [
-			{ key: "skill/prepare", kind: "skill", body, source: { type: "default", revision, contentHash: "original" } },
+			{ key: "skill/prepare", kind: "skill", body: frontmatter + body, source: { type: "default", revision, contentHash: "original" } },
 			{ key: "fragment/rules", kind: "fragment", body: "Rules content", source: { type: "default", revision: 1, contentHash: "rules" } },
 			{ key: "fragment/notes", kind: "fragment", body: "Notes content", source: { type: "personal", revision: 1, contentHash: "notes" } }
 		];
@@ -1300,12 +1300,13 @@ describe("instruction editor", () => {
 			if (options?.method === "POST") {
 				const saved = JSON.parse(String(options.body));
 				expect(saved.expectedRevision).toBe(revision);
+				expect(saved.frontmatter).toBe(frontmatter);
 				body = saved.body;
 				revision += 1;
 			}
 			const key = url.searchParams.get("key") ?? "skill/prepare";
 			const item = items.find((candidate) => candidate.key === key)!;
-			return Response.json({ ...item, body: key === "skill/prepare" ? body : item.body, version: "0.2.0", source: { ...item.source, revision } });
+			return Response.json({ ...item, frontmatter: key === "skill/prepare" ? frontmatter : "", body: key === "skill/prepare" ? body : item.body, version: "0.2.0", source: { ...item.source, revision } });
 		});
 		const store = new AgentLogbookStore();
 		await store.openInstructions();
@@ -1334,7 +1335,7 @@ describe("instruction editor", () => {
 		expect(body).not.toContain("include:fragment/notes");
 		view.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-instruction]")!.click();
 		await vi.waitFor(() => expect(revision).toBe(2));
-		expect(body.startsWith(frontmatter)).toBe(true);
+		expect(body).not.toContain("Plugin metadata");
 		expect(body).toContain("<!-- include:fragment/notes -->");
 		await vi.waitFor(() => expect(view.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-instruction]")!.disabled).toBe(true));
 		expect(view.shadowRoot!.textContent).not.toContain("Unsaved changes");

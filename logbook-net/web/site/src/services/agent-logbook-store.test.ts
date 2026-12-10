@@ -1144,7 +1144,7 @@ describe("progressive entity detail loading", () => {
 			expect(store.incomingRelationsFor(entity.id)).toEqual([
 				{ createdAt: entity.createdAt, fromId: parent.id, toId: entity.id, type: "tracks" }
 			]);
-			expect(store.entityForId(parent.id)).toEqual({ ...parent, body: "" });
+			expect(store.entityForId(parent.id)).toEqual({ ...parent, body: "", bodySource: "authored" });
 		});
 	});
 

@@ -1,5 +1,5 @@
 import { BlockNoteView } from "@blocknote/mantine";
-import type { InstructionManagedItem, InstructionSourceResult } from "@agent-logbook/core";
+import type { InstructionManagedItem, InstructionSourceResult } from "@agent-logbook/core/instructions";
 import { LitElement, css, html, unsafeCSS, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
@@ -60,7 +60,7 @@ export class InstructionEditor extends LitElement {
 		this.loading = true;
 		try {
 			if (!this.source) return;
-			const model = await InstructionDocument.load(this.source.body);
+			const model = await InstructionDocument.load(this.source.frontmatter, this.source.body);
 			if (generation !== this.generation || !this.isConnected) return;
 			this.documentModel = model;
 			this.frontmatter = model.frontmatter;

@@ -1,7 +1,7 @@
 import { computed, signal } from "@lit-labs/signals";
-import type { InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core";
-import { InstructionFragmentError } from "@agent-logbook/core/instruction-store";
-import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "@agent-logbook/core";
+import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
+import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
+import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
 import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type ViewMode } from "../models.js";
 
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -23,6 +23,15 @@ const PLAN_CURRENT_GROUPS = [
 type PlanCurrentGroupKey = (typeof PLAN_CURRENT_GROUPS)[number]["key"];
 export type SiteInstructionResetAllInspection = InstructionResetAllInspection & { confirmationToken: string; expiresAt: string };
 export class InstructionResetRefreshError extends Error {}
+
+/** The message of a failed instruction request. A refusal with structured error data also names its reason (and the key of an include failure). */
+export function describeInstructionError(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	const data = error instanceof InstructionRequestError ? error.data : undefined;
+	if (!data) return error.message;
+	const key = "key" in data && data.key ? `: ${data.key}` : "";
+	return `${error.message} (${data.reason}${key})`;
+}
 
 const KIND_PREFIX: Record<string, string> = {
 	project: "PROJ",
@@ -193,14 +202,19 @@ function filterGraphByKind(graph: RelationshipGraph, visibleKinds: ReadonlySet<P
 	};
 }
 
+/** The catalog lists the whole stored text in `body`; an edit result has the frontmatter and the body apart. */
+function catalogItem(source: InstructionSourceResult): InstructionManagedItem {
+	return { key: source.key, kind: source.kind, body: instructionText(source), source: source.source, ...(source.releaseChanges ? { releaseChanges: source.releaseChanges } : {}) };
+}
+
 function entityFromSummary(entity: EntitySummary): Entity {
-	return { ...entity, body: "" };
+	return { ...entity, body: "", bodySource: "authored" };
 }
 
 function relationsFromEntityDetails(details: EntityDetails): Relation[] {
 	return [
-		...(details.incoming ?? []).map(({ entity, relationType }) => ({ createdAt: details.entity.createdAt, fromId: entity.id, toId: details.entity.id, type: relationType })),
-		...(details.outgoing ?? []).map(({ entity, relationType }) => ({ createdAt: details.entity.createdAt, fromId: details.entity.id, toId: entity.id, type: relationType }))
+		...(details.incoming ?? []).map(({ entity, relationType }) => ({ createdAt: details.entity.createdAt, createdBy: details.entity.createdBy, fromId: entity.id, toId: details.entity.id, type: relationType })),
+		...(details.outgoing ?? []).map(({ entity, relationType }) => ({ createdAt: details.entity.createdAt, createdBy: details.entity.createdBy, fromId: details.entity.id, toId: entity.id, type: relationType }))
 	];
 }
 
@@ -301,7 +315,7 @@ export class AgentLogbookStore {
 			const source = await this.fetchJson<InstructionSourceResult>(this.buildInstructionPath(`/api/instructions/source?key=${encodeURIComponent(key)}`));
 			if (generation === this.instructionSourceGeneration) this.instructionSource.set(source);
 		} catch (error) {
-			if (generation === this.instructionSourceGeneration) this.instructionError.set(error instanceof Error ? error.message : String(error));
+			if (generation === this.instructionSourceGeneration) this.instructionError.set(describeInstructionError(error));
 		} finally {
 			if (generation === this.instructionSourceGeneration) this.instructionSourceLoading.set(false);
 		}
@@ -309,18 +323,18 @@ export class AgentLogbookStore {
 
 	public async compareInstructionSource(key: string): Promise<InstructionComparison> {
 		const response = await fetch(this.buildInstructionPath(`/api/instructions/compare?key=${encodeURIComponent(key)}`));
-		if (!response.ok) throw new Error(await response.text());
+		if (!response.ok) throw await this.instructionRequestError(response);
 		return response.json();
 	}
 
 	public async createInstructionFragment(key: string): Promise<InstructionSourceResult> {
-		const created = await this.mutateInstructionFragment("create", { key, body: "" });
+		const created = await this.mutateInstructionFragment("create", { key, frontmatter: "", body: "" });
 		const catalog = this.instructionCatalog.get();
-		if (catalog) this.instructionCatalog.set({ ...catalog, items: [...catalog.items, created] });
+		if (catalog) this.instructionCatalog.set({ ...catalog, items: [...catalog.items, catalogItem(created)] });
 		return created;
 	}
 
-	public async removeInstructionFragment(source: InstructionSourceResult) {
+	public async removeInstructionFragment(source: Pick<InstructionSourceResult, "key" | "source">) {
 		await this.mutateInstructionFragment("remove", { key: source.key, expectedRevision: source.source.revision });
 		const catalog = this.instructionCatalog.get();
 		if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.filter((item) => item.key !== source.key) });
@@ -334,7 +348,7 @@ export class AgentLogbookStore {
 		}
 	}
 
-	protected async mutateInstructionFragment(operation: "create" | "remove", input: { key: string; body?: string; expectedRevision?: number }): Promise<InstructionSourceResult> {
+	protected async mutateInstructionFragment(operation: "create" | "remove", input: { key: string; frontmatter?: string; body?: string; expectedRevision?: number }): Promise<InstructionSourceResult> {
 		if (this.instructionSaving.get()) throw new Error("An instruction operation is in progress.");
 		const generation = this.instructionCatalogGeneration;
 		const tenant = this.selectedTenant.get();
@@ -344,11 +358,7 @@ export class AgentLogbookStore {
 				method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input)
 			});
 			if (!response.ok) {
-				if (response.headers.get("content-type")?.includes("application/json")) {
-					const error = await response.json() as { message: string; reason: InstructionFragmentError["reason"]; currentSource?: InstructionSourceResult; affectedReferences: string[] };
-					throw new InstructionFragmentError(error.reason, error.message, error.currentSource, error.affectedReferences);
-				}
-				throw new Error(await response.text());
+				throw await this.instructionRequestError(response);
 			}
 			const result = await response.json() as InstructionSourceResult;
 			if (generation !== this.instructionCatalogGeneration || tenant !== this.selectedTenant.get()) throw new Error("The instruction owner changed.");
@@ -360,7 +370,7 @@ export class AgentLogbookStore {
 
 	public async inspectInstructionDependencies(key: string): Promise<InstructionDependencyInspection> {
 		const response = await fetch(this.buildInstructionPath(`/api/instructions/dependencies?key=${encodeURIComponent(key)}`));
-		if (!response.ok) throw new Error(await response.text());
+		if (!response.ok) throw await this.instructionRequestError(response);
 		return response.json();
 	}
 
@@ -383,7 +393,7 @@ export class AgentLogbookStore {
 				method: "POST", headers: { "content-type": "application/json" },
 				body: JSON.stringify({ key: current.key, revision, expectedRevision: current.source.revision })
 			});
-			if (!response.ok) throw new Error(await response.text());
+			if (!response.ok) throw await this.instructionRequestError(response);
 			const restored = await response.json() as InstructionSourceResult;
 			if (generation !== this.instructionSourceGeneration || tenant !== this.selectedTenant.get() || this.instructionSource.get() !== current) {
 				throw new Error("The instruction owner or source changed.");
@@ -392,7 +402,7 @@ export class AgentLogbookStore {
 			this.instructionError.set(null);
 			this.instructionSource.set(restored);
 			const catalog = this.instructionCatalog.get();
-			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => item.key === restored.key ? restored : item) });
+			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => item.key === restored.key ? catalogItem(restored) : item) });
 			return restored;
 		} finally {
 			this.instructionSaving.set(false);
@@ -419,7 +429,7 @@ export class AgentLogbookStore {
 				method: "POST", headers: { "content-type": "application/json" },
 				body: JSON.stringify({ expectedRevisions: inspection.expectedRevisions, confirmationToken: inspection.confirmationToken })
 			});
-			if (!response.ok) throw new Error(await response.text());
+			if (!response.ok) throw await this.instructionRequestError(response);
 			try {
 				await this.refreshResetInstructions(tenant, generation, sourceGeneration, key);
 			} catch (error) {
@@ -470,7 +480,7 @@ export class AgentLogbookStore {
 				method: "POST", headers: { "content-type": "application/json" },
 				body: JSON.stringify({ key: inspection.key, expectedRevision: inspection.currentSource.source.revision })
 			});
-			if (!response.ok) throw new Error(await response.text());
+			if (!response.ok) throw await this.instructionRequestError(response);
 			const reset = await response.json() as InstructionSourceResult;
 			if (generation !== this.instructionSourceGeneration || tenant !== this.selectedTenant.get() || this.instructionSource.get() !== current) {
 				throw new Error("The instruction owner or source changed.");
@@ -479,13 +489,13 @@ export class AgentLogbookStore {
 			this.instructionError.set(null);
 			this.instructionSource.set(reset);
 			const catalog = this.instructionCatalog.get();
-			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => item.key === reset.key ? reset : item) });
+			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => item.key === reset.key ? catalogItem(reset) : item) });
 		} finally {
 			this.instructionSaving.set(false);
 		}
 	}
 
-	public async commitInstructionChanges(changes: import("@agent-logbook/core").InstructionChange[]) {
+	public async commitInstructionChanges(changes: InstructionChange[]) {
 		if (this.instructionSaving.get()) throw new Error("An instruction operation is in progress.");
 		const tenant = this.selectedTenant.get();
 		const generation = this.instructionCatalogGeneration;
@@ -495,14 +505,14 @@ export class AgentLogbookStore {
 			const response = await fetch(this.buildInstructionPath("/api/instructions/changes"), {
 				method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes })
 			});
-			if (!response.ok) throw new Error(await response.text());
-			const result = await response.json() as import("@agent-logbook/core").InstructionChangesResult;
+			if (!response.ok) throw await this.instructionRequestError(response);
+			const result = await response.json() as InstructionChangesResult;
 			if (tenant !== this.selectedTenant.get() || generation !== this.instructionCatalogGeneration || sourceGeneration !== this.instructionSourceGeneration) {
 				throw new Error("The instruction owner or source changed.");
 			}
 			const saved = new Map(result.changes.map((change) => [change.source.key, change.source]));
 			const catalog = this.instructionCatalog.get();
-			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => saved.get(item.key) ?? item) });
+			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => { const change = saved.get(item.key); return change ? catalogItem(change) : item; }) });
 			const current = this.instructionSource.get();
 			if (current && saved.has(current.key)) this.instructionSource.set(saved.get(current.key)!);
 			this.instructionConflict.set(null);
@@ -513,13 +523,13 @@ export class AgentLogbookStore {
 		}
 	}
 
-	public async previewInstructionSource(key: string, body: string, changes = [{ key, body }]): Promise<InstructionPreview> {
+	public async previewInstructionSource(key: string, frontmatter: string, body: string, changes = [{ key, frontmatter, body }]): Promise<InstructionPreview> {
 		const response = await fetch(this.buildInstructionPath("/api/instructions/preview"), {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ key, changes })
 		});
-		if (!response.ok) throw new Error(await response.text());
+		if (!response.ok) throw await this.instructionRequestError(response);
 		return response.json();
 	}
 
@@ -536,20 +546,21 @@ export class AgentLogbookStore {
 			const response = await fetch(path, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ key: current.key, body, expectedRevision: expectedRevision ?? current.source.revision })
+				body: JSON.stringify({ key: current.key, frontmatter: current.frontmatter, body, expectedRevision: expectedRevision ?? current.source.revision })
 			});
-			if (!response.ok) throw new Error(await response.text());
+			if (!response.ok) throw await this.instructionRequestError(response);
 			const saved = await response.json() as InstructionSourceResult;
 			if (generation !== this.instructionSourceGeneration) return false;
 			this.instructionSource.set(saved);
 			const catalog = this.instructionCatalog.get();
-			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => item.key === saved.key ? saved : item) });
+			if (catalog) this.instructionCatalog.set({ ...catalog, items: catalog.items.map((item) => item.key === saved.key ? catalogItem(saved) : item) });
 			return true;
 		} catch (error) {
 			if (generation === this.instructionSourceGeneration) {
-				this.instructionError.set(error instanceof Error ? error.message : String(error));
+				this.instructionError.set(describeInstructionError(error));
+				const refused = error instanceof InstructionRequestError && error.data && "instructionWriteError" in error.data ? error.data : null;
 				try {
-					const latest = await this.fetchJson<InstructionSourceResult>(readPath);
+					const latest = refused?.currentSource ?? await this.fetchJson<InstructionSourceResult>(readPath);
 					if (generation === this.instructionSourceGeneration && latest.source.revision !== current.source.revision) {
 						this.instructionConflict.set(latest);
 					}
@@ -579,7 +590,7 @@ export class AgentLogbookStore {
 			this.instructionCatalog.set(catalog);
 			if (this.selectedInstructionKey.get()) await this.selectInstruction(this.selectedInstructionKey.get(), { writeRoute: false });
 		} catch (error) {
-			if (generation === this.instructionCatalogGeneration) this.instructionError.set(error instanceof Error ? error.message : String(error));
+			if (generation === this.instructionCatalogGeneration) this.instructionError.set(describeInstructionError(error));
 		} finally {
 			if (generation === this.instructionCatalogGeneration) this.instructionCatalogLoading.set(false);
 		}
@@ -1104,7 +1115,7 @@ export class AgentLogbookStore {
 
 		const detail = this.initiativeDetailForId(initiativeId);
 		const tabData = this.initiativeTabForId(initiativeId, this.initTab.get());
-		const initiative: Entity = detail?.initiative ?? { ...rollup.initiative, body: "" };
+		const initiative: Entity = detail?.initiative ?? entityFromSummary(rollup.initiative);
 		const records = tabData?.records ?? [];
 		const recordsById = new Map([initiative, ...records].map((record) => [record.id, record]));
 		const relationRecords = tabData?.relations ?? [];
@@ -1861,8 +1872,8 @@ export class AgentLogbookStore {
 			this.contextTab.set(target.scopeRef ? "initiatives" : "global");
 			this.selectedContextInitiativeId.set(target.scopeRef ?? null);
 			this.selectedNestedTarget.set(target.type === "context"
-				? { id: null, scopeRef: target.scopeRef, type: target.type }
-				: { id: target.term, scopeRef: target.scopeRef, type: target.type });
+				? { id: null, scopeRef: target.scopeRef ?? undefined, type: target.type }
+				: { id: target.term, scopeRef: target.scopeRef ?? undefined, type: target.type });
 			this.writeRoute(this.currentRoute());
 			await this.loadProjectContext();
 		}
@@ -3733,6 +3744,12 @@ export class AgentLogbookStore {
 		this.pollTimer = window.setInterval(() => {
 			this.refreshProjectSummaryInBackground();
 		}, 3000);
+	}
+
+	protected async instructionRequestError(response: Response): Promise<Error> {
+		if (!response.headers.get("content-type")?.includes("application/json")) return new Error(await response.text());
+		const failure = await response.json() as { error?: string; data?: InstructionErrorData };
+		return new InstructionRequestError(failure.error ?? `Request failed with status ${response.status}.`, failure.data);
 	}
 
 	protected async fetchJson<T>(resourcePath: string): Promise<T> {
