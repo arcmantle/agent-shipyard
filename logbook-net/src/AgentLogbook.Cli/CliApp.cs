@@ -2,6 +2,7 @@ using AgentLogbook.Cli.Rendering;
 using System.CommandLine;
 using System.Reflection;
 using AgentLogbook.Cli.Auth;
+using AgentLogbook.Cli.Cloud;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Export;
@@ -56,6 +57,7 @@ public static class CliApp
 		new AuthLogoutCommand(),
 		new AuthStatusCommand(),
 		new AuthSwitchCommand(),
+		new CloudMigrateCommand(),
 		new ExportCommand(),
 		new ImportCommand(),
 		new SqlCommand(),

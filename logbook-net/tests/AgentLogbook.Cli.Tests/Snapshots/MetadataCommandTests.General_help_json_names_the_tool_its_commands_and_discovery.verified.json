@@ -255,6 +255,13 @@
       ]
     },
     {
+      "name": "cloud migrate",
+      "summary": "Move the whole local tenant into the empty tenant of the active remote saved login.",
+      "usage": [
+        "agent-logbook cloud migrate [--dry-run]"
+      ]
+    },
+    {
       "name": "export",
       "summary": "Export a project archive.",
       "usage": [
