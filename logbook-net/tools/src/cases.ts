@@ -13,7 +13,12 @@ export type CliCase = {
 	/** The TypeScript command writes the operating-system credential store (the saved login). The recorder then puts a fake credential tool first in PATH, so the real store is never touched. */
 	fakeCredentialStore?: boolean;
 };
-export type RpcStep = { as?: string; method: string; params?: unknown; expectError?: boolean };
+/**
+ * `unordered` lists JSON Pointers into the response `result` of an array whose order the TypeScript host leaves open (a read without ORDER BY, or an order by
+ * a random ID). A `*` in a pointer stands for each element of an array. The recorder sorts these arrays by the text of each normalized element, in the recording and in a check, so
+ * both hosts compare as a set. A step that comes first in the case must show an ID before an unordered array shows it, so that its placeholder number does not depend on the order.
+ */
+export type RpcStep = { as?: string; method: string; params?: unknown; expectError?: boolean; unordered?: string[] };
 /** `projectIdentity` runs the case in the project that the identity names, as the project identity header of a store does. Use it for a read that spans the project, so the data of another case cannot change the result. */
 export type RpcCase = { id: string; surface: "rpc"; projectIdentity?: string; steps: RpcStep[] };
 /**
@@ -105,6 +110,7 @@ export function validateCase(value: unknown, source: string): Case {
 				continue;
 			}
 			if (!step || typeof step.method !== "string") return fail(item.surface === "site" ? "each step needs a method, a get or a post" : "each step needs a method");
+			if (step.unordered !== undefined && (!Array.isArray(step.unordered) || !step.unordered.every((entry) => typeof entry === "string" && entry.startsWith("/")))) return fail("step unordered must be an array of JSON Pointers");
 		}
 	}
 	return item as unknown as Case;

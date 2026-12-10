@@ -482,6 +482,16 @@
 				"cli:import"
 			],
 			"storage": []
+		},
+		{
+			"id": "database-snapshot",
+			"claimed": true,
+			"description": "The database snapshot RPC methods through the Local API host and the .NET HttpStore: getDatabaseSnapshot for the current project, getDatabaseSnapshot with a project ID for the project snapshot (or the unavailable result), and getSnapshotSignature. A snapshot has the users, the newest page of comments of each issue, the Plan entries, the entities with derived status, the relations, the orphans, the ADRs of the project, one bundle for each initiative, and the shared and initiative glossaries. The TypeScript host leaves the order of most of these lists open (a read without ORDER BY, or an order by random ID), so the cases name those arrays in unordered and the recorder sorts them by their normalized text in both hosts. The generated time is a timestamp placeholder. The TypeScript snapshot signature does not register the default project of an unused tenant, so the .NET signature reads the whole tenant without a project; the relation digest hashes random IDs, so only the signature of an empty tenant has a case. Plan entries and comments of another project have no case: the RPC steps run in one project, so the project snapshot case holds neither. The storage-driver groups that use getDatabaseSnapshot belong to the Port slices that need them.",
+			"surfaces": [
+				"rpc:getDatabaseSnapshot",
+				"rpc:getSnapshotSignature"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -560,14 +570,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"cli:site"
-			]
-		},
-		{
-			"group": "RPC owner: entity-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:getDatabaseSnapshot",
-				"rpc:getSnapshotSignature"
 			]
 		},
 		{

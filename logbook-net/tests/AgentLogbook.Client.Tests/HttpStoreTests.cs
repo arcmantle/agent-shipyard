@@ -45,6 +45,27 @@ public class HttpStoreTests
 	}
 
 	[Test]
+	public async Task The_snapshot_calls_send_no_params_for_the_current_project_and_the_project_ID_for_a_selected_project()
+	{
+		await using var server = await RpcTestServer.StartAsync();
+		server.Answer = request => (200, request.Body.Contains("\"projectId\"", StringComparison.Ordinal)
+			? """{"jsonrpc":"2.0","id":"x","result":{"kind":"unavailable"}}"""
+			: """{"jsonrpc":"2.0","id":"x","result":{"generatedAt":"2026-01-01T00:00:00.000Z","users":[],"issueComments":{},"planEntries":[],"entities":[],"relations":[],"orphans":[],"projectAdrs":[],"initiatives":[],"contexts":{"shared":{"context":{"id":null,"reference":null,"shortReference":null,"createdBy":null,"updatedBy":null,"key":"default","scopeKind":"default","scopeEntityId":null,"scopeLabel":"Shared","title":"Shared Context","summary":"S","revision":0,"contentHash":"","createdAt":null,"updatedAt":null,"exists":false},"terms":[]},"initiatives":[]}}}""");
+		using var store = Store(server);
+
+		var current = await store.GetDatabaseSnapshotAsync();
+		var selected = await store.GetDatabaseSnapshotAsync("PROJ1");
+
+		using var first = JsonDocument.Parse(server.Requests[0].Body);
+		using var second = JsonDocument.Parse(server.Requests[1].Body);
+		await Assert.That(first.RootElement.TryGetProperty("params", out _)).IsFalse();
+		await Assert.That(second.RootElement.GetProperty("params").GetProperty("projectId").GetString()).IsEqualTo("PROJ1");
+		await Assert.That(current.Contexts.Shared.Context.Key).IsEqualTo("default");
+		await Assert.That(selected.Kind).IsEqualTo("unavailable");
+		await Assert.That(selected.Snapshot).IsNull();
+	}
+
+	[Test]
 	public async Task Typed_parameters_keep_null_fields_and_use_camel_case()
 	{
 		await using var server = await RpcTestServer.StartAsync();

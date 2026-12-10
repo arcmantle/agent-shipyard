@@ -1,0 +1,143 @@
+{
+	"id": "rpc/get-database-snapshot",
+	"surface": "rpc",
+	"projectIdentity": "get-database-snapshot",
+	"steps": [
+		{
+			"method": "listEntities",
+			"params": {
+				"kind": "project"
+			}
+		},
+		{
+			"method": "listEntities",
+			"params": {
+				"kind": "epic"
+			}
+		},
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Snapshot initiative",
+				"body": "Initiative body"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Snapshot issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "projectAdr",
+			"method": "createEntity",
+			"params": {
+				"kind": "adr",
+				"title": "Project ADR"
+			}
+		},
+		{
+			"as": "loose",
+			"method": "createEntity",
+			"params": {
+				"kind": "version",
+				"title": "Loose version"
+			}
+		},
+		{
+			"as": "plan",
+			"method": "createEntity",
+			"params": {
+				"kind": "plan",
+				"title": "Snapshot plan",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "prd",
+			"method": "createEntity",
+			"params": {
+				"kind": "prd",
+				"title": "Snapshot PRD",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "story",
+			"method": "createEntity",
+			"params": {
+				"kind": "userStory",
+				"title": "Snapshot story",
+				"parentId": "${prd.id}"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${issue.id}",
+				"toId": "${story.id}",
+				"relationType": "fixes"
+			}
+		},
+		{
+			"method": "createPlanEntry",
+			"params": {
+				"planId": "${plan.id}",
+				"role": "question",
+				"body": "Which storage engine?"
+			}
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "First comment."
+			}
+		},
+		{
+			"method": "createIssueComment",
+			"params": {
+				"issueId": "${issue.id}",
+				"body": "Second comment."
+			}
+		},
+		{
+			"method": "defineContextTerm",
+			"params": {
+				"scopeRef": "${initiative.id}",
+				"term": "Order",
+				"definition": "A purchase.",
+				"avoid": [
+					"Purchase"
+				]
+			}
+		},
+		{
+			"method": "getDatabaseSnapshot",
+			"unordered": [
+				"/initiatives/*/entities",
+				"/initiatives/*/prds",
+				"/initiatives/*/userStories",
+				"/initiatives/*/adrs",
+				"/initiatives/*/issues",
+				"/initiatives/*/fixLinks",
+				"/initiatives/*/subIssueLinks",
+				"/initiatives/*/blockerLinks",
+				"/initiatives/*/constrainsLinks",
+				"/initiatives",
+				"/contexts/initiatives",
+				"/planEntries",
+				"/orphans",
+				"/projectAdrs",
+				"/relations",
+				"/entities",
+				"/users"
+			]
+		}
+	]
+}

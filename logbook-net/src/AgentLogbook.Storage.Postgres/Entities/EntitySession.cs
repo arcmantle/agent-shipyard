@@ -332,7 +332,7 @@ internal sealed partial class EntitySession(
 		return details with { Comments = await ReadIssueCommentPageAsync(issue) };
 	}
 
-	public async Task<InitiativeBundle> GetInitiativeBundleAsync(string initiativeId)
+	public async Task<InitiativeBundle> GetInitiativeBundleAsync(string initiativeId, IReadOnlySet<string>? allowedIds = null)
 	{
 		var initiative = await GetEntityOrThrowAsync(initiativeId);
 		if (initiative.Kind != "initiative")
@@ -358,7 +358,7 @@ internal sealed partial class EntitySession(
 			new { tenantId, initiativeId = initiative.Id });
 		var rows = await Query<EntityRow>(
 			$"SELECT {EntityColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.tombstone = false AND entities.id = ANY(@ids::uuid[]) ORDER BY entities.id",
-			new { tenantId, ids = reachable.ToArray() });
+			new { tenantId, ids = reachable.Where(id => allowedIds is null || allowedIds.Contains(id)).ToArray() });
 		var relations = await Query<RelationRow>(
 			"SELECT from_id::text AS FromId, to_id::text AS ToId, type AS Type FROM relations WHERE tenant_id = @tenantId ORDER BY from_id, to_id, type",
 			new { tenantId });

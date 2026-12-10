@@ -1,0 +1,13 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": "entities:0:null|relations:0:null|contexts:0:null|terms:0:null"
+			},
+			"method": "getSnapshotSignature",
+			"status": 200
+		}
+	]
+}

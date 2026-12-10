@@ -1,0 +1,370 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"category": null,
+						"contentHash": "101ddb3b1137b33f5fc0ec78852c6d425bb5602c46695f2ffd534fd28136cf49",
+						"createdAt": "<timestamp>",
+						"createdBy": "system",
+						"id": "<uuid#1>",
+						"kind": "project",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "active",
+						"title": "get-database-snapshot-initiative-adr",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "system"
+					}
+				]
+			},
+			"method": "listEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": [
+					{
+						"category": null,
+						"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+						"createdAt": "<timestamp>",
+						"createdBy": "system",
+						"id": "<uuid#2>",
+						"kind": "epic",
+						"priority": null,
+						"reference": "<ref#2>",
+						"revision": 1,
+						"shortReference": "<sref#2>",
+						"status": "active",
+						"title": "Default Epic",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "system"
+					}
+				]
+			},
+			"method": "listEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "ec2fbb0f03a82ee7e11fdf9ed2d88f712ee6b84a607e4a7fa6d116e57b0cb4d3",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#3>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "ADR initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#3>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "85bbced78db84e3e983d60729bde97ece9e295a93cbc09661fe8964c08e12771",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#3>",
+					"id": "<uuid#5>",
+					"kind": "adr",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "current",
+					"title": "Initiative ADR",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#3>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"contexts": {
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "",
+									"createdAt": null,
+									"createdBy": null,
+									"exists": false,
+									"id": null,
+									"key": "<uuid#4>",
+									"reference": null,
+									"revision": 0,
+									"scopeEntityId": "<uuid#4>",
+									"scopeKind": "initiative",
+									"scopeLabel": "ADR initiative",
+									"shortReference": null,
+									"summary": "Glossary of initiative-specific domain terms for ADR initiative.",
+									"title": "ADR initiative Context",
+									"updatedAt": null,
+									"updatedBy": null
+								},
+								"terms": []
+							}
+						],
+						"shared": {
+							"context": {
+								"contentHash": "",
+								"createdAt": null,
+								"createdBy": null,
+								"exists": false,
+								"id": null,
+								"key": "default:<uuid#1>",
+								"reference": null,
+								"revision": 0,
+								"scopeEntityId": "<uuid#1>",
+								"scopeKind": "project",
+								"scopeLabel": "get-database-snapshot-initiative-adr",
+								"shortReference": null,
+								"summary": "Shared glossary of project-specific domain terms and preferred language for get-database-snapshot-initiative-adr.",
+								"title": "get-database-snapshot-initiative-adr Context",
+								"updatedAt": null,
+								"updatedBy": null
+							},
+							"terms": []
+						}
+					},
+					"entities": [
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "85bbced78db84e3e983d60729bde97ece9e295a93cbc09661fe8964c08e12771",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"id": "<uuid#5>",
+							"kind": "adr",
+							"priority": null,
+							"reference": "<ref#4>",
+							"revision": 1,
+							"shortReference": "<sref#4>",
+							"status": "current",
+							"title": "Initiative ADR",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#3>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "ec2fbb0f03a82ee7e11fdf9ed2d88f712ee6b84a607e4a7fa6d116e57b0cb4d3",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"id": "<uuid#4>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#3>",
+							"revision": 1,
+							"shortReference": "<sref#3>",
+							"status": "draft",
+							"title": "ADR initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#3>"
+						},
+						{
+							"body": "",
+							"bodySource": "generated",
+							"category": null,
+							"contentHash": "101ddb3b1137b33f5fc0ec78852c6d425bb5602c46695f2ffd534fd28136cf49",
+							"createdAt": "<timestamp>",
+							"createdBy": "system",
+							"id": "<uuid#1>",
+							"kind": "project",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "active",
+							"title": "get-database-snapshot-initiative-adr",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "system"
+						},
+						{
+							"body": "",
+							"bodySource": "generated",
+							"category": null,
+							"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+							"createdAt": "<timestamp>",
+							"createdBy": "system",
+							"id": "<uuid#2>",
+							"kind": "epic",
+							"priority": null,
+							"reference": "<ref#2>",
+							"revision": 1,
+							"shortReference": "<sref#2>",
+							"status": "active",
+							"title": "Default Epic",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "system"
+						}
+					],
+					"generatedAt": "<timestamp>",
+					"initiatives": [
+						{
+							"adrs": [
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "85bbced78db84e3e983d60729bde97ece9e295a93cbc09661fe8964c08e12771",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#5>",
+									"kind": "adr",
+									"priority": null,
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"status": "current",
+									"title": "Initiative ADR",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								}
+							],
+							"blockerLinks": [],
+							"constrainsLinks": [],
+							"entities": [
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "85bbced78db84e3e983d60729bde97ece9e295a93cbc09661fe8964c08e12771",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#5>",
+									"kind": "adr",
+									"priority": null,
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"status": "current",
+									"title": "Initiative ADR",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								},
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "ec2fbb0f03a82ee7e11fdf9ed2d88f712ee6b84a607e4a7fa6d116e57b0cb4d3",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#4>",
+									"kind": "initiative",
+									"priority": null,
+									"reference": "<ref#3>",
+									"revision": 1,
+									"shortReference": "<sref#3>",
+									"status": "draft",
+									"title": "ADR initiative",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								}
+							],
+							"fixLinks": [],
+							"initiative": {
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "ec2fbb0f03a82ee7e11fdf9ed2d88f712ee6b84a607e4a7fa6d116e57b0cb4d3",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#3>",
+								"id": "<uuid#4>",
+								"kind": "initiative",
+								"priority": null,
+								"reference": "<ref#3>",
+								"revision": 1,
+								"shortReference": "<sref#3>",
+								"status": "draft",
+								"title": "ADR initiative",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#3>"
+							},
+							"issues": [],
+							"prds": [],
+							"subIssueLinks": [],
+							"userStories": [],
+							"versionCoverage": []
+						}
+					],
+					"issueComments": {},
+					"orphans": [],
+					"planEntries": [],
+					"projectAdrs": [],
+					"relations": [
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#6>",
+							"fromId": "<uuid#1>",
+							"toId": "<uuid#2>",
+							"type": "contains"
+						},
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#6>",
+							"fromId": "<uuid#2>",
+							"toId": "<uuid#4>",
+							"type": "contains"
+						},
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#6>",
+							"fromId": "<uuid#4>",
+							"toId": "<uuid#5>",
+							"type": "records"
+						}
+					],
+					"users": [
+						{
+							"authenticationSubject": "<actor>",
+							"displayName": null,
+							"id": "<uuid#3>",
+							"updatedAt": "<timestamp>"
+						}
+					]
+				}
+			},
+			"method": "getDatabaseSnapshot",
+			"status": 200
+		}
+	]
+}

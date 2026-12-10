@@ -1,0 +1,40 @@
+{
+	"id": "rpc/get-database-snapshot-empty",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "listEntities",
+			"params": {
+				"kind": "project"
+			}
+		},
+		{
+			"method": "listEntities",
+			"params": {
+				"kind": "epic"
+			}
+		},
+		{
+			"method": "getDatabaseSnapshot",
+			"unordered": [
+				"/initiatives/*/entities",
+				"/initiatives/*/prds",
+				"/initiatives/*/userStories",
+				"/initiatives/*/adrs",
+				"/initiatives/*/issues",
+				"/initiatives/*/fixLinks",
+				"/initiatives/*/subIssueLinks",
+				"/initiatives/*/blockerLinks",
+				"/initiatives/*/constrainsLinks",
+				"/initiatives",
+				"/contexts/initiatives",
+				"/planEntries",
+				"/orphans",
+				"/projectAdrs",
+				"/relations",
+				"/entities",
+				"/users"
+			]
+		}
+	]
+}

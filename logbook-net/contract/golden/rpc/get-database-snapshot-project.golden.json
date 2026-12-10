@@ -1,0 +1,598 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "dbe47ba973d58c1c9579d53d42337090ee853e0d3e0ea0338daec3f6d702ed24",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "project",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Snapshot project",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "61f3120c8da9563ed546fbb5ba61e67d52fe86799631e7360cd4a937f7468845",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "epic",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Snapshot epic",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "3bbf50de126b68667bdad495b5aaf07d01771e748db222366d907c20c7089230",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Project initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "a94cff21d1bded65056fd79179d0e616c54798b4d8d021c7c233006e85743478",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Project issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "1f0240febdb82f32ae964bff452638fc6902c7c87563233f47a53f9fb03d05e7",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "adr",
+					"priority": null,
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "current",
+					"title": "Project-level ADR",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "3d05b640bafcd7b5918c472471c042c2cfd04fe7dc74db1d3d8bb557fec24083",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#7>",
+					"kind": "plan",
+					"priority": null,
+					"reference": "<ref#6>",
+					"revision": 1,
+					"shortReference": "<sref#6>",
+					"status": "draft",
+					"title": "Project plan",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"contentHash": "2145c42410ae394b8375159dd6297452361b255333a88b99c0f6473128a258c9",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"exists": true,
+						"id": "<uuid#8>",
+						"key": "<uuid#4>",
+						"reference": "<ref#7>",
+						"revision": 1,
+						"scopeEntityId": "<uuid#4>",
+						"scopeKind": "initiative",
+						"scopeLabel": "Project initiative",
+						"shortReference": "<sref#7>",
+						"title": "Project initiative Context",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					"created": true,
+					"term": {
+						"avoid": [],
+						"contentHash": "60df6a37278a6ffedc00c8b77e89c1fa423e16416494265d5a3850d831ce9cc0",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#9>",
+						"reference": "<ref#8>",
+						"revision": 1,
+						"shortReference": "<sref#8>",
+						"term": "Order",
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					}
+				}
+			},
+			"method": "defineContextTerm",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "b854e646d65081d054ef26a20dae1b6619e6eb8c7bb9ac827bbd77203a95e33b",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#10>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#9>",
+					"revision": 1,
+					"shortReference": "<sref#9>",
+					"status": "todo",
+					"title": "Default project issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"kind": "available",
+					"snapshot": {
+						"contexts": {
+							"initiatives": [
+								{
+									"context": {
+										"contentHash": "2145c42410ae394b8375159dd6297452361b255333a88b99c0f6473128a258c9",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"exists": true,
+										"id": "<uuid#8>",
+										"key": "<uuid#4>",
+										"reference": "<ref#7>",
+										"revision": 1,
+										"scopeEntityId": "<uuid#4>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Project initiative",
+										"shortReference": "<sref#7>",
+										"summary": "Glossary of initiative-specific domain terms for Project initiative.",
+										"title": "Project initiative Context",
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									},
+									"terms": [
+										{
+											"avoid": [],
+											"contentHash": "60df6a37278a6ffedc00c8b77e89c1fa423e16416494265d5a3850d831ce9cc0",
+											"createdAt": "<timestamp>",
+											"createdBy": "<uuid#1>",
+											"definition": "A purchase.",
+											"id": "<uuid#9>",
+											"reference": "<ref#8>",
+											"revision": 1,
+											"shortReference": "<sref#8>",
+											"term": "Order",
+											"updatedAt": "<timestamp>",
+											"updatedBy": "<uuid#1>"
+										}
+									]
+								}
+							],
+							"shared": {
+								"context": {
+									"contentHash": "",
+									"createdAt": null,
+									"createdBy": null,
+									"exists": false,
+									"id": null,
+									"key": "default:<uuid#2>",
+									"reference": null,
+									"revision": 0,
+									"scopeEntityId": "<uuid#2>",
+									"scopeKind": "project",
+									"scopeLabel": "Snapshot project",
+									"shortReference": null,
+									"summary": "Shared glossary of project-specific domain terms and preferred language for Snapshot project.",
+									"title": "Snapshot project Context",
+									"updatedAt": null,
+									"updatedBy": null
+								},
+								"terms": []
+							}
+						},
+						"entities": [
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "1f0240febdb82f32ae964bff452638fc6902c7c87563233f47a53f9fb03d05e7",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#6>",
+								"kind": "adr",
+								"priority": null,
+								"reference": "<ref#5>",
+								"revision": 1,
+								"shortReference": "<sref#5>",
+								"status": "current",
+								"title": "Project-level ADR",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "3bbf50de126b68667bdad495b5aaf07d01771e748db222366d907c20c7089230",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#4>",
+								"kind": "initiative",
+								"priority": null,
+								"reference": "<ref#3>",
+								"revision": 1,
+								"shortReference": "<sref#3>",
+								"status": "draft",
+								"title": "Project initiative",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "3d05b640bafcd7b5918c472471c042c2cfd04fe7dc74db1d3d8bb557fec24083",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#7>",
+								"kind": "plan",
+								"priority": null,
+								"reference": "<ref#6>",
+								"revision": 1,
+								"shortReference": "<sref#6>",
+								"status": "draft",
+								"title": "Project plan",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "61f3120c8da9563ed546fbb5ba61e67d52fe86799631e7360cd4a937f7468845",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#3>",
+								"kind": "epic",
+								"priority": null,
+								"reference": "<ref#2>",
+								"revision": 1,
+								"shortReference": "<sref#2>",
+								"status": "draft",
+								"title": "Snapshot epic",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "a94cff21d1bded65056fd79179d0e616c54798b4d8d021c7c233006e85743478",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#5>",
+								"kind": "issue",
+								"priority": null,
+								"reference": "<ref#4>",
+								"revision": 1,
+								"shortReference": "<sref#4>",
+								"status": "todo",
+								"title": "Project issue",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "dbe47ba973d58c1c9579d53d42337090ee853e0d3e0ea0338daec3f6d702ed24",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#2>",
+								"kind": "project",
+								"priority": null,
+								"reference": "<ref#1>",
+								"revision": 1,
+								"shortReference": "<sref#1>",
+								"status": "draft",
+								"title": "Snapshot project",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							}
+						],
+						"generatedAt": "<timestamp>",
+						"initiatives": [
+							{
+								"adrs": [],
+								"blockerLinks": [],
+								"constrainsLinks": [],
+								"entities": [
+									{
+										"body": "",
+										"bodySource": "authored",
+										"category": null,
+										"contentHash": "3bbf50de126b68667bdad495b5aaf07d01771e748db222366d907c20c7089230",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"id": "<uuid#4>",
+										"kind": "initiative",
+										"priority": null,
+										"reference": "<ref#3>",
+										"revision": 1,
+										"shortReference": "<sref#3>",
+										"status": "draft",
+										"title": "Project initiative",
+										"type": null,
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									},
+									{
+										"body": "",
+										"bodySource": "authored",
+										"category": null,
+										"contentHash": "3d05b640bafcd7b5918c472471c042c2cfd04fe7dc74db1d3d8bb557fec24083",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"id": "<uuid#7>",
+										"kind": "plan",
+										"priority": null,
+										"reference": "<ref#6>",
+										"revision": 1,
+										"shortReference": "<sref#6>",
+										"status": "draft",
+										"title": "Project plan",
+										"type": null,
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									},
+									{
+										"body": "",
+										"bodySource": "authored",
+										"category": null,
+										"contentHash": "a94cff21d1bded65056fd79179d0e616c54798b4d8d021c7c233006e85743478",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"id": "<uuid#5>",
+										"kind": "issue",
+										"priority": null,
+										"reference": "<ref#4>",
+										"revision": 1,
+										"shortReference": "<sref#4>",
+										"status": "todo",
+										"title": "Project issue",
+										"type": null,
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									}
+								],
+								"fixLinks": [],
+								"initiative": {
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "3bbf50de126b68667bdad495b5aaf07d01771e748db222366d907c20c7089230",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"id": "<uuid#4>",
+									"kind": "initiative",
+									"priority": null,
+									"reference": "<ref#3>",
+									"revision": 1,
+									"shortReference": "<sref#3>",
+									"status": "draft",
+									"title": "Project initiative",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"issues": [
+									{
+										"body": "",
+										"bodySource": "authored",
+										"category": null,
+										"contentHash": "a94cff21d1bded65056fd79179d0e616c54798b4d8d021c7c233006e85743478",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"id": "<uuid#5>",
+										"kind": "issue",
+										"priority": null,
+										"reference": "<ref#4>",
+										"revision": 1,
+										"shortReference": "<sref#4>",
+										"status": "todo",
+										"title": "Project issue",
+										"type": null,
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									}
+								],
+								"prds": [],
+								"subIssueLinks": [],
+								"userStories": [],
+								"versionCoverage": []
+							}
+						],
+						"issueComments": {
+							"<uuid#5>": {
+								"comments": [],
+								"nextBefore": null,
+								"total": 0,
+								"users": []
+							}
+						},
+						"orphans": [],
+						"planEntries": [],
+						"projectAdrs": [
+							{
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "1f0240febdb82f32ae964bff452638fc6902c7c87563233f47a53f9fb03d05e7",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#6>",
+								"kind": "adr",
+								"priority": null,
+								"reference": "<ref#5>",
+								"revision": 1,
+								"shortReference": "<sref#5>",
+								"status": "current",
+								"title": "Project-level ADR",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							}
+						],
+						"relations": [
+							{
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#11>",
+								"fromId": "<uuid#2>",
+								"toId": "<uuid#3>",
+								"type": "contains"
+							},
+							{
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#11>",
+								"fromId": "<uuid#2>",
+								"toId": "<uuid#6>",
+								"type": "records"
+							},
+							{
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#11>",
+								"fromId": "<uuid#3>",
+								"toId": "<uuid#4>",
+								"type": "contains"
+							},
+							{
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#11>",
+								"fromId": "<uuid#4>",
+								"toId": "<uuid#5>",
+								"type": "tracks"
+							},
+							{
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#11>",
+								"fromId": "<uuid#4>",
+								"toId": "<uuid#7>",
+								"type": "owns"
+							}
+						],
+						"users": [
+							{
+								"authenticationSubject": "<actor>",
+								"displayName": null,
+								"id": "<uuid#1>",
+								"updatedAt": "<timestamp>"
+							}
+						]
+					}
+				}
+			},
+			"method": "getDatabaseSnapshot",
+			"status": 200
+		}
+	]
+}

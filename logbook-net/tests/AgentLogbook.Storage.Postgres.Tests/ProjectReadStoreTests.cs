@@ -107,14 +107,74 @@ public class ProjectReadStoreTests
 		var first = await CreateAsync(runtime, "issue", "First", initiative.Id);
 		var second = await CreateAsync(runtime, "issue", "Second", initiative.Id);
 		await EntityStore.LinkAsync(runtime, Tenant, null, "alice", new RelationRequest(first.Id, second.Id, "blocks"));
-		var before = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant, null);
-		var again = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant, null);
+		var before = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant);
+		var again = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant);
 
 		await EntityStore.UnlinkAsync(runtime, Tenant, null, new RelationRequest(first.Id, second.Id, "blocks"));
 		await EntityStore.LinkAsync(runtime, Tenant, null, "alice", new RelationRequest(second.Id, first.Id, "blocks"));
-		var after = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant, null);
+		var after = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant);
 
 		await Assert.That(again).IsEqualTo(before);
 		await Assert.That(after).IsNotEqualTo(before);
+	}
+
+	[Test]
+	public async Task The_snapshot_holds_the_project_data_with_a_comment_page_the_plan_entries_the_orphans_and_the_glossaries()
+	{
+		await using var runtime = await NewRuntimeAsync();
+		var initiative = await CreateAsync(runtime, "initiative", "Initiative");
+		var issue = await CreateAsync(runtime, "issue", "Issue", initiative.Id);
+		var plan = await CreateAsync(runtime, "plan", "Plan", initiative.Id);
+		var loose = await CreateAsync(runtime, "prd", "Loose PRD");
+		await EntityStore.CreateIssueCommentAsync(runtime, Tenant, null, "alice", new CreateIssueCommentRequest { IssueId = issue.Id, Body = "A comment." });
+		await EntityStore.CreatePlanEntryAsync(runtime, Tenant, null, "alice", new CreatePlanEntryRequest { PlanId = plan.Id, Role = "question", Body = "Why?" });
+		await EntityStore.DefineContextTermAsync(runtime, Tenant, null, "alice", new DefineContextTermRequest(initiative.Id, "Order", "A purchase.", null, null, null, null));
+
+		var snapshot = await EntityStore.GetDatabaseSnapshotAsync(runtime, Tenant, null);
+
+		await Assert.That(snapshot.Entities.Select(entity => entity.Id)).Contains(issue.Id);
+		await Assert.That(snapshot.Initiatives.Select(bundle => bundle.Initiative.Id)).IsEquivalentTo(new[] { initiative.Id });
+		await Assert.That(snapshot.IssueComments.Keys).IsEquivalentTo(new[] { issue.Id });
+		await Assert.That(snapshot.IssueComments[issue.Id].Comments.Count).IsEqualTo(1);
+		await Assert.That(snapshot.PlanEntries.Count).IsEqualTo(1);
+		await Assert.That(snapshot.Orphans.Select(entity => entity.Id)).IsEquivalentTo(new[] { loose.Id });
+		await Assert.That(snapshot.Contexts.Initiatives.Single().Terms.Single().Term).IsEqualTo("Order");
+		await Assert.That(snapshot.Users.Count).IsEqualTo(1);
+	}
+
+	[Test]
+	public async Task The_project_snapshot_holds_only_what_the_project_reaches_and_a_missing_project_is_unavailable()
+	{
+		await using var runtime = await NewRuntimeAsync();
+		var project = await CreateAsync(runtime, "project", "Project");
+		var epic = await CreateAsync(runtime, "epic", "Epic", project.Id);
+		var initiative = await CreateAsync(runtime, "initiative", "Initiative", epic.Id);
+		var issue = await CreateAsync(runtime, "issue", "Issue", initiative.Id);
+		var adr = await CreateAsync(runtime, "adr", "Project decision", project.Id);
+		var elsewhere = await CreateAsync(runtime, "issue", "Issue of the default project");
+
+		var available = await EntityStore.GetProjectSnapshotAsync(runtime, Tenant, null, project.Id);
+		var missing = await EntityStore.GetProjectSnapshotAsync(runtime, Tenant, null, "PROJ404");
+
+		await Assert.That(available.Kind).IsEqualTo("available");
+		var snapshot = available.Snapshot!;
+		await Assert.That(snapshot.Entities.Select(entity => entity.Id)).IsEquivalentTo(new[] { project.Id, epic.Id, initiative.Id, issue.Id, adr.Id });
+		await Assert.That(snapshot.Entities.Select(entity => entity.Id)).DoesNotContain(elsewhere.Id);
+		await Assert.That(snapshot.Orphans).IsEmpty();
+		await Assert.That(snapshot.ProjectAdrs.Select(entity => entity.Id)).IsEquivalentTo(new[] { adr.Id });
+		await Assert.That(snapshot.Contexts.Shared.Context.ScopeKind).IsEqualTo("project");
+		await Assert.That(snapshot.Contexts.Initiatives.Count).IsEqualTo(1);
+		await Assert.That(missing.Kind).IsEqualTo("unavailable");
+		await Assert.That(missing.Snapshot).IsNull();
+	}
+
+	[Test]
+	public async Task The_signature_of_an_unused_tenant_does_not_register_the_default_project()
+	{
+		await using var runtime = await NewRuntimeAsync();
+
+		var signature = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant);
+
+		await Assert.That(signature).IsEqualTo("entities:0:null|relations:0:null|contexts:0:null|terms:0:null");
 	}
 }

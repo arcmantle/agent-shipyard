@@ -33,7 +33,15 @@ internal static class ProjectReadRpcHandlers
 				call.DataSource, call.Identity.TenantId, call.ProjectIdentity, request.InitiativeId, request.Tab, call.CancellationToken);
 		})
 		.Add(ProjectReadRpc.GetSnapshotSignatureMethod, async call => await EntityStore.GetSnapshotSignatureAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity, call.CancellationToken))
+			call.DataSource, call.Identity.TenantId, call.CancellationToken))
+		.Add(SnapshotRpc.GetDatabaseSnapshotMethod, async call =>
+		{
+			// A project ID selects one project. Without it the snapshot is the current project, as in the TypeScript host.
+			var projectId = RelationRpcHandlers.Read<ProjectIdRequest>(call, SnapshotRpc.GetDatabaseSnapshotMethod).ProjectId;
+			return string.IsNullOrEmpty(projectId)
+				? (object)await EntityStore.GetDatabaseSnapshotAsync(call.DataSource, call.Identity.TenantId, call.ProjectIdentity, call.CancellationToken)
+				: await EntityStore.GetProjectSnapshotAsync(call.DataSource, call.Identity.TenantId, call.ProjectIdentity, projectId, call.CancellationToken);
+		})
 		.Add(ProjectReadRpc.ListUsersMethod, async call => await EntityStore.ListUsersAsync(
 			call.DataSource, call.Identity.TenantId, call.ProjectIdentity, call.CancellationToken))
 		.Add(ProjectReadRpc.UpsertUserMethod, async call =>

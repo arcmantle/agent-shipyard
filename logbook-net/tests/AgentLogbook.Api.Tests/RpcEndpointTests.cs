@@ -196,6 +196,7 @@ public class RpcEndpointTests
 			await Assert.That(registry.TryGet(method, out _)).IsTrue();
 		}
 
-		await Assert.That(registry.TryGet("getDatabaseSnapshot", out _)).IsFalse();
+		await Assert.That(registry.TryGet(SnapshotRpc.GetDatabaseSnapshotMethod, out _)).IsTrue();
+		await Assert.That(registry.TryGet("noSuchMethod", out _)).IsFalse();
 	}
 }

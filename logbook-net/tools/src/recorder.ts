@@ -361,12 +361,39 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 		if (step.as) bindings[step.as] = (body as { result?: unknown } | null)?.result;
 		steps.push({ method: step.method, status, body });
 	}
-	return createNormalizer({
+	const observation = createNormalizer({
 		[renamedTenantId]: "<renamed-tenant>",
 		[tenantId]: "<tenant>",
 		[tenantDisplayName(renamedTenantId)]: "<renamed-tenant-name>",
 		[tenantDisplayName(tenantId)]: "<tenant-name>"
 	})({ steps: target.actorSubject ? maskActor(steps, target.actorSubject) : steps }) as Observation;
+	for (const [index, step] of testCase.steps.entries()) {
+		for (const pointer of "method" in step ? step.unordered ?? [] : []) {
+			sortUnordered((observation as unknown as { steps: { body?: { result?: unknown } }[] }).steps[index]?.body?.result, pointer.split("/").slice(1).map((key) => key.replace(/~1/g, "/").replace(/~0/g, "~")), `${testCase.id} step ${index + 1}`, pointer);
+		}
+	}
+	return observation;
+}
+
+/** Sorts the arrays that a JSON Pointer names (`*` is each element of an array) by the text of their normalized elements. A pointer that names nothing is a failure. */
+function sortUnordered(root: unknown, keys: string[], label: string, pointer: string): void {
+	const visit = (value: unknown, rest: string[]): void => {
+		if (rest.length === 0) {
+			if (!Array.isArray(value)) throw new RecordingError(`${label}: unordered ${pointer} is not an array`);
+			const keyed = value.map((item) => [JSON.stringify(item), item] as const).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+			value.splice(0, value.length, ...keyed.map(([, item]) => item));
+			return;
+		}
+		const [key, ...tail] = rest;
+		if (key === "*") {
+			if (!Array.isArray(value)) throw new RecordingError(`${label}: unordered ${pointer} has no array at *`);
+			for (const item of value) visit(item, tail);
+			return;
+		}
+		if (!value || typeof value !== "object" || !(key in value)) throw new RecordingError(`${label}: the response has no ${pointer}`);
+		visit((value as Record<string, unknown>)[key], tail);
+	};
+	visit(root, keys);
 }
 
 /** The display name of a tenant ID, as the host writes it: no 12-digit hash suffix, and each word starts with an upper-case letter. */

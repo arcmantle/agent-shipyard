@@ -223,6 +223,16 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<string>(ProjectReadRpc.GetSnapshotSignatureMethod, null, cancellationToken)
 		?? throw new HttpStoreProtocolException(ProjectReadRpc.GetSnapshotSignatureMethod, "the result is empty.");
 
+	/// <summary>Reads the data of the current project, for the website and for export.</summary>
+	public async Task<DatabaseSnapshot> GetDatabaseSnapshotAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<DatabaseSnapshot>(SnapshotRpc.GetDatabaseSnapshotMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(SnapshotRpc.GetDatabaseSnapshotMethod, "the result is empty.");
+
+	/// <summary>Reads the data that one project reaches along structural relations. A project that does not exist is <c>unavailable</c>.</summary>
+	public async Task<ProjectSnapshot> GetDatabaseSnapshotAsync(string projectId, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectSnapshot>(SnapshotRpc.GetDatabaseSnapshotMethod, new ProjectIdRequest(projectId), cancellationToken)
+		?? throw new HttpStoreProtocolException(SnapshotRpc.GetDatabaseSnapshotMethod, "the result is empty.");
+
 	/// <summary>Lists the users of the tenant.</summary>
 	public async Task<IReadOnlyList<UserDirectoryRecord>> ListUsersAsync(CancellationToken cancellationToken = default) =>
 		await CallAsync<List<UserDirectoryRecord>>(ProjectReadRpc.ListUsersMethod, null, cancellationToken)

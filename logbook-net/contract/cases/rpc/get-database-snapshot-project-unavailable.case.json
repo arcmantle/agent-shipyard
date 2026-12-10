@@ -1,0 +1,12 @@
+{
+	"id": "rpc/get-database-snapshot-project-unavailable",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "getDatabaseSnapshot",
+			"params": {
+				"projectId": "PROJ404"
+			}
+		}
+	]
+}
