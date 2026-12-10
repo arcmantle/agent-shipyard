@@ -465,14 +465,20 @@
 		{
 			"id": "migration-bundle",
 			"claimed": true,
-			"description": "The migration bundle and the project restore through the Local API host and the TypeScript HttpStore: exportMigrationBundle, importMigrationBundle, restoreProjectBundle and countMigrationRecords. The bundle holds the canonical chains, the relations, the issue-breakdown drafts, the project settings (as stored JSON text) and the personal instructions of one owner. The import takes an empty tenant only and writes nothing when it fails. The restore of a project checks that the bundle is one complete project (every chain replays to its first revision, every relation is allowed, no record belongs to another project), replaces the default project and epic, and verifies the record counts. The instruction owner is the login (its authentication subject): an export and a count show the personal instruction rows of the caller only, and an import or a restore writes the instructions of the bundle for the caller. The case migration-bundle-instructions imports a bundle of instructions, counts and exports them, and refuses a second import. The .NET host answers a missing bundle or section with an Invalid migration bundle message, where the TypeScript host fails with a TypeError. The storage-driver groups migration bundle and project archive are not claimed: both tests use setProspectorSettings or getDatabaseSnapshot, which belong to later Port slices. The project archive files and the commands export and import are not part of this claim.",
+			"description": "The migration bundle and the project restore through the Local API host and the TypeScript HttpStore: exportMigrationBundle, importMigrationBundle, restoreProjectBundle and countMigrationRecords. The bundle holds the canonical chains, the relations, the issue-breakdown drafts, the project settings (as stored JSON text) and the personal instructions of one owner. The import takes an empty tenant only and writes nothing when it fails. The restore of a project checks that the bundle is one complete project (every chain replays to its first revision, every relation is allowed, no record belongs to another project), replaces the default project and epic, and verifies the record counts. The instruction owner is the login (its authentication subject): an export and a count show the personal instruction rows of the caller only, and an import or a restore writes the instructions of the bundle for the caller. The case migration-bundle-instructions imports a bundle of instructions, counts and exports them, and refuses a second import. The .NET host answers a missing bundle or section with an Invalid migration bundle message, where the TypeScript host fails with a TypeError. The storage-driver group migration bundle runs on the authenticated test host (tests/AgentLogbook.Api.TestHost), because its test needs a tenant of its own for the source, the second project and the empty target. The project archive files and the commands export and import are not part of this claim.",
 			"surfaces": [
 				"rpc:exportMigrationBundle",
 				"rpc:importMigrationBundle",
 				"rpc:restoreProjectBundle",
 				"rpc:countMigrationRecords"
 			],
-			"storage": []
+			"storage": [
+				{
+					"group": "migration bundle",
+					"tests": "all",
+					"authenticated": "all"
+				}
+			]
 		},
 		{
 			"id": "prospector-settings",
@@ -503,12 +509,18 @@
 		{
 			"id": "project-archive",
 			"claimed": true,
-			"description": "The project archive files (format version 1) and the commands export project and import, through the Local API host. The export selects the current project out of the migration bundle, checks it as one complete project, and writes manifest.json, structure.json, the Markdown file of each record, the history copies, and the optional instruction files. The import reads the directory, checks the path rules, the manifest and the structure schema, turns an edited Markdown file into a new revision of the archive editor user, checks the project bundle again, and restores it into an empty tenant. An archive that the .NET CLI writes is read by the TypeScript CLI and the reverse; the .NET tests restore a written archive into an empty tenant and compare the record counts. The command export has the target project only: the export of an initiative and the single-file report need the project snapshot and the initiative bundle of the entity-store Port slice, so the .NET help does not name them (intended-differences.json). The default output folder is agent-logbook-export/project. The TypeScript import into a tenant that holds records fails on its local store with a message about the project identity; the .NET host answers with the empty-tenant message of the restore, which the .NET tests check, so no case drives it. A damaged structure file fails with a message that names the member by its path, where the TypeScript schema reports a list of issues, so the cases use the failures that have the same text: an unsupported version, a path outside the archive, a duplicate document, a damaged history copy, a missing instruction flag, and the refusals of the command. The storage-driver group project archive is not claimed: its test uses getDatabaseSnapshot, which belongs to a later Port slice.",
+			"description": "The project archive files (format version 1) and the commands export project and import, through the Local API host. The export selects the current project out of the migration bundle, checks it as one complete project, and writes manifest.json, structure.json, the Markdown file of each record, the history copies, and the optional instruction files. The import reads the directory, checks the path rules, the manifest and the structure schema, turns an edited Markdown file into a new revision of the archive editor user, checks the project bundle again, and restores it into an empty tenant. An archive that the .NET CLI writes is read by the TypeScript CLI and the reverse; the .NET tests restore a written archive into an empty tenant and compare the record counts. The command export has the target project only: the export of an initiative and the single-file report need the project snapshot and the initiative bundle of the entity-store Port slice, so the .NET help does not name them (intended-differences.json). The default output folder is agent-logbook-export/project. The TypeScript import into a tenant that holds records fails on its local store with a message about the project identity; the .NET host answers with the empty-tenant message of the restore, which the .NET tests check, so no case drives it. A damaged structure file fails with a message that names the member by its path, where the TypeScript schema reports a list of issues, so the cases use the failures that have the same text: an unsupported version, a path outside the archive, a duplicate document, a damaged history copy, a missing instruction flag, and the refusals of the command. The storage-driver group project archive runs on the authenticated test host, because its test needs a tenant of its own for the source and the empty target.",
 			"surfaces": [
 				"cli:export",
 				"cli:import"
 			],
-			"storage": []
+			"storage": [
+				{
+					"group": "project archive",
+					"tests": "all",
+					"authenticated": "all"
+				}
+			]
 		},
 		{
 			"id": "database-snapshot",
@@ -668,8 +680,6 @@
 			"group": "Storage-driver groups",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"storage:migration bundle",
-				"storage:project archive",
 				"storage:project-scoped snapshots"
 			]
 		},

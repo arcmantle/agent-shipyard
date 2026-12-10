@@ -77,8 +77,18 @@ if (process.env.AGENT_LOGBOOK_API_AUTHENTICATED === "1") {
 	runStorageDriverContractSuite({
 		label: "HttpStore over the authenticated .NET API test host",
 		openStore: openAuthenticated,
-		openStoreForProject: () => {
-			throw new Error("The groups of the authenticated test host open no project store.");
+		// Stores of one test that name a project share one tenant of the test, so two projects live in one tenant, as in the TypeScript contract run.
+		// A store without a project identity (openStore) has a tenant of its own, for example the empty target of a migration.
+		openStoreForProject: (projectIdentity: string) => {
+			const tenantId = `contract${testSuffix()}`;
+			return new HttpStore({
+				baseUrl,
+				tenantId,
+				bearerToken: testToken({ tenantId, userId: "contract" }),
+				identityBearerToken: testToken,
+				projectIdentity,
+				fetchImpl: renameHeaders
+			});
 		}
 	});
 } else {
