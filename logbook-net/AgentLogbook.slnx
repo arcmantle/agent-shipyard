@@ -9,6 +9,7 @@
     <Project Path="src/AgentLogbook.DevelopmentApi/AgentLogbook.DevelopmentApi.csproj" />
     <Project Path="src/AgentLogbook.Hosting/AgentLogbook.Hosting.csproj" />
     <Project Path="src/AgentLogbook.AppHost/AgentLogbook.AppHost.csproj" />
+    <Project Path="src/AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentLogbook.Core.Tests/AgentLogbook.Core.Tests.csproj" />
@@ -20,5 +21,6 @@
     <Project Path="tests/AgentLogbook.Storage.Postgres.Tests/AgentLogbook.Storage.Postgres.Tests.csproj" />
     <Project Path="tests/AgentLogbook.Hosting.Tests/AgentLogbook.Hosting.Tests.csproj" />
     <Project Path="tests/AgentLogbook.AppHost.Tests/AgentLogbook.AppHost.Tests.csproj" />
+    <Project Path="tests/AgentLogbook.Instructions.Tests/AgentLogbook.Instructions.Tests.csproj" />
   </Folder>
 </Solution>

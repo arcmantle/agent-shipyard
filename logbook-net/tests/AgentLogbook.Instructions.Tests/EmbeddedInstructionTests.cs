@@ -1,0 +1,183 @@
+using System.Text.RegularExpressions;
+
+namespace AgentLogbook.Instructions.Tests;
+
+public partial class EmbeddedInstructionTests
+{
+	[Test]
+	public async Task The_embedded_files_are_the_files_of_the_plugin_folder()
+	{
+		var plugin = Path.Combine(FindNetRoot(), "plugin");
+		var onDisk = Directory.EnumerateFiles(plugin, "*.md", SearchOption.AllDirectories)
+			.Select(path => Path.GetRelativePath(plugin, path).Replace('\\', '/'))
+			.Order(StringComparer.Ordinal)
+			.ToArray();
+
+		await Assert.That(EmbeddedInstructions.Files.Select(file => file.Path).ToArray()).IsEquivalentTo(onDisk);
+		foreach (var file in EmbeddedInstructions.Files)
+		{
+			await Assert.That(file.Content).IsEqualTo(File.ReadAllText(Path.Combine(plugin, file.Path)));
+		}
+	}
+
+	[Test]
+	public async Task The_bundle_has_the_expected_keys_and_kinds()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+		var keys = bundle.Items.ToDictionary(item => item.Key, item => item.Kind);
+
+		await Assert.That(keys["skill/agent-logbook"]).IsEqualTo(InstructionKind.Skill);
+		await Assert.That(keys["skill/tdd"]).IsEqualTo(InstructionKind.Skill);
+		await Assert.That(keys["fragment/agent-logbook-language"]).IsEqualTo(InstructionKind.Fragment);
+		await Assert.That(keys["fragment/agent-logbook-operating-contract"]).IsEqualTo(InstructionKind.Fragment);
+		await Assert.That(keys["fragment/domain-modeling/adr-format"]).IsEqualTo(InstructionKind.Fragment);
+		await Assert.That(keys["fragment/recipes/readme"]).IsEqualTo(InstructionKind.Fragment);
+		await Assert.That(keys["agent/agent-logbook"]).IsEqualTo(InstructionKind.Agent);
+		await Assert.That(keys["agent/agent-logbook-claude"]).IsEqualTo(InstructionKind.Agent);
+		await Assert.That(bundle.Items.Count).IsEqualTo(EmbeddedInstructions.Files.Count - 1);
+		await Assert.That(bundle.Items.Take(bundle.Items.Count - 2).Select(item => item.Kind)).DoesNotContain(InstructionKind.Agent);
+	}
+
+	[Test]
+	public async Task The_bundle_is_valid_and_every_include_expands()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+
+		InstructionKeys.Normalize(bundle);
+		InstructionGraph.Validate(bundle.Items);
+		foreach (var item in bundle.Items.Where(item => item.Kind != InstructionKind.Fragment))
+		{
+			var assembled = InstructionGraph.Assemble(bundle.Version, bundle.Items, item.Key);
+			await Assert.That(assembled.Body).DoesNotContain("<!-- include:");
+		}
+
+		var skill = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/tdd");
+		await Assert.That(skill.Fragments).Contains("fragment/agent-logbook-language");
+		await Assert.That(skill.Fragments).Contains("fragment/agent-logbook-operating-contract");
+	}
+
+	[Test]
+	public async Task A_linked_document_gets_a_reference_key_section()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+		var tdd = bundle.Items.Single(item => item.Key == "skill/tdd").Body;
+
+		await Assert.That(tdd).Contains("## Referenced Instruction Keys For `skill/tdd`");
+		await Assert.That(tdd).Contains("- `deep-modules.md`: `fragment/tdd/deep-modules`.");
+		await Assert.That(bundle.Items.Single(item => item.Key == "fragment/agent-logbook-language").Body).DoesNotContain("Referenced Instruction Keys");
+	}
+
+	[Test]
+	public async Task A_release_version_is_the_given_version()
+	{
+		await Assert.That(EmbeddedInstructions.CreateBundle("3.4.5").Version).IsEqualTo("3.4.5");
+	}
+
+	[Test]
+	public async Task A_development_version_is_stable_and_follows_the_text()
+	{
+		var first = EmbeddedInstructions.CreateBundle("3.4.5", development: true);
+		var second = EmbeddedInstructions.CreateBundle("3.4.5", development: true);
+
+		await Assert.That(first.Version).Matches(DevelopmentVersionPattern());
+		await Assert.That(first.Version).IsEqualTo(second.Version);
+		await Assert.That(first.Version).StartsWith("3.4.5-dev.");
+		await Assert.That(InstructionBuilder.DevelopmentVersion("3.4.5", [.. first.Items.Take(first.Items.Count - 1), first.Items[^1] with { Body = first.Items[^1].Body + " " }])).IsNotEqualTo(first.Version);
+	}
+
+	[Test]
+	public async Task The_visible_text_has_no_old_product_name()
+	{
+		foreach (var file in EmbeddedInstructions.Files)
+		{
+			var text = file.Content.Replace(".agent-issues", string.Empty, StringComparison.Ordinal).Replace("AGENT_ISSUES_PROJECT_IDENTITY", string.Empty, StringComparison.Ordinal);
+			await Assert.That(text).DoesNotContain("agent-issues").Because(file.Path);
+			await Assert.That(text).DoesNotContain("Agent Issues").Because(file.Path);
+		}
+	}
+
+	[Test]
+	public async Task A_missing_link_target_fails_the_build()
+	{
+		var files = Minimal([new("skills/other/SKILL.md", "See [x](./missing.md).\n")]);
+
+		var error = Assert.Throws<InstructionException>(() => InstructionBuilder.Build(files, "1.0.0", agents: MinimalAgents));
+
+		await Assert.That(error.Message).IsEqualTo("Instruction reference not found: skill/other: ./missing.md");
+	}
+
+	[Test]
+	public async Task A_malformed_percent_sequence_in_a_link_fails_the_build()
+	{
+		var files = Minimal([new("skills/other/SKILL.md", "See [x](./a%E0%A4%A.md).\n")]);
+
+		var error = Assert.Throws<InstructionException>(() => InstructionBuilder.Build(files, "1.0.0", agents: MinimalAgents));
+
+		await Assert.That(error.Message).IsEqualTo("URI malformed");
+	}
+
+	[Test]
+	public async Task An_invalid_key_fails_the_build()
+	{
+		var files = Minimal([new("skills/demo/Bad Name.md", "Text.\n")]);
+
+		var error = Assert.Throws<InstructionException>(() => InstructionBuilder.Build(files, "1.0.0", agents: MinimalAgents));
+
+		await Assert.That(error.Message).IsEqualTo("Invalid instruction key: fragment/demo/bad name");
+	}
+
+	[Test]
+	public async Task An_agent_file_without_an_explicit_key_fails_the_build()
+	{
+		var files = Minimal([new("agents/extra.agent.md", "Agent.\n")]);
+
+		var error = Assert.Throws<InstructionException>(() => InstructionBuilder.Build(files, "1.0.0", agents: MinimalAgents));
+
+		await Assert.That(error.Message).IsEqualTo("Agent file has no explicit key: agents/extra.agent.md");
+	}
+
+	[Test]
+	public async Task A_missing_agent_file_fails_the_build()
+	{
+		var error = Assert.Throws<InstructionException>(() => InstructionBuilder.Build([new("skills/demo/SKILL.md", "Demo.\n")], "1.0.0", agents: MinimalAgents));
+
+		await Assert.That(error.Message).IsEqualTo("Required plugin asset not found: agents/a.agent.md");
+	}
+
+	[Test]
+	public async Task Sources_without_a_skill_fail_the_build()
+	{
+		var error = Assert.Throws<InstructionException>(() => InstructionBuilder.Build([new("skills/demo/note.md", "Text.\n")], "1.0.0", agents: []));
+
+		await Assert.That(error.Message).IsEqualTo("No instruction skills found.");
+	}
+
+	[Test]
+	public async Task The_instruction_project_needs_no_script_or_generated_file()
+	{
+		var project = File.ReadAllText(Path.Combine(FindNetRoot(), "src", "AgentLogbook.Instructions", "AgentLogbook.Instructions.csproj"));
+
+		await Assert.That(project).DoesNotContain("<Exec", StringComparison.OrdinalIgnoreCase);
+		await Assert.That(project).DoesNotContain("bun", StringComparison.OrdinalIgnoreCase);
+		await Assert.That(project).DoesNotContain("instruction-defaults", StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static readonly IReadOnlyList<InstructionAgentSource> MinimalAgents = [new("agents/a.agent.md", "agent/a")];
+
+	private static List<InstructionSourceFile> Minimal(IEnumerable<InstructionSourceFile> extra) =>
+		[new("skills/demo/SKILL.md", "Demo.\n"), new("agents/a.agent.md", "Agent.\n"), .. extra];
+
+	private static string FindNetRoot()
+	{
+		var directory = new DirectoryInfo(AppContext.BaseDirectory);
+		while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AgentLogbook.slnx")))
+		{
+			directory = directory.Parent;
+		}
+
+		return directory?.FullName ?? throw new InvalidOperationException("logbook-net folder not found.");
+	}
+
+	[GeneratedRegex(@"^3\.4\.5-dev\.[0-9a-f]{64}$")]
+	private static partial Regex DevelopmentVersionPattern();
+}

@@ -1,0 +1,3072 @@
+{
+	"format": 1,
+	"group": "instructions",
+	"vectors": [
+		{
+			"name": "release version",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "development version",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+				},
+				"version": "1.2.3",
+				"development": true
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3-dev.742df5ae8c49f23a58f8779924dd04617f06f111875bce6001fec3f6a2ea1552",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "development version changes with the text",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\nMore text.\n"
+				},
+				"version": "1.2.3",
+				"development": true
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3-dev.d67ddc4ff45e2e09988d966b904ec79fad913ccf4232139def6f880febd63c60",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\nMore text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "development version of a prerelease",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+				},
+				"version": "2.0.0-beta.1",
+				"development": true
+			},
+			"expected": {
+				"value": {
+					"version": "2.0.0-beta.1-dev.742df5ae8c49f23a58f8779924dd04617f06f111875bce6001fec3f6a2ea1552",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "development version escapes control characters, quotes and unicode",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/escapes/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nQuote \" backslash \\ tab \t bell \u0007 unit \u001f del  line sep <tag> & emoji 😀 accent é\r\nnext\n"
+				},
+				"version": "1.0.0",
+				"development": true
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0-dev.2bb245e9345d4f399edb7b9037f5b5a67cbab576934c08aa8b1154b6ba616676",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/escapes",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\nQuote \" backslash \\ tab \t bell \u0007 unit \u001f del  line sep <tag> & emoji 😀 accent é\r\nnext\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "skill and fragment keys",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/zeta/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nZeta.\n",
+					"skills/alpha/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nAlpha.\n",
+					"skills/alpha/Deep-Guide.md": "Guide.\n",
+					"skills/alpha/nested/Inner.Note.md": "Note.\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "fragment/alpha/deep-guide",
+							"kind": "fragment",
+							"body": "Guide.\n"
+						},
+						{
+							"key": "skill/alpha",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\nAlpha.\n"
+						},
+						{
+							"key": "fragment/alpha/nested/inner.note",
+							"kind": "fragment",
+							"body": "Note.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "skill/zeta",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\nZeta.\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a nested SKILL.md is a fragment",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/alpha/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nAlpha.\n",
+					"skills/alpha/sub/SKILL.md": "Sub.\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/alpha",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\nAlpha.\n"
+						},
+						{
+							"key": "fragment/alpha/sub/skill",
+							"kind": "fragment",
+							"body": "Sub.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a folder without SKILL.md holds fragments",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/shared/rules.md": "Rules.\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "fragment/shared/rules",
+							"kind": "fragment",
+							"body": "Rules.\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a non-Markdown file is not an instruction",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/demo/notes.txt": "Not Markdown.\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "relative links get a reference-key section",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nSee [issue](../recipes/issue.md) and [again](../recipes/issue.md) and [dot](./SKILL.md).\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\nSee [issue](../recipes/issue.md) and [again](../recipes/issue.md) and [dot](./SKILL.md).\n\n## Referenced Instruction Keys For `skill/other`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `../recipes/issue.md`: `fragment/recipes/issue`.\n- `./SKILL.md`: `skill/other`.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a repeated href is listed once",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\n[a](../recipes/issue.md) [b](../recipes/issue.md) [c](../recipes/README.md)\n\n\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\n[a](../recipes/issue.md) [b](../recipes/issue.md) [c](../recipes/README.md)\n\n## Referenced Instruction Keys For `skill/other`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `../recipes/issue.md`: `fragment/recipes/issue`.\n- `../recipes/README.md`: `fragment/recipes/readme`.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "links with fragment, query, title and an encoded path",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\n[a](../recipes/issue.md#top) [b](../recipes/issue.md?x=1) [c](../recipes/README.md \"title\") [d](../recipes/%69ssue.md)\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\n[a](../recipes/issue.md#top) [b](../recipes/issue.md?x=1) [c](../recipes/README.md \"title\") [d](../recipes/%69ssue.md)\n\n## Referenced Instruction Keys For `skill/other`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `../recipes/issue.md#top`: `fragment/recipes/issue`.\n- `../recipes/issue.md?x=1`: `fragment/recipes/issue`.\n- `../recipes/README.md`: `fragment/recipes/readme`.\n- `../recipes/%69ssue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "links that are not instruction links",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\n[web](https://example.com/a.md) [mail](mailto:a@example.com) [net](//example.com/a.md) [anchor](#top) [text](./notes.txt) [empty]() ![image](./image.md)\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\n[web](https://example.com/a.md) [mail](mailto:a@example.com) [net](//example.com/a.md) [anchor](#top) [text](./notes.txt) [empty]() ![image](./image.md)\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a link in a code block or code span is not a link",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\n`[x](./missing.md)`\n\n```\n[y](./missing.md)\n```\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\n`[x](./missing.md)`\n\n```\n[y](./missing.md)\n```\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a reference-style link",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nSee [the issue recipe][r].\n\n[r]: ../recipes/issue.md\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\nSee [the issue recipe][r].\n\n[r]: ../recipes/issue.md\n\n## Referenced Instruction Keys For `skill/other`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `../recipes/issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a link inside emphasis and a list",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\n- **[issue](../recipes/issue.md)**\n- _[readme](../recipes/README.md)_\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "skill/other",
+							"kind": "skill",
+							"body": "---\nname: other\ndescription: Other skill.\n---\n\n- **[issue](../recipes/issue.md)**\n- _[readme](../recipes/README.md)_\n\n## Referenced Instruction Keys For `skill/other`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `../recipes/issue.md`: `fragment/recipes/issue`.\n- `../recipes/README.md`: `fragment/recipes/readme`.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a link from a fragment",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/recipes/epic.md": "See [issue](./issue.md) and [language](../agent-issues-language.md).\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"value": {
+					"version": "1.2.3",
+					"items": [
+						{
+							"key": "fragment/agent-issues-language",
+							"kind": "fragment",
+							"body": "Use simple words.\n"
+						},
+						{
+							"key": "fragment/agent-issues-operating-contract",
+							"kind": "fragment",
+							"body": "Keep the contract.\n"
+						},
+						{
+							"key": "skill/demo",
+							"kind": "skill",
+							"body": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n"
+						},
+						{
+							"key": "fragment/recipes/readme",
+							"kind": "fragment",
+							"body": "# Recipes\n\nSee [issue](./issue.md).\n\n## Referenced Instruction Keys For `fragment/recipes/readme`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n"
+						},
+						{
+							"key": "fragment/recipes/epic",
+							"kind": "fragment",
+							"body": "See [issue](./issue.md) and [language](../agent-issues-language.md).\n\n## Referenced Instruction Keys For `fragment/recipes/epic`\n\nUse these exact keys with `instruction_retrieve` when a linked document is required. Keep each key's directory.\n\n- `./issue.md`: `fragment/recipes/issue`.\n- `../agent-issues-language.md`: `fragment/agent-issues-language`.\n"
+						},
+						{
+							"key": "fragment/recipes/issue",
+							"kind": "fragment",
+							"body": "# Issue recipe\n"
+						},
+						{
+							"key": "agent/agent-issues",
+							"kind": "agent",
+							"body": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n"
+						},
+						{
+							"key": "agent/agent-issues-claude",
+							"kind": "agent",
+							"body": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a missing link target",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nSee [x](./missing.md).\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"error": "Instruction reference not found: skill/other: ./missing.md"
+			}
+		},
+		{
+			"name": "a link target outside the sources",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nSee [x](../../../outside.md).\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"error": "Instruction reference not found: skill/other: ../../../outside.md"
+			}
+		},
+		{
+			"name": "an upper-case extension has no target",
+			"behavior": "build-instruction-bundle",
+			"input": {
+				"files": {
+					"README.md": "# Plugin\n",
+					"agents/agent-issues.agent.md": "---\nname: agent-issues\ndescription: agent-issues agent.\n---\n\nAgent text.\n",
+					"agents/agent-issues.claude.md": "---\nname: agent-issues-claude\ndescription: agent-issues-claude agent.\n---\n\nAgent text.\n",
+					"skills/agent-issues-language.md": "Use simple words.\n",
+					"skills/agent-issues-operating-contract.md": "Keep the contract.\n",
+					"skills/recipes/README.md": "# Recipes\n\nSee [issue](./issue.md).\n",
+					"skills/recipes/issue.md": "# Issue recipe\n",
+					"skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\n<!-- include:fragment/agent-issues-language -->\n<!-- include:fragment/agent-issues-operating-contract -->\n\nDemo text.\n",
+					"skills/other/SKILL.md": "---\nname: other\ndescription: Other skill.\n---\n\nSee [x](../recipes/Issue.MD).\n"
+				},
+				"version": "1.2.3",
+				"development": false
+			},
+			"expected": {
+				"error": "Instruction reference not found: skill/other: ../recipes/Issue.MD"
+			}
+		},
+		{
+			"name": "no includes",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Plain.\n"
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "an include",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Before\n<!-- include:fragment/a -->\nAfter\n"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "a nested include",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/b -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "a repeated include",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/a -->|<!-- include:fragment/a -->|<!-- include:fragment/c -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "include spacing",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!--include:fragment/a--> <!--   include:fragment/c   -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "a diamond",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/b --><!-- include:fragment/c -->"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C <!-- include:fragment/a -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B <!-- include:fragment/a -->"
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "an include inside an agent",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "agent/helper",
+						"kind": "agent",
+						"body": "Agent <!-- include:fragment/a -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "an include marker that is not an include",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- note:fragment/a --> <!-- include: fragment/a -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "multi-line text around markers",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "line1\r\n<!-- include:fragment/a -->\r\nline3\n\n"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": null
+			}
+		},
+		{
+			"name": "an include of a missing fragment",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/missing -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment not found: fragment/missing"
+			}
+		},
+		{
+			"name": "an include of a skill",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:skill/other -->"
+					},
+					{
+						"key": "skill/other",
+						"kind": "skill",
+						"body": "Other."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction includes must target a fragment: skill/other"
+			}
+		},
+		{
+			"name": "an include of an agent key",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:agent/helper -->"
+					},
+					{
+						"key": "agent/helper",
+						"kind": "agent",
+						"body": "Helper."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction includes must target a fragment: agent/helper"
+			}
+		},
+		{
+			"name": "an include whose item is not a fragment",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/odd -->"
+					},
+					{
+						"key": "fragment/odd",
+						"kind": "skill",
+						"body": "Odd."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction includes must target a fragment: fragment/odd"
+			}
+		},
+		{
+			"name": "a self cycle",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/loop -->"
+					},
+					{
+						"key": "fragment/loop",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/loop -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment cycle: skill/main -> fragment/loop -> fragment/loop"
+			}
+		},
+		{
+			"name": "a two-fragment cycle",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/x -->"
+					},
+					{
+						"key": "fragment/x",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/y -->"
+					},
+					{
+						"key": "fragment/y",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/x -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment cycle: skill/main -> fragment/x -> fragment/y -> fragment/x"
+			}
+		},
+		{
+			"name": "a cycle that no skill reaches",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "fragment/p",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/q -->"
+					},
+					{
+						"key": "fragment/q",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/r -->"
+					},
+					{
+						"key": "fragment/r",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/p -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment cycle: fragment/p -> fragment/q -> fragment/r -> fragment/p"
+			}
+		},
+		{
+			"name": "an invalid include in another item",
+			"behavior": "validate-instruction-graph",
+			"input": {
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Plain."
+					},
+					{
+						"key": "skill/broken",
+						"kind": "skill",
+						"body": "<!-- include:fragment/nope -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment not found: fragment/nope"
+			}
+		},
+		{
+			"name": "no includes",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Plain.\n"
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "Plain.\n",
+					"fragments": []
+				}
+			}
+		},
+		{
+			"name": "an include",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Before\n<!-- include:fragment/a -->\nAfter\n"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "Before\nA text.\n\nAfter\n",
+					"fragments": [
+						"fragment/a"
+					]
+				}
+			}
+		},
+		{
+			"name": "a nested include",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/b -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "B text; A text.\n\n",
+					"fragments": [
+						"fragment/b",
+						"fragment/a"
+					]
+				}
+			}
+		},
+		{
+			"name": "a repeated include",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/a -->|<!-- include:fragment/a -->|<!-- include:fragment/c -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "A text.\n|A text.\n|C text.",
+					"fragments": [
+						"fragment/a",
+						"fragment/c"
+					]
+				}
+			}
+		},
+		{
+			"name": "include spacing",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!--include:fragment/a--> <!--   include:fragment/c   -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "A text.\n C text.",
+					"fragments": [
+						"fragment/a",
+						"fragment/c"
+					]
+				}
+			}
+		},
+		{
+			"name": "a diamond",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/b --><!-- include:fragment/c -->"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C <!-- include:fragment/a -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B <!-- include:fragment/a -->"
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "B AC A",
+					"fragments": [
+						"fragment/b",
+						"fragment/a",
+						"fragment/c"
+					]
+				}
+			}
+		},
+		{
+			"name": "an include inside an agent",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "agent/helper",
+				"items": [
+					{
+						"key": "agent/helper",
+						"kind": "agent",
+						"body": "Agent <!-- include:fragment/a -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "agent/helper",
+					"kind": "agent",
+					"body": "Agent A text.\n",
+					"fragments": [
+						"fragment/a"
+					]
+				}
+			}
+		},
+		{
+			"name": "an include marker that is not an include",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- note:fragment/a --> <!-- include: fragment/a -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "<!-- note:fragment/a --> <!-- include: fragment/a -->",
+					"fragments": []
+				}
+			}
+		},
+		{
+			"name": "multi-line text around markers",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "line1\r\n<!-- include:fragment/a -->\r\nline3\n\n"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "skill/main",
+					"kind": "skill",
+					"body": "line1\r\nA text.\n\r\nline3\n\n",
+					"fragments": [
+						"fragment/a"
+					]
+				}
+			}
+		},
+		{
+			"name": "an include of a missing fragment",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/missing -->"
+					},
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment not found: fragment/missing"
+			}
+		},
+		{
+			"name": "an include of a skill",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:skill/other -->"
+					},
+					{
+						"key": "skill/other",
+						"kind": "skill",
+						"body": "Other."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction includes must target a fragment: skill/other"
+			}
+		},
+		{
+			"name": "an include of an agent key",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:agent/helper -->"
+					},
+					{
+						"key": "agent/helper",
+						"kind": "agent",
+						"body": "Helper."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction includes must target a fragment: agent/helper"
+			}
+		},
+		{
+			"name": "an include whose item is not a fragment",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/odd -->"
+					},
+					{
+						"key": "fragment/odd",
+						"kind": "skill",
+						"body": "Odd."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction includes must target a fragment: fragment/odd"
+			}
+		},
+		{
+			"name": "a self cycle",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/loop -->"
+					},
+					{
+						"key": "fragment/loop",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/loop -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment cycle: skill/main -> fragment/loop -> fragment/loop"
+			}
+		},
+		{
+			"name": "a two-fragment cycle",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "<!-- include:fragment/x -->"
+					},
+					{
+						"key": "fragment/x",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/y -->"
+					},
+					{
+						"key": "fragment/y",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/x -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment cycle: skill/main -> fragment/x -> fragment/y -> fragment/x"
+			}
+		},
+		{
+			"name": "a cycle that no skill reaches",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "fragment/p",
+				"items": [
+					{
+						"key": "fragment/p",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/q -->"
+					},
+					{
+						"key": "fragment/q",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/r -->"
+					},
+					{
+						"key": "fragment/r",
+						"kind": "fragment",
+						"body": "<!-- include:fragment/p -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment cycle: fragment/p -> fragment/q -> fragment/r -> fragment/p"
+			}
+		},
+		{
+			"name": "an invalid include in another item",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/main",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Plain."
+					},
+					{
+						"key": "skill/broken",
+						"kind": "skill",
+						"body": "<!-- include:fragment/nope -->"
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction fragment not found: fragment/nope"
+			}
+		},
+		{
+			"name": "an item that does not exist",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "skill/absent",
+				"items": [
+					{
+						"key": "skill/main",
+						"kind": "skill",
+						"body": "Plain."
+					}
+				]
+			},
+			"expected": {
+				"error": "Instruction not found for release 1.0.0: skill/absent"
+			}
+		},
+		{
+			"name": "a fragment as the retrieved item",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "1.0.0",
+				"key": "fragment/b",
+				"items": [
+					{
+						"key": "fragment/a",
+						"kind": "fragment",
+						"body": "A text.\n"
+					},
+					{
+						"key": "fragment/b",
+						"kind": "fragment",
+						"body": "B text; <!-- include:fragment/a -->\n"
+					},
+					{
+						"key": "fragment/c",
+						"kind": "fragment",
+						"body": "C text."
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"key": "fragment/b",
+					"kind": "fragment",
+					"body": "B text; A text.\n\n",
+					"fragments": [
+						"fragment/a"
+					]
+				}
+			}
+		},
+		{
+			"name": "a deep chain",
+			"behavior": "assemble-instruction",
+			"input": {
+				"version": "9.9.9",
+				"key": "fragment/n0",
+				"items": [
+					{
+						"key": "fragment/n0",
+						"kind": "fragment",
+						"body": "n0 <!-- include:fragment/n1 -->;"
+					},
+					{
+						"key": "fragment/n1",
+						"kind": "fragment",
+						"body": "n1 <!-- include:fragment/n2 -->;"
+					},
+					{
+						"key": "fragment/n2",
+						"kind": "fragment",
+						"body": "n2 <!-- include:fragment/n3 -->;"
+					},
+					{
+						"key": "fragment/n3",
+						"kind": "fragment",
+						"body": "n3 <!-- include:fragment/n4 -->;"
+					},
+					{
+						"key": "fragment/n4",
+						"kind": "fragment",
+						"body": "n4 <!-- include:fragment/n5 -->;"
+					},
+					{
+						"key": "fragment/n5",
+						"kind": "fragment",
+						"body": "n5 <!-- include:fragment/n6 -->;"
+					},
+					{
+						"key": "fragment/n6",
+						"kind": "fragment",
+						"body": "n6 <!-- include:fragment/n7 -->;"
+					},
+					{
+						"key": "fragment/n7",
+						"kind": "fragment",
+						"body": "n7 <!-- include:fragment/n8 -->;"
+					},
+					{
+						"key": "fragment/n8",
+						"kind": "fragment",
+						"body": "n8 <!-- include:fragment/n9 -->;"
+					},
+					{
+						"key": "fragment/n9",
+						"kind": "fragment",
+						"body": "n9 <!-- include:fragment/n10 -->;"
+					},
+					{
+						"key": "fragment/n10",
+						"kind": "fragment",
+						"body": "n10 <!-- include:fragment/n11 -->;"
+					},
+					{
+						"key": "fragment/n11",
+						"kind": "fragment",
+						"body": "n11 <!-- include:fragment/n12 -->;"
+					},
+					{
+						"key": "fragment/n12",
+						"kind": "fragment",
+						"body": "n12 <!-- include:fragment/n13 -->;"
+					},
+					{
+						"key": "fragment/n13",
+						"kind": "fragment",
+						"body": "n13 <!-- include:fragment/n14 -->;"
+					},
+					{
+						"key": "fragment/n14",
+						"kind": "fragment",
+						"body": "n14 <!-- include:fragment/n15 -->;"
+					},
+					{
+						"key": "fragment/n15",
+						"kind": "fragment",
+						"body": "n15 <!-- include:fragment/n16 -->;"
+					},
+					{
+						"key": "fragment/n16",
+						"kind": "fragment",
+						"body": "n16 <!-- include:fragment/n17 -->;"
+					},
+					{
+						"key": "fragment/n17",
+						"kind": "fragment",
+						"body": "n17 <!-- include:fragment/n18 -->;"
+					},
+					{
+						"key": "fragment/n18",
+						"kind": "fragment",
+						"body": "n18 <!-- include:fragment/n19 -->;"
+					},
+					{
+						"key": "fragment/n19",
+						"kind": "fragment",
+						"body": "n19 <!-- include:fragment/n20 -->;"
+					},
+					{
+						"key": "fragment/n20",
+						"kind": "fragment",
+						"body": "n20 <!-- include:fragment/n21 -->;"
+					},
+					{
+						"key": "fragment/n21",
+						"kind": "fragment",
+						"body": "n21 <!-- include:fragment/n22 -->;"
+					},
+					{
+						"key": "fragment/n22",
+						"kind": "fragment",
+						"body": "n22 <!-- include:fragment/n23 -->;"
+					},
+					{
+						"key": "fragment/n23",
+						"kind": "fragment",
+						"body": "n23 <!-- include:fragment/n24 -->;"
+					},
+					{
+						"key": "fragment/n24",
+						"kind": "fragment",
+						"body": "n24 <!-- include:fragment/n25 -->;"
+					},
+					{
+						"key": "fragment/n25",
+						"kind": "fragment",
+						"body": "n25 <!-- include:fragment/n26 -->;"
+					},
+					{
+						"key": "fragment/n26",
+						"kind": "fragment",
+						"body": "n26 <!-- include:fragment/n27 -->;"
+					},
+					{
+						"key": "fragment/n27",
+						"kind": "fragment",
+						"body": "n27 <!-- include:fragment/n28 -->;"
+					},
+					{
+						"key": "fragment/n28",
+						"kind": "fragment",
+						"body": "n28 <!-- include:fragment/n29 -->;"
+					},
+					{
+						"key": "fragment/n29",
+						"kind": "fragment",
+						"body": "n29 <!-- include:fragment/n30 -->;"
+					},
+					{
+						"key": "fragment/n30",
+						"kind": "fragment",
+						"body": "n30 <!-- include:fragment/n31 -->;"
+					},
+					{
+						"key": "fragment/n31",
+						"kind": "fragment",
+						"body": "n31 <!-- include:fragment/n32 -->;"
+					},
+					{
+						"key": "fragment/n32",
+						"kind": "fragment",
+						"body": "n32 <!-- include:fragment/n33 -->;"
+					},
+					{
+						"key": "fragment/n33",
+						"kind": "fragment",
+						"body": "n33 <!-- include:fragment/n34 -->;"
+					},
+					{
+						"key": "fragment/n34",
+						"kind": "fragment",
+						"body": "n34 <!-- include:fragment/n35 -->;"
+					},
+					{
+						"key": "fragment/n35",
+						"kind": "fragment",
+						"body": "n35 <!-- include:fragment/n36 -->;"
+					},
+					{
+						"key": "fragment/n36",
+						"kind": "fragment",
+						"body": "n36 <!-- include:fragment/n37 -->;"
+					},
+					{
+						"key": "fragment/n37",
+						"kind": "fragment",
+						"body": "n37 <!-- include:fragment/n38 -->;"
+					},
+					{
+						"key": "fragment/n38",
+						"kind": "fragment",
+						"body": "n38 <!-- include:fragment/n39 -->;"
+					},
+					{
+						"key": "fragment/n39",
+						"kind": "fragment",
+						"body": "end"
+					}
+				]
+			},
+			"expected": {
+				"value": {
+					"version": "9.9.9",
+					"key": "fragment/n0",
+					"kind": "fragment",
+					"body": "n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 n12 n13 n14 n15 n16 n17 n18 n19 n20 n21 n22 n23 n24 n25 n26 n27 n28 n29 n30 n31 n32 n33 n34 n35 n36 n37 n38 end;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;",
+					"fragments": [
+						"fragment/n1",
+						"fragment/n2",
+						"fragment/n3",
+						"fragment/n4",
+						"fragment/n5",
+						"fragment/n6",
+						"fragment/n7",
+						"fragment/n8",
+						"fragment/n9",
+						"fragment/n10",
+						"fragment/n11",
+						"fragment/n12",
+						"fragment/n13",
+						"fragment/n14",
+						"fragment/n15",
+						"fragment/n16",
+						"fragment/n17",
+						"fragment/n18",
+						"fragment/n19",
+						"fragment/n20",
+						"fragment/n21",
+						"fragment/n22",
+						"fragment/n23",
+						"fragment/n24",
+						"fragment/n25",
+						"fragment/n26",
+						"fragment/n27",
+						"fragment/n28",
+						"fragment/n29",
+						"fragment/n30",
+						"fragment/n31",
+						"fragment/n32",
+						"fragment/n33",
+						"fragment/n34",
+						"fragment/n35",
+						"fragment/n36",
+						"fragment/n37",
+						"fragment/n38",
+						"fragment/n39"
+					]
+				}
+			}
+		},
+		{
+			"name": "no frontmatter",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "Body only.\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "",
+					"body": "Body only.\n"
+				}
+			}
+		},
+		{
+			"name": "empty text",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": ""
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "",
+					"body": ""
+				}
+			}
+		},
+		{
+			"name": "frontmatter and body",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\nname: x\n---\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "---\nname: x\n---\n",
+					"body": "Body\n"
+				}
+			}
+		},
+		{
+			"name": "frontmatter closed with three dots",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\nname: x\n...\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "---\nname: x\n...\n",
+					"body": "Body\n"
+				}
+			}
+		},
+		{
+			"name": "frontmatter with CRLF",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\r\nname: x\r\n---\r\nBody\r\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "---\r\nname: x\r\n---\r\n",
+					"body": "Body\r\n"
+				}
+			}
+		},
+		{
+			"name": "frontmatter at the end of the text",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\nname: x\n---"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "---\nname: x\n---",
+					"body": ""
+				}
+			}
+		},
+		{
+			"name": "a byte order mark before the frontmatter",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "﻿---\nname: x\n---\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "﻿---\nname: x\n---\n",
+					"body": "Body\n"
+				}
+			}
+		},
+		{
+			"name": "a blank line inside the frontmatter",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\n\n---\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "---\n\n---\n",
+					"body": "Body\n"
+				}
+			}
+		},
+		{
+			"name": "closing line without a line break before it",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\n---\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "",
+					"body": "---\n---\nBody\n"
+				}
+			}
+		},
+		{
+			"name": "a closing line with trailing text",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\nname: x\n---x\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "",
+					"body": "---\nname: x\n---x\nBody\n"
+				}
+			}
+		},
+		{
+			"name": "the first closing line wins",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\na: 1\n---\nBody\n---\nnot: frontmatter\n---\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "---\na: 1\n---\n",
+					"body": "Body\n---\nnot: frontmatter\n---\n"
+				}
+			}
+		},
+		{
+			"name": "a leading blank line",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "\n---\nname: x\n---\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "",
+					"body": "\n---\nname: x\n---\nBody\n"
+				}
+			}
+		},
+		{
+			"name": "an unclosed frontmatter",
+			"behavior": "split-instruction-markdown",
+			"input": {
+				"markdown": "---\nname: x\nBody\n"
+			},
+			"expected": {
+				"value": {
+					"frontmatter": "",
+					"body": "---\nname: x\nBody\n"
+				}
+			}
+		},
+		{
+			"name": "valid and sorted by key",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/z",
+							"kind": "skill",
+							"body": "Z"
+						},
+						{
+							"key": "agent/b",
+							"kind": "agent",
+							"body": "B"
+						},
+						{
+							"key": "fragment/a",
+							"kind": "fragment",
+							"body": "A"
+						},
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "agent/b",
+							"kind": "agent",
+							"body": "B"
+						},
+						{
+							"key": "fragment/a",
+							"kind": "fragment",
+							"body": "A"
+						},
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A"
+						},
+						{
+							"key": "skill/z",
+							"kind": "skill",
+							"body": "Z"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "the sort is ordinal",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "fragment/a-b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a.b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a/b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a_b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a0",
+							"kind": "fragment",
+							"body": "x"
+						}
+					]
+				}
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "fragment/a-b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a.b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a/b",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a0",
+							"kind": "fragment",
+							"body": "x"
+						},
+						{
+							"key": "fragment/a_b",
+							"kind": "fragment",
+							"body": "x"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a development version",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0-dev.abc",
+					"items": [
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A."
+						}
+					]
+				}
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0-dev.abc",
+					"items": [
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A."
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "an empty version",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "",
+					"items": [
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A."
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction bundle."
+			}
+		},
+		{
+			"name": "a blank version",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "   ",
+					"items": [
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A."
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction bundle."
+			}
+		},
+		{
+			"name": "no items",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": []
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction bundle."
+			}
+		},
+		{
+			"name": "a duplicate key",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "A."
+						},
+						{
+							"key": "skill/a",
+							"kind": "skill",
+							"body": "again"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "a key of another kind",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/a",
+							"kind": "fragment",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "an unknown kind",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "page/a",
+							"kind": "page",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "an upper-case key",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/Upper",
+							"kind": "skill",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "a key with a space",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/a b",
+							"kind": "skill",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "a key that starts with a dot",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/.hidden",
+							"kind": "skill",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "a key with a trailing line break",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/a\n",
+							"kind": "skill",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		},
+		{
+			"name": "a key with a path, dots and underscores",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "fragment/domain-modeling/adr_format.v2",
+							"kind": "fragment",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"value": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "fragment/domain-modeling/adr_format.v2",
+							"kind": "fragment",
+							"body": "A"
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "a key without a name",
+			"behavior": "normalize-instruction-bundle",
+			"input": {
+				"bundle": {
+					"version": "1.0.0",
+					"items": [
+						{
+							"key": "skill/",
+							"kind": "skill",
+							"body": "A"
+						}
+					]
+				}
+			},
+			"expected": {
+				"error": "Invalid instruction item or duplicate key."
+			}
+		}
+	]
+}

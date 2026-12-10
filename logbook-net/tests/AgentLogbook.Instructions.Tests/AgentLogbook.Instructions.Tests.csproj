@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="../../src/AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../contract/test-vectors/instructions.json" Link="test-vectors/instructions.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
