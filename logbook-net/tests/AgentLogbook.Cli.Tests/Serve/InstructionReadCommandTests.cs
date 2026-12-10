@@ -80,7 +80,7 @@ public class InstructionReadCommandTests
 		var compareJson = JsonElement.Parse(Run(workspace, host, "instruction", "compare", Skill, "--json").Out);
 
 		var shown = JsonElement.Parse(compare.Out);
-		await Assert.That(compare.Out).StartsWith("{\n  \"version\"");
+		await Assert.That(compare.Out).StartsWith("{\n  \"key\"");
 		await Assert.That(shown.GetProperty("currentSource").TryGetProperty("frontmatter", out _)).IsFalse();
 		await Assert.That(shown.GetProperty("currentSource").GetProperty("body").GetString()).StartsWith("---\n");
 		await Assert.That(compareJson.GetProperty("currentSource").GetProperty("frontmatter").GetString()).StartsWith("---\n");

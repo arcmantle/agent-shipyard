@@ -1,0 +1,359 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"body": "Edited inner.\n",
+								"key": "fragment/inner",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+									"defaultVersion": "2.0.0",
+									"revision": 2,
+									"type": "override"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"body": "Edited inner.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"currentSource": {
+									"body": "Edited inner.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+										"defaultVersion": "2.0.0",
+										"revision": 2,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+								"reason": "revision-conflict"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+						"reason": "revision-conflict"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Instruction revision not found: fragment/inner@1",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"body": "Mine.\n",
+								"key": "fragment/mine",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+									"revision": 1,
+									"type": "personal"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"body": "Mine.\n",
+						"key": "fragment/mine",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+							"revision": 1,
+							"type": "personal"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedReferences": [],
+								"currentSource": {
+									"body": "Mine.\n",
+									"key": "fragment/mine",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+										"revision": 1,
+										"type": "personal"
+									},
+									"version": "2.0.0"
+								},
+								"error": "Instruction already exists: fragment/mine",
+								"reason": "already-exists"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"affectedReferences": [],
+						"currentSource": {
+							"body": "Mine.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"revision": 1,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						},
+						"error": "Instruction already exists: fragment/mine",
+						"reason": "already-exists"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"changes": [
+									{
+										"operation": "save",
+										"source": {
+											"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+											"key": "skill/demo",
+											"kind": "skill",
+											"source": {
+												"contentHash": "1f46f98b51cdc74e802c6b9f38aeab1328115d8c0344aeb1ec9c8df0cc9219d8",
+												"defaultVersion": "2.0.0",
+												"revision": 2,
+												"type": "override"
+											},
+											"version": "2.0.0"
+										}
+									}
+								],
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"changes": [
+							{
+								"operation": "save",
+								"source": {
+									"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+									"key": "skill/demo",
+									"kind": "skill",
+									"source": {
+										"contentHash": "1f46f98b51cdc74e802c6b9f38aeab1328115d8c0344aeb1ec9c8df0cc9219d8",
+										"defaultVersion": "2.0.0",
+										"revision": 2,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								}
+							}
+						],
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedReferences": [
+									"skill/demo"
+								],
+								"currentSource": {
+									"body": "Mine.\n",
+									"key": "fragment/mine",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+										"revision": 1,
+										"type": "personal"
+									},
+									"version": "2.0.0"
+								},
+								"error": "Instruction fragment is referenced by: skill/demo",
+								"reason": "referenced"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"affectedReferences": [
+							"skill/demo"
+						],
+						"currentSource": {
+							"body": "Mine.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"revision": 1,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						},
+						"error": "Instruction fragment is referenced by: skill/demo",
+						"reason": "referenced"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"currentSource": {
+									"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+									"key": "skill/demo",
+									"kind": "skill",
+									"source": {
+										"contentHash": "1f46f98b51cdc74e802c6b9f38aeab1328115d8c0344aeb1ec9c8df0cc9219d8",
+										"defaultVersion": "2.0.0",
+										"revision": 2,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"error": "Instruction revision conflict: {\"key\":\"skill/demo\",\"kind\":\"skill\",\"body\":\"---\\nname: demo\\ndescription: Mine.\\n---\\n\\n<!-- include:fragment/mine -->\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"1f46f98b51cdc74e802c6b9f38aeab1328115d8c0344aeb1ec9c8df0cc9219d8\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+								"reason": "revision-conflict"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"currentSource": {
+							"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+							"key": "skill/demo",
+							"kind": "skill",
+							"source": {
+								"contentHash": "1f46f98b51cdc74e802c6b9f38aeab1328115d8c0344aeb1ec9c8df0cc9219d8",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"error": "Instruction revision conflict: {\"key\":\"skill/demo\",\"kind\":\"skill\",\"body\":\"---\\nname: demo\\ndescription: Mine.\\n---\\n\\n<!-- include:fragment/mine -->\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"1f46f98b51cdc74e802c6b9f38aeab1328115d8c0344aeb1ec9c8df0cc9219d8\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+						"reason": "revision-conflict"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Instruction not found for release 2.0.0: skill/none",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

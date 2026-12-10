@@ -1,0 +1,92 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"documentHash": "5880867c56dfe306174333f7a3235679cac107ac841625f52bac6c93c21d8471",
+								"nextOffset": null,
+								"offset": 0,
+								"version": "2.0.0"
+							},
+							"type": "text"
+						},
+						{
+							"text": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOuter starts.\nInner text.\n\nOuter ends.\n\nInner text.\n\n\nDemo ends.\n",
+							"type": "text"
+						}
+					]
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"documentHash": "f084eb6f196f7a3415209df30079e4b8bcdb3487b113b336ed1b50a8ee9c27ee",
+								"nextOffset": null,
+								"offset": 0,
+								"version": "2.0.0"
+							},
+							"type": "text"
+						},
+						{
+							"text": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+							"type": "text"
+						}
+					]
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Continuation requires documentHash. Discard all parts and restart instruction_retrieve without offset and documentHash.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Instruction not found for release 2.0.0: skill/none",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

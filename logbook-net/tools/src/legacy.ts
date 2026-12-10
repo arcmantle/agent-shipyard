@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { loadInstructionFixtures } from "./instruction-fixtures.ts";
-import { legacyStoreMcpCommand } from "./legacy-mcp.ts";
+import { legacyInstallDefaultsCommand, legacyStoreMcpCommand } from "./legacy-mcp.ts";
 import type { CliTarget, RpcTarget } from "./recorder.ts";
 
 /** The TypeScript checkout with built packages. `AGENT_LOGBOOK_TS_ROOT` points to another checkout (for example a worktree without a build). */
@@ -16,13 +16,34 @@ export function legacyCli(logbookRoot: string): CliTarget {
 	if (!nodeBinary) throw new Error("cannot resolve the node binary");
 	// The MCP cases that need a store run the tool code of the checkout through a bundle of legacy-mcp.ts, not the release server with its background daemon.
 	let storeMcpCommand: string[] | undefined;
+	const command = [nodeBinary, path.join(logbookRoot, "packages/cli/dist/cli.js")];
+	let release: Promise<string> | undefined;
+	let installCommand: string[] | undefined;
 	return {
-		command: [nodeBinary, path.join(logbookRoot, "packages/cli/dist/cli.js")],
+		command,
+		// The instruction cases read the fixture release. The built CLI asks for its own release, which has a build hash and no defaults in a store that no
+		// daemon filled, so the recorder installs the fixture items into the SQLite store of the case under that name.
+		async instructionRelease(workspace, env) {
+			release ??= readLegacyRelease(command, workspace, env);
+			const name = await release;
+			installCommand ??= legacyInstallDefaultsCommand(logbookRoot, nodeBinary);
+			const installed = Bun.spawnSync([...installCommand, name], { cwd: workspace, env });
+			if (installed.exitCode !== 0) throw new Error(`cannot install the instruction defaults: ${installed.stderr.toString().trim()}`);
+			return { releaseNames: [name] };
+		},
 		// The bundle takes a few seconds to build, so it is built when the first case that needs a store asks for it.
 		get storeMcpCommand() {
 			return (storeMcpCommand ??= legacyStoreMcpCommand(logbookRoot, nodeBinary));
 		}
 	};
+}
+
+/** The release name that the built TypeScript CLI asks for: a command that needs instruction defaults names it when the store has none. */
+async function readLegacyRelease(command: string[], workspace: string, env: Record<string, string>): Promise<string> {
+	const probe = Bun.spawnSync([...command, "instruction", "list"], { cwd: workspace, env });
+	const found = /Instruction defaults unavailable for release: (\S+)/.exec(`${probe.stderr}${probe.stdout}`);
+	if (!found) throw new Error(`cannot read the instruction release of the TypeScript CLI: ${probe.stderr.toString().trim()}`);
+	return found[1];
 }
 
 export type Legacy = { cli: CliTarget; rpc: RpcTarget; close(): Promise<void> };

@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-history-missing-key",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-history-missing-key-project"
+	},
+	"argv": [
+		"instruction",
+		"history",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

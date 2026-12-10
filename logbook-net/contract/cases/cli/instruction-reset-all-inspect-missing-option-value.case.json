@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-reset-all-inspect-missing-option-value",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-reset-all-inspect-missing-option-value-project"
+	},
+	"argv": [
+		"instruction",
+		"reset-all-inspect",
+		"--project-identity"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

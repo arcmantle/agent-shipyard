@@ -18,6 +18,19 @@ export function loadInstructionFixtures(folder = fixtureFolder): FixtureBundle[]
 		.map((file) => JSON.parse(readFileSync(path.join(folder, file), "utf8")) as FixtureBundle);
 }
 
+/**
+ * The fixture release that the instruction CLI and MCP cases read. Both implementations are made to ask for it, so a case compares the same defaults:
+ * the TypeScript MCP bundle is built for it (legacy-mcp.ts), the TypeScript CLI gets the same items under its own release name (legacy.ts), and the
+ * recorder rewrites the `version` that the .NET tool sends to this release (recorder.ts). All of this is test-only.
+ */
+export const CLI_FIXTURE_RELEASE = "2.0.0";
+
+export function fixtureBundle(version: string): FixtureBundle {
+	const bundle = loadInstructionFixtures().find((item) => item.version === version);
+	if (!bundle) throw new Error(`no instruction fixture for release ${version}`);
+	return bundle;
+}
+
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** Installs the fixture releases with the rules of `installInstructionBundle` of the TypeScript host (items by key, the hash of their JSON text). */

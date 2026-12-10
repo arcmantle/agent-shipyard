@@ -1,0 +1,923 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"body": "Edited inner.\n",
+								"key": "fragment/inner",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+									"defaultVersion": "2.0.0",
+									"revision": 2,
+									"type": "override"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"body": "Edited inner.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"body": "Mine.\n",
+								"key": "fragment/mine",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+									"revision": 1,
+									"type": "personal"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"body": "Mine.\n",
+						"key": "fragment/mine",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+							"revision": 1,
+							"type": "personal"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedInstructions": [
+									"skill/demo"
+								],
+								"confirmationToken": "<uuid#1>",
+								"currentSource": {
+									"body": "Edited inner.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+										"defaultVersion": "2.0.0",
+										"revision": 2,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"expiresAt": "<timestamp>",
+								"key": "fragment/inner",
+								"modifiedFragments": [],
+								"proposedSource": {
+									"body": "Inner text.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+										"revision": 3,
+										"type": "default"
+									},
+									"version": "2.0.0"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"affectedInstructions": [
+							"skill/demo"
+						],
+						"confirmationToken": "<uuid#1>",
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"expiresAt": "<timestamp>",
+						"key": "fragment/inner",
+						"modifiedFragments": [],
+						"proposedSource": {
+							"body": "Inner text.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 3,
+								"type": "default"
+							},
+							"version": "2.0.0"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"currentSource": {
+									"body": "Edited inner.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+										"defaultVersion": "2.0.0",
+										"revision": 2,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+								"reason": "revision-conflict"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+						"reason": "revision-conflict"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"body": "Inner text.\n",
+								"key": "fragment/inner",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+									"revision": 3,
+									"type": "default"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"body": "Inner text.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 3,
+							"type": "default"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"currentSource": {
+									"body": "Inner text.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+										"revision": 3,
+										"type": "default"
+									},
+									"version": "2.0.0"
+								},
+								"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Inner text.\\n\",\"source\":{\"type\":\"default\",\"revision\":3,\"contentHash\":\"ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb\"},\"version\":\"2.0.0\"}",
+								"reason": "revision-conflict"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"currentSource": {
+							"body": "Inner text.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 3,
+								"type": "default"
+							},
+							"version": "2.0.0"
+						},
+						"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Inner text.\\n\",\"source\":{\"type\":\"default\",\"revision\":3,\"contentHash\":\"ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb\"},\"version\":\"2.0.0\"}",
+						"reason": "revision-conflict"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"body": "Edited again.\n",
+								"key": "fragment/inner",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+									"defaultVersion": "2.0.0",
+									"revision": 4,
+									"type": "override"
+								},
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"body": "Edited again.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+							"defaultVersion": "2.0.0",
+							"revision": 4,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedInstructions": [
+									"skill/demo"
+								],
+								"confirmationToken": "<uuid#2>",
+								"expectedRevisions": [
+									{
+										"expectedRevision": 4,
+										"key": "fragment/inner",
+										"sourceType": "override"
+									},
+									{
+										"expectedRevision": 1,
+										"key": "fragment/mine",
+										"sourceType": "personal"
+									}
+								],
+								"expiresAt": "<timestamp>",
+								"overrides": [
+									{
+										"currentSource": {
+											"body": "Edited again.\n",
+											"key": "fragment/inner",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+												"defaultVersion": "2.0.0",
+												"revision": 4,
+												"type": "override"
+											},
+											"version": "2.0.0"
+										},
+										"proposedSource": {
+											"body": "Inner text.\n",
+											"key": "fragment/inner",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+												"revision": 5,
+												"type": "default"
+											},
+											"version": "2.0.0"
+										}
+									}
+								],
+								"owner": {
+									"type": "local"
+								},
+								"personalFragments": [
+									{
+										"body": "Mine.\n",
+										"key": "fragment/mine",
+										"kind": "fragment",
+										"source": {
+											"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+											"revision": 1,
+											"type": "personal"
+										},
+										"version": "2.0.0"
+									}
+								],
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"affectedInstructions": [
+							"skill/demo"
+						],
+						"confirmationToken": "<uuid#2>",
+						"expectedRevisions": [
+							{
+								"expectedRevision": 4,
+								"key": "fragment/inner",
+								"sourceType": "override"
+							},
+							{
+								"expectedRevision": 1,
+								"key": "fragment/mine",
+								"sourceType": "personal"
+							}
+						],
+						"expiresAt": "<timestamp>",
+						"overrides": [
+							{
+								"currentSource": {
+									"body": "Edited again.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+										"defaultVersion": "2.0.0",
+										"revision": 4,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"proposedSource": {
+									"body": "Inner text.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+										"revision": 5,
+										"type": "default"
+									},
+									"version": "2.0.0"
+								}
+							}
+						],
+						"owner": {
+							"type": "local"
+						},
+						"personalFragments": [
+							{
+								"body": "Mine.\n",
+								"key": "fragment/mine",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+									"revision": 1,
+									"type": "personal"
+								},
+								"version": "2.0.0"
+							}
+						],
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"currentInspection": {
+									"affectedInstructions": [
+										"skill/demo"
+									],
+									"expectedRevisions": [
+										{
+											"expectedRevision": 4,
+											"key": "fragment/inner",
+											"sourceType": "override"
+										},
+										{
+											"expectedRevision": 1,
+											"key": "fragment/mine",
+											"sourceType": "personal"
+										}
+									],
+									"overrides": [
+										{
+											"currentSource": {
+												"body": "Edited again.\n",
+												"key": "fragment/inner",
+												"kind": "fragment",
+												"source": {
+													"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+													"defaultVersion": "2.0.0",
+													"revision": 4,
+													"type": "override"
+												},
+												"version": "2.0.0"
+											},
+											"proposedSource": {
+												"body": "Inner text.\n",
+												"key": "fragment/inner",
+												"kind": "fragment",
+												"source": {
+													"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+													"revision": 5,
+													"type": "default"
+												},
+												"version": "2.0.0"
+											}
+										}
+									],
+									"owner": {
+										"type": "local"
+									},
+									"personalFragments": [
+										{
+											"body": "Mine.\n",
+											"key": "fragment/mine",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+												"revision": 1,
+												"type": "personal"
+											},
+											"version": "2.0.0"
+										}
+									],
+									"version": "2.0.0"
+								},
+								"error": "Instruction Reset All revision conflict. Inspect the complete set again before confirmation.",
+								"reason": "revision-conflict"
+							},
+							"type": "text"
+						}
+					],
+					"isError": true,
+					"structuredContent": {
+						"currentInspection": {
+							"affectedInstructions": [
+								"skill/demo"
+							],
+							"expectedRevisions": [
+								{
+									"expectedRevision": 4,
+									"key": "fragment/inner",
+									"sourceType": "override"
+								},
+								{
+									"expectedRevision": 1,
+									"key": "fragment/mine",
+									"sourceType": "personal"
+								}
+							],
+							"overrides": [
+								{
+									"currentSource": {
+										"body": "Edited again.\n",
+										"key": "fragment/inner",
+										"kind": "fragment",
+										"source": {
+											"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+											"defaultVersion": "2.0.0",
+											"revision": 4,
+											"type": "override"
+										},
+										"version": "2.0.0"
+									},
+									"proposedSource": {
+										"body": "Inner text.\n",
+										"key": "fragment/inner",
+										"kind": "fragment",
+										"source": {
+											"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+											"revision": 5,
+											"type": "default"
+										},
+										"version": "2.0.0"
+									}
+								}
+							],
+							"owner": {
+								"type": "local"
+							},
+							"personalFragments": [
+								{
+									"body": "Mine.\n",
+									"key": "fragment/mine",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+										"revision": 1,
+										"type": "personal"
+									},
+									"version": "2.0.0"
+								}
+							],
+							"version": "2.0.0"
+						},
+						"error": "Instruction Reset All revision conflict. Inspect the complete set again before confirmation.",
+						"reason": "revision-conflict"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedInstructions": [
+									"skill/demo"
+								],
+								"confirmationToken": "<uuid#3>",
+								"expectedRevisions": [
+									{
+										"expectedRevision": 4,
+										"key": "fragment/inner",
+										"sourceType": "override"
+									},
+									{
+										"expectedRevision": 1,
+										"key": "fragment/mine",
+										"sourceType": "personal"
+									}
+								],
+								"expiresAt": "<timestamp>",
+								"overrides": [
+									{
+										"currentSource": {
+											"body": "Edited again.\n",
+											"key": "fragment/inner",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+												"defaultVersion": "2.0.0",
+												"revision": 4,
+												"type": "override"
+											},
+											"version": "2.0.0"
+										},
+										"proposedSource": {
+											"body": "Inner text.\n",
+											"key": "fragment/inner",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+												"revision": 5,
+												"type": "default"
+											},
+											"version": "2.0.0"
+										}
+									}
+								],
+								"owner": {
+									"type": "local"
+								},
+								"personalFragments": [
+									{
+										"body": "Mine.\n",
+										"key": "fragment/mine",
+										"kind": "fragment",
+										"source": {
+											"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+											"revision": 1,
+											"type": "personal"
+										},
+										"version": "2.0.0"
+									}
+								],
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"affectedInstructions": [
+							"skill/demo"
+						],
+						"confirmationToken": "<uuid#3>",
+						"expectedRevisions": [
+							{
+								"expectedRevision": 4,
+								"key": "fragment/inner",
+								"sourceType": "override"
+							},
+							{
+								"expectedRevision": 1,
+								"key": "fragment/mine",
+								"sourceType": "personal"
+							}
+						],
+						"expiresAt": "<timestamp>",
+						"overrides": [
+							{
+								"currentSource": {
+									"body": "Edited again.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+										"defaultVersion": "2.0.0",
+										"revision": 4,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"proposedSource": {
+									"body": "Inner text.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+										"revision": 5,
+										"type": "default"
+									},
+									"version": "2.0.0"
+								}
+							}
+						],
+						"owner": {
+							"type": "local"
+						},
+						"personalFragments": [
+							{
+								"body": "Mine.\n",
+								"key": "fragment/mine",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+									"revision": 1,
+									"type": "personal"
+								},
+								"version": "2.0.0"
+							}
+						],
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedInstructions": [
+									"skill/demo"
+								],
+								"expectedRevisions": [
+									{
+										"expectedRevision": 4,
+										"key": "fragment/inner",
+										"sourceType": "override"
+									},
+									{
+										"expectedRevision": 1,
+										"key": "fragment/mine",
+										"sourceType": "personal"
+									}
+								],
+								"overrides": [
+									{
+										"currentSource": {
+											"body": "Edited again.\n",
+											"key": "fragment/inner",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+												"defaultVersion": "2.0.0",
+												"revision": 4,
+												"type": "override"
+											},
+											"version": "2.0.0"
+										},
+										"proposedSource": {
+											"body": "Inner text.\n",
+											"key": "fragment/inner",
+											"kind": "fragment",
+											"source": {
+												"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+												"revision": 5,
+												"type": "default"
+											},
+											"version": "2.0.0"
+										}
+									}
+								],
+								"owner": {
+									"type": "local"
+								},
+								"personalFragments": [
+									{
+										"body": "Mine.\n",
+										"key": "fragment/mine",
+										"kind": "fragment",
+										"source": {
+											"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+											"revision": 1,
+											"type": "personal"
+										},
+										"version": "2.0.0"
+									}
+								],
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"affectedInstructions": [
+							"skill/demo"
+						],
+						"expectedRevisions": [
+							{
+								"expectedRevision": 4,
+								"key": "fragment/inner",
+								"sourceType": "override"
+							},
+							{
+								"expectedRevision": 1,
+								"key": "fragment/mine",
+								"sourceType": "personal"
+							}
+						],
+						"overrides": [
+							{
+								"currentSource": {
+									"body": "Edited again.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+										"defaultVersion": "2.0.0",
+										"revision": 4,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"proposedSource": {
+									"body": "Inner text.\n",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+										"revision": 5,
+										"type": "default"
+									},
+									"version": "2.0.0"
+								}
+							}
+						],
+						"owner": {
+							"type": "local"
+						},
+						"personalFragments": [
+							{
+								"body": "Mine.\n",
+								"key": "fragment/mine",
+								"kind": "fragment",
+								"source": {
+									"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+									"revision": 1,
+									"type": "personal"
+								},
+								"version": "2.0.0"
+							}
+						],
+						"version": "2.0.0"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": {
+								"affectedInstructions": [],
+								"confirmationToken": "<uuid#4>",
+								"expectedRevisions": [],
+								"expiresAt": "<timestamp>",
+								"overrides": [],
+								"owner": {
+									"type": "local"
+								},
+								"personalFragments": [],
+								"version": "2.0.0"
+							},
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"affectedInstructions": [],
+						"confirmationToken": "<uuid#4>",
+						"expectedRevisions": [],
+						"expiresAt": "<timestamp>",
+						"overrides": [],
+						"owner": {
+							"type": "local"
+						},
+						"personalFragments": [],
+						"version": "2.0.0"
+					}
+				}
+			}
+		}
+	]
+}

@@ -1,0 +1,22 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"key": "fragment/inner",
+		"revisions": [
+			{
+				"body": "Edited inner.\n",
+				"key": "fragment/inner",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+					"defaultVersion": "2.0.0",
+					"revision": 2,
+					"type": "override"
+				},
+				"version": "2.0.0"
+			}
+		],
+		"version": "2.0.0"
+	}
+}

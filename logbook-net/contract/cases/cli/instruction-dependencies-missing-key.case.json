@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-dependencies-missing-key",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-dependencies-missing-key-project"
+	},
+	"argv": [
+		"instruction",
+		"dependencies",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}
