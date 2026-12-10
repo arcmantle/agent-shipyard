@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-compare-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-compare-help-project"
+	},
+	"argv": [
+		"instruction",
+		"compare",
+		"--help"
+	],
+	"stdout": "text"
+}

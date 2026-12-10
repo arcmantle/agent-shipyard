@@ -613,16 +613,9 @@
 		},
 		{
 			"group": "CLI family: instructions",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
+			"reason": "Owned by a later Port slice. No case drives it yet. The command read is in the help of the TypeScript CLI only; the .NET family has the subcommands of the groups below.",
 			"surfaces": [
-				"cli:instruction compare",
-				"cli:instruction dependencies",
-				"cli:instruction history",
-				"cli:instruction list",
-				"cli:instruction preview",
-				"cli:instruction read",
-				"cli:instruction retrieve",
-				"cli:instruction revision"
+				"cli:instruction read"
 			]
 		},
 		{
@@ -638,6 +631,19 @@
 				"cli:instruction reset-inspect",
 				"cli:instruction restore",
 				"cli:instruction save"
+			]
+		},
+		{
+			"group": "CLI family: instructions (read commands)",
+			"reason": "Ported and tested in .NET (InstructionReadCommandTests, against the real Local API host and PostgreSQL), with parity cases for the help of the family and of each command and for the input errors that a command finds before it opens a store. The success output, the human output and the host errors need a host that holds the release of the CLI: the TypeScript CLI asks for the release <package version>-dev.<hash> of its own build, which no fixture release holds, and the .NET tool asks for its own tool version, so the two commands cannot read the same defaults. The human output of retrieve, preview and revision joins frontmatter and body again, and compare and dependencies print the indented JSON with the whole text in body, as the TypeScript commands do. The help example names the key agent/agent-logbook (rule instruction-help-agent-key).",
+			"surfaces": [
+				"cli:instruction compare",
+				"cli:instruction dependencies",
+				"cli:instruction history",
+				"cli:instruction list",
+				"cli:instruction preview",
+				"cli:instruction retrieve",
+				"cli:instruction revision"
 			]
 		},
 		{

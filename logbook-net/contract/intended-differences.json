@@ -2049,7 +2049,7 @@
 	},
 	{
 		"id": "instruction-help-agent-key",
-		"cases": "cli/instruction-*-help",
+		"cases": "cli/instruction-*help",
 		"path": "/stdout",
 		"action": "rewrite",
 		"match": "agent/agent-issues",

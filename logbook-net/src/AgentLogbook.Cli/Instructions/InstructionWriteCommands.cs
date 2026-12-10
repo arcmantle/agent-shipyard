@@ -11,7 +11,7 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Cli.Instructions;
 
 /// <summary>
-/// The <c>instruction</c> family: the write subcommands save, commit, restore, reset, reset-all, reset-inspect, reset-all-inspect,
+/// The <c>instruction</c> family: the read subcommands (InstructionReadCommand.cs) and the write subcommands save, commit, restore, reset, reset-all, reset-inspect, reset-all-inspect,
 /// fragment create and fragment remove. Each one sends the RPC call that the TypeScript command sends and prints the same text or JSON.
 /// A refusal of the instruction rules prints its error data on stdout with <c>--json</c> and exits with 1; without <c>--json</c> it is an error line.
 /// </summary>
@@ -23,6 +23,13 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 
 	public IReadOnlyDictionary<string, IReadOnlyList<string>> Subcommands { get; } = new Dictionary<string, IReadOnlyList<string>>
 	{
+		["retrieve"] = [],
+		["preview"] = ["--input-file"],
+		["list"] = [],
+		["compare"] = [],
+		["dependencies"] = [],
+		["history"] = [],
+		["revision"] = ["--revision"],
 		["save"] = ["--body-file", "--expected-revision"],
 		["commit"] = ["--input-file"],
 		["restore"] = ["--revision", "--expected-revision"],
@@ -42,6 +49,13 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 		var name = command.Parents.OfType<Command>().FirstOrDefault()?.Name == "fragment" ? $"fragment {command.Name}" : command.Name;
 		return name switch
 		{
+			"retrieve" => RetrieveAsync(invocation, cancellationToken),
+			"preview" => PreviewAsync(invocation, cancellationToken),
+			"list" => ListAsync(invocation, cancellationToken),
+			"compare" => CompareAsync(invocation, cancellationToken),
+			"dependencies" => DependenciesAsync(invocation, cancellationToken),
+			"history" => HistoryAsync(invocation, cancellationToken),
+			"revision" => RevisionAsync(invocation, cancellationToken),
 			"save" => SaveAsync(invocation, cancellationToken),
 			"commit" => CommitAsync(invocation, cancellationToken),
 			"restore" => RestoreAsync(invocation, cancellationToken),

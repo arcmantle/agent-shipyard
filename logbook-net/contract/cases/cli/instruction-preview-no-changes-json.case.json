@@ -1,0 +1,20 @@
+{
+	"id": "cli/instruction-preview-no-changes-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-preview-no-changes-json-project",
+		"files": {
+			"input.json": "{\"items\":[]}\n"
+		}
+	},
+	"argv": [
+		"instruction",
+		"preview",
+		"skill/demo",
+		"--input-file",
+		"input.json",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}
