@@ -349,3 +349,9 @@ dotnet run --project src/AgentLogbook.AppHost   # needs a container engine
 `pnpm` next to PostgreSQL and the Development API host, and gives each one the host URL in `AGENT_LOGBOOK_API_URL` for its Vite proxy.
 `web/core` holds only the instruction-store code that the copied site still imports. The generated Website contract, the instruction-editor
 changes, and the embedded assets belong to Website integration. The site typecheck waits for that work (it needs the generated types).
+
+## Issue-breakdown drafts
+
+- `agent-logbook issue-breakdown` without a subcommand prints its help. With `--json` it prints the help payload of the whole CLI with the `command` field of this command, as the TypeScript command does. The recorded payload lists commands that this release does not port, so the Parity corpus has no case for it; `MetadataCommandTests` check the shape.
+- The host checks the shape of the raw `issues` of `createIssueBreakdownDraft` with the same rules as the CLI (`IssueBreakdownInput`): a non-empty array of objects with non-empty `key`, `title`, `outcome` and `workMode`, text arrays `scope` and `acceptanceCriteria`, `relationReferences` with a `relationType`, and optional `parentKey` and `planEntryIds`. The refusal names the index of the first invalid issue and creates no draft. The TypeScript store accepts any input and fails later; this is an intended difference that no recorded case covers (`IssueBreakdownStoreTests`). Duplicate keys and unknown parent or target keys are still accepted at creation and fail at approval, as in TypeScript.
+- A parity run checks each snapshot digest against the SHA-256 of the target ID, the target reference and the issues of the same result (`tools/src/normalize.ts`).

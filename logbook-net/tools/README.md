@@ -65,6 +65,7 @@ Cases of the `cli` and `mcp` surfaces run the built TypeScript CLI alone. Only `
 ### Normalization
 
 Only these changes are made to a recording: CRLF becomes LF, temporary paths, the tenant, the data store location (`<data-store>`: the SQLite file of the TypeScript CLI, the API URL that a candidate reached), timestamps, and UUIDs, references and short references become ordered placeholders (`<uuid#1>`).
+A snapshot digest of an issue-breakdown draft becomes a placeholder too, because it hashes the random target ID and reference. Before that, the normalizer computes the digest again from the `targetId`, `targetReference` and `issues` of the same object (SHA-256 of their compact JSON) and fails the case when the value differs, so a wrong digest in a TypeScript or .NET result is a failure and not a placeholder. A human `Snapshot:` line has no target in its text and is a placeholder only.
 Object key order is ignored. Array order, JSON types, literal content hashes and null versus absent stay distinct.
 
 ### Failures
