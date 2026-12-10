@@ -537,6 +537,8 @@ export class AgentLogbookStore {
 		const current = this.instructionSource.get();
 		if (!current || this.instructionSaving.get()) return false;
 		const generation = this.instructionSourceGeneration;
+		const newer = this.instructionConflict.get();
+		const frontmatter = expectedRevision !== undefined && newer?.key === current.key && newer.source.revision === expectedRevision ? newer.frontmatter : current.frontmatter;
 		const path = this.buildInstructionPath("/api/instructions/source");
 		const readPath = this.buildInstructionPath(`/api/instructions/source?key=${encodeURIComponent(current.key)}`);
 		this.instructionSaving.set(true);
@@ -546,7 +548,7 @@ export class AgentLogbookStore {
 			const response = await fetch(path, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ key: current.key, frontmatter: current.frontmatter, body, expectedRevision: expectedRevision ?? current.source.revision })
+				body: JSON.stringify({ key: current.key, frontmatter, body, expectedRevision: expectedRevision ?? current.source.revision })
 			});
 			if (!response.ok) throw await this.instructionRequestError(response);
 			const saved = await response.json() as InstructionSourceResult;

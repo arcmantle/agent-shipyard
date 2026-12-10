@@ -261,7 +261,11 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			this.dirty = false;
 			return true;
 		} catch (error) {
-			if (tenant === this.store.selectedTenant.get()) this.store.instructionError.set(describeInstructionError(error));
+			if (tenant === this.store.selectedTenant.get()) {
+				this.store.instructionError.set(describeInstructionError(error));
+				const refused = error instanceof InstructionRequestError && error.data && "instructionWriteError" in error.data ? error.data : null;
+				if (refused && refused.currentSource.key === this.store.selectedInstructionKey.get()) this.store.instructionConflict.set(refused.currentSource);
+			}
 			return false;
 		} finally {
 			this.saving = false;
