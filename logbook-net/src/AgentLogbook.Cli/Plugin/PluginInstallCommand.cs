@@ -77,7 +77,14 @@ internal sealed class PluginInstallCommand(IPluginHostRunner? hostRunner = null)
 		try
 		{
 			var logbook = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, userHome).EnsureExists();
-			result = PluginInstaller.Install(PluginPackage.Create(CliApp.Version), Path.Combine(logbook.Path, FolderName));
+			var pluginFolder = Path.Combine(logbook.Path, FolderName);
+			// Check the settings file first, so a bad file fails before any change.
+			if (settingsFile is not null)
+			{
+				VsCodeSettings.AddPluginLocation(settingsFile, Path.GetFullPath(pluginFolder), dryRun: true);
+			}
+
+			result = PluginInstaller.Install(PluginPackage.Create(CliApp.Version), pluginFolder);
 			if (host is not null)
 			{
 				hostCommands = await PluginHosts.InstallAsync(_hostRunner, host, result.Folder, cancellationToken);

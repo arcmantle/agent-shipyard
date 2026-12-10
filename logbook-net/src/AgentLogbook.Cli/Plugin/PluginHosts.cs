@@ -134,7 +134,7 @@ internal static class VsCodeSettings
 	/// the setting already held the folder. A file with comments is not rewritten, because a rewrite would delete them.
 	/// </summary>
 	/// <exception cref="InstructionException">The file is not valid JSON, holds comments, or holds a setting of the wrong type.</exception>
-	public static bool AddPluginLocation(string settingsFile, string pluginFolder)
+	public static bool AddPluginLocation(string settingsFile, string pluginFolder, bool dryRun = false)
 	{
 		JsonObject root;
 		if (File.Exists(settingsFile))
@@ -166,7 +166,17 @@ internal static class VsCodeSettings
 			return false;
 		}
 
+		if (dryRun)
+		{
+			return true;
+		}
+
 		locations[pluginFolder] = true;
+		// A link (for example from a dotfile manager) keeps pointing at its file: write the file that the link names.
+		if (File.Exists(settingsFile))
+		{
+			settingsFile = new FileInfo(settingsFile).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? settingsFile;
+		}
 		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(settingsFile))!);
 		var text = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, IndentSize = 4, NewLine = "\n" }) + "\n";
 		var temporary = $"{settingsFile}.{Guid.NewGuid():N}.tmp";
@@ -177,6 +187,7 @@ internal static class VsCodeSettings
 
 	private static JsonObject Parse(byte[] bytes, string settingsFile)
 	{
+		bytes = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? bytes[Encoding.UTF8.Preamble.Length..] : bytes;
 		if (Encoding.UTF8.GetString(bytes).Trim().Length == 0)
 		{
 			return [];

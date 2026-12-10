@@ -9,7 +9,7 @@ namespace AgentLogbook.Cli.Tests;
 /// The host options of <c>plugin install</c>. A fake runner replaces the host command line and every file is in a temporary folder:
 /// no test starts <c>copilot</c> or <c>claude</c> or touches the real VS Code settings.
 /// </summary>
-public class PluginHostOptionTests
+public partial class PluginHostOptionTests
 {
 	private sealed class FakeHostRunner(string marketplaceList = "[]", int failOnCall = -1) : IPluginHostRunner
 	{
