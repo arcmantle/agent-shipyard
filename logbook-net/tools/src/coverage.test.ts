@@ -42,7 +42,7 @@ test("deleting a required case fails the check for the claimed slice", () => {
 		[["cli/show-not-found"], "cli:show needs an error case"],
 		[["rpc/archive-entity"], "rpc:archiveEntity needs an RPC case"],
 		[["mcp/project-identity"], "mcp:project_identity needs an MCP tools/call case"],
-		[["mcp/tool-list", "mcp/tool-list-plans"], "mcp:tools/list needs an MCP tools/list case"]
+		[["mcp/tool-list", "mcp/tool-list-plans", "mcp/tool-list-schemas"], "mcp:tools/list needs an MCP tools/list case"]
 	];
 	for (const [deleted, message] of expectations) {
 		const errors = development({ cases: without(...deleted) });
@@ -60,7 +60,7 @@ test("registering an uncovered surface in a claimed slice fails the check", () =
 	};
 	expect(claim("cli:auth list").some((error) => error.includes("cli:auth list needs a --help or help <command> case"))).toBe(true);
 	expect(claim("rpc:getDatabaseSnapshot")).toContain("slice walking-skeleton: rpc:getDatabaseSnapshot needs an RPC case");
-	expect(claim("mcp:resource_body")).toContain("slice walking-skeleton: mcp:resource_body needs an MCP tools/call case");
+	expect(claim("mcp:initiative_bundle")).toContain("slice walking-skeleton: mcp:initiative_bundle needs an MCP tools/call case");
 	expect(claim("route:GET /api/project-debt").some((error) => error.includes("needs a site case"))).toBe(true);
 });
 
