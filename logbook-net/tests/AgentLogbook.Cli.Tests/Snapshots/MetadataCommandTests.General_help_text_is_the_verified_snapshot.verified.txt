@@ -39,6 +39,7 @@ Commands:
   sql               Run a read-only SQL query against the active local PostgreSQL database.
   backfill-bodies   Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.
   host              Show, stop, or restart the background Local API host.
+  plugin install    Write the local Agent Logbook plugin that the installed tool generates.
   help              Show general or command-specific help.
   schema            Show machine-discoverable workflow schema and relation rules.
   capabilities      Show combined help and schema data in one discovery payload.

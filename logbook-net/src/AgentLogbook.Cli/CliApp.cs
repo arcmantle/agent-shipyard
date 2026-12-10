@@ -9,6 +9,7 @@ using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Init;
 using AgentLogbook.Cli.Metadata;
+using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
 using AgentLogbook.Cli.Serve;
 using AgentLogbook.Mcp;
@@ -63,6 +64,7 @@ public static class CliApp
 		new SqlCommand(),
 		new BackfillBodiesCommand(),
 		new HostCommand(),
+		new PluginInstallCommand(),
 		new HelpCommand(),
 		new SchemaCommand(),
 		new CapabilitiesCommand(),

@@ -445,6 +445,17 @@ Rules (they follow `logbook/packages/cli/scripts/build-plugin.mjs` and `instruct
 - Known small differences from the TypeScript build: Markdig decodes HTML entities in a link target (`&amp;`), `marked` does not; .NET `\s` and `IsNullOrWhiteSpace` differ from JavaScript for U+0085 and U+FEFF; a malformed `%` sequence gives `URI malformed` in C# (the message of Bun differs, so no vector pins it). No source uses these cases.
 - Includes: `<!-- include:fragment/<name> -->` expands at retrieval at the place of the marker, recursively. `Assemble` validates the includes of all items first.
 - Versions: a release is the tool version. `development` gives `<version>-dev.<sha256>` over the JSON text of the item list (key, kind, body, in source order, after the reference sections).
-- The sources still hold text that later stories change (the plugin README install text). This story does not generate loaders, manifests or the plugin folder.
+
+## Plugin install (`agent-logbook plugin install`)
+
+`plugin install` writes the Local plugin folder to `logbook/plugin/` in the Shipyard data folder (`AGENT_SHIPYARD_HOME`, else `.agent-shipyard` in the home folder). It replaces the TypeScript command `agent init`. `PluginPackage.Create(version)` (in `AgentLogbook.Instructions`) generates the files; `PluginInstaller.Install(package, folder)` writes them.
+
+- The tool version, the plugin version in the manifests, and the release instruction version (`PluginPackage.Bundle.Version`) are one value. The command does not rewrite the folder by itself. Users run it again after a tool update.
+- Files: `README.md`; a loader `skills/<name>/SKILL.md` for each skill; the agent loaders `agents/agent-logbook.md` (Claude), `agents/copilot/agent-logbook.agent.md` and `com.github.copilot/agents/agent-logbook.agent.md`; `plugin.json`, `.claude-plugin/plugin.json`, `.plugin/plugin.json`; the unpublished local marketplaces `.claude-plugin/marketplace.json` and `.github/plugin/marketplace.json` (source `./`); `mcp.json` and `.mcp.json`. There is no `instruction-defaults.json`: the tool embeds the instructions.
+- A loader is the frontmatter of its source and the procedure to call the MCP tool `instruction_retrieve` with its key. It is smaller than 2000 characters; the generation fails if one is not, or if a source has no frontmatter.
+- MCP starts the installed command `agent-logbook` with the arguments `["--mcp"]`, not a proxy and not `dnx`.
+- Idempotent: a file with equal content is not written again, so a second run writes and removes nothing (`changed` is false). Files of an older plugin that the new plugin does not have are removed, but only when the folder is empty or has a `plugin.json` named `agent-logbook`. Any other folder content is an error and nothing is deleted.
+- Output: human `Installed the Agent Logbook plugin <version> in <folder>.` or `... is up to date.`; JSON `command`, `folder`, `version`, `changed`, `written`, `removed`.
+- Not yet in this command: the `--host copilot|claude|vscode` options and the warning of the MCP server for a plugin of another version (a later issue). The old command stays `notYetPorted` in `contract/slices.json` with the reason that it is replaced.
 
 Vectors: `contract/test-vectors/instructions.json` is exported from the TypeScript plugin build and instruction store (`tools/src/instruction-vectors.ts`) and runs in `tests/AgentLogbook.Instructions.Tests`. The build vectors need the `marked` package: set `AGENT_LOGBOOK_TS_ROOT` to a TypeScript checkout with installed packages. Without it, `test-vectors.ts` keeps the stored build vectors and prints a warning.

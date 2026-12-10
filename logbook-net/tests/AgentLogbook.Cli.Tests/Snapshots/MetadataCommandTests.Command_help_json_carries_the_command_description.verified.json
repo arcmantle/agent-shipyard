@@ -300,6 +300,13 @@
       ]
     },
     {
+      "name": "plugin install",
+      "summary": "Write the local Agent Logbook plugin that the installed tool generates.",
+      "usage": [
+        "agent-logbook plugin install"
+      ]
+    },
+    {
       "name": "help",
       "summary": "Show general or command-specific help.",
       "usage": [

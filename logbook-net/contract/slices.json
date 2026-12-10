@@ -543,7 +543,7 @@
 		},
 		{
 			"group": "CLI family: plugin",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
+			"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install. The .NET command writes the generated Local plugin folder to logbook/plugin in the Shipyard data folder and does not run a host CLI, so no parity case drives it. It is tested in .NET (PluginInstallCommandTests, PluginPackageTests). The host options of plugin install belong to a later issue.",
 			"surfaces": [
 				"cli:agent init"
 			]
