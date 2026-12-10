@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Run instruction reset-inspect first. Use --yes to confirm the reset.\"}\n",
+	"stdout": ""
+}

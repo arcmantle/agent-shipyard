@@ -1,0 +1,22 @@
+{
+	"id": "cli/instruction-reset-all-input-error",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-reset-all-input-error-project",
+		"files": {
+			"body.md": "---\nname: tdd\ndescription: Parity edit.\n---\n\nEdited by parity.\n",
+			"bad-changes.json": "{\"nothing\":true}",
+			"bad-all.json": "{\"nothing\":true}"
+		}
+	},
+	"argv": [
+		"instruction",
+		"reset-all",
+		"--input-file",
+		"bad-all.json",
+		"--yes",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-reset-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-reset-help-project"
+	},
+	"argv": [
+		"instruction",
+		"reset",
+		"--help"
+	],
+	"stdout": "text"
+}

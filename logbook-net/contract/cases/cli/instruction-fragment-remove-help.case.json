@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-fragment-remove-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-fragment-remove-help-project"
+	},
+	"argv": [
+		"instruction",
+		"fragment",
+		"remove",
+		"--help"
+	],
+	"stdout": "text"
+}

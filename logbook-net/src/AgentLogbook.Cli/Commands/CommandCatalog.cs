@@ -88,7 +88,24 @@ public sealed class CommandCatalog
 				node.SetAction(_ => 0);
 				foreach (var (name, optionNames) in family.Subcommands)
 				{
-					var child = new Command(name, spec.Summary);
+					// A name of two words (`fragment create`) is a subcommand of a node for its first word.
+					var parts = name.Split(' ');
+					var parent = node;
+					foreach (var part in parts[..^1])
+					{
+						var middle = parent.Subcommands.FirstOrDefault(existing => existing.Name == part);
+						if (middle is null)
+						{
+							middle = new Command(part, spec.Summary);
+							AddGlobalOptions(middle);
+							middle.SetAction(_ => 0);
+							parent.Subcommands.Add(middle);
+						}
+
+						parent = middle;
+					}
+
+					var child = new Command(parts[^1], spec.Summary);
 					AddGlobalOptions(child);
 					foreach (var option in (spec.Options ?? []).Concat(family.HiddenOptions).Where(option => optionNames.Contains(OptionNames(option)[0])))
 					{
@@ -96,7 +113,7 @@ public sealed class CommandCatalog
 					}
 
 					child.Arguments.Add(new Argument<string[]>("positionals") { Arity = ArgumentArity.ZeroOrMore });
-					node.Subcommands.Add(child);
+					parent.Subcommands.Add(child);
 				}
 
 				root.Subcommands.Add(node);

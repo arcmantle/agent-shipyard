@@ -615,22 +615,28 @@
 			"group": "CLI family: instructions",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"cli:instruction commit",
 				"cli:instruction compare",
 				"cli:instruction dependencies",
-				"cli:instruction fragment create",
-				"cli:instruction fragment remove",
 				"cli:instruction history",
 				"cli:instruction list",
 				"cli:instruction preview",
 				"cli:instruction read",
+				"cli:instruction retrieve",
+				"cli:instruction revision"
+			]
+		},
+		{
+			"group": "CLI family: instruction writes",
+			"reason": "Ported and tested in .NET (InstructionWriteCommandTests), with parity cases for the help and for every input error that needs no store (cli/instruction-*-help and cli/instruction-*-error). The --json success and the human output cannot be recorded: the TypeScript CLI without its background daemon has no instruction defaults installed for its release, so each store call fails with Instruction defaults unavailable. The .NET tests check the success output, the confirmation rules and the refusals with real PostgreSQL. A recorder that installs the defaults into the SQLite store would let these cases be recorded.",
+			"surfaces": [
+				"cli:instruction commit",
+				"cli:instruction fragment create",
+				"cli:instruction fragment remove",
 				"cli:instruction reset",
 				"cli:instruction reset-all",
 				"cli:instruction reset-all-inspect",
 				"cli:instruction reset-inspect",
 				"cli:instruction restore",
-				"cli:instruction retrieve",
-				"cli:instruction revision",
 				"cli:instruction save"
 			]
 		},
