@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-retrieve-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-retrieve-help-project"
+	},
+	"argv": [
+		"instruction",
+		"retrieve",
+		"--help"
+	],
+	"stdout": "text"
+}

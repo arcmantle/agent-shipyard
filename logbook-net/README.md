@@ -499,11 +499,24 @@ The slice `instruction-history-reset` of `contract/slices.json` claims `listInst
 - The client has `ListInstructionHistoryAsync`, `ReadInstructionRevisionAsync`, `RestoreInstructionRevisionAsync`, `ResetInstructionSourceAsync`, `InspectInstructionResetAsync`, `InspectInstructionResetAllAsync` and `ResetInstructionAllAsync`. A refused Reset All throws `InstructionResetAllRpcException`. Tests: `InstructionHistoryRpcTests` and `InstructionEditRpcTests` (real API and PostgreSQL, including the rollback of a commit and of Reset All after a first write, and the owner boundaries) and `InstructionMethodTests` (client wire).
 - Known small differences: a revision that is not a whole number shows as `@0` in `Instruction revision not found: <key>@<revision>` (the TypeScript host shows the raw value). A `expectedRevisions` value of `resetInstructionAll` that is not a list of objects fails as invalid parameters, where the TypeScript host answers `invalid-source` with `currentInspection`. No case drives either.
 
-### Instruction write commands (`instruction save`, `commit`, `restore`, `reset`, `reset-all`, `reset-inspect`, `reset-all-inspect`, `fragment create`, `fragment remove`)
+### Instruction commands (`instruction retrieve`, `preview`, `list`, `compare`, `dependencies`, `history`, `revision`, `save`, `commit`, `restore`, `reset`, `reset-all`, `reset-inspect`, `reset-all-inspect`, `fragment create`, `fragment remove`)
+
+One `InstructionCommand` (partial class in `InstructionReadCommand.cs` and `InstructionWriteCommands.cs`) and one help text (`InstructionSpecs`) hold the family.
+
+#### Write subcommands
 
 `src/AgentLogbook.Cli/Instructions/InstructionWriteCommands.cs` ports the write subcommands of the `instruction` family over `HttpStore`. The release is the tool version (`CliApp.Version`). Output and rules are the TypeScript ones: `save` and `fragment create` read `--body-file`; `restore` needs `--revision` and `--expected-revision`; `reset` and `reset-all` need `--yes` (they check it before they read anything); `commit` and `reset-all` read a JSON object from `--input-file` (`changes` or `expectedRevisions`, an array); a revision option is a positive whole number. With `--json` a refused write (a stale revision, a source that breaks the include rules, a referenced fragment, a stale Reset All) prints `{error, reason, currentSource | currentInspection, affectedReferences}` on stdout and exits with 1; without `--json` it is an error line, and a refused `save` adds `Current source: <key>, revision <n>.`.
 - The family node of the command tree is `instruction`; `fragment create` and `fragment remove` are subcommands of a node `fragment` (`CommandCatalog` makes a node for each word of a subcommand name).
 - Parity: the cases `instruction-*-help` and the input-error cases `instruction-*-error` are recorded. The success output cannot be recorded: the TypeScript CLI without its daemon has no instruction defaults for its release, so every store call fails with `Instruction defaults unavailable`. The surfaces stay in the group "CLI family: instruction writes" of `notYetPorted`; `InstructionWriteCommandTests` checks the success output and the refusals with real PostgreSQL. The help of the family names the key `agent/agent-logbook` (rule `instruction-help-agent-key`).
+
+#### Read subcommands
+
+The group `CLI family: instructions (read commands)` of `notYetPorted` in `contract/slices.json` lists `instruction retrieve`, `preview`, `list`, `compare`, `dependencies`, `history` and `revision` (`Instructions/InstructionReadCommand.cs`). The family has one help text (`InstructionSpecs`), as in the TypeScript CLI, ported with the reason there (no case can read the release of both CLIs); the other subcommands are in their own group.
+
+- Each command asks the Local API host for the release `CliApp.Version` and prints what the TypeScript command prints. `retrieve` and `revision` write the whole text without a final line break in human output; with `--json` they print the result. `preview` prints `Pending`, an empty line and the expanded text. `list` and `history` print one tab-separated line for each item. `compare` and `dependencies` print the indented JSON of the result.
+- Difference on purpose: the RPC results split a text into `frontmatter` and `body`. The human output joins them again (the TypeScript host gives the whole text in `body`), and with `--json` the result has both fields.
+- Difference on purpose: the help example names `agent/agent-logbook` (rule `instruction-help-agent-key`).
+- Parity cases: the help of the family and of each command, and the input errors that the command finds before it opens a store. No case reads instructions from a host, because the TypeScript CLI asks for its own release `<version>-dev.<hash>`, which no fixture release holds. `InstructionReadCommandTests` runs the commands against the real Local API host and PostgreSQL. `instruction` without a subcommand prints the help here; the TypeScript CLI prints a usage error, so no case covers it.
 
 ### Instruction MCP tools
 

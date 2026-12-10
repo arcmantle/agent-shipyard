@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-dependencies-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-dependencies-help-project"
+	},
+	"argv": [
+		"instruction",
+		"dependencies",
+		"--help"
+	],
+	"stdout": "text"
+}

@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-preview-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-preview-help-project"
+	},
+	"argv": [
+		"instruction",
+		"preview",
+		"--help"
+	],
+	"stdout": "text"
+}
