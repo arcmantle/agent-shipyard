@@ -6,11 +6,11 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.Instructions;
 
 /// <summary>
-/// The reads of the instruction store. The items of a release are its defaults, changed by the owner's overrides, plus the owner's personal
+/// The instruction store: the reads (this file) and the edits (<c>InstructionStore.Edits.cs</c>). The items of a release are its defaults, changed by the owner's overrides, plus the owner's personal
 /// fragments. The owner is the authentication subject of the login: row-level security shows the rows of that owner only
 /// (<c>app.instruction_user_id</c>). Every read is one transaction of the tenant.
 /// </summary>
-public static class InstructionStore
+public static partial class InstructionStore
 {
 	/// <summary>One instruction with its includes expanded.</summary>
 	public static Task<RetrievedInstruction> RetrieveAsync(
@@ -144,7 +144,7 @@ public static class InstructionStore
 		public string ContentHash { get; init; } = "";
 	}
 
-	private sealed class Session(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, string owner, CancellationToken cancellationToken)
+	private sealed partial class Session(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, string owner, CancellationToken cancellationToken)
 	{
 		public async Task<IReadOnlyList<SnapshotItem>> ReadItemsAsync(string version)
 		{

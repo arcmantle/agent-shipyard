@@ -127,3 +127,25 @@ public sealed class SynchronizeConflictException(string message, int code, JsonE
 
 	public string CurrentContentHash { get; } = currentContentHash;
 }
+
+/// <summary>
+/// A save or a commit of instructions that the source rules refused. <see cref="Reason"/> is <c>revision-conflict</c> or <c>invalid-source</c>.
+/// The <c>currentSource</c> field of <see cref="RpcException.ErrorData"/> holds the stored source.
+/// </summary>
+public sealed class InstructionWriteRpcException(string message, int code, JsonElement? data, string reason)
+	: RpcException(message, code, data)
+{
+	public string Reason { get; } = reason;
+}
+
+/// <summary>
+/// A fragment request that the rules refused. <see cref="Reason"/> is <c>invalid-source</c>, <c>revision-conflict</c>, <c>referenced</c>,
+/// <c>already-exists</c> or <c>not-personal</c>. <see cref="AffectedReferences"/> lists the instructions that include the fragment.
+/// </summary>
+public sealed class InstructionFragmentRpcException(string message, int code, JsonElement? data, string reason, IReadOnlyList<string> affectedReferences)
+	: RpcException(message, code, data)
+{
+	public string Reason { get; } = reason;
+
+	public IReadOnlyList<string> AffectedReferences { get; } = affectedReferences;
+}

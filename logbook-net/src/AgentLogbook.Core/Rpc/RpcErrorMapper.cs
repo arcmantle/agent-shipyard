@@ -21,6 +21,19 @@ public static class RpcErrorMapper
 			return new RpcServerException(message, code, data);
 		}
 
+		if (d.TryGetProperty("instructionFragmentError", out var fragmentFlag) && fragmentFlag.ValueKind == JsonValueKind.True && StringField(d, "reason") is { } fragmentReason)
+		{
+			var references = d.TryGetProperty("affectedReferences", out var list) && list.ValueKind == JsonValueKind.Array
+				? list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).ToList()
+				: [];
+			return new InstructionFragmentRpcException(message, code, data, fragmentReason, references);
+		}
+
+		if (d.TryGetProperty("instructionWriteError", out var writeFlag) && writeFlag.ValueKind == JsonValueKind.True && StringField(d, "reason") is { } writeReason)
+		{
+			return new InstructionWriteRpcException(message, code, data, writeReason);
+		}
+
 		if (StringField(d, "observationId") is { } observationId)
 		{
 			return new CompletionObservationConflictException(message, code, data, observationId);

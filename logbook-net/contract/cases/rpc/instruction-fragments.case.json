@@ -1,0 +1,222 @@
+{
+	"id": "rpc/instruction-fragments",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"body": "Mine.\n"
+			}
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"body": "Again.\n"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"body": "Taken.\n"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/mine",
+				"body": "Wrong kind.\n"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/Bad Key",
+				"body": "x"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/loop",
+				"body": "<!-- include:fragment/loop -->\n"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/dangling",
+				"body": "<!-- include:fragment/nothing -->\n"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "9.9.9",
+				"key": "fragment/late",
+				"body": "x"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/other",
+				"body": "Other.\n"
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"body": "Mine two.\n<!-- include:fragment/other -->\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"body": "---\nname: demo\ndescription: Demo.\n---\n\n<!-- include:fragment/mine -->\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"expectedRevision": 2
+			},
+			"expectError": true
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/other",
+				"expectedRevision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"expectedRevision": 9
+			},
+			"expectError": true
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine"
+			},
+			"expectError": true
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"expectedRevision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"expectedRevision": 2
+			},
+			"expectError": true
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/none",
+				"expectedRevision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"body": "---\nname: demo\ndescription: Demo.\n---\n\nNo includes.\n",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"body": "Mine three.\n",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/other",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "removeInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"expectedRevision": 3
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine"
+			},
+			"expectError": true
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"body": "Back.\n"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine"
+			}
+		}
+	]
+}
