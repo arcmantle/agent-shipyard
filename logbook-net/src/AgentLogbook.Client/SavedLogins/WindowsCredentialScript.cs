@@ -1,10 +1,13 @@
 namespace AgentLogbook.Client.SavedLogins;
 
-/// <summary>The PowerShell script that writes, reads or deletes one generic credential of the Windows credential store.</summary>
+/// <summary>
+/// The PowerShell script that writes, reads or deletes one generic credential of the Windows credential store. The script holds no secret: <c>set</c> reads
+/// the secret from standard input as Base64 of UTF-8 text, and <c>get</c> writes it to standard output in the same form.
+/// </summary>
 internal static class WindowsCredentialScript
 {
 	/// <summary>The script for <paramref name="action"/> (<c>set</c>, <c>get</c> or <c>delete</c>). A missing credential exits with 44.</summary>
-	public static string Build(string action, string target, string? secret)
+	public static string Build(string action, string target)
 	{
 		var preamble = $$"""
 
@@ -42,7 +45,9 @@ internal static class WindowsCredentialScript
 		{
 			"set" => $$"""
 				{{preamble}}
-				$bytes = [System.Text.Encoding]::Unicode.GetBytes('{{(secret ?? string.Empty).Replace("'", "''")}}')
+				$encoded = [Console]::In.ReadToEnd().Trim()
+				$secret = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
+				$bytes = [System.Text.Encoding]::Unicode.GetBytes($secret)
 				$blob = [Runtime.InteropServices.Marshal]::AllocHGlobal($bytes.Length)
 				[Runtime.InteropServices.Marshal]::Copy($bytes, 0, $blob, $bytes.Length)
 				$cred = New-Object AgentLogbook.Cred+CREDENTIAL
@@ -65,7 +70,8 @@ internal static class WindowsCredentialScript
 				$bytes = New-Object byte[] $cred.CredentialBlobSize
 				[Runtime.InteropServices.Marshal]::Copy($cred.CredentialBlob, $bytes, 0, $cred.CredentialBlobSize)
 				[AgentLogbook.Cred]::CredFree($ptr)
-				[Console]::Out.Write([System.Text.Encoding]::Unicode.GetString($bytes))
+				$text = [System.Text.Encoding]::Unicode.GetString($bytes)
+				[Console]::Out.Write([Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($text)))
 
 				""",
 			_ => $$"""

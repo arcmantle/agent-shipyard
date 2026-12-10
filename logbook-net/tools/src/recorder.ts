@@ -100,6 +100,8 @@ function installFakeCredentialTools(root: string, env: Record<string, string>, c
 		chmodSync(wrapper, 0o755);
 	}
 	env.PATH = `${binFolder}${path.delimiter}${env.PATH ?? ""}`;
+	// The .NET tool runs the credential tool from a fixed system path, so it reads the fake folder from this variable.
+	env.AGENT_LOGBOOK_CREDENTIAL_TOOL_FOLDER = binFolder;
 	env.FAKE_CREDENTIAL_STORE = path.join(root, "fake-credentials.json");
 	for (const name of ["security", "secret-tool"]) {
 		if (Bun.which(name, { PATH: env.PATH }) !== path.join(binFolder, name)) throw new RecordingError(`${caseId}: PATH does not resolve ${name} to the fake credential tool`);

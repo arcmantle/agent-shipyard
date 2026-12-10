@@ -125,7 +125,7 @@ public class CloudMigrateCommandTests
 		private string? Environment(string name) => name switch
 		{
 			ShipyardLogbookFolder.HomeVariable => home,
-			"PATH" => tools.BinFolder,
+			OsCredentialStore.ToolFolderVariable => tools.BinFolder,
 			BackendRouter.ApiUrlVariable => localUrl,
 			_ => null,
 		};

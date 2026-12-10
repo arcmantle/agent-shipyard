@@ -315,8 +315,10 @@ public class SavedLoginTests
 		await Assert.That(exception!.Message).IsEqualTo("Service discovery failed with HTTP 404 at https://logbook.example.test/.well-known/agent-logbook.");
 	}
 
+	private static Func<string, string?> ToolFolder(string folder) => name => name == OsCredentialStore.ToolFolderVariable ? folder : null;
+
 	[Test]
-	public async Task The_credential_store_writes_reads_and_deletes_through_the_tools_in_the_given_path()
+	public async Task The_credential_store_writes_reads_and_deletes_through_the_tools_in_the_tool_folder()
 	{
 		if (!FakeCredentialTools.IsSupported)
 		{
@@ -324,7 +326,7 @@ public class SavedLoginTests
 		}
 
 		using var tools = new FakeCredentialTools();
-		var store = new OsCredentialStore(name => name == "PATH" ? tools.BinFolder : null);
+		var store = new OsCredentialStore(ToolFolder(tools.BinFolder));
 
 		await Assert.That(await store.GetAsync("svc", "acct")).IsNull();
 		await store.SetAsync("svc", "acct", "{\"a\":\"line one\"}");
@@ -336,12 +338,258 @@ public class SavedLoginTests
 	}
 
 	[Test]
-	public async Task The_credential_store_reports_a_missing_tool_and_never_looks_outside_the_given_path()
+	public async Task The_credential_store_reports_a_missing_tool_and_never_looks_in_PATH()
 	{
-		var store = new OsCredentialStore(_ => null);
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var tools = new FakeCredentialTools();
+		using var emptyFolder = new FakeToolFolder();
+		// The fake tools are in PATH here, but the store must not use PATH.
+		var store = new OsCredentialStore(name => name == OsCredentialStore.ToolFolderVariable ? emptyFolder.Path : name == "PATH" ? tools.BinFolder : null);
 
 		var exception = await Assert.That(async () => await store.GetAsync("svc", "acct")).Throws<CredentialToolUnavailableException>();
 
 		await Assert.That(exception!.Message).Contains("native OS credential tool is not available");
+		await Assert.That(tools.StoredSecrets).IsEmpty();
+	}
+
+	[Test]
+	public async Task The_Linux_credential_branch_stores_reads_and_clears_through_secret_tool()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var tools = new FakeCredentialTools();
+		var store = new OsCredentialStore(ToolFolder(tools.BinFolder), OsCredentialStore.OsPlatform.Linux);
+		await store.SetAsync("svc", "acct", "top-secret-value");
+
+		await Assert.That(await store.GetAsync("svc", "acct")).IsEqualTo("top-secret-value");
+		await Assert.That(tools.StoredSecrets).IsEquivalentTo(["top-secret-value"]);
+		await Assert.That(await store.GetAsync("svc", "other")).IsNull();
+		await store.DeleteAsync("svc", "acct");
+		await store.DeleteAsync("svc", "acct");
+		await Assert.That(await store.GetAsync("svc", "acct")).IsNull();
+	}
+
+	[Test]
+	public async Task The_Linux_credential_branch_gives_the_secret_on_standard_input_and_not_in_the_arguments()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var folder = new FakeToolFolder();
+		folder.Write("secret-tool", $"#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"{folder.Path}/calls.log\"\ncat > \"{folder.Path}/stdin.txt\"\n");
+		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Linux);
+
+		await store.SetAsync("svc", "acct", "top-secret-value");
+
+		await Assert.That(folder.Read("calls.log")).IsEqualTo("store --label svc (acct) service svc account acct\n");
+		await Assert.That(folder.Read("stdin.txt")).IsEqualTo("top-secret-value");
+	}
+
+	[Test]
+	public async Task The_Linux_credential_branch_reports_a_failed_store()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var folder = new FakeToolFolder();
+		folder.Write("secret-tool", "#!/bin/sh\ncat > /dev/null\necho denied >&2\nexit 7\n");
+		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Linux);
+
+		var exception = await Assert.That(async () => await store.SetAsync("svc", "acct", "x")).Throws<SavedLoginException>();
+
+		await Assert.That(exception!.Message).IsEqualTo("Failed to store credential \"svc\"/\"acct\": denied");
+	}
+
+	[Test]
+	public async Task The_Windows_credential_branch_keeps_the_secret_out_of_the_command_line_and_splits_a_large_secret()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var folder = new FakeToolFolder();
+		folder.Write("powershell.exe", FakeToolFolder.FakePowerShell(folder.Path));
+		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Windows);
+		var secret = string.Concat(Enumerable.Range(0, 5000).Select(index => (char)('a' + (index % 26)))) + "åø \U0001F600";
+
+		await store.SetAsync("svc", "acct", secret);
+
+		await Assert.That(await store.GetAsync("svc", "acct")).IsEqualTo(secret);
+		await Assert.That(folder.Read("calls.log")).DoesNotContain(secret[..40]);
+		await Assert.That(Directory.GetFiles(folder.Path, "target_*").Length).IsEqualTo(6);
+
+		await store.SetAsync("svc", "acct", "short");
+
+		await Assert.That(await store.GetAsync("svc", "acct")).IsEqualTo("short");
+		await Assert.That(Directory.GetFiles(folder.Path, "target_*").Length).IsEqualTo(1);
+		await store.DeleteAsync("svc", "acct");
+		await store.DeleteAsync("svc", "acct");
+		await Assert.That(await store.GetAsync("svc", "acct")).IsNull();
+		await Assert.That(Directory.GetFiles(folder.Path, "target_*")).IsEmpty();
+	}
+
+	[Test]
+	public async Task The_Windows_credential_branch_keeps_a_login_named_like_a_part_apart()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var folder = new FakeToolFolder();
+		folder.Write("powershell.exe", FakeToolFolder.FakePowerShell(folder.Path));
+		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Windows);
+		var big = new string('x', 2500);
+		await store.SetAsync("svc", "login:x", big);
+		await store.SetAsync("svc", "login:x#1", "other");
+
+		await Assert.That(await store.GetAsync("svc", "login:x")).IsEqualTo(big);
+		await store.DeleteAsync("svc", "login:x#1");
+		await Assert.That(await store.GetAsync("svc", "login:x")).IsEqualTo(big);
+	}
+
+	[Test]
+	public async Task The_Windows_credential_branch_reports_a_missing_part()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		using var folder = new FakeToolFolder();
+		folder.Write("powershell.exe", FakeToolFolder.FakePowerShell(folder.Path));
+		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Windows);
+		await store.SetAsync("svc", "acct", new string('x', 2500));
+		File.Delete(Directory.GetFiles(folder.Path, "target_*").Single(path => System.IO.Path.GetFileName(path).StartsWith("target_part2_", StringComparison.Ordinal)));
+
+		var exception = await Assert.That(async () => await store.GetAsync("svc", "acct")).Throws<SavedLoginException>();
+
+		await Assert.That(exception!.Message).Contains("part 2 of 3 is missing");
+	}
+
+	[Test]
+	public async Task Splitting_a_secret_never_cuts_a_surrogate_pair()
+	{
+		var secret = new string('a', OsCredentialStore.WindowsChunkLength - 1) + "\U0001F600tail";
+
+		var parts = OsCredentialStore.SplitSecret(secret);
+
+		await Assert.That(string.Concat(parts)).IsEqualTo(secret);
+		await Assert.That(parts.All(part => part.Length <= OsCredentialStore.WindowsChunkLength && !char.IsHighSurrogate(part[^1]))).IsTrue();
+	}
+
+	[Test]
+	public async Task Two_stores_change_the_saved_logins_at_the_same_time_without_losing_a_change()
+	{
+		var folder = NewFolder();
+		var credentials = new MemoryCredentials();
+		var tasks = Enumerable.Range(0, 12).Select(index => Task.Run(() =>
+			new SavedLoginStore(folder, credentials).SaveAsync(Login($"login-{index}")))).ToArray();
+
+		await Task.WhenAll(tasks);
+
+		var names = (await new SavedLoginStore(folder, credentials).ListAsync()).Select(login => login.Name).Where(name => name != "local").Order().ToArray();
+		await Assert.That(names).IsEquivalentTo(Enumerable.Range(0, 12).Select(index => $"login-{index}").Order().ToArray());
+	}
+
+	[Test]
+	public async Task A_change_waits_while_another_process_holds_the_lock_of_the_saved_logins()
+	{
+		var folder = NewFolder();
+		folder.EnsureExists();
+		var store = new SavedLoginStore(folder, new MemoryCredentials());
+		var held = new FileStream(Path.Combine(folder.Path, SavedLoginStore.LockFileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+		var save = store.SaveAsync(Login());
+		await Task.Delay(300);
+		await Assert.That(save.IsCompleted).IsFalse();
+		await held.DisposeAsync();
+		await save.WaitAsync(TimeSpan.FromSeconds(10));
+
+		await Assert.That((await store.GetActiveAsync()).Name).IsEqualTo("work");
+	}
+
+	[Test]
+	[Arguments("http://logbook.example.test", "Service URL must use https unless the host is a loopback address (localhost, 127.0.0.1 or ::1).")]
+	[Arguments("http://evil.localhost:8080", "Service URL must use https unless the host is a loopback address (localhost, 127.0.0.1 or ::1).")]
+	[Arguments("http://10.0.0.5:8080", "Service URL must use https unless the host is a loopback address (localhost, 127.0.0.1 or ::1).")]
+	public async Task Discovery_refuses_http_for_a_host_that_is_not_loopback(string url, string message)
+	{
+		using var client = new HttpClient(new StubHandler(_ => throw new InvalidOperationException("The service must not be called.")));
+
+		var exception = await Assert.That(async () => await ServiceDiscovery.DiscoverAsync(url, client)).Throws<SavedLoginException>();
+
+		await Assert.That(exception!.Message).IsEqualTo(message);
+	}
+
+	[Test]
+	[Arguments("http://localhost:5000/", "http://localhost:5000")]
+	[Arguments("http://127.0.0.1:6000", "http://127.0.0.1:6000")]
+	[Arguments("http://[::1]:6000/", "http://[::1]:6000")]
+	[Arguments("https://logbook.example.test/", "https://logbook.example.test")]
+	public async Task Discovery_accepts_http_only_for_a_loopback_host(string url, string expected)
+	{
+		await Assert.That(ServiceDiscovery.Normalize(url)).IsEqualTo(expected);
+	}
+
+	/// <summary>A folder with fake tool programs and the files that they write.</summary>
+	private sealed class FakeToolFolder : IDisposable
+	{
+		public FakeToolFolder() => Path = Directory.CreateTempSubdirectory("fake-tools-").FullName;
+
+		public string Path { get; }
+
+		public void Write(string name, string script)
+		{
+			if (OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("The fake tools need a Unix shell.");
+			}
+
+			var file = System.IO.Path.Combine(Path, name);
+			File.WriteAllText(file, script);
+			File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
+
+		public string Read(string name) => File.ReadAllText(System.IO.Path.Combine(Path, name));
+
+		public void Dispose() => Directory.Delete(Path, recursive: true);
+
+		/// <summary>
+		/// A fake <c>powershell.exe</c>. It logs its arguments, decodes the script of -EncodedCommand, takes the credential target and the action from the script,
+		/// and keeps the standard input of <c>set</c> in a file for the target. A credential of more than 2560 bytes fails like the real store.
+		/// </summary>
+		public static string FakePowerShell(string folder) => $$"""
+			#!/bin/sh
+			PATH="$PATH:/usr/bin:/bin"
+			printf '%s\n' "$*" >> "{{folder}}/calls.log"
+			script=$(printf '%s' "$4" | base64 -d | iconv -f UTF-16LE -t UTF-8)
+			target=$(printf '%s' "$script" | sed -n "s/^\$target = '\(.*\)'$/\1/p")
+			file="{{folder}}/target_$(printf '%s' "$target" | tr -c 'A-Za-z0-9' '_')"
+			if printf '%s' "$script" | grep -qF 'CredWrite([ref]'; then
+			  data=$(cat)
+			  size=$(printf '%s' "$data" | base64 -d | iconv -f UTF-8 -t UTF-16LE | wc -c)
+			  [ "$size" -le 2560 ] || exit 1
+			  printf '%s' "$data" > "$file"
+			elif printf '%s' "$script" | grep -qF 'CredRead($target'; then
+			  [ -f "$file" ] || exit 44
+			  cat "$file"
+			else
+			  [ -f "$file" ] || exit 44
+			  rm "$file"
+			fi
+			""";
 	}
 }

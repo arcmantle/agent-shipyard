@@ -14,6 +14,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 {
 	public const string FileName = "saved-logins.json";
 	public const string CredentialService = "agent-logbook-auth";
+	public const string LockFileName = "saved-logins.lock";
 
 	private const int FileVersion = 1;
 
@@ -24,7 +25,44 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 		WriteIndented = true,
 	};
 
+	private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(120);
+
 	private string FilePath => Path.Combine(folder.Path, FileName);
+
+	/// <summary>
+	/// Holds a lock of the operating system on <c>saved-logins.lock</c> while a change runs, so two processes (for example two token renewals, or a renewal
+	/// and <c>auth logout</c>) never read the file, change it and write it at the same time. The system frees the lock when the process ends.
+	/// </summary>
+	private async Task<FileStream> AcquireLockAsync(CancellationToken cancellationToken)
+	{
+		try
+		{
+			folder.EnsureExists();
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			throw new SavedLoginException($"The saved login folder {folder.Path} cannot be created: {exception.Message}", exception);
+		}
+
+		var path = Path.Combine(folder.Path, LockFileName);
+		var deadline = DateTime.UtcNow + LockTimeout;
+		while (true)
+		{
+			try
+			{
+				return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+			{
+				if (DateTime.UtcNow >= deadline)
+				{
+					throw new SavedLoginException($"Another process is changing the saved logins. Try again. ({exception.Message})", exception);
+				}
+			}
+
+			await Task.Delay(TimeSpan.FromMilliseconds(25), cancellationToken);
+		}
+	}
 
 	/// <summary>Every saved login without secrets, in switching order: <c>local</c> first, then the remote logins in creation order.</summary>
 	public async Task<IReadOnlyList<SavedLoginView>> ListAsync(CancellationToken cancellationToken = default) =>
@@ -48,6 +86,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 	/// <summary>Creates or refreshes a named remote login and makes it active. A refreshed login keeps its place in the switching order.</summary>
 	public async Task SaveAsync(RemoteSavedLogin login, CancellationToken cancellationToken = default)
 	{
+		await using var changeLock = await AcquireLockAsync(cancellationToken);
 		ArgumentNullException.ThrowIfNull(login);
 		if (login.Name == SavedLoginView.LocalName)
 		{
@@ -79,6 +118,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 	/// </summary>
 	public async Task UpdateSecretsAsync(RemoteSavedLogin login, CancellationToken cancellationToken = default)
 	{
+		await using var changeLock = await AcquireLockAsync(cancellationToken);
 		ArgumentNullException.ThrowIfNull(login);
 		var file = await ReadAsync(cancellationToken);
 		var index = file.Logins.FindIndex(existing => existing.Name == login.Name);
@@ -95,6 +135,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 	/// <summary>Makes a saved login active.</summary>
 	public async Task SetActiveAsync(string name, CancellationToken cancellationToken = default)
 	{
+		await using var changeLock = await AcquireLockAsync(cancellationToken);
 		var file = await ReadAsync(cancellationToken);
 		if (name != SavedLoginView.LocalName && !file.Logins.Any(login => login.Name == name))
 		{
@@ -108,6 +149,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 	/// <summary>Removes a remote login and its secrets. The active login becomes <c>local</c> when it was the removed one.</summary>
 	public async Task RemoveAsync(string name, CancellationToken cancellationToken = default)
 	{
+		await using var changeLock = await AcquireLockAsync(cancellationToken);
 		if (name == SavedLoginView.LocalName)
 		{
 			throw new SavedLoginException("The local saved login cannot be removed.");
