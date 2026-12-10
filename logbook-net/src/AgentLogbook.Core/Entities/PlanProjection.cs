@@ -53,6 +53,13 @@ public static partial class PlanProjection
 		return [.. Groups.Select(group => new PlanCurrentGroup(group.Key, group.Title, [.. active.Where(entry => BelongsTo(entry, group.Key))]))];
 	}
 
+	/// <summary>All entries, with the superseded and the deleted ones, in the order of creation.</summary>
+	public static IReadOnlyList<PlanEntryRecord> ProjectHistory(IReadOnlyList<PlanEntryRecord> entries)
+	{
+		ArgumentNullException.ThrowIfNull(entries);
+		return OrderByCreation(entries);
+	}
+
 	/// <summary>The IDs of the entities that the active entries reference, without duplicates.</summary>
 	public static IReadOnlyList<string> ActiveReferencedEntityIds(IReadOnlyList<PlanEntryRecord> entries) =>
 		[.. ProjectCurrent(entries).SelectMany(group => group.Entries).SelectMany(entry => entry.ReferencedEntityIds).Distinct(StringComparer.Ordinal)];

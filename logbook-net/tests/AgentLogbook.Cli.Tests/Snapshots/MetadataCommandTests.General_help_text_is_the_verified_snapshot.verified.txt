@@ -34,7 +34,7 @@ Commands:
   auth status       Show the active saved login and its destination and identity details.
   auth switch       Activate a named saved login or advance to the next saved login.
   cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.
-  export            Export a project archive.
+  export            Export a project archive, or an initiative Markdown report.
   import            Restore a project archive to an empty destination.
   sql               Run a read-only SQL query against the active local PostgreSQL database.
   backfill-bodies   Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.

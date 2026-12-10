@@ -1,0 +1,18 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"files": [
+			"<workspace>/out/context.md",
+			"<workspace>/out/entities/<uuid#1>.md",
+			"<workspace>/out/initiative.md",
+			"<workspace>/out/issues/<uuid#2>.md",
+			"<workspace>/out/issues/<uuid#3>.md",
+			"<workspace>/out/relations/owns.md",
+			"<workspace>/out/relations/tracks.md"
+		],
+		"mode": "directory",
+		"outputPath": "<workspace>/out",
+		"scope": "initiative"
+	}
+}

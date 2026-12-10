@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Export output already exists: <workspace>/out. Use --force to replace it.\"}\n",
+	"stdout": ""
+}

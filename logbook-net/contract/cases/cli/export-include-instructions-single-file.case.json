@@ -1,0 +1,16 @@
+{
+	"id": "cli/export-include-instructions-single-file",
+	"surface": "cli",
+	"workspace": {
+		"folder": "export-include-instructions-single-file-project"
+	},
+	"argv": [
+		"export",
+		"project",
+		"--single-file",
+		"--include-instructions",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

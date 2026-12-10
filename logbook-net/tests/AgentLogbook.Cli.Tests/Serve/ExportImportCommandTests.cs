@@ -102,7 +102,7 @@ public class ExportImportCommandTests
 	}
 
 	[Test]
-	public async Task The_export_refuses_a_target_other_than_the_project_and_an_existing_archive_without_force()
+	public async Task The_export_refuses_a_missing_target_an_unknown_initiative_and_an_existing_archive_without_force()
 	{
 		await using var host = await StartHostAsync();
 		var workspace = NewWorkspace("archive-refusals");
@@ -114,12 +114,71 @@ public class ExportImportCommandTests
 		var forced = Run(workspace, host, null, "export", "project", "--output", "archive", "--force", "--json");
 
 		await Assert.That(initiative.Exit).IsEqualTo(1);
-		await Assert.That(initiative.Err).Contains("Only `export project` is available.");
+		await Assert.That(initiative.Err).Contains("Entity not found: INIT_0000");
 		await Assert.That(missing.Exit).IsEqualTo(1);
-		await Assert.That(missing.Err).Contains("Missing argument. Usage: export project");
+		await Assert.That(missing.Err).Contains("Missing argument. Usage: export <initiativeId|project>");
 		await Assert.That(existing.Exit).IsEqualTo(1);
 		await Assert.That(existing.Err).Contains("Export output already exists: ");
 		await Assert.That(forced.Exit).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task An_initiative_export_writes_the_folder_and_the_single_file_report_from_the_records_of_the_tenant()
+	{
+		await using var host = await StartHostAsync();
+		var workspace = NewWorkspace("initiative-export");
+		var bodyFile = Path.Combine(workspace, "body.md");
+		File.WriteAllText(bodyFile, "The issue body.\n");
+		var initiative = Printed(Run(workspace, host, null, "create", "initiative", "--title", "Reported initiative", "--json"));
+		var issue = Printed(Run(workspace, host, null, "create", "issue", "--title", "Reported issue", "--parent", Reference(initiative), "--body-file", bodyFile, "--json"));
+		Printed(Run(workspace, host, null, "comment", "add", Reference(issue), "--body-file", bodyFile, "--json"));
+		Printed(Run(workspace, host, null, "context", "define", "Order", "--scope", Reference(initiative), "--body-file", bodyFile, "--avoid", "Purchase", "--json"));
+
+		var folder = Printed(Run(workspace, host, null, "export", Reference(initiative), "--output", "out", "--json"));
+		var report = Printed(Run(workspace, host, null, "export", Reference(initiative), "--single-file", "--json"));
+		var written = Printed(Run(workspace, host, null, "export", Reference(initiative), "--single-file", "--output", "reports/initiative.md", "--json"));
+		var human = Run(workspace, host, null, "export", Reference(initiative), "--single-file");
+
+		await Assert.That(folder.GetProperty("mode").GetString()).IsEqualTo("directory");
+		await Assert.That(folder.GetProperty("scope").GetString()).IsEqualTo("initiative");
+		await Assert.That(RelativeFiles(folder)).Contains("initiative.md").And.Contains("context.md").And.Contains(Path.Combine("issues", $"{issue.GetProperty("id").GetString()}.md")).And.Contains(Path.Combine("relations", "tracks.md"));
+		var markdown = report.GetProperty("markdown").GetString()!;
+		await Assert.That(report.GetProperty("initiativeId").GetString()).IsEqualTo(initiative.GetProperty("id").GetString());
+		await Assert.That(report.GetProperty("mode").GetString()).IsEqualTo("single-file");
+		await Assert.That(report.GetProperty("scope").GetString()).IsEqualTo("initiative");
+		await Assert.That(markdown).Contains("type: \"initiative-export\"").And.Contains("Reported issue").And.Contains("The issue body.").And.Contains("#### Conversation").And.Contains("- Order: ").And.Contains("Avoid: Purchase.");
+		await Assert.That(markdown).Contains("--tracks-->");
+		var outputPath = written.GetProperty("outputPath").GetString()!;
+		var file = File.ReadAllText(outputPath);
+		await Assert.That(file).StartsWith("---\ntype: \"initiative-export\"").And.EndsWith("\n").And.Contains("Reported issue");
+		await Assert.That(written.GetProperty("markdown").GetString()!.TrimEnd() + "\n").IsEqualTo(file);
+		await Assert.That(human.Out).Contains("type: \"initiative-export\"");
+	}
+
+	[Test]
+	public async Task The_project_single_file_report_lists_the_records_of_the_project()
+	{
+		await using var host = await StartHostAsync();
+		var workspace = NewWorkspace("project-report");
+		var bodyFile = Path.Combine(workspace, "body.md");
+		File.WriteAllText(bodyFile, "The issue body.\n");
+		var initiative = Printed(Run(workspace, host, null, "create", "initiative", "--title", "Reported initiative", "--json"));
+		var issue = Printed(Run(workspace, host, null, "create", "issue", "--title", "Reported issue", "--parent", Reference(initiative), "--body-file", bodyFile, "--json"));
+		Printed(Run(workspace, host, null, "comment", "add", Reference(issue), "--body-file", bodyFile, "--json"));
+
+		var report = Printed(Run(workspace, host, null, "export", "project", "--single-file", "--json"));
+		var written = Printed(Run(workspace, host, null, "export", "project", "--single-file", "--output", "reports/project.md", "--json"));
+		var refused = Run(workspace, host, null, "export", "project", "--single-file", "--include-instructions", "--json");
+
+		var markdown = report.GetProperty("markdown").GetString()!;
+		await Assert.That(report.GetProperty("scope").GetString()).IsEqualTo("project");
+		await Assert.That(report.GetProperty("mode").GetString()).IsEqualTo("single-file");
+		await Assert.That(report.TryGetProperty("initiativeId", out _)).IsFalse();
+		await Assert.That(report.GetProperty("generatedAt").GetString()).IsNotNull();
+		await Assert.That(markdown).StartsWith("---\ntype: \"project-export\"").And.Contains("# Project Export").And.Contains("## User Directory").And.Contains("Reported issue").And.Contains("#### Conversation").And.Contains("## Reported initiative".Replace("## Reported initiative", "Reported initiative"));
+		await Assert.That(File.ReadAllText(written.GetProperty("outputPath").GetString()!)).StartsWith("---\ntype: \"project-export\"").And.EndsWith("\n");
+		await Assert.That(refused.Exit).IsEqualTo(1);
+		await Assert.That(refused.Err).Contains("--include-instructions requires a project directory export.");
 	}
 
 	[Test]
