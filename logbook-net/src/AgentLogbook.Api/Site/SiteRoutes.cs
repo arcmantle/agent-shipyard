@@ -25,46 +25,57 @@ internal static partial class SiteRoutes
 	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
-		void MapRead(string path, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null) => endpoints.MapGet(path, async context =>
+		void MapRead(string path, SiteOperation operation, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null)
 		{
-			var identity = await authProvider.AuthenticateAsync(context);
-			if (identity is null)
+			// A Func, not a RequestDelegate: only then does the endpoint carry the method info that the API description needs.
+			Func<HttpContext, Task> handler = async context =>
 			{
-				await Results.Json(new { error = "Invalid or expired bearer token." }, statusCode: StatusCodes.Status401Unauthorized).ExecuteAsync(context);
-				return;
-			}
+				var identity = await authProvider.AuthenticateAsync(context);
+				if (identity is null)
+				{
+					await Results.Json(new { error = "Invalid or expired bearer token." }, statusCode: StatusCodes.Status401Unauthorized).ExecuteAsync(context);
+					return;
+				}
 
-			var query = context.Request.Query;
-			var tenant = Trimmed(query["tenant"]);
-			var site = new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted);
-			IResult result;
-			try
-			{
-				result = tenant is not null && tenant != identity.TenantId ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
-			}
-			catch (RpcDomainException exception) when (exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
-			{
-				result = Json(Unavailable());
-			}
-			catch (Exception exception) when (exception is not OperationCanceledException)
-			{
-				LogRouteFailed(logger, exception, path);
-				result = Results.Text("Internal Server Error", "text/plain; charset=utf-8", statusCode: StatusCodes.Status500InternalServerError);
-			}
+				var query = context.Request.Query;
+				var tenant = Trimmed(query["tenant"]);
+				var site = new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted);
+				IResult result;
+				try
+				{
+					result = tenant is not null && tenant != identity.TenantId ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
+				}
+				catch (RpcDomainException exception) when (exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
+				{
+					result = Json(Unavailable());
+				}
+				catch (Exception exception) when (exception is not OperationCanceledException)
+				{
+					LogRouteFailed(logger, exception, path);
+					result = Results.Text("Internal Server Error", "text/plain; charset=utf-8", statusCode: StatusCodes.Status500InternalServerError);
+				}
 
-			context.Response.Headers.CacheControl = "no-store";
-			await result.ExecuteAsync(context);
-		});
+				context.Response.Headers.CacheControl = "no-store";
+				await result.ExecuteAsync(context);
+			};
+			endpoints.MapGet(path, handler).Describe(operation);
+		}
 
-		MapRead("/api/project-summary", async site =>
+		MapRead("/api/project-summary",
+			new SiteOperation("Reads the summary of the selected project.", typeof(ProjectSummary), [typeof(SiteUnavailable)], []),
+			async site =>
 			site.Project is null
 				? Json(Unavailable())
 				: Json(await site.CallAsync(ProjectReadRpc.GetProjectSummaryMethod, new JsonObject { ["projectId"] = site.Project }, withProject: false)));
 
-		MapRead("/api/project-context", async site =>
+		MapRead("/api/project-context",
+			new SiteOperation("Reads the context directory of the selected project.", typeof(ContextDirectory), [typeof(SiteUnavailable)], []),
+			async site =>
 			Json(await site.CallAsync(ContextRpc.GetDirectoryMethod, null)));
 
-		MapRead("/api/issue-comments", async site =>
+		MapRead("/api/issue-comments",
+			new SiteOperation("Lists a page of the comments of an issue.", typeof(IssueCommentPage), [typeof(SiteUnavailable)], [new("issue", true), new("before", false), new("all", false, "Only the value true reads every comment.")]),
+			async site =>
 		{
 			var issue = Trimmed(site.Query["issue"]);
 			if (issue is null)
@@ -86,7 +97,9 @@ internal static partial class SiteRoutes
 			return Json(await site.CallAsync(IssueCommentRpc.ListMethod, parameters));
 		});
 
-		MapRead("/api/plan-entries", async site =>
+		MapRead("/api/plan-entries",
+			new SiteOperation("Lists a page of the entries of a Plan.", typeof(PlanEntryPage), [typeof(SiteUnavailable)], [new("plan", true), new("before", false), new("all", false, "Only the value true reads every entry.")]),
+			async site =>
 		{
 			var plan = Trimmed(site.Query["plan"]);
 			if (plan is null)
@@ -108,7 +121,9 @@ internal static partial class SiteRoutes
 			return Json(await site.CallAsync(PlanEntryRpc.ListPageMethod, parameters));
 		});
 
-		MapRead("/api/entity-relations", async site =>
+		MapRead("/api/entity-relations",
+			new SiteOperation("Reads the relations of an entity of the selected project.", typeof(EntityRelations), [typeof(SiteUnavailable)], [new("entity", true)]),
+			async site =>
 		{
 			var entity = Trimmed(site.Query["entity"]);
 			if (entity is null)
@@ -122,7 +137,9 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
-		MapRead("/api/project-adrs", async site =>
+		MapRead("/api/project-adrs",
+			new SiteOperation("Lists the ADRs of the project and of each initiative.", typeof(ProjectAdrsResponse), [typeof(SiteUnavailable)], []),
+			async site =>
 		{
 			var projectAdrs = await site.CallAsync(ProjectReadRpc.ListProjectAdrsMethod, null);
 			var initiatives = (JsonArray)(await site.CallAsync(EntityRpc.ListMethod, new JsonObject { ["kind"] = "initiative" }))!;
@@ -136,7 +153,9 @@ internal static partial class SiteRoutes
 			return Json(new JsonObject { ["initiativeAdrs"] = initiativeAdrs, ["projectAdrs"] = projectAdrs });
 		});
 
-		MapRead("/api/initiative-tab", async site =>
+		MapRead("/api/initiative-tab",
+			new SiteOperation("Reads one tab of an initiative of the selected project.", typeof(InitiativeTabData), [typeof(SiteUnavailable)], [new("initiative", true), new("tab", true)]),
+			async site =>
 		{
 			var initiative = Trimmed(site.Query["initiative"]);
 			var tab = site.Query["tab"].FirstOrDefault();
@@ -150,7 +169,9 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
-		MapRead("/api/initiative-detail", async site =>
+		MapRead("/api/initiative-detail",
+			new SiteOperation("Reads the detail of an initiative of the selected project.", typeof(InitiativeDetail), [typeof(SiteUnavailable)], [new("initiative", true)]),
+			async site =>
 		{
 			var initiative = Trimmed(site.Query["initiative"]);
 			if (initiative is null)
@@ -163,7 +184,9 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
-		MapRead("/api/entity-detail", async site =>
+		MapRead("/api/entity-detail",
+			new SiteOperation("Reads the detail of an entity of the selected project.", typeof(EntityDetails), [typeof(SiteUnavailable)], [new("entity", true)]),
+			async site =>
 		{
 			var entity = Trimmed(site.Query["entity"]);
 			if (entity is null)

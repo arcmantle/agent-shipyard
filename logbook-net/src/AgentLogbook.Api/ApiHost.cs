@@ -60,7 +60,7 @@ public static class ApiHost
 		}
 	}
 
-	private static void MapEndpoints(IEndpointRouteBuilder endpoints, ApiHostOptions options)
+	internal static void MapEndpoints(IEndpointRouteBuilder endpoints, ApiHostOptions options)
 	{
 		endpoints.MapGet(DiscoveryPath, () => Results.Json(
 			new { auth = options.AuthProvider.Metadata, version = options.ToolVersion },

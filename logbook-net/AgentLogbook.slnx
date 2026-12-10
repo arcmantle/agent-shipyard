@@ -10,6 +10,7 @@
     <Project Path="src/AgentLogbook.Hosting/AgentLogbook.Hosting.csproj" />
     <Project Path="src/AgentLogbook.AppHost/AgentLogbook.AppHost.csproj" />
     <Project Path="src/AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
+    <Project Path="src/AgentLogbook.OpenApi/AgentLogbook.OpenApi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentLogbook.Core.Tests/AgentLogbook.Core.Tests.csproj" />

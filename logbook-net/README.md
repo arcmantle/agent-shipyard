@@ -377,6 +377,16 @@ dotnet run --project src/AgentLogbook.AppHost   # needs a container engine
 `web/core` holds only the instruction-store code that the copied site still imports. The generated Website contract, the instruction-editor
 changes, and the embedded assets belong to Website integration. The site typecheck waits for that work (it needs the generated types).
 
+## API types (OpenAPI)
+
+The TypeScript types of the API come from the .NET API. Nothing is written by hand.
+
+- `src/AgentLogbook.OpenApi` is a tool project that is not packed. It maps the routes of the API host on a host that never starts (no server, no database) and writes the OpenAPI 3.1 document. Each website route states its contract in `SiteContract.cs` (`SiteOperation`): the query parameters, the body of HTTP 200 and its alternatives, and the request body. The 400, 401 and 500 error contracts are the same for each route.
+- `tools/api-types.ts` builds the tool, writes the document to a temporary folder, and runs the pinned `openapi-typescript` of `web/` on it. `--write` replaces `web/core/src/generated/api.ts`. `--check` fails when the committed file differs from a fresh generation.
+- CI runs `--check` in `.github/workflows/logbook-net-api-types.yml`. Locally: `cd web && pnpm install --frozen-lockfile`, then `bun tools/api-types.ts --check` (or `pnpm api:types` and `pnpm api:types:check` in `web/`).
+- `dotnet build` and `dotnet pack` do not use Bun or pnpm. Only `tools/api-types.ts` does.
+- Not yet in the document: `/site-config.json` and `/events` (these routes are not ported yet; the port adds a `SiteOperation` for each) and `/rpc` (its methods are typed JSON-RPC, not website routes).
+
 ## Issue-breakdown drafts
 
 - `agent-logbook issue-breakdown` without a subcommand prints its help. With `--json` it prints the help payload of the whole CLI with the `command` field of this command, as the TypeScript command does. The recorded payload lists commands that this release does not port, so the Parity corpus has no case for it; `MetadataCommandTests` check the shape.

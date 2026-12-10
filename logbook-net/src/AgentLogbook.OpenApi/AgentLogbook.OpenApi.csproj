@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AgentLogbook.OpenApi</AssemblyName>
+    <RootNamespace>AgentLogbook.OpenApi</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <ProjectReference Include="../AgentLogbook.Api/AgentLogbook.Api.csproj" />
+  </ItemGroup>
+</Project>

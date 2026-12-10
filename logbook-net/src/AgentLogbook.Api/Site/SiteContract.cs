@@ -1,0 +1,99 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using AgentLogbook.Core.Rpc;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+
+namespace AgentLogbook.Api.Site;
+
+/// <summary>
+/// A query parameter of a site route. <paramref name="Required"/> true means that the route answers HTTP 400 without it.
+/// </summary>
+internal sealed record SiteQueryParameter(string Name, bool Required, string? Description = null);
+
+/// <summary>
+/// The contract of one site route. The OpenAPI document of the API reads it: the route has no other typed description,
+/// because it writes its body itself. <paramref name="Result"/> is the body of HTTP 200 and <paramref name="Alternatives"/>
+/// are the other bodies that HTTP 200 can have. Every site route also answers the error contracts of <see cref="SiteError"/>
+/// and of the plain-text answers.
+/// </summary>
+internal sealed record SiteOperation(
+	string Summary,
+	Type Result,
+	IReadOnlyList<Type> Alternatives,
+	IReadOnlyList<SiteQueryParameter> Query,
+	Type? Body = null,
+	string Method = "GET");
+
+/// <summary>Adds the contract of a site route to its endpoint, where the OpenAPI document of the API reads it.</summary>
+internal static class SiteOperationExtensions
+{
+	public static TBuilder Describe<TBuilder>(this TBuilder route, SiteOperation operation)
+		where TBuilder : IEndpointConventionBuilder
+	{
+		route.WithMetadata(
+			operation,
+			new Response(StatusCodes.Status200OK, operation.Result, "application/json"),
+			new Response(StatusCodes.Status401Unauthorized, typeof(SiteError), "application/json"),
+			new Response(StatusCodes.Status400BadRequest, typeof(string), "text/plain"),
+			new Response(StatusCodes.Status500InternalServerError, typeof(string), "text/plain"));
+		if (operation.Body is { } body)
+		{
+			route.WithMetadata(new Body(body));
+		}
+
+		return route;
+	}
+
+	private sealed class Response(int statusCode, Type type, string contentType) : IProducesResponseTypeMetadata
+	{
+		public Type? Type { get; } = type;
+
+		public int StatusCode { get; } = statusCode;
+
+		public IEnumerable<string> ContentTypes { get; } = [contentType];
+	}
+
+	private sealed class Body(Type type) : IAcceptsMetadata
+	{
+		public IReadOnlyList<string> ContentTypes { get; } = ["application/json"];
+
+		public Type? RequestType { get; } = type;
+
+		public bool IsOptional => false;
+	}
+}
+
+/// <summary>The body of HTTP 401: the request has no valid login.</summary>
+internal sealed record SiteError(string Error);
+
+/// <summary>The body of HTTP 200 when the record is outside the selected project or does not exist.</summary>
+internal sealed record SiteUnavailable(string Kind);
+
+/// <summary>The body of HTTP 200 of a search route when the tenant of the request is not the tenant of the login.</summary>
+internal sealed record SiteUnsupported(string State);
+
+/// <summary>The ADRs of one initiative.</summary>
+internal sealed record InitiativeAdrs(EntityRecord Initiative, IReadOnlyList<EntityRecord> Adrs);
+
+/// <summary>The body of <c>GET /api/project-adrs</c>.</summary>
+internal sealed record ProjectAdrsResponse(IReadOnlyList<InitiativeAdrs> InitiativeAdrs, IReadOnlyList<EntityRecord> ProjectAdrs);
+
+/// <summary>The body of <c>POST /api/project-mutation</c>. <paramref name="Params"/> are the parameters of the RPC method.</summary>
+internal sealed record ProjectMutationRequest(string CorrelationId, string Method, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Params);
+
+/// <summary>What one write changed. The website uses it to refresh the data that the write touched.</summary>
+internal sealed record ProjectChangeEvent(
+	IReadOnlyList<string> AffectedEntityIds,
+	IReadOnlyList<string> AffectedEntityKinds,
+	IReadOnlyList<string> AffectedInitiativeIds,
+	bool AffectsProjectSummary,
+	string Category,
+	string CorrelationId,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProjectId,
+	string At,
+	string Type);
+
+/// <summary>The body of HTTP 200 of <c>POST /api/project-mutation</c>. <paramref name="Result"/> is the result of the RPC method.</summary>
+internal sealed record ProjectMutationResponse(ProjectChangeEvent Event, JsonElement? Result);

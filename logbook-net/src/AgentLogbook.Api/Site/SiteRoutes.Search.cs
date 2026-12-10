@@ -13,13 +13,13 @@ internal static partial class SiteRoutes
 {
 	private const int MaximumSearchLimit = 100;
 
-	private static void MapSearchReads(Action<string, Func<SiteRequest, Task<IResult>>, Func<SiteRequest, IResult>?> mapRead)
+	private static void MapSearchReads(Action<string, SiteOperation, Func<SiteRequest, Task<IResult>>, Func<SiteRequest, IResult>?> mapRead)
 	{
 		static IResult Unsupported(SiteRequest site) => Json(new JsonObject { ["state"] = "unsupported" });
 
-		mapRead("/api/search/capability", async site => Json(await site.CallAsync(SearchRpc.CapabilityMethod, null, withProject: false)), Unsupported);
+		mapRead("/api/search/capability", new SiteOperation("Reads whether search is available.", typeof(SearchCapability), [typeof(SiteUnsupported)], []), async site => Json(await site.CallAsync(SearchRpc.CapabilityMethod, null, withProject: false)), Unsupported);
 
-		mapRead("/api/search", async site =>
+		mapRead("/api/search", new SiteOperation("Searches the tenant.", typeof(SearchResponse), [typeof(SiteUnsupported)], [new("query", true), new("scope", true, "all-projects or current-project."), new("project", false, "Required when the scope is current-project."), new("sourceTypes", false, "A comma-separated list."), new("limit", false)]), async site =>
 		{
 			var request = ParseSearchRequest(site.Query);
 			return request is null

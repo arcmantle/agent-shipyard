@@ -9,5 +9,6 @@
     <ProjectReference Include="../AgentLogbook.Core/AgentLogbook.Core.csproj" />
     <ProjectReference Include="../AgentLogbook.Storage.Postgres/AgentLogbook.Storage.Postgres.csproj" />
     <InternalsVisibleTo Include="AgentLogbook.Api.Tests" />
+    <InternalsVisibleTo Include="AgentLogbook.OpenApi" />
   </ItemGroup>
 </Project>
