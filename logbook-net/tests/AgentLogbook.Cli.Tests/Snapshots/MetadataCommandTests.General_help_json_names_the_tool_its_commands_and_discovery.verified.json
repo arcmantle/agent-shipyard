@@ -303,7 +303,7 @@
       "name": "plugin install",
       "summary": "Write the local Agent Logbook plugin that the installed tool generates.",
       "usage": [
-        "agent-logbook plugin install"
+        "agent-logbook plugin install [--host \u003Chost\u003E] [--vscode] [--vscode-settings \u003Cfile\u003E]"
       ]
     },
     {
