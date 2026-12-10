@@ -1,0 +1,14 @@
+{
+	"id": "cli/kanban-stop-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "kanban-stop-human-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"kanban",
+		"--stop",
+		"--port",
+		"59171"
+	]
+}

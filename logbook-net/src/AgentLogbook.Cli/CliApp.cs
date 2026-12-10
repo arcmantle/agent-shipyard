@@ -9,6 +9,7 @@ using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Init;
 using AgentLogbook.Cli.Instructions;
+using AgentLogbook.Cli.Kanban;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
@@ -80,6 +81,7 @@ public static class CliApp
 		new SqlCommand(),
 		new BackfillBodiesCommand(),
 		new HostCommand(),
+		new KanbanCommand(),
 		new PluginInstallCommand(),
 		new HelpCommand(),
 		new SchemaCommand(),

@@ -593,6 +593,15 @@
 				"mcp:instruction_reset"
 			],
 			"storage": []
+		},
+		{
+			"id": "kanban",
+			"claimed": true,
+			"description": "The kanban command and its local Kanban server: --stop (parity cases for the human and JSON output, the invalid port and the --serve with --stop refusals), --serve (the foreground server) and the default start in the background. The server serves the embedded Kanban web client from the separate asset package src/AgentLogbook.Kanban.Assets (not referenced by the API host or the API image), the discovery document and the health and stop control paths under /__agent_logbook/kanban/ (the TypeScript paths are /__agent_issues/kanban/; product rename). No case drives --serve or the background start, because they run a server that outlives the command; the .NET tests (KanbanServerTests, KanbanCommandTests) cover them. The TypeScript help lists no kanban command, so the command has no help case (the coverage check needs a help case only for commands that the TypeScript help lists). The discovery of the .NET server names the project agent-logbook (Agent Logbook).",
+			"surfaces": [
+				"cli:kanban"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -630,13 +639,6 @@
 			"reason": "Ported and tested in .NET (CloudMigrateCommandTests), with parity cases for its failures (no remote saved login, with and without --json, and an unknown option). The success path, the dry-run output and the help need a remote service with a remote saved login, which no case can create, and the TypeScript help has no entry for cloud migrate.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "CLI family: kanban",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:kanban"
 			]
 		},
 		{

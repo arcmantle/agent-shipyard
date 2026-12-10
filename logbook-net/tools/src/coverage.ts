@@ -12,7 +12,7 @@ import { routeNames, validateRemovals, type Inventory, type Removal } from "./su
 
 /** The parts of inventory.json that the coverage check adds to the ones that `surfaces.ts` reads. */
 export type CoverageInventory = Inventory & {
-	cli: { commands: { id: string; path: string[]; requirements: { help: boolean; jsonSuccess: boolean; error: boolean; humanOutput: boolean } }[] };
+	cli: { commands: { id: string; path: string[]; inCapabilities?: boolean; requirements: { help: boolean; jsonSuccess: boolean; error: boolean; humanOutput: boolean } }[] };
 	mcp: { tools: { name: string }[]; toolList: { order: string[] }; resources: { uri: string }[] };
 	storageContract: { groups: string[] };
 };
@@ -171,10 +171,12 @@ export function indexCases(cases: Case[], inventory: CoverageInventory): CaseInd
 export function missingCases(surface: Surface, inventory: CoverageInventory, index: CaseIndex): string[] {
 	switch (surface.kind) {
 		case "cli": {
-			const requirements = inventory.cli.commands.find((command) => command.id === surface.id)!.requirements;
+			const command = inventory.cli.commands.find((entry) => entry.id === surface.id)!;
+			const requirements = command.requirements;
 			const have = index.cli.get(surface.id) ?? new Set<CliKind>();
 			return [
-				...(requirements.help && !have.has("help") ? ["a --help or help <command> case"] : []),
+				// The TypeScript help lists only the commands in capabilities, so a command outside them has no recordable help case.
+				...(requirements.help && command.inCapabilities !== false && !have.has("help") ? ["a --help or help <command> case"] : []),
 				...(requirements.jsonSuccess && !have.has("json") ? ["a --json success case"] : []),
 				...(requirements.error && !have.has("error") ? ["an error case (non-zero exit code and stderr)"] : []),
 				...(requirements.humanOutput && !have.has("human") ? ["a human output case"] : [])

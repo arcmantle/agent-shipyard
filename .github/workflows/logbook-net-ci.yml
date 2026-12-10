@@ -173,3 +173,23 @@ jobs:
           pnpm build:dev
       - name: Check the copied UI bundles against the TypeScript build
         run: bun logbook-net/tools/export-ui-resources.ts --check
+
+  kanban-assets:
+    # The committed Kanban build output in the .NET asset package must equal the build of the web client.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the Kanban web client
+        working-directory: logbook-net/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @agent-logbook/kanban build
+      - name: Check the Kanban asset package against the build
+        run: bun logbook-net/tools/export-kanban-assets.ts --check

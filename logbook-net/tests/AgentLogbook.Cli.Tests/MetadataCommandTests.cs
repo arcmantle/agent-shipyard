@@ -45,7 +45,7 @@ public class MetadataCommandTests
 			await Assert.That(output).Contains($"\n  {name}");
 		}
 
-		await Assert.That(output).DoesNotContain("\n  kanban ").And.DoesNotContain("\n  daemon").And.DoesNotContain("--db");
+		await Assert.That(output).DoesNotContain("\n  daemon").And.DoesNotContain("--db");
 		await Assert.That(output).Contains("\n  --json").And.Contains("\n  --pretty").And.Contains("\n  --help, -h");
 	}
 
@@ -207,7 +207,6 @@ public class MetadataCommandTests
 
 	[Test]
 	[Arguments("nosuch")]
-	[Arguments("kanban")]
 	[Arguments("daemon")]
 	public async Task An_unknown_or_unported_command_fails_instead_of_succeeding_as_a_stub(string command)
 	{

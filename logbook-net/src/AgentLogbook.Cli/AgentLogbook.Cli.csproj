@@ -30,6 +30,7 @@
     <ProjectReference Include="../AgentLogbook.Client/AgentLogbook.Client.csproj" />
     <ProjectReference Include="../AgentLogbook.Mcp/AgentLogbook.Mcp.csproj" />
     <ProjectReference Include="../AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
+    <ProjectReference Include="../AgentLogbook.Kanban.Assets/AgentLogbook.Kanban.Assets.csproj" />
     <InternalsVisibleTo Include="AgentLogbook.Cli.Tests" />
   </ItemGroup>
 </Project>

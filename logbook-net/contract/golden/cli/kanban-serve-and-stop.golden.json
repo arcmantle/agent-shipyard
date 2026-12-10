@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "Internal Error: --serve and --stop cannot be used together.\n    at KanbanCommand.execute (file://<ts-root>/packages/cli/dist/kanban-MJY74V2U.js:215:15)\n    at KanbanCommand.validateAndExecute (file://<ts-root>/packages/cli/dist/chunk-FEL6DW6M.js:198:33)\n    at main (file://<ts-root>/packages/cli/dist/cli-H7VVDDPH.js:274:26)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async startCli (file://<ts-root>/packages/cli/dist/cli.js:60:24)\n",
+	"stdout": ""
+}

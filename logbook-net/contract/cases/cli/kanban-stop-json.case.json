@@ -1,0 +1,15 @@
+{
+	"id": "cli/kanban-stop-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "kanban-stop-json-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"kanban",
+		"--stop",
+		"--json",
+		"--port",
+		"59172"
+	]
+}

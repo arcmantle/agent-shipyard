@@ -3018,5 +3018,23 @@
 		"match": "^Unknown Syntax Error: Not enough arguments to option --project-identity\\.\\n\\n\\$ agent-issues instruction reset-all-inspect [^\\n]*\\n$",
 		"replace": "agent-logbook: Required argument missing for option: '--project-identity'. Use agent-logbook instruction reset-all-inspect --help.\n",
 		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "kanban-serve-and-stop-error-line",
+		"cases": "cli/kanban-serve-and-stop",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: --serve and --stop cannot be used together\\.\\n[\\s\\S]*$",
+		"replace": "agent-logbook kanban: --serve and --stop cannot be used together.\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name)."
+	},
+	{
+		"id": "kanban-invalid-port-error-line",
+		"cases": "cli/kanban-invalid-port",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: Invalid port: abc\\n[\\s\\S]*$",
+		"replace": "agent-logbook kanban: Invalid port: abc\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name)."
 	}
 ]
