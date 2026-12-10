@@ -1,0 +1,57 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {}
+			},
+			"method": "getProspectorSettings",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"commitBumpPatterns": {
+						"major": "BREAKING CHANGE|!:",
+						"minor": "^feat:",
+						"patch": "^fix:"
+					},
+					"enableCommitBumps": false,
+					"maxCommitScan": 1000,
+					"tagPrefix": "release-",
+					"trunkBranches": [
+						"main",
+						"trunk"
+					]
+				}
+			},
+			"method": "setProspectorSettings",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"commitBumpPatterns": {
+						"major": "BREAKING CHANGE|!:",
+						"minor": "^feat:",
+						"patch": "^fix:"
+					},
+					"enableCommitBumps": false,
+					"maxCommitScan": 1000,
+					"tagPrefix": "release-",
+					"trunkBranches": [
+						"main",
+						"trunk"
+					]
+				}
+			},
+			"method": "getProspectorSettings",
+			"status": 200
+		}
+	]
+}

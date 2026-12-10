@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 
@@ -177,6 +179,16 @@ public sealed class HttpStore : IDisposable
 	public async Task<MigrationRecordCounts> CountMigrationRecordsAsync(CancellationToken cancellationToken = default) =>
 		await CallAsync<MigrationRecordCounts>(MigrationRpc.CountMigrationRecordsMethod, null, cancellationToken)
 		?? throw new HttpStoreProtocolException(MigrationRpc.CountMigrationRecordsMethod, "the result is empty.");
+
+	/// <summary>The Prospector settings of the current project. A project without settings has an empty object.</summary>
+	public async Task<JsonObject> GetProspectorSettingsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<JsonObject>(ProspectorSettingsRpc.GetMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProspectorSettingsRpc.GetMethod, "the result is empty.");
+
+	/// <summary>Replaces the Prospector settings of the current project and returns what the host stored.</summary>
+	public async Task<JsonObject> SetProspectorSettingsAsync(JsonObject settings, CancellationToken cancellationToken = default) =>
+		await CallAsync<JsonObject>(ProspectorSettingsRpc.SetMethod, settings, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProspectorSettingsRpc.SetMethod, "the result is empty.");
 
 	/// <summary>The size and length of the histories, and the deepest reconstruction of the host process.</summary>
 	public async Task<HistoryDiagnostics> GetHistoryDiagnosticsAsync(CancellationToken cancellationToken = default) =>

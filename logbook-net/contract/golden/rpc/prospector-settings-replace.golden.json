@@ -1,0 +1,58 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"tagPrefix": "v",
+					"trunkBranches": [
+						"main"
+					]
+				}
+			},
+			"method": "setProspectorSettings",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"maxCommitScan": 50
+				}
+			},
+			"method": "setProspectorSettings",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"maxCommitScan": 50
+				}
+			},
+			"method": "getProspectorSettings",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {}
+			},
+			"method": "setProspectorSettings",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {}
+			},
+			"method": "getProspectorSettings",
+			"status": 200
+		}
+	]
+}
