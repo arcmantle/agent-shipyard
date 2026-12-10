@@ -1,0 +1,885 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [
+							"Order"
+						],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"revision": 1,
+												"scopeRef": "<uuid#3>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#3>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 1
+							}
+						],
+						"nextContinuation": null,
+						"query": "",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#4>",
+								"key": "default:<uuid#5>",
+								"reference": "<ref#2>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#5>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-search",
+								"shortReference": "<sref#2>",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"revision": 1,
+											"scopeRef": "<uuid#5>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#5>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 2
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Ledger"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Ledger"
+							},
+							{
+								"hasConflictingDefinitions": true,
+								"hasDuplicates": true,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									},
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#3>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [
+							"Order"
+						],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"revision": 1,
+												"scopeRef": "<uuid#3>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#3>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 1
+							}
+						],
+						"nextContinuation": null,
+						"query": "order",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#4>",
+								"key": "default:<uuid#5>",
+								"reference": "<ref#2>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#5>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-search",
+								"shortReference": "<sref#2>",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"revision": 1,
+											"scopeRef": "<uuid#5>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#5>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 1
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": true,
+								"hasDuplicates": true,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									},
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#3>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [
+							"Order"
+						],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"revision": 1,
+												"scopeRef": "<uuid#3>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#3>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 1
+							}
+						],
+						"nextContinuation": null,
+						"query": "Order",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#4>",
+								"key": "default:<uuid#5>",
+								"reference": "<ref#2>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#5>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-search",
+								"shortReference": "<sref#2>",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"revision": 1,
+											"scopeRef": "<uuid#5>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#5>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 1
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": true,
+								"hasDuplicates": true,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									},
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#3>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [],
+						"initiatives": [],
+						"nextContinuation": null,
+						"query": "nothing-matches",
+						"shared": null,
+						"terms": [],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [],
+						"initiatives": [],
+						"nextContinuation": null,
+						"query": "",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#4>",
+								"key": "default:<uuid#5>",
+								"reference": "<ref#2>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#5>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-search",
+								"shortReference": "<sref#2>",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"revision": 1,
+											"scopeRef": "<uuid#5>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#5>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 2
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Ledger"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Ledger"
+							},
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "global"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"reads": {
+									"body": {
+										"arguments": {
+											"request": {
+												"resource": "context",
+												"revision": 1,
+												"scopeRef": "<uuid#3>"
+											}
+										},
+										"tool": "resource_body"
+									},
+									"details": {
+										"arguments": [
+											"context",
+											"show",
+											"<uuid#3>",
+											"--json"
+										],
+										"command": "agent-issues"
+									}
+								},
+								"termCount": 1
+							}
+						],
+						"nextContinuation": null,
+						"query": "",
+						"shared": null,
+						"terms": [
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": false,
+								"sources": [
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#3>",
+														"term": "Order"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "initiatives"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": false,
+						"duplicateTerms": [],
+						"initiatives": [],
+						"nextContinuation": null,
+						"query": "ledger",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#4>",
+								"key": "default:<uuid#5>",
+								"reference": "<ref#2>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#5>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-search",
+								"shortReference": "<sref#2>",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"reads": {
+								"body": {
+									"arguments": {
+										"request": {
+											"resource": "context",
+											"revision": 1,
+											"scopeRef": "<uuid#5>"
+										}
+									},
+									"tool": "resource_body"
+								},
+								"details": {
+									"arguments": [
+										"context",
+										"show",
+										"<uuid#5>",
+										"--json"
+									],
+									"command": "agent-issues"
+								}
+							},
+							"termCount": 1
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": false,
+								"hasDuplicates": false,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [],
+										"contextKey": "default:<uuid#5>",
+										"contextTitle": "Shared",
+										"reads": {
+											"body": {
+												"arguments": {
+													"request": {
+														"resource": "contextTerm",
+														"revision": 1,
+														"scopeRef": "<uuid#5>",
+														"term": "Ledger"
+													}
+												},
+												"tool": "resource_body"
+											}
+										},
+										"scopeEntityId": "<uuid#5>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-search",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Ledger"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_search: Invalid option: expected one of \"all\"|\"global\"|\"initiatives\" at view",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_search: Too small: expected string to have >=1 characters at query",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Invalid context_search continuation or changed request. Restart without continuation.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

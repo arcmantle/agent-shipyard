@@ -1,0 +1,311 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"entity\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"kind\":\"issue\",\"revision\":1},\"incoming\":[{\"relationType\":\"tracks\",\"entity\":{\"id\":\"<uuid#2>\",\"reference\":\"<ref#2>\",\"shortReference\":\"<sref#1>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"kind\":\"initiative\",\"title\":\"Parity initiative\",\"status\":\"draft\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}],\"outgoing\":[{\"relationType\":\"blocks\",\"entity\":{\"id\":\"<uuid#4>\",\"reference\":\"<ref#3>\",\"shortReference\":\"<sref#2>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"kind\":\"issue\",\"title\":\"Second issue\",\"status\":\"todo\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}],\"planEntries\":[],\"nextContinuation\":null}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"entity": {
+							"id": "<uuid#1>",
+							"kind": "issue",
+							"reference": "<ref#1>",
+							"revision": 1
+						},
+						"incoming": [
+							{
+								"entity": {
+									"category": null,
+									"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#2>",
+									"kind": "initiative",
+									"priority": null,
+									"reference": "<ref#2>",
+									"revision": 1,
+									"shortReference": "<sref#1>",
+									"status": "draft",
+									"title": "Parity initiative",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								},
+								"relationType": "tracks"
+							}
+						],
+						"nextContinuation": null,
+						"outgoing": [
+							{
+								"entity": {
+									"category": null,
+									"contentHash": "acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#4>",
+									"kind": "issue",
+									"priority": null,
+									"reference": "<ref#3>",
+									"revision": 1,
+									"shortReference": "<sref#2>",
+									"status": "todo",
+									"title": "Second issue",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								},
+								"relationType": "blocks"
+							}
+						],
+						"planEntries": []
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"entity\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"kind\":\"issue\",\"revision\":1},\"incoming\":[],\"outgoing\":[{\"relationType\":\"blocks\",\"entity\":{\"id\":\"<uuid#4>\",\"reference\":\"<ref#3>\",\"shortReference\":\"<sref#2>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"kind\":\"issue\",\"title\":\"Second issue\",\"status\":\"todo\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}],\"planEntries\":[],\"nextContinuation\":null}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"entity": {
+							"id": "<uuid#1>",
+							"kind": "issue",
+							"reference": "<ref#1>",
+							"revision": 1
+						},
+						"incoming": [],
+						"nextContinuation": null,
+						"outgoing": [
+							{
+								"entity": {
+									"category": null,
+									"contentHash": "acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#4>",
+									"kind": "issue",
+									"priority": null,
+									"reference": "<ref#3>",
+									"revision": 1,
+									"shortReference": "<sref#2>",
+									"status": "todo",
+									"title": "Second issue",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								},
+								"relationType": "blocks"
+							}
+						],
+						"planEntries": []
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"entity\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"kind\":\"issue\",\"revision\":1},\"incoming\":[{\"relationType\":\"tracks\",\"entity\":{\"id\":\"<uuid#2>\",\"reference\":\"<ref#2>\",\"shortReference\":\"<sref#1>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"kind\":\"initiative\",\"title\":\"Parity initiative\",\"status\":\"draft\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}],\"outgoing\":[],\"planEntries\":[],\"nextContinuation\":null}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"entity": {
+							"id": "<uuid#1>",
+							"kind": "issue",
+							"reference": "<ref#1>",
+							"revision": 1
+						},
+						"incoming": [
+							{
+								"entity": {
+									"category": null,
+									"contentHash": "12efec0984d8a5247c429fa7e0b9413742f7dd5bfa906fc374dd0103b29b98a1",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#2>",
+									"kind": "initiative",
+									"priority": null,
+									"reference": "<ref#2>",
+									"revision": 1,
+									"shortReference": "<sref#1>",
+									"status": "draft",
+									"title": "Parity initiative",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								},
+								"relationType": "tracks"
+							}
+						],
+						"nextContinuation": null,
+						"outgoing": [],
+						"planEntries": []
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"entity\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"kind\":\"issue\",\"revision\":1},\"incoming\":[],\"outgoing\":[{\"relationType\":\"blocks\",\"entity\":{\"id\":\"<uuid#4>\",\"reference\":\"<ref#3>\",\"shortReference\":\"<sref#2>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"kind\":\"issue\",\"title\":\"Second issue\",\"status\":\"todo\",\"category\":null,\"priority\":null,\"type\":null,\"revision\":1,\"contentHash\":\"acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}],\"planEntries\":[],\"nextContinuation\":null}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"entity": {
+							"id": "<uuid#1>",
+							"kind": "issue",
+							"reference": "<ref#1>",
+							"revision": 1
+						},
+						"incoming": [],
+						"nextContinuation": null,
+						"outgoing": [
+							{
+								"entity": {
+									"category": null,
+									"contentHash": "acd9331f3bbec92dad1050d5303d246228e133fe11b601b567cf8dcdeec5b92b",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#3>",
+									"id": "<uuid#4>",
+									"kind": "issue",
+									"priority": null,
+									"reference": "<ref#3>",
+									"revision": 1,
+									"shortReference": "<sref#2>",
+									"status": "todo",
+									"title": "Second issue",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#3>"
+								},
+								"relationType": "blocks"
+							}
+						],
+						"planEntries": []
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"entity\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"kind\":\"issue\",\"revision\":1},\"incoming\":[],\"outgoing\":[],\"planEntries\":[],\"nextContinuation\":null}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"entity": {
+							"id": "<uuid#1>",
+							"kind": "issue",
+							"reference": "<ref#1>",
+							"revision": 1
+						},
+						"incoming": [],
+						"nextContinuation": null,
+						"outgoing": [],
+						"planEntries": []
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_query: Invalid option: expected one of \"incoming\"|\"outgoing\"|\"both\" at direction",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Entity not found: ISS_NOSUCHISSUE",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Invalid relation_query continuation or changed request. Restart without continuation.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_query: Too small: expected string to have >=1 characters at entityId",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

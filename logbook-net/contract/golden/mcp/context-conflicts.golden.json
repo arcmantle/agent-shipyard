@@ -1,0 +1,558 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": true,
+						"duplicateTerms": [
+							"Order"
+						],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"summary": "Shared language of the workstream.",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"terms": [
+									{
+										"avoid": [],
+										"contentHash": "74c30ffb4f6d0612e45a2595a71785caeffbdc106925bb3eb6267ee47b9a717a",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"definition": "A unit of work.",
+										"id": "<uuid#4>",
+										"reference": "<ref#2>",
+										"revision": 1,
+										"shortReference": "<sref#2>",
+										"term": "Order",
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									}
+								]
+							}
+						],
+						"query": "",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#5>",
+								"key": "default:<uuid#6>",
+								"reference": "<ref#3>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#6>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-conflicts",
+								"shortReference": "<sref#3>",
+								"summary": "Shared language of the workstream.",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"terms": [
+								{
+									"avoid": [],
+									"contentHash": "e570fe9accc76c1e6cd1878be09b490129d845759b37e6fd74ee9d25a7fb2ff9",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"definition": "A unit of work.",
+									"id": "<uuid#7>",
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"term": "Ledger",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								{
+									"avoid": [
+										"Purchase",
+										"Sale"
+									],
+									"contentHash": "f741800c252bed3d9049797dea8f4d871ac2a38b375c40cde80338378fff4a9e",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"definition": "A purchase request from a customer.",
+									"id": "<uuid#8>",
+									"reference": "<ref#5>",
+									"revision": 1,
+									"shortReference": "<sref#5>",
+									"term": "Order",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								}
+							]
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": true,
+								"hasDuplicates": true,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#6>",
+										"contextTitle": "Shared",
+										"definition": "A purchase request from a customer.",
+										"scopeEntityId": "<uuid#6>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-conflicts",
+										"updatedAt": "<timestamp>"
+									},
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"definition": "A unit of work.",
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": true,
+						"duplicateTerms": [
+							"Order"
+						],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"summary": "",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"terms": [
+									{
+										"avoid": [],
+										"contentHash": "74c30ffb4f6d0612e45a2595a71785caeffbdc106925bb3eb6267ee47b9a717a",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"definition": "A unit of work.",
+										"id": "<uuid#4>",
+										"reference": "<ref#2>",
+										"revision": 1,
+										"shortReference": "<sref#2>",
+										"term": "Order",
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									}
+								]
+							}
+						],
+						"query": "order",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#5>",
+								"key": "default:<uuid#6>",
+								"reference": "<ref#3>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#6>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-conflicts",
+								"shortReference": "<sref#3>",
+								"summary": "",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"terms": [
+								{
+									"avoid": [
+										"Purchase",
+										"Sale"
+									],
+									"contentHash": "f741800c252bed3d9049797dea8f4d871ac2a38b375c40cde80338378fff4a9e",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"definition": "A purchase request from a customer.",
+									"id": "<uuid#8>",
+									"reference": "<ref#5>",
+									"revision": 1,
+									"shortReference": "<sref#5>",
+									"term": "Order",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								}
+							]
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": true,
+								"hasDuplicates": true,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#6>",
+										"contextTitle": "Shared",
+										"definition": "A purchase request from a customer.",
+										"scopeEntityId": "<uuid#6>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-conflicts",
+										"updatedAt": "<timestamp>"
+									},
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"definition": "A unit of work.",
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": true,
+						"duplicateTerms": [],
+						"initiatives": [],
+						"query": "ledger",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#5>",
+								"key": "default:<uuid#6>",
+								"reference": "<ref#3>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#6>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-conflicts",
+								"shortReference": "<sref#3>",
+								"summary": "",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"terms": [
+								{
+									"avoid": [],
+									"contentHash": "e570fe9accc76c1e6cd1878be09b490129d845759b37e6fd74ee9d25a7fb2ff9",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"definition": "A unit of work.",
+									"id": "<uuid#7>",
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"term": "Ledger",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								}
+							]
+						},
+						"terms": [],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": true,
+						"duplicateTerms": [],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"summary": "Shared language of the workstream.",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"terms": [
+									{
+										"avoid": [],
+										"contentHash": "74c30ffb4f6d0612e45a2595a71785caeffbdc106925bb3eb6267ee47b9a717a",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"definition": "A unit of work.",
+										"id": "<uuid#4>",
+										"reference": "<ref#2>",
+										"revision": 1,
+										"shortReference": "<sref#2>",
+										"term": "Order",
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									}
+								]
+							}
+						],
+						"query": "",
+						"shared": null,
+						"terms": [],
+						"view": "initiatives"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"conflictsOnly": true,
+						"duplicateTerms": [
+							"Order"
+						],
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "155bb2ecf25480a032e6a10e7b897f7f47fd1eeca222a161fa795c52e2c8bb23",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"exists": true,
+									"id": "<uuid#2>",
+									"key": "<uuid#3>",
+									"reference": "<ref#1>",
+									"revision": 1,
+									"scopeEntityId": "<uuid#3>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Parity initiative",
+									"shortReference": "<sref#1>",
+									"summary": "Shared language of the workstream.",
+									"title": "Workstream",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								"terms": [
+									{
+										"avoid": [],
+										"contentHash": "74c30ffb4f6d0612e45a2595a71785caeffbdc106925bb3eb6267ee47b9a717a",
+										"createdAt": "<timestamp>",
+										"createdBy": "<uuid#1>",
+										"definition": "A unit of work.",
+										"id": "<uuid#4>",
+										"reference": "<ref#2>",
+										"revision": 1,
+										"shortReference": "<sref#2>",
+										"term": "Order",
+										"updatedAt": "<timestamp>",
+										"updatedBy": "<uuid#1>"
+									}
+								]
+							}
+						],
+						"query": "",
+						"shared": {
+							"context": {
+								"contentHash": "e83c80b868c534850e79c1e936b22516f306913718bbb986ab1ae3f8cae2028b",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"exists": true,
+								"id": "<uuid#5>",
+								"key": "default:<uuid#6>",
+								"reference": "<ref#3>",
+								"revision": 1,
+								"scopeEntityId": "<uuid#6>",
+								"scopeKind": "project",
+								"scopeLabel": "mcp-context-conflicts",
+								"shortReference": "<sref#3>",
+								"summary": "Shared language of the workstream.",
+								"title": "Shared",
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"terms": [
+								{
+									"avoid": [],
+									"contentHash": "e570fe9accc76c1e6cd1878be09b490129d845759b37e6fd74ee9d25a7fb2ff9",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"definition": "A unit of work.",
+									"id": "<uuid#7>",
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"term": "Ledger",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								{
+									"avoid": [
+										"Purchase",
+										"Sale"
+									],
+									"contentHash": "f741800c252bed3d9049797dea8f4d871ac2a38b375c40cde80338378fff4a9e",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"definition": "A purchase request from a customer.",
+									"id": "<uuid#8>",
+									"reference": "<ref#5>",
+									"revision": 1,
+									"shortReference": "<sref#5>",
+									"term": "Order",
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								}
+							]
+						},
+						"terms": [
+							{
+								"hasConflictingDefinitions": true,
+								"hasDuplicates": true,
+								"hasSharedSource": true,
+								"sources": [
+									{
+										"avoid": [
+											"Purchase",
+											"Sale"
+										],
+										"contextKey": "default:<uuid#6>",
+										"contextTitle": "Shared",
+										"definition": "A purchase request from a customer.",
+										"scopeEntityId": "<uuid#6>",
+										"scopeKind": "project",
+										"scopeLabel": "mcp-context-conflicts",
+										"updatedAt": "<timestamp>"
+									},
+									{
+										"avoid": [],
+										"contextKey": "<uuid#3>",
+										"contextTitle": "Workstream",
+										"definition": "A unit of work.",
+										"scopeEntityId": "<uuid#3>",
+										"scopeKind": "initiative",
+										"scopeLabel": "Parity initiative",
+										"updatedAt": "<timestamp>"
+									}
+								],
+								"term": "Order"
+							}
+						],
+						"view": "all"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_conflicts: Invalid option: expected one of \"all\"|\"initiatives\" at view",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_conflicts: Too small: expected string to have >=1 characters at query",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}
