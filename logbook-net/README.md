@@ -395,6 +395,15 @@ The TypeScript types of the API come from the .NET API. Nothing is written by ha
 - CI runs `--check` in `.github/workflows/logbook-net-site-assets.yml`. `dotnet build` and `dotnet pack` use the committed copy and need neither Bun nor pnpm.
 - Run `export-site-assets.ts` and commit `Site/` after each change in `web/` that changes the build (a changed site source or lock file).
 
+### Browser workflow tests
+
+`web/site/src/workflow/*.workflow.ts` run the copied site clients (the `AgentLogbookStore` and the instruction editor view, in jsdom with Vitest) against a real .NET Local API host on PostgreSQL. They use the generated contract and send nothing to a mock. They cover: the frontmatter of a skill kept on a save, saves with `frontmatter` and `body` apart (single save and commit), a stale revision (the conflict panel with the `currentSource` of the structured refusal, and the explicit save against it), the source, preview, compare and history views, the agreed instruction-route differences (HTTP 400 text, HTTP 422 with `{ error, data }`, HTTP 409 for a stale Reset All), and one request for every route of `web/core/src/generated/api.ts` (a new route without a case fails the test). There is no real browser (no Playwright): the repository has none, and jsdom is the browser seam of the site tests.
+
+- Locally: start an empty PostgreSQL database (for example `docker run -d --name lbnet-browser-pg -e POSTGRES_PASSWORD=pw -p 127.0.0.1:5471:5432 postgres:16-alpine`, then create a non-superuser owner and a database, as the CI job does). Build the CLI (`dotnet build -nodeReuse:false src/AgentLogbook.Cli`). Then run `cd web && pnpm install --frozen-lockfile` and `cd site && AGENT_LOGBOOK_LOCAL_PG_URL=postgres://<owner>:<password>@127.0.0.1:5471/<database> pnpm test:workflow`. The test setup starts `AgentLogbook.Cli.dll serve` with a temporary shipyard home and stops it at the end. Remove the container when you finish.
+- `LOGBOOK_WORKFLOW_CLI_DLL` selects another build of the CLI. `LOGBOOK_WORKFLOW_API_URL` uses a host that already runs, instead of starting one.
+- The tests write to the database of the host (saves, and a Reset All): use an empty database. Each test takes its own skill and uses relative revisions, so a second run on the same database passes too.
+- `pnpm test` of `web/site` does not run them (the default Vitest include is `*.test.ts`). CI runs them in the job `browser-workflows` of `.github/workflows/logbook-net-ci.yml`; the job needs no secret.
+
 ## Issue-breakdown drafts
 
 - `agent-logbook issue-breakdown` without a subcommand prints its help. With `--json` it prints the help payload of the whole CLI with the `command` field of this command, as the TypeScript command does. The recorded payload lists commands that this release does not port, so the Parity corpus has no case for it; `MetadataCommandTests` check the shape.
