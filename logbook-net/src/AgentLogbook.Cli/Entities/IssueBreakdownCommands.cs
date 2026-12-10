@@ -34,10 +34,10 @@ internal sealed partial class IssueBreakdownCommand : EntityCommand, ISubcommand
 			_ => Task.FromResult(PrintHelp(invocation)),
 		};
 
-	/// <summary>The command without a subcommand prints its help and succeeds, as the TypeScript command does.</summary>
+	/// <summary>The command without a subcommand prints its help and succeeds, as the TypeScript command does. The JSON is the help payload of the whole CLI with this command in it.</summary>
 	private static int PrintHelp(CliInvocation invocation)
 	{
-		CliOutput.Write(invocation, IssueBreakdownSpecs.IssueBreakdown, MetadataRenderer.RenderCommandHelp);
+		CliOutput.Write(invocation, MetadataPayloads.Help(invocation.Catalog, IssueBreakdownSpecs.IssueBreakdown), MetadataRenderer.RenderHelp);
 		return 0;
 	}
 
