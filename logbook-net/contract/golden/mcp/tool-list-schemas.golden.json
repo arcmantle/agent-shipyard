@@ -1,0 +1,500 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/list",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"tools": [
+						{
+							"description": "Archive a tracker entity.",
+							"inputSchema": {
+								"properties": {
+									"entityId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"entityId"
+								],
+								"type": "object"
+							},
+							"name": "entity_archive"
+						},
+						{
+							"description": "Move a tracker entity to a new parent.",
+							"inputSchema": {
+								"properties": {
+									"entityId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"newParentId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"entityId",
+									"newParentId"
+								],
+								"type": "object"
+							},
+							"name": "entity_move"
+						},
+						{
+							"description": "Update a tracker entity status.",
+							"inputSchema": {
+								"properties": {
+									"entityId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"status": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"entityId",
+									"status"
+								],
+								"type": "object"
+							},
+							"name": "entity_status"
+						},
+						{
+							"description": "Create an issue-breakdown draft without creating issue records.",
+							"inputSchema": {
+								"properties": {
+									"issues": {
+										"items": {
+											"properties": {
+												"acceptanceCriteria": {
+													"items": {
+														"minLength": 1,
+														"type": "string"
+													},
+													"type": "array"
+												},
+												"key": {
+													"minLength": 1,
+													"type": "string"
+												},
+												"outcome": {
+													"minLength": 1,
+													"type": "string"
+												},
+												"parentKey": {
+													"minLength": 1,
+													"type": "string"
+												},
+												"planEntryIds": {
+													"items": {
+														"minLength": 1,
+														"type": "string"
+													},
+													"type": "array"
+												},
+												"relationReferences": {
+													"items": {
+														"properties": {
+															"relationType": {
+																"minLength": 1,
+																"type": "string"
+															},
+															"targetId": {
+																"minLength": 1,
+																"type": "string"
+															},
+															"targetKey": {
+																"minLength": 1,
+																"type": "string"
+															},
+															"targetReference": {
+																"minLength": 1,
+																"type": "string"
+															}
+														},
+														"required": [
+															"relationType"
+														],
+														"type": "object"
+													},
+													"type": "array"
+												},
+												"scope": {
+													"items": {
+														"minLength": 1,
+														"type": "string"
+													},
+													"type": "array"
+												},
+												"title": {
+													"minLength": 1,
+													"type": "string"
+												},
+												"workMode": {
+													"minLength": 1,
+													"type": "string"
+												}
+											},
+											"required": [
+												"key",
+												"title",
+												"outcome",
+												"scope",
+												"workMode",
+												"acceptanceCriteria",
+												"relationReferences"
+											],
+											"type": "object"
+										},
+										"minItems": 1,
+										"type": "array"
+									},
+									"targetId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"targetId",
+									"issues"
+								],
+								"type": "object"
+							},
+							"name": "issue_breakdown_create"
+						},
+						{
+							"_meta": {
+								"ui": {
+									"resourceUri": "ui://agent-issues/issue-preview.html"
+								},
+								"ui/resourceUri": "ui://agent-issues/issue-preview.html"
+							},
+							"description": "Get a proposed issue breakdown for review.",
+							"inputSchema": {
+								"properties": {
+									"draftId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"draftId"
+								],
+								"type": "object"
+							},
+							"name": "issue_breakdown_preview"
+						},
+						{
+							"description": "Approve the exact proposed issue breakdown and create its issue graph.",
+							"inputSchema": {
+								"properties": {
+									"draftId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"snapshotDigest": {
+										"maxLength": 64,
+										"minLength": 64,
+										"pattern": "^[a-f0-9]+$",
+										"type": "string"
+									}
+								},
+								"required": [
+									"draftId",
+									"snapshotDigest"
+								],
+								"type": "object"
+							},
+							"name": "issue_breakdown_approve"
+						},
+						{
+							"description": "Search context summary sections within 65536 UTF-8 JSON bytes. Copy nextContinuation with the same query and view until null and join all sections. Order is the JSON tuple of section and immutable context key or normalized term, with term spelling as a tie-breaker. Definitions and bodies use returned resource_body references. Continuation is bound to the operation, tenant, workspace/project, trimmed query, view, order, and server process. Pages are live reads: earlier keys are not revisited and later matches use current data. Invalid continuation or oversized summaries return an error with no page.",
+							"inputSchema": {
+								"properties": {
+									"continuation": {
+										"maxLength": 2048,
+										"minLength": 1,
+										"type": "string"
+									},
+									"query": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"view": {
+										"enum": [
+											"all",
+											"global",
+											"initiatives"
+										],
+										"type": "string"
+									}
+								},
+								"type": "object"
+							},
+							"name": "context_search"
+						},
+						{
+							"description": "Find conflicting tracker context terms.",
+							"inputSchema": {
+								"properties": {
+									"query": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"view": {
+										"enum": [
+											"all",
+											"initiatives"
+										],
+										"type": "string"
+									}
+								},
+								"type": "object"
+							},
+							"name": "context_conflicts"
+						},
+						{
+							"description": "Create or edit a tracker context term.",
+							"inputSchema": {
+								"properties": {
+									"avoid": {
+										"items": {
+											"minLength": 1,
+											"type": "string"
+										},
+										"type": "array"
+									},
+									"definition": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"expectedContentHash": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"expectedRevision": {
+										"exclusiveMinimum": 0,
+										"maximum": 9007199254740991,
+										"type": "integer"
+									},
+									"scopeRef": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"term": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"term",
+									"definition"
+								],
+								"type": "object"
+							},
+							"name": "context_term_define"
+						},
+						{
+							"description": "Rename a tracker tenant.",
+							"inputSchema": {
+								"properties": {
+									"newTenantId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"previousTenantId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"previousTenantId",
+									"newTenantId"
+								],
+								"type": "object"
+							},
+							"name": "tenant_rename"
+						},
+						{
+							"description": "Inspect an entity revision restore and get a confirmation token.",
+							"inputSchema": {
+								"properties": {
+									"entityId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"revision": {
+										"exclusiveMinimum": 0,
+										"maximum": 9007199254740991,
+										"type": "integer"
+									}
+								},
+								"required": [
+									"entityId",
+									"revision"
+								],
+								"type": "object"
+							},
+							"name": "entity_restore_inspect"
+						},
+						{
+							"description": "Restore an entity revision after inspection confirmation.",
+							"inputSchema": {
+								"properties": {
+									"confirmationToken": {
+										"format": "uuid",
+										"pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|<uuid#1>|<uuid#2>)$",
+										"type": "string"
+									},
+									"entityId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"revision": {
+										"exclusiveMinimum": 0,
+										"maximum": 9007199254740991,
+										"type": "integer"
+									}
+								},
+								"required": [
+									"entityId",
+									"revision",
+									"confirmationToken"
+								],
+								"type": "object"
+							},
+							"name": "entity_restore"
+						},
+						{
+							"description": "Link two tracker entities with a relation.",
+							"inputSchema": {
+								"properties": {
+									"fromId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"relationType": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"toId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"fromId",
+									"relationType",
+									"toId"
+								],
+								"type": "object"
+							},
+							"name": "relation_link"
+						},
+						{
+							"description": "Remove a relation between two tracker entities.",
+							"inputSchema": {
+								"properties": {
+									"fromId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"relationType": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"toId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"fromId",
+									"relationType",
+									"toId"
+								],
+								"type": "object"
+							},
+							"name": "relation_unlink"
+						},
+						{
+							"description": "Read relation and linked Plan provenance summaries within 65536 serialized UTF-8 JSON bytes. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Copy nextContinuation into continuation with the same request until null; join all sections across pages. Continuation is bound to the entity, tenant, workspace/project, direction, type filters, and server process. Pages are live reads, not a snapshot: later keys use current metadata; removed links disappear; keys at or before the cursor are not revisited. Invalid continuation or oversized metadata returns a bounded error with no page. Bodies use separate detail reads.",
+							"inputSchema": {
+								"properties": {
+									"continuation": {
+										"maxLength": 2048,
+										"minLength": 1,
+										"type": "string"
+									},
+									"direction": {
+										"enum": [
+											"incoming",
+											"outgoing",
+											"both"
+										],
+										"type": "string"
+									},
+									"entityId": {
+										"minLength": 1,
+										"type": "string"
+									},
+									"types": {
+										"items": {
+											"minLength": 1,
+											"type": "string"
+										},
+										"type": "array"
+									}
+								},
+								"required": [
+									"entityId"
+								],
+								"type": "object"
+							},
+							"name": "relation_query"
+						},
+						{
+							"description": "Read next-in-line available issue candidates within 65536 UTF-8 JSON bytes. Resolves the scope to its initiative. Returns up to five candidates by default; limit accepts one to 20. Candidates sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation, blocked collection, dependency links, or continuation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes. Oversized responses return a bounded error with a complete CLI detail reference.",
+							"inputSchema": {
+								"properties": {
+									"limit": {
+										"default": 5,
+										"maximum": 20,
+										"minimum": 1,
+										"type": "integer"
+									},
+									"scopeId": {
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"scopeId"
+								],
+								"type": "object"
+							},
+							"name": "entity_next_work"
+						}
+					]
+				}
+			}
+		}
+	]
+}
