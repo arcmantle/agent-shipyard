@@ -6,15 +6,26 @@ import { retainedProbes } from "./rename.ts";
 
 // ---------- intended-difference rules ----------
 
+/**
+ * `rewrite` and `remove-line` change a string of the legacy side by the regular expression `match`. The two structural actions need no `match`:
+ * `split-frontmatter` takes a string value that holds an instruction text and gives it the shape of the .NET host: the value keeps the text after the
+ * frontmatter block, and a new sibling key `frontmatter` holds the block (empty without one). `add-field` adds the key that `path` names, which the legacy side does not have,
+ * with the JSON value in `replace`.
+ */
 export type IntendedDifference = {
 	id: string;
 	cases: string;
 	path: string;
-	action: "rewrite" | "remove-line";
-	match: string;
+	action: "rewrite" | "remove-line" | "split-frontmatter" | "add-field";
+	match?: string;
 	replace?: string;
 	reason: string;
 };
+
+const PATTERN_ACTIONS = ["rewrite", "remove-line"];
+
+/** The frontmatter block of an instruction text, as `splitInstructionMarkdown` of the TypeScript host finds it. */
+const FRONTMATTER = /^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?:\r?\n|$)/;
 
 export class RuleError extends Error {}
 
@@ -45,7 +56,7 @@ export function validateRules(value: unknown, source: string): IntendedDifferenc
 		const rule = entry as Record<string, unknown>;
 		const label = `rule ${index + 1}${typeof rule?.id === "string" ? ` (${rule.id})` : ""}`;
 		if (!rule || typeof rule !== "object") return fail(`${label} must be an object`);
-		for (const key of ["id", "cases", "path", "action", "match", "reason"]) {
+		for (const key of ["id", "cases", "path", "action", "reason"]) {
 			if (typeof rule[key] !== "string" || (rule[key] as string).trim() === "") return fail(`${label}: ${key} must be a non-empty string`);
 		}
 		const item = rule as unknown as IntendedDifference;
@@ -55,7 +66,20 @@ export function validateRules(value: unknown, source: string): IntendedDifferenc
 			return fail(`${label}: cases must name one surface and at least four letters of a case name, for example cli/*-help`);
 		}
 		if (!/^(\/[^/]+)+$/.test(item.path)) return fail(`${label}: path must be a JSON Pointer to one value, for example /stdout`);
-		if (item.action !== "rewrite" && item.action !== "remove-line") return fail(`${label}: action must be rewrite or remove-line`);
+		if (![...PATTERN_ACTIONS, "split-frontmatter", "add-field"].includes(item.action)) return fail(`${label}: action must be rewrite, remove-line, split-frontmatter or add-field`);
+		if (!PATTERN_ACTIONS.includes(item.action)) {
+			if (item.match !== undefined) return fail(`${label}: a ${item.action} rule has no match`);
+			if (item.action === "split-frontmatter" && item.replace !== undefined) return fail(`${label}: a split-frontmatter rule has no replace`);
+			if (item.action === "add-field") {
+				try {
+					JSON.parse(item.replace ?? "");
+				} catch {
+					return fail(`${label}: an add-field rule needs replace with the JSON text of the new value`);
+				}
+			}
+			return item;
+		}
+		if (typeof item.match !== "string" || item.match.trim() === "") return fail(`${label}: match must be a non-empty string`);
 		if (item.action === "rewrite" && typeof item.replace !== "string") return fail(`${label}: a rewrite rule needs replace`);
 		if (item.action === "remove-line" && item.replace !== undefined) return fail(`${label}: a remove-line rule has no replace`);
 		let pattern: RegExp;
@@ -114,11 +138,31 @@ export function applyIntended(caseId: string, legacy: Observation, rules: Intend
 	const expected = structuredClone(legacy);
 	for (const rule of rules) {
 		if (!globMatch(rule.cases, caseId)) continue;
+		if (rule.action === "add-field") {
+			const keys = pointerKeys(rule.path);
+			const last = keys.pop()!;
+			const parent = keys.reduce<unknown>((current, key) => child(current, key), expected);
+			if (!parent || typeof parent !== "object" || Array.isArray(parent) || Object.hasOwn(parent, last)) continue;
+			(parent as Record<string, unknown>)[last] = JSON.parse(rule.replace!);
+			use.set(rule.id, [...(use.get(rule.id) ?? []), caseId]);
+			continue;
+		}
 		const current = getAt(expected, rule.path);
 		if (typeof current !== "string") continue;
+		if (rule.action === "split-frontmatter") {
+			const keys = pointerKeys(rule.path);
+			const last = keys.pop()!;
+			const parent = keys.reduce<unknown>((value, key) => child(value, key), expected) as Record<string, unknown>;
+			if (Object.hasOwn(parent, "frontmatter")) continue;
+			const frontmatter = FRONTMATTER.exec(current)?.[0] ?? "";
+			parent[last] = current.slice(frontmatter.length);
+			parent.frontmatter = frontmatter;
+			use.set(rule.id, [...(use.get(rule.id) ?? []), caseId]);
+			continue;
+		}
 		const next = rule.action === "remove-line"
-			? current.split("\n").filter((line) => !new RegExp(rule.match).test(line)).join("\n")
-			: current.replace(new RegExp(rule.match, "g"), rule.replace ?? "");
+			? current.split("\n").filter((line) => !new RegExp(rule.match!).test(line)).join("\n")
+			: current.replace(new RegExp(rule.match!, "g"), rule.replace ?? "");
 		if (next === current) continue;
 		setAt(expected, rule.path, next);
 		use.set(rule.id, [...(use.get(rule.id) ?? []), caseId]);

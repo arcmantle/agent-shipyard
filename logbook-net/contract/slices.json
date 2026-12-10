@@ -531,6 +531,18 @@
 				"rpc:getSnapshotSignature"
 			],
 			"storage": []
+		},
+		{
+			"id": "instruction-reads",
+			"claimed": true,
+			"description": "The instruction defaults and the four read methods of the instruction store through the Local API host and the TypeScript HttpStore: retrieveInstruction (the instruction with its includes expanded and the source of each included fragment), previewInstruction (pending changes in place of the saved text), listInstructionSources and readInstructionSource. The .NET host installs the embedded defaults of its tool version when it starts, and a release never changes after its install. The instruction owner is the login (its authentication subject): personal overrides and personal fragments come from the owner's rows only. The cases read fixture releases (contract/instruction-fixtures, installed by the recorder and by the checks, which keep the release tables between cases), and the personal edits come in with importMigrationBundle. The .NET host splits the text of an instruction into the fields frontmatter and body in the results of readInstructionSource and previewInstruction, and a failure of the include rules in a preview has structured error data; the intended differences name both. The TypeScript host returns the whole text in body and the message only. The editing methods (save, commit, fragments, history, reset, restore, compare, dependencies) belong to the later issue Port the instruction editing RPC methods. The storage-driver contract has no group for the instruction store.",
+			"surfaces": [
+				"rpc:listInstructionSources",
+				"rpc:previewInstruction",
+				"rpc:readInstructionSource",
+				"rpc:retrieveInstruction"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -609,7 +621,7 @@
 		},
 		{
 			"group": "RPC owner: instruction-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
+			"reason": "The editing methods are owned by a later Port slice. No case drives them yet. The four read methods are claimed by the slice instruction-reads.",
 			"surfaces": [
 				"rpc:commitInstructionChanges",
 				"rpc:compareInstructionSource",
@@ -618,15 +630,11 @@
 				"rpc:inspectInstructionReset",
 				"rpc:inspectInstructionResetAll",
 				"rpc:listInstructionHistory",
-				"rpc:listInstructionSources",
-				"rpc:previewInstruction",
 				"rpc:readInstructionRevision",
-				"rpc:readInstructionSource",
 				"rpc:removeInstructionFragment",
 				"rpc:resetInstructionAll",
 				"rpc:resetInstructionSource",
 				"rpc:restoreInstructionRevision",
-				"rpc:retrieveInstruction",
 				"rpc:saveInstructionSource"
 			]
 		},

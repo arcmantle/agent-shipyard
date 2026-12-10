@@ -17,6 +17,15 @@ public static class InstructionKinds
 		InstructionKind.Fragment => "fragment",
 		_ => throw new ArgumentOutOfRangeException(nameof(kind))
 	};
+
+	/// <summary>The kind for a wire name (<c>agent</c>, <c>skill</c> or <c>fragment</c>), or null for any other text.</summary>
+	public static InstructionKind? FromWireName(string? name) => name switch
+	{
+		"agent" => InstructionKind.Agent,
+		"skill" => InstructionKind.Skill,
+		"fragment" => InstructionKind.Fragment,
+		_ => null
+	};
 }
 
 /// <summary>One source file below the plugin folder. <see cref="Path"/> uses <c>/</c>, for example <c>skills/tdd/SKILL.md</c>.</summary>

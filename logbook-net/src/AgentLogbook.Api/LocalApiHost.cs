@@ -2,7 +2,9 @@ using System.Net;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Instructions;
 using AgentLogbook.Storage.Postgres;
+using AgentLogbook.Storage.Postgres.Instructions;
 
 namespace AgentLogbook.Api;
 
@@ -91,6 +93,8 @@ public sealed class LocalApiHost : IAsyncDisposable
 		try
 		{
 			await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
+			// The instruction defaults of this tool version. The host serves the instruction reads for that release.
+			await InstructionDefaultsStore.ImportAsync(dataSource, EmbeddedInstructions.CreateBundle(toolVersion), cancellationToken: cancellationToken);
 
 			host = await ApiHost.StartAsync(
 				new ApiHostOptions

@@ -157,6 +157,8 @@ Each store gets its own project identity (the host has one tenant), and an ident
 
 `contract/intended-differences.json` holds the approved differences. A rule has `id`, `cases` (glob), `path` (JSON Pointer to one string), `action` (`rewrite` or `remove-line`), `match` (regular expression), `replace` (rewrite only), and `reason`.
 
+Two structural actions need no `match`. `split-frontmatter`: `path` names a string that holds an instruction text; the legacy value keeps the text after the frontmatter block and a new sibling key `frontmatter` holds the block (empty without one). `add-field`: `path` names a key that the legacy side does not have, and `replace` is the JSON text of its value. A structural rule counts as used only when it adds the key.
+
 - A rule changes the legacy expectation only. The candidate is never changed, so a rule cannot approve a candidate defect. Rules touch string values only, so they cannot hide a status, exit code, type, or `null` difference.
 - Rules must be narrow. The tool rejects a rule when the `cases` glob does not name a surface and part of a case name (`cli/*` is rejected, `cli/*-help` is allowed), the path is not a pointer to one value, or the `match` pattern matches common text such as an empty string, a space, or one letter.
 - The report lists the cases that each rule changed. A rule that changed no case is reported as `UNUSED` (only when all cases ran); `--fail-on-unused` makes that a failure.

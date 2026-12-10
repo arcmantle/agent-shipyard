@@ -1,0 +1,25 @@
+{
+	"version": "1.0.0",
+	"items": [
+		{
+			"key": "agent/demo-agent",
+			"kind": "agent",
+			"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n"
+		},
+		{
+			"key": "fragment/inner",
+			"kind": "fragment",
+			"body": "Inner text.\n"
+		},
+		{
+			"key": "fragment/outer",
+			"kind": "fragment",
+			"body": "Old outer.\n"
+		},
+		{
+			"key": "skill/demo",
+			"kind": "skill",
+			"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n\nDemo ends.\n"
+		}
+	]
+}

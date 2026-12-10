@@ -1,0 +1,43 @@
+{
+	"id": "rpc/read-instruction-source",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "agent/demo-agent"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/missing"
+			},
+			"expectError": true
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "9.9.9",
+				"key": "skill/demo"
+			},
+			"expectError": true
+		}
+	]
+}

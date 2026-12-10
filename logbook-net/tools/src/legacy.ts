@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import path from "node:path";
+import { loadInstructionFixtures } from "./instruction-fixtures.ts";
 import { legacyStoreMcpCommand } from "./legacy-mcp.ts";
 import type { CliTarget, RpcTarget } from "./recorder.ts";
 
@@ -42,6 +43,8 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 	let site: Server | undefined;
 	try {
 		await api.migratePgDatabase(adminPool);
+		// The instruction defaults that the instruction cases read (contract/instruction-fixtures). The release tables hold no tenant data, so the cleanup keeps them.
+		for (const bundle of loadInstructionFixtures()) await api.installInstructionBundle(adminPool, bundle);
 		const authProvider = new api.LocalAuthProvider({ secret: "parity-recorder-only-secret" });
 		server = api.createApiServer({
 			authMetadata: { provider: "entra", tenantId: "tenant-a", clientId: "client-a" },

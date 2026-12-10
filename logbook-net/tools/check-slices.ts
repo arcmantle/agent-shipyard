@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { SQL } from "bun";
 import { loadCases } from "./src/cases.ts";
+import { FIXTURE_TABLES, installFixturesWithSql } from "./src/instruction-fixtures.ts";
 
 const toolsRoot = import.meta.dir;
 const netRoot = path.resolve(toolsRoot, "..");
@@ -73,8 +74,10 @@ const apiUrl = await new Promise<string>((resolve, reject) => {
 });
 
 const database = new SQL(pgUrl);
+// The release tables of the instruction defaults hold no tenant data: the fixture releases of the parity cases stay installed.
+await installFixturesWithSql(database);
 const emptyTables = async () => {
-	const tables = (await database`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'`).map((row: { tablename: string }) => `"${row.tablename}"`);
+	const tables = (await database`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'`).map((row: { tablename: string }) => row.tablename).filter((name: string) => !FIXTURE_TABLES.includes(name)).map((name: string) => `"${name}"`);
 	await database.unsafe(`TRUNCATE ${tables.join(", ")} RESTART IDENTITY CASCADE`);
 };
 

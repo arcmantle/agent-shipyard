@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Instructions;
+using AgentLogbook.Storage.Postgres.Instructions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -33,7 +36,7 @@ internal static partial class LocalApiHost
 		var running = await Instance.Value;
 		await using var connection = new NpgsqlConnection(running.AdminConnectionString);
 		await connection.OpenAsync();
-		await using var list = new NpgsqlCommand("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'", connection);
+		await using var list = new NpgsqlCommand("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('schema_migrations', 'instruction_bundles', 'instruction_defaults')", connection);
 		var tables = new List<string>();
 		await using (var reader = await list.ExecuteReaderAsync())
 		{
@@ -169,7 +172,27 @@ internal static partial class LocalApiHost
 			}
 		}
 
+		await InstallInstructionFixturesAsync(adminConnectionString);
 		return new Running(container, host, shipyardHome, await url.Task, new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = HostDatabase, Username = HostRole, Password = HostPassword }.ConnectionString);
+	}
+
+	/// <summary>
+	/// Installs the fixture releases that the instruction cases read (<c>contract/instruction-fixtures</c>), as the TypeScript recorder does.
+	/// The release tables hold no tenant data, so <see cref="EmptyTablesAsync"/> keeps them.
+	/// </summary>
+	private static async Task InstallInstructionFixturesAsync(string adminConnectionString)
+	{
+		var connection = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = HostDatabase, Username = HostRole, Password = HostPassword };
+		await using var dataSource = NpgsqlDataSource.Create(connection);
+		foreach (var file in Directory.EnumerateFiles(Path.Combine(ContractPaths.Contract, "instruction-fixtures"), "*.json").Order(StringComparer.Ordinal))
+		{
+			using var document = JsonDocument.Parse(await File.ReadAllTextAsync(file));
+			var root = document.RootElement;
+			var items = root.GetProperty("items").EnumerateArray()
+				.Select(item => new InstructionItem(item.GetProperty("key").GetString()!, InstructionKinds.FromWireName(item.GetProperty("kind").GetString())!.Value, item.GetProperty("body").GetString()!))
+				.ToList();
+			await InstructionDefaultsStore.ImportAsync(dataSource, new InstructionBundle(root.GetProperty("version").GetString()!, items));
+		}
 	}
 
 	[GeneratedRegex(@"listening on (http://\S+) ")]

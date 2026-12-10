@@ -341,6 +341,29 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<IReadOnlyList<IssueCommentHistoryEntry>>(IssueCommentRpc.ListHistoryMethod, new ListIssueCommentHistoryRequest(commentId), cancellationToken)
 		?? throw new HttpStoreProtocolException(IssueCommentRpc.ListHistoryMethod, "the result is empty.");
 
+	/// <summary>One instruction of a release with its includes expanded. The release is the version of the instruction defaults.</summary>
+	public async Task<RetrievedInstruction> RetrieveInstructionAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		await CallAsync<RetrievedInstruction>(InstructionRpc.RetrieveMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.RetrieveMethod, "the result is empty.");
+
+	/// <summary>
+	/// An instruction with pending changes, includes expanded. A change without <c>Frontmatter</c> holds the complete text in <c>Body</c>;
+	/// with it, the text is <c>Frontmatter + Body</c>. The result splits the expanded text into frontmatter and body.
+	/// </summary>
+	public async Task<InstructionPreview> PreviewInstructionAsync(string version, string key, IReadOnlyList<PreviewInstructionChange> changes, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionPreview>(InstructionRpc.PreviewMethod, new PreviewInstructionRequest { Version = version, Key = key, Changes = [.. changes] }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.PreviewMethod, "the result is empty.");
+
+	/// <summary>Every instruction of a release with its source.</summary>
+	public async Task<InstructionCatalog> ListInstructionSourcesAsync(string version, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionCatalog>(InstructionRpc.ListSourcesMethod, new ListInstructionSourcesRequest { Version = version }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.ListSourcesMethod, "the result is empty.");
+
+	/// <summary>The source of one instruction, with the frontmatter and the body apart.</summary>
+	public async Task<InstructionSourceDocument> ReadInstructionSourceAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(InstructionRpc.ReadSourceMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.ReadSourceMethod, "the result is empty.");
+
 	/// <summary>Stores a proposed issue graph for a target. The issues keep the JSON of the input.</summary>
 	public async Task<IssueBreakdownDraft> CreateIssueBreakdownDraftAsync(string targetId, System.Text.Json.Nodes.JsonArray issues, CancellationToken cancellationToken = default) =>
 		await CallAsync<IssueBreakdownDraft>(IssueBreakdownRpc.CreateMethod, new CreateIssueBreakdownDraftRequest(targetId, issues), cancellationToken)

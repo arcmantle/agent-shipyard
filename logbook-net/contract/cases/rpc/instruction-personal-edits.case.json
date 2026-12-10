@@ -1,0 +1,130 @@
+{
+	"id": "rpc/instruction-personal-edits",
+	"surface": "rpc",
+	"steps": [
+		{
+			"as": "counts",
+			"method": "importMigrationBundle",
+			"params": {
+				"bundle": {
+					"chains": {
+						"entities": [],
+						"contexts": [],
+						"contextTerms": [],
+						"issueComments": [],
+						"planEntries": [],
+						"users": []
+					},
+					"relations": [],
+					"issueBreakdownDrafts": [],
+					"projectSettings": [],
+					"instructions": {
+						"overrides": [
+							{
+								"itemKey": "fragment/outer",
+								"kind": "fragment",
+								"body": "My outer.\n<!-- include:fragment/inner -->\n",
+								"revision": 2,
+								"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+								"defaultVersion": "1.0.0"
+							},
+							{
+								"itemKey": "skill/demo",
+								"kind": "skill",
+								"body": "---\nname: demo\ndescription: My demo.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+								"revision": 2,
+								"contentHash": "6f71cb870dd307afd1bc1287c8d47b0d6e0d3cfc5102edb87d09715aec49da50",
+								"defaultVersion": "2.0.0"
+							}
+						],
+						"personalFragments": [
+							{
+								"itemKey": "fragment/mine",
+								"body": "Mine.\n",
+								"revision": 1,
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"removed": false
+							}
+						],
+						"history": []
+					}
+				}
+			}
+		},
+		{
+			"method": "retrieveInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo"
+			}
+		},
+		{
+			"method": "retrieveInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/outer"
+			}
+		},
+		{
+			"method": "listInstructionSources",
+			"params": {
+				"version": "2.0.0"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/outer"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine"
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo"
+			}
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/mine",
+						"body": "Pending mine.\n"
+					}
+				]
+			}
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/mine",
+						"body": "<!-- include:fragment/missing -->"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "retrieveInstruction",
+			"params": {
+				"version": "1.0.0",
+				"key": "skill/demo"
+			}
+		}
+	]
+}
