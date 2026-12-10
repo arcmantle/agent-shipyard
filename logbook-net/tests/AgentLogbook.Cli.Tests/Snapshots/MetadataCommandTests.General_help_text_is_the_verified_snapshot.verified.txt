@@ -28,7 +28,7 @@ Commands:
   list-tenants      List the tenants currently present in the selected database.
   delete-tenant     Delete one tenant and all of its rows from the selected database.
   rename-tenant     Rename one tenant namespace across the selected database.
-  export            Export a project archive.
+  export            Export a project archive, or an initiative Markdown report.
   import            Restore a project archive to an empty destination.
   sql               Run a read-only SQL query against the active local PostgreSQL database.
   backfill-bodies   Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.

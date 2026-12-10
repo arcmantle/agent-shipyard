@@ -220,9 +220,11 @@
     },
     {
       "name": "export",
-      "summary": "Export a project archive.",
+      "summary": "Export a project archive, or an initiative Markdown report.",
       "usage": [
-        "agent-logbook export project [--output \u003Cpath\u003E] [--include-instructions] [--force]"
+        "agent-logbook export \u003CinitiativeId\u003E [--output \u003Cpath\u003E] [--force]",
+        "agent-logbook export project [--output \u003Cpath\u003E] [--include-instructions] [--force]",
+        "agent-logbook export \u003CinitiativeId|project\u003E --single-file [--output \u003Cfile\u003E]"
       ]
     },
     {
