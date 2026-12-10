@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import type { CliCase, McpCase, McpStep, RpcCase, SavedLoginSeed, SiteCase } from "./cases.ts";
+import { CLI_FIXTURE_RELEASE } from "./instruction-fixtures.ts";
 import { createNormalizer } from "./normalize.ts";
 
 export type Observation = Record<string, unknown>;
@@ -11,7 +12,18 @@ export class RecordingError extends Error {}
 
 /** `storeMcpCommand` starts an MCP server that works over the store of the case, for a case with `needsStore`: the TypeScript release server cannot (see legacy-mcp.ts). */
 /** `savedLoginFormat` "net" seeds saved logins as the .NET tool keeps them (a file in the Shipyard data folder and one credential for each login); the default is the TypeScript credential. */
-export type CliTarget = { command: string[]; timeoutMs?: number; storeMcpCommand?: string[]; savedLoginFormat?: "net" };
+export type CliTarget = {
+	command: string[];
+	timeoutMs?: number;
+	storeMcpCommand?: string[];
+	savedLoginFormat?: "net";
+	/**
+	 * Makes the target read the fixture instruction release (CLI_FIXTURE_RELEASE) in a case with `instructionRelease`. It runs after the home and workspace exist and before the
+	 * setup commands. It returns the names that the output of the target uses for the release, which the normalizer writes as the fixture release, and it may change `env`
+	 * and give a `dispose` that runs when the case ends. This is test-only: no shipped command has an override of its release.
+	 */
+	instructionRelease?(workspace: string, env: Record<string, string>): Promise<{ releaseNames: string[]; dispose?(): void }>;
+};
 /** `projectIdentityHeader` is the name of the header that carries the project identity: the TypeScript release and the .NET host name it differently. */
 export type RpcTarget = {
 	url: string;
@@ -28,7 +40,7 @@ const PASSTHROUGH_ENV = ["PATH", "LANG", "TMPDIR", "SystemRoot", "AGENT_LOGBOOK_
 
 const FAKE_CREDENTIAL_TOOL = path.join(import.meta.dir, "fake-credential-tool.ts");
 
-type Prepared = { root: string; home: string; workspace: string; env: Record<string, string>; bindings: Record<string, unknown>; literals: Record<string, string> };
+type Prepared = { dispose: () => void; root: string; home: string; workspace: string; env: Record<string, string>; bindings: Record<string, unknown>; literals: Record<string, string> };
 
 /**
  * Creates the isolated home and workspace of a CLI or MCP case and runs its setup commands. A clean environment: no user settings reach the recording.
@@ -41,6 +53,8 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 	const workspace = path.join(root, testCase.workspace.folder);
 	mkdirSync(home);
 	mkdirSync(workspace);
+	let releaseNames: string[] = [];
+	let disposeRelease: (() => void) | undefined;
 	try {
 		for (const [file, content] of Object.entries(testCase.workspace.files ?? {})) {
 			const target = path.resolve(workspace, file);
@@ -52,6 +66,14 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 		for (const key of PASSTHROUGH_ENV) if (process.env[key] !== undefined) env[key] = process.env[key]!;
 		if ("fakeCredentialStore" in testCase && testCase.fakeCredentialStore) installFakeCredentialTools(root, env, testCase.id);
 		if ("savedLogins" in testCase && testCase.savedLogins) seedSavedLogins(target, testCase.savedLogins, home, env.FAKE_CREDENTIAL_STORE);
+
+		// A TypeScript MCP case with a store runs a server that is built for the fixture release (legacy-mcp.ts).
+		if (testCase.instructionRelease && !(testCase.surface === "mcp" && testCase.needsStore && target.storeMcpCommand)) {
+			if (!target.instructionRelease) throw new RecordingError(`${testCase.id}: this target cannot read the fixture instruction release`);
+			const prepared = await target.instructionRelease(workspace, env);
+			releaseNames = prepared.releaseNames;
+			disposeRelease = prepared.dispose;
+		}
 
 		// Setup commands run first in the same home and workspace. Their JSON output binds `${name.field}` for later arguments.
 		const bindings: Record<string, unknown> = {};
@@ -79,8 +101,13 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 		literals[`local-${user}`] = "<local-tenant>";
 		literals[`Local ${user.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ")}`] = "<local-tenant-name>";
 		if (env.AGENT_LOGBOOK_API_URL) literals[env.AGENT_LOGBOOK_API_URL.replace(/\/+$/, "")] = "<data-store>";
-		return { root, home, workspace, env, bindings, literals };
+		// The release has one name in the golden files, whatever name the implementation uses for it.
+		for (const name of releaseNames) literals[name] = CLI_FIXTURE_RELEASE;
+		// The .NET host names the login (the OS user) as the owner of an instruction inspection, where the TypeScript store has none. The login is masked in a text output; a JSON value is masked in recordCli.
+		if (testCase.instructionRelease) for (const quote of ["\"", "\\\""]) literals[`${quote}userId${quote}: ${quote}${userInfo().username}${quote}`] = `${quote}userId${quote}: ${quote}<actor>${quote}`;
+		return { dispose: () => disposeRelease?.(), root, home, workspace, env, bindings, literals };
 	} catch (error) {
+		disposeRelease?.();
 		rmSync(root, { recursive: true, force: true });
 		throw error;
 	}
@@ -123,7 +150,7 @@ function seedSavedLogins(target: CliTarget, logins: SavedLoginSeed[], home: stri
 }
 
 export async function recordCli(target: CliTarget, testCase: CliCase): Promise<Observation> {
-	const { root, workspace, env, bindings, literals } = await prepareCase(target, testCase);
+	const { dispose, root, workspace, env, bindings, literals } = await prepareCase(target, testCase);
 	try {
 		const { stdout, stderr, exitCode } = await runCli(target, testCase.id, substituteArgv(testCase.argv, bindings, testCase.id), workspace, env);
 		const expected = testCase.expectExitCode ?? 0;
@@ -138,15 +165,16 @@ export async function recordCli(target: CliTarget, testCase: CliCase): Promise<O
 				throw new RecordingError(`${testCase.id}: stdout is not JSON: ${stdout.slice(0, 200)}`);
 			}
 		}
-		return createNormalizer(literals)({ exitCode, stdout: parsed, stderr }) as Observation;
+		return createNormalizer(literals)({ exitCode, stdout: testCase.instructionRelease ? maskActor(parsed, userInfo().username) : parsed, stderr }) as Observation;
 	} finally {
+		dispose();
 		rmSync(root, { recursive: true, force: true });
 	}
 }
 
 /** Runs the CLI with `--mcp` and records the response of each step, then closes the input and records the exit code and standard error. */
 export async function recordMcp(target: CliTarget, testCase: McpCase): Promise<Observation> {
-	const { root, workspace, env, bindings, literals } = await prepareCase(target, testCase);
+	const { dispose, root, workspace, env, bindings, literals } = await prepareCase(target, testCase);
 	try {
 		const timeoutMs = target.timeoutMs ?? 60_000;
 		let child: ReturnType<typeof Bun.spawn>;
@@ -181,19 +209,20 @@ export async function recordMcp(target: CliTarget, testCase: McpCase): Promise<O
 				if (index === 0) send({ jsonrpc: "2.0", method: "notifications/initialized" });
 				const result = (response as { result?: unknown }).result;
 				if (step.as) bindings[step.as] = result;
-				steps.push({ method: step.method, response: selectResponse(response, step, label) });
+				steps.push({ method: step.method, response: selectResponse(testCase.instructionRelease ? parseJsonText(response) : response, step, label) });
 			}
 			(child.stdin as import("bun").FileSink).end();
 			const exitCode = await child.exited;
 			const stdoutRest = [];
 			for await (const line of lines) stdoutRest.push(line);
 			if (timedOut) throw new RecordingError(`${testCase.id}: process did not finish within ${timeoutMs} ms`);
-			return createNormalizer(literals)({ steps, exitCode, stdoutAfterClose: stdoutRest, stderr: await stderrText }) as Observation;
+			return createNormalizer(literals)({ steps: testCase.instructionRelease ? maskActor(steps, userInfo().username) : steps, exitCode, stdoutAfterClose: stdoutRest, stderr: await stderrText }) as Observation;
 		} finally {
 			clearTimeout(timer);
 			child.kill();
 		}
 	} finally {
+		dispose();
 		rmSync(root, { recursive: true, force: true });
 	}
 }
@@ -227,6 +256,24 @@ async function nextResponse(lines: AsyncGenerator<string>, id: number, label: st
 		if (message.jsonrpc !== "2.0") throw new RecordingError(`${label}: standard output has a line that is not a JSON-RPC message: ${next.value.slice(0, 200)}`);
 		if (message.method === undefined && message.id === id) return message;
 	}
+}
+
+/**
+ * The text block of a tool result holds the JSON text of the result. The key order of that text is not behavior, and the intended differences of the .NET host change
+ * fields of the result, so a case with `instructionRelease` compares the parsed JSON: a text block that is a JSON object or array becomes that value.
+ * `selectResponse` then applies `omit` and `pick` to the parsed value.
+ */
+function parseJsonText(response: unknown): unknown {
+	const copy = structuredClone(response) as { result?: { content?: { type?: string; text?: unknown }[] } };
+	for (const block of copy.result?.content ?? []) {
+		if (block.type !== "text" || typeof block.text !== "string" || !/^[{\[]/.test(block.text)) continue;
+		try {
+			block.text = JSON.parse(block.text);
+		} catch {
+			// Text that only looks like JSON stays as it is.
+		}
+	}
+	return copy;
 }
 
 function selectResponse(response: unknown, step: McpStep, label: string): unknown {

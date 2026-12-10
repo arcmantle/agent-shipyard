@@ -1,0 +1,138 @@
+{
+	"id": "mcp/instruction-inspect",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-instruction-inspect"
+	},
+	"needsStore": true,
+	"instructionRelease": true,
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_update",
+				"arguments": {
+					"request": {
+						"action": "save",
+						"key": "fragment/inner",
+						"body": "Edited inner.\n",
+						"expectedRevision": 1
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "compare",
+						"key": "fragment/inner"
+					}
+				}
+			},
+			"omit": [
+				"/content/0/text/documentHash"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "compare",
+						"key": "skill/none"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "dependencies",
+						"key": "fragment/inner"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "dependencies",
+						"key": "skill/demo"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "dependencies",
+						"key": "skill/none"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "preview",
+						"key": "skill/demo",
+						"changes": [
+							{
+								"key": "fragment/inner",
+								"body": "Pending inner.\n"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_inspect",
+				"arguments": {
+					"request": {
+						"action": "preview",
+						"key": "skill/demo",
+						"changes": [
+							{
+								"key": "fragment/inner",
+								"body": "<!-- include:fragment/nothing -->\n"
+							}
+						]
+					}
+				}
+			}
+		}
+	]
+}

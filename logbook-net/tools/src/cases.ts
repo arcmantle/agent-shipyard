@@ -16,6 +16,8 @@ export type CliCase = {
 	fakeCredentialStore?: boolean;
 	/** Remote saved logins that exist before the case runs (the last one is active). Needs fakeCredentialStore. A real login needs a person and a real Azure tenant, so a case cannot create one. */
 	savedLogins?: SavedLoginSeed[];
+	/** The case reads the fixture instruction release (CLI_FIXTURE_RELEASE): the recorder makes the implementation read the fixture defaults under that name. */
+	instructionRelease?: boolean;
 };
 /**
  * `unordered` lists JSON Pointers into the response `result` of an array whose order the TypeScript host leaves open (a read without ORDER BY, or an order by
@@ -42,6 +44,8 @@ export type McpCase = {
 	workspace: { folder: string; files?: Record<string, string> };
 	setup?: { argv: string[]; as?: string }[];
 	needsStore?: boolean;
+	/** The case reads the fixture instruction release, as for a CLI case. */
+	instructionRelease?: boolean;
 	steps: McpStep[];
 };
 /** One request of a site case: a GET of a website route under `/api`. `as` binds the parsed JSON body; `expectStatus` is the HTTP status that the case expects (default 200). */
@@ -81,6 +85,7 @@ export function validateCase(value: unknown, source: string): Case {
 			}
 		}
 		if (item.needsStore !== undefined && (item.surface !== "mcp" || typeof item.needsStore !== "boolean")) return fail("needsStore must be a boolean and applies to mcp cases only");
+		if (item.instructionRelease !== undefined && typeof item.instructionRelease !== "boolean") return fail("instructionRelease must be a boolean");
 		if (item.fakeCredentialStore !== undefined && (item.surface !== "cli" || typeof item.fakeCredentialStore !== "boolean")) return fail("fakeCredentialStore must be a boolean and applies to cli cases only");
 		if (item.savedLogins !== undefined) {
 			const valid = item.surface === "cli" && item.fakeCredentialStore === true && Array.isArray(item.savedLogins) && item.savedLogins.length > 0

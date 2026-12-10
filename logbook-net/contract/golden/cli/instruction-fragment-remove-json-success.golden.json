@@ -1,0 +1,15 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"body": "Mine.\n",
+		"key": "fragment/mine",
+		"kind": "fragment",
+		"source": {
+			"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+			"revision": 2,
+			"type": "personal"
+		},
+		"version": "2.0.0"
+	}
+}

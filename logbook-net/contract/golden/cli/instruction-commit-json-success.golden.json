@@ -1,0 +1,24 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"changes": [
+			{
+				"operation": "save",
+				"source": {
+					"body": "Committed inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			}
+		],
+		"version": "2.0.0"
+	}
+}

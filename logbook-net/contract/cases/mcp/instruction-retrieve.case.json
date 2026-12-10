@@ -1,0 +1,62 @@
+{
+	"id": "mcp/instruction-retrieve",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-instruction-retrieve"
+	},
+	"needsStore": true,
+	"instructionRelease": true,
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_retrieve",
+				"arguments": {
+					"key": "skill/demo"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_retrieve",
+				"arguments": {
+					"key": "agent/demo-agent"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_retrieve",
+				"arguments": {
+					"key": "skill/demo",
+					"offset": 40
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_retrieve",
+				"arguments": {
+					"key": "skill/none"
+				}
+			}
+		}
+	]
+}

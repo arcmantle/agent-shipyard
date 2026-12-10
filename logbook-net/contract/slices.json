@@ -535,33 +535,45 @@
 		{
 			"id": "instruction-reads",
 			"claimed": true,
-			"description": "The instruction defaults and the four read methods of the instruction store through the Local API host and the TypeScript HttpStore: retrieveInstruction (the instruction with its includes expanded and the source of each included fragment), previewInstruction (pending changes in place of the saved text), listInstructionSources and readInstructionSource. The .NET host installs the embedded defaults of its tool version when it starts, and a release never changes after its install. The instruction owner is the login (its authentication subject): personal overrides and personal fragments come from the owner's rows only. The cases read fixture releases (contract/instruction-fixtures, installed by the recorder and by the checks, which keep the release tables between cases), and the personal edits come in with importMigrationBundle. The .NET host splits the text of an instruction into the fields frontmatter and body in the results of readInstructionSource and previewInstruction, and a failure of the include rules in a preview has structured error data; the intended differences name both. The TypeScript host returns the whole text in body and the message only. The editing methods belong to the slice instruction-edits, and the history, restore and reset methods to the slice instruction-history-reset. The storage-driver contract has no group for the instruction store.",
+			"description": "The instruction defaults and the four read methods of the instruction store through the Local API host and the TypeScript HttpStore: retrieveInstruction (the instruction with its includes expanded and the source of each included fragment), previewInstruction (pending changes in place of the saved text), listInstructionSources and readInstructionSource. The .NET host installs the embedded defaults of its tool version when it starts, and a release never changes after its install. The instruction owner is the login (its authentication subject): personal overrides and personal fragments come from the owner's rows only. The cases read fixture releases (contract/instruction-fixtures, installed by the recorder and by the checks, which keep the release tables between cases), and the personal edits come in with importMigrationBundle. The .NET host splits the text of an instruction into the fields frontmatter and body in the results of readInstructionSource and previewInstruction, and a failure of the include rules in a preview has structured error data; the intended differences name both. The TypeScript host returns the whole text in body and the message only. The editing methods belong to the slice instruction-edits, and the history, restore and reset methods to the slice instruction-history-reset. The storage-driver contract has no group for the instruction store. The instruction CLI commands run in the cases cli/instruction-<command>-json-success and -human-success. The cases read the fixture release 2.0.0 (case field instructionRelease): the TypeScript CLI has the fixture defaults installed in its SQLite store under its own release name, and the harness sends the .NET tool to the fixture release by a proxy that rewrites the version parameter of each call. This is test-only; no shipped command has a release override. The TypeScript CLI works on a local store, so an inspection owner is { type: local }, where the .NET host gives the cloud shape; the intended differences name each result. The .NET human output prints the same indented JSON as the TypeScript command, with the whole text in body and the TypeScript key order. The tools/call cases mcp/instruction-<tool> run the TypeScript tool code over a SQLite store with the fixture release (needsStore and instructionRelease): the case compares the parsed JSON of each text block, and the intended differences name the source split, the owner shape and the revision-conflict message. The documentHash of a comparison is left out (omit), because it hashes the owner and the text.",
 			"surfaces": [
 				"rpc:listInstructionSources",
 				"rpc:previewInstruction",
 				"rpc:readInstructionSource",
-				"rpc:retrieveInstruction"
+				"rpc:retrieveInstruction",
+				"cli:instruction list",
+				"cli:instruction preview",
+				"cli:instruction retrieve",
+				"mcp:instruction_retrieve"
 			],
 			"storage": []
 		},
 		{
 			"id": "instruction-edits",
 			"claimed": true,
-			"description": "The six editing methods of the instruction store through the Local API host and the TypeScript HttpStore: saveInstructionSource, compareInstructionSource, inspectInstructionDependencies, createInstructionFragment, removeInstructionFragment and commitInstructionChanges. The instruction owner is the login (its authentication subject): every edit works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A save, a fragment create, a fragment removal and a commit keep the TypeScript rules and the order of its checks: a stale or missing revision, a source that breaks the include rules, a fragment that exists, a fragment that is not personal or is still included. Conflicts and refusals have the structured error data of the TypeScript host (instructionWriteError and instructionFragmentError with reason, currentSource and affectedReferences) and its messages, including the JSON text of the stored source in a revision conflict message. A commit is checked as a whole and writes nothing when one change fails. The cases read the fixture releases of the instruction-reads slice. The .NET host takes the text of a save, a create and a commit change as frontmatter plus body in two fields (or the whole text in body, as the TypeScript host does) and gives every source (a result, and currentSource in error data) split in frontmatter and body; the intended differences name each result. The history, restore and reset methods belong to the slice instruction-history-reset. The storage-driver contract has no group for the instruction store.",
+			"description": "The six editing methods of the instruction store through the Local API host and the TypeScript HttpStore: saveInstructionSource, compareInstructionSource, inspectInstructionDependencies, createInstructionFragment, removeInstructionFragment and commitInstructionChanges. The instruction owner is the login (its authentication subject): every edit works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A save, a fragment create, a fragment removal and a commit keep the TypeScript rules and the order of its checks: a stale or missing revision, a source that breaks the include rules, a fragment that exists, a fragment that is not personal or is still included. Conflicts and refusals have the structured error data of the TypeScript host (instructionWriteError and instructionFragmentError with reason, currentSource and affectedReferences) and its messages, including the JSON text of the stored source in a revision conflict message. A commit is checked as a whole and writes nothing when one change fails. The cases read the fixture releases of the instruction-reads slice. The .NET host takes the text of a save, a create and a commit change as frontmatter plus body in two fields (or the whole text in body, as the TypeScript host does) and gives every source (a result, and currentSource in error data) split in frontmatter and body; the intended differences name each result. The history, restore and reset methods belong to the slice instruction-history-reset. The storage-driver contract has no group for the instruction store. The instruction CLI commands run in the cases cli/instruction-<command>-json-success and -human-success. The cases read the fixture release 2.0.0 (case field instructionRelease): the TypeScript CLI has the fixture defaults installed in its SQLite store under its own release name, and the harness sends the .NET tool to the fixture release by a proxy that rewrites the version parameter of each call. This is test-only; no shipped command has a release override. The TypeScript CLI works on a local store, so an inspection owner is { type: local }, where the .NET host gives the cloud shape; the intended differences name each result. The .NET human output prints the same indented JSON as the TypeScript command, with the whole text in body and the TypeScript key order. The tools/call cases mcp/instruction-<tool> run the TypeScript tool code over a SQLite store with the fixture release (needsStore and instructionRelease): the case compares the parsed JSON of each text block, and the intended differences name the source split, the owner shape and the revision-conflict message. The documentHash of a comparison is left out (omit), because it hashes the owner and the text.",
 			"surfaces": [
 				"rpc:commitInstructionChanges",
 				"rpc:compareInstructionSource",
 				"rpc:createInstructionFragment",
 				"rpc:inspectInstructionDependencies",
 				"rpc:removeInstructionFragment",
-				"rpc:saveInstructionSource"
+				"rpc:saveInstructionSource",
+				"cli:instruction commit",
+				"cli:instruction compare",
+				"cli:instruction dependencies",
+				"cli:instruction fragment create",
+				"cli:instruction fragment remove",
+				"cli:instruction save",
+				"mcp:instruction_inspect",
+				"mcp:instruction_update"
 			],
 			"storage": []
 		},
 		{
 			"id": "instruction-history-reset",
 			"claimed": true,
-			"description": "The seven history, restore and reset methods of the instruction store through the Local API host and the TypeScript HttpStore: listInstructionHistory, readInstructionRevision, restoreInstructionRevision, resetInstructionSource, inspectInstructionReset, inspectInstructionResetAll and resetInstructionAll. The instruction owner is the login (its authentication subject): every write works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A release never changes: a reset writes a history row of the source type default and removes the override, and no method writes a default. The history lists the saved revisions of the owner, newest first (a personal fragment lists its saved revisions; a removal is not one). A restore saves the text of an older revision under the rules of a save. A reset keeps the revision checks and the include rules of the TypeScript host; Reset All checks the complete set of revisions (conflicts and invalid sets have the error data instructionResetAllError with reason and currentInspection) and writes nothing when one step fails. A non-integer expectedRevision answers invalid-source, as the TypeScript host does. The cases read the fixture releases of the instruction-reads slice. The .NET host gives every source in a result and in error data as frontmatter and body apart, and the owner of an inspection has the cloud shape; the intended differences name each result. The storage-driver contract has no group for the instruction store.",
+			"description": "The seven history, restore and reset methods of the instruction store through the Local API host and the TypeScript HttpStore: listInstructionHistory, readInstructionRevision, restoreInstructionRevision, resetInstructionSource, inspectInstructionReset, inspectInstructionResetAll and resetInstructionAll. The instruction owner is the login (its authentication subject): every write works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A release never changes: a reset writes a history row of the source type default and removes the override, and no method writes a default. The history lists the saved revisions of the owner, newest first (a personal fragment lists its saved revisions; a removal is not one). A restore saves the text of an older revision under the rules of a save. A reset keeps the revision checks and the include rules of the TypeScript host; Reset All checks the complete set of revisions (conflicts and invalid sets have the error data instructionResetAllError with reason and currentInspection) and writes nothing when one step fails. A non-integer expectedRevision answers invalid-source, as the TypeScript host does. The cases read the fixture releases of the instruction-reads slice. The .NET host gives every source in a result and in error data as frontmatter and body apart, and the owner of an inspection has the cloud shape; the intended differences name each result. The storage-driver contract has no group for the instruction store. The instruction CLI commands run in the cases cli/instruction-<command>-json-success and -human-success. The cases read the fixture release 2.0.0 (case field instructionRelease): the TypeScript CLI has the fixture defaults installed in its SQLite store under its own release name, and the harness sends the .NET tool to the fixture release by a proxy that rewrites the version parameter of each call. This is test-only; no shipped command has a release override. The TypeScript CLI works on a local store, so an inspection owner is { type: local }, where the .NET host gives the cloud shape; the intended differences name each result. The .NET human output prints the same indented JSON as the TypeScript command, with the whole text in body and the TypeScript key order. The tools/call cases mcp/instruction-<tool> run the TypeScript tool code over a SQLite store with the fixture release (needsStore and instructionRelease): the case compares the parsed JSON of each text block, and the intended differences name the source split, the owner shape and the revision-conflict message. The documentHash of a comparison is left out (omit), because it hashes the owner and the text.",
 			"surfaces": [
 				"rpc:inspectInstructionReset",
 				"rpc:inspectInstructionResetAll",
@@ -569,7 +581,15 @@
 				"rpc:readInstructionRevision",
 				"rpc:resetInstructionAll",
 				"rpc:resetInstructionSource",
-				"rpc:restoreInstructionRevision"
+				"rpc:restoreInstructionRevision",
+				"cli:instruction history",
+				"cli:instruction reset",
+				"cli:instruction reset-all",
+				"cli:instruction reset-all-inspect",
+				"cli:instruction reset-inspect",
+				"cli:instruction restore",
+				"cli:instruction revision",
+				"mcp:instruction_reset"
 			],
 			"storage": []
 		}
@@ -613,37 +633,9 @@
 		},
 		{
 			"group": "CLI family: instructions",
-			"reason": "Owned by a later Port slice. No case drives it yet. The command read is in the help of the TypeScript CLI only; the .NET family has the subcommands of the groups below.",
+			"reason": "The command read is in the help of the TypeScript CLI (instruction read <key>, with --json) and has no .NET command: the .NET family has no read subcommand, so a case would fail on the .NET side. The method readInstructionSource is ported (slice instruction-reads). Port the command, then add the cases cli/instruction-read-json-success and -human-success.",
 			"surfaces": [
 				"cli:instruction read"
-			]
-		},
-		{
-			"group": "CLI family: instruction writes",
-			"reason": "Ported and tested in .NET (InstructionWriteCommandTests), with parity cases for the help and for every input error that needs no store (cli/instruction-*-help and cli/instruction-*-error). The --json success and the human output cannot be recorded: the TypeScript CLI without its background daemon has no instruction defaults installed for its release, so each store call fails with Instruction defaults unavailable. The .NET tests check the success output, the confirmation rules and the refusals with real PostgreSQL. A recorder that installs the defaults into the SQLite store would let these cases be recorded.",
-			"surfaces": [
-				"cli:instruction commit",
-				"cli:instruction fragment create",
-				"cli:instruction fragment remove",
-				"cli:instruction reset",
-				"cli:instruction reset-all",
-				"cli:instruction reset-all-inspect",
-				"cli:instruction reset-inspect",
-				"cli:instruction restore",
-				"cli:instruction save"
-			]
-		},
-		{
-			"group": "CLI family: instructions (read commands)",
-			"reason": "Ported and tested in .NET (InstructionReadCommandTests, against the real Local API host and PostgreSQL), with parity cases for the help of the family and of each command and for the input errors that a command finds before it opens a store. The success output, the human output and the host errors need a host that holds the release of the CLI: the TypeScript CLI asks for the release <package version>-dev.<hash> of its own build, which no fixture release holds, and the .NET tool asks for its own tool version, so the two commands cannot read the same defaults. The human output of retrieve, preview and revision joins frontmatter and body again, and compare and dependencies print the indented JSON with the whole text in body, as the TypeScript commands do. The help example names the key agent/agent-logbook (rule instruction-help-agent-key).",
-			"surfaces": [
-				"cli:instruction compare",
-				"cli:instruction dependencies",
-				"cli:instruction history",
-				"cli:instruction list",
-				"cli:instruction preview",
-				"cli:instruction retrieve",
-				"cli:instruction revision"
 			]
 		},
 		{
@@ -662,13 +654,9 @@
 		},
 		{
 			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink and relation_query, and the tools context_search, context_conflicts and context_term_define, have cases and belong to the slices relations and contexts. The Plan tools have cases in the plans slice. A case with needsStore runs the TypeScript tools over a store, so the cases of the tools below can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests. The case mcp/tool-list-schemas compares the input schema of the implemented tools with the TypeScript schema, so the optional-parameter schema matches. The tools resource_body and resource_create are implemented for the context and contextTerm (resource_body) and context (resource_create) resources only; their cases are in the contexts slice, and the other resources wait for their slices. The tools instruction_retrieve, instruction_inspect, instruction_update and instruction_reset are implemented. They have no tools/call case, because the SQLite store of a needsStore case has no instruction defaults for its release and the release differs from the .NET tool version; the case mcp/tool-list-schemas compares their schemas, and McpInstructionToolTests drives each tool through a real process.",
+			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink and relation_query, and the tools context_search, context_conflicts and context_term_define, have cases and belong to the slices relations and contexts. The Plan tools have cases in the plans slice. A case with needsStore runs the TypeScript tools over a store, so the cases of the tools below can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests. The case mcp/tool-list-schemas compares the input schema of the implemented tools with the TypeScript schema, so the optional-parameter schema matches. The tools resource_body and resource_create are implemented for the context and contextTerm (resource_body) and context (resource_create) resources only; their cases are in the contexts slice, and the other resources wait for their slices.",
 			"surfaces": [
 				"mcp:initiative_bundle",
-				"mcp:instruction_inspect",
-				"mcp:instruction_reset",
-				"mcp:instruction_retrieve",
-				"mcp:instruction_update",
 				"mcp:issue_breakdown_approve",
 				"mcp:issue_breakdown_create",
 				"mcp:issue_breakdown_preview",

@@ -126,7 +126,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 		var key = RequirePositional(invocation, "instruction reset-inspect <key>");
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
 		var impact = await store.InspectInstructionResetAsync(CliApp.Version, key, cancellationToken);
-		Print(invocation, impact, CliJson.Serialize(impact, pretty: true, keepNulls: true), keepNulls: true);
+		Print(invocation, impact, WholeTextJson(impact, "key", "version", "currentSource", "proposedSource", "affectedInstructions", "modifiedFragments"), keepNulls: true);
 		return 0;
 	}
 
@@ -134,7 +134,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 	{
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
 		var result = await store.InspectInstructionResetAllAsync(CliApp.Version, cancellationToken);
-		Print(invocation, result, CliJson.Serialize(result, pretty: true, keepNulls: true), keepNulls: true);
+		Print(invocation, result, WholeTextJson(result, "version", "owner", "overrides", "personalFragments", "affectedInstructions", "expectedRevisions"), keepNulls: true);
 		return 0;
 	}
 

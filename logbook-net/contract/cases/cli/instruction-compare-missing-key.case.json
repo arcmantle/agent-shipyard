@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-compare-missing-key",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-compare-missing-key-project"
+	},
+	"argv": [
+		"instruction",
+		"compare",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

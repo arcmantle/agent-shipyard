@@ -57,7 +57,7 @@ internal sealed partial class InstructionCommand
 		var key = RequirePositional(invocation, "instruction compare <key> [--json]");
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
 		var result = await store.CompareInstructionSourceAsync(CliApp.Version, key, cancellationToken);
-		Print(invocation, result, WholeTextJson(result), keepNulls: true);
+		Print(invocation, result, WholeTextJson(result, "key", "version", "currentSource", "defaultSource", "different", "newerDefaultVersions"), keepNulls: true);
 		return 0;
 	}
 
@@ -66,7 +66,7 @@ internal sealed partial class InstructionCommand
 		var key = RequirePositional(invocation, "instruction dependencies <key> [--json]");
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
 		var result = await store.InspectInstructionDependenciesAsync(CliApp.Version, key, cancellationToken);
-		Print(invocation, result, WholeTextJson(result), keepNulls: true);
+		Print(invocation, result, WholeTextJson(result, "key", "version", "source", "dependencies", "affectedInstructions", "modifiedFragments"), keepNulls: true);
 		return 0;
 	}
 
@@ -128,11 +128,54 @@ internal sealed partial class InstructionCommand
 	}
 
 	/// <summary>The indented JSON text of a result where each source holds the whole text in <c>body</c>, as the TypeScript host gives it.</summary>
-	private static string WholeTextJson(object result)
+	internal static string WholeTextJson(object result, params string[] order)
 	{
 		var node = JsonSerializer.SerializeToNode(result, result.GetType(), NodeOptions);
 		JoinText(node);
+		OrderKeys(node, order);
 		return (node?.ToJsonString(TextOptions) ?? "null").ReplaceLineEndings("\n");
+	}
+
+	/// <summary>
+	/// Puts the members in the order of the TypeScript text: <paramref name="order"/> for the result itself, and for every source the order key, kind, body, source, version
+	/// (the default source of a comparison has the version first). Members that the order does not name keep their place after the named ones.
+	/// </summary>
+	private static void OrderKeys(JsonNode? node, string[] order)
+	{
+		switch (node)
+		{
+			case JsonObject value:
+				var named = order.Length > 0 ? order : value.ContainsKey("body") && value.ContainsKey("source") ? ["key", "kind", "body", "source", "version"] : [];
+				var pairs = value.ToList();
+				value.Clear();
+				foreach (var name in named)
+				{
+					if (pairs.FirstOrDefault(pair => pair.Key == name) is { Key: not null } found)
+					{
+						value.Add(found.Key, found.Value);
+						pairs.Remove(found);
+					}
+				}
+
+				foreach (var pair in pairs)
+				{
+					value.Add(pair.Key, pair.Value);
+				}
+
+				foreach (var pair in value.ToList())
+				{
+					OrderKeys(pair.Value, pair.Key == "defaultSource" ? ["version", "key", "kind", "body", "source"] : []);
+				}
+
+				break;
+			case JsonArray items:
+				foreach (var child in items)
+				{
+					OrderKeys(child, []);
+				}
+
+				break;
+		}
 	}
 
 	private static void JoinText(JsonNode? node)

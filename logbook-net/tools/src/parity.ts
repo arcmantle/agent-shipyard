@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCases, type Case } from "./cases.ts";
 import { filterMatch, formatReport, loadRules, readGolden, runParity } from "./differ.ts";
+import { netInstructionRelease } from "./release-proxy.ts";
 import { recordCli, recordMcp, recordRpc, RecordingError, type Observation } from "./recorder.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -64,10 +65,11 @@ const token = options["candidate-token"] ?? "";
 const noAuthTenant = candidateUrl
 	? await fetch(`${candidateUrl}/.well-known/agent-logbook`).then((response) => response.json() as Promise<{ auth?: { provider?: string; tenant?: string } }>).then((body) => (body.auth?.provider === "none" ? body.auth.tenant : undefined)).catch(() => undefined)
 	: undefined;
+const candidateRelease = candidateCommand ? netInstructionRelease(candidateCommand) : undefined;
 const candidate = (testCase: Case): Promise<Observation> => {
 	if (testCase.surface === "cli" || testCase.surface === "mcp") {
 		if (!candidateCommand) throw new RecordingError("no --candidate-cli given");
-		return testCase.surface === "cli" ? recordCli({ command: candidateCommand, savedLoginFormat: "net" }, testCase) : recordMcp({ command: candidateCommand }, testCase);
+		return testCase.surface === "cli" ? recordCli({ command: candidateCommand, savedLoginFormat: "net", instructionRelease: candidateRelease }, testCase) : recordMcp({ command: candidateCommand, instructionRelease: candidateRelease }, testCase);
 	}
 	if (!candidateUrl) throw new RecordingError("no --candidate-url given");
 	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? noAuthTenant ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity", actorSubject: userInfo().username }, testCase);

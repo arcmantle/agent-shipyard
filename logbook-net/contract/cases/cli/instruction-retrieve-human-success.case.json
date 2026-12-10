@@ -1,0 +1,22 @@
+{
+	"id": "cli/instruction-retrieve-human-success",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-retrieve-human-success-project",
+		"files": {
+			"inner.md": "Edited inner.\n",
+			"inner2.md": "Edited again.\n",
+			"mine.md": "Mine.\n",
+			"preview.json": "{\"changes\":[{\"key\":\"fragment/inner\",\"body\":\"Pending inner.\\n\"}]}",
+			"commit.json": "{\"changes\":[{\"operation\":\"save\",\"key\":\"fragment/inner\",\"body\":\"Committed inner.\\n\",\"expectedRevision\":1}]}",
+			"reset-all.json": "{\"expectedRevisions\":[{\"key\":\"fragment/inner\",\"sourceType\":\"override\",\"expectedRevision\":2}]}"
+		}
+	},
+	"instructionRelease": true,
+	"argv": [
+		"instruction",
+		"retrieve",
+		"skill/demo"
+	],
+	"stdout": "text"
+}

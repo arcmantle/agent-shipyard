@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "Unknown Syntax Error: Not enough arguments to option --project-identity.\n\n$ agent-issues instruction reset-all-inspect [--json] [--pretty] [--project-identity #0] [--db #0]\n",
+	"stdout": ""
+}
