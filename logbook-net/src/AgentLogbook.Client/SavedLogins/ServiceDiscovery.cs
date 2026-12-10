@@ -62,7 +62,7 @@ public static class ServiceDiscovery
 		}
 	}
 
-	/// <summary>The URL without a trailing slash, query or fragment. Only http and https without embedded credentials are allowed.</summary>
+	/// <summary>The URL without a trailing slash, query or fragment. Only https, or http for a loopback host, without embedded credentials is allowed.</summary>
 	public static string Normalize(string serviceUrl)
 	{
 		if (!Uri.TryCreate(serviceUrl.Trim(), UriKind.Absolute, out var url))
@@ -75,6 +75,11 @@ public static class ServiceDiscovery
 			throw new SavedLoginException($"Unsupported service URL protocol: {url.Scheme}:");
 		}
 
+		if (url.Scheme == "http" && !IsLoopbackHost(url.Host))
+		{
+			throw new SavedLoginException("Service URL must use https unless the host is a loopback address (localhost, 127.0.0.1 or ::1).");
+		}
+
 		if (url.UserInfo.Length > 0)
 		{
 			throw new SavedLoginException("Service URL must not contain embedded credentials.");
@@ -82,6 +87,10 @@ public static class ServiceDiscovery
 
 		return (url.GetLeftPart(UriPartial.Path)).TrimEnd('/');
 	}
+
+	private static bool IsLoopbackHost(string host) =>
+		host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+		|| (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var address) && System.Net.IPAddress.IsLoopback(address));
 
 	/// <summary>The tenant and client go into the authority URL and the scope, so only letters, digits, dots and dashes are allowed.</summary>
 	private static bool IsSafeId(string? value) => !string.IsNullOrEmpty(value) && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '-');

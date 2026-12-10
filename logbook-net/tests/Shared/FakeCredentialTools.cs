@@ -1,7 +1,7 @@
 namespace AgentLogbook.Testing;
 
 /// <summary>
-/// Fake <c>security</c> and <c>secret-tool</c> programs for tests. A test puts <see cref="BinFolder"/> as the PATH of the environment that it gives to the tool,
+/// Fake <c>security</c> and <c>secret-tool</c> programs for tests. A test gives <see cref="BinFolder"/> as AGENT_LOGBOOK_CREDENTIAL_TOOL_FOLDER of the environment that it gives to the tool,
 /// so the tool never reaches the real operating-system credential store. The secrets are plain files in <see cref="StoreFolder"/>.
 /// </summary>
 internal sealed class FakeCredentialTools : IDisposable
@@ -22,7 +22,7 @@ internal sealed class FakeCredentialTools : IDisposable
 		}
 	}
 
-	/// <summary>The folder with the fake tools. It is the whole PATH of a test environment, so a tool that is not here is not found.</summary>
+	/// <summary>The folder with the fake tools. It is the value of AGENT_LOGBOOK_CREDENTIAL_TOOL_FOLDER in a test environment, so a tool that is not here is not found.</summary>
 	public string BinFolder { get; }
 
 	public string StoreFolder { get; }

@@ -69,7 +69,7 @@ public class AuthCommandTests
 			var exit = CliApp.Run(Catalog, args, stdout, stderr, home, name => name switch
 			{
 				ShipyardLogbookFolder.HomeVariable => home,
-				"PATH" => tools.BinFolder,
+				OsCredentialStore.ToolFolderVariable => tools.BinFolder,
 				_ => null,
 			});
 			return (exit, stdout.ToString(), stderr.ToString());
