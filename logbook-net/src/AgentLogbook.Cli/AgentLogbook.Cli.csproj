@@ -9,7 +9,17 @@
     <Authors>Arcmantle</Authors>
     <Description>Agent Logbook command line tool.</Description>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <!-- The build marker. A build that is not Release is a development build; its version carries the hash of the instruction text (CliApp.Version).
+         A release pack that must count as development sets -p:LogbookDevelopmentBuild=true. -->
+    <LogbookDevelopmentBuild Condition="'$(LogbookDevelopmentBuild)' == '' And '$(Configuration)' != 'Release'">true</LogbookDevelopmentBuild>
+    <LogbookDevelopmentBuild Condition="'$(LogbookDevelopmentBuild)' == ''">false</LogbookDevelopmentBuild>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AgentLogbook.DevelopmentBuild</_Parameter1>
+      <_Parameter2>$(LogbookDevelopmentBuild)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="System.CommandLine" />

@@ -88,6 +88,12 @@ public static partial class InstructionBuilder
 	public static string DevelopmentVersion(string version, IReadOnlyList<InstructionItem> items) =>
 		$"{version}-dev.{ItemsHash(items)}";
 
+	/// <summary>Does the version have the form of <see cref="DevelopmentVersion"/>: a release name, <c>-dev.</c> and a SHA-256 hex digest?</summary>
+	public static bool IsDevelopmentVersion(string version) => DevelopmentVersionPattern.IsMatch(version);
+
+	private static readonly System.Text.RegularExpressions.Regex DevelopmentVersionPattern = new(
+		"-dev\\.[0-9a-f]{64}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
 	/// <summary>The SHA-256 hex digest of <see cref="ItemsJson"/>. The default import stores it as the content hash of a bundle.</summary>
 	public static string ItemsHash(IReadOnlyList<InstructionItem> items) =>
 		Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ItemsJson(items))));
