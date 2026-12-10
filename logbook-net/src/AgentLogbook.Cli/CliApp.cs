@@ -144,7 +144,7 @@ public static class CliApp
 
 		var invocation = new CliInvocation(
 			parse,
-			runtime,
+			runtime with { ProjectIdentity = parse.GetValue<string>(CommandCatalog.ProjectIdentityOption) },
 			catalog,
 			parse.GetValue<bool>(CommandCatalog.JsonOption),
 			parse.GetValue<bool>(CommandCatalog.PrettyOption),

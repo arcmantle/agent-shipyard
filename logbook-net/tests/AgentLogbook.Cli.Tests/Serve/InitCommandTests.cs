@@ -99,6 +99,33 @@ public class InitCommandTests
 	}
 
 	[Test]
+	public async Task The_project_identity_option_replaces_the_identity_of_the_workspace_for_a_store_command()
+	{
+		var (process, url) = await StartHostAsync();
+		await using var _ = process;
+		var workspace = NewWorkspace("folder-name");
+
+		var (exit, _, error) = Run(workspace, Environment(process.ShipyardHome), "init", "--project-identity", "chosen-identity");
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(error).IsEmpty();
+		using var store = new HttpStore(new HttpStoreOptions { BaseUrl = new Uri(url), ProjectIdentity = "chosen-identity" });
+		var opened = await store.InitializeWorkspaceAsync();
+		await Assert.That(opened.Created).IsFalse();
+		await Assert.That(opened.Project.Title).IsEqualTo("chosen-identity");
+	}
+
+	[Test]
+	public async Task The_project_identity_option_needs_a_value()
+	{
+		var (exit, output, error) = Run(NewWorkspace("no-value"), Environment(ServeProcess.NewShipyardHome()), "init", "--project-identity");
+
+		await Assert.That(exit).IsEqualTo(1);
+		await Assert.That(output).IsEmpty();
+		await Assert.That(error).Contains("--project-identity");
+	}
+
+	[Test]
 	public async Task Init_through_the_api_url_override_reaches_that_host()
 	{
 		var (process, url) = await StartHostAsync();

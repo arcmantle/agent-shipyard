@@ -17,10 +17,10 @@ namespace AgentLogbook.Cli.Storage;
 /// </summary>
 internal static class CliStore
 {
-	/// <summary>Opens the store of the current workspace. The caller disposes it.</summary>
+	/// <summary>Opens the store of the current workspace. <paramref name="projectIdentity"/> or else the <c>--project-identity</c> option replaces the identity of the workspace. The caller disposes it.</summary>
 	public static async Task<HttpStore> OpenAsync(CliRuntime runtime, CancellationToken cancellationToken, string? projectIdentity = null)
 	{
-		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, projectIdentity, cancellationToken: cancellationToken, localApiLaunch: ServeLaunch.Current());
+		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, projectIdentity ?? runtime.ProjectIdentity, cancellationToken: cancellationToken, localApiLaunch: ServeLaunch.Current());
 	}
 
 	/// <summary>The failures of routing, transport and the API host. Anything else is a defect and is not hidden.</summary>

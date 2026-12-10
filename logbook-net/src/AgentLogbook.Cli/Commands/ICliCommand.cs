@@ -2,12 +2,16 @@ using System.CommandLine;
 
 namespace AgentLogbook.Cli.Commands;
 
-/// <summary>The streams, workspace, and environment that one command run uses.</summary>
+/// <summary>
+/// The streams, workspace, and environment that one command run uses. <paramref name="ProjectIdentity"/> is the value of the
+/// <c>--project-identity</c> option. It replaces the identity of the workspace when a command opens the store.
+/// </summary>
 public sealed record CliRuntime(
 	TextWriter Stdout,
 	TextWriter Stderr,
 	string WorkingDirectory,
-	Func<string, string?> GetEnvironmentVariable);
+	Func<string, string?> GetEnvironmentVariable,
+	string? ProjectIdentity = null);
 
 /// <summary>One parsed command run.</summary>
 public sealed record CliInvocation(
