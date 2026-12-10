@@ -86,9 +86,10 @@ test("RPC recorder fails on a failed step and writes nothing usable", async () =
 	await expect(recordRpc({ ...rpc, url: "http://127.0.0.1:1" }, rpcCase([{ method: "one" }]))).rejects.toThrow(RecordingError);
 });
 
-test("substitute rejects missing and non-scalar values", () => {
+test("substitute rejects missing values and objects inside text, and passes a whole object", () => {
 	expect(() => substitute("${a.b}", { a: {} })).toThrow(RecordingError);
-	expect(() => substitute("${a}", { a: { b: 1 } })).toThrow(RecordingError);
+	expect(() => substitute("x ${a}", { a: { b: 1 } })).toThrow(RecordingError);
+	expect(substitute("${a}", { a: { b: 1 } })).toEqual({ b: 1 });
 });
 
 test("case validation rejects bad cases", () => {
