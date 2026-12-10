@@ -70,7 +70,7 @@ public static class ApiHost
 		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
 			RpcEndpoint.HandleAsync(context, options.AuthProvider, options.DataSource, registry, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
 
-		Site.SiteRoutes.Map(endpoints, options.AuthProvider, options.DataSource, registry);
+		Site.SiteRoutes.Map(endpoints, options.AuthProvider, options.DataSource, registry, options.ToolVersion);
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
 		// whatever role a user has, because the route does not exist.

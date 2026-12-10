@@ -664,6 +664,18 @@
 			"reason": "Owned by the Website integration slices. A site case reads the routes that a slice claims; the routes listed here have no case yet.",
 			"surfaces": [
 				"route:GET /events",
+				"route:GET /api/project-debt",
+				"route:GET /api/project-graph",
+				"route:GET /api/projects",
+				"route:GET /api/snapshot",
+				"route:GET /site-config.json",
+				"route:POST /__agent_issues/stop"
+			]
+		},
+		{
+			"group": "Website routes: instructions",
+			"reason": "Ported in .NET (SiteRoutes.Instructions.cs) with the .NET tests of SiteInstructionRoutesTests, which check every route, the split of the text into frontmatter and body, the error data of a refusal as the JSON { error, data } (HTTP 422, or 409 for a stale Reset All), and the confirmation token of Reset All. No site case drives them yet: the TypeScript site host of the recorder reads the instruction release parity and the .NET site routes read the release of the host (its tool version), so one case cannot read the same defaults in both. A case needs a test-only release for both site hosts.",
+			"surfaces": [
 				"route:GET /api/instructions/catalog",
 				"route:POST /api/instructions/changes",
 				"route:GET /api/instructions/compare",
@@ -679,13 +691,7 @@
 				"route:POST /api/instructions/restore",
 				"route:GET /api/instructions/revision",
 				"route:GET /api/instructions/source",
-				"route:POST /api/instructions/source",
-				"route:GET /api/project-debt",
-				"route:GET /api/project-graph",
-				"route:GET /api/projects",
-				"route:GET /api/snapshot",
-				"route:GET /site-config.json",
-				"route:POST /__agent_issues/stop"
+				"route:POST /api/instructions/source"
 			]
 		},
 		{
