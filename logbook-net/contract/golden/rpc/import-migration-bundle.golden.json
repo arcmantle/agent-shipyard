@@ -1,0 +1,62 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": 0,
+					"contextTerms": 1,
+					"contexts": 1,
+					"entities": 6,
+					"instructionHistory": 0,
+					"instructionOverrides": 0,
+					"instructionPersonalFragments": 0,
+					"issueBreakdownDrafts": 1,
+					"issueComments": 1,
+					"planEntries": 0,
+					"projectSettings": 1,
+					"relations": 4,
+					"revisionEntries": 6
+				}
+			},
+			"method": "importMigrationBundle",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": 0,
+					"contextTerms": 1,
+					"contexts": 1,
+					"entities": 6,
+					"instructionHistory": 0,
+					"instructionOverrides": 0,
+					"instructionPersonalFragments": 0,
+					"issueBreakdownDrafts": 1,
+					"issueComments": 1,
+					"planEntries": 0,
+					"projectSettings": 1,
+					"relations": 4,
+					"revisionEntries": 6
+				}
+			},
+			"method": "countMigrationRecords",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "The migration target already contains records. Migrate only into an empty tenant."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "importMigrationBundle",
+			"status": 200
+		}
+	]
+}

@@ -1,0 +1,54 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"chains": {
+						"completionObservations": [],
+						"contextTerms": [],
+						"contexts": [],
+						"entities": [],
+						"issueComments": [],
+						"planEntries": [],
+						"users": []
+					},
+					"instructions": {
+						"history": [],
+						"overrides": [],
+						"personalFragments": []
+					},
+					"issueBreakdownDrafts": [],
+					"projectSettings": [],
+					"relations": []
+				}
+			},
+			"method": "exportMigrationBundle",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": 0,
+					"contextTerms": 0,
+					"contexts": 0,
+					"entities": 0,
+					"instructionHistory": 0,
+					"instructionOverrides": 0,
+					"instructionPersonalFragments": 0,
+					"issueBreakdownDrafts": 0,
+					"issueComments": 0,
+					"planEntries": 0,
+					"projectSettings": 0,
+					"relations": 0,
+					"revisionEntries": 0
+				}
+			},
+			"method": "countMigrationRecords",
+			"status": 200
+		}
+	]
+}

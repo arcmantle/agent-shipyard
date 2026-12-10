@@ -1,0 +1,716 @@
+{
+	"id": "rpc/import-migration-bundle",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "importMigrationBundle",
+			"params": {
+				"bundle": {
+					"chains": {
+						"entities": [
+							{
+								"head": {
+									"id": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+									"reference": "EPIC_125M0BJ7Q8GEHTHBXRTPXFASH6",
+									"shortReference": "EPIC_AH9PSX",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "epic",
+									"title": "Default Epic",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+									"createdAt": "2026-12-10T00:50:47.539Z",
+									"updatedAt": "2026-12-10T00:50:47.539Z"
+								},
+								"deltas": []
+							},
+							{
+								"head": {
+									"id": "122e218b-b085-445c-a5d3-91c092288ddf",
+									"reference": "EPIC_0J5RGRQC458HEABMWHR292H3EZ",
+									"shortReference": "EPIC_PHA5C8",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "epic",
+									"title": "Default Epic",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+									"createdAt": "2026-12-10T00:50:47.550Z",
+									"updatedAt": "2026-12-10T00:50:47.550Z"
+								},
+								"deltas": []
+							},
+							{
+								"head": {
+									"id": "a6024562-1ab9-4370-8c4b-19f62e990500",
+									"reference": "INIT_56092P46NS8DR8RJRSYRQ9J180",
+									"shortReference": "INIT_NAKTK3",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"kind": "initiative",
+									"title": "Portable initiative",
+									"body": "Second body",
+									"bodySource": "authored",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "draft",
+									"parentId": "122e218b-b085-445c-a5d3-91c092288ddf",
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 2,
+									"contentHash": "8f2e904fb28df8fff720222154d92aa318b141135fa989b3539e5f09995020bb",
+									"createdAt": "2026-12-10T00:50:47.574Z",
+									"updatedAt": "2026-12-10T00:50:47.668Z"
+								},
+								"deltas": [
+									{
+										"id": "db63b437-e901-4089-94b6-d6ab9ea72db1",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.574Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "0bc1bded3ae76c80e61d75a7399b2d6fbbed74efd01e47b33c76470eeb1c92e3",
+										"targetHash": "0bc1bded3ae76c80e61d75a7399b2d6fbbed74efd01e47b33c76470eeb1c92e3"
+									},
+									{
+										"id": "744be645-38f0-4667-9c5d-aad5360ace66",
+										"revision": 2,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.668Z",
+										"patchFormat": 1,
+										"reversePatch": "AgEMAQIGAwVGaXJzdAEF",
+										"sourceHash": "01b027a1f3b5d6115ab753eb2a643b5364fbac7c5a4ced04aa77ec9b8fb4ec9b",
+										"targetHash": "0bc1bded3ae76c80e61d75a7399b2d6fbbed74efd01e47b33c76470eeb1c92e3"
+									}
+								]
+							},
+							{
+								"head": {
+									"id": "ff4245c5-d420-4839-9c3f-5138e51d4405",
+									"reference": "ISS_7Z892WBN1090WSRFTH73JHTH05",
+									"shortReference": "ISS_NZ1DTM",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"kind": "issue",
+									"title": "Portable issue",
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "todo",
+									"parentId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "cd5caa102ca72b0296dcd7a4e06d2d77b897ebae6c0ea81f44829dc6c741ad79",
+									"createdAt": "2026-12-10T00:50:47.723Z",
+									"updatedAt": "2026-12-10T00:50:47.723Z"
+								},
+								"deltas": [
+									{
+										"id": "552a1517-be33-49cd-ba3b-7d27d77b9b31",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.723Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "c3aa06a2651fc4baee5ffa0c3da2b4cfd6b7ea8815125c9740e242dba14ec4e7",
+										"targetHash": "c3aa06a2651fc4baee5ffa0c3da2b4cfd6b7ea8815125c9740e242dba14ec4e7"
+									}
+								]
+							},
+							{
+								"head": {
+									"id": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"reference": "PROJ_04KHWJPJZT949R6881EJFYMM70",
+									"shortReference": "PROJ_PBRJDJ",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "project",
+									"title": "Portable",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": null,
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "1c2459e9fafef573f4b71c3147c396e6afb0df85bff2abce1b3307ce522cf53b",
+									"createdAt": "2026-12-10T00:50:47.550Z",
+									"updatedAt": "2026-12-10T00:50:47.550Z"
+								},
+								"deltas": []
+							},
+							{
+								"head": {
+									"id": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"reference": "PROJ_63JZPCB3A7HQYTAH6JF6RCQFTK",
+									"shortReference": "PROJ_RA8DA1",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "project",
+									"title": "Default Project",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": null,
+									"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "53d3529b4803d73027451d141e83c0cbc09e5489b6740243d4a8b0f942839910",
+									"createdAt": "2026-12-10T00:50:47.539Z",
+									"updatedAt": "2026-12-10T00:50:47.539Z"
+								},
+								"deltas": []
+							}
+						],
+						"contexts": [
+							{
+								"head": {
+									"id": "2c9d1b84-d399-4fe6-9753-0b655b9b4f4e",
+									"reference": "CTX_1CKMDR9MWS9ZK9EMRBCNDSPKTE",
+									"shortReference": "CTX_4BF482",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"key": "default:049c792b-4bfa-4913-8321-01749fea50e0",
+									"scopeEntityId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"title": "Terms",
+									"summary": "Shared words.",
+									"revision": 1,
+									"contentHash": "8f108fc29c1d7b4726211372b184051e50b15cb768873b1b3672a79f4fb7ad3f",
+									"createdAt": "2026-12-10T00:50:47.946Z",
+									"updatedAt": "2026-12-10T00:50:47.946Z"
+								},
+								"deltas": [
+									{
+										"id": "d41c4488-126e-4d52-bddb-07ea1be313d4",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.946Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "032f594857f728802885a704b5f10a55b31302b3616075ab82dded932b7f8bc3",
+										"targetHash": "032f594857f728802885a704b5f10a55b31302b3616075ab82dded932b7f8bc3"
+									}
+								]
+							}
+						],
+						"contextTerms": [
+							{
+								"head": {
+									"id": "90dd88b6-4363-4b0e-a9ab-586c8f016561",
+									"reference": "TERM_4GVP4BCGV39C7AKATRDJ7G2SB1",
+									"shortReference": "TERM_GKVYRK",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"contextKey": "default:049c792b-4bfa-4913-8321-01749fea50e0",
+									"term": "Archive",
+									"definition": "Portable files.",
+									"avoid": [
+										"dump"
+									],
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "ccc3fdf43254e127c28408f26eb2e064a84eaffacf91a28af2f7a43e0fa6c5f0",
+									"createdAt": "2026-12-10T00:50:48.021Z",
+									"updatedAt": "2026-12-10T00:50:48.021Z"
+								},
+								"deltas": [
+									{
+										"id": "918fab41-852f-4e34-b409-7ff0c06f8e1b",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:48.021Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "9bfa5f28689e461fc6d3bd4191b28283a87841824e6b64b2adbd68d98e0774c6",
+										"targetHash": "9bfa5f28689e461fc6d3bd4191b28283a87841824e6b64b2adbd68d98e0774c6"
+									}
+								]
+							}
+						],
+						"issueComments": [
+							{
+								"head": {
+									"id": "f02e4d31-7135-41de-b2b3-e46f4f450cb6",
+									"reference": "COM_7G5S6K2W9N87FB5CZ4DX7MA35P",
+									"shortReference": "COM_Y6G58P",
+									"issueId": "ff4245c5-d420-4839-9c3f-5138e51d4405",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"body": "A comment.",
+									"referencedIssueIds": [],
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "3d4798cd3315249b52b4ea1c0f66b64571104b13dd70fedf0bb673fe2840d85b",
+									"createdAt": "2026-12-10T00:50:47.832Z",
+									"updatedAt": "2026-12-10T00:50:47.832Z"
+								},
+								"deltas": [
+									{
+										"id": "3444131b-fc12-4a98-8b7f-a52f38167a4d",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.832Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "62523be7b8fe9203f32d30150189f8e334062c5c4731291eb48dccddc90b16b6",
+										"targetHash": "62523be7b8fe9203f32d30150189f8e334062c5c4731291eb48dccddc90b16b6"
+									}
+								]
+							}
+						],
+						"planEntries": [],
+						"completionObservations": [],
+						"users": [
+							{
+								"id": "85faf56e-e27e-882c-b03d-75c9749ce617",
+								"authenticationSubject": "parity-user",
+								"displayName": null,
+								"updatedAt": "2026-12-10T00:50:47.559Z"
+							}
+						]
+					},
+					"relations": [
+						{
+							"fromId": "049c792b-4bfa-4913-8321-01749fea50e0",
+							"toId": "122e218b-b085-445c-a5d3-91c092288ddf",
+							"type": "contains",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.550Z"
+						},
+						{
+							"fromId": "122e218b-b085-445c-a5d3-91c092288ddf",
+							"toId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+							"type": "contains",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.574Z"
+						},
+						{
+							"fromId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+							"toId": "ff4245c5-d420-4839-9c3f-5138e51d4405",
+							"type": "tracks",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.723Z"
+						},
+						{
+							"fromId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+							"toId": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+							"type": "contains",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.539Z"
+						}
+					],
+					"issueBreakdownDrafts": [
+						{
+							"id": "5f0f2a64-1c1e-4a7d-8f55-3f0a4c7a9b10",
+							"targetId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+							"status": "pending",
+							"snapshotJson": "{\"issues\":[]}",
+							"snapshotDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+							"approvedAt": null,
+							"createdIssueReferences": "[]",
+							"createdAt": "2026-01-02T00:00:00.000Z",
+							"updatedAt": "2026-01-02T00:00:00.000Z"
+						}
+					],
+					"projectSettings": [
+						{
+							"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+							"prospectorSettings": "{\"tagPrefix\":\"portable-\"}"
+						}
+					],
+					"instructions": {
+						"overrides": [],
+						"personalFragments": [],
+						"history": []
+					}
+				}
+			}
+		},
+		{
+			"method": "countMigrationRecords"
+		},
+		{
+			"method": "importMigrationBundle",
+			"params": {
+				"bundle": {
+					"chains": {
+						"entities": [
+							{
+								"head": {
+									"id": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+									"reference": "EPIC_125M0BJ7Q8GEHTHBXRTPXFASH6",
+									"shortReference": "EPIC_AH9PSX",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "epic",
+									"title": "Default Epic",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+									"createdAt": "2026-12-10T00:50:47.539Z",
+									"updatedAt": "2026-12-10T00:50:47.539Z"
+								},
+								"deltas": []
+							},
+							{
+								"head": {
+									"id": "122e218b-b085-445c-a5d3-91c092288ddf",
+									"reference": "EPIC_0J5RGRQC458HEABMWHR292H3EZ",
+									"shortReference": "EPIC_PHA5C8",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "epic",
+									"title": "Default Epic",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+									"createdAt": "2026-12-10T00:50:47.550Z",
+									"updatedAt": "2026-12-10T00:50:47.550Z"
+								},
+								"deltas": []
+							},
+							{
+								"head": {
+									"id": "a6024562-1ab9-4370-8c4b-19f62e990500",
+									"reference": "INIT_56092P46NS8DR8RJRSYRQ9J180",
+									"shortReference": "INIT_NAKTK3",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"kind": "initiative",
+									"title": "Portable initiative",
+									"body": "Second body",
+									"bodySource": "authored",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "draft",
+									"parentId": "122e218b-b085-445c-a5d3-91c092288ddf",
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 2,
+									"contentHash": "8f2e904fb28df8fff720222154d92aa318b141135fa989b3539e5f09995020bb",
+									"createdAt": "2026-12-10T00:50:47.574Z",
+									"updatedAt": "2026-12-10T00:50:47.668Z"
+								},
+								"deltas": [
+									{
+										"id": "db63b437-e901-4089-94b6-d6ab9ea72db1",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.574Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "0bc1bded3ae76c80e61d75a7399b2d6fbbed74efd01e47b33c76470eeb1c92e3",
+										"targetHash": "0bc1bded3ae76c80e61d75a7399b2d6fbbed74efd01e47b33c76470eeb1c92e3"
+									},
+									{
+										"id": "744be645-38f0-4667-9c5d-aad5360ace66",
+										"revision": 2,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.668Z",
+										"patchFormat": 1,
+										"reversePatch": "AgEMAQIGAwVGaXJzdAEF",
+										"sourceHash": "01b027a1f3b5d6115ab753eb2a643b5364fbac7c5a4ced04aa77ec9b8fb4ec9b",
+										"targetHash": "0bc1bded3ae76c80e61d75a7399b2d6fbbed74efd01e47b33c76470eeb1c92e3"
+									}
+								]
+							},
+							{
+								"head": {
+									"id": "ff4245c5-d420-4839-9c3f-5138e51d4405",
+									"reference": "ISS_7Z892WBN1090WSRFTH73JHTH05",
+									"shortReference": "ISS_NZ1DTM",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"kind": "issue",
+									"title": "Portable issue",
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "todo",
+									"parentId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "cd5caa102ca72b0296dcd7a4e06d2d77b897ebae6c0ea81f44829dc6c741ad79",
+									"createdAt": "2026-12-10T00:50:47.723Z",
+									"updatedAt": "2026-12-10T00:50:47.723Z"
+								},
+								"deltas": [
+									{
+										"id": "552a1517-be33-49cd-ba3b-7d27d77b9b31",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.723Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "c3aa06a2651fc4baee5ffa0c3da2b4cfd6b7ea8815125c9740e242dba14ec4e7",
+										"targetHash": "c3aa06a2651fc4baee5ffa0c3da2b4cfd6b7ea8815125c9740e242dba14ec4e7"
+									}
+								]
+							},
+							{
+								"head": {
+									"id": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"reference": "PROJ_04KHWJPJZT949R6881EJFYMM70",
+									"shortReference": "PROJ_PBRJDJ",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "project",
+									"title": "Portable",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": null,
+									"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "1c2459e9fafef573f4b71c3147c396e6afb0df85bff2abce1b3307ce522cf53b",
+									"createdAt": "2026-12-10T00:50:47.550Z",
+									"updatedAt": "2026-12-10T00:50:47.550Z"
+								},
+								"deltas": []
+							},
+							{
+								"head": {
+									"id": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"reference": "PROJ_63JZPCB3A7HQYTAH6JF6RCQFTK",
+									"shortReference": "PROJ_RA8DA1",
+									"createdBy": null,
+									"updatedBy": null,
+									"kind": "project",
+									"title": "Default Project",
+									"body": "",
+									"bodySource": "generated",
+									"category": null,
+									"priority": null,
+									"type": null,
+									"status": "active",
+									"parentId": null,
+									"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "53d3529b4803d73027451d141e83c0cbc09e5489b6740243d4a8b0f942839910",
+									"createdAt": "2026-12-10T00:50:47.539Z",
+									"updatedAt": "2026-12-10T00:50:47.539Z"
+								},
+								"deltas": []
+							}
+						],
+						"contexts": [
+							{
+								"head": {
+									"id": "2c9d1b84-d399-4fe6-9753-0b655b9b4f4e",
+									"reference": "CTX_1CKMDR9MWS9ZK9EMRBCNDSPKTE",
+									"shortReference": "CTX_4BF482",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"key": "default:049c792b-4bfa-4913-8321-01749fea50e0",
+									"scopeEntityId": "049c792b-4bfa-4913-8321-01749fea50e0",
+									"title": "Terms",
+									"summary": "Shared words.",
+									"revision": 1,
+									"contentHash": "8f108fc29c1d7b4726211372b184051e50b15cb768873b1b3672a79f4fb7ad3f",
+									"createdAt": "2026-12-10T00:50:47.946Z",
+									"updatedAt": "2026-12-10T00:50:47.946Z"
+								},
+								"deltas": [
+									{
+										"id": "d41c4488-126e-4d52-bddb-07ea1be313d4",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.946Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "032f594857f728802885a704b5f10a55b31302b3616075ab82dded932b7f8bc3",
+										"targetHash": "032f594857f728802885a704b5f10a55b31302b3616075ab82dded932b7f8bc3"
+									}
+								]
+							}
+						],
+						"contextTerms": [
+							{
+								"head": {
+									"id": "90dd88b6-4363-4b0e-a9ab-586c8f016561",
+									"reference": "TERM_4GVP4BCGV39C7AKATRDJ7G2SB1",
+									"shortReference": "TERM_GKVYRK",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"contextKey": "default:049c792b-4bfa-4913-8321-01749fea50e0",
+									"term": "Archive",
+									"definition": "Portable files.",
+									"avoid": [
+										"dump"
+									],
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "ccc3fdf43254e127c28408f26eb2e064a84eaffacf91a28af2f7a43e0fa6c5f0",
+									"createdAt": "2026-12-10T00:50:48.021Z",
+									"updatedAt": "2026-12-10T00:50:48.021Z"
+								},
+								"deltas": [
+									{
+										"id": "918fab41-852f-4e34-b409-7ff0c06f8e1b",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:48.021Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "9bfa5f28689e461fc6d3bd4191b28283a87841824e6b64b2adbd68d98e0774c6",
+										"targetHash": "9bfa5f28689e461fc6d3bd4191b28283a87841824e6b64b2adbd68d98e0774c6"
+									}
+								]
+							}
+						],
+						"issueComments": [
+							{
+								"head": {
+									"id": "f02e4d31-7135-41de-b2b3-e46f4f450cb6",
+									"reference": "COM_7G5S6K2W9N87FB5CZ4DX7MA35P",
+									"shortReference": "COM_Y6G58P",
+									"issueId": "ff4245c5-d420-4839-9c3f-5138e51d4405",
+									"createdBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"updatedBy": "85faf56e-e27e-882c-b03d-75c9749ce617",
+									"body": "A comment.",
+									"referencedIssueIds": [],
+									"tombstone": false,
+									"revision": 1,
+									"contentHash": "3d4798cd3315249b52b4ea1c0f66b64571104b13dd70fedf0bb673fe2840d85b",
+									"createdAt": "2026-12-10T00:50:47.832Z",
+									"updatedAt": "2026-12-10T00:50:47.832Z"
+								},
+								"deltas": [
+									{
+										"id": "3444131b-fc12-4a98-8b7f-a52f38167a4d",
+										"revision": 1,
+										"author": "85faf56e-e27e-882c-b03d-75c9749ce617",
+										"createdAt": "2026-12-10T00:50:47.832Z",
+										"patchFormat": 1,
+										"reversePatch": "",
+										"sourceHash": "62523be7b8fe9203f32d30150189f8e334062c5c4731291eb48dccddc90b16b6",
+										"targetHash": "62523be7b8fe9203f32d30150189f8e334062c5c4731291eb48dccddc90b16b6"
+									}
+								]
+							}
+						],
+						"planEntries": [],
+						"completionObservations": [],
+						"users": [
+							{
+								"id": "85faf56e-e27e-882c-b03d-75c9749ce617",
+								"authenticationSubject": "parity-user",
+								"displayName": null,
+								"updatedAt": "2026-12-10T00:50:47.559Z"
+							}
+						]
+					},
+					"relations": [
+						{
+							"fromId": "049c792b-4bfa-4913-8321-01749fea50e0",
+							"toId": "122e218b-b085-445c-a5d3-91c092288ddf",
+							"type": "contains",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.550Z"
+						},
+						{
+							"fromId": "122e218b-b085-445c-a5d3-91c092288ddf",
+							"toId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+							"type": "contains",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.574Z"
+						},
+						{
+							"fromId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+							"toId": "ff4245c5-d420-4839-9c3f-5138e51d4405",
+							"type": "tracks",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.723Z"
+						},
+						{
+							"fromId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+							"toId": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+							"type": "contains",
+							"createdBy": "",
+							"createdAt": "2026-12-10T00:50:47.539Z"
+						}
+					],
+					"issueBreakdownDrafts": [
+						{
+							"id": "5f0f2a64-1c1e-4a7d-8f55-3f0a4c7a9b10",
+							"targetId": "a6024562-1ab9-4370-8c4b-19f62e990500",
+							"status": "pending",
+							"snapshotJson": "{\"issues\":[]}",
+							"snapshotDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+							"approvedAt": null,
+							"createdIssueReferences": "[]",
+							"createdAt": "2026-01-02T00:00:00.000Z",
+							"updatedAt": "2026-01-02T00:00:00.000Z"
+						}
+					],
+					"projectSettings": [
+						{
+							"projectId": "049c792b-4bfa-4913-8321-01749fea50e0",
+							"prospectorSettings": "{\"tagPrefix\":\"portable-\"}"
+						}
+					],
+					"instructions": {
+						"overrides": [],
+						"personalFragments": [],
+						"history": []
+					}
+				}
+			},
+			"expectError": true
+		}
+	]
+}

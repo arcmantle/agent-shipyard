@@ -1,0 +1,12 @@
+{
+	"id": "rpc/export-migration-bundle",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "exportMigrationBundle"
+		},
+		{
+			"method": "countMigrationRecords"
+		}
+	]
+}

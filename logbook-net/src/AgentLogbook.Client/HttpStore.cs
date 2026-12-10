@@ -158,6 +158,26 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<CanonicalChainImportResult>(SynchronizeRpc.ImportCanonicalChainsMethod, new ImportCanonicalChainsRequest(bundle), cancellationToken)
 		?? throw new HttpStoreProtocolException(SynchronizeRpc.ImportCanonicalChainsMethod, "the result is empty.");
 
+	/// <summary>Every record of the tenant: the chains, the relations, the drafts and the project settings.</summary>
+	public async Task<MigrationBundle> ExportMigrationBundleAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationBundle>(MigrationRpc.ExportMigrationBundleMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.ExportMigrationBundleMethod, "the result is empty.");
+
+	/// <summary>Imports a migration bundle into an empty tenant and returns the record counts.</summary>
+	public async Task<MigrationRecordCounts> ImportMigrationBundleAsync(MigrationBundle bundle, CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationRecordCounts>(MigrationRpc.ImportMigrationBundleMethod, new MigrationBundleRequest(bundle), cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.ImportMigrationBundleMethod, "the result is empty.");
+
+	/// <summary>Restores one project bundle into an empty tenant and returns the record counts.</summary>
+	public async Task<MigrationRecordCounts> RestoreProjectBundleAsync(MigrationBundle bundle, CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationRecordCounts>(MigrationRpc.RestoreProjectBundleMethod, new MigrationBundleRequest(bundle), cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.RestoreProjectBundleMethod, "the result is empty.");
+
+	/// <summary>The record count of every feature.</summary>
+	public async Task<MigrationRecordCounts> CountMigrationRecordsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationRecordCounts>(MigrationRpc.CountMigrationRecordsMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.CountMigrationRecordsMethod, "the result is empty.");
+
 	/// <summary>The size and length of the histories, and the deepest reconstruction of the host process.</summary>
 	public async Task<HistoryDiagnostics> GetHistoryDiagnosticsAsync(CancellationToken cancellationToken = default) =>
 		await CallAsync<HistoryDiagnostics>(SynchronizeRpc.GetHistoryDiagnosticsMethod, null, cancellationToken)
