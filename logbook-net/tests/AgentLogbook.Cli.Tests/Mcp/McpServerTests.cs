@@ -721,6 +721,49 @@ public class McpServerTests
 	}
 
 	[Test]
+	public async Task The_issue_breakdown_resource_shows_a_draft_by_ID_or_the_latest_draft_of_a_target_without_the_issue_list()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-breakdown-show");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+		var issues = new JsonArray(new JsonObject
+		{
+			["key"] = "first",
+			["title"] = "First",
+			["outcome"] = "Outcome.",
+			["scope"] = new JsonArray("Scope."),
+			["workMode"] = "AFK",
+			["acceptanceCriteria"] = new JsonArray("Criterion."),
+			["relationReferences"] = new JsonArray(),
+		});
+		var created = await mcp.CallToolAsync("issue_breakdown_create", Arguments(("targetId", initiative), ("issues", issues)));
+		var draftId = created["structuredContent"]!["draft"]!["id"]!.GetValue<string>();
+
+		var show = Text(await mcp.CallToolAsync("resource_show", Request(("resource", "issueBreakdown"), ("action", "show"), ("draftId", draftId))));
+		var latest = Text(await mcp.CallToolAsync("resource_show", Request(("resource", "issueBreakdown"), ("action", "latest"), ("targetId", initiative))));
+		var missingDraft = await mcp.CallToolAsync("resource_show", Request(("resource", "issueBreakdown"), ("action", "show")));
+		var wrongField = await mcp.CallToolAsync("resource_show", Request(("resource", "issueBreakdown"), ("action", "latest"), ("draftId", draftId)));
+		var noAction = await mcp.CallToolAsync("resource_show", Request(("resource", "issueBreakdown"), ("draftId", draftId)));
+		var unknownDraft = await mcp.CallToolAsync("resource_show", Request(("resource", "issueBreakdown"), ("action", "show"), ("draftId", "NOSUCH")));
+		var entityWithDraftField = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", initiative), ("draftId", draftId)));
+		await Assert.That(entityWithDraftField["isError"]!.GetValue<bool>()).IsTrue();
+
+		await Assert.That(show.ToJsonString()).IsEqualTo(latest.ToJsonString());
+		await Assert.That(show["draft"]!["id"]!.GetValue<string>()).IsEqualTo(draftId);
+		await Assert.That(show["draft"]!["status"]!.GetValue<string>()).IsEqualTo("active");
+		await Assert.That(show["draft"]!.AsObject().ContainsKey("issues")).IsFalse();
+		await Assert.That(show["reads"]!["details"]!["arguments"]!.ToJsonString()).IsEqualTo($"[\"issue-breakdown\",\"show\",\"{draftId}\",\"--json\"]");
+		await Assert.That(missingDraft["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(wrongField["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(noAction["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(unknownDraft["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
 	public async Task The_orphan_list_returns_summaries_in_ID_order_filters_by_kind_and_refuses_other_resources_and_a_bad_continuation()
 	{
 		var shipyard = ServeProcess.NewShipyardHome();

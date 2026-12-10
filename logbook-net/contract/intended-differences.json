@@ -491,5 +491,23 @@
 		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool resource_delete: Invalid input: expected string, received undefined at request\\.confirmationToken$",
 		"replace": "The delete action needs the confirmationToken of an inspect call.",
 		"reason": "The TypeScript tool states the missing confirmation token in the validation text of its schema library. The .NET tool refuses the call itself and names the missing token and the inspect action. Both answer an error result."
+	},
+	{
+		"id": "mcp-resource-show-issue-breakdown-command-1",
+		"cases": "mcp/resource-show-issue-breakdown",
+		"path": "/steps/1/response/result/structuredContent/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The details read of a draft names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-resource-show-issue-breakdown-command-2",
+		"cases": "mcp/resource-show-issue-breakdown",
+		"path": "/steps/2/response/result/structuredContent/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The details read of a draft names it. The case omits the text block, which holds the same JSON as structuredContent."
 	}
 ]

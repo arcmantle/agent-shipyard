@@ -21,7 +21,7 @@ internal sealed partial class AgentLogbookTools
 		{
 			var isTerm = request.Resource == "contextTerm";
 			if (request.ScopeRef is "" || isTerm && string.IsNullOrEmpty(request.Term) || !isTerm && request.Term is not null
-				|| request.Reference is not null || request.EntryId is not null
+				|| request.Reference is not null || request.EntryId is not null || request.Action is not null || request.DraftId is not null || request.TargetId is not null
 				|| request.View is not null || request.Revision is not null || request.Offset is not null || request.DocumentHash is not null)
 			{
 				throw new ToolInputException($"Invalid resource_show input: a {request.Resource} takes an optional scopeRef{(isTerm ? " and needs term" : string.Empty)}, and nothing else.");

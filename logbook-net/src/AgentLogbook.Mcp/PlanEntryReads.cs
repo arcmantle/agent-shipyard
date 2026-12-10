@@ -23,7 +23,7 @@ internal sealed partial class AgentLogbookTools
 			: "Resource metadata read failed. Error details exceed the response budget. No metadata was returned. Check the resource identifiers or use the complete CLI detail read.";
 		try
 		{
-			if (string.IsNullOrEmpty(request.EntryId) || request.ScopeRef is not null || request.Term is not null || request.View is not (null or "summary" or "details")
+			if (string.IsNullOrEmpty(request.EntryId) || request.Action is not null || request.DraftId is not null || request.TargetId is not null || request.ScopeRef is not null || request.Term is not null || request.View is not (null or "summary" or "details")
 				|| request.Revision is <= 0 || request.Offset is < 0
 				|| request.DocumentHash is { } hash && !IsDigest(hash)
 				|| !details && (request.Revision is not null || request.Offset is not null || request.DocumentHash is not null))
