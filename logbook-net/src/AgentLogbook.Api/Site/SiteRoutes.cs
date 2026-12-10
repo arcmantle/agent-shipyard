@@ -22,7 +22,7 @@ internal static partial class SiteRoutes
 {
 	private const string JsonContentType = "application/json; charset=utf-8";
 
-	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry)
+	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, string toolVersion)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		void MapRead(string path, SiteOperation operation, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null)
@@ -201,6 +201,7 @@ internal static partial class SiteRoutes
 		});
 
 		MapProjectMutation(endpoints, authProvider, dataSource, registry, logger);
+		MapInstructionRoutes(endpoints, authProvider, dataSource, registry, logger, toolVersion);
 
 		MapSearchReads(MapRead);
 	}

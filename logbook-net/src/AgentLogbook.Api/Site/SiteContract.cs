@@ -24,7 +24,8 @@ internal sealed record SiteOperation(
 	IReadOnlyList<Type> Alternatives,
 	IReadOnlyList<SiteQueryParameter> Query,
 	Type? Body = null,
-	string Method = "GET");
+	string Method = "GET",
+	Type? Failure = null);
 
 /// <summary>Adds the contract of a site route to its endpoint, where the OpenAPI document of the API reads it.</summary>
 internal static class SiteOperationExtensions
@@ -38,6 +39,13 @@ internal static class SiteOperationExtensions
 			new Response(StatusCodes.Status401Unauthorized, typeof(SiteError), "application/json"),
 			new Response(StatusCodes.Status400BadRequest, typeof(string), "text/plain"),
 			new Response(StatusCodes.Status500InternalServerError, typeof(string), "text/plain"));
+		if (operation.Failure is { } failure)
+		{
+			route.WithMetadata(
+				new Response(StatusCodes.Status409Conflict, failure, "application/json"),
+				new Response(StatusCodes.Status422UnprocessableEntity, failure, "application/json"));
+		}
+
 		if (operation.Body is { } body)
 		{
 			route.WithMetadata(new Body(body));
