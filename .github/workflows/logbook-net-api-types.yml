@@ -1,0 +1,54 @@
+name: Logbook .NET API types drift
+
+# The TypeScript types of the Logbook API are generated from the OpenAPI document of the .NET API and committed in
+# `logbook-net/web/core/src/generated/api.ts`. This check generates them again and fails when the committed file differs.
+# It only reads: it never writes a file back, never publishes anything, and uses no secret.
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'logbook-net/src/**'
+      - 'logbook-net/web/**'
+      - 'logbook-net/tools/api-types.ts'
+      - 'logbook-net/Directory.Packages.props'
+      - '.github/workflows/logbook-net-api-types.yml'
+  pull_request:
+    paths:
+      - 'logbook-net/src/**'
+      - 'logbook-net/web/**'
+      - 'logbook-net/tools/api-types.ts'
+      - 'logbook-net/Directory.Packages.props'
+      - '.github/workflows/logbook-net-api-types.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: logbook-net-api-types-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  api-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: logbook-net/global.json
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the pinned type generator
+        working-directory: logbook-net/web
+        run: pnpm install --frozen-lockfile
+      - name: Generate the API types again and compare them with the committed file
+        run: bun logbook-net/tools/api-types.ts --check

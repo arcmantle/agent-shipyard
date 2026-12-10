@@ -3,7 +3,8 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./instruction-store": "./src/instruction-store.ts"
+		"./instruction-store": "./src/instruction-store.ts",
+		"./api": "./src/generated/api.ts"
 	},
 	"dependencies": {
 		"semver": "^7.8.5"

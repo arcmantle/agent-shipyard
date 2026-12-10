@@ -50,8 +50,9 @@ internal static partial class SiteRoutes
 
 	private static readonly HashSet<string> ProjectSummaryEntityKinds = new(StringComparer.Ordinal) { "epic", "initiative", "issue", "project", "userStory" };
 
-	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger) =>
-		endpoints.Map("/api/project-mutation", async context =>
+	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger)
+	{
+		Func<HttpContext, Task> handler = async context =>
 		{
 			var identity = await authProvider.AuthenticateAsync(context);
 			if (identity is null)
@@ -65,7 +66,18 @@ internal static partial class SiteRoutes
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
-		});
+		};
+
+		// The POST route carries the contract. The route without a method answers every other method as text, as the TypeScript host does.
+		endpoints.MapMethods("/api/project-mutation", [HttpMethods.Post], handler).Describe(new SiteOperation(
+			"Runs one write method of the website and returns the change event of the write.",
+			typeof(ProjectMutationResponse),
+			[],
+			[],
+			Body: typeof(ProjectMutationRequest),
+			Method: "POST"));
+		endpoints.Map("/api/project-mutation", handler);
+	}
 
 	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger)
 	{
