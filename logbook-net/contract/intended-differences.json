@@ -9,6 +9,24 @@
 		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
 	},
 	{
+		"id": "sql-help-database-wording",
+		"cases": "cli/sql-*help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "against the active local SQLite database\\.",
+		"replace": "against the active local PostgreSQL database.",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite). The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "sql-help-note-direct-query",
+		"cases": "cli/sql-*help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "This command is available only when the active saved login is local\\.\\n  The query runs through a read-only SQLite connection\\.",
+		"replace": "This command is available only when the active saved login is local and the Local API host runs in local no-auth mode.\n  The query runs through the direct query endpoint of the Local API host, in a read-only PostgreSQL transaction.",
+		"reason": "The .NET command sends the statement to the direct query endpoint of the Local API host, which exists only in local no-auth mode. It runs the statement in a read-only PostgreSQL transaction."
+	},
+	{
 		"id": "no-sqlite-db-option",
 		"cases": "cli/*-help",
 		"path": "/stdout",

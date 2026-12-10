@@ -30,3 +30,13 @@ public sealed class LocalApiUnavailableException(string message, Exception? inne
 
 /// <summary>The process routing setting is not usable.</summary>
 public sealed class InvalidBackendRouteException(string message) : Exception(message);
+
+/// <summary>The host has no direct query endpoint for this caller: a deployment host does not map it, and only the Local API host in explicit local no-auth mode does.</summary>
+public sealed class DirectQueryUnavailableException()
+	: Exception("Direct SQL is available only on the Local API host in local no-auth mode. This backend does not offer it.");
+
+/// <summary>PostgreSQL or the endpoint refused the statement. The message is the database message.</summary>
+public sealed class DirectQueryException(string message, string? sqlState) : Exception(message)
+{
+	public string? SqlState { get; } = sqlState;
+}

@@ -388,6 +388,15 @@
 				"rpc:deleteTenant"
 			],
 			"storage": []
+		},
+		{
+			"id": "direct-sql",
+			"claimed": true,
+			"description": "The sql command through the direct query endpoint (POST /direct-query) of the Local API host and the HttpStore method DirectQueryAsync. The endpoint exists only for the explicitly enabled local no-auth mode, so a deployment host answers 404 and the command fails with a message that names the rule; .NET tests cover the deployment refusal, the read-only transaction and the CLI over a real host. The TypeScript command reads the saved login in the operating-system credential store and rejects a remote saved login. The .NET tool has no remote saved login yet, so the check is the host mode. The cases set fakeCredentialStore, so the recorder puts a fake credential tool first in PATH and the real store is never touched. The TypeScript command runs the statement on SQLite and the .NET host on PostgreSQL, so the cases use a statement that both answer the same; the help text differs through intended-differences.json. The error case is the missing statement: a failed statement has an engine message and a stack trace in TypeScript.",
+			"surfaces": [
+				"cli:sql"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -481,13 +490,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"cli:site"
-			]
-		},
-		{
-			"group": "CLI family: sql",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:sql"
 			]
 		},
 		{

@@ -49,6 +49,7 @@ public static class CliApp
 		new ListTenantsCommand(),
 		new DeleteTenantCommand(),
 		new RenameTenantCommand(),
+		new SqlCommand(),
 		new HostCommand(),
 		new HelpCommand(),
 		new SchemaCommand(),

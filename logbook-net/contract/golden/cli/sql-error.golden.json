@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Missing argument. Usage: sql <statement>\"}\n",
+	"stdout": ""
+}

@@ -10,6 +10,8 @@ export type CliCase = {
 	argv: string[];
 	stdout: "json" | "text";
 	expectExitCode?: number;
+	/** The TypeScript command writes the operating-system credential store (the saved login). The recorder then puts a fake credential tool first in PATH, so the real store is never touched. */
+	fakeCredentialStore?: boolean;
 };
 export type RpcStep = { as?: string; method: string; params?: unknown; expectError?: boolean };
 /** `projectIdentity` runs the case in the project that the identity names, as the project identity header of a store does. Use it for a read that spans the project, so the data of another case cannot change the result. */
@@ -70,6 +72,7 @@ export function validateCase(value: unknown, source: string): Case {
 			}
 		}
 		if (item.needsStore !== undefined && (item.surface !== "mcp" || typeof item.needsStore !== "boolean")) return fail("needsStore must be a boolean and applies to mcp cases only");
+		if (item.fakeCredentialStore !== undefined && (item.surface !== "cli" || typeof item.fakeCredentialStore !== "boolean")) return fail("fakeCredentialStore must be a boolean and applies to cli cases only");
 		if (item.surface === "cli") {
 			if (item.stdout !== "json" && item.stdout !== "text") return fail("stdout must be json or text");
 			if (item.expectExitCode !== undefined && !Number.isInteger(item.expectExitCode)) return fail("expectExitCode must be an integer");

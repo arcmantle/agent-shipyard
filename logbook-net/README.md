@@ -278,6 +278,15 @@ The RPC methods `listTenants`, `renameTenant` and `deleteTenant`, the commands `
 - The shared storage-driver suite has no tenant-administration group. `TenantAdminStoreTests`, `TenantAdminRpcTests` and `TenantCommandTests` cover the guard, the copy, the counts and the CLI refusals that the Parity corpus cannot record.
 - An RPC case can name its tenant with `${tenant.id}`, and a free ID for a rename with `${tenant.renamed}`. A candidate in no-auth mode uses the tenant of its `/.well-known/agent-logbook` answer.
 
+## Local SQL access
+
+The command `agent-logbook sql <statement>` is in `SqlCommand.cs` and calls `HttpStore.DirectQueryAsync`, which posts to `/direct-query` of the Local API host. The `direct-sql` slice of `contract/slices.json` claims `cli:sql`.
+
+- The access check is the host mode. Only the explicitly enabled local no-auth provider maps `/direct-query` (`DirectQueryTests` in the API tests); a deployment host answers 404, and the command then fails with `Direct SQL is available only on the Local API host in local no-auth mode.` The TypeScript check reads the saved login in the credential store; the .NET tool has no remote saved login yet.
+- The host runs the statement in a read-only transaction with a 30 second limit and 10 000 rows at most. The command prints `{ "rows": [...] }` with `--json`, and an indented array without it, as the TypeScript command does.
+- The TypeScript command writes the operating-system credential store (it creates the saved login when none exists). A case with `fakeCredentialStore: true` makes the recorder put fake `security` and `secret-tool` programs first in PATH (`tools/src/fake-credential-tool.ts`, with its store in the case folder); the recording fails if PATH does not resolve them to the fake. Use the field for every case that can reach the saved login.
+- The TypeScript command runs on SQLite and this host on PostgreSQL, so the cases use statements that both answer the same. The error case is the missing statement; an SQL failure has an engine message (and a stack trace in TypeScript), so `SqlCommandTests` covers the refused write and the second statement.
+
 ## MCP server
 
 `agent-logbook --mcp [--project-identity <identity>]` runs the MCP server on standard input and output. Hosts start this installed command through plugin configuration or by hand; there is no `dnx` launch path, no `mcp` subcommand and no proxy. `--mcp` is special only as the first argument: the entry point starts the server before the command parser is built, and `agent-logbook schema --mcp` is an unknown option like any other. Another argument after `--mcp` prints `agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]` on stderr and exits 1.
