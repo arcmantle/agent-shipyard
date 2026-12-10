@@ -1,0 +1,200 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"impact\":{\"tenantId\":\"<local-tenant>\",\"dryRun\":true,\"force\":false,\"kinds\":[\"initiative\",\"issue\"],\"considered\":3,\"updated\":2,\"skipped\":1,\"byKind\":[{\"kind\":\"initiative\",\"considered\":1,\"updated\":1,\"skipped\":0},{\"kind\":\"issue\",\"considered\":2,\"updated\":1,\"skipped\":1}]},\"confirmationToken\":\"<uuid#1>\",\"expiresAt\":\"<timestamp>\"}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"confirmationToken": "<uuid#1>",
+						"expiresAt": "<timestamp>",
+						"impact": {
+							"byKind": [
+								{
+									"considered": 1,
+									"kind": "initiative",
+									"skipped": 0,
+									"updated": 1
+								},
+								{
+									"considered": 2,
+									"kind": "issue",
+									"skipped": 1,
+									"updated": 1
+								}
+							],
+							"considered": 3,
+							"dryRun": true,
+							"force": false,
+							"kinds": [
+								"initiative",
+								"issue"
+							],
+							"skipped": 1,
+							"tenantId": "<local-tenant>",
+							"updated": 2
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"tenantId\":\"<local-tenant>\",\"dryRun\":false,\"force\":false,\"kinds\":[\"initiative\",\"issue\"],\"considered\":3,\"updated\":2,\"skipped\":1,\"byKind\":[{\"kind\":\"initiative\",\"considered\":1,\"updated\":1,\"skipped\":0},{\"kind\":\"issue\",\"considered\":2,\"updated\":1,\"skipped\":1}]}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"byKind": [
+							{
+								"considered": 1,
+								"kind": "initiative",
+								"skipped": 0,
+								"updated": 1
+							},
+							{
+								"considered": 2,
+								"kind": "issue",
+								"skipped": 1,
+								"updated": 1
+							}
+						],
+						"considered": 3,
+						"dryRun": false,
+						"force": false,
+						"kinds": [
+							"initiative",
+							"issue"
+						],
+						"skipped": 1,
+						"tenantId": "<local-tenant>",
+						"updated": 2
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Invalid confirmation token.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"impact\":{\"tenantId\":\"<local-tenant>\",\"dryRun\":true,\"force\":true,\"kinds\":[\"issue\"],\"considered\":2,\"updated\":2,\"skipped\":0,\"byKind\":[{\"kind\":\"issue\",\"considered\":2,\"updated\":2,\"skipped\":0}]},\"confirmationToken\":\"<uuid#2>\",\"expiresAt\":\"<timestamp>\"}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"confirmationToken": "<uuid#2>",
+						"expiresAt": "<timestamp>",
+						"impact": {
+							"byKind": [
+								{
+									"considered": 2,
+									"kind": "issue",
+									"skipped": 0,
+									"updated": 2
+								}
+							],
+							"considered": 2,
+							"dryRun": true,
+							"force": true,
+							"kinds": [
+								"issue"
+							],
+							"skipped": 0,
+							"tenantId": "<local-tenant>",
+							"updated": 2
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"tenantId\":\"<local-tenant>\",\"dryRun\":false,\"force\":true,\"kinds\":[\"issue\"],\"considered\":2,\"updated\":2,\"skipped\":0,\"byKind\":[{\"kind\":\"issue\",\"considered\":2,\"updated\":2,\"skipped\":0}]}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"byKind": [
+							{
+								"considered": 2,
+								"kind": "issue",
+								"skipped": 0,
+								"updated": 2
+							}
+						],
+						"considered": 2,
+						"dryRun": false,
+						"force": true,
+						"kinds": [
+							"issue"
+						],
+						"skipped": 0,
+						"tenantId": "<local-tenant>",
+						"updated": 2
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Invalid confirmation token.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

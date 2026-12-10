@@ -1,0 +1,64 @@
+{
+	"id": "cli/backfill-bodies-force",
+	"surface": "cli",
+	"workspace": {
+		"folder": "backfill-bodies-force-project",
+		"files": {
+			"authored.md": "Authored body.\n"
+		}
+	},
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Empty issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Authored issue",
+				"--parent",
+				"${initiative.reference}",
+				"--body-file",
+				"authored.md",
+				"--json"
+			],
+			"as": "authored"
+		},
+		{
+			"argv": [
+				"backfill-bodies",
+				"--kinds",
+				"issue",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"backfill-bodies",
+		"--kinds",
+		"issue,issue",
+		"--force",
+		"--json"
+	],
+	"stdout": "json"
+}

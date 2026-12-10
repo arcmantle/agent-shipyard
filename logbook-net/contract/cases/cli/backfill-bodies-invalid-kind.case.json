@@ -1,0 +1,15 @@
+{
+	"id": "cli/backfill-bodies-invalid-kind",
+	"surface": "cli",
+	"workspace": {
+		"folder": "backfill-bodies-invalid-kind-project"
+	},
+	"argv": [
+		"backfill-bodies",
+		"--kinds",
+		"issue,nope",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

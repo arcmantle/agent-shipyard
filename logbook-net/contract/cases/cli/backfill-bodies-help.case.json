@@ -1,0 +1,12 @@
+{
+	"id": "cli/backfill-bodies-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "backfill-bodies-help-project"
+	},
+	"argv": [
+		"backfill-bodies",
+		"--help"
+	],
+	"stdout": "text"
+}

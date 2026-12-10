@@ -455,6 +455,17 @@
 				"rpc:countMigrationRecords"
 			],
 			"storage": []
+		},
+		{
+			"id": "body-backfill",
+			"claimed": true,
+			"description": "The backfill of generated bodies through the Local API host and the TypeScript HttpStore: the command backfill-bodies and the MCP tools body_backfill_inspect and body_backfill. The .NET code reads the entities of each kind with listEntities and getEntityDetails and writes with setEntityBody (one revision for each body), so no new RPC method is needed; the TypeScript code reads a whole database snapshot. The API host serves one tenant for each login, so the option --all-tenants covers that tenant only and the scope field still reports all-tenants. The default kinds are all eight kinds, as in the TypeScript code, although its help names five.",
+			"surfaces": [
+				"cli:backfill-bodies",
+				"mcp:body_backfill",
+				"mcp:body_backfill_inspect"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -484,13 +495,6 @@
 			]
 		},
 		{
-			"group": "CLI family: backfill",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:backfill-bodies"
-			]
-		},
-		{
 			"group": "CLI family: meta",
 			"reason": "The general help, the help command and capabilities print every command, so their output matches the TypeScript result only when all commands are ported. Their per-command help and error cases already exist.",
 			"surfaces": [
@@ -500,7 +504,7 @@
 		},
 		{
 			"group": "CLI family: cloud",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
+			"reason": "Blocked by the auth slice. The TypeScript command pushes the local tenant to the active remote saved login (service URL, token and tenant) and cannot run without one. The .NET tool has no saved login besides the local login, and the auth commands are not ported, so the command has no destination. The bundle RPC methods it needs are ported in the migration-bundle slice.",
 			"surfaces": [
 				"cli:cloud migrate"
 			]
@@ -593,8 +597,6 @@
 			"group": "MCP tools",
 			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink and relation_query are implemented for the entity resource. The Plan tools have cases in the plans slice. A case with needsStore runs the TypeScript tools over a store, so the cases of the tools below can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools context_search, context_conflicts and context_term_define have the same limit: their optional-parameter schema differs from TypeScript, so no tool-list case exists, and their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests.",
 			"surfaces": [
-				"mcp:body_backfill",
-				"mcp:body_backfill_inspect",
 				"mcp:context_conflicts",
 				"mcp:context_search",
 				"mcp:context_term_define",
