@@ -1,0 +1,14 @@
+{
+	"id": "cli/cloud-migrate-local-login",
+	"surface": "cli",
+	"workspace": {
+		"folder": "cloud-migrate-local-login-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"cloud",
+		"migrate"
+	]
+}

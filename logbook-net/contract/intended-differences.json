@@ -906,5 +906,32 @@
 		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues auth status [^\\n]*\\n$",
 		"replace": "agent-logbook: unknown option '--bogus' for auth status. Use agent-logbook auth status --help.\n",
 		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "cloud-migrate-local-login-product-name",
+		"cases": "cli/cloud-migrate-dry-run-local-login-json",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "agent-issues auth switch <name>\\\\\" or \\\\\"agent-issues auth login",
+		"replace": "agent-logbook auth switch <name>\\\" or \\\"agent-logbook auth login",
+		"reason": "The product name in the command names of the message changes (product rename)."
+	},
+	{
+		"id": "cloud-migrate-local-login-error-line",
+		"cases": "cli/cloud-migrate-local-login",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: Synchronization requires an active remote saved login\\. Run \"agent-issues auth switch <name>\" or \"agent-issues auth login\" first\\.\\n[\\s\\S]*$",
+		"replace": "agent-logbook cloud migrate: Synchronization requires an active remote saved login. Run \"agent-logbook auth switch <name>\" or \"agent-logbook auth login\" first.\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure. The product name changes (product rename)."
+	},
+	{
+		"id": "cloud-migrate-unknown-option-message",
+		"cases": "cli/cloud-migrate-unknown-option",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues cloud migrate [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for cloud migrate. Use agent-logbook cloud migrate --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
 	}
 ]

@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Synchronization requires an active remote saved login. Run \\\"agent-issues auth switch <name>\\\" or \\\"agent-issues auth login\\\" first.\"}\n",
+	"stdout": ""
+}

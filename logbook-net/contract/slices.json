@@ -553,7 +553,7 @@
 		},
 		{
 			"group": "CLI family: cloud",
-			"reason": "Owned by a later Port slice. The TypeScript command pushes the local tenant to the active remote saved login (service URL, token and tenant). The saved login is ported in the saved-login slice, and the bundle RPC methods it needs are ported in the migration-bundle slice.",
+			"reason": "Ported and tested in .NET (CloudMigrateCommandTests), with parity cases for its failures (no remote saved login, with and without --json, and an unknown option). The success path, the dry-run output and the help need a remote service with a remote saved login, which no case can create, and the TypeScript help has no entry for cloud migrate.",
 			"surfaces": [
 				"cli:cloud migrate"
 			]

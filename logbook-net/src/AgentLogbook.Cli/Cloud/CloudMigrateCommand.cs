@@ -1,0 +1,122 @@
+using System.Globalization;
+using System.Text.Json;
+using AgentLogbook.Cli.Commands;
+using AgentLogbook.Cli.Entities;
+using AgentLogbook.Cli.Metadata;
+using AgentLogbook.Cli.Serve;
+using AgentLogbook.Client;
+using AgentLogbook.Client.SavedLogins;
+using AgentLogbook.Core.ProjectIdentity;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Core.Synchronize;
+
+namespace AgentLogbook.Cli.Cloud;
+
+internal sealed record CloudMigrateOutput(
+	string Command,
+	bool DryRun,
+	string CloudApiUrl,
+	string TenantId,
+	long Bytes,
+	MigrationRecordCounts Local,
+	MigrationRecordCounts? Cloud,
+	IReadOnlyList<string> Mismatched);
+
+/// <summary>The help text of the command <c>cloud migrate</c>.</summary>
+internal static class CloudSpecs
+{
+	public static CommandSpec Migrate { get; } = new(
+		"cloud migrate",
+		"Move the whole local tenant into the empty tenant of the active remote saved login.",
+		["agent-logbook cloud migrate [--dry-run]"],
+		Options: [new OptionSpec("--dry-run", "Report what would move without changing the cloud.")],
+		Examples: ["agent-logbook cloud migrate --dry-run", "agent-logbook cloud migrate"],
+		Notes:
+		[
+			"The command is one time and push only. It needs an active remote saved login; run auth login or auth switch first.",
+			"The source is the local login (the Local API host). The destination is the tenant of the active remote saved login.",
+			"After the import, the record counts of each feature are compared on both sides. The command exits with 1 when a count differs.",
+			"The cloud accepts one request of at most 49 MB.",
+		],
+		Output: new OutputSpec(
+			Human: ["Migrated <size> to <service URL> (tenant <tenant>).", "One line for each feature with the local and the cloud count"],
+			Json: ["command", "dryRun", "cloudApiUrl", "tenantId", "bytes", "local", "cloud", "mismatched"]));
+}
+
+/// <summary>
+/// <c>cloud migrate</c>: reads the migration bundle of the local login and pushes it into the tenant of the active remote saved login.
+/// The local side never uses the saved login, so the destination is the only remote side.
+/// </summary>
+internal sealed class CloudMigrateCommand : EntityCommand
+{
+	/// <summary>The hosted JSON-RPC body limit is 50 MiB; this keeps room for the request envelope.</summary>
+	public const long MaximumMigrationBytes = 49L * 1024 * 1024;
+
+	public override CommandSpec Spec => CloudSpecs.Migrate;
+
+	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var runtime = invocation.Runtime;
+		var dryRun = invocation.Parse.GetValue<bool>("--dry-run");
+		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.Resolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable).Identity;
+
+		var savedLogins = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
+		var remote = await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken)
+			?? throw new SynchronizeException(
+				$"Synchronization requires an active remote saved login. Run \"{CliApp.CommandName} auth switch <name>\" or \"{CliApp.CommandName} auth login\" first.");
+		var destination = await SavedLoginRefresh.EnsureFreshAsync(remote, savedLogins, cancellationToken);
+
+		// No saved logins are given, so the route is the process override or the local login, never the destination.
+		var source = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, autoStart: ServeLaunch.Current(), cancellationToken: cancellationToken);
+		var destinationUrl = new Uri(destination.ServiceUrl);
+		if (Uri.Compare(source.BaseUrl, destinationUrl, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0)
+		{
+			throw new SynchronizeException($"The source and the destination are the same service ({destination.ServiceUrl}). Unset {BackendRouter.ApiUrlVariable} to read the local login.");
+		}
+
+		using var local = new HttpStore(new HttpStoreOptions { BaseUrl = source.BaseUrl, BearerToken = source.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
+		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
+
+		var bundle = await local.ExportMigrationBundleAsync(cancellationToken);
+		var localCounts = await local.CountMigrationRecordsAsync(cancellationToken);
+		var bytes = JsonSerializer.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions).LongLength;
+		if (bytes > MaximumMigrationBytes)
+		{
+			throw new SynchronizeException(
+				$"The migration data is {Megabytes(bytes)} MB; the cloud accepts at most {MaximumMigrationBytes / 1024 / 1024} MB in one request.");
+		}
+
+		if (dryRun)
+		{
+			var preview = new CloudMigrateOutput("cloud migrate", true, destination.ServiceUrl, destination.TenantId, bytes, localCounts, null, []);
+			Print(invocation, preview, Render(preview));
+			return 0;
+		}
+
+		var cloudCounts = await cloud.ImportMigrationBundleAsync(bundle, cancellationToken);
+		var result = new CloudMigrateOutput(
+			"cloud migrate", false, destination.ServiceUrl, destination.TenantId, bytes, localCounts, cloudCounts, MigrationRecordCounts.Differences(localCounts, cloudCounts));
+		Print(invocation, result, Render(result));
+		return result.Mismatched.Count == 0 ? 0 : 1;
+	}
+
+	private static string Megabytes(long bytes) => (bytes / 1024d / 1024d).ToString("0.0", CultureInfo.InvariantCulture);
+
+	private static string Render(CloudMigrateOutput result)
+	{
+		using var local = JsonDocument.Parse(CliJson.Serialize(result.Local, pretty: false));
+		using var cloud = result.Cloud is null ? null : JsonDocument.Parse(CliJson.Serialize(result.Cloud, pretty: false));
+		var rows = local.RootElement.EnumerateObject().Select(feature =>
+			$"  {feature.Name}: {feature.Value.GetInt32()} local{(cloud is null ? "" : $", {cloud.RootElement.GetProperty(feature.Name).GetInt32()} cloud")}");
+		var size = $"{Megabytes(result.Bytes)} MB";
+		if (result.DryRun)
+		{
+			return string.Join('\n', [$"Dry run: would migrate {size} to {result.CloudApiUrl} (tenant {result.TenantId}).", .. rows]);
+		}
+
+		var verdict = result.Mismatched.Count == 0 ? "All counts agree." : $"Counts differ for: {string.Join(", ", result.Mismatched)}.";
+		return string.Join('\n', [$"Migrated {size} to {result.CloudApiUrl} (tenant {result.TenantId}).", .. rows, verdict]);
+	}
+}

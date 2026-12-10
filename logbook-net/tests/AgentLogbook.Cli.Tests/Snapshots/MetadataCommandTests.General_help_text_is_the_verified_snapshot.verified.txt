@@ -33,6 +33,7 @@ Commands:
   auth logout       Remove a remote saved login.
   auth status       Show the active saved login and its destination and identity details.
   auth switch       Activate a named saved login or advance to the next saved login.
+  cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.
   export            Export a project archive.
   import            Restore a project archive to an empty destination.
   sql               Run a read-only SQL query against the active local PostgreSQL database.
