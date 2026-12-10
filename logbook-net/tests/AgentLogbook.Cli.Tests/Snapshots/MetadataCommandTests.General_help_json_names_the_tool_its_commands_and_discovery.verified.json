@@ -191,6 +191,41 @@
       ]
     },
     {
+      "name": "current-tenant",
+      "summary": "Show which tenant the CLI would use from the current workspace.",
+      "usage": [
+        "agent-logbook current-tenant"
+      ]
+    },
+    {
+      "name": "list-tenants",
+      "summary": "List the tenants currently present in the selected database.",
+      "usage": [
+        "agent-logbook list-tenants"
+      ]
+    },
+    {
+      "name": "delete-tenant",
+      "summary": "Delete one tenant and all of its rows from the selected database.",
+      "usage": [
+        "agent-logbook delete-tenant \u003CtenantId\u003E --force"
+      ]
+    },
+    {
+      "name": "rename-tenant",
+      "summary": "Rename one tenant namespace across the selected database.",
+      "usage": [
+        "agent-logbook rename-tenant \u003CtenantId\u003E \u003CnewTenantId\u003E --force"
+      ]
+    },
+    {
+      "name": "sql",
+      "summary": "Run a read-only SQL query against the active local PostgreSQL database.",
+      "usage": [
+        "agent-logbook sql \u003Cstatement\u003E"
+      ]
+    },
+    {
       "name": "host",
       "summary": "Show, stop, or restart the background Local API host.",
       "usage": [

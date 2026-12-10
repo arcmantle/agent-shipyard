@@ -24,6 +24,11 @@ Commands:
   orphans           List entities not reachable from any initiative.
   history           Read one entity or context revision.
   restore           Restore one entity or context revision after confirmation.
+  current-tenant    Show which tenant the CLI would use from the current workspace.
+  list-tenants      List the tenants currently present in the selected database.
+  delete-tenant     Delete one tenant and all of its rows from the selected database.
+  rename-tenant     Rename one tenant namespace across the selected database.
+  sql               Run a read-only SQL query against the active local PostgreSQL database.
   host              Show, stop, or restart the background Local API host.
   help              Show general or command-specific help.
   schema            Show machine-discoverable workflow schema and relation rules.
