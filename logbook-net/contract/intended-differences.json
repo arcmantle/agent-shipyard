@@ -509,5 +509,41 @@
 		"match": "^agent-issues$",
 		"replace": "agent-logbook",
 		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The details read of a draft names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-orphan-list-paging-command-2",
+		"cases": "mcp/resource-list-orphan-entity-paging",
+		"path": "/steps/2/response/result/structuredContent/entities/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-orphan-list-paging-command-3",
+		"cases": "mcp/resource-list-orphan-entity-paging",
+		"path": "/steps/3/response/result/structuredContent/entities/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "mcp-orphan-list-empty-kind-message",
+		"cases": "mcp/resource-list-orphan-entity-padded",
+		"path": "/steps/4/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool resource_list: Too small: expected string to have >=1 characters at request\\.kind$",
+		"replace": "Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with one text for the kind and the continuation. Both answer an error result."
+	},
+	{
+		"id": "mcp-orphan-list-empty-continuation-message",
+		"cases": "mcp/resource-list-orphan-entity-padded",
+		"path": "/steps/7/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool resource_list: Too small: expected string to have >=1 characters at request\\.continuation$",
+		"replace": "Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with one text for the kind and the continuation. Both answer an error result."
 	}
 ]

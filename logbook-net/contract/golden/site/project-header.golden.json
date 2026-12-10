@@ -1,0 +1,369 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Header initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "7d470b1c6c1f837f097884da106507cfe22b9deb807ee683e2f8e76c97d74e91",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Header issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/project-summary?project=Site%20Header%20Project",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/project-summary?project=Site+Header+Project",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/project-summary?project=site%20header%20project",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/project-summary?project=Site%20Header%20Project%20Other",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiative": {
+					"body": "",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Header initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "GET",
+			"path": "/api/initiative-detail?project=Site%20Header%20Project&initiative=<uuid#2>",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiative": {
+					"body": "",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Header initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "GET",
+			"path": "/api/initiative-detail?project=site%20header%20project&initiative=<uuid#2>",
+			"status": 200
+		},
+		{
+			"body": {
+				"comments": {
+					"comments": [],
+					"nextBefore": null,
+					"total": 0,
+					"users": []
+				},
+				"completionObservations": [],
+				"currentCompletionObservation": null,
+				"entity": {
+					"body": "",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "7d470b1c6c1f837f097884da106507cfe22b9deb807ee683e2f8e76c97d74e91",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Header issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				},
+				"incoming": [
+					{
+						"entity": {
+							"category": null,
+							"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "draft",
+							"title": "Header initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						"relationType": "tracks"
+					}
+				],
+				"outgoing": [],
+				"planEntries": [],
+				"versionCoverage": []
+			},
+			"method": "GET",
+			"path": "/api/entity-detail?project=Site%20Header%20Project&entity=<uuid#3>",
+			"status": 200
+		},
+		{
+			"body": {
+				"comments": {
+					"comments": [],
+					"nextBefore": null,
+					"total": 0,
+					"users": []
+				},
+				"completionObservations": [],
+				"currentCompletionObservation": null,
+				"entity": {
+					"body": "",
+					"bodySource": "authored",
+					"category": null,
+					"contentHash": "7d470b1c6c1f837f097884da106507cfe22b9deb807ee683e2f8e76c97d74e91",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "todo",
+					"title": "Header issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				},
+				"incoming": [
+					{
+						"entity": {
+							"category": null,
+							"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "draft",
+							"title": "Header initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						"relationType": "tracks"
+					}
+				],
+				"outgoing": [],
+				"planEntries": [],
+				"versionCoverage": []
+			},
+			"method": "GET",
+			"path": "/api/entity-detail?project=Site%20Header%20Project&entity=<uuid#3>&tenant=",
+			"status": 200
+		},
+		{
+			"body": {
+				"duplicateTerms": [],
+				"initiatives": [
+					{
+						"context": {
+							"contentHash": "",
+							"createdAt": null,
+							"createdBy": null,
+							"exists": false,
+							"id": null,
+							"key": "<uuid#2>",
+							"reference": null,
+							"revision": 0,
+							"scopeEntityId": "<uuid#2>",
+							"scopeKind": "initiative",
+							"scopeLabel": "Header initiative",
+							"shortReference": null,
+							"summary": "Glossary of initiative-specific domain terms for Header initiative.",
+							"title": "Header initiative Context",
+							"updatedAt": null,
+							"updatedBy": null
+						},
+						"terms": []
+					}
+				],
+				"shared": {
+					"context": {
+						"contentHash": "",
+						"createdAt": null,
+						"createdBy": null,
+						"exists": false,
+						"id": null,
+						"key": "default:<uuid#4>",
+						"reference": null,
+						"revision": 0,
+						"scopeEntityId": "<uuid#4>",
+						"scopeKind": "project",
+						"scopeLabel": "Site Header Project",
+						"shortReference": null,
+						"summary": "Shared glossary of project-specific domain terms and preferred language for Site Header Project.",
+						"title": "Site Header Project Context",
+						"updatedAt": null,
+						"updatedBy": null
+					},
+					"terms": []
+				},
+				"terms": []
+			},
+			"method": "GET",
+			"path": "/api/project-context?project=Site%20Header%20Project",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiativeAdrs": [
+					{
+						"adrs": [],
+						"initiative": {
+							"category": null,
+							"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "draft",
+							"title": "Header initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				],
+				"projectAdrs": []
+			},
+			"method": "GET",
+			"path": "/api/project-adrs?project=Site%20Header%20Project",
+			"status": 200
+		},
+		{
+			"body": {
+				"initiativeAdrs": [
+					{
+						"adrs": [],
+						"initiative": {
+							"category": null,
+							"contentHash": "8c63fcd2184537db84519b99a8c55e82a7d7937bb8c5ca75708b1d478f65bb1a",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "draft",
+							"title": "Header initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				],
+				"projectAdrs": []
+			},
+			"method": "GET",
+			"path": "/api/project-adrs?project=site%20header%20project",
+			"status": 200
+		}
+	]
+}
