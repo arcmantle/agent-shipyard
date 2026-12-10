@@ -879,5 +879,32 @@
 		"match": "import \\./project-export --db \\./restored\\.db",
 		"replace": "import ./project-export",
 		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite). The example does not name the option."
+	},
+	{
+		"id": "auth-login-help-discovery-path",
+		"cases": "cli/auth-login-*help",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "/\\.well-known/agent-issues",
+		"replace": "/.well-known/agent-logbook",
+		"reason": "The .NET API host answers service discovery at /.well-known/agent-logbook (the Website contract)."
+	},
+	{
+		"id": "auth-list-unknown-option-message",
+		"cases": "cli/auth-list-unknown-option",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues auth list [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for auth list. Use agent-logbook auth list --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "auth-status-unknown-option-message",
+		"cases": "cli/auth-status-unknown-option",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues auth status [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for auth status. Use agent-logbook auth status --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
 	}
 ]

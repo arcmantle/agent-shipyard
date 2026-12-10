@@ -1,3 +1,4 @@
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.ShipyardData;
 
@@ -25,7 +26,7 @@ public static class WorkspaceStore
 		ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
 
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-		var route = await BackendRouter.ResolveAsync(getEnvironmentVariable, folder, cancellationToken: cancellationToken, autoStart: localApiLaunch);
+		var route = await BackendRouter.ResolveAsync(getEnvironmentVariable, folder, autoStart: localApiLaunch, cancellationToken: cancellationToken, savedLogins: SavedLoginRouting.Default(folder, getEnvironmentVariable));
 		return new HttpStore(new HttpStoreOptions
 		{
 			BaseUrl = route.BaseUrl,

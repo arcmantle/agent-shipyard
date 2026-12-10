@@ -1,0 +1,11 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"command": "auth-switch",
+		"login": {
+			"kind": "local",
+			"name": "local"
+		}
+	}
+}

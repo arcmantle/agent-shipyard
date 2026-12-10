@@ -1,3 +1,4 @@
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 
@@ -11,14 +12,17 @@ public enum BackendRouteSource
 
 	/// <summary><c>AGENT_LOGBOOK_API_URL</c> overrides the active backend for this process only.</summary>
 	ProcessOverride,
+
+	/// <summary>The active remote saved login: its service URL and its access token.</summary>
+	SavedLogin,
 }
 
 /// <summary>Where one process sends its storage requests and the token it sends, if any.</summary>
 public sealed record BackendRoute(Uri BaseUrl, string? BearerToken, BackendRouteSource Source);
 
 /// <summary>
-/// Chooses the backend of the process. It only reads: it never writes the saved login selection, the credentials, or the
-/// user discovery file, so an override cannot change what the next process uses.
+/// Chooses the backend of the process. It never changes the saved login selection or the user discovery file, so an override cannot change
+/// what the next process uses. Its only write to saved login state is the renewed access token of the active remote login.
 /// </summary>
 public static class BackendRouter
 {
@@ -29,6 +33,7 @@ public static class BackendRouter
 
 	/// <summary>
 	/// The override when <see cref="ApiUrlVariable"/> is set. The override reads neither the discovery file nor any saved state.
+	/// Otherwise, with <paramref name="savedLogins"/>, an active remote saved login routes to its service URL with its access token (renewed first when it is near its end).
 	/// Otherwise the permanent default <c>local login</c>: the discovery file must name a live process, and the host must answer
 	/// its live check. The local login has no token. When <paramref name="autoStart"/> is set and no host runs, this starts one in the background
 	/// and waits until it answers; it then writes the Local API log in the Logbook data folder, and nothing else.
@@ -42,6 +47,7 @@ public static class BackendRouter
 		ShipyardLogbookFolder folder,
 		HttpClient? probeClient = null,
 		LocalApiLaunch? autoStart = null,
+		SavedLoginRouting? savedLogins = null,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
@@ -51,6 +57,12 @@ public static class BackendRouter
 		if (!string.IsNullOrWhiteSpace(configured))
 		{
 			return new BackendRoute(ParseOverride(configured.Trim()), null, BackendRouteSource.ProcessOverride);
+		}
+
+		if (savedLogins is not null && await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken) is { } remote)
+		{
+			var fresh = await SavedLoginRefresh.EnsureFreshAsync(remote, savedLogins, cancellationToken);
+			return new BackendRoute(new Uri(fresh.ServiceUrl), fresh.AccessToken, BackendRouteSource.SavedLogin);
 		}
 
 		if (autoStart?.ToolVersion is not { } expectedVersion)

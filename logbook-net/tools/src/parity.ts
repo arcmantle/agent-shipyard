@@ -67,7 +67,7 @@ const noAuthTenant = candidateUrl
 const candidate = (testCase: Case): Promise<Observation> => {
 	if (testCase.surface === "cli" || testCase.surface === "mcp") {
 		if (!candidateCommand) throw new RecordingError("no --candidate-cli given");
-		return testCase.surface === "cli" ? recordCli({ command: candidateCommand }, testCase) : recordMcp({ command: candidateCommand }, testCase);
+		return testCase.surface === "cli" ? recordCli({ command: candidateCommand, savedLoginFormat: "net" }, testCase) : recordMcp({ command: candidateCommand }, testCase);
 	}
 	if (!candidateUrl) throw new RecordingError("no --candidate-url given");
 	return recordRpc({ url: candidateUrl, issueToken: async () => token, newTenantId: () => options["candidate-tenant"] ?? noAuthTenant ?? `parity-${randomUUID()}`, projectIdentityHeader: "x-agent-logbook-project-identity", actorSubject: userInfo().username }, testCase);

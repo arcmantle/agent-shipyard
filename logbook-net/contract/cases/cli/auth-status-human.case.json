@@ -1,0 +1,13 @@
+{
+	"id": "cli/auth-status-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-status-human-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"argv": [
+		"auth",
+		"status"
+	]
+}

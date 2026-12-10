@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "Active saved login: work\nDestination: remote\nRemote URL: https://logbook.example.test\nIdentity: Ada (tenant tenant-1)\nSession expires: <timestamp>\n"
+}

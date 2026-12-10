@@ -1,0 +1,19 @@
+{
+	"id": "cli/auth-login-reserved-name",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-login-reserved-name-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"auth",
+		"login",
+		"--json",
+		"--name",
+		"local",
+		"--url",
+		"https://example.test"
+	]
+}

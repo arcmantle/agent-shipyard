@@ -1,0 +1,14 @@
+{
+	"id": "cli/auth-switch-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-switch-help-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"argv": [
+		"auth",
+		"switch",
+		"--help"
+	]
+}

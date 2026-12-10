@@ -1,6 +1,7 @@
 using AgentLogbook.Cli.Rendering;
 using System.CommandLine;
 using System.Reflection;
+using AgentLogbook.Cli.Auth;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Export;
@@ -50,6 +51,11 @@ public static class CliApp
 		new ListTenantsCommand(),
 		new DeleteTenantCommand(),
 		new RenameTenantCommand(),
+		new AuthListCommand(),
+		new AuthLoginCommand(),
+		new AuthLogoutCommand(),
+		new AuthStatusCommand(),
+		new AuthSwitchCommand(),
 		new ExportCommand(),
 		new ImportCommand(),
 		new SqlCommand(),
@@ -162,7 +168,15 @@ public static class CliApp
 			return 0;
 		}
 
-		var implemented = catalog.Commands.First(item => item.Spec.Name == top.Name);
+		// A command of two words (`auth list`) has its own spec; a family (`comment add`) has one spec for its first word.
+		var implemented = catalog.Commands.FirstOrDefault(item => item.Spec.Name == path)
+			?? catalog.Commands.FirstOrDefault(item => item.Spec.Name == top.Name);
+		if (implemented is null)
+		{
+			HumanConsole.WriteLine(stderr, $"{CommandName}: {top.Name} needs a subcommand. Use {CommandName} help.");
+			return 1;
+		}
+
 		if (parse.GetValue<bool>(CommandCatalog.HelpOption))
 		{
 			CliOutput.Write(invocation, implemented.Spec, MetadataRenderer.RenderCommandHelp);

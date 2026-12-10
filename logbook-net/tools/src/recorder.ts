@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
-import type { CliCase, McpCase, McpStep, RpcCase, SiteCase } from "./cases.ts";
+import type { CliCase, McpCase, McpStep, RpcCase, SavedLoginSeed, SiteCase } from "./cases.ts";
 import { createNormalizer } from "./normalize.ts";
 
 export type Observation = Record<string, unknown>;
@@ -10,7 +10,8 @@ export type Observation = Record<string, unknown>;
 export class RecordingError extends Error {}
 
 /** `storeMcpCommand` starts an MCP server that works over the store of the case, for a case with `needsStore`: the TypeScript release server cannot (see legacy-mcp.ts). */
-export type CliTarget = { command: string[]; timeoutMs?: number; storeMcpCommand?: string[] };
+/** `savedLoginFormat` "net" seeds saved logins as the .NET tool keeps them (a file in the Shipyard data folder and one credential for each login); the default is the TypeScript credential. */
+export type CliTarget = { command: string[]; timeoutMs?: number; storeMcpCommand?: string[]; savedLoginFormat?: "net" };
 /** `projectIdentityHeader` is the name of the header that carries the project identity: the TypeScript release and the .NET host name it differently. */
 export type RpcTarget = {
 	url: string;
@@ -50,6 +51,7 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 		const env: Record<string, string> = { HOME: home, USERPROFILE: home, AGENT_ISSUES_NO_DAEMON: "1", NO_COLOR: "1", VITEST: "true" };
 		for (const key of PASSTHROUGH_ENV) if (process.env[key] !== undefined) env[key] = process.env[key]!;
 		if ("fakeCredentialStore" in testCase && testCase.fakeCredentialStore) installFakeCredentialTools(root, env, testCase.id);
+		if ("savedLogins" in testCase && testCase.savedLogins) seedSavedLogins(target, testCase.savedLogins, home, env.FAKE_CREDENTIAL_STORE);
 
 		// Setup commands run first in the same home and workspace. Their JSON output binds `${name.field}` for later arguments.
 		const bindings: Record<string, unknown> = {};
@@ -102,6 +104,20 @@ function installFakeCredentialTools(root: string, env: Record<string, string>, c
 	for (const name of ["security", "secret-tool"]) {
 		if (Bun.which(name, { PATH: env.PATH }) !== path.join(binFolder, name)) throw new RecordingError(`${caseId}: PATH does not resolve ${name} to the fake credential tool`);
 	}
+}
+
+/** Writes the saved logins of a case where the implementation reads them. The last login is the active one. */
+function seedSavedLogins(target: CliTarget, logins: SavedLoginSeed[], home: string, credentialFile: string): void {
+	const activeName = logins[logins.length - 1].name;
+	if (target.savedLoginFormat === "net") {
+		const folder = path.join(home, ".agent-shipyard", "logbook");
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(path.join(folder, "saved-logins.json"), JSON.stringify({ version: 1, activeName, logins: logins.map(({ accessToken: _token, ...row }) => row) }));
+		writeFileSync(credentialFile, JSON.stringify(Object.fromEntries(logins.map((login) => [`agent-logbook-auth:login:${login.name}`, JSON.stringify({ accessToken: login.accessToken })]))));
+		return;
+	}
+	const session = { version: 1, activeName, remoteLogins: logins.map((login) => ({ ...login, kind: "remote" })) };
+	writeFileSync(credentialFile, JSON.stringify({ "agent-issues-auth:sessions": JSON.stringify(session) }));
 }
 
 export async function recordCli(target: CliTarget, testCase: CliCase): Promise<Observation> {
