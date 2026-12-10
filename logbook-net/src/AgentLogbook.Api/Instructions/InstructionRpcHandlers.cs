@@ -69,6 +69,48 @@ internal static class InstructionRpcHandlers
 			var request = RelationRpcHandlers.Read<CommitInstructionChangesRequest>(call, InstructionRpc.CommitChangesMethod);
 			return await InstructionStore.CommitChangesAsync(
 				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version") }, call.CancellationToken);
+		})
+		.Add(InstructionRpc.ListHistoryMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<RetrieveInstructionRequest>(call, InstructionRpc.ListHistoryMethod);
+			return await InstructionStore.ListHistoryAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), call.CancellationToken);
+		})
+		.Add(InstructionRpc.ReadRevisionMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<ReadInstructionRevisionRequest>(call, InstructionRpc.ReadRevisionMethod);
+			return await InstructionStore.ReadRevisionAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), request.Revision, call.CancellationToken);
+		})
+		.Add(InstructionRpc.RestoreRevisionMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<RestoreInstructionRevisionRequest>(call, InstructionRpc.RestoreRevisionMethod);
+			return await InstructionStore.RestoreRevisionAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version"), Key = Required(request.Key, "key") }, call.CancellationToken);
+		})
+		.Add(InstructionRpc.ResetSourceMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<ResetInstructionSourceRequest>(call, InstructionRpc.ResetSourceMethod);
+			return await InstructionStore.ResetSourceAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version"), Key = Required(request.Key, "key") }, call.CancellationToken);
+		})
+		.Add(InstructionRpc.InspectResetMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<RetrieveInstructionRequest>(call, InstructionRpc.InspectResetMethod);
+			return await InstructionStore.InspectResetAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), call.CancellationToken);
+		})
+		.Add(InstructionRpc.InspectResetAllMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<ListInstructionSourcesRequest>(call, InstructionRpc.InspectResetAllMethod);
+			return await InstructionStore.InspectResetAllAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), call.CancellationToken);
+		})
+		.Add(InstructionRpc.ResetAllMethod, async call =>
+		{
+			var request = RelationRpcHandlers.Read<ResetInstructionAllRequest>(call, InstructionRpc.ResetAllMethod);
+			return await InstructionStore.ResetAllAsync(
+				call.DataSource, call.Identity.TenantId, call.Identity.UserName, request with { Version = Required(request.Version, "version") }, call.CancellationToken);
 		});
 
 	private static string Required(string? value, string name) =>

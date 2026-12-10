@@ -29,6 +29,11 @@ public static class RpcErrorMapper
 			return new InstructionFragmentRpcException(message, code, data, fragmentReason, references);
 		}
 
+		if (d.TryGetProperty("instructionResetAllError", out var resetAllFlag) && resetAllFlag.ValueKind == JsonValueKind.True && StringField(d, "reason") is { } resetAllReason)
+		{
+			return new InstructionResetAllRpcException(message, code, data, resetAllReason);
+		}
+
 		if (d.TryGetProperty("instructionWriteError", out var writeFlag) && writeFlag.ValueKind == JsonValueKind.True && StringField(d, "reason") is { } writeReason)
 		{
 			return new InstructionWriteRpcException(message, code, data, writeReason);

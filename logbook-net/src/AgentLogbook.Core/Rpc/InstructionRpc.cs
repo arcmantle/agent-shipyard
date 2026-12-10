@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace AgentLogbook.Core.Rpc;
@@ -18,6 +19,13 @@ public static class InstructionRpc
 	public const string CreateFragmentMethod = "createInstructionFragment";
 	public const string RemoveFragmentMethod = "removeInstructionFragment";
 	public const string CommitChangesMethod = "commitInstructionChanges";
+	public const string ListHistoryMethod = "listInstructionHistory";
+	public const string ReadRevisionMethod = "readInstructionRevision";
+	public const string RestoreRevisionMethod = "restoreInstructionRevision";
+	public const string ResetSourceMethod = "resetInstructionSource";
+	public const string InspectResetMethod = "inspectInstructionReset";
+	public const string InspectResetAllMethod = "inspectInstructionResetAll";
+	public const string ResetAllMethod = "resetInstructionAll";
 
 	/// <summary>The <c>reason</c> of the error data when a source or a pending change breaks the include rules.</summary>
 	public const string InvalidSourceReason = "invalid-source";
@@ -132,6 +140,7 @@ public sealed record SaveInstructionSourceRequest
 
 	public string? Body { get; init; }
 
+	[JsonConverter(typeof(LenientRevisionConverter))]
 	public long? ExpectedRevision { get; init; }
 }
 
@@ -153,6 +162,7 @@ public sealed record RemoveInstructionFragmentRequest
 
 	public string? Key { get; init; }
 
+	[JsonConverter(typeof(LenientRevisionConverter))]
 	public long? ExpectedRevision { get; init; }
 }
 
@@ -167,6 +177,7 @@ public sealed record InstructionChangeRequest
 
 	public string? Body { get; init; }
 
+	[JsonConverter(typeof(LenientRevisionConverter))]
 	public long? ExpectedRevision { get; init; }
 }
 
@@ -248,4 +259,138 @@ public sealed class InstructionRpcException(string message, string? reason = nul
 	public override object? ErrorData => reason is null
 		? null
 		: new Dictionary<string, object?> { ["instructionError"] = true, ["reason"] = reason, ["key"] = key };
+}
+
+/// <summary>
+/// Reads a revision number as the TypeScript host checks it with <c>Number.isSafeInteger</c>. A JSON number with a whole value in the safe range gives that value.
+/// Any other value (a fraction, a string, a number that is too large) gives 0, which no stored revision has, so the save rules answer <c>invalid-source</c>
+/// and not a failure of the JSON read. A missing or null value stays null.
+/// </summary>
+public sealed class LenientRevisionConverter : JsonConverter<long?>
+{
+	private const double MaxSafeInteger = 9007199254740991;
+
+	public override long? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+	{
+		if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var number) && Math.Floor(number) == number && Math.Abs(number) <= MaxSafeInteger)
+		{
+			return (long)number;
+		}
+
+		reader.Skip();
+		return reader.TokenType == JsonTokenType.Null ? null : 0;
+	}
+
+	public override void Write(Utf8JsonWriter writer, long? value, JsonSerializerOptions options)
+	{
+		if (value is { } revision)
+		{
+			writer.WriteNumberValue(revision);
+		}
+		else
+		{
+			writer.WriteNullValue();
+		}
+	}
+}
+
+/// <summary>The stored revisions of one instruction, newest first. The history of an instruction that was never edited is empty.</summary>
+public sealed record InstructionHistory(string Version, string Key, IReadOnlyList<InstructionSourceDocument> Revisions);
+
+public sealed record ReadInstructionRevisionRequest
+{
+	public string? Version { get; init; }
+
+	public string? Key { get; init; }
+
+	[JsonConverter(typeof(LenientRevisionConverter))]
+	public long? Revision { get; init; }
+}
+
+public sealed record RestoreInstructionRevisionRequest
+{
+	public string? Version { get; init; }
+
+	public string? Key { get; init; }
+
+	[JsonConverter(typeof(LenientRevisionConverter))]
+	public long? Revision { get; init; }
+
+	[JsonConverter(typeof(LenientRevisionConverter))]
+	public long? ExpectedRevision { get; init; }
+}
+
+public sealed record ResetInstructionSourceRequest
+{
+	public string? Version { get; init; }
+
+	public string? Key { get; init; }
+
+	[JsonConverter(typeof(LenientRevisionConverter))]
+	public long? ExpectedRevision { get; init; }
+}
+
+/// <summary>What a reset of one instruction would write, and the instructions and personal fragments that it touches.</summary>
+public sealed record InstructionResetInspection(
+	string Version,
+	string Key,
+	InstructionSourceDocument CurrentSource,
+	InstructionSourceDocument ProposedSource,
+	IReadOnlyList<string> AffectedInstructions,
+	IReadOnlyList<string> ModifiedFragments);
+
+/// <summary>The owner of an inspection. The .NET host serves the cloud shape: the tenant and the login (its authentication subject).</summary>
+public sealed record InstructionOwner(string Type, string TenantId, string UserId);
+
+/// <summary>One override in a Reset All inspection. <see cref="ProposedSource"/> is null when the requested release has no default for the key.</summary>
+public sealed record InstructionResetAllOverride(InstructionSourceDocument CurrentSource, InstructionSourceDocument? ProposedSource);
+
+/// <summary>The revision that a Reset All expects for one changed source. <see cref="SourceType"/> is <c>override</c> or <c>personal</c>.</summary>
+public sealed record InstructionExpectedRevision(string Key, string SourceType, long ExpectedRevision);
+
+public sealed record InstructionResetAllInspection(
+	string Version,
+	InstructionOwner Owner,
+	IReadOnlyList<InstructionResetAllOverride> Overrides,
+	IReadOnlyList<InstructionSourceDocument> PersonalFragments,
+	IReadOnlyList<string> AffectedInstructions,
+	IReadOnlyList<InstructionExpectedRevision> ExpectedRevisions);
+
+public sealed record ResetInstructionAllRevision
+{
+	public string? Key { get; init; }
+
+	public string? SourceType { get; init; }
+
+	[JsonConverter(typeof(LenientRevisionConverter))]
+	public long? ExpectedRevision { get; init; }
+}
+
+public sealed record ResetInstructionAllRequest
+{
+	public string? Version { get; init; }
+
+	public IReadOnlyList<ResetInstructionAllRevision?>? ExpectedRevisions { get; init; }
+}
+
+/// <summary>
+/// A Reset All that the rules refuse. The error data has <c>instructionResetAllError</c>, <c>reason</c> (<c>revision-conflict</c> or
+/// <c>invalid-source</c>) and <c>currentInspection</c>, the complete set that the caller must confirm again. A refusal of the include rules of the
+/// defaults has no <c>currentInspection</c>.
+/// </summary>
+public sealed class InstructionResetAllException(string message, string reason, InstructionResetAllInspection? currentInspection = null) : RpcDomainException(message)
+{
+	public override object? ErrorData
+	{
+		get
+		{
+			var data = new Dictionary<string, object?> { ["instructionResetAllError"] = true, ["reason"] = reason };
+			if (currentInspection is not null)
+			{
+				data["currentInspection"] = currentInspection;
+			}
+
+			return data;
+		}
+	}
 }

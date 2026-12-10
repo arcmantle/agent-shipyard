@@ -535,7 +535,7 @@
 		{
 			"id": "instruction-reads",
 			"claimed": true,
-			"description": "The instruction defaults and the four read methods of the instruction store through the Local API host and the TypeScript HttpStore: retrieveInstruction (the instruction with its includes expanded and the source of each included fragment), previewInstruction (pending changes in place of the saved text), listInstructionSources and readInstructionSource. The .NET host installs the embedded defaults of its tool version when it starts, and a release never changes after its install. The instruction owner is the login (its authentication subject): personal overrides and personal fragments come from the owner's rows only. The cases read fixture releases (contract/instruction-fixtures, installed by the recorder and by the checks, which keep the release tables between cases), and the personal edits come in with importMigrationBundle. The .NET host splits the text of an instruction into the fields frontmatter and body in the results of readInstructionSource and previewInstruction, and a failure of the include rules in a preview has structured error data; the intended differences name both. The TypeScript host returns the whole text in body and the message only. The editing methods belong to the slice instruction-edits and to the later issue Port the instruction history and reset RPC methods. The storage-driver contract has no group for the instruction store.",
+			"description": "The instruction defaults and the four read methods of the instruction store through the Local API host and the TypeScript HttpStore: retrieveInstruction (the instruction with its includes expanded and the source of each included fragment), previewInstruction (pending changes in place of the saved text), listInstructionSources and readInstructionSource. The .NET host installs the embedded defaults of its tool version when it starts, and a release never changes after its install. The instruction owner is the login (its authentication subject): personal overrides and personal fragments come from the owner's rows only. The cases read fixture releases (contract/instruction-fixtures, installed by the recorder and by the checks, which keep the release tables between cases), and the personal edits come in with importMigrationBundle. The .NET host splits the text of an instruction into the fields frontmatter and body in the results of readInstructionSource and previewInstruction, and a failure of the include rules in a preview has structured error data; the intended differences name both. The TypeScript host returns the whole text in body and the message only. The editing methods belong to the slice instruction-edits, and the history, restore and reset methods to the slice instruction-history-reset. The storage-driver contract has no group for the instruction store.",
 			"surfaces": [
 				"rpc:listInstructionSources",
 				"rpc:previewInstruction",
@@ -547,7 +547,7 @@
 		{
 			"id": "instruction-edits",
 			"claimed": true,
-			"description": "The six editing methods of the instruction store through the Local API host and the TypeScript HttpStore: saveInstructionSource, compareInstructionSource, inspectInstructionDependencies, createInstructionFragment, removeInstructionFragment and commitInstructionChanges. The instruction owner is the login (its authentication subject): every edit works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A save, a fragment create, a fragment removal and a commit keep the TypeScript rules and the order of its checks: a stale or missing revision, a source that breaks the include rules, a fragment that exists, a fragment that is not personal or is still included. Conflicts and refusals have the structured error data of the TypeScript host (instructionWriteError and instructionFragmentError with reason, currentSource and affectedReferences) and its messages, including the JSON text of the stored source in a revision conflict message. A commit is checked as a whole and writes nothing when one change fails. The cases read the fixture releases of the instruction-reads slice. The .NET host takes the text of a save, a create and a commit change as frontmatter plus body in two fields (or the whole text in body, as the TypeScript host does) and gives every source (a result, and currentSource in error data) split in frontmatter and body; the intended differences name each result. The history, restore and reset methods belong to the later issue Port the instruction history and reset RPC methods. The storage-driver contract has no group for the instruction store.",
+			"description": "The six editing methods of the instruction store through the Local API host and the TypeScript HttpStore: saveInstructionSource, compareInstructionSource, inspectInstructionDependencies, createInstructionFragment, removeInstructionFragment and commitInstructionChanges. The instruction owner is the login (its authentication subject): every edit works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A save, a fragment create, a fragment removal and a commit keep the TypeScript rules and the order of its checks: a stale or missing revision, a source that breaks the include rules, a fragment that exists, a fragment that is not personal or is still included. Conflicts and refusals have the structured error data of the TypeScript host (instructionWriteError and instructionFragmentError with reason, currentSource and affectedReferences) and its messages, including the JSON text of the stored source in a revision conflict message. A commit is checked as a whole and writes nothing when one change fails. The cases read the fixture releases of the instruction-reads slice. The .NET host takes the text of a save, a create and a commit change as frontmatter plus body in two fields (or the whole text in body, as the TypeScript host does) and gives every source (a result, and currentSource in error data) split in frontmatter and body; the intended differences name each result. The history, restore and reset methods belong to the slice instruction-history-reset. The storage-driver contract has no group for the instruction store.",
 			"surfaces": [
 				"rpc:commitInstructionChanges",
 				"rpc:compareInstructionSource",
@@ -555,6 +555,21 @@
 				"rpc:inspectInstructionDependencies",
 				"rpc:removeInstructionFragment",
 				"rpc:saveInstructionSource"
+			],
+			"storage": []
+		},
+		{
+			"id": "instruction-history-reset",
+			"claimed": true,
+			"description": "The seven history, restore and reset methods of the instruction store through the Local API host and the TypeScript HttpStore: listInstructionHistory, readInstructionRevision, restoreInstructionRevision, resetInstructionSource, inspectInstructionReset, inspectInstructionResetAll and resetInstructionAll. The instruction owner is the login (its authentication subject): every write works on the rows of that owner, after an advisory lock on the owner, in one transaction of the tenant. A release never changes: a reset writes a history row of the source type default and removes the override, and no method writes a default. The history lists the saved revisions of the owner, newest first (a personal fragment lists its saved revisions; a removal is not one). A restore saves the text of an older revision under the rules of a save. A reset keeps the revision checks and the include rules of the TypeScript host; Reset All checks the complete set of revisions (conflicts and invalid sets have the error data instructionResetAllError with reason and currentInspection) and writes nothing when one step fails. A non-integer expectedRevision answers invalid-source, as the TypeScript host does. The cases read the fixture releases of the instruction-reads slice. The .NET host gives every source in a result and in error data as frontmatter and body apart, and the owner of an inspection has the cloud shape; the intended differences name each result. The storage-driver contract has no group for the instruction store.",
+			"surfaces": [
+				"rpc:inspectInstructionReset",
+				"rpc:inspectInstructionResetAll",
+				"rpc:listInstructionHistory",
+				"rpc:readInstructionRevision",
+				"rpc:resetInstructionAll",
+				"rpc:resetInstructionSource",
+				"rpc:restoreInstructionRevision"
 			],
 			"storage": []
 		}
@@ -631,19 +646,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"cli:site"
-			]
-		},
-		{
-			"group": "RPC owner: instruction-store",
-			"reason": "The history, restore and reset methods are owned by the later issue Port the instruction history and reset RPC methods. No case drives them yet. The read methods are claimed by the slice instruction-reads, and the editing methods by the slice instruction-edits.",
-			"surfaces": [
-				"rpc:inspectInstructionReset",
-				"rpc:inspectInstructionResetAll",
-				"rpc:listInstructionHistory",
-				"rpc:readInstructionRevision",
-				"rpc:resetInstructionAll",
-				"rpc:resetInstructionSource",
-				"rpc:restoreInstructionRevision"
 			]
 		},
 		{

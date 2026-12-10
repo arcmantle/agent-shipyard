@@ -118,4 +118,19 @@ public class InstructionMethodTests
 		await Assert.That(fragment!.Reason).IsEqualTo("referenced");
 		await Assert.That(fragment.AffectedReferences.Single()).IsEqualTo("skill/demo");
 	}
+
+	[Test]
+	public async Task Reset_All_sends_the_confirmed_revisions_and_a_refusal_becomes_a_typed_exception()
+	{
+		await using var server = await RpcTestServer.StartAsync();
+		server.Answer = _ => (200, """{"jsonrpc":"2.0","id":"x","error":{"code":-32000,"message":"Instruction Reset All revision conflict.","data":{"instructionResetAllError":true,"reason":"revision-conflict","currentInspection":{}}}}""");
+		using var store = Store(server);
+
+		var failure = await Assert.That(async () => await store.ResetInstructionAllAsync("2.0.0", [new InstructionExpectedRevision("fragment/a", "personal", 2)])).Throws<InstructionResetAllRpcException>();
+
+		var (method, parameters) = await RequestOfAsync(server);
+		await Assert.That(method).IsEqualTo("resetInstructionAll");
+		await Assert.That(parameters.GetRawText()).IsEqualTo("""{"version":"2.0.0","expectedRevisions":[{"key":"fragment/a","sourceType":"personal","expectedRevision":2}]}""");
+		await Assert.That(failure!.Reason).IsEqualTo("revision-conflict");
+	}
 }

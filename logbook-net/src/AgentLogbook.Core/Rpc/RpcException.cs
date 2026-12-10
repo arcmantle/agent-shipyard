@@ -149,3 +149,13 @@ public sealed class InstructionFragmentRpcException(string message, int code, Js
 
 	public IReadOnlyList<string> AffectedReferences { get; } = affectedReferences;
 }
+
+/// <summary>
+/// A Reset All that the rules refused. <see cref="Reason"/> is <c>revision-conflict</c> or <c>invalid-source</c>. The <c>currentInspection</c> field of
+/// <see cref="RpcException.ErrorData"/> holds the complete set to confirm again (absent when the include rules of the defaults failed).
+/// </summary>
+public sealed class InstructionResetAllRpcException(string message, int code, JsonElement? data, string reason)
+	: RpcException(message, code, data)
+{
+	public string Reason { get; } = reason;
+}

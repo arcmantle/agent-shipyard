@@ -1,0 +1,229 @@
+{
+	"id": "rpc/instruction-reset",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			}
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/outer"
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"body": "Edited inner.\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/outer",
+				"body": "Edited outer.\n<!-- include:fragment/inner -->\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "createInstructionFragment",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"body": "Mine.\n"
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			}
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo"
+			}
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"expectedRevision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			},
+			"expectError": true
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"expectedRevision": 1.5
+			},
+			"expectError": true
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"expectedRevision": 0
+			},
+			"expectError": true
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"method": "readInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			}
+		},
+		{
+			"method": "listInstructionHistory",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			}
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner"
+			}
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/inner",
+				"expectedRevision": 3
+			}
+		},
+		{
+			"method": "saveInstructionSource",
+			"params": {
+				"version": "1.0.0",
+				"key": "agent/demo-agent",
+				"body": "---\nname: demo-agent\ndescription: Mine.\n---\n\nMy agent.\n",
+				"expectedRevision": 1
+			}
+		},
+		{
+			"method": "listInstructionSources",
+			"params": {
+				"version": "2.0.0"
+			}
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "agent/demo-agent"
+			}
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "agent/demo-agent",
+				"expectedRevision": 2
+			}
+		},
+		{
+			"method": "listInstructionHistory",
+			"params": {
+				"version": "2.0.0",
+				"key": "agent/demo-agent"
+			}
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine",
+				"expectedRevision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/mine"
+			},
+			"expectError": true
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/none",
+				"expectedRevision": 1
+			},
+			"expectError": true
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/none"
+			},
+			"expectError": true
+		},
+		{
+			"method": "resetInstructionSource",
+			"params": {
+				"version": "9.9.9",
+				"key": "fragment/inner",
+				"expectedRevision": 4
+			},
+			"expectError": true
+		},
+		{
+			"method": "inspectInstructionReset",
+			"params": {
+				"version": "9.9.9",
+				"key": "fragment/inner"
+			},
+			"expectError": true
+		}
+	]
+}
