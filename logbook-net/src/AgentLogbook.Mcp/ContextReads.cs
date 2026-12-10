@@ -73,7 +73,7 @@ internal sealed partial class AgentLogbookTools
 		const string oversized = "Context collection read failed. No page was returned. Check the request and restart without continuation.";
 		try
 		{
-			if (request.View is not (null or "list" or "directory") || request.Kind is not null || request.PlanId is not null || request.Continuation is { Length: 0 or > 2048 })
+			if (request.View is not (null or "list" or "directory") || request.Kind is not null || request.IssueId is not null || request.Before is not null || request.All is not null || request.PlanId is not null || request.Continuation is { Length: 0 or > 2048 })
 			{
 				throw new ToolInputException("Invalid resource_list input: a context takes view list or directory, and continuation must have 1 to 2048 characters.");
 			}

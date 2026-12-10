@@ -48,7 +48,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_list",
-						Description = "List resources without changes. Set request.resource to orphanEntity (optional kind), planEntry (required planId), or context (view list or directory). Keep each request unchanged during traversal. Paged routes return nextContinuation; copy it into request.continuation until null. Pages are live reads, not snapshots. Use returned read references for complete details.",
+						Description = "List resources without changes. Set request.resource to orphanEntity (optional kind), planEntry (required planId), context (view list or directory), or comment (required issueId). Keep each request unchanged during traversal. Paged routes return nextContinuation; copy it into request.continuation until null. Comments keep newest-page order: copy nextBefore into request.before and prepend older pages; all cannot disable paging. Pages are live reads, not snapshots. Use returned read references for complete details.",
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
@@ -56,7 +56,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_edit",
-						Description = "Edit an entity. Set request.resource to entity and provide its typed fields with the expected revision and content hash.",
+						Description = "Edit an entity or an issue comment. Set request.resource to entity or comment and provide its typed fields with the expected revision and content hash.",
 					}),
 				McpServerTool.Create(
 					tools.EntityArchiveAsync,
@@ -66,7 +66,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_delete",
-						Description = "Delete an entity. Set request.resource to entity and request.action to inspect or delete.",
+						Description = "Delete an entity or an issue comment. Set request.resource to entity (request.action inspect, then delete with the confirmation token) or comment (request.action delete with the expected revision and content hash).",
 					}),
 				McpServerTool.Create(
 					tools.EntityMoveAsync,
@@ -153,7 +153,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_history",
-						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with planEntry and entryId (pages: copy nextContinuation into request.continuation until null). Follow the returned resource_body reference for the text.",
+						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId (pages: copy nextContinuation into request.continuation until null). Follow the returned resource_body reference for the text.",
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(

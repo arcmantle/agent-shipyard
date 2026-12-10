@@ -409,11 +409,116 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-not-ported"), ServeProcess.NewShipyardHome(), []);
 		await mcp.InitializeAsync();
 
-		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "comment"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
-		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "comment"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
+		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "tenant"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
 
 		await Assert.That(edit["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(history["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task The_comment_tools_list_in_pages_without_bodies_edit_with_references_read_history_and_delete()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-comments");
+		File.WriteAllText(Path.Combine(workspace, "body.md"), "A comment.\n");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		var issue = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Commented", "--parent", initiative, "--json"))!;
+		var other = JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", "Mentioned", "--parent", initiative, "--json"))!;
+		var issueReference = issue["reference"]!.GetValue<string>();
+		var first = JsonNode.Parse(RunCli(workspace, shipyard, "comment", "add", issueReference, "--body-file", "body.md", "--json"))!;
+		for (var index = 0; index < 52; index++)
+		{
+			RunCli(workspace, shipyard, "comment", "add", issueReference, "--body-file", "body.md", "--json");
+		}
+
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var newest = await mcp.CallToolAsync("resource_list", Request(("resource", "comment"), ("issueId", issueReference)));
+		var before = newest["structuredContent"]!["nextBefore"]!.GetValue<string>();
+		var pages = new List<JsonNode> { newest };
+		var lastBefore = before;
+		for (string? next = before; next is not null;)
+		{
+			lastBefore = next;
+			var page = await mcp.CallToolAsync("resource_list", Request(("resource", "comment"), ("issueId", issueReference), ("before", next)));
+			pages.Add(page);
+			next = page["structuredContent"]!["nextBefore"]?.GetValue<string>();
+		}
+		var allDoesNotDisablePaging = await mcp.CallToolAsync("resource_list", Request(("resource", "comment"), ("issueId", issueReference), ("all", true)));
+		var otherIssue = await mcp.CallToolAsync("resource_list", Request(("resource", "comment"), ("issueId", other["reference"]!.GetValue<string>()), ("before", before)));
+		var noIssue = await mcp.CallToolAsync("resource_list", Request(("resource", "comment")));
+		var planOnCommentList = await mcp.CallToolAsync("resource_list", Request(("resource", "comment"), ("issueId", issueReference), ("planId", "x")));
+
+		var newestComments = newest["structuredContent"]!["comments"]!.AsArray();
+		var oldestPage = pages[^1]["structuredContent"]!["comments"]!.AsArray();
+		var references = pages.SelectMany(page => page["structuredContent"]!["comments"]!.AsArray()).Select(comment => comment!["reference"]!.GetValue<string>()).ToList();
+		await Assert.That(newest["structuredContent"]!["total"]!.GetValue<int>()).IsEqualTo(53);
+		await Assert.That(newestComments.Count).IsBetween(1, 50);
+		await Assert.That(pages.Count).IsGreaterThan(1);
+		await Assert.That(references.Distinct().Count()).IsEqualTo(53);
+		await Assert.That(oldestPage[0]!["reference"]!.GetValue<string>()).IsEqualTo(first["reference"]!.GetValue<string>());
+		await Assert.That(newestComments[0]!.AsObject().ContainsKey("body")).IsFalse();
+		await Assert.That(newestComments[0]!["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
+		await Assert.That(newest["structuredContent"]!["users"]!.AsArray().Count).IsEqualTo(1);
+		await Assert.That(allDoesNotDisablePaging["structuredContent"]!["nextBefore"]).IsNotNull();
+		foreach (var refused in new[] { otherIssue, noIssue, planOnCommentList })
+		{
+			await Assert.That(refused["isError"]!.GetValue<bool>()).IsTrue();
+		}
+
+		var commentReference = first["reference"]!.GetValue<string>();
+		var edited = Text(await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "comment"), ("commentId", commentReference), ("body", "Edited by MCP."), ("referencedIssueIds", new JsonArray(other["reference"]!.GetValue<string>())),
+			("expectedRevision", 1), ("expectedContentHash", first["contentHash"]!.GetValue<string>()))));
+		await Assert.That(edited["comment"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(edited["comment"]!["body"]!.GetValue<string>()).IsEqualTo("Edited by MCP.");
+		await Assert.That(edited["comment"]!["referencedIssueIds"]!.AsArray().Single()!.GetValue<string>()).IsEqualTo(other["id"]!.GetValue<string>());
+		var staleEdit = await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "comment"), ("commentId", commentReference), ("body", "Stale."), ("expectedRevision", 1), ("expectedContentHash", first["contentHash"]!.GetValue<string>())));
+		var emptyBody = await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "comment"), ("commentId", commentReference), ("body", ""), ("expectedRevision", 2), ("expectedContentHash", edited["comment"]!["contentHash"]!.GetValue<string>())));
+		var entityIdOnComment = await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "comment"), ("commentId", commentReference), ("entityId", issueReference), ("body", "x"), ("expectedRevision", 2), ("expectedContentHash", "h")));
+		var commentIdOnEntity = await mcp.CallToolAsync("resource_edit", Request(
+			("resource", "entity"), ("entityId", issueReference), ("commentId", commentReference), ("title", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
+		await Assert.That(staleEdit["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(staleEdit["content"]![0]!["text"]!.GetValue<string>()).Contains("Stale edit for").And.Contains("current revision is 2");
+		await Assert.That(emptyBody["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(entityIdOnComment["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(commentIdOnEntity["isError"]!.GetValue<bool>()).IsTrue();
+
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "comment"), ("action", "list"), ("commentId", commentReference)));
+		var revisions = history["structuredContent"]!["history"]!.AsArray();
+		await Assert.That(string.Join(",", revisions.Select(revision => revision!["targetRevision"]!.GetValue<int>()))).IsEqualTo("1,2");
+		await Assert.That(revisions[0]!.AsObject().ContainsKey("body")).IsFalse();
+		await Assert.That(revisions[1]!["reads"]!["body"]!["arguments"]!["request"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
+		var revisionAction = await mcp.CallToolAsync("resource_history", Request(("resource", "comment"), ("action", "revision"), ("commentId", commentReference), ("revision", 1)));
+		var entityIdOnHistory = await mcp.CallToolAsync("resource_history", Request(("resource", "comment"), ("action", "list"), ("commentId", commentReference), ("entityId", issueReference)));
+		await Assert.That(revisionAction["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(entityIdOnHistory["isError"]!.GetValue<bool>()).IsTrue();
+
+		var entityFieldsOnDelete = await mcp.CallToolAsync("resource_delete", Request(
+			("resource", "comment"), ("action", "delete"), ("commentId", commentReference), ("entityId", issueReference), ("expectedRevision", 2), ("expectedContentHash", "h")));
+		var inspect = await mcp.CallToolAsync("resource_delete", Request(("resource", "comment"), ("action", "inspect"), ("commentId", commentReference)));
+		var withoutHash = await mcp.CallToolAsync("resource_delete", Request(("resource", "comment"), ("action", "delete"), ("commentId", commentReference), ("expectedRevision", 2)));
+		var staleDelete = await mcp.CallToolAsync("resource_delete", Request(
+			("resource", "comment"), ("action", "delete"), ("commentId", commentReference), ("expectedRevision", 1), ("expectedContentHash", first["contentHash"]!.GetValue<string>())));
+		var deleted = Text(await mcp.CallToolAsync("resource_delete", Request(
+			("resource", "comment"), ("action", "delete"), ("commentId", commentReference), ("expectedRevision", 2), ("expectedContentHash", edited["comment"]!["contentHash"]!.GetValue<string>()))));
+		foreach (var refused in new[] { entityFieldsOnDelete, inspect, withoutHash, staleDelete })
+		{
+			await Assert.That(refused["isError"]!.GetValue<bool>()).IsTrue();
+		}
+
+		await Assert.That(deleted["comment"]!["tombstone"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(deleted["comment"]!["revision"]!.GetValue<int>()).IsEqualTo(3);
+		await Assert.That(deleted["comment"]!.AsObject().ContainsKey("body")).IsFalse();
+		var afterDelete = await mcp.CallToolAsync("resource_list", Request(("resource", "comment"), ("issueId", issueReference), ("before", lastBefore)));
+		await Assert.That(afterDelete["structuredContent"]!["comments"]![0]!["tombstone"]!.GetValue<bool>()).IsTrue();
 	}
 
 	[Test]
