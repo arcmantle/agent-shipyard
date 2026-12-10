@@ -17,6 +17,10 @@ public static class KanbanAssets
 
 	private static readonly Assembly Source = typeof(KanbanAssets).Assembly;
 
+	// The build names a resource with the separator of the platform. The lookup uses the name with "/" on every platform.
+	private static readonly Dictionary<string, string> ResourceNames =
+		Source.GetManifestResourceNames().ToDictionary(name => name.Replace('\\', '/'), StringComparer.Ordinal);
+
 	/// <summary>Finds an asset by its request path, for example <c>/assets/index-abc.js</c>. The root path <c>/</c> is the entry point.</summary>
 	public static KanbanAsset? Find(string requestPath)
 	{
@@ -26,11 +30,12 @@ public static class KanbanAssets
 			relative = EntryPoint;
 		}
 
-		using var stream = Source.GetManifestResourceStream(Prefix + relative.Replace('\\', '/'));
-		if (stream is null)
+		if (!ResourceNames.TryGetValue(Prefix + relative.Replace('\\', '/'), out var resourceName))
 		{
 			return null;
 		}
+
+		using var stream = Source.GetManifestResourceStream(resourceName)!;
 
 		using var buffer = new MemoryStream();
 		stream.CopyTo(buffer);

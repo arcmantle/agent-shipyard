@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace AgentLogbook.Cli.Kanban;
 
@@ -59,8 +58,7 @@ internal sealed class KanbanServer : IAsyncDisposable
 			kestrel.AddServerHeader = false;
 			kestrel.Listen(IPAddress.Loopback, port);
 		});
-		builder.Logging.AddConsole();
-		builder.Logging.SetMinimumLevel(LogLevel.Warning);
+		// No logging provider: the background server has no console to write to.
 
 		var app = builder.Build();
 		KanbanServer? server = null;
@@ -110,9 +108,9 @@ internal sealed class KanbanServer : IAsyncDisposable
 			using var response = await client.GetAsync(url + HealthPath, cancellationToken);
 			return response.StatusCode == HttpStatusCode.OK;
 		}
-		catch (HttpRequestException)
+		catch (Exception exception) when (exception is HttpRequestException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
 		{
-			// The background server has not bound its port yet.
+			// The background server has not bound its port yet, or it did not answer in time.
 			return false;
 		}
 	}

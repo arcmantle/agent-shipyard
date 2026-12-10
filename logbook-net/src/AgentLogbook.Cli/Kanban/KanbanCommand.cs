@@ -74,7 +74,7 @@ internal sealed class KanbanCommand : ICliCommand
 			Print(invocation, info, $"Opened Kanban at {info.Url}");
 			return 0;
 		}
-		catch (Exception exception) when (exception is CommandInputException or KanbanStartupException or IOException)
+		catch (Exception exception) when (exception is CommandInputException or KanbanStartupException or IOException or HttpRequestException)
 		{
 			return CliStore.Fail(invocation, Name, exception.Message);
 		}
