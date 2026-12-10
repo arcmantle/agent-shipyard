@@ -1,0 +1,9 @@
+{
+	"id": "rpc/export-canonical-chains",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "exportCanonicalChains"
+		}
+	]
+}

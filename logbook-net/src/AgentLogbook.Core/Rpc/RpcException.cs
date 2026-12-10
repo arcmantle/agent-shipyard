@@ -114,3 +114,16 @@ public sealed class CompletionObservationConflictException(string message, int c
 {
 	public string ObservationId { get; } = observationId;
 }
+
+/// <summary>A canonical-chain import found a record that is divergent from, or older than, the stored one.</summary>
+public sealed class SynchronizeConflictException(string message, int code, JsonElement? data, string recordKind, string recordId, int currentRevision, string currentContentHash)
+	: RpcException(message, code, data)
+{
+	public string RecordKind { get; } = recordKind;
+
+	public string RecordId { get; } = recordId;
+
+	public int CurrentRevision { get; } = currentRevision;
+
+	public string CurrentContentHash { get; } = currentContentHash;
+}

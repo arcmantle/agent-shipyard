@@ -26,6 +26,11 @@ public static class RpcErrorMapper
 			return new CompletionObservationConflictException(message, code, data, observationId);
 		}
 
+		if (StringField(d, "recordKind") is { } recordKind && StringField(d, "recordId") is { } recordId && IsConflict(d, out var recordRevision, out var recordHash))
+		{
+			return new SynchronizeConflictException(message, code, data, recordKind, recordId, recordRevision, recordHash);
+		}
+
 		if (IsConflict(d, out var revision, out var hash))
 		{
 			if (StringField(d, "entityId") is { } entityId)

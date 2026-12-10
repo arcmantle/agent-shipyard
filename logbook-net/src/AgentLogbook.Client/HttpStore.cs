@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.Synchronize;
 
 namespace AgentLogbook.Client;
 
@@ -145,6 +146,22 @@ public sealed class HttpStore : IDisposable
 	public async Task<IReadOnlyList<EntityRecord>> ListOrphansAsync(string? kind, CancellationToken cancellationToken = default) =>
 		await CallAsync<List<EntityRecord>>(EntityRpc.ListOrphansMethod, string.IsNullOrEmpty(kind) ? null : new ListOrphansRequest(kind), cancellationToken)
 		?? throw new HttpStoreProtocolException(EntityRpc.ListOrphansMethod, "the result is empty.");
+
+	/// <summary>Every canonical chain of the tenant.</summary>
+	public async Task<CanonicalChainBundle> ExportCanonicalChainsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<CanonicalChainBundle>(SynchronizeRpc.ExportCanonicalChainsMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(SynchronizeRpc.ExportCanonicalChainsMethod, "the result is empty.");
+
+	/// <summary>Imports a bundle of canonical chains in one transaction.</summary>
+	/// <exception cref="SynchronizeConflictException">A record is divergent from, or older than, the stored one.</exception>
+	public async Task<CanonicalChainImportResult> ImportCanonicalChainsAsync(CanonicalChainBundle bundle, CancellationToken cancellationToken = default) =>
+		await CallAsync<CanonicalChainImportResult>(SynchronizeRpc.ImportCanonicalChainsMethod, new ImportCanonicalChainsRequest(bundle), cancellationToken)
+		?? throw new HttpStoreProtocolException(SynchronizeRpc.ImportCanonicalChainsMethod, "the result is empty.");
+
+	/// <summary>The size and length of the histories, and the deepest reconstruction of the host process.</summary>
+	public async Task<HistoryDiagnostics> GetHistoryDiagnosticsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<HistoryDiagnostics>(SynchronizeRpc.GetHistoryDiagnosticsMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(SynchronizeRpc.GetHistoryDiagnosticsMethod, "the result is empty.");
 
 	/// <summary>Lists every relation of the current project.</summary>
 	public async Task<IReadOnlyList<RelationRecord>> ListAllRelationsAsync(CancellationToken cancellationToken = default) =>

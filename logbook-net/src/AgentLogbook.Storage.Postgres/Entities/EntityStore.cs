@@ -1,6 +1,7 @@
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Storage.Postgres.Synchronize;
 using AgentLogbook.Storage.Postgres.Workspaces;
 using Npgsql;
 
@@ -124,20 +125,24 @@ public static class EntityStore
 
 	/// <summary>An entity as it was at one revision.</summary>
 	/// <exception cref="EntityRevisionError">The entity does not exist, the revision is out of range, or the chain is broken.</exception>
-	public static Task<MaterializedEntityRevision> MaterializeAsync(
+	public static async Task<MaterializedEntityRevision> MaterializeAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeEntityRevisionRequest request, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(request);
-		return RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeAsync(request), cancellationToken);
+		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeAsync(request), cancellationToken);
+		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.Entity, result.HeadRevision, result.TargetRevision);
+		return result;
 	}
 
 	/// <summary>Writes an earlier revision as a new head revision.</summary>
 	/// <exception cref="EntityConflictError">The revision or the content hash is stale.</exception>
-	public static Task<MaterializedEntityRevision> RestoreAsync(
+	public static async Task<MaterializedEntityRevision> RestoreAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreEntityRevisionRequest request, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(request);
-		return RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreAsync(actorSubject, request), cancellationToken);
+		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreAsync(actorSubject, request), cancellationToken);
+		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.Entity, request.ExpectedRevision, request.Revision);
+		return result;
 	}
 
 	/// <summary>Creates a relation between two entities. A relation that exists already is reported as not created.</summary>
@@ -361,24 +366,40 @@ public static class EntityStore
 		RunAsync(dataSource, tenantId, projectIdentity, session => session.ForgetContextTermAsync(actorSubject, request), cancellationToken);
 
 	/// <summary>A glossary at one revision.</summary>
-	public static Task<MaterializedContextRevision> MaterializeContextRevisionAsync(
-		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeContextRevisionRequest request, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeContextRevisionAsync(request), cancellationToken);
+	public static async Task<MaterializedContextRevision> MaterializeContextRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeContextRevisionRequest request, CancellationToken cancellationToken = default)
+	{
+		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeContextRevisionAsync(request), cancellationToken);
+		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.Context, result.HeadRevision, result.TargetRevision);
+		return result;
+	}
 
 	/// <summary>A term at one revision.</summary>
-	public static Task<MaterializedContextTermRevision> MaterializeContextTermRevisionAsync(
-		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeContextTermRevisionRequest request, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeContextTermRevisionAsync(request), cancellationToken);
+	public static async Task<MaterializedContextTermRevision> MaterializeContextTermRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, MaterializeContextTermRevisionRequest request, CancellationToken cancellationToken = default)
+	{
+		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.MaterializeContextTermRevisionAsync(request), cancellationToken);
+		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.ContextTerm, result.HeadRevision, result.TargetRevision);
+		return result;
+	}
 
 	/// <summary>Restores a revision of a glossary as a new head.</summary>
-	public static Task<MaterializedContextRevision> RestoreContextRevisionAsync(
-		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreContextRevisionRequest request, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextRevisionAsync(actorSubject, request), cancellationToken);
+	public static async Task<MaterializedContextRevision> RestoreContextRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreContextRevisionRequest request, CancellationToken cancellationToken = default)
+	{
+		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextRevisionAsync(actorSubject, request), cancellationToken);
+		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.Context, request.ExpectedRevision, request.Revision);
+		return result;
+	}
 
 	/// <summary>Restores a revision of a term as a new head.</summary>
-	public static Task<MaterializedContextTermRevision> RestoreContextTermRevisionAsync(
-		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreContextTermRevisionRequest request, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextTermRevisionAsync(actorSubject, request), cancellationToken);
+	public static async Task<MaterializedContextTermRevision> RestoreContextTermRevisionAsync(
+		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string actorSubject, RestoreContextTermRevisionRequest request, CancellationToken cancellationToken = default)
+	{
+		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextTermRevisionAsync(actorSubject, request), cancellationToken);
+		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.ContextTerm, request.ExpectedRevision, request.Revision);
+		return result;
+	}
 
 	private static Task<T> RunAsync<T>(
 		NpgsqlDataSource dataSource,
