@@ -94,6 +94,13 @@ async function prepareCase(target: CliTarget, testCase: CliCase | McpCase): Prom
 			literals[literal] = placeholder;
 			literals[realpathSync(literal)] = placeholder;
 		}
+		// A stack trace of the TypeScript CLI names the checkout by its absolute path, which holds the OS user name of whoever made the recording.
+		for (const argument of target.command) {
+			const suffix = path.join("packages", "cli", "dist", "cli.js");
+			if (!argument.endsWith(path.sep + suffix)) continue;
+			const checkout = argument.slice(0, -(suffix.length + 1));
+			for (const form of new Set([checkout, realpathSync(checkout)])) literals[form] = "<ts-root>";
+		}
 		// Where the data lives has no behavior to compare: the SQLite file of the TypeScript CLI, or the API host that a candidate reached (a free port).
 		for (const homeFolder of new Set([home, realpathSync(home)])) literals[path.join(homeFolder, ".agent-issues", "agent-issues.db")] = "<data-store>";
 		// The well-known local tenant is named after the OS user, so a recording does not depend on who made it.

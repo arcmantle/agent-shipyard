@@ -136,7 +136,7 @@ public class TenantAdminStoreTests
 	}
 
 	[Test]
-	[Arguments("local-roen", "Local Roen")]
+	[Arguments("local-user", "Local User")]
 	[Arguments("tenant-0123456789ab", "Tenant")]
 	[Arguments("Payments_Sandbox--x", "Payments Sandbox X")]
 	[Arguments("--", "")]
