@@ -52,6 +52,21 @@ public static class AgentLogbookMcp
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
+					tools.ResourceCreateAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "resource_create",
+						Description = "Create or update tracker context text. Set request.resource to context with title and summary, an optional scopeRef, and expectedRevision with expectedContentHash to update an existing glossary.",
+					}),
+				McpServerTool.Create(
+					tools.ResourceBodyAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "resource_body",
+						Description = "Read complete current or historical resource text in parts within 65536 UTF-8 JSON bytes. Set request.resource to context or contextTerm and supply its identifiers. The first text block is metadata; the second is Markdown. Copy nextOffset into request.offset with the same resource, revision, and documentHash until null. Read all parts before use. On a changed document, discard all parts and restart without offset and documentHash.",
+						ReadOnly = true,
+					}),
+				McpServerTool.Create(
 					tools.ResourceEditAsync,
 					new McpServerToolCreateOptions
 					{
@@ -66,7 +81,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_delete",
-						Description = "Delete an entity or an issue comment. Set request.resource to entity (request.action inspect, then delete with the confirmation token) or comment (request.action delete with the expected revision and content hash).",
+						Description = "Delete an entity, an issue comment or a context term. Set request.resource to entity (request.action inspect, then delete with the confirmation token), comment (request.action delete with the expected revision and content hash) or contextTerm (request.action delete with term, optional scopeRef, and optional expected revision and content hash; the term stays as a tombstone).",
 					}),
 				McpServerTool.Create(
 					tools.EntityMoveAsync,
