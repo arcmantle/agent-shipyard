@@ -213,6 +213,28 @@ public class McpServerTests
 	private static JsonObject Request(params (string Name, JsonNode? Value)[] fields) => new() { ["request"] = Arguments(fields) };
 
 	[Test]
+	public async Task Resource_show_of_an_entity_and_resource_list_of_a_Plan_reject_fields_that_the_resource_does_not_take()
+	{
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-stray"), ServeProcess.NewShipyardHome(), []);
+		await mcp.InitializeAsync();
+		(string Name, JsonNode? Value)[] strays = [("scopeRef", "X"), ("term", "X"), ("entryId", "X"), ("view", "summary"), ("revision", 1), ("offset", 0), ("documentHash", new string('a', 64)), ("action", "show"), ("draftId", "X"), ("targetId", "X")];
+
+		foreach (var stray in strays)
+		{
+			var show = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_ANY"), stray));
+			await Assert.That(show["isError"]!.GetValue<bool>()).IsTrue();
+			await Assert.That(show["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid resource_show input: an entity needs reference");
+		}
+
+		foreach (var stray in new (string Name, JsonNode? Value)[] { ("kind", "issue"), ("view", "list"), ("issueId", "X"), ("before", "X"), ("all", true) })
+		{
+			var list = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", "PLAN_ANY"), stray));
+			await Assert.That(list["isError"]!.GetValue<bool>()).IsTrue();
+			await Assert.That(list["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid resource_list input: a planEntry needs planId");
+		}
+	}
+
+	[Test]
 	public async Task The_lifecycle_tools_edit_change_status_move_archive_and_read_history_of_a_real_entity()
 	{
 		var shipyard = ServeProcess.NewShipyardHome();

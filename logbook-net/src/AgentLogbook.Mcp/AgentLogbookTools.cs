@@ -60,9 +60,9 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 		try
 		{
-			if (string.IsNullOrEmpty(request.Reference) || request.Action is not null || request.DraftId is not null || request.TargetId is not null)
+			if (string.IsNullOrEmpty(request.Reference) || request.Action is not null || request.DraftId is not null || request.TargetId is not null || request.ScopeRef is not null || request.Term is not null || request.EntryId is not null || request.View is not null || request.Revision is not null || request.Offset is not null || request.DocumentHash is not null)
 			{
-				throw new ToolInputException("Invalid resource_show input: an entity needs reference.");
+				throw new ToolInputException("Invalid resource_show input: an entity needs reference and nothing else.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
@@ -128,13 +128,13 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return (object)new { entity };
 		}, cancellationToken);
 
-	public Task<CallToolResult> EntityArchiveAsync(McpServer server, string entityId, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> EntityArchiveAsync(McpServer server, [MinLength(1)] string entityId, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity archive failed.", store => store.ArchiveEntityAsync(entityId, cancellationToken), cancellationToken);
 
-	public Task<CallToolResult> EntityMoveAsync(McpServer server, string entityId, string newParentId, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> EntityMoveAsync(McpServer server, [MinLength(1)] string entityId, [MinLength(1)] string newParentId, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity move failed.", store => store.MoveEntityAsync(entityId, newParentId, cancellationToken), cancellationToken);
 
-	public Task<CallToolResult> EntityStatusAsync(McpServer server, string entityId, string status, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> EntityStatusAsync(McpServer server, [MinLength(1)] string entityId, [MinLength(1)] string status, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity status update failed.", async store =>
 		{
 			await store.GetEntityDetailsAsync(entityId, cancellationToken);
@@ -207,7 +207,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				new RevisionReads(new ToolRead("resource_body", new { request = new { resource = "entity", entityId = entity.Reference, revision = request.Revision } })));
 		}, cancellationToken);
 
-	public Task<CallToolResult> EntityRestoreInspectAsync(McpServer server, string entityId, int revision, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> EntityRestoreInspectAsync(McpServer server, [MinLength(1)] string entityId, [Range(1, McpSchemas.MaxSafeInteger)] int revision, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity restore inspection failed.", async store =>
 		{
 			var impact = await store.MaterializeEntityRevisionAsync(entityId, revision, cancellationToken);
@@ -215,7 +215,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return new { impact, confirmationToken = confirmation.Token, expiresAt = confirmation.ExpiresAt };
 		}, cancellationToken);
 
-	public Task<CallToolResult> EntityRestoreAsync(McpServer server, string entityId, int revision, string confirmationToken, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> EntityRestoreAsync(McpServer server, [MinLength(1)] string entityId, [Range(1, McpSchemas.MaxSafeInteger)] int revision, [RegularExpression(McpSchemas.UuidPattern)] string confirmationToken, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity restore failed.", async store =>
 		{
 			confirmations.Consume(confirmationToken, "entity_restore", ("entityId", entityId), ("revision", revision));
@@ -314,7 +314,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private const string NextWorkFallback = "Next-work read failed.";
 
 	/// <summary>The next-in-line available issues of the initiative that contains the scope: the most unblocking first, then by issue ID.</summary>
-	public async Task<CallToolResult> EntityNextWorkAsync(McpServer server, string scopeId, CancellationToken cancellationToken, int limit = 5)
+	public async Task<CallToolResult> EntityNextWorkAsync(McpServer server, [MinLength(1)] string scopeId, CancellationToken cancellationToken, [Range(1, 20)] int limit = 5)
 	{
 		if (string.IsNullOrEmpty(scopeId) || limit is < 1 or > 20)
 		{
@@ -622,7 +622,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		CancellationToken cancellationToken,
 		[MinLength(1)] string? scopeRef = null,
 		string[]? avoid = null,
-		int? expectedRevision = null,
+		[Range(1, McpSchemas.MaxSafeInteger)] int? expectedRevision = null,
 		[MinLength(1)] string? expectedContentHash = null) =>
 		RunEntityToolAsync(
 			server,
@@ -633,7 +633,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				: throw new ToolInputException("Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive."),
 			cancellationToken);
 
-	public Task<CallToolResult> ContextConflictsAsync(McpServer server, CancellationToken cancellationToken, [MinLength(1)] string? query = null, string? view = null) =>
+	public Task<CallToolResult> ContextConflictsAsync(McpServer server, CancellationToken cancellationToken, [MinLength(1)] string? query = null, [AllowedValues("all", "initiatives", null)] string? view = null) =>
 		RunEntityToolAsync(
 			server,
 			"Context conflict read failed.",
@@ -643,7 +643,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			cancellationToken);
 
 	public async Task<CallToolResult> ContextSearchAsync(
-		McpServer server, CancellationToken cancellationToken, [MinLength(1)] string? query = null, string? view = null, [MinLength(1), MaxLength(2048)] string? continuation = null)
+		McpServer server, CancellationToken cancellationToken, [MinLength(1)] string? query = null, [AllowedValues("all", "global", "initiatives", null)] string? view = null, [MinLength(1), MaxLength(2048)] string? continuation = null)
 	{
 		const string fallback = "Context collection read failed.";
 		const string oversized = "Context collection read failed. No page was returned. Check the request and restart without continuation.";
@@ -826,10 +826,10 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	// ---- relation tools ----
 
-	public Task<CallToolResult> RelationLinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> RelationLinkAsync(McpServer server, [MinLength(1)] string fromId, [MinLength(1)] string relationType, [MinLength(1)] string toId, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Relation link failed.", store => RequireText(fromId, relationType, toId) ? store.LinkEntitiesAsync(fromId, toId, relationType, cancellationToken) : throw new ToolInputException(RelationInputMessage), cancellationToken);
 
-	public Task<CallToolResult> RelationUnlinkAsync(McpServer server, string fromId, string relationType, string toId, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> RelationUnlinkAsync(McpServer server, [MinLength(1)] string fromId, [MinLength(1)] string relationType, [MinLength(1)] string toId, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Relation unlink failed.", store => RequireText(fromId, relationType, toId) ? store.UnlinkEntitiesAsync(fromId, toId, relationType, cancellationToken) : throw new ToolInputException(RelationInputMessage), cancellationToken);
 
 	private const string RelationInputMessage = "fromId, relationType and toId must not be empty.";
@@ -837,7 +837,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private static bool RequireText(params string[] values) => values.All(value => !string.IsNullOrEmpty(value));
 
 	public async Task<CallToolResult> RelationQueryAsync(
-		McpServer server, string entityId, CancellationToken cancellationToken, string? direction = null, string[]? types = null, string? continuation = null)
+		McpServer server, [MinLength(1)] string entityId, CancellationToken cancellationToken, [AllowedValues("incoming", "outgoing", "both", null)] string? direction = null, string[]? types = null, [MinLength(1), MaxLength(2048)] string? continuation = null)
 	{
 		const string fallback = "Relation page read failed.";
 		if (string.IsNullOrEmpty(entityId)
