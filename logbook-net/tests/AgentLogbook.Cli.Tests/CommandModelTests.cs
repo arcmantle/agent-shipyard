@@ -26,10 +26,10 @@ public class CommandModelTests
 			.ToDictionary(command => command.GetProperty("id").GetString()!);
 
 	/// <summary>Commands that only the .NET tool has. The TypeScript inventory cannot list them, and they have no golden case.</summary>
-	private static readonly string[] NewCommands = ["cli:host"];
+	private static readonly string[] NewCommands = ["cli:host", "cli:plugin install"];
 
 	/// <summary>Command families. The inventory lists only their subcommands.</summary>
-	private static readonly string[] FamilyNodes = ["cli:plan-entry", "cli:auth", "cli:cloud"];
+	private static readonly string[] FamilyNodes = ["cli:plan-entry", "cli:auth", "cli:cloud", "cli:plugin"];
 
 	[Test]
 	public async Task The_tree_has_the_root_and_one_node_for_each_registered_command()
@@ -37,7 +37,7 @@ public class CommandModelTests
 		var model = CommandModel.Walk(CliApp.Catalog.Root);
 
 		await Assert.That(model.Select(command => command.Id)).IsEquivalentTo(
-			["cli:(default)", "cli:project-identity", "cli:init", "cli:create", "cli:show", "cli:list", "cli:status", "cli:edit", "cli:archive", "cli:delete", "cli:move", "cli:link", "cli:unlink", "cli:relations", "cli:next-work", "cli:orphans", "cli:history", "cli:restore", "cli:plan-entry", "cli:plan-entry add", "cli:plan-entry edit", "cli:plan-entry delete", "cli:plan-entry list", "cli:plan-entry history", "cli:comment", "cli:comment add", "cli:comment edit", "cli:comment delete", "cli:comment list", "cli:comment history", "cli:issue-breakdown", "cli:issue-breakdown create", "cli:issue-breakdown show", "cli:issue-breakdown latest", "cli:issue-breakdown approve", "cli:context", "cli:current-tenant", "cli:list-tenants", "cli:delete-tenant", "cli:rename-tenant", "cli:auth", "cli:auth list", "cli:auth login", "cli:auth logout", "cli:auth status", "cli:auth switch", "cli:cloud", "cli:cloud migrate", "cli:export", "cli:import", "cli:sql", "cli:backfill-bodies", "cli:host", "cli:help", "cli:schema", "cli:capabilities"]);
+			["cli:(default)", "cli:project-identity", "cli:init", "cli:create", "cli:show", "cli:list", "cli:status", "cli:edit", "cli:archive", "cli:delete", "cli:move", "cli:link", "cli:unlink", "cli:relations", "cli:next-work", "cli:orphans", "cli:history", "cli:restore", "cli:plan-entry", "cli:plan-entry add", "cli:plan-entry edit", "cli:plan-entry delete", "cli:plan-entry list", "cli:plan-entry history", "cli:comment", "cli:comment add", "cli:comment edit", "cli:comment delete", "cli:comment list", "cli:comment history", "cli:issue-breakdown", "cli:issue-breakdown create", "cli:issue-breakdown show", "cli:issue-breakdown latest", "cli:issue-breakdown approve", "cli:context", "cli:current-tenant", "cli:list-tenants", "cli:delete-tenant", "cli:rename-tenant", "cli:auth", "cli:auth list", "cli:auth login", "cli:auth logout", "cli:auth status", "cli:auth switch", "cli:cloud", "cli:cloud migrate", "cli:export", "cli:import", "cli:sql", "cli:backfill-bodies", "cli:host", "cli:plugin", "cli:plugin install", "cli:help", "cli:schema", "cli:capabilities"]);
 		await Assert.That(model.Where(command => command.Path.Count == 1).Select(command => command.Id))
 			.IsEquivalentTo(CliApp.Catalog.Specs.Select(spec => $"cli:{spec.Name.Split(' ')[0]}").Distinct());
 	}

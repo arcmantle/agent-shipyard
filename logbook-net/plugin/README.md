@@ -4,37 +4,21 @@ Agent Logbook gives coding agents a durable work model for planning and delivery
 
 ## Install
 
-Install the two required commands first. The plugin uses `agent-logbook-mcp`, which starts `agent-logbook --mcp`.
+Install the tool with the .NET tool command. The plugin starts the installed command `agent-logbook --mcp`.
 
 ```bash
-npm install --global agent-logbook agent-logbook-mcp
+dotnet tool install --global Arcmantle.AgentLogbook
 ```
 
-Then install the plugin for Copilot CLI or VS Code:
+Then generate the local plugin folder:
 
 ```bash
-agent-logbook agent init
+agent-logbook plugin install
 ```
 
-To install for Claude Code, select that host explicitly:
+The command writes the plugin to `logbook/plugin` in the Shipyard data folder (`AGENT_SHIPYARD_HOME`, or `.agent-shipyard` in your home folder). A second run changes nothing. The tool version, the plugin version, and the release instruction version are equal. Run the command again after you update the tool.
 
-```bash
-agent-logbook agent init --host claude
-```
-
-The command registers this plugin marketplace when necessary, then installs Agent Logbook:
-
-```bash
-copilot plugin marketplace add arcmantle/agent-logbook-plugin
-copilot plugin install agent-logbook@agent-logbook
-```
-
-```bash
-claude plugin marketplace add arcmantle/agent-logbook-plugin
-claude plugin install agent-logbook@agent-logbook --scope user
-```
-
-In VS Code, enable `chat.plugins.enabled`. VS Code loads the installed plugin from the shared Copilot plugin directory.
+The plugin folder is a local plugin and a local marketplace. It is not published.
 
 ## Included
 
