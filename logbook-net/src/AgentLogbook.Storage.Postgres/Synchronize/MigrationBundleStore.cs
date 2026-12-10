@@ -1,0 +1,323 @@
+using AgentLogbook.Core.Identity;
+using AgentLogbook.Core.RevisionLedger;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.Synchronize;
+using Dapper;
+using Npgsql;
+
+namespace AgentLogbook.Storage.Postgres.Synchronize;
+
+/// <summary>
+/// Exports, counts, imports and restores the migration bundle of a tenant in one transaction. It is the port of the migration functions of
+/// the TypeScript <c>canonical-chain-store.ts</c>, with the SQL of the TypeScript Postgres storage. The import takes an empty tenant only; the
+/// restore of a project replaces the default project and epic of a new tenant. The calls work on the whole tenant, not on one project.
+/// </summary>
+/// <remarks>
+/// Personal instructions are rows of one owner, selected by <c>app.instruction_user_id</c>. A call without an owner reads and counts no
+/// instruction row, and refuses to import one.
+/// </remarks>
+public static class MigrationBundleStore
+{
+	/// <summary>Every record of the tenant: the chains, the relations, the drafts, the project settings, and the instructions of the owner.</summary>
+	public static Task<MigrationBundle> ExportAsync(NpgsqlDataSource dataSource, string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).ExportAsync(), cancellationToken);
+
+	/// <summary>The record count of every feature.</summary>
+	public static Task<MigrationRecordCounts> CountAsync(NpgsqlDataSource dataSource, string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).CountAsync(), cancellationToken);
+
+	/// <summary>Writes every record of a bundle into an empty tenant and returns the counts. A second import fails, and a failure writes nothing.</summary>
+	/// <exception cref="SynchronizeException">The tenant holds records, or the bundle breaks a rule.</exception>
+	public static Task<MigrationRecordCounts> ImportAsync(
+		NpgsqlDataSource dataSource, string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(bundle);
+		return TenantTransaction.RunAsync(
+			dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).ImportAsync(bundle, restoreProject: false), cancellationToken);
+	}
+
+	/// <summary>Replaces the default project and epic of an otherwise empty tenant with one project bundle, and verifies the counts.</summary>
+	/// <exception cref="SynchronizeException">The tenant holds records, or the bundle is not one complete project.</exception>
+	public static Task<MigrationRecordCounts> RestoreProjectAsync(
+		NpgsqlDataSource dataSource, string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(bundle);
+		return TenantTransaction.RunAsync(
+			dataSource,
+			tenantId,
+			async (connection, transaction) =>
+			{
+				MigrationBundles.Require(bundle);
+				var projectId = bundle.Chains.Entities.FirstOrDefault(chain => chain.Head.Kind == "project")?.Head.Id ?? "";
+				ProjectBundle.Validate(bundle, projectId);
+				var counts = await new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).ImportAsync(bundle, restoreProject: true);
+				ProjectBundle.VerifyRestoreCounts(bundle, counts);
+				return counts;
+			},
+			cancellationToken);
+	}
+
+	private sealed class RelationRow
+	{
+		public string FromId { get; init; } = "";
+		public string ToId { get; init; } = "";
+		public string Type { get; init; } = "";
+		public string? CreatedBy { get; init; }
+		public string CreatedAt { get; init; } = "";
+	}
+
+	private sealed class DraftRow
+	{
+		public string Id { get; init; } = "";
+		public string TargetId { get; init; } = "";
+		public string Status { get; init; } = "";
+		public string SnapshotJson { get; init; } = "";
+		public string SnapshotDigest { get; init; } = "";
+		public string? ApprovedAt { get; init; }
+		public string CreatedIssueReferences { get; init; } = "";
+		public string CreatedAt { get; init; } = "";
+		public string UpdatedAt { get; init; } = "";
+	}
+
+	private sealed class SettingsRow
+	{
+		public string ProjectId { get; init; } = "";
+		public string ProspectorSettings { get; init; } = "";
+	}
+
+	private sealed class CountRow
+	{
+		public long Entities { get; init; }
+		public long Relations { get; init; }
+		public long Contexts { get; init; }
+		public long ContextTerms { get; init; }
+		public long IssueComments { get; init; }
+		public long PlanEntries { get; init; }
+		public long CompletionObservations { get; init; }
+		public long RevisionEntries { get; init; }
+		public long IssueBreakdownDrafts { get; init; }
+		public long ProjectSettings { get; init; }
+		public long InstructionOverrides { get; init; }
+		public long InstructionPersonalFragments { get; init; }
+		public long InstructionHistory { get; init; }
+	}
+
+	private sealed class Session(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, string? instructionOwnerId, CancellationToken cancellationToken)
+	{
+		private static readonly string SeededProject = StableIdentity.DeriveEntity(ReferenceKind.Project, "PROJ0").StableId;
+		private static readonly string SeededEpic = StableIdentity.DeriveEntity(ReferenceKind.Epic, "EPIC0").StableId;
+
+		public async Task<MigrationBundle> ExportAsync()
+		{
+			var relations = await Query<RelationRow>(
+				"SELECT from_id::text AS FromId, to_id::text AS ToId, type AS Type, created_by::text AS CreatedBy, created_at AS CreatedAt FROM relations WHERE tenant_id = @tenantId ORDER BY from_id, to_id, type",
+				new { tenantId });
+			var drafts = await Query<DraftRow>(
+				"""
+				SELECT id::text AS Id, target_id::text AS TargetId, status AS Status, snapshot_json AS SnapshotJson, snapshot_digest AS SnapshotDigest, approved_at AS ApprovedAt,
+					created_issue_references AS CreatedIssueReferences, created_at AS CreatedAt, updated_at AS UpdatedAt
+				FROM issue_breakdown_drafts WHERE tenant_id = @tenantId ORDER BY created_at, id
+				""",
+				new { tenantId });
+			var settings = await Query<SettingsRow>(
+				"SELECT project_id::text AS ProjectId, prospector_settings AS ProspectorSettings FROM project_settings WHERE tenant_id = @tenantId ORDER BY project_id",
+				new { tenantId });
+			return new MigrationBundle(
+				await CanonicalChainStore.ExportAsync(connection, transaction, tenantId, cancellationToken),
+				[.. relations.Select(row => new RelationRecord(row.FromId, row.ToId, row.Type, row.CreatedBy ?? "", row.CreatedAt))],
+				[.. drafts.Select(row => new MigrationIssueBreakdownDraft(row.Id, row.TargetId, row.Status, row.SnapshotJson, row.SnapshotDigest, row.ApprovedAt, row.CreatedIssueReferences, row.CreatedAt, row.UpdatedAt))],
+				[.. settings.Select(row => new MigrationProjectSettings(row.ProjectId, row.ProspectorSettings))],
+				await ExportInstructionsAsync());
+		}
+
+		public async Task<MigrationRecordCounts> CountAsync()
+		{
+			var owner = await SelectInstructionOwnerAsync() ? instructionOwnerId! : "";
+			var row = (await Query<CountRow>(
+				"""
+				SELECT
+					(SELECT count(*) FROM entities WHERE tenant_id = @tenantId) AS Entities,
+					(SELECT count(*) FROM relations WHERE tenant_id = @tenantId) AS Relations,
+					(SELECT count(*) FROM contexts WHERE tenant_id = @tenantId) AS Contexts,
+					(SELECT count(*) FROM context_terms WHERE tenant_id = @tenantId) AS ContextTerms,
+					(SELECT count(*) FROM issue_comments WHERE tenant_id = @tenantId) AS IssueComments,
+					(SELECT count(*) FROM plan_entries WHERE tenant_id = @tenantId) AS PlanEntries,
+					(SELECT count(*) FROM completion_observations WHERE tenant_id = @tenantId) AS CompletionObservations,
+					(SELECT count(*) FROM revision_entries WHERE tenant_id = @tenantId) AS RevisionEntries,
+					(SELECT count(*) FROM issue_breakdown_drafts WHERE tenant_id = @tenantId) AS IssueBreakdownDrafts,
+					(SELECT count(*) FROM project_settings WHERE tenant_id = @tenantId) AS ProjectSettings,
+					(SELECT count(*) FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner) AS InstructionOverrides,
+					(SELECT count(*) FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner) AS InstructionPersonalFragments,
+					(SELECT count(*) FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner) AS InstructionHistory
+				""",
+				new { tenantId, owner })).Single();
+			return new MigrationRecordCounts(
+				(int)row.Entities, (int)row.Relations, (int)row.Contexts, (int)row.ContextTerms, (int)row.IssueComments, (int)row.PlanEntries, (int)row.CompletionObservations,
+				(int)row.RevisionEntries, (int)row.IssueBreakdownDrafts, (int)row.ProjectSettings, (int)row.InstructionOverrides, (int)row.InstructionPersonalFragments,
+				(int)row.InstructionHistory);
+		}
+
+		public async Task<MigrationRecordCounts> ImportAsync(MigrationBundle bundle, bool restoreProject)
+		{
+			MigrationBundles.Require(bundle);
+			await Execute("SELECT pg_advisory_xact_lock(hashtext(@key))", new { key = $"migration:{tenantId}" });
+			var owner = await SelectInstructionOwnerAsync() ? instructionOwnerId! : "";
+			var existing = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+				"""
+				SELECT
+					(SELECT count(*) FROM entities WHERE tenant_id = @tenantId AND id NOT IN (@seededProject::uuid, @seededEpic::uuid)) +
+					(SELECT count(*) FROM context_terms WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM issue_comments WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM plan_entries WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM completion_observations WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM issue_breakdown_drafts WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM project_settings WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner) +
+					(SELECT count(*) FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner) +
+					(SELECT count(*) FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner)
+				""",
+				new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic, owner }, transaction, cancellationToken: cancellationToken));
+			if (existing > 0)
+			{
+				throw new SynchronizeException("The migration target already contains records. Migrate only into an empty tenant.");
+			}
+
+			if (restoreProject)
+			{
+				var seededKeys = new[]
+				{
+					RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, SeededProject), RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, SeededEpic),
+				};
+				var extra = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+					"""
+					SELECT
+						(SELECT count(*) FROM contexts WHERE tenant_id = @tenantId) +
+						(SELECT count(*) FROM entities WHERE tenant_id = @tenantId AND (revision != 1 OR tombstone)) +
+						(SELECT count(*) FROM relations WHERE tenant_id = @tenantId AND NOT (from_id = @seededProject::uuid AND to_id = @seededEpic::uuid AND type = 'contains')) +
+						(SELECT count(*) FROM revision_entries WHERE tenant_id = @tenantId AND (record_kind != 'entity' OR revision != 1 OR NOT (record_key = ANY(@seededKeys))))
+					""",
+					new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic, seededKeys }, transaction, cancellationToken: cancellationToken));
+				if (extra > 0)
+				{
+					throw new SynchronizeException("The restore target already contains records. Restore only into an empty tenant.");
+				}
+
+				await Execute("DELETE FROM relations WHERE tenant_id = @tenantId", new { tenantId });
+				await Execute("DELETE FROM revision_entries WHERE tenant_id = @tenantId", new { tenantId });
+				await Execute("DELETE FROM entities WHERE tenant_id = @tenantId", new { tenantId });
+			}
+
+			await CanonicalChainStore.ImportAsync(
+				connection, transaction, tenantId, bundle.Chains, restoreProject ? bundle.Chains.Entities.First(chain => chain.Head.Kind == "project").Head.Id : null, cancellationToken);
+			foreach (var relation in bundle.Relations)
+			{
+				var createdBy = IsUuid(relation.CreatedBy) ? relation.CreatedBy : null;
+				await Execute(
+					"""
+					INSERT INTO relations (tenant_id, from_id, to_id, type, created_by, created_at)
+					VALUES (@tenantId, @fromId::uuid, @toId::uuid, @type, @createdBy::uuid, @createdAt)
+					ON CONFLICT (tenant_id, from_id, to_id, type) DO UPDATE SET created_by = excluded.created_by, created_at = excluded.created_at
+					""",
+					new { tenantId, fromId = relation.FromId, toId = relation.ToId, type = relation.Type, createdBy, createdAt = relation.CreatedAt });
+			}
+
+			foreach (var draft in bundle.IssueBreakdownDrafts)
+			{
+				await Execute(
+					"""
+					INSERT INTO issue_breakdown_drafts (tenant_id, id, target_id, status, snapshot_json, snapshot_digest, approved_at, created_issue_references, created_at, updated_at)
+					VALUES (@tenantId, @id::uuid, @targetId::uuid, @status, @snapshotJson, @snapshotDigest, @approvedAt, @createdIssueReferences, @createdAt, @updatedAt)
+					""",
+					new { tenantId, id = draft.Id, targetId = draft.TargetId, status = draft.Status, snapshotJson = draft.SnapshotJson, snapshotDigest = draft.SnapshotDigest, approvedAt = draft.ApprovedAt, createdIssueReferences = draft.CreatedIssueReferences, createdAt = draft.CreatedAt, updatedAt = draft.UpdatedAt });
+			}
+
+			foreach (var settings in bundle.ProjectSettings)
+			{
+				await Execute(
+					"""
+					INSERT INTO project_settings (tenant_id, project_id, prospector_settings) VALUES (@tenantId, @projectId::uuid, @prospectorSettings)
+					ON CONFLICT (tenant_id, project_id) DO UPDATE SET prospector_settings = excluded.prospector_settings
+					""",
+					new { tenantId, projectId = settings.ProjectId, prospectorSettings = settings.ProspectorSettings });
+			}
+
+			await ImportInstructionsAsync(bundle.Instructions);
+			return await CountAsync();
+		}
+
+		private async Task<MigrationInstructions> ExportInstructionsAsync()
+		{
+			if (!await SelectInstructionOwnerAsync())
+			{
+				return MigrationInstructions.Empty;
+			}
+
+			var owner = instructionOwnerId!;
+			var overrides = await Query<MigrationInstructionOverride>(
+				"SELECT item_key AS ItemKey, kind AS Kind, body AS Body, revision AS Revision, content_hash AS ContentHash, default_version AS DefaultVersion FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner ORDER BY item_key",
+				new { tenantId, owner });
+			var fragments = await Query<MigrationInstructionFragment>(
+				"SELECT item_key AS ItemKey, revision AS Revision, body AS Body, content_hash AS ContentHash, removed AS Removed FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner ORDER BY item_key, revision",
+				new { tenantId, owner });
+			var history = await Query<MigrationInstructionHistoryEntry>(
+				"SELECT item_key AS ItemKey, revision AS Revision, kind AS Kind, body AS Body, content_hash AS ContentHash, default_version AS DefaultVersion, is_default AS IsDefault FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner ORDER BY item_key, revision",
+				new { tenantId, owner });
+			return new MigrationInstructions(overrides, fragments, history);
+		}
+
+		private async Task ImportInstructionsAsync(MigrationInstructions instructions)
+		{
+			if (instructions.Count == 0)
+			{
+				return;
+			}
+
+			if (!await SelectInstructionOwnerAsync())
+			{
+				throw new SynchronizeException("Importing personal instructions requires an authenticated owner.");
+			}
+
+			var owner = instructionOwnerId!;
+			foreach (var row in instructions.Overrides)
+			{
+				await Execute(
+					"INSERT INTO instruction_overrides (tenant_id, user_id, item_key, kind, body, revision, content_hash, default_version) VALUES (@tenantId, @owner, @itemKey, @kind, @body, @revision, @contentHash, @defaultVersion)",
+					new { tenantId, owner, row.ItemKey, row.Kind, row.Body, row.Revision, row.ContentHash, row.DefaultVersion });
+			}
+
+			foreach (var row in instructions.PersonalFragments)
+			{
+				await Execute(
+					"INSERT INTO instruction_personal_fragments (tenant_id, user_id, item_key, revision, body, content_hash, removed) VALUES (@tenantId, @owner, @itemKey, @revision, @body, @contentHash, @removed)",
+					new { tenantId, owner, row.ItemKey, row.Revision, row.Body, row.ContentHash, row.Removed });
+			}
+
+			foreach (var row in instructions.History)
+			{
+				await Execute(
+					"INSERT INTO instruction_history (tenant_id, user_id, item_key, revision, kind, body, content_hash, default_version, is_default) VALUES (@tenantId, @owner, @itemKey, @revision, @kind, @body, @contentHash, @defaultVersion, @isDefault)",
+					new { tenantId, owner, row.ItemKey, row.Revision, row.Kind, row.Body, row.ContentHash, row.DefaultVersion, row.IsDefault });
+			}
+		}
+
+		// Row-level security shows instruction rows only for the owner that app.instruction_user_id names.
+		private async Task<bool> SelectInstructionOwnerAsync()
+		{
+			if (string.IsNullOrEmpty(instructionOwnerId))
+			{
+				return false;
+			}
+
+			await Execute("SELECT set_config('app.instruction_user_id', @owner, true)", new { owner = instructionOwnerId });
+			return true;
+		}
+
+		private static bool IsUuid(string value) => Guid.TryParseExact(value, "D", out _);
+
+		private Task<int> Execute(string sql, object parameters) =>
+			connection.ExecuteAsync(new CommandDefinition(sql, parameters, transaction, cancellationToken: cancellationToken));
+
+		private async Task<List<T>> Query<T>(string sql, object parameters) =>
+			(await connection.QueryAsync<T>(new CommandDefinition(sql, parameters, transaction, cancellationToken: cancellationToken))).AsList();
+	}
+}

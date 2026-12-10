@@ -23,6 +23,14 @@ public static partial class CanonicalChainStore
 	public static Task<CanonicalChainBundle> ExportAsync(NpgsqlDataSource dataSource, string tenantId, CancellationToken cancellationToken = default) =>
 		TenantTransaction.RunAsync(dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, cancellationToken).ExportAsync(), cancellationToken);
 
+	internal static Task<CanonicalChainBundle> ExportAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, CancellationToken cancellationToken) =>
+		new Session(connection, transaction, tenantId, cancellationToken).ExportAsync();
+
+	/// <summary>Imports inside a transaction of the caller. A restore names the project that every entity belongs to.</summary>
+	internal static Task<CanonicalChainImportResult> ImportAsync(
+		NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, CanonicalChainBundle bundle, string? restoreProjectId, CancellationToken cancellationToken) =>
+		new Session(connection, transaction, tenantId, cancellationToken).ImportAsync(bundle, restoreProjectId);
+
 	/// <summary>Writes the records that the tenant does not have, and advances the records that a bundle extends.</summary>
 	/// <exception cref="SynchronizeConflictError">A record is divergent from, or older than, the stored one.</exception>
 	/// <exception cref="SynchronizeException">The bundle breaks a rule of the canonical format.</exception>
@@ -338,7 +346,7 @@ public static partial class CanonicalChainStore
 
 		// ---- import ----
 
-		public async Task<CanonicalChainImportResult> ImportAsync(CanonicalChainBundle incoming)
+		public async Task<CanonicalChainImportResult> ImportAsync(CanonicalChainBundle incoming, string? restoreProjectId = null)
 		{
 			var current = await ExportAsync();
 			var merged = CanonicalChainMerge.Merge(current, incoming);
@@ -355,7 +363,7 @@ public static partial class CanonicalChainStore
 					continue;
 				}
 
-				await WriteEntityAsync(chain, existing is null, ResolveProjectId(chain, mergedEntities));
+				await WriteEntityAsync(chain, existing is null, restoreProjectId ?? ResolveProjectId(chain, mergedEntities));
 				(existing is null ? entitiesCreated : entitiesAdvanced).Add(chain.Head.Id);
 			}
 
