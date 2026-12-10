@@ -233,3 +233,30 @@ test("dual-run and golden-check agree for the same inputs", async () => {
 	expect(fromLive).toEqual(fromGolden);
 	expect(fromGolden.results.some((result) => result.status === "fail")).toBe(true);
 });
+
+test("the structural rules give the legacy side the shape of the .NET host and count as used only when they change it", () => {
+	const split: IntendedDifference = { id: "s", cases: "rpc/read-source", path: "/steps/0/body/result/body", action: "split-frontmatter", reason: "r" };
+	const add: IntendedDifference = { id: "a", cases: "rpc/read-source", path: "/steps/1/body/error/data", action: "add-field", replace: '{"reason":"x","ok":true}', reason: "r" };
+	const active = validateRules([split, add], "t");
+	const legacy = { steps: [{ body: { result: { key: "k", body: "---\nname: a\n---\n\nText.\n" } } }, { body: { error: { message: "m" } } }] } as unknown as Observation;
+	const use = new Map<string, string[]>();
+	const expected = applyIntended("rpc/read-source", legacy, active, use) as any;
+	expect(expected.steps[0].body.result).toEqual({ key: "k", frontmatter: "---\nname: a\n---\n", body: "\nText.\n" });
+	expect(expected.steps[1].body.error).toEqual({ message: "m", data: { reason: "x", ok: true } });
+	expect([...use.keys()].sort()).toEqual(["a", "s"]);
+	// Text without a frontmatter block gets an empty frontmatter, and a field that exists is never replaced.
+	const plain = { steps: [{ body: { result: { body: "Text.\n" } } }, { body: { error: { data: 1 } } }] } as unknown as Observation;
+	const kept = applyIntended("rpc/read-source", plain, active, new Map()) as any;
+	expect(kept.steps[0].body.result).toEqual({ body: "Text.\n", frontmatter: "" });
+	expect(kept.steps[1].body.error).toEqual({ data: 1 });
+	expect((legacy as any).steps[0].body.result.frontmatter).toBeUndefined();
+});
+
+test("the structural rules are checked", () => {
+	const split = { id: "s", cases: "rpc/read-source", path: "/a/b", action: "split-frontmatter", reason: "r" };
+	const add = { id: "a", cases: "rpc/read-source", path: "/a/b", action: "add-field", replace: "{}", reason: "r" };
+	expect(validateRules([split, add], "t")).toHaveLength(2);
+	for (const bad of [{ ...split, match: "x" }, { ...split, replace: "x" }, { ...add, match: "x" }, { ...add, replace: undefined }, { ...add, replace: "{nope" }]) {
+		expect(() => validateRules([bad], "t")).toThrow(RuleError);
+	}
+});

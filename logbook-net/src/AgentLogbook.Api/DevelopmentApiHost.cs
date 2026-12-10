@@ -1,7 +1,9 @@
 using System.Net;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Instructions;
 using AgentLogbook.Storage.Postgres;
+using AgentLogbook.Storage.Postgres.Instructions;
 using Npgsql;
 
 namespace AgentLogbook.Api;
@@ -55,6 +57,7 @@ public static class DevelopmentApiHost
 		try
 		{
 			await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
+			await InstructionDefaultsStore.ImportAsync(dataSource, EmbeddedInstructions.CreateBundle(toolVersion), cancellationToken: cancellationToken);
 
 			return await ApiHost.StartAsync(
 				new ApiHostOptions

@@ -1,0 +1,25 @@
+{
+	"id": "rpc/list-instruction-sources",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "listInstructionSources",
+			"params": {
+				"version": "2.0.0"
+			}
+		},
+		{
+			"method": "listInstructionSources",
+			"params": {
+				"version": "1.0.0"
+			}
+		},
+		{
+			"method": "listInstructionSources",
+			"params": {
+				"version": "9.9.9"
+			},
+			"expectError": true
+		}
+	]
+}

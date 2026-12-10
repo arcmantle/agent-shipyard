@@ -1,0 +1,358 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": 0,
+					"contextTerms": 0,
+					"contexts": 0,
+					"entities": 0,
+					"instructionHistory": 0,
+					"instructionOverrides": 2,
+					"instructionPersonalFragments": 1,
+					"issueBreakdownDrafts": 0,
+					"issueComments": 0,
+					"planEntries": 0,
+					"projectSettings": 0,
+					"relations": 0,
+					"revisionEntries": 0
+				}
+			},
+			"method": "importMigrationBundle",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "---\nname: demo\ndescription: My demo.\n---\n\nMy outer.\nInner text.\n\n\nMine.\n\n",
+					"fragments": [
+						{
+							"key": "fragment/outer",
+							"source": {
+								"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+								"defaultVersion": "1.0.0",
+								"revision": 2,
+								"type": "override"
+							}
+						},
+						{
+							"key": "fragment/inner",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 1,
+								"type": "default"
+							}
+						},
+						{
+							"key": "fragment/mine",
+							"source": {
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"revision": 1,
+								"type": "personal"
+							}
+						}
+					],
+					"key": "skill/demo",
+					"kind": "skill",
+					"source": {
+						"contentHash": "6f71cb870dd307afd1bc1287c8d47b0d6e0d3cfc5102edb87d09715aec49da50",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "retrieveInstruction",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "My outer.\nInner text.\n\n",
+					"fragments": [
+						{
+							"key": "fragment/inner",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 1,
+								"type": "default"
+							}
+						}
+					],
+					"key": "fragment/outer",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+						"defaultVersion": "1.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "retrieveInstruction",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"items": [
+						{
+							"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+							"key": "agent/demo-agent",
+							"kind": "agent",
+							"source": {
+								"contentHash": "2f37e4d8a37292d0b99537bf55f87559ca63e9463ce033052b3eb1802d39f62f",
+								"revision": 1,
+								"type": "default"
+							}
+						},
+						{
+							"body": "Inner text.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 1,
+								"type": "default"
+							}
+						},
+						{
+							"body": "Mine.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"revision": 1,
+								"type": "personal"
+							}
+						},
+						{
+							"body": "My outer.\n<!-- include:fragment/inner -->\n",
+							"key": "fragment/outer",
+							"kind": "fragment",
+							"releaseChanges": {
+								"defaultChanged": true,
+								"defaultVersion": "2.0.0",
+								"dependencies": {
+									"added": [],
+									"changed": [],
+									"removed": []
+								},
+								"newerDefaultAvailable": true
+							},
+							"source": {
+								"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+								"defaultVersion": "1.0.0",
+								"revision": 2,
+								"type": "override"
+							}
+						},
+						{
+							"body": "---\nname: demo\ndescription: My demo.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+							"key": "skill/demo",
+							"kind": "skill",
+							"source": {
+								"contentHash": "6f71cb870dd307afd1bc1287c8d47b0d6e0d3cfc5102edb87d09715aec49da50",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							}
+						}
+					],
+					"version": "2.0.0"
+				}
+			},
+			"method": "listInstructionSources",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "My outer.\n<!-- include:fragment/inner -->\n",
+					"key": "fragment/outer",
+					"kind": "fragment",
+					"releaseChanges": {
+						"defaultChanged": true,
+						"defaultVersion": "2.0.0",
+						"dependencies": {
+							"added": [],
+							"changed": [],
+							"removed": []
+						},
+						"newerDefaultAvailable": true
+					},
+					"source": {
+						"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+						"defaultVersion": "1.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "readInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Mine.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+						"revision": 1,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "readInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "---\nname: demo\ndescription: My demo.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"key": "skill/demo",
+					"kind": "skill",
+					"source": {
+						"contentHash": "6f71cb870dd307afd1bc1287c8d47b0d6e0d3cfc5102edb87d09715aec49da50",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "readInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "---\nname: demo\ndescription: My demo.\n---\n\nMy outer.\nInner text.\n\n\nPending mine.\n\n",
+					"fragments": [
+						{
+							"key": "fragment/outer",
+							"source": {
+								"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+								"defaultVersion": "1.0.0",
+								"revision": 2,
+								"type": "override"
+							}
+						},
+						{
+							"key": "fragment/inner",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 1,
+								"type": "default"
+							}
+						},
+						{
+							"key": "fragment/mine",
+							"source": {
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"revision": 1,
+								"type": "personal"
+							}
+						}
+					],
+					"key": "skill/demo",
+					"kind": "skill",
+					"pending": true,
+					"pendingKeys": [
+						"fragment/mine"
+					],
+					"source": {
+						"contentHash": "6f71cb870dd307afd1bc1287c8d47b0d6e0d3cfc5102edb87d09715aec49da50",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "previewInstruction",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction fragment not found: fragment/missing"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "previewInstruction",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "---\nname: demo\ndescription: My demo.\n---\n\nMy outer.\nInner text.\n\n\nMine.\n\n",
+					"fragments": [
+						{
+							"key": "fragment/outer",
+							"source": {
+								"contentHash": "e2975ca2d55351ea21530f9264a768ec88aa6047cc80d28af4f6a9fa0cffd735",
+								"defaultVersion": "1.0.0",
+								"revision": 2,
+								"type": "override"
+							}
+						},
+						{
+							"key": "fragment/inner",
+							"source": {
+								"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+								"revision": 1,
+								"type": "default"
+							}
+						},
+						{
+							"key": "fragment/mine",
+							"source": {
+								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+								"revision": 1,
+								"type": "personal"
+							}
+						}
+					],
+					"key": "skill/demo",
+					"kind": "skill",
+					"source": {
+						"contentHash": "6f71cb870dd307afd1bc1287c8d47b0d6e0d3cfc5102edb87d09715aec49da50",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "1.0.0"
+				}
+			},
+			"method": "retrieveInstruction",
+			"status": 200
+		}
+	]
+}

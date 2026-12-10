@@ -824,5 +824,107 @@
 		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues cloud migrate [^\\n]*\\n$",
 		"replace": "agent-logbook: unknown option '--bogus' for cloud migrate. Use agent-logbook cloud migrate --help.\n",
 		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "instruction-split-read-instruction-source-0",
+		"cases": "rpc/read-instruction-source",
+		"path": "/steps/0/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-read-instruction-source-1",
+		"cases": "rpc/read-instruction-source",
+		"path": "/steps/1/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-read-instruction-source-2",
+		"cases": "rpc/read-instruction-source",
+		"path": "/steps/2/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-preview-instruction-0",
+		"cases": "rpc/preview-instruction",
+		"path": "/steps/0/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-preview-instruction-1",
+		"cases": "rpc/preview-instruction",
+		"path": "/steps/1/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-preview-instruction-2",
+		"cases": "rpc/preview-instruction",
+		"path": "/steps/2/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-error-data-preview-instruction-3",
+		"cases": "rpc/preview-instruction",
+		"path": "/steps/3/body/error/data",
+		"action": "add-field",
+		"replace": "{\"instructionError\":true,\"reason\":\"invalid-source\",\"key\":\"skill/demo\"}",
+		"reason": "A failure of the include rules has structured error data in the .NET host (instructionError, reason invalid-source, and the requested key). The TypeScript host sends the message only."
+	},
+	{
+		"id": "instruction-error-data-preview-instruction-4",
+		"cases": "rpc/preview-instruction",
+		"path": "/steps/4/body/error/data",
+		"action": "add-field",
+		"replace": "{\"instructionError\":true,\"reason\":\"invalid-source\",\"key\":\"skill/demo\"}",
+		"reason": "A failure of the include rules has structured error data in the .NET host (instructionError, reason invalid-source, and the requested key). The TypeScript host sends the message only."
+	},
+	{
+		"id": "instruction-error-data-preview-instruction-5",
+		"cases": "rpc/preview-instruction",
+		"path": "/steps/5/body/error/data",
+		"action": "add-field",
+		"replace": "{\"instructionError\":true,\"reason\":\"invalid-source\",\"key\":\"skill/demo\"}",
+		"reason": "A failure of the include rules has structured error data in the .NET host (instructionError, reason invalid-source, and the requested key). The TypeScript host sends the message only."
+	},
+	{
+		"id": "instruction-split-instruction-personal-edits-4",
+		"cases": "rpc/instruction-personal-edits",
+		"path": "/steps/4/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-instruction-personal-edits-5",
+		"cases": "rpc/instruction-personal-edits",
+		"path": "/steps/5/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-instruction-personal-edits-6",
+		"cases": "rpc/instruction-personal-edits",
+		"path": "/steps/6/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-split-instruction-personal-edits-7",
+		"cases": "rpc/instruction-personal-edits",
+		"path": "/steps/7/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-error-data-instruction-personal-edits-8",
+		"cases": "rpc/instruction-personal-edits",
+		"path": "/steps/8/body/error/data",
+		"action": "add-field",
+		"replace": "{\"instructionError\":true,\"reason\":\"invalid-source\",\"key\":\"skill/demo\"}",
+		"reason": "A failure of the include rules has structured error data in the .NET host (instructionError, reason invalid-source, and the requested key). The TypeScript host sends the message only."
 	}
 ]

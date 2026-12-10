@@ -1,0 +1,160 @@
+{
+	"id": "rpc/preview-instruction",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "Pending inner.\n"
+					}
+				]
+			}
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "skill/demo",
+						"body": "---\nname: demo\ndescription: Edited.\n---\n\nEdited <!-- include:fragment/inner -->\n"
+					},
+					{
+						"key": "fragment/inner",
+						"body": "Both pending.\n"
+					}
+				]
+			}
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "fragment/outer",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "Changed.\n"
+					}
+				]
+			}
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "<!-- include:fragment/nothing -->\n"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "<!-- include:fragment/outer -->\n"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "<!-- include:skill/demo -->\n"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": []
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "skill/missing",
+						"body": "x"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "a"
+					},
+					{
+						"key": "fragment/inner",
+						"body": "b"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "2.0.0",
+				"key": "skill/missing",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "x"
+					}
+				]
+			},
+			"expectError": true
+		},
+		{
+			"method": "previewInstruction",
+			"params": {
+				"version": "9.9.9",
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "x"
+					}
+				]
+			},
+			"expectError": true
+		}
+	]
+}

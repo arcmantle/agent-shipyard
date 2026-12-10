@@ -85,7 +85,15 @@ public static partial class InstructionBuilder
 	}
 
 	/// <summary><c>&lt;version&gt;-dev.&lt;sha256 hex&gt;</c>. The hash is over the JSON text that <c>JSON.stringify</c> gives for the item list.</summary>
-	public static string DevelopmentVersion(string version, IReadOnlyList<InstructionItem> items)
+	public static string DevelopmentVersion(string version, IReadOnlyList<InstructionItem> items) =>
+		$"{version}-dev.{ItemsHash(items)}";
+
+	/// <summary>The SHA-256 hex digest of <see cref="ItemsJson"/>. The default import stores it as the content hash of a bundle.</summary>
+	public static string ItemsHash(IReadOnlyList<InstructionItem> items) =>
+		Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ItemsJson(items))));
+
+	/// <summary>The JSON text that <c>JSON.stringify</c> gives for the item list: objects of <c>key</c>, <c>kind</c> and <c>body</c>.</summary>
+	public static string ItemsJson(IReadOnlyList<InstructionItem> items)
 	{
 		var json = new StringBuilder("[");
 		for (var i = 0; i < items.Count; i++)
@@ -105,7 +113,7 @@ public static partial class InstructionBuilder
 		}
 
 		json.Append(']');
-		return $"{version}-dev.{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json.ToString())))}";
+		return json.ToString();
 	}
 
 	private sealed record Document(string Path, string Key, InstructionKind Kind, string Content);
