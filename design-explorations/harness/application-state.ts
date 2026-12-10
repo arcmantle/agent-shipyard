@@ -78,22 +78,22 @@ export abstract class HarnessApplicationState extends LightElement {
 		'agent-issues': {
 			name: 'shipyard',
 			projectIdentity: 'shipyard',
-			path: '/Users/roen/Developer/Personal/agent-issues',
-			tenant: 'local-roen',
+			path: '~/Developer/Personal/agent-issues',
+			tenant: 'local-user',
 			initiatives: ['harness', 'navigation'],
 		},
 		'studio-site': {
 			name: 'studio-site / example',
 			projectIdentity: 'studio-site',
 			path: '~/projects/studio-site',
-			tenant: 'local-roen',
+			tenant: 'local-user',
 			initiatives: ['studio'],
 		},
 		'task-api': {
 			name: 'task-api / example',
 			projectIdentity: 'task-api',
 			path: '~/projects/task-api',
-			tenant: 'local-roen',
+			tenant: 'local-user',
 			initiatives: ['api'],
 		},
 	};

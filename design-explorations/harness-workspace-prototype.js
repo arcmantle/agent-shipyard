@@ -9,9 +9,9 @@ const settingsProviders = {
 	ollama: { name: 'Ollama', models: ['qwen3:8b', 'llama3.2'] },
 };
 const repositories = {
-	'agent-issues': { name: 'agent-issues', projectIdentity: 'agent-issues', path: '/Users/roen/Developer/Personal/agent-issues', tenant: 'local-roen', initiatives: ['harness', 'navigation'] },
-	'studio-site': { name: 'studio-site / example', projectIdentity: 'studio-site', path: '~/projects/studio-site', tenant: 'local-roen', initiatives: ['studio'] },
-	'task-api': { name: 'task-api / example', projectIdentity: 'task-api', path: '~/projects/task-api', tenant: 'local-roen', initiatives: ['api'] },
+	'agent-issues': { name: 'agent-issues', projectIdentity: 'agent-issues', path: '~/Developer/Personal/agent-issues', tenant: 'local-user', initiatives: ['harness', 'navigation'] },
+	'studio-site': { name: 'studio-site / example', projectIdentity: 'studio-site', path: '~/projects/studio-site', tenant: 'local-user', initiatives: ['studio'] },
+	'task-api': { name: 'task-api / example', projectIdentity: 'task-api', path: '~/projects/task-api', tenant: 'local-user', initiatives: ['api'] },
 };
 let folderRequest = 0;
 let folderBrowser = { path: '', parent: null, root: '', entries: [], loading: false, error: '' };
@@ -442,7 +442,7 @@ function rail(review = false) {
 }
 function repositoryHeader(review) {
 	const brand = `<div class="brand"><span class="brand-mark">${icon('workflow')}</span>agent-issues</div>`;
-	if (!review) return `${brand}<div class="eyebrow">Repository</div><h3>agent-issues</h3><p class="mono muted">local-roen / main</p>`;
+	if (!review) return `${brand}<div class="eyebrow">Repository</div><h3>agent-issues</h3><p class="mono muted">local-user / main</p>`;
 	const repository = repositories[state.repository];
 	return `<div role="region" aria-label="Current repository"><div class="repository-heading"><div class="brand current-project"><span>${icon('folder-git-2')}</span><span>${escapeHtml(repository.name)}</span></div><a class="project-settings-link" href="?variant=C&page=project-settings" data-action="page" data-page="project-settings" aria-label="Project Settings" title="Project Settings" ${state.page === 'project-settings' ? 'aria-current="page"' : ''}>${icon('settings-2')}</a></div><p class="repository-path mono muted">${escapeHtml(repository.path)}</p><p class="repository-project muted">Project / ${escapeHtml(repository.projectIdentity || 'Not connected')}</p><p class="muted">Tenant / ${escapeHtml(repository.tenant)}</p></div>`;
 }
