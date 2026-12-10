@@ -1,30 +1,10 @@
 import type { Core } from "cytoscape";
 
+import type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, PlanEntry, PlanEntryPage, Relation, UserDirectoryEntry } from "./contract.js";
+
+export type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, PlanEntry, PlanEntryPage, Relation, UserDirectoryEntry };
+
 export type BodySource = "authored" | "generated";
-
-export type Entity = {
-	id: string;
-	shortReference?: string;
-	kind: string;
-	title: string;
-	status: string;
-	category?: string | null;
-	priority?: string | null;
-	type?: string | null;
-	body: string;
-	bodySource?: BodySource;
-	createdAt: string;
-	updatedAt: string;
-};
-
-export type EntitySummary = Omit<Entity, "body" | "bodySource">;
-
-export type Relation = {
-	fromId: string;
-	type: string;
-	toId: string;
-	createdAt: string;
-};
 
 export type FixLink = {
 	issue: Entity;
@@ -86,35 +66,10 @@ export type EpicInitiativeGroup = {
 	completedInitiativeCount: number;
 };
 
-export type ContextRecord = {
-	key: string;
-	scopeKind: "default" | "project" | "initiative";
-	scopeEntityId: string | null;
-	scopeLabel: string;
-	title: string;
-	summary: string;
-	createdAt: string | null;
-	updatedAt: string | null;
-	exists: boolean;
-};
-
-export type ContextTermRecord = {
-	term: string;
-	definition: string;
-	avoid: string[];
-	createdAt: string;
-	updatedAt: string;
-};
-
-export type ContextDetails = {
-	context: ContextRecord;
-	terms: ContextTermRecord[];
-};
-
 export type ProjectContextTermSource = {
 	contextKey: string;
 	contextTitle: string;
-	scopeKind: "default" | "project" | "initiative";
+	scopeKind: string;
 	scopeEntityId: string | null;
 	scopeLabel: string;
 	definition: string;
@@ -148,56 +103,6 @@ export type ProjectContextSectionData = {
 	initiatives: ContextDetails[];
 	terms: ProjectContextTermEntry[];
 	duplicateTerms: string[];
-};
-
-export type IssueComment = {
-	id: string;
-	reference: string;
-	issueId: string;
-	createdBy: string;
-	updatedBy: string;
-	body?: string;
-	referencedIssueIds: string[];
-	tombstone: boolean;
-	revision: number;
-	contentHash: string;
-	createdAt: string;
-	updatedAt: string;
-};
-
-export type IssueCommentPage = {
-	comments: IssueComment[];
-	users: UserDirectoryEntry[];
-	total: number;
-	nextBefore: string | null;
-};
-
-export type PlanEntry = {
-	id: string;
-	reference: string;
-	shortReference?: string;
-	planId: string;
-	role: "question" | "decision" | "scope" | "constraint" | "preference" | "consideration";
-	body?: string;
-	scopeDirection: "included" | "excluded" | null;
-	referencedEntityIds: string[];
-	supersededEntryIds: string[];
-	tombstone: boolean;
-	createdAt: string;
-	updatedAt: string;
-};
-
-export type PlanEntryPage = {
-	entries: PlanEntry[];
-	total: number;
-	nextBefore: string | null;
-};
-
-export type UserDirectoryEntry = {
-	id: string;
-	authenticationSubject: string;
-	displayName: string | null;
-	updatedAt: string;
 };
 
 export type Snapshot = {
@@ -237,19 +142,6 @@ export type ProjectDiscovery =
 	| {
 			kind: "unavailable";
 	  };
-
-export type InitiativeRollup = {
-	initiative: EntitySummary;
-	adrCount?: number;
-	contextTermCount?: number;
-	debtCount?: number;
-	issueCount: number;
-	totalIssueCount?: number;
-	completedIssueCount: number;
-	planCount?: number;
-	prdCount?: number;
-	userStoryCount: number;
-};
 
 export type ProjectSummaryEpicGroup = {
 	epic: EntitySummary;

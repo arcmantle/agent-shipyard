@@ -9,9 +9,9 @@ import { map } from "lit/directives/map.js";
 import { diffLines } from "diff";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import type { InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetInspection, InstructionSource, InstructionSourceResult } from "@agent-logbook/core";
-import { InstructionFragmentError, splitInstructionMarkdown } from "@agent-logbook/core/instruction-store";
-import { InstructionResetRefreshError, type AgentLogbookStore, type SiteInstructionResetAllInspection } from "../services/agent-logbook-store.js";
+import type { InstructionManagedItem, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetInspection, InstructionSource, InstructionSourceResult } from "@agent-logbook/core/instructions";
+import { InstructionRequestError, instructionText } from "@agent-logbook/core/instructions";
+import { InstructionResetRefreshError, describeInstructionError, type AgentLogbookStore, type SiteInstructionResetAllInspection } from "../services/agent-logbook-store.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
 import "./instruction-editor.js";
 
@@ -42,7 +42,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 	protected resetGeneration = 0;
 	protected actionsIcon = createElement(Ellipsis, { width: 16, height: 16, "aria-hidden": "true" });
 	protected creatingFragment = false;
-	protected removingFragment: InstructionSourceResult | null = null;
+	protected removingFragment: InstructionManagedItem | null = null;
 	protected fragmentKey = "fragment/";
 	protected fragmentError = "";
 	protected fragmentConflict: InstructionSourceResult | null = null;
@@ -238,7 +238,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		try {
 			await this.captureStagedItem();
 		} catch (error) {
-			this.store.instructionError.set(error instanceof Error ? error.message : String(error));
+			this.store.instructionError.set(describeInstructionError(error));
 		}
 	}
 
@@ -253,7 +253,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		try {
 			await this.captureStagedItem();
 			const changes = [...this.stagedItems].filter(([, item]) => item.body !== item.source.body).map(([key, item]) => ({
-				operation: "save" as const, key, body: item.body, expectedRevision: item.source.source.revision
+				operation: "save" as const, key, frontmatter: item.source.frontmatter, body: item.body, expectedRevision: item.source.source.revision
 			}));
 			if (changes.length) await this.store.commitInstructionChanges(changes);
 			if (tenant !== this.store.selectedTenant.get()) return false;
@@ -261,7 +261,11 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			this.dirty = false;
 			return true;
 		} catch (error) {
-			if (tenant === this.store.selectedTenant.get()) this.store.instructionError.set(error instanceof Error ? error.message : String(error));
+			if (tenant === this.store.selectedTenant.get()) {
+				this.store.instructionError.set(describeInstructionError(error));
+				const refused = error instanceof InstructionRequestError && error.data && "instructionWriteError" in error.data ? error.data : null;
+				if (refused && refused.currentSource.key === this.store.selectedInstructionKey.get()) this.store.instructionConflict.set(refused.currentSource);
+			}
 			return false;
 		} finally {
 			this.saving = false;
@@ -290,7 +294,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			this.internalNavigation = false;
 			await selection;
 		} catch (error) {
-			this.store.instructionError.set(error instanceof Error ? error.message : String(error));
+			this.store.instructionError.set(describeInstructionError(error));
 		} finally {
 			this.internalNavigation = false;
 			this.switchingItem = false;
@@ -588,11 +592,11 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			if (!isCurrent()) return;
 			if (this.editTogether) await this.captureStagedItem();
 			if (!isCurrent()) return;
-			const changes = this.editTogether ? [...this.stagedItems].map(([key, item]) => ({ key, body: item.body })) : undefined;
-			const preview = await this.store.previewInstructionSource(source.key, body, changes);
+			const changes = this.editTogether ? [...this.stagedItems].map(([key, item]) => ({ key, frontmatter: item.source.frontmatter, body: item.body })) : undefined;
+			const preview = await this.store.previewInstructionSource(source.key, source.frontmatter, body, changes);
 			if (isCurrent()) this.preview = preview;
 		} catch (error) {
-			if (isCurrent()) this.previewError = error instanceof Error ? error.message : String(error);
+			if (isCurrent()) this.previewError = describeInstructionError(error);
 		} finally {
 			if (isCurrent()) this.previewLoading = false;
 		}
@@ -646,7 +650,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			if (saved) this.dirty = false;
 			return saved;
 		} catch (error) {
-			this.store.instructionError.set(error instanceof Error ? error.message : String(error));
+			this.store.instructionError.set(describeInstructionError(error));
 			return false;
 		} finally {
 			this.saving = false;
@@ -701,7 +705,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			if (!item || item.source.type !== "personal") return;
 			if (this.store.instructionSource.get() === source) this.dirty = dirty;
 			this.resetFragmentDialog();
-			this.removingFragment = { ...item, version: catalog!.version };
+			this.removingFragment = item;
 		};
 		if (this.editTogether || key === this.store.selectedInstructionKey.get()) this.requestNavigation(confirm);
 		else confirm();
@@ -720,9 +724,10 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			if (selected) this.dirty = false;
 		} catch (error) {
 			if (!this.isConnected || generation !== this.fragmentGeneration) return;
-			this.fragmentError = error instanceof Error ? error.message : String(error);
-			this.fragmentConflict = error instanceof InstructionFragmentError ? error.currentSource ?? null : null;
-			this.fragmentReferences = error instanceof InstructionFragmentError ? error.affectedReferences : [];
+			this.fragmentError = describeInstructionError(error);
+			const refused = error instanceof InstructionRequestError && error.data && "instructionFragmentError" in error.data ? error.data : null;
+			this.fragmentConflict = refused?.currentSource ?? null;
+			this.fragmentReferences = refused?.affectedReferences ?? [];
 		}
 	}
 
@@ -803,7 +808,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		<section class="conflict" aria-label="Revision comparison">
 			<p>Editing revision ${store.instructionSource.get()?.source.revision}</p>
 			<p>Saved revision ${conflict?.source.revision}</p>
-			<pre data-current-instruction>${conflict?.body}</pre>
+			<pre data-current-instruction>${conflict ? instructionText(conflict) : ""}</pre>
 			<button
 				data-retry-instruction-save
 				?disabled=${this.saving || store.instructionSaving.get()}
@@ -833,11 +838,11 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		${when(this.previewError, () => html`<p role="alert">${this.previewError}</p>`)}
 		${when(this.preview, () => html`
 		<article data-instruction-preview>
-			${unsafeHTML(DOMPurify.sanitize(marked.parse(splitInstructionMarkdown(this.preview!.body).body, { async: false })))}
+			${unsafeHTML(DOMPurify.sanitize(marked.parse(this.preview!.body, { async: false })))}
 		</article>
 		<details>
 			<summary>Assembled Text</summary>
-			<pre data-assembled-text>${this.preview!.body}</pre>
+			<pre data-assembled-text>${instructionText(this.preview!)}</pre>
 		</details>
 		`)}
 		`;
@@ -848,7 +853,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		const originalVersion = comparison?.currentSource.source.type === "override"
 			? comparison.currentSource.source.defaultVersion : null;
 		const changes = comparison?.defaultSource
-			? diffLines(comparison.defaultSource.body, comparison.currentSource.body) : [];
+			? diffLines(instructionText(comparison.defaultSource), instructionText(comparison.currentSource)) : [];
 		return html`
 		<div class="preview-toolbar">
 			<span>Saved source</span>
@@ -877,7 +882,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 				], () => html`<span>${change.value}</span>`))}</pre>
 			`, () => html`
 				<p>Personal fragment. No official default.</p>
-				<pre>${comparison!.currentSource.body}</pre>
+				<pre>${instructionText(comparison!.currentSource)}</pre>
 			`)}
 		</section>
 		`)}
@@ -1010,7 +1015,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		${when(this.historyRevision, () => html`
 			<section aria-label="Selected revision">
 				<p>Revision ${this.historyRevision!.source.revision} / Default version ${this.historyRevision!.version}</p>
-				<pre data-history-source>${this.historyRevision!.body}</pre>
+				<pre data-history-source>${instructionText(this.historyRevision!)}</pre>
 				<button
 					data-restore-revision
 					?disabled=${this.saving || this.store.instructionSaving.get()}
@@ -1026,7 +1031,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 	protected renderRestoreDialog() {
 		const source = this.store.instructionSource.get();
 		const revision = this.historyRevision;
-		const changes = source && revision ? diffLines(source.body, revision.body) : [];
+		const changes = source && revision ? diffLines(instructionText(source), instructionText(revision)) : [];
 		return html`
 		<dialog
 			class="restore-dialog"
@@ -1079,7 +1084,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		const inspection = this.resetInspection;
 		const allInspection = this.resetAllInspection;
 		const ready = !!inspection || !!allInspection;
-		const changes = inspection ? diffLines(inspection.currentSource.body, inspection.proposedSource.body) : [];
+		const changes = inspection ? diffLines(instructionText(inspection.currentSource), instructionText(inspection.proposedSource)) : [];
 		return html`
 		<dialog
 			class="reset-dialog"
@@ -1109,9 +1114,9 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 				${map(allInspection!.overrides, (item) => html`
 					<h4>${item.currentSource.key}</h4>
 					<p>Expected revision ${item.currentSource.source.revision}</p>
-					<pre>${item.currentSource.body}</pre>
+					<pre>${instructionText(item.currentSource)}</pre>
 					<p>Replacement</p>
-					${when(item.proposedSource, () => html`<pre>${item.proposedSource!.body}</pre>`, () => html`<p>Remove override; no default in this release.</p>`)}
+					${when(item.proposedSource, () => html`<pre>${instructionText(item.proposedSource!)}</pre>`, () => html`<p>Remove override; no default in this release.</p>`)}
 				`)}
 				<h3>Personal fragments to remove</h3>
 				<ul>${map(allInspection!.personalFragments, (item) => html`<li>${item.key} / Expected revision ${item.source.revision}</li>`)}</ul>
@@ -1225,7 +1230,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 			${map([...this.stagedItems], ([key, item]) => html`
 			<details>
 				<summary>${key} ${when(item.body !== item.source.body, () => html`Pending`)}</summary>
-				<pre>${item.body}</pre>
+				<pre>${instructionText({ frontmatter: item.source.frontmatter, body: item.body })}</pre>
 				<button
 					data-pending-item=${key}
 					@click=${this.onPendingItem}
@@ -1450,7 +1455,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 					`)}
 					${when(this.fragmentConflict, () => html`
 						<p>Requested revision ${this.removingFragment?.source.revision}. Saved revision ${this.fragmentConflict?.source.revision}.</p>
-						<pre>${this.fragmentConflict?.body}</pre>
+						<pre>${this.fragmentConflict ? instructionText(this.fragmentConflict) : ""}</pre>
 					`)}
 					<div class="navigation-actions">
 						<button

@@ -1,5 +1,4 @@
 import { BlockNoteEditor, BlockNoteSchema, createBlockSpec, defaultBlockSpecs, type PartialBlock } from "@blocknote/core";
-import { splitInstructionMarkdown } from "@agent-logbook/core/instruction-store";
 
 const fragmentReference = createBlockSpec({
 	type: "fragmentReference",
@@ -40,8 +39,7 @@ type InstructionEditor = typeof instructionSchema.BlockNoteEditor;
 type InstructionBlock = PartialBlock<typeof instructionSchema.blockSchema, typeof instructionSchema.inlineContentSchema, typeof instructionSchema.styleSchema>;
 
 export class InstructionDocument {
-	public static async load(markdown: string) {
-		const { frontmatter, body } = splitInstructionMarkdown(markdown);
+	public static async load(frontmatter: string, body: string) {
 		const editor = BlockNoteEditor.create({ schema: instructionSchema });
 		const blocks: InstructionBlock[] = [];
 		let offset = 0;
@@ -75,6 +73,6 @@ export class InstructionDocument {
 		});
 		let body = await this.editor.blocksToMarkdownLossy(convert(this.editor.document));
 		for (const [token, marker] of references) body = body.replaceAll(token, marker);
-		return this.frontmatter + body;
+		return body;
 	}
 }

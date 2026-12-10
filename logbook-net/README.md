@@ -374,8 +374,7 @@ dotnet run --project src/AgentLogbook.AppHost   # needs a container engine
 
 `web/` is a pnpm workspace with the copied `site` and `kanban` clients. `AddAgentLogbook()` starts both with
 `pnpm` next to PostgreSQL and the Development API host, and gives each one the host URL in `AGENT_LOGBOOK_API_URL` for its Vite proxy.
-`web/core` holds only the instruction-store code that the copied site still imports. The generated Website contract, the instruction-editor
-changes, and the embedded assets belong to Website integration. The site typecheck waits for that work (it needs the generated types).
+`web/core` holds the generated API types (`src/generated/api.ts`) and `src/instructions.ts`, the types of the JSON-RPC instruction methods (they are not in the OpenAPI document). No TypeScript code parses an instruction: the site reads `frontmatter` and `body` apart from the backend, edits only the body, sends both fields on save, preview and commit, and shows the structured error data (`instructionError`, `instructionWriteError`, `instructionFragmentError`) of a refused request. `pnpm typecheck` of `web/site` checks the source files; its test files still use partial fixtures and are excluded. The embedded assets belong to Website integration.
 
 ## API types (OpenAPI)
 
