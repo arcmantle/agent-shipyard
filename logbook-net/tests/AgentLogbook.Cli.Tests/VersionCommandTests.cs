@@ -39,6 +39,15 @@ public class VersionCommandTests
 	}
 
 	[Test]
+	public async Task The_version_follows_the_build_marker_of_the_tool_assembly()
+	{
+		var marker = System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(CliApp).Assembly)
+			.Single(attribute => attribute.Key == "AgentLogbook.DevelopmentBuild").Value;
+
+		await Assert.That(AgentLogbook.Instructions.InstructionBuilder.IsDevelopmentVersion(CliApp.Version)).IsEqualTo(marker == "true");
+	}
+
+	[Test]
 	public async Task No_arguments_prints_the_general_help_and_exits_zero()
 	{
 		var (exit, output, error) = Run();

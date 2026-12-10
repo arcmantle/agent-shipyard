@@ -23,9 +23,21 @@ public static class CliApp
 {
 	public const string CommandName = "agent-logbook";
 
-	public static string Version { get; } =
-		typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-		?? "0.0.0";
+	/// <summary>
+	/// The version of this tool. A release build reports its release version. A development build (see <c>LogbookDevelopmentBuild</c> in the project file)
+	/// reports <c>&lt;version&gt;-dev.&lt;sha256 of the instruction text&gt;</c>, so a changed plugin text is a new release of the instruction defaults
+	/// and never hits the immutability rule of a database that outlives the build. The Local API host, the client and the host check use this one value.
+	/// </summary>
+	public static string Version { get; } = ResolveVersion();
+
+	private static string ResolveVersion()
+	{
+		var assembly = typeof(CliApp).Assembly;
+		var release = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+		var development = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+			.Any(attribute => attribute.Key == "AgentLogbook.DevelopmentBuild" && attribute.Value == "true");
+		return development ? EmbeddedInstructions.CreateBundle(release, development: true).Version : release;
+	}
 
 	/// <summary>The commands that this release implements. Add a command here and it joins help, schema discovery, and the tree.</summary>
 	public static CommandCatalog Catalog { get; } = new(

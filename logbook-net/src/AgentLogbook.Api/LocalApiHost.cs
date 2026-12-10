@@ -47,11 +47,20 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string toolVersion,
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
+		CancellationToken cancellationToken = default) =>
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), cancellationToken);
+
+	/// <summary>Starts the host with the instruction defaults that <paramref name="createBundle"/> gives for the tool version. The tests use it to change the instruction text.</summary>
+	internal static async Task<LocalApiHost> StartAsync(
+		string toolVersion,
+		Func<string, string?> getEnvironmentVariable,
+		string osUserName,
+		Func<string, InstructionBundle> createBundle,
 		CancellationToken cancellationToken = default)
 	{
 		try
 		{
-			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, cancellationToken);
+			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, cancellationToken);
 		}
 		catch (Exception exception) when (exception is LocalPostgresSettingsException or ShipyardDataFolderException
 			or Npgsql.NpgsqlException or UnrecognizedSchemaException or InvalidOperationException or ArgumentException
@@ -66,6 +75,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string toolVersion,
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
+		Func<string, InstructionBundle> createBundle,
 		CancellationToken cancellationToken)
 	{
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
@@ -93,8 +103,14 @@ public sealed class LocalApiHost : IAsyncDisposable
 		try
 		{
 			await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
-			// The instruction defaults of this tool version. The host serves the instruction reads for that release.
-			await InstructionDefaultsStore.ImportAsync(dataSource, EmbeddedInstructions.CreateBundle(toolVersion), cancellationToken: cancellationToken);
+			// The instruction defaults of this tool version. The host serves the instruction reads for that release. A development build has
+			// a version of the form <version>-dev.<sha256 of the text> (CliApp.Version), so changed text is a new release and never a conflict.
+			// A release row is never changed or removed. The development releases that no build and no owner uses any more are removed.
+			await InstructionDefaultsStore.ImportAsync(dataSource, createBundle(toolVersion), cancellationToken: cancellationToken);
+			if (InstructionBuilder.IsDevelopmentVersion(toolVersion))
+			{
+				await InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync(dataSource, toolVersion, cancellationToken);
+			}
 
 			host = await ApiHost.StartAsync(
 				new ApiHostOptions
