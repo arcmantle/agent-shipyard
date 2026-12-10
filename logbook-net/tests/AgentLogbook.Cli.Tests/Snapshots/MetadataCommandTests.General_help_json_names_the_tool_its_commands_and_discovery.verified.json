@@ -330,6 +330,15 @@
       ]
     },
     {
+      "name": "site",
+      "summary": "Start the live site in the background and print its URL.",
+      "usage": [
+        "agent-logbook site [--port \u003Cport\u003E]",
+        "agent-logbook site --stop [--port \u003Cport\u003E]",
+        "agent-logbook site --json"
+      ]
+    },
+    {
       "name": "plugin install",
       "summary": "Write the local Agent Logbook plugin that the installed tool generates.",
       "usage": [

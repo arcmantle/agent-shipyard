@@ -161,7 +161,7 @@ internal sealed class KanbanCommand : ICliCommand
 		shutdown.Cancel();
 	}
 
-	private static int? ParsePort(string? value)
+	internal static int? ParsePort(string? value)
 	{
 		if (value is null)
 		{

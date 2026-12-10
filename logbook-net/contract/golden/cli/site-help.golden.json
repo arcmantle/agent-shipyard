@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "site\n\nStart the live site in the background and print its URL.\n\nUsage:\n  agent-issues site [--port <port>]\n  agent-issues site --stop [--port <port>]\n  agent-issues site --json\n\nOptions:\n  --port <port> | Port for the local HTTP server. Defaults to 4173.\n  --db <path> | Use a specific SQLite database path.\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-issues site\n  agent-issues site --port 4300\n  agent-issues site --stop\n\nNotes:\n  The command starts a detached site process, then returns immediately.\n  Use agent-issues site --stop to close the live site.\n\nOutput:\n  Human-readable:\n    Started live site at <url>\n  JSON fields:\n    host\n    port\n    url\n    started\n"
+}

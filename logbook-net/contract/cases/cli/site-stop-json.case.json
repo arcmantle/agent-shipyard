@@ -1,0 +1,15 @@
+{
+	"id": "cli/site-stop-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "site-stop-json-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"site",
+		"--stop",
+		"--json",
+		"--port",
+		"59174"
+	]
+}
