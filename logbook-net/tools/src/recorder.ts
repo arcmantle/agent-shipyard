@@ -249,10 +249,14 @@ async function runCli(target: CliTarget, label: string, argv: string[], cwd: str
 	return { stdout, stderr, exitCode };
 }
 
-/** Replaces `${name.field}` with a value from an earlier named step. An unresolved name is a failure. */
+/**
+ * Replaces `${name.field}` with a value from an earlier named step. An unresolved name is a failure. A string that is one whole placeholder
+ * takes the value as it is, also an object or an array (for a bundle that one step exports and a later step imports). A placeholder inside
+ * longer text needs a scalar value.
+ */
 export function substitute(value: unknown, bindings: Record<string, unknown>): unknown {
 	if (typeof value === "string") {
-		return value.replace(/\$\{([\w.]+)\}/g, (_, expression: string) => {
+		const resolve = (expression: string): unknown => {
 			const [name, ...fields] = expression.split(".");
 			if (!(name in bindings)) throw new RecordingError(`unknown step name in \${${expression}}`);
 			let current: unknown = bindings[name];
@@ -260,6 +264,15 @@ export function substitute(value: unknown, bindings: Record<string, unknown>): u
 				if (current === null || typeof current !== "object" || !(field in current)) throw new RecordingError(`\${${expression}} has no value`);
 				current = (current as Record<string, unknown>)[field];
 			}
+			return current;
+		};
+		const whole = /^\$\{([\w.]+)\}$/.exec(value);
+		if (whole) {
+			const resolved = resolve(whole[1]);
+			if (resolved !== null && typeof resolved === "object") return structuredClone(resolved);
+		}
+		return value.replace(/\$\{([\w.]+)\}/g, (_, expression: string) => {
+			const current = resolve(expression);
 			if (current === null || typeof current === "object") throw new RecordingError(`\${${expression}} is not a scalar value`);
 			return String(current);
 		});

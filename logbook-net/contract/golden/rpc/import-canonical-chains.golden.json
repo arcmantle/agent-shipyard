@@ -1,0 +1,189 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservationsCreated": [],
+					"contextTermsAdvanced": [],
+					"contextTermsCreated": [],
+					"contextsAdvanced": [],
+					"contextsCreated": [],
+					"entitiesAdvanced": [],
+					"entitiesCreated": [],
+					"issueCommentsAdvanced": [],
+					"issueCommentsCreated": [],
+					"planEntriesAdvanced": [],
+					"planEntriesCreated": [],
+					"usersCreated": [],
+					"usersUpdated": []
+				}
+			},
+			"method": "importCanonicalChains",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservationsCreated": [],
+					"contextTermsAdvanced": [],
+					"contextTermsCreated": [],
+					"contextsAdvanced": [],
+					"contextsCreated": [],
+					"entitiesAdvanced": [],
+					"entitiesCreated": [],
+					"issueCommentsAdvanced": [],
+					"issueCommentsCreated": [],
+					"planEntriesAdvanced": [],
+					"planEntriesCreated": [],
+					"usersCreated": [],
+					"usersUpdated": []
+				}
+			},
+			"method": "importCanonicalChains",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservationsCreated": [],
+					"contextTermsAdvanced": [],
+					"contextTermsCreated": [],
+					"contextsAdvanced": [],
+					"contextsCreated": [],
+					"entitiesAdvanced": [],
+					"entitiesCreated": [
+						"<uuid#1>",
+						"<uuid#2>",
+						"<uuid#3>"
+					],
+					"issueCommentsAdvanced": [],
+					"issueCommentsCreated": [],
+					"planEntriesAdvanced": [],
+					"planEntriesCreated": [],
+					"usersCreated": [
+						"<uuid#4>"
+					],
+					"usersUpdated": []
+				}
+			},
+			"method": "importCanonicalChains",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservationsCreated": [],
+					"contextTermsAdvanced": [],
+					"contextTermsCreated": [],
+					"contextsAdvanced": [],
+					"contextsCreated": [],
+					"entitiesAdvanced": [],
+					"entitiesCreated": [],
+					"issueCommentsAdvanced": [],
+					"issueCommentsCreated": [],
+					"planEntriesAdvanced": [],
+					"planEntriesCreated": [],
+					"usersCreated": [],
+					"usersUpdated": []
+				}
+			},
+			"method": "importCanonicalChains",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"completionObservations": [],
+					"currentCompletionObservation": null,
+					"entity": {
+						"body": "Imported body",
+						"bodySource": "authored",
+						"category": null,
+						"contentHash": "c6efcb9c17083226b47ccd5afce6c4a51f931ff347b385f4a21f2a2155207a44",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#4>",
+						"id": "<uuid#3>",
+						"kind": "initiative",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "draft",
+						"title": "Imported initiative",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#4>"
+					},
+					"incoming": [
+						{
+							"entity": {
+								"category": null,
+								"contentHash": "9b8a31379bdd1140a7e3f412beec4a6a5f725934a8d8e4db1a73e9c4c272c1a1",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#4>",
+								"id": "<uuid#2>",
+								"kind": "epic",
+								"priority": null,
+								"reference": "<ref#2>",
+								"revision": 1,
+								"shortReference": "<sref#2>",
+								"status": "active",
+								"title": "Imported epic",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#4>"
+							},
+							"relationType": "contains"
+						}
+					],
+					"outgoing": [],
+					"planEntries": [],
+					"versionCoverage": []
+				}
+			},
+			"method": "getEntityDetails",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"context": {
+						"deltaCount": 0,
+						"historyBytes": 0,
+						"maxChainLength": 0,
+						"maxMaterializationDepth": 0,
+						"records": []
+					},
+					"context-term": {
+						"deltaCount": 0,
+						"historyBytes": 0,
+						"maxChainLength": 0,
+						"maxMaterializationDepth": 0,
+						"records": []
+					},
+					"entity": {
+						"deltaCount": 0,
+						"historyBytes": 0,
+						"maxChainLength": 0,
+						"maxMaterializationDepth": 0,
+						"records": []
+					}
+				}
+			},
+			"method": "getHistoryDiagnostics",
+			"status": 200
+		}
+	]
+}

@@ -134,9 +134,15 @@
 						"returns unknown compatibility for a completed search result without an observation",
 						"orders equal global-search matches by calculated-version compatibility",
 						"keeps global-search text relevance ahead of code compatibility",
-						"keeps normal global-search order when workspace calculation fails"
+						"keeps normal global-search order when workspace calculation fails",
+						"imports completion observations after their issue",
+						"imports a legacy canonical bundle without completion observations"
 					],
-					"remainder": "The completion-observation import tests need canonical-chain import. They belong to the later Port slice of that feature."
+					"authenticated": [
+						"imports completion observations after their issue",
+						"imports a legacy canonical bundle without completion observations"
+					],
+					"remainder": "The three tests that rank or order completed issues by the exact commit and by calculated-version compatibility need the workspace observation of the issue list. They belong to the later Port slice of that feature."
 				},
 				{
 					"group": "project identity",
@@ -388,6 +394,39 @@
 				"rpc:deleteTenant"
 			],
 			"storage": []
+		},
+		{
+			"id": "canonical-chains",
+			"claimed": true,
+			"description": "Canonical-chain export and import and the history diagnostics through the Local API host and the TypeScript HttpStore: exportCanonicalChains, importCanonicalChains and getHistoryDiagnostics. The export reads every entity, glossary, term, comment and Plan entry of the tenant with its head and reverse deltas, the completion observations and the users. The import compares the bundle with the stored chains first, takes the new records, advances the records that the bundle extends, and rejects a divergent or stale record with the stored head and no change. The diagnostics measure the bytes and the length of the stored histories, and the deepest reconstruction that the host process has done for a tenant. The .NET host forgets that depth when the tenant has no stored history, because a Local API host serves one tenant for a whole run and the tables of a parity case are emptied between cases. The export lists the rows of a table by creation time and ID, where the TypeScript store lists them in the order of the stored rows, which depends on earlier updates. The cases therefore use an empty tenant for the export, and a bundle of three records for the import; the .NET tests and the storage tests that need two tenants (they run on the authenticated test host) cover the export of stored data, the exact-once import, the extension check and the rollback. The project archive, the migration bundle and the CLI commands export and import need the migration bundle and are not part of this claim.",
+			"surfaces": [
+				"rpc:exportCanonicalChains",
+				"rpc:importCanonicalChains",
+				"rpc:getHistoryDiagnostics"
+			],
+			"storage": [
+				{
+					"group": "canonical revision patch hashes",
+					"tests": "all"
+				},
+				{
+					"group": "history diagnostics",
+					"tests": [
+						"keeps a tiny edit to a large body proportional to the edit",
+						"records restore traversal without counting the appended live head"
+					],
+					"authenticated": [
+						"keeps a tiny edit to a large body proportional to the edit",
+						"records restore traversal without counting the appended live head"
+					],
+					"remainder": "The test that measures empty, short and multi-step chains reads getDatabaseSnapshot, which belongs to a later Port slice. CanonicalChainStoreTests covers the same measures."
+				},
+				{
+					"group": "canonical-chain import",
+					"tests": "all",
+					"authenticated": "all"
+				}
+			]
 		}
 	],
 	"notYetPorted": [
@@ -523,21 +562,12 @@
 		},
 		{
 			"group": "RPC owner: synchronize-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
+			"reason": "Owned by a later Port slice (the migration bundle and the project archive). No case drives it yet.",
 			"surfaces": [
 				"rpc:countMigrationRecords",
-				"rpc:exportCanonicalChains",
 				"rpc:exportMigrationBundle",
-				"rpc:importCanonicalChains",
 				"rpc:importMigrationBundle",
 				"rpc:restoreProjectBundle"
-			]
-		},
-		{
-			"group": "RPC owner: storage-driver",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:getHistoryDiagnostics"
 			]
 		},
 		{
@@ -612,9 +642,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"storage:Prospector settings",
-				"storage:canonical revision patch hashes",
-				"storage:canonical-chain import",
-				"storage:history diagnostics",
 				"storage:migration bundle",
 				"storage:project archive",
 				"storage:project-scoped snapshots"

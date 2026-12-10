@@ -1,0 +1,236 @@
+{
+	"id": "rpc/import-canonical-chains",
+	"surface": "rpc",
+	"steps": [
+		{
+			"method": "importCanonicalChains",
+			"params": {
+				"bundle": {
+					"entities": [],
+					"contexts": [],
+					"contextTerms": [],
+					"issueComments": [],
+					"planEntries": [],
+					"completionObservations": [],
+					"users": []
+				}
+			}
+		},
+		{
+			"method": "importCanonicalChains",
+			"params": {
+				"bundle": {
+					"entities": [],
+					"contexts": [],
+					"contextTerms": [],
+					"issueComments": [],
+					"planEntries": [],
+					"users": []
+				}
+			}
+		},
+		{
+			"method": "importCanonicalChains",
+			"params": {
+				"bundle": {
+					"entities": [
+						{
+							"head": {
+								"id": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"reference": "PROJ_63JZPCB3A7HQYTAH6JF6RCQFTK",
+								"shortReference": "PROJ_RA8DA1",
+								"createdBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"updatedBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"kind": "project",
+								"title": "Imported project",
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"priority": null,
+								"type": null,
+								"status": "active",
+								"parentId": null,
+								"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"tombstone": false,
+								"revision": 1,
+								"contentHash": "49dbe49c03ee44712e44deb4c7f87158ccf410936dface35c9200db2b4b2d9cf",
+								"createdAt": "2026-01-01T00:00:00.000Z",
+								"updatedAt": "2026-01-01T00:00:00.000Z"
+							},
+							"deltas": []
+						},
+						{
+							"head": {
+								"id": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+								"reference": "EPIC_125M0BJ7Q8GEHTHBXRTPXFASH6",
+								"shortReference": "EPIC_AH9PSX",
+								"createdBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"updatedBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"kind": "epic",
+								"title": "Imported epic",
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"priority": null,
+								"type": null,
+								"status": "active",
+								"parentId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"tombstone": false,
+								"revision": 1,
+								"contentHash": "9b8a31379bdd1140a7e3f412beec4a6a5f725934a8d8e4db1a73e9c4c272c1a1",
+								"createdAt": "2026-01-01T00:00:00.000Z",
+								"updatedAt": "2026-01-01T00:00:00.000Z"
+							},
+							"deltas": []
+						},
+						{
+							"head": {
+								"id": "c3acab5c-01da-8cb6-a7e6-946d95d92caf",
+								"reference": "INIT_63NJNNR0ETHJVAFSMMDPAXJB5F",
+								"shortReference": "INIT_RGCAKP",
+								"createdBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"updatedBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"kind": "initiative",
+								"title": "Imported initiative",
+								"body": "Imported body",
+								"bodySource": "authored",
+								"category": null,
+								"priority": null,
+								"type": null,
+								"status": "draft",
+								"parentId": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+								"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"tombstone": false,
+								"revision": 1,
+								"contentHash": "c6efcb9c17083226b47ccd5afce6c4a51f931ff347b385f4a21f2a2155207a44",
+								"createdAt": "2026-01-01T00:00:00.000Z",
+								"updatedAt": "2026-01-01T00:00:00.000Z"
+							},
+							"deltas": []
+						}
+					],
+					"contexts": [],
+					"contextTerms": [],
+					"issueComments": [],
+					"planEntries": [],
+					"completionObservations": [],
+					"users": [
+						{
+							"id": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+							"authenticationSubject": "import-user",
+							"displayName": "Importer",
+							"updatedAt": "2026-01-01T00:00:00.000Z"
+						}
+					]
+				}
+			}
+		},
+		{
+			"method": "importCanonicalChains",
+			"params": {
+				"bundle": {
+					"entities": [
+						{
+							"head": {
+								"id": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"reference": "PROJ_63JZPCB3A7HQYTAH6JF6RCQFTK",
+								"shortReference": "PROJ_RA8DA1",
+								"createdBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"updatedBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"kind": "project",
+								"title": "Imported project",
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"priority": null,
+								"type": null,
+								"status": "active",
+								"parentId": null,
+								"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"tombstone": false,
+								"revision": 1,
+								"contentHash": "49dbe49c03ee44712e44deb4c7f87158ccf410936dface35c9200db2b4b2d9cf",
+								"createdAt": "2026-01-01T00:00:00.000Z",
+								"updatedAt": "2026-01-01T00:00:00.000Z"
+							},
+							"deltas": []
+						},
+						{
+							"head": {
+								"id": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+								"reference": "EPIC_125M0BJ7Q8GEHTHBXRTPXFASH6",
+								"shortReference": "EPIC_AH9PSX",
+								"createdBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"updatedBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"kind": "epic",
+								"title": "Imported epic",
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"priority": null,
+								"type": null,
+								"status": "active",
+								"parentId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"tombstone": false,
+								"revision": 1,
+								"contentHash": "9b8a31379bdd1140a7e3f412beec4a6a5f725934a8d8e4db1a73e9c4c272c1a1",
+								"createdAt": "2026-01-01T00:00:00.000Z",
+								"updatedAt": "2026-01-01T00:00:00.000Z"
+							},
+							"deltas": []
+						},
+						{
+							"head": {
+								"id": "c3acab5c-01da-8cb6-a7e6-946d95d92caf",
+								"reference": "INIT_63NJNNR0ETHJVAFSMMDPAXJB5F",
+								"shortReference": "INIT_RGCAKP",
+								"createdBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"updatedBy": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+								"kind": "initiative",
+								"title": "Imported initiative",
+								"body": "Imported body",
+								"bodySource": "authored",
+								"category": null,
+								"priority": null,
+								"type": null,
+								"status": "draft",
+								"parentId": "222d00b9-1ee8-83a3-a8af-b8d5baf56626",
+								"projectId": "c397ecc5-8d47-8dfd-a544-d279b0cbbf53",
+								"tombstone": false,
+								"revision": 1,
+								"contentHash": "c6efcb9c17083226b47ccd5afce6c4a51f931ff347b385f4a21f2a2155207a44",
+								"createdAt": "2026-01-01T00:00:00.000Z",
+								"updatedAt": "2026-01-01T00:00:00.000Z"
+							},
+							"deltas": []
+						}
+					],
+					"contexts": [],
+					"contextTerms": [],
+					"issueComments": [],
+					"planEntries": [],
+					"completionObservations": [],
+					"users": [
+						{
+							"id": "f3f351e2-6b44-82b3-bd7f-085b0be2d9d2",
+							"authenticationSubject": "import-user",
+							"displayName": "Importer",
+							"updatedAt": "2026-01-01T00:00:00.000Z"
+						}
+					]
+				}
+			}
+		},
+		{
+			"method": "getEntityDetails",
+			"params": {
+				"entityId": "INIT_63NJNNR0ETHJVAFSMMDPAXJB5F"
+			}
+		},
+		{
+			"method": "getHistoryDiagnostics"
+		}
+	]
+}
