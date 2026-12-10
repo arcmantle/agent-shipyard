@@ -2169,6 +2169,13 @@
 		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body), and the .NET --json output prints the host result as it is. The TypeScript CLI prints the whole text in body. The rule gives the TypeScript output the same split."
 	},
 	{
+		"id": "instruction-cli-split-read-0",
+		"cases": "cli/instruction-read-json-success",
+		"path": "/stdout/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body), and the .NET --json output prints the host result as it is. The TypeScript CLI prints the whole text in body. The rule gives the TypeScript output the same split."
+	},
+	{
 		"id": "instruction-cli-split-save-0",
 		"cases": "cli/instruction-save-json-success",
 		"path": "/stdout/body",
@@ -2947,6 +2954,15 @@
 		"action": "rewrite",
 		"match": "^\\{\"error\":\"Not enough positional arguments\\.\\\\n\\\\n\\$ agent-issues instruction retrieve [^\"]*\"\\}\\n$",
 		"replace": "{\"error\":\"Missing argument. Usage: instruction retrieve <key> [--json]\"}\n",
+		"reason": "The .NET tool names the missing key argument in one line with the usage of the command (Missing argument). The TypeScript CLI prints the clipanion text with the usage of the command and all its options (Not enough positional arguments)."
+	},
+	{
+		"id": "instruction-cli-error-read-missing-key",
+		"cases": "cli/instruction-read-missing-key",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^\\{\"error\":\"Not enough positional arguments\\.\\\\n\\\\n\\$ agent-issues instruction read [^\"]*\"\\}\\n$",
+		"replace": "{\"error\":\"Missing argument. Usage: instruction read <key> [--json]\"}\n",
 		"reason": "The .NET tool names the missing key argument in one line with the usage of the command (Missing argument). The TypeScript CLI prints the clipanion text with the usage of the command and all its options (Not enough positional arguments)."
 	},
 	{

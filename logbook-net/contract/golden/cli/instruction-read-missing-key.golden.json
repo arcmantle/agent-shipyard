@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Not enough positional arguments.\\n\\n$ agent-issues instruction read [--json] [--pretty] [--project-identity #0] [--db #0] <key>\"}\n",
+	"stdout": ""
+}

@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-read-missing-key",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-read-missing-key-project"
+	},
+	"argv": [
+		"instruction",
+		"read",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}
