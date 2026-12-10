@@ -1,0 +1,45 @@
+name: Logbook .NET site assets drift
+
+# The build output of the website (`logbook-net/web/site`) is committed in `logbook-net/src/AgentLogbook.SiteAssets/Site` and embedded in the .NET asset project,
+# so `dotnet build` and `dotnet pack` need neither Bun nor pnpm. This check builds the site again and fails when the committed copy differs.
+# It only reads: it never writes a file back, never publishes anything, and uses no secret.
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'logbook-net/web/**'
+      - 'logbook-net/src/AgentLogbook.SiteAssets/**'
+      - 'logbook-net/tools/export-site-assets.ts'
+      - '.github/workflows/logbook-net-site-assets.yml'
+  pull_request:
+    paths:
+      - 'logbook-net/web/**'
+      - 'logbook-net/src/AgentLogbook.SiteAssets/**'
+      - 'logbook-net/tools/export-site-assets.ts'
+      - '.github/workflows/logbook-net-site-assets.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: logbook-net-site-assets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the web workspace
+        working-directory: logbook-net/web
+        run: pnpm install --frozen-lockfile
+      - name: Build the site again and compare it with the embedded copy
+        run: bun logbook-net/tools/export-site-assets.ts --check

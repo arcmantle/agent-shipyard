@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadCases, type Case } from "./cases.ts";
+import { loadCases, siteRoutePath, type Case } from "./cases.ts";
 import { routeNames, validateRemovals, type Inventory, type Removal } from "./surfaces.ts";
 
 /** The parts of inventory.json that the coverage check adds to the ones that `surfaces.ts` reads. */
@@ -152,8 +152,9 @@ export function indexCases(cases: Case[], inventory: CoverageInventory): CaseInd
 			for (const step of testCase.steps) index.rpc.add(step.method);
 		} else if (testCase.surface === "site") {
 			for (const step of testCase.steps) {
-				if ("get" in step) index.siteRoutes.add(`GET ${step.get.split("?")[0]}`);
+				if ("get" in step) index.siteRoutes.add(`GET ${siteRoutePath(step.get)}`);
 				if ("post" in step) index.siteRoutes.add(`POST ${step.post.split("?")[0]}`);
+				if ("events" in step) index.siteRoutes.add(`GET ${step.events.split("?")[0]}`);
 			}
 		} else {
 			for (const step of testCase.steps) {

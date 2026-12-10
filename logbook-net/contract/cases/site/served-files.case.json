@@ -1,0 +1,16 @@
+{
+	"id": "site/served-files",
+	"surface": "site",
+	"steps": [
+		{
+			"get": "/",
+			"headers": ["cache-control", "content-type"],
+			"omitBody": true
+		},
+		{
+			"get": "/index.html",
+			"headers": ["cache-control", "content-type"],
+			"omitBody": true
+		}
+	]
+}

@@ -49,17 +49,39 @@ export type McpCase = {
 	steps: McpStep[];
 };
 /** One request of a site case: a GET of a website route under `/api`. `as` binds the parsed JSON body; `expectStatus` is the HTTP status that the case expects (default 200). */
-export type SiteGetStep = { as?: string; get: string; expectStatus?: number };
+export type SiteGetStep = {
+	as?: string;
+	get: string;
+	expectStatus?: number;
+	/** Response headers (lower-case names) that the observation keeps, as `headers`. Use it for a route whose headers are its contract, such as a served file. */
+	headers?: string[];
+	/** The observation keeps no body. Use it for a served file, whose bytes differ by design between the two releases. */
+	omitBody?: boolean;
+};
+/**
+ * One request of a site case that opens the stream `/events`: the observation keeps the response headers named in `headers` and the first `take` events.
+ * `trigger.after` is the number of events to read before the trigger runs; the trigger is a POST that changes data, so a later event shows its change.
+ * An event is its lines: `retry` and the parsed JSON of `data`. `${name.field}` substitution applies to the path and the trigger.
+ */
+export type SiteEventsStep = { events: string; take: number; headers?: string[]; trigger?: { after: number; post: string; body: unknown } };
 /**
  * A site case drives the website read routes of the host under `/api`. Its steps run in order on one tenant: an RPC step prepares the data, a `get` step
  * reads a route and is observed. `projectIdentity` is the project of the RPC steps; a route names its project in its own `project` query parameter.
  */
-export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; steps: (RpcStep | SiteGetStep | SitePostStep)[] };
+export type SiteCase = { id: string; surface: "site"; projectIdentity?: string; steps: (RpcStep | SiteGetStep | SitePostStep | SiteEventsStep)[] };
 /**
  * One request of a site case that writes: a POST of a JSON `body` to a route under `/api`. `${name.field}` substitution applies to the path and the body.
  * It is observed like a `get` step (method, path, status, body); `as` binds the parsed response body; `expectStatus` defaults to 200.
  */
 export type SitePostStep = { as?: string; post: string; body: unknown; expectStatus?: number };
+/**
+ * The route that a GET path of a site case belongs to. The served files of the website (`/` and `/index.html`) are no route of the TypeScript source, so the inventory
+ * has no surface for them; they belong to `/site-config.json`, the first route that the website loads.
+ */
+export function siteRoutePath(requestPath: string): string {
+	const pathName = requestPath.split("?")[0]!;
+	return pathName === "/" || pathName === "/index.html" ? "/site-config.json" : pathName;
+}
 export type Case = CliCase | RpcCase | McpCase | SiteCase;
 
 export class CaseError extends Error {}
@@ -113,8 +135,16 @@ export function validateCase(value: unknown, source: string): Case {
 		if (item.projectIdentity !== undefined && (typeof item.projectIdentity !== "string" || item.projectIdentity.length === 0)) return fail("projectIdentity must be a non-empty string");
 		for (const step of item.steps as Record<string, unknown>[]) {
 			if (item.surface === "site" && step && typeof step.get === "string") {
-				if (!/^\/api\/[a-z0-9/-]+(\?.*)?$/.test(step.get)) return fail("a get step must be a path under /api");
+				if (!/^(\/api\/[a-z0-9/-]+|\/site-config\.json|\/index\.html|\/)(\?.*)?$/.test(step.get)) return fail("a get step must be a path under /api, /site-config.json, /index.html or /");
+				if (step.headers !== undefined && (!Array.isArray(step.headers) || !step.headers.every((name) => typeof name === "string" && name === name.toLowerCase()))) return fail("step headers must be an array of lower-case names");
 				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
+				continue;
+			}
+			if (item.surface === "site" && step && typeof step.events === "string") {
+				if (!/^\/events(\?.*)?$/.test(step.events)) return fail("an events step must be the path /events");
+				if (!Number.isInteger(step.take) || (step.take as number) < 1) return fail("an events step needs take, a positive integer");
+				const trigger = step.trigger as { after?: unknown; post?: unknown; body?: unknown } | undefined;
+				if (trigger !== undefined && (!Number.isInteger(trigger.after) || typeof trigger.post !== "string" || !/^\/api\/[a-z0-9/-]+(\?.*)?$/.test(trigger.post) || trigger.body === undefined)) return fail("an events trigger needs after, a post path under /api and a body");
 				continue;
 			}
 			if (item.surface === "site" && step && typeof step.post === "string") {

@@ -4,7 +4,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { classifyCliCase, MCP_TOOLS_LIST, type CoverageInventory, type SliceFile } from "./coverage.ts";
-import type { Case } from "./cases.ts";
+import { siteRoutePath, type Case } from "./cases.ts";
 import { compareObservations, readGolden } from "./differ.ts";
 import type { Observation } from "./recorder.ts";
 
@@ -15,7 +15,7 @@ export function caseSurfaces(testCase: Case, inventory: CoverageInventory): stri
 		return found ? [found.target] : [];
 	}
 	// The RPC steps of a site case only prepare its data. The surfaces of a site case are the routes that it reads or writes.
-	if (testCase.surface === "site") return [...new Set(testCase.steps.flatMap((step) => ("get" in step ? [`route:GET ${step.get.split("?")[0]}`] : "post" in step ? [`route:POST ${step.post.split("?")[0]}`] : [])))];
+	if (testCase.surface === "site") return [...new Set(testCase.steps.flatMap((step) => ("get" in step ? [`route:GET ${siteRoutePath(step.get)}`] : "post" in step ? [`route:POST ${step.post.split("?")[0]}`] : "events" in step ? [`route:GET ${step.events.split("?")[0]}`] : [])))];
 	if (testCase.surface === "rpc") return [...new Set(testCase.steps.map((step) => `rpc:${step.method}`))];
 	const surfaces = new Set<string>();
 	for (const step of testCase.steps) {

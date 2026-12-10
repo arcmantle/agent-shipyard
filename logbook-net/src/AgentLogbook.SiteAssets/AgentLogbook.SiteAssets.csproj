@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AgentLogbook.SiteAssets</AssemblyName>
+    <RootNamespace>AgentLogbook.SiteAssets</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The build output of web/site, copied by tools/export-site-assets.ts. The logical name is site/ and the path below the output folder, for example site/assets/index-ABC.js. -->
+    <EmbeddedResource Include="Site/**/*" LogicalName="site/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgentLogbook.Api.Tests" />
+  </ItemGroup>
+</Project>

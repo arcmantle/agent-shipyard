@@ -593,6 +593,16 @@
 				"mcp:instruction_reset"
 			],
 			"storage": []
+		},
+		{
+			"id": "site-hosting",
+			"claimed": true,
+			"description": "What the website needs from the API hosts besides /api: the stream GET /events, GET /site-config.json and the served files of the site. Both the Local API host and the production API host serve them. The site files are the build output of web/site, embedded in the asset project AgentLogbook.SiteAssets (tools/export-site-assets.ts copies the output and the CI job site-assets rejects drift); each file has its own route, the root path and /index.html serve the entry page, and a path that names no file keeps the answer of the host for an unknown path (the TypeScript hosted site answers HTTP 404 with the text Not Found). /site-config.json lists the tenant of the login (this host has one tenant for each login) and has an empty dbPath, as the hosted TypeScript site does. /events and /site-config.json answer HTTP 401 without a login; the TypeScript site routes of the cases do not check the login, so the 401 and the security headers (the hosted TypeScript site sets them, and the cases cannot reach that code) are tested in .NET (SiteHostingTests). /events sends one connected event and then the change events of a project mutation of the same tenant (POST /api/project-mutation); the TypeScript API host also sends the change events of the write methods of /rpc, which the .NET host does not yet. The case served-files observes the status and the headers of the entry page only, because the bytes of the site bundle differ by design between the releases. The served files are no route in the TypeScript source, so the inventory has no surface for them: the case served-files is owned with the surface route:GET /site-config.json (siteRoutePath in tools/src/cases.ts).",
+			"surfaces": [
+				"route:GET /events",
+				"route:GET /site-config.json"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -663,7 +673,6 @@
 			"group": "Website routes",
 			"reason": "Owned by the Website integration slices. A site case reads the routes that a slice claims; the routes listed here have no case yet.",
 			"surfaces": [
-				"route:GET /events",
 				"route:GET /api/instructions/catalog",
 				"route:POST /api/instructions/changes",
 				"route:GET /api/instructions/compare",
@@ -684,7 +693,6 @@
 				"route:GET /api/project-graph",
 				"route:GET /api/projects",
 				"route:GET /api/snapshot",
-				"route:GET /site-config.json",
 				"route:POST /__agent_issues/stop"
 			]
 		},

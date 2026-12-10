@@ -377,6 +377,55 @@ export function substitute(value: unknown, bindings: Record<string, unknown>): u
 	return value;
 }
 
+/** One event of a stream: its `retry` line when it has one, and the parsed JSON of its `data` line. */
+type ObservedEvent = { retry?: string; data?: unknown };
+
+function parseEvent(block: string): ObservedEvent {
+	const event: ObservedEvent = {};
+	for (const line of block.split("\n")) {
+		if (line.startsWith("retry:")) event.retry = line.slice("retry:".length).trim();
+		else if (line.startsWith("data:")) event.data = JSON.parse(line.slice("data:".length).trim());
+	}
+	return event;
+}
+
+/** Opens an event stream, reads `take` events (running the trigger after the first `after` events) and closes the stream. */
+async function readEvents(label: string, url: string, headers: Record<string, string>, step: { take: number; headers?: string[] }, trigger: { after: number; run: () => Promise<void> } | undefined, pathName: string): Promise<unknown> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), 15_000);
+	try {
+		const response = await fetch(url, { headers, signal: controller.signal });
+		const observed: ObservedEvent[] = [];
+		let buffer = "";
+		let triggered = trigger === undefined;
+		const decoder = new TextDecoder();
+		if (response.body) {
+			for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+				buffer += decoder.decode(chunk, { stream: true });
+				let boundary = buffer.indexOf("\n\n");
+				while (boundary !== -1 && observed.length < step.take) {
+					observed.push(parseEvent(buffer.slice(0, boundary)));
+					buffer = buffer.slice(boundary + 2);
+					boundary = buffer.indexOf("\n\n");
+				}
+				if (!triggered && observed.length >= trigger!.after) {
+					triggered = true;
+					await trigger!.run();
+				}
+				if (observed.length >= step.take) break;
+			}
+		}
+		if (observed.length < step.take) throw new RecordingError(`${label}: the stream gave ${observed.length} of ${step.take} events`);
+		return { method: "GET", path: pathName, status: response.status, headers: Object.fromEntries((step.headers ?? []).map((name) => [name, response.headers.get(name)])), events: observed };
+	} catch (error) {
+		if (error instanceof RecordingError) throw error;
+		throw new RecordingError(`${label}: ${(error as Error).message}`);
+	} finally {
+		clearTimeout(timer);
+		controller.abort();
+	}
+}
+
 export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase): Promise<Observation> {
 	const tenantId = target.newTenantId();
 	const token = await target.issueToken(tenantId);
@@ -385,12 +434,24 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 	const bindings: Record<string, unknown> = { tenant: { id: tenantId, renamed: renamedTenantId } };
 	const steps: unknown[] = [];
 	for (const [index, step] of testCase.steps.entries()) {
+		if ("events" in step) {
+			const label = `${testCase.id} step ${index + 1} (GET ${step.events})`;
+			const headers = { ...(token ? { authorization: `Bearer ${token}` } : {}), "x-parity-tenant": tenantId };
+			const trigger = step.trigger ? { ...step.trigger, post: substitute(step.trigger.post, bindings) as string, body: substitute(step.trigger.body, bindings) } : undefined;
+			const post = trigger ? async () => {
+				const response = await fetch(`${target.siteUrl ?? target.url}${trigger.post}`, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(trigger.body) });
+				if (!response.ok) throw new RecordingError(`${label}: trigger HTTP ${response.status}: ${await response.text()}`);
+			} : undefined;
+			steps.push(await readEvents(label, `${target.siteUrl ?? target.url}${substitute(step.events, bindings) as string}`, headers, step, trigger && post ? { after: trigger.after, run: post } : undefined, substitute(step.events, bindings) as string));
+			continue;
+		}
 		const isGet = "get" in step;
 		const isPost = "post" in step;
 		const isSite = isGet || isPost;
 		const label = `${testCase.id} step ${index + 1} (${isGet ? `GET ${step.get}` : isPost ? `POST ${step.post}` : step.method})`;
 		let status: number;
 		let body: unknown;
+		let responseHeaders: Record<string, string | null> | undefined;
 		try {
 			const headers = {
 				"content-type": "application/json",
@@ -409,6 +470,7 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 					body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: step.method, params: substitute(step.params ?? {}, bindings) })
 				});
 			status = response.status;
+			if (isGet) responseHeaders = Object.fromEntries((step.headers ?? []).map((name) => [name, response.headers.get(name)]));
 			const text = await response.text();
 			try {
 				body = JSON.parse(text);
@@ -423,7 +485,9 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 			const expected = step.expectStatus ?? 200;
 			if (status !== expected) throw new RecordingError(`${label}: HTTP ${status}, expected ${expected}: ${JSON.stringify(body)}`);
 			if (step.as) bindings[step.as] = body;
-			steps.push(isGet ? { method: "GET", path: substitute(step.get, bindings), status, body } : { method: "POST", path: substitute(step.post, bindings), status, body });
+			steps.push(isGet
+				? { method: "GET", path: substitute(step.get, bindings), status, ...(step.headers?.length ? { headers: responseHeaders } : {}), ...(step.omitBody ? {} : { body }) }
+				: { method: "POST", path: substitute(step.post, bindings), status, body });
 			continue;
 		}
 		const failed = status < 200 || status >= 300 || (body as { error?: unknown } | null)?.error !== undefined;

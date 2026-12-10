@@ -52,6 +52,7 @@ internal static partial class SiteRoutes
 
 	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger)
 	{
+		var changeEvents = ChangeEventBroadcaster.From(endpoints);
 		Func<HttpContext, Task> handler = async context =>
 		{
 			var identity = await authProvider.AuthenticateAsync(context);
@@ -62,7 +63,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await MutateAsync(context, identity, dataSource, registry, logger)
+				? await MutateAsync(context, identity, dataSource, registry, logger, changeEvents)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -79,7 +80,7 @@ internal static partial class SiteRoutes
 		endpoints.Map("/api/project-mutation", handler);
 	}
 
-	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger)
+	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents)
 	{
 		var body = await ReadBoundedBodyAsync(context.Request.Body, context.RequestAborted);
 		if (body is null)
@@ -120,7 +121,9 @@ internal static partial class SiteRoutes
 			var before = await ChangeEventDetailsAsync(site, method, parameters, null, correlationId);
 			var written = await site.CallAsync(method, parameters?.DeepClone());
 			var after = await ChangeEventDetailsAsync(site, method, parameters, written, correlationId);
-			return Json(new JsonObject { ["event"] = MergeChangeEvent(before, after), ["result"] = written });
+			var changeEvent = MergeChangeEvent(before, after);
+			changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
+			return Json(new JsonObject { ["event"] = changeEvent, ["result"] = written });
 		}
 		catch (RpcDomainException exception)
 		{

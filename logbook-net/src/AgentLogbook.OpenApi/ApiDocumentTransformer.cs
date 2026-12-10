@@ -57,7 +57,7 @@ internal sealed class SiteOperationTransformer : IOpenApiOperationTransformer
 
 		if (site.Alternatives.Count > 0)
 		{
-			var content = operation.Responses!["200"].Content!["application/json"];
+			var content = operation.Responses!["200"].Content![site.ContentType];
 			var schemas = new List<IOpenApiSchema> { content.Schema! };
 			foreach (var alternative in site.Alternatives)
 			{

@@ -1,0 +1,33 @@
+{
+	"id": "site/events-mutation",
+	"surface": "site",
+	"projectIdentity": "site-events-mutation",
+	"steps": [
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Parity initiative"
+			}
+		},
+		{
+			"events": "/events",
+			"take": 2,
+			"headers": ["content-type"],
+			"trigger": {
+				"after": 1,
+				"post": "/api/project-mutation?project=site-events-mutation",
+				"body": {
+					"correlationId": "parity-events-1",
+					"method": "createEntity",
+					"params": {
+						"kind": "issue",
+						"title": "Created while the stream is open",
+						"parentId": "${initiative.id}"
+					}
+				}
+			}
+		}
+	]
+}

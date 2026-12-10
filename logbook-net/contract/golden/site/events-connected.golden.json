@@ -1,0 +1,22 @@
+{
+	"steps": [
+		{
+			"events": [
+				{
+					"data": {
+						"at": "<timestamp>",
+						"type": "connected"
+					},
+					"retry": "1000"
+				}
+			],
+			"headers": {
+				"cache-control": "no-cache, no-transform",
+				"content-type": "text/event-stream; charset=utf-8"
+			},
+			"method": "GET",
+			"path": "/events",
+			"status": 200
+		}
+	]
+}
