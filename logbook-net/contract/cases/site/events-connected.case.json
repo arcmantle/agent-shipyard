@@ -1,0 +1,11 @@
+{
+	"id": "site/events-connected",
+	"surface": "site",
+	"steps": [
+		{
+			"events": "/events",
+			"take": 1,
+			"headers": ["cache-control", "content-type"]
+		}
+	]
+}

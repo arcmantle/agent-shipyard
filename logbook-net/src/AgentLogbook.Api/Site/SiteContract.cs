@@ -25,7 +25,8 @@ internal sealed record SiteOperation(
 	IReadOnlyList<SiteQueryParameter> Query,
 	Type? Body = null,
 	string Method = "GET",
-	Type? Failure = null);
+	Type? Failure = null,
+	string ContentType = "application/json");
 
 /// <summary>Adds the contract of a site route to its endpoint, where the OpenAPI document of the API reads it.</summary>
 internal static class SiteOperationExtensions
@@ -35,7 +36,7 @@ internal static class SiteOperationExtensions
 	{
 		route.WithMetadata(
 			operation,
-			new Response(StatusCodes.Status200OK, operation.Result, "application/json"),
+			new Response(StatusCodes.Status200OK, operation.Result, operation.ContentType),
 			new Response(StatusCodes.Status401Unauthorized, typeof(SiteError), "application/json"),
 			new Response(StatusCodes.Status400BadRequest, typeof(string), "text/plain"),
 			new Response(StatusCodes.Status500InternalServerError, typeof(string), "text/plain"));
@@ -105,3 +106,9 @@ internal sealed record ProjectChangeEvent(
 
 /// <summary>The body of HTTP 200 of <c>POST /api/project-mutation</c>. <paramref name="Result"/> is the result of the RPC method.</summary>
 internal sealed record ProjectMutationResponse(ProjectChangeEvent Event, JsonElement? Result);
+
+/// <summary>The body of <c>GET /site-config.json</c>. <paramref name="DbPath"/> is empty: this host has no database file, and the website does not use the value.</summary>
+internal sealed record SiteConfig(IReadOnlyList<AgentLogbook.Core.Rpc.TenantSummary> AvailableTenants, string CurrentTenant, string DbPath);
+
+/// <summary>The first event of <c>GET /events</c>. The data of every later event is a <see cref="ProjectChangeEvent"/>.</summary>
+internal sealed record SiteConnectedEvent(string Type, string At);

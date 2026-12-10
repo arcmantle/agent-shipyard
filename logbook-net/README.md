@@ -375,7 +375,7 @@ dotnet run --project src/AgentLogbook.AppHost   # needs a container engine
 
 `web/` is a pnpm workspace with the copied `site` and `kanban` clients. `AddAgentLogbook()` starts both with
 `pnpm` next to PostgreSQL and the Development API host, and gives each one the host URL in `AGENT_LOGBOOK_API_URL` for its Vite proxy.
-`web/core` holds the generated API types (`src/generated/api.ts`) and `src/instructions.ts`, the types of the JSON-RPC instruction methods (they are not in the OpenAPI document). No TypeScript code parses an instruction: the site reads `frontmatter` and `body` apart from the backend, edits only the body, sends both fields on save, preview and commit, and shows the structured error data (`instructionError`, `instructionWriteError`, `instructionFragmentError`) of a refused request. `pnpm typecheck` of `web/site` checks the source files; its test files still use partial fixtures and are excluded. The embedded assets belong to Website integration.
+`web/core` holds the generated API types (`src/generated/api.ts`) and `src/instructions.ts`, the types of the JSON-RPC instruction methods (they are not in the OpenAPI document). No TypeScript code parses an instruction: the site reads `frontmatter` and `body` apart from the backend, edits only the body, sends both fields on save, preview and commit, and shows the structured error data (`instructionError`, `instructionWriteError`, `instructionFragmentError`) of a refused request. `pnpm typecheck` of `web/site` checks the source files; its test files still use partial fixtures and are excluded. The built site is embedded: see Site assets below.
 
 ## API types (OpenAPI)
 
@@ -385,7 +385,15 @@ The TypeScript types of the API come from the .NET API. Nothing is written by ha
 - `tools/api-types.ts` builds the tool, writes the document to a temporary folder, and runs the pinned `openapi-typescript` of `web/` on it. `--write` replaces `web/core/src/generated/api.ts`. `--check` fails when the committed file differs from a fresh generation.
 - CI runs `--check` in `.github/workflows/logbook-net-api-types.yml`. Locally: `cd web && pnpm install --frozen-lockfile`, then `bun tools/api-types.ts --check` (or `pnpm api:types` and `pnpm api:types:check` in `web/`).
 - `dotnet build` and `dotnet pack` do not use Bun or pnpm. Only `tools/api-types.ts` does.
-- Not yet in the document: `/site-config.json` and `/events` (these routes are not ported yet; the port adds a `SiteOperation` for each) and `/rpc` (its methods are typed JSON-RPC, not website routes).
+- `/site-config.json` and `/events` have a `SiteOperation` too (the stream states its content type `text/event-stream`). Not in the document: `/rpc` (its methods are typed JSON-RPC, not website routes) and the served site files.
+
+## Site assets
+
+`src/AgentLogbook.SiteAssets` is a separate project that embeds the build output of `web/site` (`Site/`, about 2.6 MB). `EmbeddedSite` reads the files by path and gives each its content type and cache rule (the entry page `index.html` is `no-store`; the hashed files are `immutable`). `ApiHost` serves them, so the Local API host and the production API host both serve the site: `GET /`, `GET /index.html` and `GET /assets/<file>`, with the security headers of the hosted TypeScript site. A path that names no file has the normal answer of the host for an unknown path. `GET /site-config.json` and the stream `GET /events` need a login. `/events` sends one `connected` event, then each change event of a `POST /api/project-mutation` of the same tenant. The change events of the write methods of `/rpc` (CLI and MCP writes) are not sent yet.
+
+- The output is committed, as the MCP UI bundles are. `bun tools/export-site-assets.ts` builds the site with pnpm (`pnpm install --frozen-lockfile` in `web/` first) and copies `web/site/dist` into `Site/`. `--check` builds again and fails when the committed copy differs.
+- CI runs `--check` in `.github/workflows/logbook-net-site-assets.yml`. `dotnet build` and `dotnet pack` use the committed copy and need neither Bun nor pnpm.
+- Run `export-site-assets.ts` and commit `Site/` after each change in `web/` that changes the build (a changed site source or lock file).
 
 ## Issue-breakdown drafts
 

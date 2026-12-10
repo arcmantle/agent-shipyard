@@ -1,4 +1,6 @@
-import { createServer, type Server } from "node:http";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadInstructionFixtures } from "./instruction-fixtures.ts";
 import { legacyInstallDefaultsCommand, legacyStoreMcpCommand } from "./legacy-mcp.ts";
@@ -62,6 +64,7 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 	const appPool = api.createPgPool({ connectionString: APP_URL });
 	let server: { server: { close(): void; address(): unknown; once(event: string, listener: () => void): void } } | undefined;
 	let site: Server | undefined;
+	let siteFiles: string | undefined;
 	try {
 		await api.migratePgDatabase(adminPool);
 		// The instruction defaults that the instruction cases read (contract/instruction-fixtures). The release tables hold no tenant data, so the cleanup keeps them.
@@ -77,18 +80,27 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 		const apiUrl = `http://127.0.0.1:${(server.server.address() as { port: number }).port}`;
 		// The website routes of the release (site-routes.ts) over an HttpStore of the API host, as the cloud site reads. A site request names the tenant
 		// and the login of its case in headers, because the host serves every case in turn.
+		// One set of open `/events` streams for every request, and a broadcast on a mutation, as the hosted site does for its streams. The entry page is a file of a
+		// folder of its own: the real site bundle differs by design from the copied site, so a case observes only the headers of a served file.
+		const clients = new Set<ServerResponse>();
+		siteFiles = mkdtempSync(path.join(tmpdir(), "logbook-site-files-"));
+		writeFileSync(path.join(siteFiles, "index.html"), "<!doctype html><title>parity</title>");
+		const entryPage = path.join(siteFiles, "index.html");
 		site = createServer((request, response) => {
 			const tenant = String(request.headers["x-parity-tenant"] ?? "");
 			const bearer = String(request.headers.authorization ?? "").replace(/^Bearer /, "");
 			void siteRoutes.handleSiteRequest(request, response, {
 				defaultTenant: tenant,
-				clients: new Set(),
+				clients,
+				onMutation: (event: unknown) => {
+					for (const client of clients) client.write(`data: ${JSON.stringify(event)}\n\n`);
+				},
 				confirmationTokens: new confirmations.ConfirmationTokenStore(Date.now),
 				instructionVersion: () => "parity",
-				resolveAsset: () => undefined,
+				resolveAsset: (pathname: string) => pathname === "/" || pathname === "/index.html" ? { path: entryPage, contentType: "text/html; charset=utf-8" } : undefined,
 				openStore: async (scope: { projectIdentity?: string }) => ({
 					store: new core.HttpStore({ baseUrl: apiUrl, bearerToken: bearer, tenantId: tenant, projectIdentity: scope.projectIdentity }),
-					dbPath: apiUrl,
+					dbPath: "",
 					owner: { type: "cloud", tenantId: tenant, userId: "parity-user" },
 					backend: "cloud"
 				})
@@ -110,6 +122,7 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 			},
 			async close() {
 				site?.close();
+				if (siteFiles) rmSync(siteFiles, { recursive: true, force: true });
 				server?.server.close();
 				await cleanup.cleanupTestTenants(adminPool);
 				await adminPool.end();
@@ -118,6 +131,7 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 		};
 	} catch (error) {
 		site?.close();
+		if (siteFiles) rmSync(siteFiles, { recursive: true, force: true });
 		server?.server.close();
 		await adminPool.end();
 		await appPool.end();

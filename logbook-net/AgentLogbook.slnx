@@ -12,6 +12,7 @@
     <Project Path="src/AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
     <Project Path="src/AgentLogbook.OpenApi/AgentLogbook.OpenApi.csproj" />
     <Project Path="src/AgentLogbook.Kanban.Assets/AgentLogbook.Kanban.Assets.csproj" />
+    <Project Path="src/AgentLogbook.SiteAssets/AgentLogbook.SiteAssets.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentLogbook.Core.Tests/AgentLogbook.Core.Tests.csproj" />

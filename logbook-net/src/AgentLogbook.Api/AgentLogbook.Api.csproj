@@ -8,6 +8,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../AgentLogbook.Core/AgentLogbook.Core.csproj" />
     <ProjectReference Include="../AgentLogbook.Storage.Postgres/AgentLogbook.Storage.Postgres.csproj" />
+    <ProjectReference Include="../AgentLogbook.SiteAssets/AgentLogbook.SiteAssets.csproj" />
     <InternalsVisibleTo Include="AgentLogbook.Api.Tests" />
     <InternalsVisibleTo Include="AgentLogbook.OpenApi" />
   </ItemGroup>

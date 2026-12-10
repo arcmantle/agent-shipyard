@@ -41,6 +41,7 @@ public static class ApiHost
 			kestrel.Listen(options.ListenAddress, options.ListenPort);
 		});
 		builder.Services.AddRoutingCore();
+		builder.Services.AddSingleton<Site.ChangeEventBroadcaster>();
 		builder.Logging.AddConsole();
 		builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
@@ -71,6 +72,7 @@ public static class ApiHost
 			RpcEndpoint.HandleAsync(context, options.AuthProvider, options.DataSource, registry, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
 
 		Site.SiteRoutes.Map(endpoints, options.AuthProvider, options.DataSource, registry, options.ToolVersion);
+		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, options.DataSource, registry);
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
 		// whatever role a user has, because the route does not exist.
