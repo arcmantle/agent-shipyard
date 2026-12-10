@@ -139,6 +139,15 @@ test("a release with every surface claimed and covered passes, and loses a case 
 	expect(release(tinyCases, exception)).toEqual(["release mode refuses the not-yet-ported entry late (1 surfaces)"]);
 });
 
+test("a command that the TypeScript help does not list needs no help case", () => {
+	const hidden = clone(tiny);
+	hidden.cli.commands[0].inCapabilities = false;
+	const noHelp = tinyCases.filter((testCase) => testCase.id !== "cli/x-help");
+	const release = (candidate: CoverageInventory) => checkCoverage({ inventory: candidate, removals: [], cases: noHelp, sliceFile: tinySlices, mode: "release" }).errors;
+	expect(release(hidden)).toEqual([]);
+	expect(release(tiny)).toEqual(["slice all: cli:x needs a --help or help <command> case"]);
+});
+
 test("a case is classified by the command that it drives", () => {
 	const index = indexCases(cases, inventory);
 	expect([...index.cli.get("cli:create")!].sort()).toEqual(["error", "help", "human", "json"]);

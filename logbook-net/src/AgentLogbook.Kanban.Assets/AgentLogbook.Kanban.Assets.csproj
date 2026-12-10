@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The built Kanban web client, embedded as resources. The files in Assets are a committed copy of web/kanban/dist
+       (bun tools/export-kanban-assets.ts; the CI job kanban-assets checks it), so build and pack need no Bun or pnpm.
+       Only the Kanban server of the CLI references this package. The API host and the API image do not. -->
+  <PropertyGroup>
+    <AssemblyName>AgentLogbook.Kanban.Assets</AssemblyName>
+    <RootNamespace>AgentLogbook.Kanban.Assets</RootNamespace>
+    <PackageId>Arcmantle.AgentLogbook.Kanban.Assets</PackageId>
+    <Authors>Arcmantle</Authors>
+    <Description>The built Agent Logbook Kanban web client as embedded resources.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/**/*" LogicalName="kanban/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgentLogbook.Cli.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "{\"host\":\"127.0.0.1\",\"port\":59172,\"reachable\":false,\"stopped\":false,\"url\":\"http://127.0.0.1:59172\"}\n"
+}

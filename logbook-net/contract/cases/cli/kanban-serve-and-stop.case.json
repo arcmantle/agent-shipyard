@@ -1,0 +1,14 @@
+{
+	"id": "cli/kanban-serve-and-stop",
+	"surface": "cli",
+	"workspace": {
+		"folder": "kanban-serve-and-stop-project"
+	},
+	"stdout": "text",
+	"expectExitCode": 1,
+	"argv": [
+		"kanban",
+		"--serve",
+		"--stop"
+	]
+}

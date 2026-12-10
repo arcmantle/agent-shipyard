@@ -323,6 +323,13 @@
       ]
     },
     {
+      "name": "kanban",
+      "summary": "Open the Kanban board in the browser, or run or stop its local server.",
+      "usage": [
+        "agent-logbook kanban [--port \u003Cport\u003E] [--serve] [--stop]"
+      ]
+    },
+    {
       "name": "plugin install",
       "summary": "Write the local Agent Logbook plugin that the installed tool generates.",
       "usage": [
