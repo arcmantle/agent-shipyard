@@ -23,6 +23,10 @@
 			"method": "tools/list",
 			"params": {},
 			"tools": [
+				"instruction_retrieve",
+				"instruction_inspect",
+				"instruction_update",
+				"instruction_reset",
 				"entity_archive",
 				"entity_move",
 				"entity_status",
@@ -73,7 +77,15 @@
 				"/tools/14/inputSchema/$schema",
 				"/tools/15/execution",
 				"/tools/15/inputSchema/$schema",
-				"/tools/14/inputSchema/properties/types/$schema"
+				"/tools/16/execution",
+				"/tools/16/inputSchema/$schema",
+				"/tools/17/execution",
+				"/tools/17/inputSchema/$schema",
+				"/tools/18/execution",
+				"/tools/18/inputSchema/$schema",
+				"/tools/19/execution",
+				"/tools/19/inputSchema/$schema",
+				"/tools/18/inputSchema/properties/types/$schema"
 			]
 		}
 	]
