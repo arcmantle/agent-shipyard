@@ -463,6 +463,21 @@
 			"storage": []
 		},
 		{
+			"id": "prospector-settings",
+			"claimed": true,
+			"description": "The Prospector settings of a project through the Local API host and the TypeScript HttpStore: getProspectorSettings and setProspectorSettings. A project has one settings object, stored as JSON text in project_settings; a project without a row has empty settings. A set replaces all settings, keeps the five known settings (trunkBranches, tagPrefix, enableCommitBumps, commitBumpPatterns, maxCommitScan) in that order, drops every other key, and returns what it stored. The two cases use one project each; the storage-driver group checks that a second project stays empty. The .NET host refuses a value that is not an object, and a trunkBranches value that is not an array, with an Invalid parameters message; the TypeScript store fails with a TypeError or spreads a string, so no case drives those. The .NET storage tests cover them and the damaged stored text.",
+			"surfaces": [
+				"rpc:getProspectorSettings",
+				"rpc:setProspectorSettings"
+			],
+			"storage": [
+				{
+					"group": "Prospector settings",
+					"tests": "all"
+				}
+			]
+		},
+		{
 			"id": "body-backfill",
 			"claimed": true,
 			"description": "The backfill of generated bodies through the Local API host and the TypeScript HttpStore: the command backfill-bodies and the MCP tools body_backfill_inspect and body_backfill. The .NET code reads the entities of each kind with listEntities and getEntityDetails and writes with setEntityBody (one revision for each body), so no new RPC method is needed; the TypeScript code reads a whole database snapshot. The API host serves one tenant for each login, so the option --all-tenants covers that tenant only and the scope field still reports all-tenants. The default kinds are all eight kinds, as in the TypeScript code, although its help names five.",
@@ -594,14 +609,6 @@
 			]
 		},
 		{
-			"group": "RPC owner: project-settings-store",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"rpc:getProspectorSettings",
-				"rpc:setProspectorSettings"
-			]
-		},
-		{
 			"group": "MCP tools",
 			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink and relation_query, and the tools context_search, context_conflicts and context_term_define, have cases and belong to the slices relations and contexts. The Plan tools have cases in the plans slice. A case with needsStore runs the TypeScript tools over a store, so the cases of the tools below can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests. The case mcp/tool-list-schemas compares the input schema of the implemented tools with the TypeScript schema, so the optional-parameter schema matches. The tools resource_body and resource_create are implemented for the context and contextTerm (resource_body) and context (resource_create) resources only; their cases are in the contexts slice, and the other resources wait for their slices.",
 			"surfaces": [
@@ -651,7 +658,6 @@
 			"group": "Storage-driver groups",
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
-				"storage:Prospector settings",
 				"storage:migration bundle",
 				"storage:project archive",
 				"storage:project-scoped snapshots"

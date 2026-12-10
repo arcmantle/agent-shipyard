@@ -1,0 +1,33 @@
+{
+	"id": "rpc/prospector-settings-replace",
+	"surface": "rpc",
+	"projectIdentity": "prospector-settings-replace",
+	"steps": [
+		{
+			"method": "setProspectorSettings",
+			"params": {
+				"trunkBranches": [
+					"main"
+				],
+				"tagPrefix": "v",
+				"unknownSetting": true
+			}
+		},
+		{
+			"method": "setProspectorSettings",
+			"params": {
+				"maxCommitScan": 50
+			}
+		},
+		{
+			"method": "getProspectorSettings"
+		},
+		{
+			"method": "setProspectorSettings",
+			"params": {}
+		},
+		{
+			"method": "getProspectorSettings"
+		}
+	]
+}
