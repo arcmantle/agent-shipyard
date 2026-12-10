@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AgentLogbook.Instructions</AssemblyName>
+    <RootNamespace>AgentLogbook.Instructions</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The renamed instruction sources. The logical name keeps the path below logbook-net, for example plugin/skills/tdd/SKILL.md. -->
+    <EmbeddedResource Include="../../plugin/README.md" LogicalName="plugin/README.md" />
+    <EmbeddedResource Include="../../plugin/skills/**/*.md" LogicalName="plugin/skills/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../plugin/agents/*.md" LogicalName="plugin/agents/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AgentLogbook.Instructions.Tests" />
+  </ItemGroup>
+</Project>

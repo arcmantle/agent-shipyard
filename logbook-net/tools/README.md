@@ -10,7 +10,7 @@ bun logbook-net/tools/test-vectors.ts --check  # fail if the files differ from a
 bun test logbook-net/tools                     # export, determinism, and mutation checks
 ```
 
-Groups: `namespaces`, `stable-ids`, `references`, `content-hashes`, `reverse-patches`, `record-keys`, `project-identity`, `search` (the search grammar parser and the code compatibility rules).
+Groups: `namespaces`, `stable-ids`, `references`, `content-hashes`, `reverse-patches`, `record-keys`, `project-identity`, `search` (the search grammar parser and the code compatibility rules), `instructions` (the plugin build keys, links and versions, and the include, frontmatter and bundle rules of the instruction store). The build vectors need `marked` from `AGENT_LOGBOOK_TS_ROOT`; without it the stored build vectors stay (see the README of `logbook-net`).
 
 - Each vector has `name`, `behavior`, `input`, and `expected` (`{ "value": ... }` or `{ "error": "message" }`).
 - Expected values are literal. Derivation outputs are never normalized.

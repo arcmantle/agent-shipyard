@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buildVectorsAvailable, instructionBehaviors, instructionVectors, readStored } from "./src/instruction-vectors.ts";
 
 const repoRoot = path.resolve(import.meta.dir, "../..");
 const coreSrc = path.join(repoRoot, "logbook/packages/core/src");
@@ -126,6 +127,8 @@ function encodeKey(recordKind: string, value: string): string {
 }
 
 export function recompute(vector: Vector): Outcome {
+	// The build vectors need the marked package; without it the stored result stands (see src/instruction-vectors.ts).
+	if (vector.behavior === "build-instruction-bundle" && !buildVectorsAvailable) return vector.expected;
 	const behavior = behaviors[vector.behavior];
 	if (!behavior) return { error: `Unknown behavior ${vector.behavior}` };
 	return attempt(() => behavior(vector.input as Input));
@@ -731,11 +734,17 @@ function namespaceVectors(): VectorFile {
 }
 behaviors["literal"] = (input) => NAMESPACES[input.namespace as keyof typeof NAMESPACES];
 
+Object.assign(behaviors, instructionBehaviors);
+
+function instructionSourceVectors(): VectorFile {
+	return { format: 1, group: "instructions", vectors: instructionVectors(make, readStored(path.join(vectorDirectory, "instructions.json"))) };
+}
+
 // ---------------------------------------------------------------- export
 
 export function buildAllVectors(): VectorFile[] {
 	crossCheckNamespaces();
-	return [namespaceVectors(), stableIdVectors(), referenceVectors(), hashVectors(), patchVectors(), recordKeyVectors(), projectIdentityVectors(), searchVectors()];
+	return [namespaceVectors(), stableIdVectors(), referenceVectors(), hashVectors(), patchVectors(), recordKeyVectors(), projectIdentityVectors(), searchVectors(), instructionSourceVectors()];
 }
 
 export function serialize(file: VectorFile): string {

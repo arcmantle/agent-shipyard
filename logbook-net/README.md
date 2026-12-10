@@ -422,3 +422,29 @@ The command `agent-logbook cloud migrate [--dry-run]` is in `src/AgentLogbook.Cl
 - The output has the fields `command`, `dryRun`, `cloudApiUrl`, `tenantId`, `bytes`, `local`, `cloud` (not with `--dry-run`) and `mismatched`. The human output has one line for each feature.
 - The success path needs a remote service, so no parity case runs it. The cases `cloud-migrate-local-login`, `cloud-migrate-dry-run-local-login-json` and `cloud-migrate-unknown-option` cover the failures. `CloudMigrateCommandTests` run the success path, the dry run, the count mismatch and the missing login with fake JSON-RPC services on loopback sockets and the fake credential tools, so no test reaches a real service or the real credential store.
 - The TypeScript help has no entry for `cloud migrate`, so `cloud migrate --help` fails there and has no case.
+
+## Instruction sources (`AgentLogbook.Instructions`)
+
+`plugin/` holds the renamed instruction sources: `plugin/skills` (skills and fragments), `plugin/agents` (the two agent files), and `plugin/README.md`. They are copies of the TypeScript sources with the product rename applied (`tools/src/rename.ts`). The old `logbook` skills are not changed and not synchronized. `src/AgentLogbook.Instructions` embeds them as resources, so the tool and the API share one copy. `dotnet build` and `dotnet pack` need neither Bun nor an `instruction-defaults.json` build step. `.gitattributes` keeps LF line endings in `plugin/`, because the development version hashes the bytes.
+
+API (namespace `AgentLogbook.Instructions`, no other public surface):
+
+| Type | Use |
+| --- | --- |
+| `EmbeddedInstructions.Files`, `.PluginReadme` | The embedded files as `InstructionSourceFile(Path, Content)`, for example `skills/tdd/SKILL.md`. |
+| `EmbeddedInstructions.CreateBundle(version, development = false)` | The `InstructionBundle(Version, Items)` of the embedded sources. `Items` are `InstructionItem(Key, Kind, Body)` in source order. |
+| `InstructionBuilder.Build(files, version, development, agents)` | The same for any file set. It is the code behind `CreateBundle`. |
+| `InstructionKeys.IsValid`, `InstructionKeys.Normalize(bundle)` | The key rule and the bundle check of the import (items sorted by key; a bad key or a duplicate is an error). |
+| `InstructionGraph.Includes`, `.Validate(items)`, `.Assemble(version, items, key)` | Include markers: validation (missing target, target not a fragment, cycle) and recursive expansion. |
+| `InstructionMarkdown.Split`, `.Join` | The frontmatter/body split that the backend owns. |
+
+Rules (they follow `logbook/packages/cli/scripts/build-plugin.mjs` and `instruction-store.ts`):
+
+- Keys: `skills/<name>/SKILL.md` is `skill/<name>`; every other `.md` file below `skills` is `fragment/<path without .md, lower case>`; the agents have explicit keys in `InstructionBuilder.Agents` (`agent/agent-logbook`, `agent/agent-logbook-claude`). A key must match `<kind>/[a-z0-9][a-z0-9._/-]*`.
+- Links: each relative `.md` link (not an image, not a URL) must name an embedded source. Its target key goes into a `## Referenced Instruction Keys For <key>` section at the end of the document. A link without a target is an `InstructionException`, so `CreateBundle` fails. Unlike the TypeScript build, a link can also name an agent file (the agents are in `plugin/agents`).
+- Known small differences from the TypeScript build: Markdig decodes HTML entities in a link target (`&amp;`), `marked` does not; .NET `\s` and `IsNullOrWhiteSpace` differ from JavaScript for U+0085 and U+FEFF; a malformed `%` sequence gives `URI malformed` in C# (the message of Bun differs, so no vector pins it). No source uses these cases.
+- Includes: `<!-- include:fragment/<name> -->` expands at retrieval at the place of the marker, recursively. `Assemble` validates the includes of all items first.
+- Versions: a release is the tool version. `development` gives `<version>-dev.<sha256>` over the JSON text of the item list (key, kind, body, in source order, after the reference sections).
+- The sources still hold text that later stories change (the plugin README install text). This story does not generate loaders, manifests or the plugin folder.
+
+Vectors: `contract/test-vectors/instructions.json` is exported from the TypeScript plugin build and instruction store (`tools/src/instruction-vectors.ts`) and runs in `tests/AgentLogbook.Instructions.Tests`. The build vectors need the `marked` package: set `AGENT_LOGBOOK_TS_ROOT` to a TypeScript checkout with installed packages. Without it, `test-vectors.ts` keeps the stored build vectors and prints a warning.
