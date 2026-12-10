@@ -10,10 +10,10 @@ namespace AgentLogbook.Cli.Export;
 
 internal sealed record ExportOutput(string Mode, string Scope, string OutputPath, IReadOnlyList<string> Files);
 
-/// <summary>The JSON of <c>--single-file</c> without <c>--output</c>. A null <see cref="InitiativeId"/> is left out, as the project report has none.</summary>
-internal sealed record SingleFileExport(string? InitiativeId, string Markdown, string Mode, string Scope);
+/// <summary>The JSON of <c>--single-file</c> without <c>--output</c>. A null <see cref="InitiativeId"/> or <see cref="GeneratedAt"/> is left out: the project report has no initiative ID, and the initiative report has no snapshot time.</summary>
+internal sealed record SingleFileExport(string? InitiativeId, string? GeneratedAt, string Markdown, string Mode, string Scope);
 
-internal sealed record SingleFileExportToFile(string? InitiativeId, string Markdown, string Mode, string Scope, string OutputPath);
+internal sealed record SingleFileExportToFile(string? InitiativeId, string? GeneratedAt, string Markdown, string Mode, string Scope, string OutputPath);
 
 internal sealed record ImportOutput(string Mode, string ProjectId, string ProjectReference, string InputPath, MigrationRecordCounts Counts, IReadOnlyList<string> EditedReferences);
 
@@ -105,7 +105,10 @@ internal sealed class ExportCommand : EntityCommand
 		{
 			if (singleFile)
 			{
-				throw new CommandInputException("The single-file report of the project is not available yet.");
+				var projectSnapshot = await store.GetDatabaseSnapshotAsync(cancellationToken);
+				var projectComments = await CollectCommentsAsync(store, projectSnapshot.Entities, cancellationToken);
+				var projectMarkdown = ProjectMarkdown.Render(projectSnapshot, projectComments, TimeProvider.System);
+				return PrintSingleFile(invocation, new SingleFileExport(null, projectSnapshot.GeneratedAt, projectMarkdown, "single-file", "project"), target);
 			}
 
 			var workspace = await store.InitializeWorkspaceAsync(cancellationToken);
@@ -124,7 +127,7 @@ internal sealed class ExportCommand : EntityCommand
 		if (singleFile)
 		{
 			var markdown = ExportMarkdown.RenderInitiative(input, TimeProvider.System);
-			return PrintSingleFile(invocation, new SingleFileExport(initiativeBundle.Initiative.Id, markdown, "single-file", "initiative"), target);
+			return PrintSingleFile(invocation, new SingleFileExport(initiativeBundle.Initiative.Id, null, markdown, "single-file", "initiative"), target);
 		}
 
 		var written = InitiativeDirectoryExport.Write(input, TimeProvider.System, Path.GetFullPath(Option(invocation, "--output") ?? Path.Combine(DefaultOutputFolder, target), workingDirectory), workingDirectory, invocation.Parse.GetValue<bool>("--force"));
@@ -153,7 +156,7 @@ internal sealed class ExportCommand : EntityCommand
 		var outputPath = Path.GetFullPath(output, invocation.Runtime.WorkingDirectory);
 		Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 		File.WriteAllText(outputPath, export.Markdown.TrimEnd() + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-		Print(invocation, new SingleFileExportToFile(export.InitiativeId, export.Markdown, export.Mode, export.Scope, outputPath), $"Exported {export.Scope} {target} to {outputPath}");
+		Print(invocation, new SingleFileExportToFile(export.InitiativeId, export.GeneratedAt, export.Markdown, export.Mode, export.Scope, outputPath), $"Exported {export.Scope} {target} to {outputPath}");
 		return 0;
 	}
 }

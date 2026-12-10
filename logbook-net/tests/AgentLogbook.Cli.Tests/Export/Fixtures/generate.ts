@@ -86,3 +86,24 @@ mkdirSync(folder, { recursive: true });
 writeInitiativeDirectoryExport({ ...input, outputPath: folder, force: true });
 const count = (dir: string): number => readdirSync(dir).reduce((sum, name) => sum + (statSync(path.join(dir, name)).isDirectory() ? count(path.join(dir, name)) : 1), 0);
 console.log(`wrote ${count(folder)} folder files`);
+
+// The project report: the snapshot is the initiative input plus an orphan, a project ADR, a shared glossary and a second, empty initiative.
+const { renderProjectMarkdownExport } = await import(path.join(root, "packages/cli/src/export/export-markdown.ts"));
+const second = entity("INIT_2", "initiative", "Empty initiative", "", {}, 9);
+const orphan = entity("DEBT_9", "debt", "An orphan", "Orphan body.", { createdAt: "2026-01-10T10:00:00.000Z" }, 9);
+const projectAdr = entity("ADR_9", "adr", "A project ADR", "Project ADR body.", { status: "accepted", createdAt: "2026-01-11T10:00:00.000Z" }, 9);
+const sharedContext = { context: { ...input.context.context, scopeKind: "project", scopeEntityId: "PROJ_1", key: "default:PROJ_1", scopeLabel: "Project" }, terms: [] };
+const snapshot = {
+	generatedAt: "2026-05-06T07:08:09.000Z",
+	users: input.users,
+	issueComments: {},
+	planEntries: input.planEntries,
+	entities: [...input.bundle.entities, second, orphan, projectAdr],
+	relations: input.relations,
+	orphans: [orphan],
+	projectAdrs: [projectAdr],
+	initiatives: [input.bundle, { initiative: second, entities: [second], prds: [], userStories: [], adrs: [], issues: [], fixLinks: [], subIssueLinks: [], blockerLinks: [], constrainsLinks: [], versionCoverage: [] }],
+	contexts: { shared: sharedContext, initiatives: [input.context] }
+};
+writeFileSync(path.join(here, "project-snapshot.json"), `${JSON.stringify({ snapshot, commentsByIssueId: input.commentsByIssueId }, null, "\t")}\n`);
+writeFileSync(path.join(here, "project-report.md"), `${renderProjectMarkdownExport({ snapshot, commentsByIssueId: input.commentsByIssueId }).trimEnd()}\n`);

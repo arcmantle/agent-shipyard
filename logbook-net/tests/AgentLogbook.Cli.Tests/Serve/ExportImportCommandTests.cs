@@ -156,6 +156,32 @@ public class ExportImportCommandTests
 	}
 
 	[Test]
+	public async Task The_project_single_file_report_lists_the_records_of_the_project()
+	{
+		await using var host = await StartHostAsync();
+		var workspace = NewWorkspace("project-report");
+		var bodyFile = Path.Combine(workspace, "body.md");
+		File.WriteAllText(bodyFile, "The issue body.\n");
+		var initiative = Printed(Run(workspace, host, null, "create", "initiative", "--title", "Reported initiative", "--json"));
+		var issue = Printed(Run(workspace, host, null, "create", "issue", "--title", "Reported issue", "--parent", Reference(initiative), "--body-file", bodyFile, "--json"));
+		Printed(Run(workspace, host, null, "comment", "add", Reference(issue), "--body-file", bodyFile, "--json"));
+
+		var report = Printed(Run(workspace, host, null, "export", "project", "--single-file", "--json"));
+		var written = Printed(Run(workspace, host, null, "export", "project", "--single-file", "--output", "reports/project.md", "--json"));
+		var refused = Run(workspace, host, null, "export", "project", "--single-file", "--include-instructions", "--json");
+
+		var markdown = report.GetProperty("markdown").GetString()!;
+		await Assert.That(report.GetProperty("scope").GetString()).IsEqualTo("project");
+		await Assert.That(report.GetProperty("mode").GetString()).IsEqualTo("single-file");
+		await Assert.That(report.TryGetProperty("initiativeId", out _)).IsFalse();
+		await Assert.That(report.GetProperty("generatedAt").GetString()).IsNotNull();
+		await Assert.That(markdown).StartsWith("---\ntype: \"project-export\"").And.Contains("# Project Export").And.Contains("## User Directory").And.Contains("Reported issue").And.Contains("#### Conversation").And.Contains("## Reported initiative".Replace("## Reported initiative", "Reported initiative"));
+		await Assert.That(File.ReadAllText(written.GetProperty("outputPath").GetString()!)).StartsWith("---\ntype: \"project-export\"").And.EndsWith("\n");
+		await Assert.That(refused.Exit).IsEqualTo(1);
+		await Assert.That(refused.Err).Contains("--include-instructions requires a project directory export.");
+	}
+
+	[Test]
 	public async Task The_personal_instructions_of_the_login_travel_in_the_archive_only_with_include_instructions()
 	{
 		await using var source = await StartHostAsync();

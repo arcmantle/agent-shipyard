@@ -27,15 +27,19 @@ internal static class ExportMarkdown
 	/// The input with every list in the order of creation. The PostgreSQL reads leave the order of the bundle lists and of the relations open, so a
 	/// report would list the same records in another order from one run to the next.
 	/// </summary>
-	public static InitiativeMarkdownExport InCreationOrder(InitiativeMarkdownExport input)
+	public static InitiativeMarkdownExport InCreationOrder(InitiativeMarkdownExport input) =>
+		input with { Bundle = InCreationOrder(input.Bundle), Relations = InCreationOrder(input.Relations) };
+
+	public static InitiativeBundle InCreationOrder(InitiativeBundle bundle)
 	{
 		static List<EntityRecord> Order(IReadOnlyList<EntityRecord> entities) =>
 			[.. entities.OrderBy(entity => entity.CreatedAt, StringComparer.Ordinal).ThenBy(entity => entity.Id, StringComparer.Ordinal)];
 
-		var bundle = input.Bundle with { Entities = Order(input.Bundle.Entities), Prds = Order(input.Bundle.Prds), UserStories = Order(input.Bundle.UserStories), Adrs = Order(input.Bundle.Adrs), Issues = Order(input.Bundle.Issues) };
-		var relations = input.Relations.OrderBy(relation => relation.CreatedAt, StringComparer.Ordinal).ThenBy(relation => relation.FromId, StringComparer.Ordinal).ThenBy(relation => relation.ToId, StringComparer.Ordinal).ThenBy(relation => relation.Type, StringComparer.Ordinal).ToList();
-		return input with { Bundle = bundle, Relations = relations };
+		return bundle with { Entities = Order(bundle.Entities), Prds = Order(bundle.Prds), UserStories = Order(bundle.UserStories), Adrs = Order(bundle.Adrs), Issues = Order(bundle.Issues) };
 	}
+
+	public static IReadOnlyList<RelationRecord> InCreationOrder(IReadOnlyList<RelationRecord> relations) =>
+		[.. relations.OrderBy(relation => relation.CreatedAt, StringComparer.Ordinal).ThenBy(relation => relation.FromId, StringComparer.Ordinal).ThenBy(relation => relation.ToId, StringComparer.Ordinal).ThenBy(relation => relation.Type, StringComparer.Ordinal)];
 
 	/// <summary>The report of one initiative. <paramref name="headingLevel"/> is the level of the initiative heading.</summary>
 	public static string RenderInitiative(InitiativeMarkdownExport input, TimeProvider clock, bool includeFrontmatter = true, int headingLevel = 1)
