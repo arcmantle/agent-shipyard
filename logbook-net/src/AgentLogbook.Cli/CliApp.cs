@@ -112,9 +112,9 @@ public static class CliApp
 				HumanConsole.WriteLine(stderr, $"{CommandName}: warning: {warning}");
 			}
 		}
-		catch (ShipyardDataFolderException)
+		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			// The version check is a hint. An unusable data folder fails later, where the server needs it.
+			// The version check is a hint. Any failure of it must not stop the server; an unusable data folder fails later, where the server needs it.
 		}
 
 		await AgentLogbookMcp.RunStdioAsync(
