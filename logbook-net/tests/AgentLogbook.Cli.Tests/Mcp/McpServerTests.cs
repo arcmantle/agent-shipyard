@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_list", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["project_identity", "resource_show", "resource_list", "resource_create", "resource_body", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -638,6 +638,177 @@ public class McpServerTests
 		await Assert.That(missingRevision["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(listAction["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(termWithoutName["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task The_context_body_create_and_delete_tools_write_and_read_the_summary_text_and_the_definitions_in_parts()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-context-writes");
+		var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+		var longSummary = string.Concat(Enumerable.Repeat("Glossary line with å and \U0001F600.\n", 4000));
+
+		var created = Text(await mcp.CallToolAsync("resource_create", Request(("resource", "context"), ("title", "Shared glossary"), ("summary", "First summary."))));
+		var updated = Text(await mcp.CallToolAsync("resource_create", Request(
+			("resource", "context"), ("title", "Shared glossary"), ("summary", longSummary), ("expectedRevision", created["context"]!["revision"]!.DeepClone()), ("expectedContentHash", created["context"]!["contentHash"]!.DeepClone()))));
+		var scoped = Text(await mcp.CallToolAsync("resource_create", Request(("resource", "context"), ("scopeRef", initiative), ("title", "Owner glossary"), ("summary", "Owner summary."))));
+		var stale = await mcp.CallToolAsync("resource_create", Request(("resource", "context"), ("title", "Shared glossary"), ("summary", "Stale."), ("expectedRevision", 1), ("expectedContentHash", created["context"]!["contentHash"]!.DeepClone())));
+		var noSummary = await mcp.CallToolAsync("resource_create", Request(("resource", "context"), ("title", "Only a title")));
+		var notPorted = await mcp.CallToolAsync("resource_create", Request(("resource", "entity"), ("title", "x")));
+		var term = Text(await mcp.CallToolAsync("context_term_define", Arguments(("term", "Order"), ("definition", "A purchase."))));
+		var redefined = Text(await mcp.CallToolAsync("context_term_define", Arguments(("term", "Order"), ("definition", "A customer purchase."), ("expectedRevision", term["term"]!["revision"]!.DeepClone()), ("expectedContentHash", term["term"]!["contentHash"]!.DeepClone()))));
+
+		await Assert.That(created["context"]!["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(created["context"]!.AsObject().ContainsKey("summary")).IsFalse();
+		await Assert.That(updated["context"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(scoped["context"]!["scopeKind"]!.GetValue<string>()).IsEqualTo("initiative");
+		await Assert.That(stale["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(noSummary["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(notPorted["isError"]!.GetValue<bool>()).IsTrue();
+
+		var firstRevision = await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("revision", 1)));
+		var scopedBody = await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("scopeRef", initiative)));
+		await Assert.That(firstRevision["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("First summary.");
+		await Assert.That(JsonNode.Parse(firstRevision["content"]![0]!["text"]!.GetValue<string>())!["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(scopedBody["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("Owner summary.");
+
+		var joined = new System.Text.StringBuilder();
+		var offset = 0;
+		var parts = 0;
+		string? hash = null;
+		while (true)
+		{
+			var part = await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("offset", offset == 0 ? null : offset), ("documentHash", hash)));
+			await Assert.That(part["isError"]).IsNull();
+			var meta = JsonNode.Parse(part["content"]![0]!["text"]!.GetValue<string>())!;
+			joined.Append(part["content"]![1]!["text"]!.GetValue<string>());
+			parts++;
+			hash = meta["documentHash"]!.GetValue<string>();
+			await Assert.That(meta["resource"]!.GetValue<string>()).IsEqualTo("context");
+			if (meta["nextOffset"] is not { } next)
+			{
+				break;
+			}
+
+			offset = next.GetValue<int>();
+		}
+
+		await Assert.That(parts).IsGreaterThan(1);
+		await Assert.That(joined.ToString()).IsEqualTo(longSummary.TrimEnd('\n'));
+		var changed = await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("revision", 1), ("offset", 1), ("documentHash", hash)));
+		await Assert.That(changed["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(changed["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Document changed or documentHash belongs to another source.");
+		var withoutHash = await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("offset", 5)));
+		await Assert.That(withoutHash["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Continuation requires documentHash.");
+
+		var definition = await mcp.CallToolAsync("resource_body", Request(("resource", "contextTerm"), ("term", "Order")));
+		var definitionMeta = JsonNode.Parse(definition["content"]![0]!["text"]!.GetValue<string>())!;
+		var firstDefinition = await mcp.CallToolAsync("resource_body", Request(("resource", "contextTerm"), ("term", "Order"), ("revision", 1)));
+		await Assert.That(definition["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("A customer purchase.");
+		await Assert.That(definitionMeta["revision"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(definitionMeta["term"]!.GetValue<string>()).IsEqualTo("Order");
+		await Assert.That(definitionMeta["reference"]!.GetValue<string>()).StartsWith("TERM_");
+		await Assert.That(firstDefinition["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("A purchase.");
+		foreach (var refused in new[]
+		{
+			await mcp.CallToolAsync("resource_body", Request(("resource", "contextTerm"), ("term", "Nothing"))),
+			await mcp.CallToolAsync("resource_body", Request(("resource", "contextTerm"))),
+			await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("term", "Order"))),
+			await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("revision", 9))),
+			await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("revision", 0))),
+			await mcp.CallToolAsync("resource_body", Request(("resource", "context"), ("documentHash", "short"))),
+			await mcp.CallToolAsync("resource_body", Request(("resource", "entity"), ("revision", 1))),
+		})
+		{
+			await Assert.That(refused["isError"]!.GetValue<bool>()).IsTrue();
+		}
+
+		var staleForget = await mcp.CallToolAsync("resource_delete", Request(("resource", "contextTerm"), ("action", "delete"), ("term", "Order"), ("expectedRevision", 1), ("expectedContentHash", "wrong")));
+		var noTerm = await mcp.CallToolAsync("resource_delete", Request(("resource", "contextTerm"), ("action", "delete")));
+		var withToken = await mcp.CallToolAsync("resource_delete", Request(("resource", "contextTerm"), ("action", "delete"), ("term", "Order"), ("confirmationToken", "00000000-0000-4000-8000-000000000000")));
+		var inspect = await mcp.CallToolAsync("resource_delete", Request(("resource", "contextTerm"), ("action", "inspect"), ("term", "Order")));
+		var forgotten = Text(await mcp.CallToolAsync("resource_delete", Request(
+			("resource", "contextTerm"), ("action", "delete"), ("term", "Order"), ("expectedRevision", redefined["term"]!["revision"]!.DeepClone()), ("expectedContentHash", redefined["term"]!["contentHash"]!.DeepClone()))));
+		var forgottenAgain = Text(await mcp.CallToolAsync("resource_delete", Request(
+			("resource", "contextTerm"), ("action", "delete"), ("term", "Order"), ("expectedRevision", forgotten["currentRevision"]!.DeepClone()), ("expectedContentHash", forgotten["currentContentHash"]!.DeepClone()))));
+		var afterDelete = Text(await mcp.CallToolAsync("resource_show", Request(("resource", "context"))));
+		await Assert.That(staleForget["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(noTerm["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(withToken["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(inspect["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(forgotten["removed"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(forgotten["term"]!.GetValue<string>()).IsEqualTo("Order");
+		await Assert.That(forgottenAgain["removed"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(afterDelete["terms"]!.AsArray().Count).IsEqualTo(0);
+		var keptRevision = await mcp.CallToolAsync("resource_body", Request(("resource", "contextTerm"), ("term", "Order"), ("revision", 2)));
+		await Assert.That(keptRevision["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("A customer purchase.");
+	}
+
+	[Test]
+	public async Task The_context_list_returns_every_glossary_across_pages_in_key_order_and_refuses_one_that_exceeds_the_budget()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-context-pages");
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+		var title = new string('t', 1500);
+		const int count = 40;
+		for (var index = 0; index < count; index++)
+		{
+			var initiative = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", $"Owner {index}", "--json"))!["reference"]!.GetValue<string>();
+			var created = await mcp.CallToolAsync("resource_create", Request(("resource", "context"), ("scopeRef", initiative), ("title", $"{title} {index}"), ("summary", "Summary.")));
+			await Assert.That(created["isError"]).IsNull();
+		}
+
+		var pages = new List<JsonNode>();
+		string? continuation = null;
+		do
+		{
+			var page = await mcp.CallToolAsync("resource_list", Request(("resource", "context"), ("continuation", continuation)));
+			await Assert.That(page["isError"]).IsNull();
+			await Assert.That(page["content"]![0]!["text"]!.GetValue<string>().Length).IsLessThanOrEqualTo(65536);
+			pages.Add(page["structuredContent"]!);
+			continuation = page["structuredContent"]!["nextContinuation"]?.GetValue<string>();
+		}
+		while (continuation is not null);
+
+		var keys = pages.SelectMany(page => page["contexts"]!.AsArray()).Select(item => item!["context"]!["key"]!.GetValue<string>()).ToList();
+		await Assert.That(pages.Count).IsGreaterThan(1);
+		// The shared glossary of the project is listed too.
+		await Assert.That(keys.Count).IsEqualTo(count + 1);
+		await Assert.That(keys.Distinct().Count()).IsEqualTo(count + 1);
+		await Assert.That(keys.SequenceEqual(keys.Order(StringComparer.Ordinal))).IsTrue();
+		await Assert.That(pages[0]["contexts"]!.AsArray().Count).IsLessThan(count + 1);
+		await Assert.That(pages[^1]["nextContinuation"]).IsNull();
+
+		var firstContinuation = pages[0]["nextContinuation"]!.GetValue<string>();
+		var changedRequest = await mcp.CallToolAsync("resource_list", Request(("resource", "context"), ("view", "directory"), ("continuation", firstContinuation)));
+		await Assert.That(changedRequest["isError"]!.GetValue<bool>()).IsTrue();
+
+		var hugeOwner = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Huge owner", "--json"))!["reference"]!.GetValue<string>();
+		await mcp.CallToolAsync("resource_create", Request(("resource", "context"), ("scopeRef", hugeOwner), ("title", new string('h', 70000)), ("summary", "Summary.")));
+		string? token = null;
+		string? error = null;
+		do
+		{
+			var page = await mcp.CallToolAsync("resource_list", Request(("resource", "context"), ("continuation", token)));
+			if (page["isError"]?.GetValue<bool>() == true)
+			{
+				error = page["content"]![0]!["text"]!.GetValue<string>();
+				break;
+			}
+
+			token = page["structuredContent"]!["nextContinuation"]?.GetValue<string>();
+		}
+		while (token is not null);
+
+		await Assert.That(error).IsEqualTo("Context summary exceeds the 65536-byte response budget. No page was returned. Use agent-logbook context list --json for complete details.");
 	}
 
 	[Test]

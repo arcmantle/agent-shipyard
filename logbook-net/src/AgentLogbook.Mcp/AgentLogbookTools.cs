@@ -149,12 +149,17 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				return await DeleteCommentAsync(store, request, cancellationToken);
 			}
 
-			if (request.Resource != "entity")
+			if (request.Resource == "contextTerm")
 			{
-				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release deletes the entity and comment resources only.");
+				return await ForgetContextTermAsync(store, request, cancellationToken);
 			}
 
-			if (string.IsNullOrEmpty(request.EntityId) || request.CommentId is not null || request.ExpectedRevision is not null || request.ExpectedContentHash is not null)
+			if (request.Resource != "entity")
+			{
+				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release deletes the entity, comment and contextTerm resources only.");
+			}
+
+			if (string.IsNullOrEmpty(request.EntityId) || request.CommentId is not null || request.ScopeRef is not null || request.Term is not null || request.ExpectedRevision is not null || request.ExpectedContentHash is not null)
 			{
 				throw new ToolInputException("Invalid resource_delete input: an entity needs entityId and takes no commentId, expectedRevision or expectedContentHash.");
 			}
@@ -1157,14 +1162,14 @@ public sealed record ResourceEditRequest
 	public required string ExpectedContentHash { get; init; }
 }
 
-/// <summary>The input of <c>resource_delete</c>: inspect an entity, then delete it with the token of the inspection, or delete a comment from its revision and content hash.</summary>
+/// <summary>The input of <c>resource_delete</c>: inspect an entity, then delete it with the token of the inspection, delete a comment from its revision and content hash, or remove a context term.</summary>
 public sealed record ResourceDeleteRequest
 {
-	[System.ComponentModel.Description("The resource kind: entity or comment.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "comment")]
+	[System.ComponentModel.Description("The resource kind: entity, comment or contextTerm.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "comment", "contextTerm")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("entity: inspect returns the impact and a confirmation token; delete needs that token. comment: delete only.")]
+	[System.ComponentModel.Description("entity: inspect returns the impact and a confirmation token; delete needs that token. comment and contextTerm: delete only.")]
 	[System.ComponentModel.DataAnnotations.AllowedValues("inspect", "delete")]
 	public required string Action { get; init; }
 
@@ -1177,10 +1182,16 @@ public sealed record ResourceDeleteRequest
 	[System.ComponentModel.Description("comment only: the ID or reference of the comment. Required for comment.")]
 	public string? CommentId { get; init; }
 
-	[System.ComponentModel.Description("comment only: the revision that the delete starts from.")]
+	[System.ComponentModel.Description("contextTerm only: the ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
+	public string? ScopeRef { get; init; }
+
+	[System.ComponentModel.Description("contextTerm only: the term to remove. Required for contextTerm.")]
+	public string? Term { get; init; }
+
+	[System.ComponentModel.Description("comment (required) and contextTerm (optional): the revision that the delete starts from.")]
 	public int? ExpectedRevision { get; init; }
 
-	[System.ComponentModel.Description("comment only: the content hash that the delete starts from.")]
+	[System.ComponentModel.Description("comment (required) and contextTerm (optional): the content hash that the delete starts from.")]
 	public string? ExpectedContentHash { get; init; }
 }
 

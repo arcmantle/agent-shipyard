@@ -173,7 +173,7 @@ internal sealed partial class AgentLogbookTools
 	/// <summary>The delete of a comment, from the revision and the content hash that the caller read. A comment needs no inspection and no confirmation token.</summary>
 	private static async Task<object> DeleteCommentAsync(HttpStore store, ResourceDeleteRequest request, CancellationToken cancellationToken)
 	{
-		if (request.Action != "delete" || string.IsNullOrEmpty(request.CommentId) || request.EntityId is not null || request.ConfirmationToken is not null
+		if (request.Action != "delete" || string.IsNullOrEmpty(request.CommentId) || request.EntityId is not null || request.ConfirmationToken is not null || request.ScopeRef is not null || request.Term is not null
 			|| request.ExpectedRevision is not > 0 || string.IsNullOrEmpty(request.ExpectedContentHash))
 		{
 			throw new ToolInputException("Invalid resource_delete input: a comment needs action delete, commentId, expectedRevision and expectedContentHash.");
