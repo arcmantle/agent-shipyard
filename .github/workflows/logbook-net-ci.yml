@@ -9,12 +9,12 @@ on:
       - '**'
     paths:
       - 'logbook-net/**'
-      - 'logbook/packages/core/**'
+      - 'logbook/packages/**'
       - '.github/workflows/logbook-net-ci.yml'
   pull_request:
     paths:
       - 'logbook-net/**'
-      - 'logbook/packages/core/**'
+      - 'logbook/packages/**'
       - '.github/workflows/logbook-net-ci.yml'
 
 permissions:
