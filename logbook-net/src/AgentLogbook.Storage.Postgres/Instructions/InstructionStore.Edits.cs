@@ -64,23 +64,7 @@ public static partial class InstructionStore
 			var catalog = items.ToDictionary(item => item.Key, StringComparer.Ordinal);
 			var includes = items.ToDictionary(item => item.Key, item => InstructionGraph.Includes(item.Body), StringComparer.Ordinal);
 			var direct = includes[key].ToHashSet(StringComparer.Ordinal);
-			var dependencies = new HashSet<string>(StringComparer.Ordinal);
-			var pending = new Stack<string>(direct);
-			while (pending.TryPop(out var target))
-			{
-				if (!dependencies.Add(target))
-				{
-					continue;
-				}
-
-				if (target.StartsWith("fragment/", StringComparison.Ordinal) && catalog.GetValueOrDefault(target)?.Kind == InstructionKind.Fragment)
-				{
-					foreach (var next in includes[target])
-					{
-						pending.Push(next);
-					}
-				}
-			}
+			var dependencies = TransitiveDependencies(includes, catalog, direct);
 
 			var affected = new HashSet<string>(StringComparer.Ordinal) { key };
 			var reverse = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -256,6 +240,31 @@ public static partial class InstructionStore
 
 			return new InstructionChangesResult(version, [.. changes.Select(change => new InstructionChangeResult(change.Operation, Document(change.Source, version)))]);
 		}, cancellationToken);
+
+	/// <summary>The include targets that a set of direct targets reaches. Only a fragment of the catalog passes its own includes on.</summary>
+	private static HashSet<string> TransitiveDependencies(
+		Dictionary<string, IReadOnlyList<string>> includes, Dictionary<string, SnapshotItem> catalog, IEnumerable<string> direct)
+	{
+		var dependencies = new HashSet<string>(StringComparer.Ordinal);
+		var pending = new Stack<string>(direct);
+		while (pending.TryPop(out var target))
+		{
+			if (!dependencies.Add(target))
+			{
+				continue;
+			}
+
+			if (target.StartsWith("fragment/", StringComparison.Ordinal) && catalog.GetValueOrDefault(target)?.Kind == InstructionKind.Fragment)
+			{
+				foreach (var next in includes[target])
+				{
+					pending.Push(next);
+				}
+			}
+		}
+
+		return dependencies;
+	}
 
 	private static string? Join(string? frontmatter, string? body) => body is null ? null : InstructionMarkdown.Join(frontmatter ?? "", body);
 

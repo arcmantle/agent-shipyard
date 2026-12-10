@@ -1,0 +1,647 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"key": "fragment/inner",
+					"revisions": [],
+					"version": "2.0.0"
+				}
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Edited inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "saveInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Third inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "18e4873fedf215784e74af0ac44d6f4afee6bcf019eea6bff38049a3c8e90fea",
+						"defaultVersion": "2.0.0",
+						"revision": 3,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "saveInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"key": "fragment/inner",
+					"revisions": [
+						{
+							"body": "Third inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "18e4873fedf215784e74af0ac44d6f4afee6bcf019eea6bff38049a3c8e90fea",
+								"defaultVersion": "2.0.0",
+								"revision": 3,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						{
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						}
+					],
+					"version": "2.0.0"
+				}
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Edited inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "readInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction revision not found: fragment/inner@9"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "readInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction not found for release 2.0.0: fragment/none"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "readInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction not found for release 2.0.0: fragment/none"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction defaults unavailable for release: 9.9.9"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Edited inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+						"defaultVersion": "2.0.0",
+						"revision": 4,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 4,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"instructionWriteError": true,
+						"reason": "revision-conflict"
+					},
+					"message": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":4,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction revision not found: fragment/inner@7"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 4,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"instructionWriteError": true,
+						"reason": "invalid-source"
+					},
+					"message": "Invalid instruction save."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction not found for release 2.0.0: fragment/none"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 4,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"instructionWriteError": true,
+						"reason": "invalid-source"
+					},
+					"message": "Invalid instruction save."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentSource": {
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 4,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"instructionWriteError": true,
+						"reason": "invalid-source"
+					},
+					"message": "Invalid instruction save."
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Edited inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+						"defaultVersion": "2.0.0",
+						"revision": 4,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "readInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"key": "fragment/inner",
+					"revisions": [
+						{
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 4,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						{
+							"body": "Third inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "18e4873fedf215784e74af0ac44d6f4afee6bcf019eea6bff38049a3c8e90fea",
+								"defaultVersion": "2.0.0",
+								"revision": 3,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						{
+							"body": "Edited inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						}
+					],
+					"version": "2.0.0"
+				}
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Mine one.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+						"revision": 1,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "createInstructionFragment",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Mine two.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "a019be2930106dcf4a7bdd7eb913d4c0cc4d74dd0b7fae6e1437e3dbdd106367",
+						"revision": 2,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "saveInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"key": "fragment/mine",
+					"revisions": [
+						{
+							"body": "Mine two.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "a019be2930106dcf4a7bdd7eb913d4c0cc4d74dd0b7fae6e1437e3dbdd106367",
+								"revision": 2,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						},
+						{
+							"body": "Mine one.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+								"revision": 1,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						}
+					],
+					"version": "2.0.0"
+				}
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Mine one.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+						"revision": 1,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "readInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Mine one.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+						"revision": 3,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"key": "fragment/mine",
+					"revisions": [
+						{
+							"body": "Mine one.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+								"revision": 3,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						},
+						{
+							"body": "Mine two.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "a019be2930106dcf4a7bdd7eb913d4c0cc4d74dd0b7fae6e1437e3dbdd106367",
+								"revision": 2,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						},
+						{
+							"body": "Mine one.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+								"revision": 1,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						}
+					],
+					"version": "2.0.0"
+				}
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "<!-- include:fragment/mine -->\n",
+					"key": "fragment/outer",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "5fe96f0d813c9a66b4b42ccf596de004c3c563b2b692b8b988d0fa44c9da3340",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "saveInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Plain outer.\n",
+					"key": "fragment/outer",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "af44dc21a2ca61960b30a941c6ea197ad35a821b29c6e77f1f9d9898095b9a3f",
+						"defaultVersion": "2.0.0",
+						"revision": 3,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "saveInstructionSource",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"body": "Mine one.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "4f84d630b35531c6eab69af665bd4260c0540e8be01952abf5de1bd66389ae2b",
+						"revision": 4,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				}
+			},
+			"method": "removeInstructionFragment",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"data": {
+						"currentSource": {
+							"body": "Plain outer.\n",
+							"key": "fragment/outer",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "af44dc21a2ca61960b30a941c6ea197ad35a821b29c6e77f1f9d9898095b9a3f",
+								"defaultVersion": "2.0.0",
+								"revision": 3,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						},
+						"instructionWriteError": true,
+						"reason": "invalid-source"
+					},
+					"message": "Instruction fragment not found: fragment/mine"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "restoreInstructionRevision",
+			"status": 200
+		},
+		{
+			"body": {
+				"error": {
+					"code": -32000,
+					"message": "Instruction not found for release 2.0.0: fragment/mine"
+				},
+				"id": 1,
+				"jsonrpc": "2.0"
+			},
+			"method": "listInstructionHistory",
+			"status": 200
+		}
+	]
+}

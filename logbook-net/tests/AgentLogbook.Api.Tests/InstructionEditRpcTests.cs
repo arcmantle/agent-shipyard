@@ -15,7 +15,7 @@ namespace AgentLogbook.Api.Tests;
 public class InstructionEditRpcTests
 {
 	private const string Owner = "edit-owner";
-	private const string Version = "2.0.0";
+	internal const string Version = "2.0.0";
 	private const string SkillText = "---\nname: demo\ndescription: Demo.\n---\n\nIntro.\n<!-- include:fragment/outer -->\nEnd.\n";
 
 	private static int databaseCounter;
@@ -27,7 +27,7 @@ public class InstructionEditRpcTests
 		new InstructionItem("skill/demo", InstructionKind.Skill, SkillText),
 	]);
 
-	private static async Task<(NpgsqlDataSource DataSource, string ConnectionString)> CreateDatabaseAsync(string prefix)
+	internal static async Task<(NpgsqlDataSource DataSource, string ConnectionString)> CreateDatabaseAsync(string prefix)
 	{
 		var container = await ApiPostgresServer.Container();
 		var name = $"{prefix}_{Interlocked.Increment(ref databaseCounter)}";
@@ -44,7 +44,7 @@ public class InstructionEditRpcTests
 		return (dataSource, connectionString);
 	}
 
-	private static async Task<RunningApiHost> StartHostAsync(NpgsqlDataSource dataSource, string owner) =>
+	internal static async Task<RunningApiHost> StartHostAsync(NpgsqlDataSource dataSource, string owner) =>
 		await ApiHost.StartAsync(new ApiHostOptions
 		{
 			AuthProvider = LocalNoAuthProvider.Enable(owner),
@@ -53,7 +53,7 @@ public class InstructionEditRpcTests
 			ListenAddress = IPAddress.Loopback,
 		});
 
-	private static async Task<JsonElement> CallAsync(RunningApiHost host, string method, object? parameters = null)
+	internal static async Task<JsonElement> CallAsync(RunningApiHost host, string method, object? parameters = null)
 	{
 		using var client = new HttpClient { BaseAddress = host.Url };
 		using var response = await client.PostAsJsonAsync(
@@ -61,7 +61,7 @@ public class InstructionEditRpcTests
 		return JsonElement.Parse(await response.Content.ReadAsStringAsync());
 	}
 
-	private static async Task<(RunningApiHost Host, NpgsqlDataSource DataSource)> StartAsync()
+	internal static async Task<(RunningApiHost Host, NpgsqlDataSource DataSource)> StartAsync()
 	{
 		var (dataSource, _) = await CreateDatabaseAsync("instruction_edit_rpc");
 		await InstructionDefaultsStore.ImportAsync(dataSource, Bundle());
@@ -237,6 +237,96 @@ public class InstructionEditRpcTests
 		await Assert.That(dependencies.GetProperty("dependencies")[0].GetProperty("key").GetString()).IsEqualTo("fragment/outer");
 		await Assert.That(dependencies.GetProperty("modifiedFragments")[0].GetString()).IsEqualTo("fragment/outer");
 		await Assert.That(inner.GetProperty("affectedInstructions").GetArrayLength()).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task A_revision_that_is_not_a_whole_number_is_refused_as_an_invalid_save()
+	{
+		var (host, dataSource) = await StartAsync();
+		await using var hostScope = host;
+		await using var dataScope = dataSource;
+		await CallAsync(host, InstructionRpc.CreateFragmentMethod, new { version = Version, key = "fragment/mine", body = "Mine.\n" });
+
+		var fraction = (await CallAsync(host, InstructionRpc.SaveSourceMethod, new { version = Version, key = "fragment/inner", body = "x", expectedRevision = 1.5 })).GetProperty("error");
+		var text = (await CallAsync(host, InstructionRpc.SaveSourceMethod, new { version = Version, key = "fragment/inner", body = "x", expectedRevision = "1" })).GetProperty("error");
+		var tooLarge = (await CallAsync(host, InstructionRpc.SaveSourceMethod, new { version = Version, key = "fragment/inner", body = "x", expectedRevision = 1e300 })).GetProperty("error");
+		var removal = (await CallAsync(host, InstructionRpc.RemoveFragmentMethod, new { version = Version, key = "fragment/mine", expectedRevision = 1.5 })).GetProperty("error");
+		var commit = (await CallAsync(host, InstructionRpc.CommitChangesMethod, new
+		{
+			version = Version, changes = new object[] { new { operation = "save", key = "fragment/inner", body = "x", expectedRevision = 1.5 } },
+		})).GetProperty("error");
+
+		await Assert.That(fraction.GetProperty("message").GetString()).IsEqualTo("Invalid instruction save.");
+		await Assert.That(fraction.GetProperty("data").GetProperty("reason").GetString()).IsEqualTo("invalid-source");
+		await Assert.That(fraction.GetProperty("data").GetProperty("currentSource").GetProperty("source").GetProperty("revision").GetInt32()).IsEqualTo(1);
+		await Assert.That(text.GetProperty("message").GetString()).IsEqualTo("Invalid instruction save.");
+		await Assert.That(tooLarge.GetProperty("message").GetString()).IsEqualTo("Invalid instruction save.");
+		await Assert.That(removal.GetProperty("message").GetString()).IsEqualTo("Invalid fragment removal revision.");
+		await Assert.That(removal.GetProperty("data").GetProperty("reason").GetString()).IsEqualTo("invalid-source");
+		await Assert.That(commit.GetProperty("message").GetString()).IsEqualTo("Invalid instruction save.");
+	}
+
+	[Test]
+	public async Task A_removal_and_a_commit_work_on_the_rows_of_their_owner_only()
+	{
+		var (host, dataSource) = await StartAsync();
+		await using var hostScope = host;
+		await using var dataScope = dataSource;
+		await using var other = await StartHostAsync(dataSource, "other-owner");
+		await CallAsync(host, InstructionRpc.CreateFragmentMethod, new { version = Version, key = "fragment/mine", body = "Mine only.\n" });
+
+		var theirRemoval = (await CallAsync(other, InstructionRpc.RemoveFragmentMethod, new { version = Version, key = "fragment/mine", expectedRevision = 1 })).GetProperty("error");
+		var theirCommitRemoval = (await CallAsync(other, InstructionRpc.CommitChangesMethod, new
+		{
+			version = Version, changes = new object[] { new { operation = "remove", key = "fragment/mine", expectedRevision = 1 } },
+		})).GetProperty("error");
+		var theirCommit = (await CallAsync(other, InstructionRpc.CommitChangesMethod, new
+		{
+			version = Version, changes = new object[] { new { operation = "save", key = "fragment/inner", body = "Theirs.\n", expectedRevision = 1 } },
+		})).GetProperty("result");
+		var mine = (await CallAsync(host, InstructionRpc.ReadSourceMethod, new { version = Version, key = "fragment/mine" })).GetProperty("result");
+		var myInner = (await CallAsync(host, InstructionRpc.ReadSourceMethod, new { version = Version, key = "fragment/inner" })).GetProperty("result");
+		var theirInner = (await CallAsync(other, InstructionRpc.ReadSourceMethod, new { version = Version, key = "fragment/inner" })).GetProperty("result");
+
+		await Assert.That(theirRemoval.GetProperty("message").GetString()).IsEqualTo("Instruction not found for release 2.0.0: fragment/mine");
+		await Assert.That(theirCommitRemoval.GetProperty("message").GetString()).IsEqualTo("Instruction not found for release 2.0.0: fragment/mine");
+		await Assert.That(theirCommit.GetProperty("changes").GetArrayLength()).IsEqualTo(1);
+		await Assert.That(mine.GetProperty("source").GetProperty("revision").GetInt32()).IsEqualTo(1);
+		await Assert.That(myInner.GetProperty("source").GetProperty("type").GetString()).IsEqualTo("default");
+		await Assert.That(theirInner.GetProperty("body").GetString()).IsEqualTo("Theirs.\n");
+	}
+
+	[Test]
+	public async Task A_commit_whose_later_write_fails_rolls_back_its_first_write()
+	{
+		var (host, dataSource) = await StartAsync();
+		await using var hostScope = host;
+		await using var dataScope = dataSource;
+		await CallAsync(host, InstructionRpc.CreateFragmentMethod, new { version = Version, key = "fragment/mine", body = "Mine.\n" });
+		// The first change is an override write that succeeds. The second change is a fragment write that the database refuses.
+		await using (var constraint = dataSource.CreateCommand("ALTER TABLE instruction_personal_fragments ADD CONSTRAINT refuse_boom CHECK (body <> 'boom')"))
+		{
+			await constraint.ExecuteNonQueryAsync();
+		}
+
+		var failed = (await CallAsync(host, InstructionRpc.CommitChangesMethod, new
+		{
+			version = Version,
+			changes = new object[]
+			{
+				new { operation = "save", key = "fragment/inner", body = "Committed.\n", expectedRevision = 1 },
+				new { operation = "save", key = "fragment/mine", body = "boom", expectedRevision = 1 },
+			},
+		})).GetProperty("error");
+		var inner = (await CallAsync(host, InstructionRpc.ReadSourceMethod, new { version = Version, key = "fragment/inner" })).GetProperty("result");
+		var mine = (await CallAsync(host, InstructionRpc.ReadSourceMethod, new { version = Version, key = "fragment/mine" })).GetProperty("result");
+		var history = (await CallAsync(host, InstructionRpc.ListHistoryMethod, new { version = Version, key = "fragment/inner" })).GetProperty("result");
+
+		await Assert.That(failed.TryGetProperty("message", out _)).IsTrue();
+		await Assert.That(inner.GetProperty("source").GetProperty("type").GetString()).IsEqualTo("default");
+		await Assert.That(inner.GetProperty("source").GetProperty("revision").GetInt32()).IsEqualTo(1);
+		await Assert.That(mine.GetProperty("body").GetString()).IsEqualTo("Mine.\n");
+		await Assert.That(history.GetProperty("revisions").GetArrayLength()).IsEqualTo(0);
 	}
 
 	[Test]

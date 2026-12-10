@@ -1276,5 +1276,775 @@
 		"path": "/steps/9/body/result/changes/2/source/body",
 		"action": "split-frontmatter",
 		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-1-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/1/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-2-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/2/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-3-body-result-revisions-0-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/3/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-3-body-result-revisions-1-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/3/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-4-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/4/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-9-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/9/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-10-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/10/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-12-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/12/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-14-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/14/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-15-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/15/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-16-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/16/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-17-body-result-revisions-0-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/17/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-17-body-result-revisions-1-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/17/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-17-body-result-revisions-2-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/17/body/result/revisions/2/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-18-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/18/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-19-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/19/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-20-body-result-revisions-0-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/20/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-20-body-result-revisions-1-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/20/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-21-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/21/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-22-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/22/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-23-body-result-revisions-0-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/23/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-23-body-result-revisions-1-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/23/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-23-body-result-revisions-2-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/23/body/result/revisions/2/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-24-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/24/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-25-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/25/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-26-body-result-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/26/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-history-steps-27-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-history",
+		"path": "/steps/27/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-0-body-result-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/0/body/result/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-0-body-result-proposedSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/0/body/result/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-1-body-result-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/1/body/result/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-1-body-result-proposedSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/1/body/result/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-2-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/2/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-3-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/3/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-4-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/4/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-5-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/5/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-6-body-result-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/6/body/result/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-6-body-result-proposedSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/6/body/result/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-7-body-result-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/7/body/result/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-7-body-result-proposedSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/7/body/result/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-8-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/8/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-9-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/9/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-10-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/10/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-11-body-error-data-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/11/body/error/data/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-12-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/12/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-13-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/13/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-14-body-result-revisions-0-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/14/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-14-body-result-revisions-1-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/14/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-15-body-result-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/15/body/result/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-15-body-result-proposedSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/15/body/result/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-16-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/16/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-17-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/17/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-19-body-result-currentSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/19/body/result/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-19-body-result-proposedSource-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/19/body/result/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-20-body-result-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/20/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-21-body-result-revisions-0-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/21/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-steps-21-body-result-revisions-1-split",
+		"cases": "rpc/instruction-reset",
+		"path": "/steps/21/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-2-body-result-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/2/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-3-body-result-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/3/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-4-body-result-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/4/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-5-body-result-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/5/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-6-body-result-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/6/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-7-body-result-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/7/body/result/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-7-body-result-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/7/body/result/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-7-body-result-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/7/body/result/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-7-body-result-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/7/body/result/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-7-body-result-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/7/body/result/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-9-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/9/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-9-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/9/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-9-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/9/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-9-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/9/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-9-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/9/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-10-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/10/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-10-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/10/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-10-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/10/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-10-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/10/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-10-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/10/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-11-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/11/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-11-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/11/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-11-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/11/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-11-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/11/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-11-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/11/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-12-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/12/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-12-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/12/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-12-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/12/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-12-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/12/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-12-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/12/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-13-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/13/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-13-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/13/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-13-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/13/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-13-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/13/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-13-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/13/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-14-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/14/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-14-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/14/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-14-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/14/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-14-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/14/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-14-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/14/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-15-body-error-data-currentInspection-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/15/body/error/data/currentInspection/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-15-body-error-data-currentInspection-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/15/body/error/data/currentInspection/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-15-body-error-data-currentInspection-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/15/body/error/data/currentInspection/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-15-body-error-data-currentInspection-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/15/body/error/data/currentInspection/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-15-body-error-data-currentInspection-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/15/body/error/data/currentInspection/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-17-body-result-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/17/body/result/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-17-body-result-overrides-0-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/17/body/result/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-17-body-result-overrides-1-currentSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/17/body/result/overrides/1/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-17-body-result-overrides-1-proposedSource-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/17/body/result/overrides/1/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-17-body-result-personalFragments-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/17/body/result/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-20-body-result-revisions-0-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/20/body/result/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-20-body-result-revisions-1-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/20/body/result/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-steps-22-body-result-split",
+		"cases": "rpc/instruction-reset-all",
+		"path": "/steps/22/body/result/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
+	},
+	{
+		"id": "instruction-reset-all-unknown-steps-1-body-result-overrides-0-currentSource-split",
+		"cases": "rpc/instruction-reset-all-unknown",
+		"path": "/steps/1/body/result/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET host splits an instruction text into the fields frontmatter and body (Instruction frontmatter and body). The TypeScript host returns the whole text in body. The rule gives the TypeScript result the same split."
 	}
 ]

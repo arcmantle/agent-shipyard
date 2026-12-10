@@ -59,7 +59,6 @@ test("registering an uncovered surface in a claimed slice fails the check", () =
 		return development({ sliceFile: changed });
 	};
 	expect(claim("cli:auth login")).toContain("slice walking-skeleton: cli:auth login needs a --json success case");
-	expect(claim("rpc:inspectInstructionResetAll")).toContain("slice walking-skeleton: rpc:inspectInstructionResetAll needs an RPC case");
 	expect(claim("mcp:initiative_bundle")).toContain("slice walking-skeleton: mcp:initiative_bundle needs an MCP tools/call case");
 	expect(claim("route:GET /api/project-debt").some((error) => error.includes("needs a site case"))).toBe(true);
 });

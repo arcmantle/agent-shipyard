@@ -406,6 +406,52 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<InstructionChangesResult>(InstructionRpc.CommitChangesMethod, new CommitInstructionChangesRequest { Version = version, Changes = [.. changes] }, cancellationToken)
 		?? throw new HttpStoreProtocolException(InstructionRpc.CommitChangesMethod, "the result is empty.");
 
+	/// <summary>The stored revisions of an instruction, newest first.</summary>
+	public async Task<InstructionHistory> ListInstructionHistoryAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionHistory>(InstructionRpc.ListHistoryMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.ListHistoryMethod, "the result is empty.");
+
+	/// <summary>One stored revision of an instruction.</summary>
+	public async Task<InstructionSourceDocument> ReadInstructionRevisionAsync(string version, string key, long revision, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(InstructionRpc.ReadRevisionMethod, new ReadInstructionRevisionRequest { Version = version, Key = key, Revision = revision }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.ReadRevisionMethod, "the result is empty.");
+
+	/// <summary>Saves the text of an older revision as the next revision. A refusal fails with <see cref="InstructionWriteRpcException"/>.</summary>
+	public async Task<InstructionSourceDocument> RestoreInstructionRevisionAsync(string version, string key, long revision, long expectedRevision, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(
+			InstructionRpc.RestoreRevisionMethod,
+			new RestoreInstructionRevisionRequest { Version = version, Key = key, Revision = revision, ExpectedRevision = expectedRevision },
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.RestoreRevisionMethod, "the result is empty.");
+
+	/// <summary>Resets an instruction to the default of the release. A refusal fails with <see cref="InstructionWriteRpcException"/>.</summary>
+	public async Task<InstructionSourceDocument> ResetInstructionSourceAsync(string version, string key, long expectedRevision, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionSourceDocument>(
+			InstructionRpc.ResetSourceMethod, new ResetInstructionSourceRequest { Version = version, Key = key, ExpectedRevision = expectedRevision }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.ResetSourceMethod, "the result is empty.");
+
+	/// <summary>What a reset of one instruction would write. Nothing is written.</summary>
+	public async Task<InstructionResetInspection> InspectInstructionResetAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionResetInspection>(InstructionRpc.InspectResetMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.InspectResetMethod, "the result is empty.");
+
+	/// <summary>The complete set that Reset All would change, with the revisions that a confirmation must send.</summary>
+	public async Task<InstructionResetAllInspection> InspectInstructionResetAllAsync(string version, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionResetAllInspection>(InstructionRpc.InspectResetAllMethod, new ListInstructionSourcesRequest { Version = version }, cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.InspectResetAllMethod, "the result is empty.");
+
+	/// <summary>Resets every override and removes every personal fragment of the owner. A stale or invalid set fails with <see cref="InstructionResetAllRpcException"/>.</summary>
+	public async Task<InstructionResetAllInspection> ResetInstructionAllAsync(string version, IReadOnlyList<InstructionExpectedRevision> expectedRevisions, CancellationToken cancellationToken = default) =>
+		await CallAsync<InstructionResetAllInspection>(
+			InstructionRpc.ResetAllMethod,
+			new ResetInstructionAllRequest
+			{
+				Version = version,
+				ExpectedRevisions = [.. expectedRevisions.Select(item => new ResetInstructionAllRevision { Key = item.Key, SourceType = item.SourceType, ExpectedRevision = item.ExpectedRevision })],
+			},
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(InstructionRpc.ResetAllMethod, "the result is empty.");
+
 	/// <summary>Stores a proposed issue graph for a target. The issues keep the JSON of the input.</summary>
 	public async Task<IssueBreakdownDraft> CreateIssueBreakdownDraftAsync(string targetId, System.Text.Json.Nodes.JsonArray issues, CancellationToken cancellationToken = default) =>
 		await CallAsync<IssueBreakdownDraft>(IssueBreakdownRpc.CreateMethod, new CreateIssueBreakdownDraftRequest(targetId, issues), cancellationToken)
