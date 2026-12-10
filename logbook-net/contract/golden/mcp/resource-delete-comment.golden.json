@@ -1,0 +1,76 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"comment\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"shortReference\":\"<sref#1>\",\"issueId\":\"<uuid#2>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"referencedIssueIds\":[],\"tombstone\":true,\"revision\":2,\"contentHash\":\"f5bbec5e493d185ea0d7ed1505198a79bfa56a12cb94e07c33326f14bc4b76f0\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"comment": {
+							"contentHash": "f5bbec5e493d185ea0d7ed1505198a79bfa56a12cb94e07c33326f14bc4b76f0",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"id": "<uuid#1>",
+							"issueId": "<uuid#2>",
+							"reference": "<ref#1>",
+							"referencedIssueIds": [],
+							"revision": 2,
+							"shortReference": "<sref#1>",
+							"tombstone": true,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#3>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Issue comment not found: <ref#1>",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Issue comment not found: ISSUE_COMMENT_NOSUCHCOMMENT",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

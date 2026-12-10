@@ -1,0 +1,77 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "{\"comment\":{\"id\":\"<uuid#1>\",\"reference\":\"<ref#1>\",\"shortReference\":\"<sref#1>\",\"issueId\":\"<uuid#2>\",\"createdBy\":\"<uuid#3>\",\"updatedBy\":\"<uuid#3>\",\"body\":\"Edited by MCP.\",\"referencedIssueIds\":[],\"tombstone\":false,\"revision\":2,\"contentHash\":\"fe96650253accf7260d9049ec53f93113c79fb029027071bc501f6274470c122\",\"createdAt\":\"<timestamp>\",\"updatedAt\":\"<timestamp>\"}}",
+							"type": "text"
+						}
+					],
+					"structuredContent": {
+						"comment": {
+							"body": "Edited by MCP.",
+							"contentHash": "fe96650253accf7260d9049ec53f93113c79fb029027071bc501f6274470c122",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#3>",
+							"id": "<uuid#1>",
+							"issueId": "<uuid#2>",
+							"reference": "<ref#1>",
+							"referencedIssueIds": [],
+							"revision": 2,
+							"shortReference": "<sref#1>",
+							"tombstone": false,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#3>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Stale edit for issue comment <uuid#1>: current revision is 2.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Issue comment not found: ISSUE_COMMENT_NOSUCHCOMMENT",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

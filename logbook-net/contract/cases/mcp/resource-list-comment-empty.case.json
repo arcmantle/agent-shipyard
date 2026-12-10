@@ -1,0 +1,69 @@
+{
+	"id": "mcp/resource-list-comment-empty",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-comment-list-empty",
+		"files": {
+			"first.md": "The first comment.\n",
+			"second.md": "The second comment.\n"
+		}
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Commented issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_list",
+				"arguments": {
+					"request": {
+						"resource": "comment",
+						"issueId": "${issue.reference}"
+					}
+				}
+			},
+			"pick": [
+				"/structuredContent/comments",
+				"/structuredContent/total",
+				"/structuredContent/nextBefore"
+			]
+		}
+	]
+}

@@ -91,9 +91,19 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	public Task<CallToolResult> ResourceEditAsync(McpServer server, ResourceEditRequest request, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Resource edit failed.", async store =>
 		{
+			if (request.Resource == "comment")
+			{
+				return await EditCommentAsync(store, request, cancellationToken);
+			}
+
 			if (request.Resource != "entity")
 			{
-				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release edits the entity resource only.");
+				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release edits the entity and comment resources only.");
+			}
+
+			if (string.IsNullOrEmpty(request.EntityId) || request.CommentId is not null || request.ReferencedIssueIds is not null)
+			{
+				throw new ToolInputException("Invalid resource_edit input: an entity needs entityId and takes no commentId or referencedIssueIds.");
 			}
 
 			var entity = await store.UpdateEntityAsync(
@@ -110,7 +120,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 					ExpectedContentHash = request.ExpectedContentHash,
 				},
 				cancellationToken);
-			return new { entity };
+			return (object)new { entity };
 		}, cancellationToken);
 
 	public Task<CallToolResult> EntityArchiveAsync(McpServer server, string entityId, CancellationToken cancellationToken) =>
@@ -129,9 +139,19 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	public Task<CallToolResult> ResourceDeleteAsync(McpServer server, ResourceDeleteRequest request, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Resource delete failed.", async store =>
 		{
+			if (request.Resource == "comment")
+			{
+				return await DeleteCommentAsync(store, request, cancellationToken);
+			}
+
 			if (request.Resource != "entity")
 			{
-				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release deletes the entity resource only.");
+				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release deletes the entity and comment resources only.");
+			}
+
+			if (string.IsNullOrEmpty(request.EntityId) || request.CommentId is not null || request.ExpectedRevision is not null || request.ExpectedContentHash is not null)
+			{
+				throw new ToolInputException("Invalid resource_delete input: an entity needs entityId and takes no commentId, expectedRevision or expectedContentHash.");
 			}
 
 			if (request.Action == "inspect")
@@ -155,11 +175,13 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			? ListPlanEntryHistoryAsync(server, request, cancellationToken)
 			: request.Resource is "context" or "contextTerm"
 			? ReadContextRevisionAsync(server, request, cancellationToken)
+			: request.Resource == "comment"
+			? ListCommentHistoryAsync(server, request, cancellationToken)
 			: RunEntityToolAsync(server, "Resource history read failed.", async store =>
 		{
 			if (request.Resource != "entity" || request.Action != "revision")
 			{
-				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity, context and contextTerm revisions and Plan entry histories only.");
+				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity, context and contextTerm revisions and Plan entry and comment histories only.");
 			}
 
 			if (string.IsNullOrEmpty(request.EntityId) || request.Revision is not > 0 || request.EntryId is not null || request.Continuation is not null || request.ScopeRef is not null || request.Term is not null)
@@ -211,12 +233,17 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return await ListContextsAsync(server, request, cancellationToken);
 		}
 
-		if (request.Resource != "orphanEntity")
+		if (request.Resource == "comment")
 		{
-			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity, planEntry and context resources only.", fallback, oversized);
+			return await ListCommentsAsync(server, request, cancellationToken);
 		}
 
-		if (request.Kind is "" || request.PlanId is not null || request.View is not null || request.Continuation is { Length: 0 or > 2048 })
+		if (request.Resource != "orphanEntity")
+		{
+			return Failure($"Unsupported resource: {request.Resource}. This release lists the orphanEntity, planEntry, context and comment resources only.", fallback, oversized);
+		}
+
+		if (request.Kind is "" || request.IssueId is not null || request.Before is not null || request.All is not null || request.PlanId is not null || request.View is not null || request.Continuation is { Length: 0 or > 2048 })
 		{
 			return Failure("Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.", fallback, oversized);
 		}
@@ -1055,8 +1082,8 @@ public sealed record ResourceShowRequest
 /// <summary>The input of <c>resource_list</c>: the entities without a structural owner, the entries of a Plan, and the glossaries. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceListRequest
 {
-	[System.ComponentModel.Description("The resource kind: orphanEntity, planEntry or context.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity", "planEntry", "context")]
+	[System.ComponentModel.Description("The resource kind: orphanEntity, planEntry, context or comment.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("orphanEntity", "planEntry", "context", "comment")]
 	public required string Resource { get; init; }
 
 	[System.ComponentModel.Description("context only: list (default) for the glossaries, or directory for the merged glossaries and terms.")]
@@ -1071,17 +1098,32 @@ public sealed record ResourceListRequest
 
 	[System.ComponentModel.Description("The nextContinuation of the previous page of the same request.")]
 	public string? Continuation { get; init; }
+
+	[System.ComponentModel.Description("comment only: the ID, reference, or short reference of the issue. Required for comment.")]
+	public string? IssueId { get; init; }
+
+	[System.ComponentModel.Description("comment only: the nextBefore of the previous (newer) page of the same request.")]
+	public string? Before { get; init; }
+
+	[System.ComponentModel.Description("comment only: accepted for compatibility. It does not turn paging off; follow nextBefore.")]
+	public bool? All { get; init; }
 }
 
-/// <summary>The input of <c>resource_edit</c>: an entity edit. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_edit</c>: an entity edit or a comment edit. The other resources of the TypeScript tool are not ported yet.</summary>
 public sealed record ResourceEditRequest
 {
-	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	[System.ComponentModel.Description("The resource kind: entity or comment.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "comment")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("The ID, reference, or short reference of the entity.")]
-	public required string EntityId { get; init; }
+	[System.ComponentModel.Description("entity only: the ID, reference, or short reference of the entity. Required for entity.")]
+	public string? EntityId { get; init; }
+
+	[System.ComponentModel.Description("comment only: the ID or reference of the comment. Required for comment.")]
+	public string? CommentId { get; init; }
+
+	[System.ComponentModel.Description("comment only: the IDs, references, or short references of the issues that the comment mentions. Omit to keep the current ones.")]
+	public IReadOnlyList<string>? ReferencedIssueIds { get; init; }
 
 	public string? Title { get; init; }
 
@@ -1100,28 +1142,38 @@ public sealed record ResourceEditRequest
 	public required string ExpectedContentHash { get; init; }
 }
 
-/// <summary>The input of <c>resource_delete</c>: inspect an entity, then delete it with the token of the inspection.</summary>
+/// <summary>The input of <c>resource_delete</c>: inspect an entity, then delete it with the token of the inspection, or delete a comment from its revision and content hash.</summary>
 public sealed record ResourceDeleteRequest
 {
-	[System.ComponentModel.Description("The resource kind. Only entity is available.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity")]
+	[System.ComponentModel.Description("The resource kind: entity or comment.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "comment")]
 	public required string Resource { get; init; }
 
-	[System.ComponentModel.Description("inspect returns the impact and a confirmation token; delete needs that token.")]
+	[System.ComponentModel.Description("entity: inspect returns the impact and a confirmation token; delete needs that token. comment: delete only.")]
 	[System.ComponentModel.DataAnnotations.AllowedValues("inspect", "delete")]
 	public required string Action { get; init; }
 
-	public required string EntityId { get; init; }
+	[System.ComponentModel.Description("entity only: the ID, reference, or short reference of the entity. Required for entity.")]
+	public string? EntityId { get; init; }
 
-	[System.ComponentModel.Description("The token of an inspect call. Required for delete.")]
+	[System.ComponentModel.Description("The token of an inspect call. Required for delete of an entity.")]
 	public string? ConfirmationToken { get; init; }
+
+	[System.ComponentModel.Description("comment only: the ID or reference of the comment. Required for comment.")]
+	public string? CommentId { get; init; }
+
+	[System.ComponentModel.Description("comment only: the revision that the delete starts from.")]
+	public int? ExpectedRevision { get; init; }
+
+	[System.ComponentModel.Description("comment only: the content hash that the delete starts from.")]
+	public string? ExpectedContentHash { get; init; }
 }
 
-/// <summary>The input of <c>resource_history</c>: one revision of an entity, a glossary or a term, and the revision list of a Plan entry. The other histories are not ported yet.</summary>
+/// <summary>The input of <c>resource_history</c>: one revision of an entity, a glossary or a term, and the revision list of a Plan entry or a comment. The other histories are not ported yet.</summary>
 public sealed record ResourceHistoryRequest
 {
-	[System.ComponentModel.Description("The resource kind: entity, planEntry, context or contextTerm.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "context", "contextTerm")]
+	[System.ComponentModel.Description("The resource kind: entity, planEntry, comment, context or contextTerm.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "comment", "context", "contextTerm")]
 	public required string Resource { get; init; }
 
 	[System.ComponentModel.Description("context and contextTerm only: the ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
@@ -1130,7 +1182,10 @@ public sealed record ResourceHistoryRequest
 	[System.ComponentModel.Description("contextTerm only: the term to read. Required for contextTerm.")]
 	public string? Term { get; init; }
 
-	[System.ComponentModel.Description("revision for entity, context and contextTerm; list for planEntry.")]
+	[System.ComponentModel.Description("comment only: the ID or reference of the comment. Required for comment.")]
+	public string? CommentId { get; init; }
+
+	[System.ComponentModel.Description("revision for entity, context and contextTerm; list for planEntry and comment.")]
 	[System.ComponentModel.DataAnnotations.AllowedValues("revision", "list")]
 	public required string Action { get; init; }
 
@@ -1143,6 +1198,6 @@ public sealed record ResourceHistoryRequest
 	[System.ComponentModel.Description("planEntry only: the ID, reference, or short reference of the Plan entry.")]
 	public string? EntryId { get; init; }
 
-	[System.ComponentModel.Description("planEntry only: the nextContinuation of the previous page of the same request.")]
+	[System.ComponentModel.Description("planEntry and comment only: the nextContinuation of the previous page of the same request.")]
 	public string? Continuation { get; init; }
 }
