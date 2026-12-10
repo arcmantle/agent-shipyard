@@ -26,6 +26,12 @@ public interface ICliCommand
 	int Run(CliInvocation invocation);
 }
 
+/// <summary>A command whose parser accepts options that its help does not list, because the TypeScript help does not list them.</summary>
+public interface IHiddenOptionsCommand : ICliCommand
+{
+	IReadOnlyList<OptionSpec> HiddenOptions { get; }
+}
+
 /// <summary>
 /// A command with subcommands, such as <c>plan-entry add</c>. The tree has a node for the command and one node for each subcommand;
 /// <see cref="Subcommands"/> maps each subcommand to the long names of the options of the command spec that it accepts.

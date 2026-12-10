@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"An export cannot replace the current directory or its parent.\"}\n",
+	"stdout": ""
+}

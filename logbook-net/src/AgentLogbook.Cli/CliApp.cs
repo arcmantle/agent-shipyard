@@ -3,6 +3,7 @@ using System.CommandLine;
 using System.Reflection;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
+using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Init;
 using AgentLogbook.Cli.Metadata;
@@ -49,6 +50,8 @@ public static class CliApp
 		new ListTenantsCommand(),
 		new DeleteTenantCommand(),
 		new RenameTenantCommand(),
+		new ExportCommand(),
+		new ImportCommand(),
 		new SqlCommand(),
 		new HostCommand(),
 		new HelpCommand(),

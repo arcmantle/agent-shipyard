@@ -1,0 +1,27 @@
+{
+	"id": "cli/export-project-exists",
+	"surface": "cli",
+	"workspace": {
+		"folder": "export-project-exists-project"
+	},
+	"setup": [
+		{
+			"argv": [
+				"export",
+				"project",
+				"--output",
+				"archive",
+				"--json"
+			]
+		}
+	],
+	"argv": [
+		"export",
+		"project",
+		"--output",
+		"archive",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

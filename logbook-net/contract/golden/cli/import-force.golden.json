@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Import cannot overwrite existing records. Use an empty destination.\"}\n",
+	"stdout": ""
+}

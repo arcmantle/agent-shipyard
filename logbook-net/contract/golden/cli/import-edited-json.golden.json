@@ -1,0 +1,29 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"counts": {
+			"completionObservations": 0,
+			"contextTerms": 1,
+			"contexts": 1,
+			"entities": 4,
+			"instructionHistory": 0,
+			"instructionOverrides": 0,
+			"instructionPersonalFragments": 0,
+			"issueBreakdownDrafts": 0,
+			"issueComments": 1,
+			"planEntries": 0,
+			"projectSettings": 0,
+			"relations": 3,
+			"revisionEntries": 9
+		},
+		"editedReferences": [
+			"<ref#1>",
+			"<ref#2>"
+		],
+		"inputPath": "<workspace>/archive",
+		"mode": "import",
+		"projectId": "<uuid#1>",
+		"projectReference": "<ref#3>"
+	}
+}

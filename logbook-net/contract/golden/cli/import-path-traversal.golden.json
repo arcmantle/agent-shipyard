@@ -1,0 +1,5 @@
+{
+	"exitCode": 1,
+	"stderr": "{\"error\":\"Invalid archive path: ../outside.md.\"}\n",
+	"stdout": ""
+}

@@ -219,6 +219,20 @@
       ]
     },
     {
+      "name": "export",
+      "summary": "Export a project archive.",
+      "usage": [
+        "agent-logbook export project [--output \u003Cpath\u003E] [--include-instructions] [--force]"
+      ]
+    },
+    {
+      "name": "import",
+      "summary": "Restore a project archive to an empty destination.",
+      "usage": [
+        "agent-logbook import \u003Carchive-directory\u003E [--include-instructions]"
+      ]
+    },
+    {
       "name": "sql",
       "summary": "Run a read-only SQL query against the active local PostgreSQL database.",
       "usage": [

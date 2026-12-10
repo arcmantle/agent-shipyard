@@ -1,0 +1,12 @@
+{
+	"id": "cli/import-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "import-help-project"
+	},
+	"argv": [
+		"import",
+		"--help"
+	],
+	"stdout": "text"
+}

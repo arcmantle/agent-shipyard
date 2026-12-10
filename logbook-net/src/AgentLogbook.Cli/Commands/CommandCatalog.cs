@@ -100,7 +100,7 @@ public sealed class CommandCatalog
 				continue;
 			}
 
-			foreach (var option in spec.Options ?? [])
+			foreach (var option in (spec.Options ?? []).Concat((command as IHiddenOptionsCommand)?.HiddenOptions ?? []))
 			{
 				node.Options.Add(BuildOption(option));
 			}
