@@ -28,6 +28,39 @@ public static class AgentLogbookMcp
 			ResourceCollection = [.. UiResources.Create()],
 			ToolCollection =
 			[
+				McpSchemas.CreateTool(
+					tools.InstructionRetrieveAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "instruction_retrieve",
+						Description = "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included, in parts within 65536 UTF-8 JSON bytes. The first text block is JSON metadata; the second is Markdown. Call again with the same key, documentHash, and nextOffset as offset until nextOffset is null. Copy the returned offset; do not calculate it. Read all parts before use. On failure, stop; on a changed document, discard all parts and restart with key only.",
+					}),
+				McpSchemas.CreateTool(
+					tools.InstructionInspectAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "instruction_inspect",
+						Description = "Inspect instruction sources without saving changes. Set request.action to compare, dependencies, or preview. Compare returns complete JSON in parts within 65536 UTF-8 JSON bytes: the first text block is metadata with format json; the second is a JSON text part. Copy nextOffset into request.offset with the same key and documentHash until null, join text parts without separators, then parse JSON. The hash binds the owner, scope, release, and selected source snapshots; changed sources require restart without offset and documentHash. Dependencies returns bounded dependencies, affectedInstructions, and modifiedFragments sections in section/key order. Copy nextContinuation into request.continuation with the same key until null and join each section. Dependency pages are live reads, not snapshots; earlier keys are not revisited. Invalid continuation or oversized summaries returns an error without a page. Preview expands pending changes without activation. Use resource_list for catalog summaries, resource_history for revision summaries, resource_body for unexpanded Markdown, and instruction_retrieve for runtime instructions.",
+						ReadOnly = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.InstructionUpdateAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "instruction_update",
+						Description = "Update personal instruction sources. Set request.action to save, commit, restore, create_fragment, or remove_fragment. Save, restore, and removal require expected revisions. Commit validates all changes and saves all or none. Validate fragment dependencies before activation on the next retrieval. Keep official defaults unchanged.",
+						ReadOnly = false,
+						Destructive = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.InstructionResetAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "instruction_reset",
+						Description = "Reset personal instruction sources to release defaults. Set request.scope to one or all and request.phase to inspect or apply. Inspect returns impact and a confirmation token without saving. Review the impact before apply. Apply requires that token and expected revisions. Scope one retains fragment overrides. Scope all clears owner overrides and personal fragments together. Retain official defaults and other owners.",
+						ReadOnly = false,
+						Destructive = true,
+					}),
 				McpServerTool.Create(
 					tools.ProjectIdentityAsync,
 					new McpServerToolCreateOptions

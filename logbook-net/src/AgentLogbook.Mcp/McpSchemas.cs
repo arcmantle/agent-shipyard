@@ -8,7 +8,7 @@ namespace AgentLogbook.Mcp;
 /// The input schema of a tool as the TypeScript server publishes it. A tool parameter with a default value or a null value is optional: the schema lists it under
 /// <c>properties</c> with its plain type, without <c>null</c> in the type and without a <c>default</c> of null, and not under <c>required</c>.
 /// </summary>
-internal static class McpSchemas
+internal static partial class McpSchemas
 {
 	/// <summary>The largest integer that a JSON number holds exactly. The TypeScript schemas of a positive integer use it as the maximum.</summary>
 	public const double MaxSafeInteger = 9007199254740991;
@@ -36,6 +36,9 @@ internal static class McpSchemas
 		["entity_restore"] = schema => Property(schema, "confirmationToken")["format"] = "uuid",
 		["relation_query"] = schema => NonEmptyStringItems(schema, "types"),
 		["context_term_define"] = schema => NonEmptyStringItems(schema, "avoid"),
+		["instruction_inspect"] = schema => SetRequestSchema(schema, InstructionInspectRequestSchema),
+		["instruction_update"] = schema => SetRequestSchema(schema, InstructionUpdateRequestSchema),
+		["instruction_reset"] = schema => SetRequestSchema(schema, InstructionResetRequestSchema),
 		["issue_breakdown_create"] = schema => schema["properties"]!["issues"] = JsonNode.Parse(IssueListSchema),
 	};
 
