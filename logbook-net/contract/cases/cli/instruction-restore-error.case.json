@@ -1,0 +1,24 @@
+{
+	"id": "cli/instruction-restore-error",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-restore-error-project",
+		"files": {
+			"body.md": "---\nname: tdd\ndescription: Parity edit.\n---\n\nEdited by parity.\n",
+			"bad-changes.json": "{\"nothing\":true}",
+			"bad-all.json": "{\"nothing\":true}"
+		}
+	},
+	"argv": [
+		"instruction",
+		"restore",
+		"skill/tdd",
+		"--revision",
+		"0",
+		"--expected-revision",
+		"1",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

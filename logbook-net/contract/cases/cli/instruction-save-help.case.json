@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-save-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-save-help-project"
+	},
+	"argv": [
+		"instruction",
+		"save",
+		"--help"
+	],
+	"stdout": "text"
+}

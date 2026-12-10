@@ -1,0 +1,14 @@
+{
+	"id": "cli/instruction-fragment-create-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-fragment-create-help-project"
+	},
+	"argv": [
+		"instruction",
+		"fragment",
+		"create",
+		"--help"
+	],
+	"stdout": "text"
+}

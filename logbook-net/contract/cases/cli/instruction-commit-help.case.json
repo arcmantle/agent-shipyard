@@ -1,0 +1,13 @@
+{
+	"id": "cli/instruction-commit-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-commit-help-project"
+	},
+	"argv": [
+		"instruction",
+		"commit",
+		"--help"
+	],
+	"stdout": "text"
+}

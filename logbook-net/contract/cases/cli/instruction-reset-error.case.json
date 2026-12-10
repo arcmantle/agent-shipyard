@@ -1,0 +1,22 @@
+{
+	"id": "cli/instruction-reset-error",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-reset-error-project",
+		"files": {
+			"body.md": "---\nname: tdd\ndescription: Parity edit.\n---\n\nEdited by parity.\n",
+			"bad-changes.json": "{\"nothing\":true}",
+			"bad-all.json": "{\"nothing\":true}"
+		}
+	},
+	"argv": [
+		"instruction",
+		"reset",
+		"skill/tdd",
+		"--expected-revision",
+		"2",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

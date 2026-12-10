@@ -1,0 +1,21 @@
+{
+	"id": "cli/instruction-fragment-create-error",
+	"surface": "cli",
+	"workspace": {
+		"folder": "instruction-fragment-create-error-project",
+		"files": {
+			"body.md": "---\nname: tdd\ndescription: Parity edit.\n---\n\nEdited by parity.\n",
+			"bad-changes.json": "{\"nothing\":true}",
+			"bad-all.json": "{\"nothing\":true}"
+		}
+	},
+	"argv": [
+		"instruction",
+		"fragment",
+		"create",
+		"fragment/parity-fragment",
+		"--json"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}
