@@ -509,5 +509,23 @@
 		"match": "^agent-issues$",
 		"replace": "agent-logbook",
 		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The details read of a draft names it. The case omits the text block, which holds the same JSON as structuredContent."
+	},
+	{
+		"id": "plan-entry-no-subcommand-message",
+		"cases": "cli/plan-entry-no-subcommand",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Command not found; did you mean one of:\\n[\\s\\S]*\\nWhile running plan-entry\\n$",
+		"replace": "agent-logbook plan-entry: plan-entry needs a subcommand: add, list, edit, delete, or history.\n",
+		"reason": "The .NET tool prints one line for a missing subcommand and no clipanion list of the subcommand usages (Command name and aliases). The one line names the five subcommands."
+	},
+	{
+		"id": "plan-entry-unknown-subcommand-message",
+		"cases": "cli/plan-entry-unknown-subcommand",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Command not found; did you mean one of:\\n[\\s\\S]*\\nWhile running plan-entry bogus\\n$",
+		"replace": "agent-logbook: unexpected argument 'bogus' for plan-entry. Use agent-logbook plan-entry --help.\n",
+		"reason": "The .NET tool prints one line for an unknown subcommand and no clipanion list of the subcommand usages (Command name and aliases). The one line names the argument, the command, and the help command."
 	}
 ]

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Testing;
 using AgentLogbook.Storage.Postgres;
@@ -156,5 +157,38 @@ public class EntityRpcTests
 		await Assert.That(listedByA.EnumerateArray().Select(entity => entity.GetProperty("id").GetString())).IsEquivalentTo([inA.GetProperty("id").GetString()]);
 		await Assert.That(listedByAOtherProject.GetArrayLength()).IsEqualTo(0);
 		await Assert.That(listedByB.GetArrayLength()).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Confirming_a_plan_over_the_wire_accepts_only_the_digest_of_the_current_entries()
+	{
+		var (host, dataSource) = await StartAsync("wire-user-confirm");
+		await using var apiHost = host;
+		await using var source = dataSource;
+		var initiative = await ResultAsync(host, EntityRpc.CreateMethod, new { kind = "initiative", title = "Owner" });
+		var plan = await ResultAsync(host, EntityRpc.CreateMethod, new { kind = "plan", title = "Plan", parentId = initiative.GetProperty("id").GetString() });
+		var planId = plan.GetProperty("id").GetString();
+		await ResultAsync(host, PlanEntryRpc.CreateMethod, new { planId, role = "decision", body = "Use PostgreSQL." });
+
+		// The digest hashes the Plan reference, so the test computes it from the same reads that a reviewer sees.
+		async Task<string> DigestAsync()
+		{
+			var details = JsonSerializer.Deserialize<EntityDetails>((await ResultAsync(host, EntityRpc.GetDetailsMethod, new { entityId = planId })).GetRawText(), RpcWire.JsonOptions)!;
+			var entries = JsonSerializer.Deserialize<List<PlanEntryRecord>>((await ResultAsync(host, PlanEntryRpc.ListMethod, new { planId })).GetRawText(), RpcWire.JsonOptions)!;
+			return PlanProjection.ProjectProposed(details.Entity, entries).SnapshotDigest;
+		}
+
+		var staleDigest = await DigestAsync();
+		await ResultAsync(host, PlanEntryRpc.CreateMethod, new { planId, role = "constraint", body = "No new services." });
+		var stale = await CallAsync(host, PlanEntryRpc.ConfirmPlanMethod, new { planId, snapshotDigest = staleDigest });
+		var confirmed = await ResultAsync(host, PlanEntryRpc.ConfirmPlanMethod, new { planId, snapshotDigest = await DigestAsync() });
+		var repeated = await ResultAsync(host, PlanEntryRpc.ConfirmPlanMethod, new { planId, snapshotDigest = await DigestAsync() });
+
+		await Assert.That(stale.GetProperty("error").ToString()).Contains("Plan snapshot is stale");
+		await Assert.That(confirmed.GetProperty("confirmed").GetBoolean()).IsTrue();
+		await Assert.That(confirmed.GetProperty("previousStatus").GetString()).IsEqualTo("in-progress");
+		await Assert.That(confirmed.GetProperty("entity").GetProperty("status").GetString()).IsEqualTo("ready");
+		await Assert.That(repeated.GetProperty("confirmed").GetBoolean()).IsFalse();
+		await Assert.That(repeated.GetProperty("previousStatus").GetString()).IsEqualTo("ready");
 	}
 }

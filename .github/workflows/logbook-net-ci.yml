@@ -153,3 +153,23 @@ jobs:
         env:
           AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:5433/packed_tool
         run: bun logbook-net/tools/check-slices.ts --candidate-cli "$RUNNER_TEMP/tools/agent-logbook"
+
+  ui-resources:
+    # The two MCP UI bundles in the .NET MCP project must equal the bundles that the TypeScript release builds.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the TypeScript packages
+        working-directory: logbook
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:dev
+      - name: Check the copied UI bundles against the TypeScript build
+        run: bun logbook-net/tools/export-ui-resources.ts --check
