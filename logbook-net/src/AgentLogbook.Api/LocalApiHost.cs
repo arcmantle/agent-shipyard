@@ -48,7 +48,16 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, listenPort: 0, cancellationToken);
+
+	/// <summary>Starts the host as above, on <paramref name="listenPort"/> of 127.0.0.1. A port of 0 lets the OS choose.</summary>
+	public static async Task<LocalApiHost> StartAsync(
+		string toolVersion,
+		Func<string, string?> getEnvironmentVariable,
+		string osUserName,
+		int listenPort,
+		CancellationToken cancellationToken = default) =>
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, cancellationToken);
 
 	/// <summary>Starts the host with the instruction defaults that <paramref name="createBundle"/> gives for the tool version. The tests use it to change the instruction text.</summary>
 	internal static async Task<LocalApiHost> StartAsync(
@@ -56,11 +65,20 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
 		Func<string, InstructionBundle> createBundle,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default) =>
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort: 0, cancellationToken);
+
+	private static async Task<LocalApiHost> StartAsync(
+		string toolVersion,
+		Func<string, string?> getEnvironmentVariable,
+		string osUserName,
+		Func<string, InstructionBundle> createBundle,
+		int listenPort,
+		CancellationToken cancellationToken)
 	{
 		try
 		{
-			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, cancellationToken);
+			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort, cancellationToken);
 		}
 		catch (Exception exception) when (exception is LocalPostgresSettingsException or ShipyardDataFolderException
 			or Npgsql.NpgsqlException or UnrecognizedSchemaException or InvalidOperationException or ArgumentException
@@ -76,6 +94,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
 		Func<string, InstructionBundle> createBundle,
+		int listenPort,
 		CancellationToken cancellationToken)
 	{
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
@@ -119,7 +138,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 					DataSource = dataSource,
 					ToolVersion = toolVersion,
 					ListenAddress = IPAddress.Loopback,
-					ListenPort = 0,
+					ListenPort = listenPort,
 					OnStopRequested = stopRequested.Cancel,
 				},
 				cancellationToken);

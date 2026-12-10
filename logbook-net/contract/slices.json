@@ -604,6 +604,15 @@
 			"storage": []
 		},
 		{
+			"id": "site-command",
+			"claimed": true,
+			"description": "The site command: --stop (parity cases for the human and JSON output, the invalid port, the help and the command help), --foreground (hidden, as in TypeScript) and the default start in the background. The live site is the Local API host on the chosen port (default 4173): it serves the embedded site, /site-config.json, /events and the API (slice site-hosting). Discovery is the Local API discovery file, which names the port of the running host, and control is the local path POST /local/host/stop (the TypeScript path is /__agent_issues/stop; product rename). Only one Local API host runs for each Shipyard data folder, so the command fails when another host already runs. The command has no --db option and its output has no dbPath (the SQLite backend is removed), and the foreground JSON has the field defaultTenant of the Local host. No case drives --foreground or the background start, because they run a server that outlives the command; the .NET tests (SiteCommandTests) cover them. The TypeScript invalid port error is an escaped Internal Error with a stack trace; the .NET tool prints one line with the command name.",
+			"surfaces": [
+				"cli:site"
+			],
+			"storage": []
+		},
+		{
 			"id": "site-hosting",
 			"claimed": true,
 			"description": "What the website needs from the API hosts besides /api: the stream GET /events, GET /site-config.json and the served files of the site. Both the Local API host and the production API host serve them. The site files are the build output of web/site, embedded in the asset project AgentLogbook.SiteAssets (tools/export-site-assets.ts copies the output and the CI job site-assets rejects drift); each file has its own route, the root path and /index.html serve the entry page, and a path that names no file keeps the answer of the host for an unknown path (the TypeScript hosted site answers HTTP 404 with the text Not Found). /site-config.json lists the tenant of the login (this host has one tenant for each login) and has an empty dbPath, as the hosted TypeScript site does. /events and /site-config.json answer HTTP 401 without a login; the TypeScript site routes of the cases do not check the login, so the 401 and the security headers (the hosted TypeScript site sets them, and the cases cannot reach that code) are tested in .NET (SiteHostingTests). /events sends one connected event and then the change events of a project mutation of the same tenant (POST /api/project-mutation); the TypeScript API host also sends the change events of the write methods of /rpc, which the .NET host does not yet. The case served-files observes the status and the headers of the entry page only, because the bytes of the site bundle differ by design between the releases. The served files are no route in the TypeScript source, so the inventory has no surface for them: the case served-files is owned with the surface route:GET /site-config.json (siteRoutePath in tools/src/cases.ts).",
@@ -649,13 +658,6 @@
 			"reason": "Ported and tested in .NET (CloudMigrateCommandTests), with parity cases for its failures (no remote saved login, with and without --json, and an unknown option). The success path, the dry-run output and the help need a remote service with a remote saved login, which no case can create, and the TypeScript help has no entry for cloud migrate.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "CLI family: site",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:site"
 			]
 		},
 		{

@@ -1,0 +1,15 @@
+{
+	"id": "cli/site-stop-invalid-port",
+	"surface": "cli",
+	"workspace": {
+		"folder": "site-stop-invalid-port-project"
+	},
+	"stdout": "text",
+	"expectExitCode": 1,
+	"argv": [
+		"site",
+		"--stop",
+		"--port",
+		"70000"
+	]
+}

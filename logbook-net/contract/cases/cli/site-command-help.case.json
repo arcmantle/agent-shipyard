@@ -1,0 +1,12 @@
+{
+	"id": "cli/site-command-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "site-command-help-project"
+	},
+	"stdout": "text",
+	"argv": [
+		"help",
+		"site"
+	]
+}

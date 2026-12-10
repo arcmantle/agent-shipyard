@@ -3036,5 +3036,23 @@
 		"match": "^Internal Error: Invalid port: abc\\n[\\s\\S]*$",
 		"replace": "agent-logbook kanban: Invalid port: abc\n",
 		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name)."
+	},
+	{
+		"id": "site-invalid-port-error-line",
+		"cases": "cli/site-invalid-port",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: Invalid port: abc\\n[\\s\\S]*$",
+		"replace": "agent-logbook site: Invalid port: abc\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name)."
+	},
+	{
+		"id": "site-stop-invalid-port-error-line",
+		"cases": "cli/site-stop-invalid-port",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: Invalid port: 70000\\n[\\s\\S]*$",
+		"replace": "agent-logbook site: Invalid port: 70000\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name)."
 	}
 ]
