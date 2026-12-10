@@ -35,6 +35,16 @@ internal sealed partial class EntitySession
 		}
 
 		var issues = request.Issues ?? throw new EntityException("input.issues is not iterable");
+		if (issues.Count == 0)
+		{
+			throw new EntityException("Issue-breakdown input must have a non-empty issues array.");
+		}
+
+		if (IssueBreakdownInput.FindInvalidIssue(issues) is { } invalid)
+		{
+			throw new EntityException($"Issue-breakdown input has an invalid issue at index {invalid}.");
+		}
+
 		var digest = IssueBreakdownDigest.Compute(target.Id, target.Reference, issues);
 		var snapshot = new JsonObject { ["targetId"] = target.Id, ["targetReference"] = target.Reference, ["issues"] = issues.DeepClone(), ["snapshotDigest"] = digest };
 		var id = Guid.NewGuid().ToString("D");

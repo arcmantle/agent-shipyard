@@ -148,4 +148,65 @@ public class IssueBreakdownStoreTests
 		await Assert.That(notAnId!.Message).IsEqualTo("Issue-breakdown draft not found.");
 		await Assert.That(draft.Status).IsEqualTo("active");
 	}
+
+	[Test]
+	[Arguments("no-issues")]
+	[Arguments("issue-is-null")]
+	[Arguments("issue-is-a-string")]
+	[Arguments("empty-key")]
+	[Arguments("title-is-a-number")]
+	[Arguments("missing-outcome")]
+	[Arguments("scope-is-a-string")]
+	[Arguments("criterion-is-empty")]
+	[Arguments("missing-relation-references")]
+	[Arguments("relation-is-not-an-object")]
+	[Arguments("relation-without-type")]
+	[Arguments("relation-target-is-empty")]
+	[Arguments("parent-key-is-a-number")]
+	[Arguments("plan-entry-id-is-a-number")]
+	public async Task A_draft_with_input_that_breaks_the_shape_rules_is_refused_and_keeps_the_active_draft(string fault)
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		var kept = await Draft(fixture, Issue("kept"));
+		var bad = Issue("bad");
+		JsonArray issues = fault switch
+		{
+			"no-issues" => new JsonArray(),
+			"issue-is-null" => new JsonArray(Issue("good"), null),
+			"issue-is-a-string" => new JsonArray(Issue("good"), "text"),
+			_ => new JsonArray(Mutate(bad, fault)),
+		};
+
+		var failure = await Assert.ThrowsAsync<EntityException>(() =>
+			EntityStore.CreateIssueBreakdownDraftAsync(fixture.Runtime, Tenant, Project, "alice", new CreateIssueBreakdownDraftRequest(fixture.Initiative.Id, issues)));
+		var latest = await EntityStore.GetLatestIssueBreakdownDraftAsync(fixture.Runtime, Tenant, Project, fixture.Initiative.Id);
+
+		await Assert.That(failure!.Message).IsEqualTo(fault == "no-issues"
+			? "Issue-breakdown input must have a non-empty issues array."
+			: $"Issue-breakdown input has an invalid issue at index {(fault is "issue-is-null" or "issue-is-a-string" ? 1 : 0)}.");
+		await Assert.That(latest.Id).IsEqualTo(kept.Id);
+		await Assert.That(latest.Status).IsEqualTo("active");
+	}
+
+	private static JsonObject Mutate(JsonObject issue, string fault)
+	{
+		switch (fault)
+		{
+			case "empty-key": issue["key"] = ""; break;
+			case "title-is-a-number": issue["title"] = 5; break;
+			case "missing-outcome": issue.Remove("outcome"); break;
+			case "scope-is-a-string": issue["scope"] = "Scope."; break;
+			case "criterion-is-empty": issue["acceptanceCriteria"] = new JsonArray(""); break;
+			case "missing-relation-references": issue.Remove("relationReferences"); break;
+			case "relation-is-not-an-object": issue["relationReferences"] = new JsonArray("blocks"); break;
+			case "relation-without-type": issue["relationReferences"] = new JsonArray(new JsonObject { ["targetKey"] = "a" }); break;
+			case "relation-target-is-empty": issue["relationReferences"] = new JsonArray(new JsonObject { ["relationType"] = "blocks", ["targetKey"] = "" }); break;
+			case "parent-key-is-a-number": issue["parentKey"] = 1; break;
+			case "plan-entry-id-is-a-number": issue["planEntryIds"] = new JsonArray(1); break;
+			default: throw new ArgumentOutOfRangeException(nameof(fault), fault, null);
+		}
+
+		return issue;
+	}
 }

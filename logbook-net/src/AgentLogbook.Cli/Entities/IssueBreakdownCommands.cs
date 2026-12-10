@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Storage;
+using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Cli.Entities;
@@ -34,10 +35,10 @@ internal sealed partial class IssueBreakdownCommand : EntityCommand, ISubcommand
 			_ => Task.FromResult(PrintHelp(invocation)),
 		};
 
-	/// <summary>The command without a subcommand prints its help and succeeds, as the TypeScript command does.</summary>
+	/// <summary>The command without a subcommand prints its help and succeeds, as the TypeScript command does. The JSON is the help payload of the whole CLI with this command in it.</summary>
 	private static int PrintHelp(CliInvocation invocation)
 	{
-		CliOutput.Write(invocation, IssueBreakdownSpecs.IssueBreakdown, MetadataRenderer.RenderCommandHelp);
+		CliOutput.Write(invocation, MetadataPayloads.Help(invocation.Catalog, IssueBreakdownSpecs.IssueBreakdown), MetadataRenderer.RenderHelp);
 		return 0;
 	}
 
@@ -122,34 +123,13 @@ internal sealed partial class IssueBreakdownCommand : EntityCommand, ISubcommand
 			throw new CommandInputException("Issue-breakdown input must be a JSON object with a non-empty issues array.");
 		}
 
-		for (var index = 0; index < issues.Count; index++)
+		if (IssueBreakdownInput.FindInvalidIssue(issues) is { } invalid)
 		{
-			if (!IsIssue(issues[index]))
-			{
-				throw new CommandInputException($"Issue-breakdown input has an invalid issue at index {index}.");
-			}
+			throw new CommandInputException($"Issue-breakdown input has an invalid issue at index {invalid}.");
 		}
 
 		return issues;
 	}
-
-	private static bool IsIssue(JsonNode? node) =>
-		node is JsonObject issue
-		&& NonEmpty(issue["key"]) && NonEmpty(issue["title"]) && NonEmpty(issue["outcome"]) && NonEmpty(issue["workMode"])
-		&& IsTextArray(issue["scope"]) && IsTextArray(issue["acceptanceCriteria"])
-		&& issue["relationReferences"] is JsonArray relations && relations.All(IsRelation)
-		&& (!issue.ContainsKey("parentKey") || NonEmpty(issue["parentKey"]));
-
-	private static bool IsRelation(JsonNode? node) =>
-		node is JsonObject relation
-		&& NonEmpty(relation["relationType"])
-		&& (!relation.ContainsKey("targetId") || NonEmpty(relation["targetId"]))
-		&& (!relation.ContainsKey("targetKey") || NonEmpty(relation["targetKey"]))
-		&& (!relation.ContainsKey("targetReference") || NonEmpty(relation["targetReference"]));
-
-	private static bool IsTextArray(JsonNode? node) => node is JsonArray array && array.All(NonEmpty);
-
-	private static bool NonEmpty(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0;
 
 	[GeneratedRegex("^[a-f0-9]{64}\\z")]
 	private static partial Regex DigestPattern();

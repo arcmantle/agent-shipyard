@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
 import { createNormalizer } from "./normalize.ts";
 
@@ -39,4 +40,13 @@ test("a snapshot digest is a placeholder, and a content hash is not", () => {
 	const a = "a".repeat(64), b = "b".repeat(64);
 	const out = createNormalizer()({ snapshotDigest: a, contentHash: a, text: `Snapshot: ${a}\nSnapshot: ${b}\nSnapshot: ${a}` });
 	expect(out).toEqual({ contentHash: a, snapshotDigest: "<digest#1>", text: "Snapshot: <digest#1>\nSnapshot: <digest#2>\nSnapshot: <digest#1>" });
+});
+
+test("a snapshot digest of a draft is checked against its target and issues before it becomes a placeholder", () => {
+	const draft = { targetId: "t-1", targetReference: "INIT_X", issues: [{ key: "a", title: "A" }] };
+	const digest = createHash("sha256").update(JSON.stringify(draft)).digest("hex");
+	expect(createNormalizer()({ ...draft, snapshotDigest: digest })).toEqual({ ...draft, snapshotDigest: "<digest#1>" });
+	expect(createNormalizer()({ result: { draft: { ...draft, snapshotDigest: digest } } })).toEqual({ result: { draft: { ...draft, snapshotDigest: "<digest#1>" } } });
+	expect(() => createNormalizer()({ ...draft, snapshotDigest: "c".repeat(64) })).toThrow(/is not the SHA-256 of the target and issues/);
+	expect(() => createNormalizer()({ ...draft, issues: [{ key: "b", title: "A" }], snapshotDigest: digest })).toThrow(/is not the SHA-256/);
 });

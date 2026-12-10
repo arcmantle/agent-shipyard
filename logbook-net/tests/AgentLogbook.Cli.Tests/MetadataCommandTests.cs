@@ -70,6 +70,23 @@ public class MetadataCommandTests
 	}
 
 	[Test]
+	public async Task The_issue_breakdown_command_without_a_subcommand_prints_the_help_payload_as_JSON()
+	{
+		// The TypeScript command prints the help payload of the whole CLI with its own command in it. The recorded payload lists commands
+		// that this release does not port, so the Parity corpus has no case for it.
+		var (exit, output, error) = Run("issue-breakdown", "--json");
+		var (_, expected, _) = Run("help", "issue-breakdown", "--json");
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(error).IsEmpty();
+		await Assert.That(output).IsEqualTo(expected);
+		using var document = Json(output);
+		await Assert.That(document.RootElement.EnumerateObject().Select(property => property.Name))
+			.IsEquivalentTo(["name", "summary", "globalOptions", "commands", "discovery", "command"]);
+		await Assert.That(document.RootElement.GetProperty("command").GetProperty("name").GetString()).IsEqualTo("issue-breakdown");
+	}
+
+	[Test]
 	[Arguments("project-identity")]
 	[Arguments("create")]
 	[Arguments("show")]
