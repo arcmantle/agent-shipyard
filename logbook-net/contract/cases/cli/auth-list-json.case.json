@@ -1,0 +1,14 @@
+{
+	"id": "cli/auth-list-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-list-json-project"
+	},
+	"stdout": "json",
+	"fakeCredentialStore": true,
+	"argv": [
+		"auth",
+		"list",
+		"--json"
+	]
+}

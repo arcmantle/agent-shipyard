@@ -1,0 +1,16 @@
+{
+	"id": "cli/auth-logout-unknown",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-logout-unknown-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"auth",
+		"logout",
+		"work",
+		"--json"
+	]
+}

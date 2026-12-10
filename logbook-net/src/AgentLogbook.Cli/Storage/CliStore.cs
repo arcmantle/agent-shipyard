@@ -5,6 +5,7 @@ using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Serve;
 using AgentLogbook.Client;
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Core.Synchronize;
@@ -27,7 +28,7 @@ internal static class CliStore
 	public static bool IsReportable(Exception exception) => exception is ShipyardDataFolderException or InvalidBackendRouteException
 		or LocalApiUnavailableException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
 		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or BackfillKindException or JsonException or UriFormatException
-		or ArchiveException or SynchronizeException;
+		or ArchiveException or SynchronizeException or SavedLoginException;
 
 	/// <summary>Prints a failure and returns the exit code: <c>{"error":"..."}</c> with <c>--json</c>, else <c>agent-logbook &lt;command&gt;: ...</c>.</summary>
 	public static int Fail(CliInvocation invocation, string command, string message)

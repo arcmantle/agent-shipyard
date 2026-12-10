@@ -1,0 +1,14 @@
+{
+	"id": "cli/auth-switch-local-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-switch-local-human-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"argv": [
+		"auth",
+		"switch",
+		"local"
+	]
+}

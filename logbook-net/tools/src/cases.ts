@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+/** A remote saved login that exists before the case runs. The recorder writes it in the format of the implementation that runs the case. */
+export type SavedLoginSeed = { name: string; serviceUrl: string; tenantId: string; userId: string; displayName?: string; accessToken: string; expiresAt: string };
 export type CliCase = {
 	id: string;
 	surface: "cli";
@@ -12,6 +14,8 @@ export type CliCase = {
 	expectExitCode?: number;
 	/** The TypeScript command writes the operating-system credential store (the saved login). The recorder then puts a fake credential tool first in PATH, so the real store is never touched. */
 	fakeCredentialStore?: boolean;
+	/** Remote saved logins that exist before the case runs (the last one is active). Needs fakeCredentialStore. A real login needs a person and a real Azure tenant, so a case cannot create one. */
+	savedLogins?: SavedLoginSeed[];
 };
 /**
  * `unordered` lists JSON Pointers into the response `result` of an array whose order the TypeScript host leaves open (a read without ORDER BY, or an order by
@@ -78,6 +82,11 @@ export function validateCase(value: unknown, source: string): Case {
 		}
 		if (item.needsStore !== undefined && (item.surface !== "mcp" || typeof item.needsStore !== "boolean")) return fail("needsStore must be a boolean and applies to mcp cases only");
 		if (item.fakeCredentialStore !== undefined && (item.surface !== "cli" || typeof item.fakeCredentialStore !== "boolean")) return fail("fakeCredentialStore must be a boolean and applies to cli cases only");
+		if (item.savedLogins !== undefined) {
+			const valid = item.surface === "cli" && item.fakeCredentialStore === true && Array.isArray(item.savedLogins) && item.savedLogins.length > 0
+				&& item.savedLogins.every((login: Record<string, unknown>) => ["name", "serviceUrl", "tenantId", "userId", "accessToken", "expiresAt"].every((key) => typeof login[key] === "string" && login[key] !== "") && (login.displayName === undefined || typeof login.displayName === "string"));
+			if (!valid) return fail("savedLogins must be a non-empty list of saved logins (name, serviceUrl, tenantId, userId, accessToken, expiresAt, optional displayName) and applies to cli cases with fakeCredentialStore");
+		}
 		if (item.surface === "cli") {
 			if (item.stdout !== "json" && item.stdout !== "text") return fail("stdout must be json or text");
 			if (item.expectExitCode !== undefined && !Number.isInteger(item.expectExitCode)) return fail("expectExitCode must be an integer");

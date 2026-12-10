@@ -1,0 +1,17 @@
+{
+	"id": "cli/auth-login-json-missing-name",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-login-json-missing-name-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"auth",
+		"login",
+		"--json",
+		"--url",
+		"https://example.test"
+	]
+}

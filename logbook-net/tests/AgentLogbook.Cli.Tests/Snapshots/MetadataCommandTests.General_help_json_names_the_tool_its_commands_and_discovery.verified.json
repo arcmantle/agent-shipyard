@@ -219,6 +219,42 @@
       ]
     },
     {
+      "name": "auth list",
+      "summary": "List saved logins in switching order and mark the active saved login.",
+      "usage": [
+        "agent-logbook auth list"
+      ]
+    },
+    {
+      "name": "auth login",
+      "summary": "Discover a remote service\u0027s Entra configuration and create or refresh a named saved login.",
+      "usage": [
+        "agent-logbook auth login",
+        "agent-logbook auth login --name \u003Cname\u003E --url \u003Curl\u003E"
+      ]
+    },
+    {
+      "name": "auth logout",
+      "summary": "Remove a remote saved login.",
+      "usage": [
+        "agent-logbook auth logout [name]"
+      ]
+    },
+    {
+      "name": "auth status",
+      "summary": "Show the active saved login and its destination and identity details.",
+      "usage": [
+        "agent-logbook auth status"
+      ]
+    },
+    {
+      "name": "auth switch",
+      "summary": "Activate a named saved login or advance to the next saved login.",
+      "usage": [
+        "agent-logbook auth switch [name]"
+      ]
+    },
+    {
       "name": "export",
       "summary": "Export a project archive.",
       "usage": [

@@ -1,0 +1,16 @@
+{
+	"id": "cli/auth-switch-unknown",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-switch-unknown-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"auth",
+		"switch",
+		"work",
+		"--json"
+	]
+}

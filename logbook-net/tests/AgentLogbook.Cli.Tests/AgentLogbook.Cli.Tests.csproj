@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TUnit" />
+    <Compile Include="../Shared/FakeCredentialTools.cs" Link="Shared/FakeCredentialTools.cs" />
     <Compile Include="../Shared/Snapshot.cs" Link="Shared/Snapshot.cs" />
     <Compile Include="../Shared/SnapshotOrphanTests.cs" Link="Shared/SnapshotOrphanTests.cs" />
     <PackageReference Include="Testcontainers.PostgreSql" />

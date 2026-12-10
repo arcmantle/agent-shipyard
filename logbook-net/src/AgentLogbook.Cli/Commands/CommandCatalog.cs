@@ -78,7 +78,9 @@ public sealed class CommandCatalog
 		foreach (var command in commands)
 		{
 			var spec = command.Spec;
-			var node = new Command(spec.Name, spec.Summary);
+			// A name of two words, such as `auth list`, is a subcommand of a node for its first word.
+			var words = spec.Name.Split(' ');
+			var node = new Command(words[^1], spec.Summary);
 			AddGlobalOptions(node);
 			if (command is ISubcommandCommand family)
 			{
@@ -116,10 +118,30 @@ public sealed class CommandCatalog
 				});
 			}
 
-			root.Subcommands.Add(node);
+			GroupNode(root, words).Subcommands.Add(node);
 		}
 
 		return root;
+	}
+
+	/// <summary>The node that holds the command of <paramref name="words"/>: the root for one word, else the group node of the first word (made on first use).</summary>
+	private static Command GroupNode(Command root, string[] words)
+	{
+		if (words.Length == 1)
+		{
+			return root;
+		}
+
+		var group = root.Subcommands.FirstOrDefault(existing => existing.Name == words[0]);
+		if (group is null)
+		{
+			group = new Command(words[0], $"The {words[0]} commands.");
+			AddGlobalOptions(group);
+			group.SetAction(_ => 0);
+			root.Subcommands.Add(group);
+		}
+
+		return group;
 	}
 
 	private static void AddGlobalOptions(Command command)

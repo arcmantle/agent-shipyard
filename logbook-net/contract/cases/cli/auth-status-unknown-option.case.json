@@ -1,0 +1,15 @@
+{
+	"id": "cli/auth-status-unknown-option",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-status-unknown-option-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"expectExitCode": 1,
+	"argv": [
+		"auth",
+		"status",
+		"--bogus"
+	]
+}

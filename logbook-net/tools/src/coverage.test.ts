@@ -58,7 +58,7 @@ test("registering an uncovered surface in a claimed slice fails the check", () =
 		changed.notYetPorted = changed.notYetPorted.filter((entry) => entry.surfaces.length > 0);
 		return development({ sliceFile: changed });
 	};
-	expect(claim("cli:auth list").some((error) => error.includes("cli:auth list needs a --help or help <command> case"))).toBe(true);
+	expect(claim("cli:auth login")).toContain("slice walking-skeleton: cli:auth login needs a --json success case");
 	expect(claim("rpc:inspectInstructionResetAll")).toContain("slice walking-skeleton: rpc:inspectInstructionResetAll needs an RPC case");
 	expect(claim("mcp:initiative_bundle")).toContain("slice walking-skeleton: mcp:initiative_bundle needs an MCP tools/call case");
 	expect(claim("route:GET /api/project-debt").some((error) => error.includes("needs a site case"))).toBe(true);
@@ -149,7 +149,7 @@ test("a case is classified by the command that it drives", () => {
 	expect([...indexCases([bare(["help", "--help"])], inventory).cli.get("cli:help")!]).toEqual(["help"]);
 	expect([...indexCases([bare(["help"])], inventory).cli.get("cli:help")!]).toEqual(["human"]);
 	expect([...indexCases([bare(["help", "--bogus"], 1)], inventory).cli.get("cli:help")!]).toEqual(["error"]);
-	expect(index.cli.get("cli:auth login")).toBeUndefined();
+	expect(index.cli.get("cli:agent init")).toBeUndefined();
 	expect(inventorySurfaces(inventory).filter((surface) => surface.kind === "website-route").length).toBeGreaterThan(30);
 });
 

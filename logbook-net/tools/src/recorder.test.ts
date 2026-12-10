@@ -201,3 +201,33 @@ test("fakeCredentialStore applies to cli cases and must be a boolean", () => {
 	expect(() => validateCase({ ...base, fakeCredentialStore: "yes" }, "f")).toThrow(CaseError);
 	expect(() => validateCase({ id: "mcp/x", surface: "mcp", workspace: { folder: "x" }, steps: [{ method: "initialize" }], fakeCredentialStore: true }, "f")).toThrow(CaseError);
 });
+
+const seededLogin = { name: "work", serviceUrl: "https://logbook.example.test", tenantId: "t", userId: "u", accessToken: "fake", expiresAt: "2099-01-01T00:00:00.000Z" };
+
+test("savedLogins are written in the format of the implementation that runs the case", async () => {
+	if (process.platform === "win32") return;
+	const reader = path.join(dir, "saved-login-cli.mjs");
+	writeFileSync(reader, `
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+const store = JSON.parse(readFileSync(process.env.FAKE_CREDENTIAL_STORE, "utf8"));
+const file = path.join(process.env.HOME, ".agent-shipyard", "logbook", "saved-logins.json");
+console.log(JSON.stringify({ keys: Object.keys(store), file: existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null }));
+`);
+	const seeded = cliCase([], { fakeCredentialStore: true, savedLogins: [seededLogin] });
+	const legacy = (await recordCli({ command: [process.execPath, reader], timeoutMs: 10000 }, seeded)).stdout as { keys: string[]; file: unknown };
+	expect(legacy.keys).toEqual(["agent-issues-auth:sessions"]);
+	expect(legacy.file).toBeNull();
+	const net = (await recordCli({ command: [process.execPath, reader], timeoutMs: 10000, savedLoginFormat: "net" }, seeded)).stdout as { keys: string[]; file: { activeName: string; logins: Record<string, unknown>[] } };
+	expect(net.keys).toEqual(["agent-logbook-auth:login:work"]);
+	expect(net.file.activeName).toBe("work");
+	expect(JSON.stringify(net.file)).not.toContain("fake");
+});
+
+test("savedLogins need fakeCredentialStore, a cli case and complete logins", () => {
+	const base = { id: "cli/x", surface: "cli", workspace: { folder: "x" }, argv: [], stdout: "json", fakeCredentialStore: true };
+	expect(validateCase({ ...base, savedLogins: [seededLogin] }, "f")).toBeDefined();
+	expect(() => validateCase({ ...base, savedLogins: [] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...base, savedLogins: [{ name: "work" }] }, "f")).toThrow(CaseError);
+	expect(() => validateCase({ ...base, fakeCredentialStore: undefined, savedLogins: [seededLogin] }, "f")).toThrow(CaseError);
+});

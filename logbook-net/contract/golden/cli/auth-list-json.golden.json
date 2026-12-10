@@ -1,0 +1,16 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": {
+		"command": "auth-list",
+		"logins": [
+			{
+				"active": true,
+				"login": {
+					"kind": "local",
+					"name": "local"
+				}
+			}
+		]
+	}
+}

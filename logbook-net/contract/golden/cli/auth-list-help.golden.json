@@ -1,0 +1,5 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdout": "auth list\n\nList saved logins in switching order and mark the active saved login.\n\nUsage:\n  agent-issues auth list\n\nOptions:\n  --db <path> | Use a specific SQLite database path.\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-issues auth list\n  agent-issues auth list --json\n\nNotes:\n  The permanent local login is listed first, followed by remote saved logins in creation order.\n  Never prints raw access tokens, in either human or --json output.\n\nOutput:\n  Human-readable:\n    One line per saved login, with * marking the active login\n  JSON fields:\n    command\n    logins\n"
+}

@@ -1,0 +1,14 @@
+{
+	"id": "cli/auth-status-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-status-json-project"
+	},
+	"stdout": "json",
+	"fakeCredentialStore": true,
+	"argv": [
+		"auth",
+		"status",
+		"--json"
+	]
+}

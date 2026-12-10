@@ -1,0 +1,14 @@
+{
+	"id": "cli/auth-logout-help",
+	"surface": "cli",
+	"workspace": {
+		"folder": "auth-logout-help-project"
+	},
+	"stdout": "text",
+	"fakeCredentialStore": true,
+	"argv": [
+		"auth",
+		"logout",
+		"--help"
+	]
+}

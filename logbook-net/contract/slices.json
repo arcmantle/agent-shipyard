@@ -418,6 +418,18 @@
 			"storage": []
 		},
 		{
+			"id": "saved-login",
+			"claimed": true,
+			"description": "The auth commands list, logout, status and switch (auth login is ported and tested in .NET but has no parity case, see notYetPorted), and the routing of the CLI and the MCP server by the active saved login. The permanent local login is the default and needs no storage. A remote login keeps its choice (names, service URL, identity, expiry, active name) in saved-logins.json in the Logbook subfolder of the Shipyard data folder, and its secrets (access token and refresh state) in the operating-system credential store, one entry for each login; the TypeScript tool keeps both in one credential entry, so the .NET tool reads no credential store until a remote login exists. Service discovery reads /.well-known/agent-logbook (the Website contract), and the sign-in uses MSAL with the device-code flow. The parity cases set fakeCredentialStore. A case can list savedLogins, which the recorder writes before the run in the format of the implementation that runs the case (the TypeScript credential entry, or the .NET file and credential entries), so the local and the remote output of list, status, switch and logout and their errors have cases. A real device-code sign-in needs a person and a real Azure tenant, so a case cannot create a login: the success path of auth login, the token renewal and the routing are .NET tests with a fake credential tool and a fake Entra client. With --json, the sign-in text goes to standard error, so standard output stays one JSON document. The command auth without a subcommand has no parity case, because the error text is a clipanion text.",
+			"surfaces": [
+				"cli:auth list",
+				"cli:auth logout",
+				"cli:auth status",
+				"cli:auth switch"
+			],
+			"storage": []
+		},
+		{
 			"id": "canonical-chains",
 			"claimed": true,
 			"description": "Canonical-chain export and import and the history diagnostics through the Local API host and the TypeScript HttpStore: exportCanonicalChains, importCanonicalChains and getHistoryDiagnostics. The export reads every entity, glossary, term, comment and Plan entry of the tenant with its head and reverse deltas, the completion observations and the users. The import compares the bundle with the stored chains first, takes the new records, advances the records that the bundle extends, and rejects a divergent or stale record with the stored head and no change. The diagnostics measure the bytes and the length of the stored histories, and the deepest reconstruction that the host process has done for a tenant. The .NET host forgets that depth when the tenant has no stored history, because a Local API host serves one tenant for a whole run and the tables of a parity case are emptied between cases. The export lists the rows of a table by creation time and ID, where the TypeScript store lists them in the order of the stored rows, which depends on earlier updates. The cases therefore use an empty tenant for the export, and a bundle of three records for the import; the .NET tests and the storage tests that need two tenants (they run on the authenticated test host) cover the export of stored data, the exact-once import, the extension check and the rollback. The project archive, the migration bundle and the CLI commands export and import need the migration bundle and are not part of this claim.",
@@ -525,17 +537,6 @@
 			]
 		},
 		{
-			"group": "CLI family: auth",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:auth list",
-				"cli:auth login",
-				"cli:auth logout",
-				"cli:auth status",
-				"cli:auth switch"
-			]
-		},
-		{
 			"group": "CLI family: meta",
 			"reason": "The general help, the help command and capabilities print every command, so their output matches the TypeScript result only when all commands are ported. Their per-command help and error cases already exist.",
 			"surfaces": [
@@ -544,8 +545,15 @@
 			]
 		},
 		{
+			"group": "CLI family: auth",
+			"reason": "Ported and tested in .NET (AuthCommandTests), with parity cases for its errors and help. The --json success and the human output need a device-code sign-in that a person completes in a browser against a real Azure tenant, so neither implementation can run it in a case.",
+			"surfaces": [
+				"cli:auth login"
+			]
+		},
+		{
 			"group": "CLI family: cloud",
-			"reason": "Blocked by the auth slice. The TypeScript command pushes the local tenant to the active remote saved login (service URL, token and tenant) and cannot run without one. The .NET tool has no saved login besides the local login, and the auth commands are not ported, so the command has no destination. The bundle RPC methods it needs are ported in the migration-bundle slice.",
+			"reason": "Owned by a later Port slice. The TypeScript command pushes the local tenant to the active remote saved login (service URL, token and tenant). The saved login is ported in the saved-login slice, and the bundle RPC methods it needs are ported in the migration-bundle slice.",
 			"surfaces": [
 				"cli:cloud migrate"
 			]
