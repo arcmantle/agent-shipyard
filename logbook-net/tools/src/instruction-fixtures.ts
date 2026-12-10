@@ -33,16 +33,30 @@ export function fixtureBundle(version: string): FixtureBundle {
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
+type SqlDatabase = { unsafe(sql: string, values?: unknown[]): PromiseLike<unknown> };
+
 /** Installs the fixture releases with the rules of `installInstructionBundle` of the TypeScript host (items by key, the hash of their JSON text). */
-export async function installFixturesWithSql(database: { unsafe(sql: string, values?: unknown[]): PromiseLike<unknown> }): Promise<void> {
-	for (const bundle of loadInstructionFixtures()) {
-		const items = [...bundle.items].sort((first, second) => (first.key < second.key ? -1 : first.key > second.key ? 1 : 0)).map((item) => ({ key: item.key, kind: item.kind, body: item.body }));
-		await database.unsafe("INSERT INTO instruction_bundles (version, content_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING", [bundle.version, hash(JSON.stringify(items))]);
-		for (const item of items) {
-			await database.unsafe(
-				"INSERT INTO instruction_defaults (version, item_key, kind, body, revision, content_hash) VALUES ($1, $2, $3, $4, 1, $5) ON CONFLICT DO NOTHING",
-				[bundle.version, item.key, item.kind, item.body, hash(item.body)]
-			);
-		}
+export async function installFixturesWithSql(database: SqlDatabase): Promise<void> {
+	for (const bundle of loadInstructionFixtures()) await installBundleWithSql(database, bundle);
+}
+
+/**
+ * Makes the release `release` of a database hold the items of the fixture release, in place of the defaults that the host imported for it. The .NET site
+ * routes read the release of the host (its tool version), so a site case reads the fixture items through this. Test-only: it replaces release rows that only the parity database holds.
+ */
+export async function replaceReleaseWithFixture(database: SqlDatabase, release: string, fixtureRelease = CLI_FIXTURE_RELEASE): Promise<void> {
+	await database.unsafe("DELETE FROM instruction_defaults WHERE version = $1", [release]);
+	await database.unsafe("DELETE FROM instruction_bundles WHERE version = $1", [release]);
+	await installBundleWithSql(database, { ...fixtureBundle(fixtureRelease), version: release });
+}
+
+async function installBundleWithSql(database: SqlDatabase, bundle: FixtureBundle): Promise<void> {
+	const items = [...bundle.items].sort((first, second) => (first.key < second.key ? -1 : first.key > second.key ? 1 : 0)).map((item) => ({ key: item.key, kind: item.kind, body: item.body }));
+	await database.unsafe("INSERT INTO instruction_bundles (version, content_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING", [bundle.version, hash(JSON.stringify(items))]);
+	for (const item of items) {
+		await database.unsafe(
+			"INSERT INTO instruction_defaults (version, item_key, kind, body, revision, content_hash) VALUES ($1, $2, $3, $4, 1, $5) ON CONFLICT DO NOTHING",
+			[bundle.version, item.key, item.kind, item.body, hash(item.body)]
+		);
 	}
 }

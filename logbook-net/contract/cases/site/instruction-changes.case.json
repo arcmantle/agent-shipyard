@@ -1,0 +1,203 @@
+{
+	"id": "site/instruction-changes",
+	"surface": "site",
+	"instructionRelease": true,
+	"steps": [
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "fragment/outer",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "Preview inner.\n"
+					}
+				]
+			}
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "skill/demo",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "Other inner.\n"
+					},
+					{
+						"key": "fragment/outer",
+						"body": "Other outer.\n<!-- include:fragment/inner -->\n"
+					}
+				]
+			}
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "fragment/outer",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "<!-- include:fragment/nothing -->\n"
+					}
+				]
+			},
+			"expectStatus": 500,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "skill/none",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "x"
+					}
+				]
+			},
+			"expectStatus": 500,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "fragment/outer",
+				"changes": []
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "fragment/outer"
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": " ",
+				"changes": [
+					{
+						"key": "fragment/inner",
+						"body": "x"
+					}
+				]
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/preview",
+			"body": {
+				"key": "fragment/outer",
+				"changes": [
+					{
+						"key": "fragment/inner"
+					}
+				]
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "save",
+						"key": "fragment/inner",
+						"frontmatter": "",
+						"body": "Committed inner.\n",
+						"expectedRevision": 1
+					}
+				]
+			}
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "save",
+						"key": "fragment/inner",
+						"frontmatter": "",
+						"body": "Stale.\n",
+						"expectedRevision": 1
+					}
+				]
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "save",
+						"key": "skill/none",
+						"frontmatter": "",
+						"body": "x",
+						"expectedRevision": 1
+					}
+				]
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": []
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "rename",
+						"key": "fragment/inner",
+						"expectedRevision": 2
+					}
+				]
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "remove",
+						"key": "fragment/inner"
+					}
+				]
+			},
+			"expectStatus": 400
+		},
+		{
+			"post": "/api/instructions/changes",
+			"body": {
+				"changes": [
+					{
+						"operation": "remove",
+						"key": "fragment/inner",
+						"expectedRevision": 2
+					}
+				]
+			},
+			"expectStatus": 400,
+			"candidateStatus": 422
+		},
+		{
+			"get": "/api/instructions/history?key=fragment/inner"
+		}
+	]
+}

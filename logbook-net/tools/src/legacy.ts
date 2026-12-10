@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { loadInstructionFixtures } from "./instruction-fixtures.ts";
+import { CLI_FIXTURE_RELEASE, loadInstructionFixtures } from "./instruction-fixtures.ts";
 import { legacyInstallDefaultsCommand, legacyStoreMcpCommand } from "./legacy-mcp.ts";
 import type { CliTarget, RpcTarget } from "./recorder.ts";
 
@@ -86,6 +86,8 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 		siteFiles = mkdtempSync(path.join(tmpdir(), "logbook-site-files-"));
 		writeFileSync(path.join(siteFiles, "index.html"), "<!doctype html><title>parity</title>");
 		const entryPage = path.join(siteFiles, "index.html");
+		// One token store for every request, as the hosted site has: a token that a request issues is consumed by a later request.
+		const confirmationTokens = new confirmations.ConfirmationTokenStore(Date.now);
 		site = createServer((request, response) => {
 			const tenant = String(request.headers["x-parity-tenant"] ?? "");
 			const bearer = String(request.headers.authorization ?? "").replace(/^Bearer /, "");
@@ -95,8 +97,8 @@ export async function startLegacy(logbookRoot: string): Promise<Legacy> {
 				onMutation: (event: unknown) => {
 					for (const client of clients) client.write(`data: ${JSON.stringify(event)}\n\n`);
 				},
-				confirmationTokens: new confirmations.ConfirmationTokenStore(Date.now),
-				instructionVersion: () => "parity",
+				confirmationTokens,
+				instructionVersion: () => CLI_FIXTURE_RELEASE,
 				resolveAsset: (pathname: string) => pathname === "/" || pathname === "/index.html" ? { path: entryPage, contentType: "text/html; charset=utf-8" } : undefined,
 				openStore: async (scope: { projectIdentity?: string }) => ({
 					store: new core.HttpStore({ baseUrl: apiUrl, bearerToken: bearer, tenantId: tenant, projectIdentity: scope.projectIdentity }),

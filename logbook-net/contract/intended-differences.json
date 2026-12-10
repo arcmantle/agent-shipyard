@@ -3054,5 +3054,748 @@
 		"match": "^Internal Error: Invalid port: 70000\\n[\\s\\S]*$",
 		"replace": "agent-logbook site: Invalid port: 70000\n",
 		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name)."
+	},
+	{
+		"id": "site-instruction-reads-1-body-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/1/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-2-body-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/2/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-3-body-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/3/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-4-body-currentSource-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/4/body/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-4-body-defaultSource-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/4/body/defaultSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-7-body-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/7/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-8-body-revisions-0-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/8/body/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-9-body-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/9/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-10-status",
+		"cases": "site/instruction-reads",
+		"path": "/steps/10/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reads-10-body",
+		"cases": "site/instruction-reads",
+		"path": "/steps/10/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction revision not found: fragment/inner@1\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reads-11-body-currentSource-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/11/body/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-11-body-defaultSource-split",
+		"cases": "site/instruction-reads",
+		"path": "/steps/11/body/defaultSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-read-errors-9-status",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/9/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-9-body",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/9/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-10-status",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/10/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-10-body",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/10/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-11-status",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/11/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-11-body",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/11/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-12-status",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/12/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-12-body",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/12/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-13-status",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/13/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-read-errors-13-body",
+		"cases": "site/instruction-read-errors",
+		"path": "/steps/13/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction revision not found: fragment/inner@9\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-0-body-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/0/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-source-save-1-status",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/1/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-1-body",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/1/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"currentSource\":{\"body\":\"Edited inner.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\",\"revision\":2,\"type\":\"override\"},\"version\":\"2.0.0\"},\"instructionWriteError\":true,\"reason\":\"revision-conflict\"},\"error\":\"Instruction revision conflict: {\\\"key\\\":\\\"fragment/inner\\\",\\\"kind\\\":\\\"fragment\\\",\\\"body\\\":\\\"Edited inner.\\\\n\\\",\\\"source\\\":{\\\"type\\\":\\\"override\\\",\\\"revision\\\":2,\\\"contentHash\\\":\\\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\\\",\\\"defaultVersion\\\":\\\"2.0.0\\\"},\\\"version\\\":\\\"2.0.0\\\"}\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-2-status",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/2/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-2-body",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/2/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"currentSource\":{\"body\":\"Edited inner.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\",\"revision\":2,\"type\":\"override\"},\"version\":\"2.0.0\"},\"instructionWriteError\":true,\"reason\":\"invalid-source\"},\"error\":\"Instruction fragment not found: fragment/nothing\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-3-status",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/3/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-3-body",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/3/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-8-body-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/8/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-source-save-9-body-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/9/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-source-save-10-body-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/10/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-source-save-11-status",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/11/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-11-body",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/11/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"currentSource\":{\"body\":\"Edited inner.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\",\"revision\":4,\"type\":\"override\"},\"version\":\"2.0.0\"},\"instructionWriteError\":true,\"reason\":\"revision-conflict\"},\"error\":\"Instruction revision conflict: {\\\"key\\\":\\\"fragment/inner\\\",\\\"kind\\\":\\\"fragment\\\",\\\"body\\\":\\\"Edited inner.\\\\n\\\",\\\"source\\\":{\\\"type\\\":\\\"override\\\",\\\"revision\\\":4,\\\"contentHash\\\":\\\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\\\",\\\"defaultVersion\\\":\\\"2.0.0\\\"},\\\"version\\\":\\\"2.0.0\\\"}\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-12-status",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/12/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-12-body",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/12/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction revision not found: fragment/inner@7\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-source-save-16-body-revisions-0-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/16/body/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-source-save-16-body-revisions-1-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/16/body/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-source-save-16-body-revisions-2-split",
+		"cases": "site/instruction-source-save",
+		"path": "/steps/16/body/revisions/2/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-changes-0-body-split",
+		"cases": "site/instruction-changes",
+		"path": "/steps/0/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-changes-1-body-split",
+		"cases": "site/instruction-changes",
+		"path": "/steps/1/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-changes-2-status",
+		"cases": "site/instruction-changes",
+		"path": "/steps/2/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-2-body",
+		"cases": "site/instruction-changes",
+		"path": "/steps/2/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"instructionError\":true,\"key\":\"fragment/outer\",\"reason\":\"invalid-source\"},\"error\":\"Instruction fragment not found: fragment/nothing\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-3-status",
+		"cases": "site/instruction-changes",
+		"path": "/steps/3/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-3-body",
+		"cases": "site/instruction-changes",
+		"path": "/steps/3/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-8-body-changes-0-source-split",
+		"cases": "site/instruction-changes",
+		"path": "/steps/8/body/changes/0/source/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-changes-9-status",
+		"cases": "site/instruction-changes",
+		"path": "/steps/9/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-9-body",
+		"cases": "site/instruction-changes",
+		"path": "/steps/9/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"currentSource\":{\"body\":\"Committed inner.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb\",\"defaultVersion\":\"2.0.0\",\"revision\":2,\"type\":\"override\"},\"version\":\"2.0.0\"},\"instructionWriteError\":true,\"reason\":\"revision-conflict\"},\"error\":\"Instruction revision conflict: {\\\"key\\\":\\\"fragment/inner\\\",\\\"kind\\\":\\\"fragment\\\",\\\"body\\\":\\\"Committed inner.\\\\n\\\",\\\"source\\\":{\\\"type\\\":\\\"override\\\",\\\"revision\\\":2,\\\"contentHash\\\":\\\"f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb\\\",\\\"defaultVersion\\\":\\\"2.0.0\\\"},\\\"version\\\":\\\"2.0.0\\\"}\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-10-status",
+		"cases": "site/instruction-changes",
+		"path": "/steps/10/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-10-body",
+		"cases": "site/instruction-changes",
+		"path": "/steps/10/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-15-status",
+		"cases": "site/instruction-changes",
+		"path": "/steps/15/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-15-body",
+		"cases": "site/instruction-changes",
+		"path": "/steps/15/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"affectedReferences\":[],\"currentSource\":{\"body\":\"Committed inner.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb\",\"defaultVersion\":\"2.0.0\",\"revision\":2,\"type\":\"override\"},\"version\":\"2.0.0\"},\"instructionFragmentError\":true,\"reason\":\"not-personal\"},\"error\":\"Only personal fragments can be removed: fragment/inner\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-changes-16-body-revisions-0-split",
+		"cases": "site/instruction-changes",
+		"path": "/steps/16/body/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-fragments-0-body-split",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/0/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-fragments-1-status",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/1/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-1-body",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/1/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"affectedReferences\":[],\"currentSource\":{\"body\":\"Mine.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/mine\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10\",\"revision\":1,\"type\":\"personal\"},\"version\":\"2.0.0\"},\"instructionFragmentError\":true,\"reason\":\"already-exists\"},\"error\":\"Instruction already exists: fragment/mine\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-2-status",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/2/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-2-body",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/2/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"affectedReferences\":[],\"instructionFragmentError\":true,\"reason\":\"invalid-source\"},\"error\":\"Instruction fragment not found: fragment/nothing\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-6-body-split",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/6/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-fragments-7-body-changes-0-source-split",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/7/body/changes/0/source/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-fragments-8-status",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/8/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-8-body",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/8/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"affectedReferences\":[],\"currentSource\":{\"body\":\"Mine edited.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/mine\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"e7655d46bfc6e525e31a3bfb77e8b5390170a77c0f484a1a27b69f2b97f53b33\",\"revision\":2,\"type\":\"personal\"},\"version\":\"2.0.0\"},\"instructionFragmentError\":true,\"reason\":\"revision-conflict\"},\"error\":\"Instruction revision conflict: fragment/mine\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-9-status",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/9/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-9-body",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/9/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"affectedReferences\":[],\"currentSource\":{\"body\":\"Inner text.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb\",\"revision\":1,\"type\":\"default\"},\"version\":\"2.0.0\"},\"instructionFragmentError\":true,\"reason\":\"not-personal\"},\"error\":\"Only personal fragments can be removed: fragment/inner\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-12-body-split",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/12/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-fragments-13-status",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/13/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-fragments-13-body",
+		"cases": "site/instruction-fragments",
+		"path": "/steps/13/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction not found for release 2.0.0: fragment/mine\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-0-body-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/0/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-1-body-currentSource-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/1/body/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-1-body-proposedSource-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/1/body/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-2-body-currentSource-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/2/body/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-2-body-proposedSource-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/2/body/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-3-body",
+		"cases": "site/instruction-reset",
+		"path": "/steps/3/body",
+		"action": "set-value",
+		"replace": "\"Instruction key is required.\"",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-4-status",
+		"cases": "site/instruction-reset",
+		"path": "/steps/4/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-4-body",
+		"cases": "site/instruction-reset",
+		"path": "/steps/4/body",
+		"action": "set-value",
+		"replace": "{\"error\":\"Instruction default not found: skill/none\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-5-status",
+		"cases": "site/instruction-reset",
+		"path": "/steps/5/status",
+		"action": "set-value",
+		"replace": "422",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-5-body",
+		"cases": "site/instruction-reset",
+		"path": "/steps/5/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"currentSource\":{\"body\":\"Edited inner.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\",\"revision\":2,\"type\":\"override\"},\"version\":\"2.0.0\"},\"instructionWriteError\":true,\"reason\":\"revision-conflict\"},\"error\":\"Instruction revision conflict: {\\\"key\\\":\\\"fragment/inner\\\",\\\"kind\\\":\\\"fragment\\\",\\\"body\\\":\\\"Edited inner.\\\\n\\\",\\\"source\\\":{\\\"type\\\":\\\"override\\\",\\\"revision\\\":2,\\\"contentHash\\\":\\\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\\\",\\\"defaultVersion\\\":\\\"2.0.0\\\"},\\\"version\\\":\\\"2.0.0\\\"}\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-8-body-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/8/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-9-body-revisions-0-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/9/body/revisions/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-9-body-revisions-1-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/9/body/revisions/1/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-10-body-split",
+		"cases": "site/instruction-reset",
+		"path": "/steps/10/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-2-body-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/2/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-3-body-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/3/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-4-body-overrides-0-currentSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/4/body/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-4-body-overrides-0-proposedSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/4/body/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-4-body-personalFragments-0-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/4/body/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-8-body-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/8/body/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-10-body-overrides-0-currentSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/10/body/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-10-body-overrides-0-proposedSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/10/body/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-10-body-personalFragments-0-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/10/body/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-11-body",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/11/body",
+		"action": "set-value",
+		"replace": "{\"data\":{\"currentInspection\":{\"affectedInstructions\":[\"skill/demo\"],\"expectedRevisions\":[{\"expectedRevision\":3,\"key\":\"fragment/inner\",\"sourceType\":\"override\"},{\"expectedRevision\":1,\"key\":\"fragment/mine\",\"sourceType\":\"personal\"}],\"overrides\":[{\"currentSource\":{\"body\":\"Edited again.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c\",\"defaultVersion\":\"2.0.0\",\"revision\":3,\"type\":\"override\"},\"version\":\"2.0.0\"},\"proposedSource\":{\"body\":\"Inner text.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb\",\"revision\":4,\"type\":\"default\"},\"version\":\"2.0.0\"}}],\"owner\":{\"tenantId\":\"<tenant>\",\"type\":\"cloud\",\"userId\":\"<actor>\"},\"personalFragments\":[{\"body\":\"Mine.\\n\",\"frontmatter\":\"\",\"key\":\"fragment/mine\",\"kind\":\"fragment\",\"source\":{\"contentHash\":\"c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10\",\"revision\":1,\"type\":\"personal\"},\"version\":\"2.0.0\"}],\"version\":\"2.0.0\"},\"instructionResetAllError\":true,\"reason\":\"revision-conflict\"},\"error\":\"Instruction Reset All revision conflict. Inspect the complete set again before confirmation.\"}",
+		"reason": "The .NET site route answers a request that the instruction RPC method refuses with HTTP 422 (HTTP 409 for a stale Reset All) and the JSON { error, data }, where data is the structured error data of the method. The TypeScript site route answers with HTTP 400 or 500 and the message as text, or with its own JSON shape. The rules give the TypeScript answer the status and the body of the .NET route."
+	},
+	{
+		"id": "site-instruction-reset-all-12-body-overrides-0-currentSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/12/body/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-12-body-overrides-0-proposedSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/12/body/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-12-body-personalFragments-0-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/12/body/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-13-body-overrides-0-currentSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/13/body/overrides/0/currentSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-13-body-overrides-0-proposedSource-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/13/body/overrides/0/proposedSource/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reset-all-13-body-personalFragments-0-split",
+		"cases": "site/instruction-reset-all",
+		"path": "/steps/13/body/personalFragments/0/body",
+		"action": "split-frontmatter",
+		"reason": "The .NET site route returns an instruction source as the host gives it: the fields frontmatter and body apart (Instruction frontmatter and body). The TypeScript site route returns the whole text in body. The rule gives the TypeScript result the same split. This is the same difference as the instruction methods of the RPC cases."
+	},
+	{
+		"id": "site-instruction-reads-4-newer-default-versions",
+		"cases": "site/instruction-reads",
+		"path": "/steps/4/body/newerDefaultVersions",
+		"action": "set-value",
+		"replace": "[\"1.0.0\",\"2.0.0\"]",
+		"reason": "The .NET site route reads the release of the host, which is its tool version, and a check database also holds the fixture releases 1.0.0 and 2.0.0 (contract/instruction-fixtures); both are newer than a development tool version, so the comparison lists them. The TypeScript site host reads the release 2.0.0, which has no newer release."
+	},
+	{
+		"id": "site-instruction-reads-11-newer-default-versions",
+		"cases": "site/instruction-reads",
+		"path": "/steps/11/body/newerDefaultVersions",
+		"action": "set-value",
+		"replace": "[\"1.0.0\",\"2.0.0\"]",
+		"reason": "The .NET site route reads the release of the host, which is its tool version, and a check database also holds the fixture releases 1.0.0 and 2.0.0 (contract/instruction-fixtures); both are newer than a development tool version, so the comparison lists them. The TypeScript site host reads the release 2.0.0, which has no newer release."
 	}
 ]

@@ -116,7 +116,7 @@ try {
 	// 3. Parity cases. Each case runs on empty tables, because the Local API host has one tenant.
 	for (const testCase of loadCases(path.join(netRoot, "contract/cases"))) {
 		await emptyTables();
-		run(`parity ${testCase.id}`, ["bun", "src/parity.ts", "check", "--candidate-cli", JSON.stringify(cli), "--candidate-url", apiUrl, testCase.id], { AGENT_LOGBOOK_API_URL: apiUrl }, true);
+		run(`parity ${testCase.id}`, ["bun", "src/parity.ts", "check", "--candidate-cli", JSON.stringify(cli), "--candidate-url", apiUrl, testCase.id], { AGENT_LOGBOOK_API_URL: apiUrl, AGENT_LOGBOOK_LOCAL_PG_URL: pgUrl }, true);
 	}
 	// 4. The storage-driver contract of the claimed slices.
 	await emptyTables();

@@ -1,0 +1,240 @@
+{
+	"steps": [
+		{
+			"body": {
+				"body": "Mine.\n",
+				"key": "fragment/mine",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+					"revision": 1,
+					"type": "personal"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/fragments/create",
+			"status": 200
+		},
+		{
+			"body": {
+				"affectedReferences": [],
+				"currentSource": {
+					"body": "Mine.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+						"revision": 1,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				},
+				"message": "Instruction already exists: fragment/mine",
+				"reason": "already-exists"
+			},
+			"method": "POST",
+			"path": "/api/instructions/fragments/create",
+			"status": 400
+		},
+		{
+			"body": {
+				"affectedReferences": [],
+				"message": "Instruction fragment not found: fragment/nothing",
+				"reason": "invalid-source"
+			},
+			"method": "POST",
+			"path": "/api/instructions/fragments/create",
+			"status": 400
+		},
+		{
+			"body": "Invalid fragment request.",
+			"method": "POST",
+			"path": "/api/instructions/fragments/create",
+			"status": 400
+		},
+		{
+			"body": "Invalid fragment request.",
+			"method": "POST",
+			"path": "/api/instructions/fragments/create",
+			"status": 400
+		},
+		{
+			"body": "Invalid fragment request.",
+			"method": "POST",
+			"path": "/api/instructions/fragments/create",
+			"status": 400
+		},
+		{
+			"body": {
+				"body": "Mine.\n",
+				"key": "fragment/mine",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+					"revision": 1,
+					"type": "personal"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/source?key=fragment/mine",
+			"status": 200
+		},
+		{
+			"body": {
+				"changes": [
+					{
+						"operation": "save",
+						"source": {
+							"body": "Mine edited.\n",
+							"key": "fragment/mine",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "e7655d46bfc6e525e31a3bfb77e8b5390170a77c0f484a1a27b69f2b97f53b33",
+								"revision": 2,
+								"type": "personal"
+							},
+							"version": "2.0.0"
+						}
+					}
+				],
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 200
+		},
+		{
+			"body": {
+				"affectedReferences": [],
+				"currentSource": {
+					"body": "Mine edited.\n",
+					"key": "fragment/mine",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "e7655d46bfc6e525e31a3bfb77e8b5390170a77c0f484a1a27b69f2b97f53b33",
+						"revision": 2,
+						"type": "personal"
+					},
+					"version": "2.0.0"
+				},
+				"message": "Instruction revision conflict: fragment/mine",
+				"reason": "revision-conflict"
+			},
+			"method": "POST",
+			"path": "/api/instructions/fragments/remove",
+			"status": 400
+		},
+		{
+			"body": {
+				"affectedReferences": [],
+				"currentSource": {
+					"body": "Inner text.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+						"revision": 1,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"message": "Only personal fragments can be removed: fragment/inner",
+				"reason": "not-personal"
+			},
+			"method": "POST",
+			"path": "/api/instructions/fragments/remove",
+			"status": 400
+		},
+		{
+			"body": "Invalid fragment request.",
+			"method": "POST",
+			"path": "/api/instructions/fragments/remove",
+			"status": 400
+		},
+		{
+			"body": "Invalid fragment request.",
+			"method": "POST",
+			"path": "/api/instructions/fragments/remove",
+			"status": 400
+		},
+		{
+			"body": {
+				"body": "Mine edited.\n",
+				"key": "fragment/mine",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "e7655d46bfc6e525e31a3bfb77e8b5390170a77c0f484a1a27b69f2b97f53b33",
+					"revision": 3,
+					"type": "personal"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/fragments/remove",
+			"status": 200
+		},
+		{
+			"body": "Instruction not found for release 2.0.0: fragment/mine",
+			"method": "GET",
+			"path": "/api/instructions/source?key=fragment/mine",
+			"status": 500
+		},
+		{
+			"body": {
+				"items": [
+					{
+						"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+						"key": "agent/demo-agent",
+						"kind": "agent",
+						"source": {
+							"contentHash": "2f37e4d8a37292d0b99537bf55f87559ca63e9463ce033052b3eb1802d39f62f",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "Inner text.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+						"key": "fragment/outer",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+						"key": "skill/demo",
+						"kind": "skill",
+						"source": {
+							"contentHash": "088093d16e318daebfb15a0547c79679a7f97b8f3d37c805ae1a5747a57f1c92",
+							"revision": 1,
+							"type": "default"
+						}
+					}
+				],
+				"owner": {
+					"tenantId": "<tenant>",
+					"type": "cloud",
+					"userId": "<actor>"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/catalog",
+			"status": 200
+		}
+	]
+}

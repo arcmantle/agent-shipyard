@@ -1,0 +1,371 @@
+{
+	"steps": [
+		{
+			"body": {
+				"items": [
+					{
+						"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+						"key": "agent/demo-agent",
+						"kind": "agent",
+						"source": {
+							"contentHash": "2f37e4d8a37292d0b99537bf55f87559ca63e9463ce033052b3eb1802d39f62f",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "Inner text.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+						"key": "fragment/outer",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+						"key": "skill/demo",
+						"kind": "skill",
+						"source": {
+							"contentHash": "088093d16e318daebfb15a0547c79679a7f97b8f3d37c805ae1a5747a57f1c92",
+							"revision": 1,
+							"type": "default"
+						}
+					}
+				],
+				"owner": {
+					"tenantId": "<tenant>",
+					"type": "cloud",
+					"userId": "<actor>"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/catalog",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+				"key": "skill/demo",
+				"kind": "skill",
+				"source": {
+					"contentHash": "088093d16e318daebfb15a0547c79679a7f97b8f3d37c805ae1a5747a57f1c92",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/source?key=skill/demo",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+				"key": "agent/demo-agent",
+				"kind": "agent",
+				"source": {
+					"contentHash": "2f37e4d8a37292d0b99537bf55f87559ca63e9463ce033052b3eb1802d39f62f",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/source?key=agent/demo-agent",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+				"key": "fragment/outer",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/source?key=fragment/outer",
+			"status": 200
+		},
+		{
+			"body": {
+				"currentSource": {
+					"body": "Inner text.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+						"revision": 1,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"defaultSource": {
+					"body": "Inner text.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+						"revision": 1,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"different": false,
+				"key": "fragment/inner",
+				"newerDefaultVersions": [],
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/compare?key=fragment/inner",
+			"status": 200
+		},
+		{
+			"body": {
+				"affectedInstructions": [],
+				"dependencies": [
+					{
+						"direct": true,
+						"key": "fragment/inner",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"direct": true,
+						"key": "fragment/outer",
+						"source": {
+							"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+							"revision": 1,
+							"type": "default"
+						}
+					}
+				],
+				"key": "skill/demo",
+				"modifiedFragments": [],
+				"source": {
+					"contentHash": "088093d16e318daebfb15a0547c79679a7f97b8f3d37c805ae1a5747a57f1c92",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/dependencies?key=skill/demo",
+			"status": 200
+		},
+		{
+			"body": {
+				"key": "fragment/inner",
+				"revisions": [],
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/history?key=fragment/inner",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "Edited inner.\n",
+				"key": "fragment/inner",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+					"defaultVersion": "2.0.0",
+					"revision": 2,
+					"type": "override"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/source",
+			"status": 200
+		},
+		{
+			"body": {
+				"key": "fragment/inner",
+				"revisions": [
+					{
+						"body": "Edited inner.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					}
+				],
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/history?key=fragment/inner",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "Edited inner.\n",
+				"key": "fragment/inner",
+				"kind": "fragment",
+				"source": {
+					"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+					"defaultVersion": "2.0.0",
+					"revision": 2,
+					"type": "override"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/revision?key=fragment/inner&revision=2",
+			"status": 200
+		},
+		{
+			"body": "Instruction revision not found: fragment/inner@1",
+			"method": "GET",
+			"path": "/api/instructions/revision?key=fragment/inner&revision=1",
+			"status": 500
+		},
+		{
+			"body": {
+				"currentSource": {
+					"body": "Edited inner.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+						"defaultVersion": "2.0.0",
+						"revision": 2,
+						"type": "override"
+					},
+					"version": "2.0.0"
+				},
+				"defaultSource": {
+					"body": "Inner text.\n",
+					"key": "fragment/inner",
+					"kind": "fragment",
+					"source": {
+						"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+						"revision": 1,
+						"type": "default"
+					},
+					"version": "2.0.0"
+				},
+				"different": true,
+				"key": "fragment/inner",
+				"newerDefaultVersions": [],
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/compare?key=fragment/inner",
+			"status": 200
+		},
+		{
+			"body": {
+				"affectedInstructions": [
+					"skill/demo"
+				],
+				"dependencies": [
+					{
+						"direct": true,
+						"key": "fragment/inner",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						}
+					}
+				],
+				"key": "fragment/outer",
+				"modifiedFragments": [
+					"fragment/inner"
+				],
+				"source": {
+					"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/dependencies?key=fragment/outer",
+			"status": 200
+		},
+		{
+			"body": {
+				"items": [
+					{
+						"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+						"key": "agent/demo-agent",
+						"kind": "agent",
+						"source": {
+							"contentHash": "2f37e4d8a37292d0b99537bf55f87559ca63e9463ce033052b3eb1802d39f62f",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "Edited inner.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						}
+					},
+					{
+						"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+						"key": "fragment/outer",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+						"key": "skill/demo",
+						"kind": "skill",
+						"source": {
+							"contentHash": "088093d16e318daebfb15a0547c79679a7f97b8f3d37c805ae1a5747a57f1c92",
+							"revision": 1,
+							"type": "default"
+						}
+					}
+				],
+				"owner": {
+					"tenantId": "<tenant>",
+					"type": "cloud",
+					"userId": "<actor>"
+				},
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/catalog",
+			"status": 200
+		}
+	]
+}

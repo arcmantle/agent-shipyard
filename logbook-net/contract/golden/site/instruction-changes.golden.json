@@ -1,0 +1,199 @@
+{
+	"steps": [
+		{
+			"body": {
+				"body": "Outer starts.\nPreview inner.\n\nOuter ends.\n",
+				"fragments": [
+					{
+						"key": "fragment/inner",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 1,
+							"type": "default"
+						}
+					}
+				],
+				"key": "fragment/outer",
+				"kind": "fragment",
+				"pending": true,
+				"pendingKeys": [
+					"fragment/inner"
+				],
+				"source": {
+					"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 200
+		},
+		{
+			"body": {
+				"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOther outer.\nOther inner.\n\n\nOther inner.\n\n\nDemo ends.\n",
+				"fragments": [
+					{
+						"key": "fragment/outer",
+						"source": {
+							"contentHash": "a02ec5c25ca908e7e1923b2c2888a0b515f06e144eaf2375f12b4d7f122a5803",
+							"revision": 1,
+							"type": "default"
+						}
+					},
+					{
+						"key": "fragment/inner",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 1,
+							"type": "default"
+						}
+					}
+				],
+				"key": "skill/demo",
+				"kind": "skill",
+				"pending": true,
+				"pendingKeys": [
+					"fragment/inner",
+					"fragment/outer"
+				],
+				"source": {
+					"contentHash": "088093d16e318daebfb15a0547c79679a7f97b8f3d37c805ae1a5747a57f1c92",
+					"revision": 1,
+					"type": "default"
+				},
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 200
+		},
+		{
+			"body": "Instruction fragment not found: fragment/nothing",
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 500
+		},
+		{
+			"body": "Instruction not found for release 2.0.0: skill/none",
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 500
+		},
+		{
+			"body": "Invalid instruction preview request.",
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction preview request.",
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction preview request.",
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction preview request.",
+			"method": "POST",
+			"path": "/api/instructions/preview",
+			"status": 400
+		},
+		{
+			"body": {
+				"changes": [
+					{
+						"operation": "save",
+						"source": {
+							"body": "Committed inner.\n",
+							"key": "fragment/inner",
+							"kind": "fragment",
+							"source": {
+								"contentHash": "f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb",
+								"defaultVersion": "2.0.0",
+								"revision": 2,
+								"type": "override"
+							},
+							"version": "2.0.0"
+						}
+					}
+				],
+				"version": "2.0.0"
+			},
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 200
+		},
+		{
+			"body": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Committed inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": "Instruction not found for release 2.0.0: skill/none",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction changes request.",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction changes request.",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction changes request.",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": "Invalid instruction changes request.",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": "Only personal fragments can be removed: fragment/inner",
+			"method": "POST",
+			"path": "/api/instructions/changes",
+			"status": 400
+		},
+		{
+			"body": {
+				"key": "fragment/inner",
+				"revisions": [
+					{
+						"body": "Committed inner.\n",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					}
+				],
+				"version": "2.0.0"
+			},
+			"method": "GET",
+			"path": "/api/instructions/history?key=fragment/inner",
+			"status": 200
+		}
+	]
+}

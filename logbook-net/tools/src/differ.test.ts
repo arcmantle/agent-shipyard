@@ -260,3 +260,20 @@ test("the structural rules are checked", () => {
 		expect(() => validateRules([bad], "t")).toThrow(RuleError);
 	}
 });
+
+test("the set-value rule gives a site refusal the status and the body of the .NET route and counts as used only when it changes them", () => {
+	const status: IntendedDifference = { id: "st", cases: "site/instruction-x", path: "/steps/0/status", action: "set-value", replace: "422", reason: "r" };
+	const body: IntendedDifference = { id: "bo", cases: "site/instruction-x", path: "/steps/0/body", action: "set-value", replace: '{"error":"m"}', reason: "r" };
+	const active = validateRules([status, body], "t");
+	const legacy = { steps: [{ status: 400, body: "m" }] } as unknown as Observation;
+	const use = new Map<string, string[]>();
+	const expected = applyIntended("site/instruction-x", legacy, active, use) as any;
+	expect(expected.steps[0]).toEqual({ status: 422, body: { error: "m" } });
+	expect([...use.keys()].sort()).toEqual(["bo", "st"]);
+	// A legacy value that already equals the value, or a path that does not exist, is left alone.
+	const same = applyIntended("site/instruction-x", { steps: [{ status: 422, body: { error: "m" } }] } as unknown as Observation, active, new Map()) as any;
+	expect(same.steps[0]).toEqual({ status: 422, body: { error: "m" } });
+	expect(applyIntended("site/instruction-x", { steps: [] } as unknown as Observation, active, new Map())).toEqual({ steps: [] });
+	expect(() => validateRules([{ ...status, replace: "{nope" }], "t")).toThrow(RuleError);
+	expect(() => validateRules([{ ...status, match: "x" }], "t")).toThrow(RuleError);
+});
