@@ -19,7 +19,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ec42ae2b180bd5ac1bb71d9aa746eda
 ENV HOST=0.0.0.0 PORT=8080
 WORKDIR /app
 COPY --from=build /out/ ./
-# The base image has the non-root user `app` (UID 1654).
-USER app
+# The base image has the non-root user `app` (UID 1654). The number lets a platform check that the user is not root.
+USER 1654
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "AgentLogbook.ProductionApi.dll"]

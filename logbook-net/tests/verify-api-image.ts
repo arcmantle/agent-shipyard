@@ -101,10 +101,11 @@ async function main() {
 		"-e", `DATABASE_URL=postgres://user:${secret}@db.example/agent_logbook?sslmode=verify-full`,
 		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
 		image);
-	check("a setting with a password stops the image with exit code 2", wrong.code === 2, `exit ${wrong.code}\n${wrong.err}`);
+	check("a setting with a password stops the image with exit code 2", wrong.code === 2 && wrong.err.includes("DATABASE_URL"), `exit ${wrong.code}\n${wrong.err}`);
 	check("the output has no setting value", !wrong.out.includes(secret) && !wrong.err.includes(secret));
 
 	// 3. PostgreSQL with TLS, and the token server.
+	docker("rm", "--force", pgName);
 	dockerOk("network", "create", network);
 	const openssl = (...opensslArgs: string[]) => execFileSync("openssl", opensslArgs, { stdio: "ignore", cwd: work });
 	openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=logbook-check-ca", "-keyout", "ca.key", "-out", "ca.pem");
