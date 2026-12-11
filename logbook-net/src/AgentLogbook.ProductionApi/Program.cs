@@ -17,7 +17,7 @@ internal static class ProductionProgram
 		}
 		catch (ProductionSettingsException exception)
 		{
-			await stderr.WriteLineAsync(exception.Message);
+			stderr.WriteLine(exception.Message);
 			return 2;
 		}
 
@@ -40,13 +40,13 @@ internal static class ProductionProgram
 		}
 		catch (ProductionStartupException exception)
 		{
-			await stderr.WriteLineAsync(exception.Message);
+			stderr.WriteLine(exception.Message);
 			return 1;
 		}
 
 		await using (host)
 		{
-			await stdout.WriteLineAsync($"Production API host listening on {host.Url}.");
+			stdout.WriteLine($"Production API host listening on {host.Url}.");
 			try
 			{
 				await Task.Delay(Timeout.Infinite, shutdown.Token);
@@ -61,12 +61,12 @@ internal static class ProductionProgram
 				return 0;
 			}
 
-			await stderr.WriteLineAsync("The API did not drain before SHUTDOWN_TIMEOUT_MS.");
+			stderr.WriteLine("The API did not drain before SHUTDOWN_TIMEOUT_MS.");
 			return 1;
 		}
 	}
 
-	private static IDisposable Cancel(CancellationTokenSource shutdown)
+	private static Unsubscribe Cancel(CancellationTokenSource shutdown)
 	{
 		ConsoleCancelEventHandler handler = (_, args) =>
 		{

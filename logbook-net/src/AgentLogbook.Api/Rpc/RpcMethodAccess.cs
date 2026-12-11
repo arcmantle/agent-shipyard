@@ -22,6 +22,8 @@ public static class RpcMethodAccess
 
 	private static readonly Dictionary<string, RpcAccess> Levels = new(StringComparer.Ordinal)
 	{
+		// Not a TypeScript storage method: the .NET host creates the project record of a workspace with it.
+		["initializeWorkspace"] = RpcAccess.Write,
 		["createEntity"] = RpcAccess.Write,
 		["applyRelations"] = RpcAccess.Write,
 		["updateEntityStatus"] = RpcAccess.Write,

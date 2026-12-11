@@ -42,6 +42,9 @@ public sealed class RpcMethodRegistry
 		return handler(call);
 	}
 
+	/// <summary>The names of the registered methods.</summary>
+	internal IReadOnlyCollection<string> Names => methods.Keys;
+
 	public bool TryGet(string name, out Func<RpcCall, Task<object?>> handler) => methods.TryGetValue(name, out handler!);
 
 	/// <summary>The registry of this release.</summary>

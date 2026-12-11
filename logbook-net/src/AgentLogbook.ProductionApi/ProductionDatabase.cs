@@ -21,7 +21,10 @@ internal static class ProductionDatabase
 			Timeout = 5,
 		};
 		return new NpgsqlDataSourceBuilder(connection.ConnectionString)
-			.UsePasswordProvider(null, async (_, cancellationToken) => await tokens.GetTokenAsync(managedIdentityClientId, cancellationToken))
+			.UsePasswordProvider(
+				// Npgsql needs both forms. The host opens connections asynchronously only.
+				_ => tokens.GetTokenAsync(managedIdentityClientId, CancellationToken.None).AsTask().GetAwaiter().GetResult(),
+				async (_, cancellationToken) => await tokens.GetTokenAsync(managedIdentityClientId, cancellationToken))
 			.Build();
 	}
 }

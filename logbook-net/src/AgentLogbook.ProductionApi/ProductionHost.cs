@@ -23,6 +23,9 @@ internal sealed class ProductionHostDependencies
 	/// <summary>The signing keys of the tenant. Null reads them from the discovery document of the tenant.</summary>
 	public IConfigurationManager<OpenIdConnectConfiguration>? SigningKeys { get; init; }
 
+	/// <summary>Makes the runtime and migration login roles exist. Null registers the managed identities with Azure.</summary>
+	public IPrincipalRegistrar? Registrar { get; init; }
+
 	public string ToolVersion { get; init; } = ProductionHost.ReleaseVersion;
 }
 
@@ -109,7 +112,8 @@ internal sealed class ProductionHost : IAsyncDisposable
 		try
 		{
 			await host.StopAsync(deadline.Token);
-			return true;
+			// Kestrel aborts the remaining connections at the deadline and may return without an error.
+			return !deadline.IsCancellationRequested;
 		}
 		catch (OperationCanceledException)
 		{
@@ -124,7 +128,7 @@ internal sealed class ProductionHost : IAsyncDisposable
 	}
 
 	/// <summary>
-	/// The startup setup, as the migration identity: set up the schema as the owner role (one transaction under the lock; an unrecognized
+	/// The startup setup: register the runtime and migration roles and apply the role contract as the setup identity, then, as the migration identity, set up the schema as the owner role (one transaction under the lock; an unrecognized
 	/// schema is refused), grant the runtime role its reviewed access, and install the instruction defaults of this release.
 	/// </summary>
 	private static async Task RunSetupAsync(DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
@@ -133,6 +137,19 @@ internal sealed class ProductionHost : IAsyncDisposable
 		try
 		{
 			var roles = new PostgresSchemaRoles(setup.OwnerRole, setup.Runtime.Role, setup.Migration.Role);
+			var registrar = dependencies.Registrar ?? new AzurePrincipalRegistrar(setup, dependencies.Tokens, dependencies.DatabaseSslMode);
+			stage = "role registration";
+			await registrar.EnsureRoleAsync(setup.Runtime, cancellationToken);
+			await registrar.EnsureRoleAsync(setup.Migration, cancellationToken);
+
+			stage = "role setup";
+			await using (var setupSource = ProductionDatabase.Create(
+				setup.Target with { Username = setup.Setup.Role }, setup.Setup.ClientId, dependencies.Tokens, dependencies.DatabaseSslMode))
+			{
+				await DatabaseRoleSetup.ConfigureAsync(setupSource, setup, cancellationToken);
+			}
+
+			stage = "schema setup";
 			await using var migration = ProductionDatabase.Create(
 				setup.Target with { Username = setup.Migration.Role },
 				setup.Migration.ClientId,
