@@ -89,6 +89,12 @@ internal sealed record InitiativeAdrs(EntityRecord Initiative, IReadOnlyList<Ent
 /// <summary>The body of <c>GET /api/project-adrs</c>.</summary>
 internal sealed record ProjectAdrsResponse(IReadOnlyList<InitiativeAdrs> InitiativeAdrs, IReadOnlyList<EntityRecord> ProjectAdrs);
 
+/// <summary>The body of <c>GET /api/project-debt</c>. <paramref name="Relations"/> is always empty.</summary>
+internal sealed record ProjectDebtResponse(IReadOnlyList<EntitySummary> Records, IReadOnlyList<RelationRecord> Relations);
+
+/// <summary>The body of <c>GET /api/project-graph</c>: every record of the project, and the relations between them.</summary>
+internal sealed record ProjectGraphResponse(IReadOnlyList<EntityRecord> Records, IReadOnlyList<RelationRecord> Relations);
+
 /// <summary>The body of <c>POST /api/project-mutation</c>. <paramref name="Params"/> are the parameters of the RPC method.</summary>
 internal sealed record ProjectMutationRequest(string CorrelationId, string Method, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Params);
 

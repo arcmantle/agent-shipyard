@@ -1,0 +1,163 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "c093f4a7dff5114b4e90da49754f58acae77c728688c0951527acf9075cf68fb",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "project",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Missing project",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "df1f5a855c56d554bcb0c7881595f7048092f32bbf99d920465a6dc61a5f032c",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "epic",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Missing epic",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "57094cf3ab813e83f593851a1b5ba00807ee8a1212ee9abf9263effc2b6c3043",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Missing initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "93500f1eb2d7010a8c6d860ae6b8a48d1b76bb671e058ac1b5c802b29b0fc392",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Missing issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": "technical",
+					"contentHash": "6b03b3de825246bf73f12334ed275554cdf876ced5672c94031986765c6da793",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "debt",
+					"priority": "high",
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "open",
+					"title": "Missing debt",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"created": true,
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#5>",
+						"toId": "<uuid#6>",
+						"type": "resolves"
+					}
+				}
+			},
+			"method": "linkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/projects?project=no-such-project",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/projects?tenant=no-such-tenant",
+			"status": 200
+		}
+	]
+}

@@ -1,0 +1,270 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "c516263238c4bc3698c2ffc37cf7883d65f854c8d2e8b133e7fcd7a9d17c07e4",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "epic",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Graph epic",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "a033df03d6685e3ef2c28558155d8d0785834d39922782d252b33db3ea04b7a4",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Graph initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "830802d604ed72479befd5a211b617de0ae0e6e18432e4e3a77aa8421f7e8c8e",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "todo",
+					"title": "Graph issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": "technical",
+					"contentHash": "3eceffb2c38c8afbdc604f081b6be65eb65626c989d66ca758a6f584ad74d064",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "debt",
+					"priority": "high",
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "open",
+					"title": "Graph debt",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"created": true,
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#4>",
+						"toId": "<uuid#5>",
+						"type": "resolves"
+					}
+				}
+			},
+			"method": "linkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"records": [
+					{
+						"category": "technical",
+						"contentHash": "3eceffb2c38c8afbdc604f081b6be65eb65626c989d66ca758a6f584ad74d064",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#5>",
+						"kind": "debt",
+						"priority": "high",
+						"reference": "<ref#4>",
+						"revision": 1,
+						"shortReference": "<sref#4>",
+						"status": "open",
+						"title": "Graph debt",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					{
+						"category": null,
+						"contentHash": "1c6fbb56aa9ee3a0a3247e0611fd67876830be99557028b0b54cd0e951ba0ff8",
+						"createdAt": "<timestamp>",
+						"createdBy": "system",
+						"id": "<uuid#6>",
+						"kind": "project",
+						"priority": null,
+						"reference": "<ref#5>",
+						"revision": 1,
+						"shortReference": "<sref#5>",
+						"status": "active",
+						"title": "site-project-graph",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "system"
+					},
+					{
+						"category": null,
+						"contentHash": "830802d604ed72479befd5a211b617de0ae0e6e18432e4e3a77aa8421f7e8c8e",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#4>",
+						"kind": "issue",
+						"priority": null,
+						"reference": "<ref#3>",
+						"revision": 1,
+						"shortReference": "<sref#3>",
+						"status": "todo",
+						"title": "Graph issue",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					{
+						"category": null,
+						"contentHash": "a033df03d6685e3ef2c28558155d8d0785834d39922782d252b33db3ea04b7a4",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#3>",
+						"kind": "initiative",
+						"priority": null,
+						"reference": "<ref#2>",
+						"revision": 1,
+						"shortReference": "<sref#2>",
+						"status": "draft",
+						"title": "Graph initiative",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					{
+						"category": null,
+						"contentHash": "c516263238c4bc3698c2ffc37cf7883d65f854c8d2e8b133e7fcd7a9d17c07e4",
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"id": "<uuid#2>",
+						"kind": "epic",
+						"priority": null,
+						"reference": "<ref#1>",
+						"revision": 1,
+						"shortReference": "<sref#1>",
+						"status": "draft",
+						"title": "Graph epic",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "<uuid#1>"
+					},
+					{
+						"category": null,
+						"contentHash": "c9121e76ffd777543453f029165af4ce110b38bfae5b11b7a54069014b21e7aa",
+						"createdAt": "<timestamp>",
+						"createdBy": "system",
+						"id": "<uuid#7>",
+						"kind": "epic",
+						"priority": null,
+						"reference": "<ref#6>",
+						"revision": 1,
+						"shortReference": "<sref#6>",
+						"status": "active",
+						"title": "Default Epic",
+						"type": null,
+						"updatedAt": "<timestamp>",
+						"updatedBy": "system"
+					}
+				],
+				"relations": [
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#4>",
+						"toId": "<uuid#5>",
+						"type": "resolves"
+					},
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#8>",
+						"fromId": "<uuid#2>",
+						"toId": "<uuid#3>",
+						"type": "contains"
+					},
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#8>",
+						"fromId": "<uuid#3>",
+						"toId": "<uuid#4>",
+						"type": "tracks"
+					},
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#8>",
+						"fromId": "<uuid#3>",
+						"toId": "<uuid#5>",
+						"type": "records"
+					},
+					{
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#8>",
+						"fromId": "<uuid#6>",
+						"toId": "<uuid#7>",
+						"type": "contains"
+					}
+				]
+			},
+			"method": "GET",
+			"path": "/api/project-graph?project=site-project-graph",
+			"status": 200
+		}
+	]
+}

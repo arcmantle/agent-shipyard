@@ -1,0 +1,468 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "dbe47ba973d58c1c9579d53d42337090ee853e0d3e0ea0338daec3f6d702ed24",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "project",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Snapshot project",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "61f3120c8da9563ed546fbb5ba61e67d52fe86799631e7360cd4a937f7468845",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "epic",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Snapshot epic",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "7fac27f7e34228d3d7832a490bd4cd6dd74c434c5c7f9619bf5b74c40a55ff15",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Snapshot initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "d197af66b9f9ca5c84278ee890e5ee422be0a0af7c564a87add119753d50255f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Snapshot issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": "technical",
+					"contentHash": "6fd55016bd1c6de1291040947228675c767e8aac3f5c9ceb07e76e071620ee5c",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "debt",
+					"priority": "high",
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "open",
+					"title": "Snapshot debt",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"created": true,
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#5>",
+						"toId": "<uuid#6>",
+						"type": "resolves"
+					}
+				}
+			},
+			"method": "linkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "available",
+				"snapshot": {
+					"contexts": {
+						"initiatives": [
+							{
+								"context": {
+									"contentHash": "",
+									"createdAt": null,
+									"createdBy": null,
+									"exists": false,
+									"id": null,
+									"key": "<uuid#4>",
+									"reference": null,
+									"revision": 0,
+									"scopeEntityId": "<uuid#4>",
+									"scopeKind": "initiative",
+									"scopeLabel": "Snapshot initiative",
+									"shortReference": null,
+									"summary": "Glossary of initiative-specific domain terms for Snapshot initiative.",
+									"title": "Snapshot initiative Context",
+									"updatedAt": null,
+									"updatedBy": null
+								},
+								"terms": []
+							}
+						],
+						"shared": {
+							"context": {
+								"contentHash": "",
+								"createdAt": null,
+								"createdBy": null,
+								"exists": false,
+								"id": null,
+								"key": "default:<uuid#2>",
+								"reference": null,
+								"revision": 0,
+								"scopeEntityId": "<uuid#2>",
+								"scopeKind": "project",
+								"scopeLabel": "Snapshot project",
+								"shortReference": null,
+								"summary": "Shared glossary of project-specific domain terms and preferred language for Snapshot project.",
+								"title": "Snapshot project Context",
+								"updatedAt": null,
+								"updatedBy": null
+							},
+							"terms": []
+						}
+					},
+					"entities": [
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": "technical",
+							"contentHash": "6fd55016bd1c6de1291040947228675c767e8aac3f5c9ceb07e76e071620ee5c",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#6>",
+							"kind": "debt",
+							"priority": "high",
+							"reference": "<ref#5>",
+							"revision": 1,
+							"shortReference": "<sref#5>",
+							"status": "open",
+							"title": "Snapshot debt",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "61f3120c8da9563ed546fbb5ba61e67d52fe86799631e7360cd4a937f7468845",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#3>",
+							"kind": "epic",
+							"priority": null,
+							"reference": "<ref#2>",
+							"revision": 1,
+							"shortReference": "<sref#2>",
+							"status": "draft",
+							"title": "Snapshot epic",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "7fac27f7e34228d3d7832a490bd4cd6dd74c434c5c7f9619bf5b74c40a55ff15",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#4>",
+							"kind": "initiative",
+							"priority": null,
+							"reference": "<ref#3>",
+							"revision": 1,
+							"shortReference": "<sref#3>",
+							"status": "draft",
+							"title": "Snapshot initiative",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "d197af66b9f9ca5c84278ee890e5ee422be0a0af7c564a87add119753d50255f",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#5>",
+							"kind": "issue",
+							"priority": null,
+							"reference": "<ref#4>",
+							"revision": 1,
+							"shortReference": "<sref#4>",
+							"status": "todo",
+							"title": "Snapshot issue",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						},
+						{
+							"body": "",
+							"bodySource": "authored",
+							"category": null,
+							"contentHash": "dbe47ba973d58c1c9579d53d42337090ee853e0d3e0ea0338daec3f6d702ed24",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "project",
+							"priority": null,
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "draft",
+							"title": "Snapshot project",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					],
+					"generatedAt": "<timestamp>",
+					"initiatives": [
+						{
+							"adrs": [],
+							"blockerLinks": [],
+							"constrainsLinks": [],
+							"entities": [
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": "technical",
+									"contentHash": "6fd55016bd1c6de1291040947228675c767e8aac3f5c9ceb07e76e071620ee5c",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"id": "<uuid#6>",
+									"kind": "debt",
+									"priority": "high",
+									"reference": "<ref#5>",
+									"revision": 1,
+									"shortReference": "<sref#5>",
+									"status": "open",
+									"title": "Snapshot debt",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "7fac27f7e34228d3d7832a490bd4cd6dd74c434c5c7f9619bf5b74c40a55ff15",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"id": "<uuid#4>",
+									"kind": "initiative",
+									"priority": null,
+									"reference": "<ref#3>",
+									"revision": 1,
+									"shortReference": "<sref#3>",
+									"status": "draft",
+									"title": "Snapshot initiative",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								},
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "d197af66b9f9ca5c84278ee890e5ee422be0a0af7c564a87add119753d50255f",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"id": "<uuid#5>",
+									"kind": "issue",
+									"priority": null,
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"status": "todo",
+									"title": "Snapshot issue",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								}
+							],
+							"fixLinks": [],
+							"initiative": {
+								"body": "",
+								"bodySource": "authored",
+								"category": null,
+								"contentHash": "7fac27f7e34228d3d7832a490bd4cd6dd74c434c5c7f9619bf5b74c40a55ff15",
+								"createdAt": "<timestamp>",
+								"createdBy": "<uuid#1>",
+								"id": "<uuid#4>",
+								"kind": "initiative",
+								"priority": null,
+								"reference": "<ref#3>",
+								"revision": 1,
+								"shortReference": "<sref#3>",
+								"status": "draft",
+								"title": "Snapshot initiative",
+								"type": null,
+								"updatedAt": "<timestamp>",
+								"updatedBy": "<uuid#1>"
+							},
+							"issues": [
+								{
+									"body": "",
+									"bodySource": "authored",
+									"category": null,
+									"contentHash": "d197af66b9f9ca5c84278ee890e5ee422be0a0af7c564a87add119753d50255f",
+									"createdAt": "<timestamp>",
+									"createdBy": "<uuid#1>",
+									"id": "<uuid#5>",
+									"kind": "issue",
+									"priority": null,
+									"reference": "<ref#4>",
+									"revision": 1,
+									"shortReference": "<sref#4>",
+									"status": "todo",
+									"title": "Snapshot issue",
+									"type": null,
+									"updatedAt": "<timestamp>",
+									"updatedBy": "<uuid#1>"
+								}
+							],
+							"prds": [],
+							"subIssueLinks": [],
+							"userStories": [],
+							"versionCoverage": []
+						}
+					],
+					"issueComments": {
+						"<uuid#5>": {
+							"comments": [],
+							"nextBefore": null,
+							"total": 0,
+							"users": []
+						}
+					},
+					"orphans": [],
+					"planEntries": [],
+					"projectAdrs": [],
+					"relations": [
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"fromId": "<uuid#5>",
+							"toId": "<uuid#6>",
+							"type": "resolves"
+						},
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#7>",
+							"fromId": "<uuid#2>",
+							"toId": "<uuid#3>",
+							"type": "contains"
+						},
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#7>",
+							"fromId": "<uuid#3>",
+							"toId": "<uuid#4>",
+							"type": "contains"
+						},
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#7>",
+							"fromId": "<uuid#4>",
+							"toId": "<uuid#5>",
+							"type": "tracks"
+						},
+						{
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#7>",
+							"fromId": "<uuid#4>",
+							"toId": "<uuid#6>",
+							"type": "records"
+						}
+					],
+					"users": [
+						{
+							"authenticationSubject": "<actor>",
+							"displayName": null,
+							"id": "<uuid#1>",
+							"updatedAt": "<timestamp>"
+						}
+					]
+				}
+			},
+			"method": "GET",
+			"path": "/api/snapshot?project=<uuid#2>",
+			"status": 200
+		}
+	]
+}
