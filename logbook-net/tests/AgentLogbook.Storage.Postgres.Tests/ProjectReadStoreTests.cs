@@ -100,6 +100,23 @@ public class ProjectReadStoreTests
 	}
 
 	[Test]
+	public async Task Project_discovery_of_an_unused_tenant_registers_nothing_and_does_not_touch_other_tenants()
+	{
+		await using var runtime = await NewRuntimeAsync();
+		await EntityStore.CreateAsync(runtime, "tenant-other", null, "alice", new CreateEntityRequest { Kind = "project", Title = "Other tenant project" });
+		var before = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant);
+
+		var all = await EntityStore.GetProjectDiscoveryAsync(runtime, Tenant, null, null);
+		var missing = await EntityStore.GetProjectDiscoveryAsync(runtime, Tenant, null, "PROJ404");
+		var after = await EntityStore.GetSnapshotSignatureAsync(runtime, Tenant);
+
+		await Assert.That(all.Kind).IsEqualTo("available");
+		await Assert.That(all.Projects).IsEmpty();
+		await Assert.That(missing.Kind).IsEqualTo("unavailable");
+		await Assert.That(after).IsEqualTo(before);
+	}
+
+	[Test]
 	public async Task The_snapshot_signature_changes_when_a_relation_is_swapped_for_another_with_the_same_count()
 	{
 		await using var runtime = await NewRuntimeAsync();

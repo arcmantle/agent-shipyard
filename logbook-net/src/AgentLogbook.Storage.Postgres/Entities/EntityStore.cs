@@ -194,7 +194,7 @@ public static class EntityStore
 	/// <summary>The projects of the tenant with their epic and initiative counts.</summary>
 	public static Task<ProjectDiscovery> GetProjectDiscoveryAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string? projectId, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.GetProjectDiscoveryAsync(projectId), cancellationToken);
+		RunTenantWideAsync(dataSource, tenantId, projectIdentity, session => session.GetProjectDiscoveryAsync(projectId), cancellationToken);
 
 	/// <summary>The epics of a project with the counts of their initiatives.</summary>
 	public static Task<ProjectSummary> GetProjectSummaryAsync(
@@ -214,12 +214,12 @@ public static class EntityStore
 	/// <summary>The users of the tenant.</summary>
 	public static Task<IReadOnlyList<UserDirectoryRecord>> ListUsersAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.ListUsersAsync(), cancellationToken);
+		RunTenantWideAsync(dataSource, tenantId, projectIdentity, session => session.ListUsersAsync(), cancellationToken);
 
 	/// <summary>Registers a user or changes the display name of a known user.</summary>
 	public static Task<UserDirectoryRecord> UpsertUserAsync(
 		NpgsqlDataSource dataSource, string tenantId, string? projectIdentity, string authenticationSubject, string? displayName, CancellationToken cancellationToken = default) =>
-		RunAsync(dataSource, tenantId, projectIdentity, session => session.UpsertUserDirectoryAsync(authenticationSubject, displayName), cancellationToken);
+		RunTenantWideAsync(dataSource, tenantId, projectIdentity, session => session.UpsertUserDirectoryAsync(authenticationSubject, displayName), cancellationToken);
 
 	/// <summary>A text that changes when the data of the tenant changes.</summary>
 	public static Task<string> GetSnapshotSignatureAsync(
@@ -409,6 +409,23 @@ public static class EntityStore
 		var result = await RunAsync(dataSource, tenantId, projectIdentity, session => session.RestoreContextTermRevisionAsync(actorSubject, request), cancellationToken);
 		HistoryMaterializationDepths.Record(dataSource, tenantId, HistoryRecordKind.ContextTerm, request.ExpectedRevision, request.Revision);
 		return result;
+	}
+
+	/// <summary>
+	/// Runs a read that spans every project of the tenant. It resolves no project, so it never registers the default project: discovery tells
+	/// which projects exist and must not change the snapshot signature of an unused tenant. The session has no current project.
+	/// </summary>
+	private static Task<T> RunTenantWideAsync<T>(
+		NpgsqlDataSource dataSource,
+		string tenantId,
+		string? projectIdentity,
+		Func<EntitySession, Task<T>> work,
+		CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(dataSource);
+		ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+		return TenantTransaction.RunAsync(dataSource, tenantId, async (connection, transaction) =>
+			await work(new EntitySession(connection, transaction, tenantId, string.Empty, projectIdentity, new TenantWorkspace(connection, transaction, tenantId, cancellationToken), cancellationToken)), cancellationToken);
 	}
 
 	private static Task<T> RunAsync<T>(

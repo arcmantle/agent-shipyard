@@ -42,7 +42,8 @@ public sealed record SearchRequest(
 			return null;
 		}
 
-		var retrievalContext = ReadRetrievalContext(request, out var diagnostics);
+		request.TryGetProperty("retrievalContext", out var contextElement);
+		var retrievalContext = ReadRetrievalContext(contextElement, out var diagnostics);
 
 		// The filter and the empty query are answered before the scope is read, so a request that has one of them may have no scope.
 		var hasScope = request.TryGetProperty("scope", out var scope) && scope.ValueKind == JsonValueKind.Object;
@@ -63,10 +64,11 @@ public sealed record SearchRequest(
 	private static double? ReadLimit(JsonElement request) =>
 		request.TryGetProperty("limit", out var limit) && limit.ValueKind == JsonValueKind.Number ? limit.GetDouble() : null;
 
-	private static WorkspaceRetrievalContext? ReadRetrievalContext(JsonElement request, out JsonArray? diagnostics)
+	/// <summary>Reads the retrieval context of a search or an entity query. A missing or null context gives null.</summary>
+	public static WorkspaceRetrievalContext? ReadRetrievalContext(JsonElement context, out JsonArray? diagnostics)
 	{
 		diagnostics = null;
-		if (!request.TryGetProperty("retrievalContext", out var context) || context.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+		if (context.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
 		{
 			return null;
 		}

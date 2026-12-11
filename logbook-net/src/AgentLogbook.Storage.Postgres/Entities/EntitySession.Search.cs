@@ -81,7 +81,7 @@ internal sealed partial class EntitySession
 
 			documents = documents.Where(document => !input.CurrentProject || document.ProjectId == input.ProjectId).ToList();
 			var ranked = documents.Select(document => SearchRanking.Rank(document, query, expression)).OfType<RankedSearchDocument>().ToList();
-			var compatibilities = input.RetrievalContext is { } context ? await ListCodeCompatibilitiesAsync(ranked, context) : new Dictionary<string, CodeCompatibility>();
+			var compatibilities = input.RetrievalContext is { } context ? await ListCodeCompatibilitiesAsync(ranked.Where(document => document.Document is { SourceType: "entity", StatusOrRole: "done" }).Select(document => document.Document.SourceId), context) : new Dictionary<string, CodeCompatibility>();
 			var compareCompatibility = input.RetrievalContext is not { HasDiagnostics: true };
 			var limited = ranked
 				.Select(document => document with
@@ -179,9 +179,9 @@ internal sealed partial class EntitySession
 	}
 
 	/// <summary>The compatibility of each completed entity of the ranked documents, from the latest completion observation of its issue.</summary>
-	private async Task<Dictionary<string, CodeCompatibility>> ListCodeCompatibilitiesAsync(IReadOnlyList<RankedSearchDocument> documents, WorkspaceRetrievalContext context)
+	private async Task<Dictionary<string, CodeCompatibility>> ListCodeCompatibilitiesAsync(IEnumerable<string> doneIssueIds, WorkspaceRetrievalContext context)
 	{
-		var issueIds = documents.Where(document => document.Document is { SourceType: "entity", StatusOrRole: "done" }).Select(document => document.Document.SourceId).ToArray();
+		var issueIds = doneIssueIds.ToArray();
 		if (issueIds.Length == 0)
 		{
 			return [];
@@ -196,8 +196,10 @@ internal sealed partial class EntitySession
 			ORDER BY issue_id, completion_ordinal DESC
 			""",
 			new { tenantId, issueIds });
-		return rows.ToDictionary(
+		var byIssue = rows.ToDictionary(
 			row => row.IssueId,
 			row => CodeCompatibilityRules.Get(new CompletionObservationSource(row.RepositoryIdentity, row.CommitSha, row.CalculatedVersionState, row.CalculatedVersion), context));
+		// A completed issue without an observation is unknown.
+		return issueIds.Distinct().ToDictionary(id => id, id => byIssue.GetValueOrDefault(id, CodeCompatibility.Unknown));
 	}
 }

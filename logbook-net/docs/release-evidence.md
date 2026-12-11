@@ -91,3 +91,9 @@ Ten groups, 21 surfaces. The acceptance criterion needs zero. None was small and
 - Person step: the manual host-installation check of ISS_52JH8NTSSZ9T9TDJ796F0M3V7A (install the packed tool and the Local plugin in a real agent host) is not done and is not recorded here. It needs a person.
 - Person step: the sign-in of `auth login` against a real Azure tenant (ISS_4MJRGVRT6883KSJPGCZ7JWT2ZB), the approval of the `agent init` and stop-route removals.
 - The registry digest of the CI image: this run tested a local build.
+
+## Update: storage-driver contract closed (ISS_7H9BJP0QY687QV7K85TYR3K146)
+
+- The full contract passes through HttpStore on the authenticated test host: 167 of 167. The three compatibility tests pass because the .NET issue query now takes a `retrievalContext`, returns `codeCompatibility` for completed issues, and orders them as the TypeScript store does (stable order, completed issues take the places of completed issues, no reorder when the context has diagnostics).
+- The two project-discovery failures were a defect of the .NET host, not a harness limit and not a leak between tenants. `getProjectDiscovery` resolved the current project, and so registered the default project (2 entities, 1 relation) in a tenant that had none. The TypeScript store reads discovery tenant-wide without a project. The .NET read is now tenant-wide too. A second tenant never showed the data of the first.
+- `contract/slices.json`: the six partly claimed groups claim all tests, the tests that need an own tenant or empty tables run on the authenticated test host, `project-scoped snapshots` is claimed by the slice `database-snapshot`, and the entry "Storage-driver groups" is removed from `notYetPorted`.

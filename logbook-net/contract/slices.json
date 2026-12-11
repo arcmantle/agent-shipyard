@@ -26,11 +26,7 @@
 			"storage": [
 				{
 					"group": "Stable identity and Canonical reference",
-					"tests": [
-						"accepts a viewer short reference as a parent selector",
-						"creates and resolves an entity by UUID or Canonical reference"
-					],
-					"remainder": "The other tests of this group belong to the later Port slice that ports reference resolution."
+					"tests": "all"
 				},
 				{
 					"group": "lifecycle",
@@ -72,77 +68,18 @@
 			"storage": [
 				{
 					"group": "entity lifecycle",
-					"tests": [
-						"creates an entity and reads it back through the async seam",
-						"creates and resolves an entity by UUID or Canonical reference",
-						"creation establishes revision-1 baseline with a correct content hash",
-						"creates open debt with required metadata under a supported owner",
-						"requires controlled debt metadata and permits it on other entity kinds",
-						"requires Plans to have an initiative owner",
-						"ignores caller-supplied statuses when creating a Plan",
-						"rejects invalid Plan statuses and preserves supplied statuses for other kinds",
-						"materializes debt metadata at its initial revision",
-						"edits metadata independently and preserves the prior revision",
-						"changes debt lifecycle manually and reversibly",
-						"records lifecycle revisions in the canonical reverse-delta chain",
-						"returns empty coverage for an initiative and Plan without completion observations",
-						"prevents a debt record from gaining a second structural owner",
-						"links an issue to debt that it resolves",
-						"links epics and initiatives to debt that they resolve without changing its lifecycle",
-						"links debt to a record for context but rejects handoffs as context targets",
-						"links an initiative to another initiative with relatesTo",
-						"creates a handoff that targets debt",
-						"creates a handoff as an ordinary entity with handsOff links only to ADR50 focus kinds",
-						"creates initial links atomically and records one complete revision for a generic edit",
-						"updates status, links, moves, and archives an entity through the seam",
-						"returns only issue records and their local relations for an initiative Issues tab",
-						"returns all local records and relations for an initiative Graph tab",
-						"returns an initiative body without its related-record collections",
-						"returns the records required by each active initiative record tab",
-						"derives version coverage from completed tracked issues",
-						"derives Plan coverage from issues referenced by active entries",
-						"groups unknown versions and counts a repeatedly completed issue once per version",
-						"keeps coverage separate for Plans in the same initiative",
-						"returns an initiative rollup and glossary in their own tabs"
-					],
-					"remainder": "The one other entity lifecycle test lists orphans, project ADRs and a complete initiative bundle through the seam, and needs the database snapshot read (getDatabaseSnapshot) of a later Port slice."
+					"tests": "all"
 				},
 				{
 					"group": "entity revision and reverse-delta chain",
-					"tests": [
-						"creation establishes revision-1 baseline with a correct content hash",
-						"a matching edit atomically advances revision and appends a reverse delta",
-						"content mutations resolve stable entity references",
-						"a stale revision rejects with current revision metadata and leaves head unchanged",
-						"a stale content hash rejects even when revision matches",
-						"setEntityBody also validates revision/hash and appends a delta on match",
-						"sequential edits build a chain where each revision's hash matches its head content",
-						"materializes prior revisions without changing the current head or history",
-						"restores active and tombstoned lifecycle states through new heads",
-						"returns stable errors for missing entities and out-of-range revisions",
-						"records status changes in the revision chain",
-						"records an available workspace observation when an issue enters done",
-						"keeps earlier observations and makes the latest re-completion current",
-						"does not create an observation without a workspace observation or for a non-issue",
-						"records archive status in the revision chain",
-						"failed lifecycle writes leave the head and revision chain unchanged",
-						"records structural moves in the revision chain",
-						"records deletion as a tombstone while hiding the live entity",
-						"restores a prior revision as a new head and preserves the existing chain",
-						"listEntityHistory returns full revision facts from the reverse-delta chain",
-						"ranks an exact completion commit in global search before the caller limit",
-						"returns unknown compatibility for a completed search result without an observation",
-						"orders equal global-search matches by calculated-version compatibility",
-						"keeps global-search text relevance ahead of code compatibility",
-						"keeps normal global-search order when workspace calculation fails",
-						"imports completion observations after their issue",
-						"imports a legacy canonical bundle without completion observations"
-					],
+					"tests": "all",
 					"authenticated": [
 						"imports completion observations after their issue",
-						"imports a legacy canonical bundle without completion observations"
-					],
-					"remainder": "The three tests that rank or order completed issues by the exact commit and by calculated-version compatibility need the workspace observation of the issue list. They belong to the later Port slice of that feature."
+						"imports a legacy canonical bundle without completion observations",
+						"ranks a completed issue with the exact commit before the caller limit",
+						"orders completed issues by calculated-version compatibility",
+						"keeps normal issue order when workspace version calculation fails"
+					]
 				},
 				{
 					"group": "project identity",
@@ -204,11 +141,10 @@
 			"storage": [
 				{
 					"group": "project discovery",
-					"tests": [
-						"returns visible projects with isolated epic, initiative, and completion rollups",
-						"returns a typed unavailable result for a missing project without changing its snapshot signature"
-					],
-					"remainder": "The test of an empty tenant needs a tenant without other projects, and the Local API host has one tenant for the whole contract run."
+					"tests": "all",
+					"authenticated": [
+						"returns an empty visible-project list for a sentinel-only tenant without changing its snapshot signature"
+					]
 				},
 				{
 					"group": "Project Summary",
@@ -385,11 +321,7 @@
 			"storage": [
 				{
 					"group": "Search",
-					"tests": [
-						"reports availability and returns an exact entity identity match",
-						"returns a typed parse error for invalid search grammar"
-					],
-					"remainder": "The test of current-project searches reads two projects through getDatabaseSnapshot, which belongs to the later Port slice of project-scoped snapshots. The .NET storage tests cover the project and tenant boundaries of search."
+					"tests": "all"
 				}
 			]
 		},
@@ -445,15 +377,12 @@
 				},
 				{
 					"group": "history diagnostics",
-					"tests": [
-						"keeps a tiny edit to a large body proportional to the edit",
-						"records restore traversal without counting the appended live head"
-					],
+					"tests": "all",
 					"authenticated": [
 						"keeps a tiny edit to a large body proportional to the edit",
-						"records restore traversal without counting the appended live head"
-					],
-					"remainder": "The test that measures empty, short and multi-step chains reads getDatabaseSnapshot, which belongs to a later Port slice. CanonicalChainStoreTests covers the same measures."
+						"records restore traversal without counting the appended live head",
+						"measures empty, short, and multi-step chains without charging ordinary reads"
+					]
 				},
 				{
 					"group": "canonical-chain import",
@@ -530,7 +459,12 @@
 				"rpc:getDatabaseSnapshot",
 				"rpc:getSnapshotSignature"
 			],
-			"storage": []
+			"storage": [
+				{
+					"group": "project-scoped snapshots",
+					"tests": "all"
+				}
+			]
 		},
 		{
 			"id": "instruction-reads",
@@ -706,13 +640,6 @@
 				"route:GET /api/projects",
 				"route:GET /api/snapshot",
 				"route:POST /__agent_issues/stop"
-			]
-		},
-		{
-			"group": "Storage-driver groups",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"storage:project-scoped snapshots"
 			]
 		},
 		{
