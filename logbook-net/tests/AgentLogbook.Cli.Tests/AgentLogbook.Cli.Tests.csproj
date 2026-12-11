@@ -8,8 +8,8 @@
     <Compile Include="../Shared/FakeCredentialTools.cs" Link="Shared/FakeCredentialTools.cs" />
     <Compile Include="../Shared/Snapshot.cs" Link="Shared/Snapshot.cs" />
     <Compile Include="../Shared/SnapshotOrphanTests.cs" Link="Shared/SnapshotOrphanTests.cs" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <None Include="Export/Fixtures/**" Exclude="Export/Fixtures/generate.ts" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" />
+    <ProjectReference Include="../AgentLogbook.Cli.FakeHost/AgentLogbook.Cli.FakeHost.csproj" />
   </ItemGroup>
 </Project>

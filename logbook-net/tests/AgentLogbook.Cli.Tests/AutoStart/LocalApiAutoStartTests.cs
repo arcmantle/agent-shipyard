@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Tests.Mcp;
-using AgentLogbook.Cli.Tests.Serve;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 
@@ -9,7 +9,7 @@ namespace AgentLogbook.Cli.Tests.AutoStart;
 
 /// <summary>
 /// The first local storage request of the CLI or the MCP server starts one Local API host in the background. Every test runs the real
-/// command as a process against a real PostgreSQL server and stops only the host of its own data folder.
+/// command as a process. The host that it starts serves fixed answers and uses no database. Each test stops only the host of its own data folder.
 /// </summary>
 [NotInParallel]
 public class LocalApiAutoStartTests
@@ -21,6 +21,9 @@ public class LocalApiAutoStartTests
 		File.WriteAllText(Path.Combine(root, "pnpm-workspace.yaml"), "");
 		return root;
 	}
+
+	/// <summary>Makes the host that a command starts fail at its start, as a host whose store is unreachable does.</summary>
+	private static readonly (string Name, string Value)[] StartFailure = [(FixedAnswers.StartErrorVariable, "the store is not reachable")];
 
 	private static string NewHome() => Directory.CreateTempSubdirectory("autostart-shipyard-").FullName;
 
@@ -38,13 +41,12 @@ public class LocalApiAutoStartTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var workspace = NewWorkspace("first-request");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 
-			var created = await CliProcess.RunAsync(workspace, home, pg, "create", "initiative", "--title", "Started on demand", "--json");
+			var created = await CliProcess.RunAsync(workspace, home, "create", "initiative", "--title", "Started on demand", "--json");
 			var host = await RunningHostAsync(home);
-			var listed = await CliProcess.RunAsync(workspace, home, pg, "list", "initiative", "--json");
+			var listed = await CliProcess.RunAsync(workspace, home, "list", "initiative", "--json");
 
 			await Assert.That(created.Exit).IsEqualTo(0).Because(created.Err);
 			await Assert.That(JsonNode.Parse(created.Out)!["operation"]!.GetValue<string>()).IsEqualTo("create");
@@ -65,8 +67,7 @@ public class LocalApiAutoStartTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-			var run = await CliProcess.RunAsync(NewWorkspace("idle"), home, pg, "list", "initiative");
+			var run = await CliProcess.RunAsync(NewWorkspace("idle"), home, "list", "initiative");
 			var host = await RunningHostAsync(home);
 
 			await Task.Delay(TimeSpan.FromSeconds(4));
@@ -89,10 +90,9 @@ public class LocalApiAutoStartTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var workspace = NewWorkspace("concurrent");
 			var processes = Enumerable.Range(0, 5)
-				.Select(_ => CliProcess.Start(workspace, home, pg, "list", "initiative", "--json"))
+				.Select(_ => CliProcess.Start(workspace, home, "list", "initiative", "--json"))
 				.ToArray();
 
 			var results = await Task.WhenAll(processes.Select(CliProcess.WaitAsync));
@@ -121,13 +121,12 @@ public class LocalApiAutoStartTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home).EnsureExists();
 			var stale = new LocalApiDiscovery("http://127.0.0.1:1", 1, int.MaxValue, "0.0.1", DateTimeOffset.UtcNow.AddHours(-1));
 			stale.Write(folder);
 			File.WriteAllText(folder.StartLockFile, "left over");
 
-			var run = await CliProcess.RunAsync(NewWorkspace("stale"), home, pg, "list", "initiative");
+			var run = await CliProcess.RunAsync(NewWorkspace("stale"), home, "list", "initiative");
 
 			await Assert.That(run.Exit).IsEqualTo(0).Because(run.Err);
 			var host = await RunningHostAsync(home);
@@ -147,12 +146,11 @@ public class LocalApiAutoStartTests
 		using var unrelated = Process.Start(new ProcessStartInfo("sleep", "120") { UseShellExecute = false })!;
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home).EnsureExists();
 			var stale = new LocalApiDiscovery("http://127.0.0.1:1", 1, unrelated.Id, "0.0.1", DateTimeOffset.UtcNow);
 			stale.Write(folder);
 
-			var run = await CliProcess.RunAsync(NewWorkspace("unrelated"), home, pg, "list", "initiative");
+			var run = await CliProcess.RunAsync(NewWorkspace("unrelated"), home, "list", "initiative");
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(run.Out).IsEmpty();
@@ -166,13 +164,13 @@ public class LocalApiAutoStartTests
 	}
 
 	[Test]
-	public async Task An_unreachable_postgres_fails_fast_with_the_reason_and_leaves_no_host()
+	public async Task A_host_that_cannot_start_fails_fast_with_the_reason_and_leaves_no_host()
 	{
 		var home = NewHome();
 		try
 		{
 			var clock = Stopwatch.StartNew();
-			var run = await CliProcess.RunAsync(NewWorkspace("no-postgres"), home, LocalPostgresServer.UnreachableUrl, "list", "initiative");
+			var run = await CliProcess.RunWithAsync(NewWorkspace("no-store"), home, StartFailure, "list", "initiative");
 			clock.Stop();
 
 			await Assert.That(run.Exit).IsEqualTo(1);
@@ -198,7 +196,7 @@ public class LocalApiAutoStartTests
 			var folder = CliProcess.Folder(home).EnsureExists();
 			File.WriteAllText(folder.LogFile, new string('x', 300 * 1024));
 
-			var run = await CliProcess.RunAsync(NewWorkspace("log-bound"), home, LocalPostgresServer.UnreachableUrl, "list", "initiative");
+			var run = await CliProcess.RunWithAsync(NewWorkspace("log-bound"), home, StartFailure, "list", "initiative");
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(new FileInfo(folder.LogFile).Length).IsLessThan(64 * 1024);
@@ -211,15 +209,15 @@ public class LocalApiAutoStartTests
 	}
 
 	[Test]
-	public async Task Metadata_and_project_identity_commands_start_neither_postgres_nor_the_host()
+	public async Task Metadata_and_project_identity_commands_start_neither_a_store_nor_the_host()
 	{
 		var home = NewHome();
 		try
 		{
 			var workspace = NewWorkspace("pure");
-			var identity = await CliProcess.RunAsync(workspace, home, LocalPostgresServer.UnreachableUrl, "project-identity", "--json");
-			var capabilities = await CliProcess.RunAsync(workspace, home, LocalPostgresServer.UnreachableUrl, "capabilities", "--json");
-			var schema = await CliProcess.RunAsync(workspace, home, LocalPostgresServer.UnreachableUrl, "schema", "--json");
+			var identity = await CliProcess.RunAsync(workspace, home, "project-identity", "--json");
+			var capabilities = await CliProcess.RunAsync(workspace, home, "capabilities", "--json");
+			var schema = await CliProcess.RunAsync(workspace, home, "schema", "--json");
 
 			await Assert.That(identity.Exit).IsEqualTo(0).Because(identity.Err);
 			await Assert.That(capabilities.Exit).IsEqualTo(0).Because(capabilities.Err);
@@ -240,8 +238,7 @@ public class LocalApiAutoStartTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-			await CliProcess.RunAsync(NewWorkspace("signals"), home, pg, "list", "initiative");
+			await CliProcess.RunAsync(NewWorkspace("signals"), home, "list", "initiative");
 			var host = await RunningHostAsync(home);
 
 			using var kill = Process.Start("kill", [$"-{signal}", host.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)])!;
@@ -262,16 +259,15 @@ public class LocalApiAutoStartTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var workspace = NewWorkspace("mcp-first");
-			await using var mcp = McpProcess.Start(workspace, home, [], postgresUrl: pg);
+			await using var mcp = McpProcess.Start(workspace, home, []);
 			await mcp.InitializeAsync();
 			await mcp.CallToolAsync("project_identity", new JsonObject());
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 
 			var missing = await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = "ISS_NOSUCHENTITY" } });
 			var host = await RunningHostAsync(home);
-			var created = await CliProcess.RunAsync(workspace, home, pg, "create", "initiative", "--title", "Shared host", "--json");
+			var created = await CliProcess.RunAsync(workspace, home, "create", "initiative", "--title", "Shared host", "--json");
 			var reference = JsonNode.Parse(created.Out)!["reference"]!.GetValue<string>();
 			var shown = await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = reference } });
 

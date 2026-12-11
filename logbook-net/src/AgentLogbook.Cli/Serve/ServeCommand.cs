@@ -16,6 +16,20 @@ internal static class ServeCommand
 		TextWriter stdout,
 		TextWriter stderr,
 		Func<string, string?> getEnvironmentVariable,
+		CancellationToken shutdown) =>
+		await RunAsync(
+			args,
+			stdout,
+			stderr,
+			token => LocalApiHost.StartAsync(CliApp.Version, getEnvironmentVariable, Environment.UserName, token),
+			shutdown);
+
+	/// <summary>Runs the command with another way to start the host. The test host serves fixed answers through it.</summary>
+	internal static async Task<int> RunAsync(
+		string[] args,
+		TextWriter stdout,
+		TextWriter stderr,
+		Func<CancellationToken, Task<LocalApiHost>> start,
 		CancellationToken shutdown)
 	{
 		if (args.Length > 0)
@@ -27,7 +41,7 @@ internal static class ServeCommand
 		LocalApiHost host;
 		try
 		{
-			host = await LocalApiHost.StartAsync(CliApp.Version, getEnvironmentVariable, Environment.UserName, shutdown);
+			host = await start(shutdown);
 		}
 		catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
 		{

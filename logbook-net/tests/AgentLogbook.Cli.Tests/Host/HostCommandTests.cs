@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Tests.AutoStart;
 using AgentLogbook.Cli.Tests.Serve;
 using AgentLogbook.Core.LocalApi;
@@ -10,24 +11,32 @@ using AgentLogbook.Core.LocalApi;
 namespace AgentLogbook.Cli.Tests.Host;
 
 /// <summary>
-/// <c>agent-logbook host status|stop|restart</c> as real processes against a real PostgreSQL server. Each test owns one Shipyard data folder
-/// and touches only the processes that it started itself.
+/// <c>agent-logbook host status|stop|restart</c> as real processes against a host process that serves fixed answers. Each test owns one
+/// Shipyard data folder and touches only the processes that it started itself. A slow request is a query of the fixed answers that waits.
 /// </summary>
 [NotInParallel]
 public class HostCommandTests
 {
 	private static string NewWorkspace() => Directory.CreateTempSubdirectory("logbook-host-workspace-").FullName;
 
-	private static Task<(int Exit, string Out, string Err)> HostAsync(string home, string? pg, params string[] args) =>
-		CliProcess.RunAsync(NewWorkspace(), home, pg, ["host", .. args]);
+	private static Task<(int Exit, string Out, string Err)> HostAsync(string home, params string[] args) =>
+		CliProcess.RunAsync(NewWorkspace(), home, ["host", .. args]);
 
 	private static JsonElement Json(string text) => JsonElement.Parse(text);
 
-	private static async Task<ServeProcess> StartHostAsync(string pg)
+	/// <summary>Starts the host process. A <paramref name="queryDelayMs"/> above 0 makes every entity query of the host wait that long.</summary>
+	private static async Task<ServeProcess> StartHostAsync(int queryDelayMs = 0)
 	{
-		var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), pg);
+		var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), (FixedAnswers.DelayVariable, queryDelayMs.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 		await Assert.That(await process.WaitForDiscoveryAsync()).IsNotNull();
 		return process;
+	}
+
+	/// <summary>Sends one entity query to the host. The host answers it after the delay of its fixed answers, so the request stays active.</summary>
+	private static Task<HttpResponseMessage> SendSlowQueryAsync(HttpClient client, string hostUrl)
+	{
+		var body = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"queryEntities\",\"params\":{\"kind\":\"initiative\"}}", Encoding.UTF8, "application/json");
+		return client.PostAsync(new Uri(new Uri(hostUrl), "/rpc"), body);
 	}
 
 	private static void WriteDiscovery(string home, Uri url, int processId, DateTimeOffset startedAt)
@@ -77,10 +86,9 @@ public class HostCommandTests
 		var home = ServeProcess.NewShipyardHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 
-			var human = await HostAsync(home, pg, "status");
-			var json = await HostAsync(home, pg, "status", "--json");
+			var human = await HostAsync(home, "status");
+			var json = await HostAsync(home, "status", "--json");
 
 			await Assert.That(human).IsEqualTo((0, "No Local API host is running.\n", string.Empty));
 			await Assert.That(json.Exit).IsEqualTo(0);
@@ -97,11 +105,11 @@ public class HostCommandTests
 	[Test]
 	public async Task Status_of_a_running_host_reports_the_facts_of_the_discovery_file()
 	{
-		await using var host = await StartHostAsync(await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await using var host = await StartHostAsync();
 		var discovery = LocalApiDiscovery.Read(host.Folder)!;
 
-		var human = await HostAsync(host.ShipyardHome, null, "status");
-		var json = await HostAsync(host.ShipyardHome, null, "status", "--json");
+		var human = await HostAsync(host.ShipyardHome, "status");
+		var json = await HostAsync(host.ShipyardHome, "status", "--json");
 
 		await Assert.That(human.Exit).IsEqualTo(0).Because(human.Err);
 		await Assert.That(human.Out).StartsWith($"Local API host running at {discovery.Url} (process {discovery.ProcessId}, version {CliApp.Version}, started ");
@@ -118,17 +126,15 @@ public class HostCommandTests
 	[Test]
 	public async Task Stop_lets_an_active_request_finish_then_ends_the_host_and_a_repeated_stop_changes_nothing()
 	{
-		var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var host = await StartHostAsync(pg);
+		await using var host = await StartHostAsync(queryDelayMs: 4000);
 		var discovery = LocalApiDiscovery.Read(host.Folder)!;
 
 		using var client = new HttpClient();
-		using var query = new StringContent("{\"statement\":\"SELECT pg_sleep(4), 1 AS one\"}", Encoding.UTF8, "application/json");
-		var inFlight = client.PostAsync(new Uri(new Uri(discovery.Url), "/direct-query"), query);
+		var inFlight = SendSlowQueryAsync(client, discovery.Url);
 		await Task.Delay(1000);
 
 		var stopClock = Stopwatch.StartNew();
-		var stop = await HostAsync(host.ShipyardHome, null, "stop");
+		var stop = await HostAsync(host.ShipyardHome, "stop");
 		stopClock.Stop();
 		var answer = await inFlight;
 		var body = await answer.Content.ReadAsStringAsync();
@@ -136,12 +142,12 @@ public class HostCommandTests
 		await Assert.That(stop).IsEqualTo((0, $"Stopped the Local API host (process {discovery.ProcessId}).\n", string.Empty));
 		await Assert.That(stopClock.Elapsed).IsLessThan(TimeSpan.FromSeconds(20));
 		await Assert.That((int)answer.StatusCode).IsEqualTo(200).Because(body);
-		await Assert.That(Json(body).GetProperty("rows")[0].GetProperty("one").GetInt32()).IsEqualTo(1);
+		await Assert.That(Json(body).GetProperty("result").GetProperty("total").GetInt32()).IsEqualTo(1);
 		await Assert.That(await host.WaitForExitAsync()).IsEqualTo(0);
 		await Assert.That(LocalApiDiscovery.Read(host.Folder)).IsNull();
 
-		var again = await HostAsync(host.ShipyardHome, null, "stop", "--json");
-		var status = await HostAsync(host.ShipyardHome, null, "status");
+		var again = await HostAsync(host.ShipyardHome, "stop", "--json");
+		var status = await HostAsync(host.ShipyardHome, "status");
 
 		await Assert.That(again.Exit).IsEqualTo(0).Because(again.Err);
 		await Assert.That(again.Out).IsEqualTo("{\"command\":\"host\",\"action\":\"stop\",\"state\":\"stopped\"}\n");
@@ -151,25 +157,23 @@ public class HostCommandTests
 	[Test]
 	public async Task While_a_stopped_host_drains_status_says_stopping_and_a_repeated_stop_waits_for_the_same_end()
 	{
-		var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var host = await StartHostAsync(pg);
+		await using var host = await StartHostAsync(queryDelayMs: 6000);
 		var discovery = LocalApiDiscovery.Read(host.Folder)!;
 
 		using var client = new HttpClient();
-		using var query = new StringContent("{\"statement\":\"SELECT pg_sleep(6), 1 AS one\"}", Encoding.UTF8, "application/json");
-		var inFlight = client.PostAsync(new Uri(new Uri(discovery.Url), "/direct-query"), query);
+		var inFlight = SendSlowQueryAsync(client, discovery.Url);
 		await Task.Delay(1000);
 
-		var firstStop = HostAsync(host.ShipyardHome, null, "stop");
+		var firstStop = HostAsync(host.ShipyardHome, "stop");
 		var clock = Stopwatch.StartNew();
 		while (LocalApiDiscovery.Read(host.Folder) is not { Stopping: true } && clock.Elapsed < TimeSpan.FromSeconds(10))
 		{
 			await Task.Delay(50);
 		}
 
-		var status = await HostAsync(host.ShipyardHome, null, "status", "--json");
-		var secondStop = await HostAsync(host.ShipyardHome, null, "stop");
-		var restart = await HostAsync(host.ShipyardHome, pg, "restart");
+		var status = await HostAsync(host.ShipyardHome, "status", "--json");
+		var secondStop = await HostAsync(host.ShipyardHome, "stop");
+		var restart = await HostAsync(host.ShipyardHome, "restart");
 		var first = await firstStop;
 		using var answer = await inFlight;
 
@@ -185,16 +189,16 @@ public class HostCommandTests
 		var replacement = LocalApiDiscovery.Read(host.Folder);
 		await Assert.That(replacement).IsNotNull();
 		await Assert.That(replacement!.ProcessId).IsNotEqualTo(discovery.ProcessId);
-		await HostAsync(host.ShipyardHome, null, "stop");
+		await HostAsync(host.ShipyardHome, "stop");
 	}
 
 	[Test]
 	public async Task Stopping_an_idle_host_returns_promptly()
 	{
-		await using var host = await StartHostAsync(await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await using var host = await StartHostAsync();
 		var clock = Stopwatch.StartNew();
 
-		var stop = await HostAsync(host.ShipyardHome, null, "stop");
+		var stop = await HostAsync(host.ShipyardHome, "stop");
 
 		await Assert.That(stop.Exit).IsEqualTo(0).Because(stop.Err);
 		await Assert.That(clock.Elapsed).IsLessThan(TimeSpan.FromSeconds(15));
@@ -203,15 +207,14 @@ public class HostCommandTests
 	[Test]
 	public async Task Restart_replaces_the_host_each_time_and_starts_one_when_none_runs()
 	{
-		var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var first = await StartHostAsync(pg);
+		await using var first = await StartHostAsync();
 		var home = first.ShipyardHome;
 		var firstId = LocalApiDiscovery.Read(first.Folder)!.ProcessId;
 		try
 		{
-			var one = await HostAsync(home, pg, "restart", "--json");
+			var one = await HostAsync(home, "restart", "--json");
 			var second = LocalApiDiscovery.Read(first.Folder)!;
-			var two = await HostAsync(home, pg, "restart", "--json");
+			var two = await HostAsync(home, "restart", "--json");
 			var third = LocalApiDiscovery.Read(first.Folder)!;
 
 			await Assert.That(one.Exit).IsEqualTo(0).Because(one.Err);
@@ -226,8 +229,8 @@ public class HostCommandTests
 			await Assert.That(third.IsProcessAlive()).IsTrue();
 			await WaitUntilGoneAsync(second.ProcessId);
 
-			var stopped = await HostAsync(home, pg, "stop");
-			var fresh = await HostAsync(home, pg, "restart");
+			var stopped = await HostAsync(home, "stop");
+			var fresh = await HostAsync(home, "restart");
 
 			await Assert.That(stopped.Exit).IsEqualTo(0).Because(stopped.Err);
 			await Assert.That(fresh.Exit).IsEqualTo(0).Because(fresh.Err);
@@ -243,8 +246,7 @@ public class HostCommandTests
 	[Test]
 	public async Task The_stale_file_of_an_ended_host_is_reported_and_stop_and_restart_deal_with_it()
 	{
-		var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var host = await StartHostAsync(pg);
+		await using var host = await StartHostAsync();
 		var home = host.ShipyardHome;
 		var discovery = LocalApiDiscovery.Read(host.Folder)!;
 		using (var kill = Process.Start("kill", ["-KILL", discovery.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)])!)
@@ -255,8 +257,8 @@ public class HostCommandTests
 		await host.WaitForExitAsync();
 		try
 		{
-			var status = await HostAsync(home, pg, "status", "--json");
-			var stop = await HostAsync(home, pg, "stop");
+			var status = await HostAsync(home, "status", "--json");
+			var stop = await HostAsync(home, "stop");
 
 			await Assert.That(status.Exit).IsEqualTo(1);
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("stale");
@@ -266,11 +268,11 @@ public class HostCommandTests
 			await Assert.That(stop.Out).StartsWith("No Local API host is running. The discovery file names process");
 			await Assert.That(LocalApiDiscovery.Read(host.Folder)).IsEqualTo(discovery);
 
-			var restart = await HostAsync(home, pg, "restart", "--json");
+			var restart = await HostAsync(home, "restart", "--json");
 
 			await Assert.That(restart.Exit).IsEqualTo(0).Because(restart.Err);
 			await Assert.That(LocalApiDiscovery.Read(host.Folder)!.ProcessId).IsNotEqualTo(discovery.ProcessId);
-			await Assert.That((await HostAsync(home, pg, "status")).Exit).IsEqualTo(0);
+			await Assert.That((await HostAsync(home, "status")).Exit).IsEqualTo(0);
 		}
 		finally
 		{
@@ -289,9 +291,9 @@ public class HostCommandTests
 			WriteDiscovery(home, new Uri($"http://127.0.0.1:{FreePort()}"), unrelated.Id, DateTimeOffset.UtcNow);
 			var before = File.ReadAllBytes(CliProcess.Folder(home).DiscoveryFile);
 
-			var status = await HostAsync(home, null, "status", "--json");
-			var stop = await HostAsync(home, null, "stop", "--json");
-			var restart = await HostAsync(home, null, "restart", "--json");
+			var status = await HostAsync(home, "status", "--json");
+			var stop = await HostAsync(home, "stop", "--json");
+			var restart = await HostAsync(home, "restart", "--json");
 
 			await Assert.That(status.Exit).IsEqualTo(1);
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("stale");
@@ -329,8 +331,8 @@ public class HostCommandTests
 		{
 			WriteDiscovery(home, new Uri($"http://127.0.0.1:{port}"), unrelated.Id, DateTimeOffset.UtcNow);
 
-			var status = await HostAsync(home, null, "status", "--json");
-			var stop = await HostAsync(home, null, "stop");
+			var status = await HostAsync(home, "status", "--json");
+			var stop = await HostAsync(home, "stop");
 
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("stale");
 			await Assert.That(stop.Exit).IsEqualTo(1);
@@ -363,9 +365,9 @@ public class HostCommandTests
 		{
 			WriteDiscovery(home, new Uri($"http://127.0.0.1:{port}"), unrelated.Id, DateTimeOffset.UtcNow);
 
-			var status = await HostAsync(home, null, "status", "--json");
-			var stop = await HostAsync(home, null, "stop");
-			var restart = await HostAsync(home, null, "restart");
+			var status = await HostAsync(home, "status", "--json");
+			var stop = await HostAsync(home, "stop");
+			var restart = await HostAsync(home, "restart");
 
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("running");
 			foreach (var failed in new[] { stop, restart })
@@ -394,10 +396,10 @@ public class HostCommandTests
 		var home = ServeProcess.NewShipyardHome();
 		try
 		{
-			var missing = await HostAsync(home, null);
-			var unknown = await HostAsync(home, null, "pause", "--json");
-			var extra = await HostAsync(home, null, "status", "now");
-			var help = await HostAsync(home, null, "--help");
+			var missing = await HostAsync(home);
+			var unknown = await HostAsync(home, "pause", "--json");
+			var extra = await HostAsync(home, "status", "now");
+			var help = await HostAsync(home, "--help");
 
 			foreach (var rejected in new[] { missing, extra })
 			{

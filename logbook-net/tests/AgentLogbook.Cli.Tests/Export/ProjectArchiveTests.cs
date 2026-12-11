@@ -17,7 +17,7 @@ public class ProjectArchiveTests
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
 	/// <summary>Unpacks the fixture archive into a new folder and returns the folder of the archive.</summary>
-	private static string UnpackFixture()
+	internal static string UnpackFixture()
 	{
 		var root = Directory.CreateTempSubdirectory("logbook-archive-").FullName;
 		var archive = Path.Combine(root, "archive");

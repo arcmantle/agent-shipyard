@@ -1,16 +1,17 @@
 using System.Net;
 using System.Net.NetworkInformation;
+using AgentLogbook.Cli.FakeHost;
 
 namespace AgentLogbook.Cli.Tests.Serve;
 
+/// <summary><c>agent-logbook serve</c> as a process: the real command on a host with fixed answers and no database.</summary>
 [NotInParallel]
 public class ServeCommandTests
 {
 	private static async Task<(ServeProcess Process, AgentLogbook.Core.LocalApi.LocalApiDiscovery Discovery)> StartHostAsync(
 		params (string Name, string Value)[] extraEnvironment)
 	{
-		var url = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), url, extraEnvironment);
+		var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), extraEnvironment);
 		var discovery = await process.WaitForDiscoveryAsync();
 		await Assert.That(discovery).IsNotNull();
 		return (process, discovery!);
@@ -102,35 +103,16 @@ public class ServeCommandTests
 	}
 
 	[Test]
-	public async Task An_unreachable_database_fails_visibly_without_discovery_and_without_the_password()
+	public async Task A_host_that_cannot_start_fails_visibly_without_discovery()
 	{
-		await using var process = ServeProcess.Start(
-			ServeProcess.NewShipyardHome(),
-			"postgres://someone:secret-password@127.0.0.1:1/missing");
+		await using var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), (FixedAnswers.StartErrorVariable, "the store is not reachable"));
 
 		var discovery = await process.WaitForDiscoveryAsync();
 		var exit = await process.WaitForExitAsync();
 
 		await Assert.That(discovery).IsNull();
 		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(process.Error).Contains("did not start");
-		await Assert.That(process.Error + process.Output).DoesNotContain("secret-password");
-		await Assert.That(File.Exists(process.Folder.DiscoveryFile)).IsFalse();
-	}
-
-	[Test]
-	public async Task A_database_that_the_tool_did_not_create_fails_visibly_without_discovery()
-	{
-		var url = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await LocalPostgresServer.ExecuteAsync(url, "CREATE TABLE foreign_table (id int)");
-		await using var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), url);
-
-		var discovery = await process.WaitForDiscoveryAsync();
-		var exit = await process.WaitForExitAsync();
-
-		await Assert.That(discovery).IsNull();
-		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(process.Error).Contains("did not start");
+		await Assert.That(process.Error).Contains("did not start").And.Contains("the store is not reachable");
 		await Assert.That(File.Exists(process.Folder.DiscoveryFile)).IsFalse();
 	}
 
@@ -138,12 +120,13 @@ public class ServeCommandTests
 	public async Task A_failed_start_removes_the_stale_discovery_file_of_a_killed_host()
 	{
 		var home = ServeProcess.NewShipyardHome();
-		await using var process = ServeProcess.Start(home, "postgres://someone:p@127.0.0.1:1/missing");
+		var failing = (FixedAnswers.StartErrorVariable, "the store is not reachable");
+		await using var process = ServeProcess.Start(home, failing);
 		await process.WaitForExitAsync();
 		new AgentLogbook.Core.LocalApi.LocalApiDiscovery("http://127.0.0.1:9", 9, int.MaxValue, "0.0.1", DateTimeOffset.UtcNow.AddHours(-1))
 			.Write(process.Folder);
 
-		await using var second = ServeProcess.Start(home, "postgres://someone:p@127.0.0.1:1/missing");
+		await using var second = ServeProcess.Start(home, failing);
 		var exit = await second.WaitForExitAsync();
 
 		await Assert.That(exit).IsEqualTo(1);
@@ -156,7 +139,7 @@ public class ServeCommandTests
 		var (first, discovery) = await StartHostAsync();
 		await using var _ = first;
 
-		await using var second = ServeProcess.Start(first.ShipyardHome, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await using var second = ServeProcess.Start(first.ShipyardHome);
 		var exit = await second.WaitForExitAsync();
 
 		await Assert.That(exit).IsEqualTo(1);
@@ -168,8 +151,8 @@ public class ServeCommandTests
 	public async Task Two_hosts_that_start_together_leave_exactly_one_host_with_its_own_discovery()
 	{
 		var home = ServeProcess.NewShipyardHome();
-		await using var first = ServeProcess.Start(home, await LocalPostgresServer.CreateDatabaseUrlAsync());
-		await using var second = ServeProcess.Start(home, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await using var first = ServeProcess.Start(home);
+		await using var second = ServeProcess.Start(home);
 
 		await Task.WhenAny(first.WaitForExitAsync(), second.WaitForExitAsync());
 		var (loser, winner) = first.HasExited ? (first, second) : (second, first);

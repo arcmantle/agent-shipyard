@@ -15,14 +15,14 @@ public sealed class LocalApiHost : IAsyncDisposable
 
 	private readonly RunningApiHost host;
 	private readonly ShipyardLogbookFolder folder;
-	private readonly Npgsql.NpgsqlDataSource dataSource;
+	private readonly Npgsql.NpgsqlDataSource? dataSource;
 
 	private readonly CancellationTokenSource stopRequested;
 
 	private LocalApiHost(
 		RunningApiHost host,
 		ShipyardLogbookFolder folder,
-		Npgsql.NpgsqlDataSource dataSource,
+		Npgsql.NpgsqlDataSource? dataSource,
 		LocalApiDiscovery discovery,
 		CancellationTokenSource stopRequested)
 	{
@@ -57,7 +57,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string osUserName,
 		int listenPort,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, backend: null, cancellationToken);
 
 	/// <summary>Starts the host with the instruction defaults that <paramref name="createBundle"/> gives for the tool version. The tests use it to change the instruction text.</summary>
 	internal static async Task<LocalApiHost> StartAsync(
@@ -66,7 +66,20 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string osUserName,
 		Func<string, InstructionBundle> createBundle,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort: 0, cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort: 0, backend: null, cancellationToken);
+
+	/// <summary>
+	/// Starts the host on other stores and no database, with the same start lock, discovery file and stop path as the PostgreSQL host. A test
+	/// host uses it to serve fixed answers.
+	/// </summary>
+	internal static async Task<LocalApiHost> StartWithStoresAsync(
+		string toolVersion,
+		Func<string, string?> getEnvironmentVariable,
+		string osUserName,
+		StoreBackend backend,
+		int listenPort = 0,
+		CancellationToken cancellationToken = default) =>
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, backend, cancellationToken);
 
 	private static async Task<LocalApiHost> StartAsync(
 		string toolVersion,
@@ -74,11 +87,12 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string osUserName,
 		Func<string, InstructionBundle> createBundle,
 		int listenPort,
+		StoreBackend? backend,
 		CancellationToken cancellationToken)
 	{
 		try
 		{
-			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort, cancellationToken);
+			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort, backend, cancellationToken);
 		}
 		catch (Exception exception) when (exception is LocalPostgresSettingsException or ShipyardDataFolderException
 			or Npgsql.NpgsqlException or UnrecognizedSchemaException or InvalidOperationException or ArgumentException
@@ -95,10 +109,11 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string osUserName,
 		Func<string, InstructionBundle> createBundle,
 		int listenPort,
+		StoreBackend? backend,
 		CancellationToken cancellationToken)
 	{
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
-		var selection = LocalPostgresSelection.Select(getEnvironmentVariable, folder);
+		var selection = backend is null ? LocalPostgresSelection.Select(getEnvironmentVariable, folder) : null;
 
 		// One start at a time: the check of the discovery file and the write of the new one must not interleave with another start.
 		await using var startLock = await AcquireStartLockAsync(folder, cancellationToken);
@@ -116,17 +131,30 @@ public sealed class LocalApiHost : IAsyncDisposable
 			File.Delete(folder.DiscoveryFile);
 		}
 
-		var dataSource = LocalPostgresDataSource.Create(selection.Connection);
+		var dataSource = selection is null ? null : LocalPostgresDataSource.Create(selection.Connection);
 		var stopRequested = new CancellationTokenSource();
 		RunningApiHost? host = null;
 		try
 		{
-			await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
+			if (dataSource is not null)
+			{
+				await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
+			}
+
+			if (backend?.Prepare is { } prepare)
+			{
+				await prepare(cancellationToken);
+			}
+
 			// The instruction defaults of this tool version. The host serves the instruction reads for that release. A development build has
 			// a version of the form <version>-dev.<sha256 of the text> (CliApp.Version), so changed text is a new release and never a conflict.
 			// A release row is never changed or removed. The development releases that no build and no owner uses any more are removed.
-			await InstructionDefaultsStore.ImportAsync(dataSource, createBundle(toolVersion), cancellationToken: cancellationToken);
-			if (InstructionBuilder.IsDevelopmentVersion(toolVersion))
+			if (dataSource is not null)
+			{
+				await InstructionDefaultsStore.ImportAsync(dataSource, createBundle(toolVersion), cancellationToken: cancellationToken);
+			}
+
+			if (dataSource is not null && InstructionBuilder.IsDevelopmentVersion(toolVersion))
 			{
 				await InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync(dataSource, toolVersion, cancellationToken);
 			}
@@ -136,6 +164,8 @@ public sealed class LocalApiHost : IAsyncDisposable
 				{
 					AuthProvider = LocalNoAuthProvider.Enable(osUserName),
 					DataSource = dataSource,
+					Stores = backend?.Stores,
+					DirectQueryStore = backend?.DirectQueryStore,
 					ToolVersion = toolVersion,
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = listenPort,
@@ -160,7 +190,11 @@ public sealed class LocalApiHost : IAsyncDisposable
 				await host.DisposeAsync();
 			}
 
-			await dataSource.DisposeAsync();
+			if (dataSource is not null)
+			{
+				await dataSource.DisposeAsync();
+			}
+
 			stopRequested.Dispose();
 			throw;
 		}
@@ -197,10 +231,20 @@ public sealed class LocalApiHost : IAsyncDisposable
 	{
 		Discovery.RemoveIfCurrent(folder);
 		await host.DisposeAsync();
-		await dataSource.DisposeAsync();
+		if (dataSource is not null)
+		{
+			await dataSource.DisposeAsync();
+		}
+
 		stopRequested.Dispose();
 	}
 }
+
+/// <summary>The stores that <see cref="LocalApiHost"/> serves instead of PostgreSQL. A test host sets it. <see cref="Prepare"/> runs where the PostgreSQL host sets up its schema.</summary>
+internal sealed record StoreBackend(
+	AgentLogbook.Storage.ILogbookStores Stores,
+	AgentLogbook.Storage.IDirectQueryStore? DirectQueryStore = null,
+	Func<CancellationToken, Task>? Prepare = null);
 
 /// <summary>The Local API host did not start. No discovery file was published.</summary>
 public sealed class LocalApiStartupException : Exception
