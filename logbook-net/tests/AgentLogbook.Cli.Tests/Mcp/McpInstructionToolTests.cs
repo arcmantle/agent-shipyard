@@ -1,13 +1,18 @@
 using System.Text.Json.Nodes;
-using AgentLogbook.Cli.Tests.Serve;
+using AgentLogbook.Cli.FakeHost;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Cli.Tests.Mcp;
 
-/// <summary>The instruction tools as an MCP host runs them: a real process over a real host and database, with the instruction defaults of this tool version.</summary>
-[NotInParallel]
+/// <summary>
+/// The instruction tools as an MCP host runs them: a real process over a host that serves fixed instruction records. The tests check the
+/// tool arguments, paging, hashes, tokens and output text. The instruction rules are in the storage tests.
+/// </summary>
 public class McpInstructionToolTests
 {
 	private const string Key = "skill/tdd";
+	private const string Fragment = "fragment/agent-logbook-language";
 
 	private static string NewWorkspace(string name)
 	{
@@ -16,7 +21,18 @@ public class McpInstructionToolTests
 		return root;
 	}
 
-	private static JsonNode Text(JsonNode result) => JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!;
+	private static JsonNode Text(JsonNode result)
+	{
+		var text = result["content"]![0]!["text"]!.GetValue<string>();
+		try
+		{
+			return JsonNode.Parse(text)!;
+		}
+		catch (System.Text.Json.JsonException)
+		{
+			throw new InvalidOperationException($"The tool answered with text that is not JSON: {text}");
+		}
+	}
 
 	private static bool IsError(JsonNode result) => result["isError"]?.GetValue<bool>() == true;
 
@@ -31,13 +47,28 @@ public class McpInstructionToolTests
 		return new JsonObject { ["request"] = request };
 	}
 
+	private static InstructionSourceDocument Mine(int revision, string? body = null) =>
+		InstructionFixtures.Document(Key, body ?? "\n# Mine\n", "---\nname: tdd\ndescription: Mine.\n---\n", CliApp.Version, InstructionFixtures.OverrideSource(revision));
+
 	[Test]
 	public async Task The_read_tools_retrieve_in_parts_compare_page_the_dependencies_and_preview_pending_changes()
 	{
-		var shipyard = ServeProcess.NewShipyardHome();
-		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
-		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-reads"), shipyard, []);
+		var stores = new ScriptedStores();
+		var source = InstructionFixtures.Document(Key, "# Test-Driven Development\n", version: CliApp.Version);
+		stores.InstructionScript
+			.On(nameof(IInstructionStore.RetrieveAsync), arguments => (string)arguments[3]! == Key
+				? InstructionFixtures.Retrieved(Key, "# Test-Driven Development\nExpanded.\n", CliApp.Version, Fragment)
+				: throw new InstructionRpcException($"Instruction not found: {arguments[3]}"))
+			.Returns(nameof(IInstructionStore.CompareAsync), new InstructionComparison(CliApp.Version, Key, source, null, null, []))
+			.Returns(nameof(IInstructionStore.InspectResetAllAsync), new InstructionResetAllInspection(CliApp.Version, new InstructionOwner("cloud", "local-tenant", "user-1"), [], [], [], []))
+			.Returns(
+				nameof(IInstructionStore.InspectDependenciesAsync),
+				new InstructionDependencyInspection(CliApp.Version, Key, InstructionFixtures.DefaultSource(), [new InstructionDependency(Fragment, true, InstructionFixtures.DefaultSource())], [], []))
+			.Returns(
+				nameof(IInstructionStore.PreviewAsync),
+				new InstructionPreview(Key, "skill", "---\nname: tdd\ndescription: Pending.\n---\n", "Pending text.\n", InstructionFixtures.DefaultSource(), CliApp.Version, [], true, [Key]));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-reads"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
 		var retrieved = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = Key });
@@ -68,7 +99,7 @@ public class McpInstructionToolTests
 		var dependencies = await mcp.CallToolAsync("instruction_inspect", Request(("action", "dependencies"), ("key", Key)));
 		var page = Text(dependencies);
 		await Assert.That(page["nextContinuation"]).IsNull();
-		await Assert.That(page["dependencies"]!.AsArray().Select(item => item!["key"]!.GetValue<string>()).ToArray()).Contains("fragment/agent-logbook-language");
+		await Assert.That(page["dependencies"]!.AsArray().Select(item => item!["key"]!.GetValue<string>()).ToArray()).Contains(Fragment);
 		await Assert.That(page["affectedInstructions"]!.AsArray().Count).IsEqualTo(0);
 		var badContinuation = await mcp.CallToolAsync("instruction_inspect", Request(("action", "dependencies"), ("key", Key), ("continuation", "not-a-token")));
 		await Assert.That(IsError(badContinuation)).IsTrue();
@@ -86,21 +117,63 @@ public class McpInstructionToolTests
 	}
 
 	[Test]
-	public async Task The_update_and_reset_tools_write_personal_sources_report_refusals_with_the_stored_source_and_need_the_token_of_their_inspection()
+	public async Task The_update_and_reset_tools_report_refusals_with_the_stored_source_and_need_the_token_of_their_inspection()
 	{
-		var shipyard = ServeProcess.NewShipyardHome();
-		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
-		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-writes"), shipyard, []);
-		await mcp.InitializeAsync();
-		const string Mine = "---\nname: tdd\ndescription: Mine.\n---\n\n# Mine\n";
+		const string Body = "---\nname: tdd\ndescription: Mine.\n---\n\n# Mine\n";
+		var saves = 0;
+		var fragments = 0;
+		var allReset = false;
+		var fragmentSource = InstructionFixtures.Document("fragment/mine", "Mine fragment.\n", source: new InstructionSource("personal", 1, "hash-personal"));
+		InstructionResetAllInspection ResetAll()
+		{
+			allReset = true;
+			return AllInspection(0);
+		}
 
-		var saved = Text(await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Mine), ("expectedRevision", 1))));
+		InstructionResetAllInspection AllInspection(int personalFragments) => new(
+			CliApp.Version,
+			new InstructionOwner("cloud", "local-tenant", "user-1"),
+			[],
+			[.. Enumerable.Repeat(InstructionFixtures.Document("fragment/two", "Two.\n", source: new InstructionSource("personal", 1, "hash-two")), personalFragments)],
+			[],
+			[new InstructionExpectedRevision("fragment/two", "personal", 1)]);
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript
+			.On(nameof(IInstructionStore.SaveAsync), arguments => ((SaveInstructionSourceRequest)arguments[2]!).Body!.Contains("include:fragment/missing", StringComparison.Ordinal)
+				? throw new InstructionWriteException("The include fragment/missing does not exist.", "invalid-source", Mine(2))
+				: Interlocked.Increment(ref saves) == 1
+					? Mine(2)
+					: throw new InstructionWriteException("Stale revision.", "revision-conflict", Mine(2)))
+			.On(nameof(IInstructionStore.CreateFragmentAsync), _ => Interlocked.Increment(ref fragments) == 1
+				? fragmentSource
+				: throw new InstructionFragmentException("The fragment exists.", "already-exists", fragmentSource, []))
+			.Returns(nameof(IInstructionStore.CommitChangesAsync), new InstructionChangesResult(CliApp.Version, [new InstructionChangeResult("save", Mine(3))]))
+			.On(nameof(IInstructionStore.RemoveFragmentAsync), _ => throw new InstructionFragmentException("The fragment is referenced.", "referenced", fragmentSource, [Key]))
+			.Returns(nameof(IInstructionStore.RestoreRevisionAsync), Mine(4))
+			.Returns(
+				nameof(IInstructionStore.InspectResetAsync),
+				new InstructionResetInspection(CliApp.Version, Key, Mine(4), InstructionFixtures.Document(Key), [], []))
+			.On(nameof(IInstructionStore.ResetSourceAsync), arguments => ((ResetInstructionSourceRequest)arguments[2]!).ExpectedRevision == 4
+				? InstructionFixtures.Document(Key, source: InstructionFixtures.DefaultSource(5))
+				: throw new InstructionWriteException("Stale revision.", "revision-conflict", Mine(4)))
+			.On(nameof(IInstructionStore.InspectResetAllAsync), _ => AllInspection(Volatile.Read(ref allReset) ? 0 : 1))
+			.On(nameof(IInstructionStore.ResetAllAsync), arguments => ((ResetInstructionAllRequest)arguments[2]!).ExpectedRevisions!.Count == 0
+				? throw new InstructionResetAllException("Stale revisions.", "revision-conflict", AllInspection(1))
+				: ResetAll());
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-writes"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var saved = Text(await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Body), ("expectedRevision", 1))));
 		await Assert.That(saved["source"]!["type"]!.GetValue<string>()).IsEqualTo("override");
 		await Assert.That(saved["source"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
 		await Assert.That(saved["body"]!.GetValue<string>()).IsEqualTo("\n# Mine\n");
+		var request = (SaveInstructionSourceRequest)stores.InstructionScript.CallsOf(nameof(IInstructionStore.SaveAsync))[0][2]!;
+		await Assert.That(request.Frontmatter + request.Body).IsEqualTo(Body);
+		await Assert.That(request.ExpectedRevision).IsEqualTo(1);
 
-		var stale = await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Mine), ("expectedRevision", 1)));
+		var stale = await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Body), ("expectedRevision", 1)));
 		await Assert.That(IsError(stale)).IsTrue();
 		await Assert.That(Text(stale)["reason"]!.GetValue<string>()).IsEqualTo("revision-conflict");
 		await Assert.That(Text(stale)["currentSource"]!["source"]!["revision"]!.GetValue<int>()).IsEqualTo(2);
@@ -124,9 +197,7 @@ public class McpInstructionToolTests
 		var restored = Text(await mcp.CallToolAsync("instruction_update", Request(("action", "restore"), ("key", Key), ("revision", 2), ("expectedRevision", 3))));
 		await Assert.That(restored["source"]!["revision"]!.GetValue<int>()).IsEqualTo(4);
 		await Assert.That(restored["body"]!.GetValue<string>()).IsEqualTo("\n# Mine\n");
-		var removed = Text(await mcp.CallToolAsync("instruction_update", Request(("action", "remove_fragment"), ("key", "fragment/mine"), ("expectedRevision", 1))));
-		await Assert.That(removed["key"]!.GetValue<string>()).IsEqualTo("fragment/mine");
-		var invalid = await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Mine), ("expectedRevision", 0)));
+		var invalid = await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Body), ("expectedRevision", 0)));
 		await Assert.That(IsError(invalid)).IsTrue();
 		await Assert.That(invalid["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid instruction input");
 
@@ -143,7 +214,6 @@ public class McpInstructionToolTests
 		var reused = await mcp.CallToolAsync("instruction_reset", Request(("scope", "one"), ("phase", "apply"), ("key", Key), ("expectedRevision", 4), ("confirmationToken", token)));
 		await Assert.That(IsError(reused)).IsTrue();
 
-		await mcp.CallToolAsync("instruction_update", Request(("action", "create_fragment"), ("key", "fragment/two"), ("body", "Two.\n")));
 		var all = Text(await mcp.CallToolAsync("instruction_reset", Request(("scope", "all"), ("phase", "inspect"))));
 		await Assert.That(all["personalFragments"]!.AsArray().Count).IsEqualTo(1);
 		var allStale = await mcp.CallToolAsync("instruction_reset", Request(("scope", "all"), ("phase", "apply"), ("expectedRevisions", new JsonArray()), ("confirmationToken", all["confirmationToken"]!.GetValue<string>())));

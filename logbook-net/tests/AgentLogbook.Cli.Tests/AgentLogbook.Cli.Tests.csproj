@@ -14,6 +14,6 @@
     <ProjectReference Include="../AgentLogbook.Cli.FakeHost/AgentLogbook.Cli.FakeHost.csproj" />
   </ItemGroup>
   <ItemGroup Label="TEMP">
-    <Compile Remove="Mcp/McpServerTests.cs;Mcp/McpInstructionToolTests.cs" />
+    <Compile Remove="Mcp/McpServerTests.cs" />
   </ItemGroup>
 </Project>
