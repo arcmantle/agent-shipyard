@@ -21,8 +21,9 @@ internal static class PostgresFixture
 	private static async Task<PostgreSqlContainer> StartAsync()
 	{
 		var container = new PostgreSqlBuilder("postgres:16-alpine")
-			// The data lives in memory: the tests need no persistence, and a full Docker disk cannot break them.
-			.WithTmpfsMount("/var/lib/postgresql/data")
+			// Each test makes its own database, so the data stays on disk: in memory the databases fill the container memory and the kernel kills PostgreSQL.
+			// The tests need no durability, so the server skips the disk syncs.
+			.WithCommand("-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
 			.Build();
 		await container.StartAsync();
 
@@ -52,6 +53,25 @@ internal static class PostgresFixture
 		}
 	}
 
+	/// <summary>Drops the databases that the test made. The force option ends connections that the test left open.</summary>
+	[AfterEvery(Test)]
+	public static async Task DropTestDatabasesAsync(TestContext context)
+	{
+		if (!Server.IsValueCreated || !context.StateBag.Items.TryGetValue("databases", out var value) || value is not List<string> names)
+		{
+			return;
+		}
+
+		var container = await Server.Value;
+		await using var admin = new NpgsqlConnection(container.GetConnectionString());
+		await admin.OpenAsync();
+		foreach (var name in names.ToArray())
+		{
+			await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS {name} WITH (FORCE)", admin);
+			await command.ExecuteNonQueryAsync();
+		}
+	}
+
 	/// <summary>Creates an empty database that the owner role owns.</summary>
 	internal static async Task<TestDatabase> CreateDatabaseAsync()
 	{
@@ -73,6 +93,8 @@ internal static class PostgresFixture
 			}
 		}
 
+		// The test hook below drops the database when the test ends.
+		TestContext.Current?.StateBag.Items.AddOrUpdate("databases", _ => new List<string> { name }, (_, list) => { ((List<string>)list!).Add(name); return list; });
 		var baseConnection = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name };
 		return new TestDatabase(baseConnection);
 	}
