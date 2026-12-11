@@ -23,7 +23,7 @@ tests/verify-packed-tool.sh                # required gate: pack, install in an 
 
 The package is one framework-dependent `any` tool. It has no RID-specific or Native AOT build and only the `agent-logbook` command.
 
-Install, update, and PATH instructions: [docs/installation.md](docs/installation.md). `tests/verify-install-guide.sh` checks that guide against the pack metadata.
+Guides (install, MCP, auth, API, local development, database): [docs/README.md](docs/README.md). Install, update, and PATH instructions: [docs/installation.md](docs/installation.md). `tests/verify-install-guide.sh` checks that guide against the pack metadata.
 
 ## Contract tests
 
