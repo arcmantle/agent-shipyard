@@ -104,7 +104,10 @@ test("the full-release mode refuses every not-yet-ported exception, unclaimed sl
 	const errors = checkCoverage({ inventory, removals, cases, sliceFile, mode: "release" }).errors;
 	expect(errors.some((error) => error.startsWith("release mode refuses the not-yet-ported entry"))).toBe(true);
 	expect(errors.filter((error) => error.startsWith("release mode refuses the not-yet-ported entry")).length).toBe(sliceFile.notYetPorted.length);
-	expect(errors.some((error) => error.includes("release mode needs all tests of the storage group entity lifecycle"))).toBe(true);
+	const partial = clone(sliceFile);
+	partial.slices[0].storage[0].tests = ["a test title"];
+	partial.slices[0].storage[0].remainder = "The other tests of the group go to a later slice.";
+	expect(checkCoverage({ inventory, removals, cases, sliceFile: partial, mode: "release" }).errors.some((error) => error.includes("release mode needs all tests of the storage group"))).toBe(true);
 
 	const unclaimed = clone(sliceFile);
 	unclaimed.slices[0].claimed = false;
@@ -173,7 +176,7 @@ test("a malformed slices file is rejected", () => {
 	};
 	expect(bad((file) => (file.slices[0].claimed = "yes" as unknown as boolean))).toThrow(SliceFileError);
 	expect(bad((file) => file.slices.push(clone(file.slices[0])))).toThrow(/duplicate/);
-	expect(bad((file) => (file.slices[0].storage[0].remainder = ""))).toThrow(/remainder/);
+	expect(bad((file) => ((file.slices[0].storage[0] as { tests: string[] }).tests = ["a"], (file.slices[0].storage[0].remainder = "")))).toThrow(/remainder/);
 	expect(bad((file) => (file.slices[0].storage[0].tests = []))).toThrow(/tests/);
 	expect(bad((file) => (file.slices[0].storage[0].authenticated = []))).toThrow(/authenticated/);
 	expect(bad((file) => ((file.slices[0].storage[0] as { tests: string[] }).tests = ["a"], (file.slices[0].storage[0].remainder = "x"), (file.slices[0].storage[0].authenticated = ["b"])))).toThrow(/not in its tests/);

@@ -6,6 +6,7 @@ using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.Search;
 using AgentLogbook.Core.Workspaces;
 using AgentLogbook.Storage.Postgres.Workspaces;
 using Dapper;
@@ -443,6 +444,25 @@ internal sealed partial class EntitySession(
 			? selectedIds.Where(id => request.Statuses.Contains(StatusOf(statuses, id, string.Empty))).ToList()
 			: [.. selectedIds];
 		var total = selected.Count;
+		var context = SearchRequest.ReadRetrievalContext(request.RetrievalContext ?? default, out var retrievalDiagnostics);
+		if (!isIssue || selected.Count == 0)
+		{
+			context = null;
+		}
+
+		var compatibilities = new Dictionary<string, CodeCompatibility>();
+		if (context is not null)
+		{
+			var doneIds = selected.Where(id => StatusOf(statuses, id, string.Empty) == "done").ToHashSet();
+			compatibilities = await ListCodeCompatibilitiesAsync(doneIds, context);
+			if (!context.HasDiagnostics)
+			{
+				// The completed issues take the places of the completed issues, in the order of their compatibility. The sort is stable.
+				var ordered = new Queue<string>(selected.Where(doneIds.Contains).OrderBy(id => compatibilities[id]));
+				selected = [.. selected.Select(id => doneIds.Contains(id) ? ordered.Dequeue() : id)];
+			}
+		}
+
 		var limited = request.Limit is { } limit ? selected.Take(SliceEnd(limit, selected.Count)).ToList() : selected;
 		if (limited.Count == 0)
 		{
@@ -452,9 +472,11 @@ internal sealed partial class EntitySession(
 		var rows = (await Query<SummaryRow>(
 			$"SELECT {SummaryColumns} FROM entities WHERE entities.tenant_id = @tenantId AND entities.project_id = @projectId::uuid AND entities.id = ANY(@ids::uuid[])",
 			new { tenantId, projectId, ids = limited.Distinct().ToArray() })).ToDictionary(row => row.Id);
-		var entities = limited.Select(id => rows[id].ToSummary(StatusOf(statuses, id, rows[id].Status))).ToList();
+		var entities = limited.Select(id => compatibilities.TryGetValue(id, out var compatibility)
+			? rows[id].ToSummary(StatusOf(statuses, id, rows[id].Status)) with { CodeCompatibility = CodeCompatibilityRules.ToWire(compatibility) }
+			: rows[id].ToSummary(StatusOf(statuses, id, rows[id].Status))).ToList();
 
-		return new QueryEntitiesResult(entities, total) { OpenBlockers = isIssue ? await GetOpenBlockersAsync(entities, statuses) : null };
+		return new QueryEntitiesResult(entities, total) { OpenBlockers = isIssue ? await GetOpenBlockersAsync(entities, statuses) : null, RetrievalDiagnostics = retrievalDiagnostics };
 	}
 
 	/// <summary>

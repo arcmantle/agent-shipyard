@@ -19,7 +19,12 @@ public sealed record EntitySummary(
 	int Revision,
 	string ContentHash,
 	string CreatedAt,
-	string UpdatedAt);
+	string UpdatedAt)
+{
+	/// <summary>Set only on a completed issue that a query with a retrieval context returns.</summary>
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? CodeCompatibility { get; init; }
+}
 
 /// <summary>An entity with its body, as <c>getEntityDetails</c> reports its focus.</summary>
 public sealed record EntityRecord(
@@ -138,6 +143,10 @@ public sealed record QueryEntitiesRequest
 
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public double? Limit { get; init; }
+
+	/// <summary>The workspace of the reader, as the search request carries it. Only a query for issues reads it.</summary>
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public JsonElement? RetrievalContext { get; init; }
 }
 
 /// <summary>
@@ -149,6 +158,10 @@ public sealed record QueryEntitiesResult(IReadOnlyList<EntitySummary> Entities, 
 {
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public IReadOnlyDictionary<string, IReadOnlyList<string>>? OpenBlockers { get; init; }
+
+	/// <summary>The diagnostics of the retrieval context of the request, as sent. Set only when the request has a retrieval context.</summary>
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public System.Text.Json.Nodes.JsonArray? RetrievalDiagnostics { get; init; }
 }
 
 public sealed record InitiativeFixLink(EntityRecord Issue, EntityRecord UserStory);
