@@ -27,13 +27,23 @@ public sealed class RpcMethodRegistry
 	{
 		ArgumentException.ThrowIfNullOrEmpty(name);
 		ArgumentNullException.ThrowIfNull(handler);
-		if (!methods.TryAdd(name, handler))
+		if (!methods.TryAdd(name, call => RunAsync(name, handler, call)))
 		{
 			throw new ArgumentException($"The RPC method '{name}' is registered twice.", nameof(name));
 		}
 
 		return this;
 	}
+
+	private static Task<object?> RunAsync(string name, Func<RpcCall, Task<object?>> handler, RpcCall call)
+	{
+		// One check for every path that calls a method: the RPC endpoint and the site routes.
+		RpcMethodAccess.Require(call.Identity, name);
+		return handler(call);
+	}
+
+	/// <summary>The names of the registered methods.</summary>
+	internal IReadOnlyCollection<string> Names => methods.Keys;
 
 	public bool TryGet(string name, out Func<RpcCall, Task<object?>> handler) => methods.TryGetValue(name, out handler!);
 

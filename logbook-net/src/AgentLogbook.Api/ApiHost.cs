@@ -88,15 +88,29 @@ public static class ApiHost
 
 		endpoints.MapGet(LivePath, () => Results.Json(new { status = "live" }));
 
+		var stopping = endpoints.ServiceProvider.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
 		endpoints.MapGet(ReadyPath, async (HttpContext context) =>
 		{
 			context.Response.Headers.CacheControl = "no-store";
+			if (stopping.IsCancellationRequested)
+			{
+				return Results.Json(new { status = "not-ready" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+			}
+
 			try
 			{
 				using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
 				timeout.CancelAfter(ReadinessTimeout);
-				await using var command = options.DataSource.CreateCommand("SELECT 1");
-				await command.ExecuteScalarAsync(timeout.Token);
+				if (options.ReadinessCheck is { } check)
+				{
+					await check(timeout.Token);
+				}
+				else
+				{
+					await using var command = options.DataSource.CreateCommand("SELECT 1");
+					await command.ExecuteScalarAsync(timeout.Token);
+				}
+
 				return Results.Json(new { status = "ready" });
 			}
 			catch (Exception exception) when (exception is not OperationCanceledException || !context.RequestAborted.IsCancellationRequested)

@@ -27,6 +27,12 @@ public sealed class ApiHostOptions
 	/// </summary>
 	public Action? OnStopRequested { get; init; }
 
+	/// <summary>
+	/// The check that makes the host ready. It throws when the host is not ready. Null checks the database connection only.
+	/// The host is never ready after a stop was requested, whatever the check says.
+	/// </summary>
+	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
+
 	internal void Validate()
 	{
 		if (AuthProvider.RequiresLoopback && !IPAddress.IsLoopback(ListenAddress))
