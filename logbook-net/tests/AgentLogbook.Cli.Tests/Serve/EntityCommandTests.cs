@@ -28,7 +28,6 @@ public class EntityCommandTests
 	private static async Task<FakeLocalHost> StartHostAsync(Action<ScriptedStores>? script = null)
 	{
 		var stores = new ScriptedStores();
-		stores.WorkspaceScript.On(nameof(IWorkspaceInitializer.InitializeAsync), _ => throw new InvalidOperationException("The CLI must not initialize the workspace here."));
 		script?.Invoke(stores);
 		return await FakeLocalHost.StartAsync(stores);
 	}

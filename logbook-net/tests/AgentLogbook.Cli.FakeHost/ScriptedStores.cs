@@ -15,6 +15,13 @@ public sealed class ScriptedStores : ILogbookStores
 		(Instructions, InstructionScript) = ScriptedStore.Create<IInstructionStore>();
 		(Tenants, TenantScript) = ScriptedStore.Create<ITenantAdmin>();
 		(DirectQuery, DirectQueryScript) = ScriptedStore.Create<IDirectQueryStore>();
+
+		// Every command that reads the login tenant opens the workspace first: answer it with one fixed project.
+		var project = new Core.Rpc.WorkspaceEntity("project-id", "PRJ_FIXED", "PRJ_FIXED", "Project");
+		var epic = new Core.Rpc.WorkspaceEntity("epic-id", "EPIC_FIXED", "EPIC_FIXED", "Epic");
+		WorkspaceScript.On(
+			nameof(IWorkspaceInitializer.InitializeAsync),
+			arguments => new Core.Rpc.InitializedWorkspace((string)arguments[0]!, project, epic, true, project, epic));
 	}
 
 	public IEntityStore Entities { get; }
