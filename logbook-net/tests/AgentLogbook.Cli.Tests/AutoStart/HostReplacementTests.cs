@@ -11,7 +11,8 @@ namespace AgentLogbook.Cli.Tests.AutoStart;
 
 /// <summary>
 /// A local storage request that finds a host of another tool version waits for the active requests of that host, stops it, and uses one
-/// replacement. The old host is a process of another version that the test controls; the replacement is the real <c>serve</c> process.
+/// replacement. The old host is a process of another version that the test controls; the replacement is the <c>serve</c> process of the
+/// test tool, which serves fixed answers and uses no database.
 /// </summary>
 [NotInParallel]
 public class HostReplacementTests
@@ -20,15 +21,10 @@ public class HostReplacementTests
 
 	private static string NewHome() => Directory.CreateTempSubdirectory("replace-shipyard-").FullName;
 
-	private static LocalApiLaunch RealLaunch(string? version = null) => new(
-		Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
-		[Path.Combine(AppContext.BaseDirectory, "AgentLogbook.Cli.dll"), "serve"],
-		version ?? CliApp.Version);
+	private static LocalApiLaunch RealLaunch(string? version = null) => new(FakeTool.Path, ["serve"], version ?? CliApp.Version);
 
-	private static Func<string, string?> LocalSettings(string pg) => name => name == LocalPostgresSelection.UrlVariable ? pg : null;
-
-	private static Task<BackendRoute> ResolveAsync(ShipyardLogbookFolder folder, string pg, LocalApiLaunch launch) =>
-		BackendRouter.ResolveAsync(LocalSettings(pg), folder, autoStart: launch);
+	private static Task<BackendRoute> ResolveAsync(ShipyardLogbookFolder folder, LocalApiLaunch launch) =>
+		BackendRouter.ResolveAsync(_ => null, folder, autoStart: launch);
 
 	private static bool IsAlive(int processId)
 	{
@@ -199,12 +195,11 @@ public class HostReplacementTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home);
 			await using var old = new OldHost(folder);
 			var inFlight = await old.BeginSlowRequestAsync();
 
-			var resolving = ResolveAsync(folder, pg, RealLaunch());
+			var resolving = ResolveAsync(folder, RealLaunch());
 			var waiting = Stopwatch.StartNew();
 			while (old.StopRequests == 0 && waiting.Elapsed < TimeSpan.FromSeconds(30))
 			{
@@ -241,11 +236,10 @@ public class HostReplacementTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home);
 			await using var old = new OldHost(folder);
 
-			var routes = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ResolveAsync(folder, pg, RealLaunch())));
+			var routes = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ResolveAsync(folder, RealLaunch())));
 
 			var replacement = LocalApiDiscovery.Read(folder)!;
 			await Assert.That(routes.Select(route => route.BaseUrl).Distinct().Count()).IsEqualTo(1);
@@ -265,13 +259,12 @@ public class HostReplacementTests
 	[Test]
 	public async Task A_host_of_the_same_version_keeps_running_and_is_used()
 	{
-		var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var host = ServeProcess.Start(ServeProcess.NewShipyardHome(), pg);
+		await using var host = ServeProcess.Start(ServeProcess.NewShipyardHome());
 		var before = await host.WaitForDiscoveryAsync();
 		await Assert.That(before).IsNotNull();
 
 		// A launch that cannot start anything proves that the request does not start a host.
-		var route = await ResolveAsync(host.Folder, pg, new LocalApiLaunch("/bin/false", [], CliApp.Version));
+		var route = await ResolveAsync(host.Folder, new LocalApiLaunch("/bin/false", [], CliApp.Version));
 
 		await Assert.That(route.BaseUrl).IsEqualTo(new Uri(before!.Url));
 		await Assert.That(LocalApiDiscovery.Read(host.Folder)).IsEqualTo(before);
@@ -284,11 +277,10 @@ public class HostReplacementTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home);
 			await using var old = new OldHost(folder, refuseStop: true);
 
-			var exception = await Assert.That(async () => await ResolveAsync(folder, pg, RealLaunch())).Throws<LocalApiUnavailableException>();
+			var exception = await Assert.That(async () => await ResolveAsync(folder, RealLaunch())).Throws<LocalApiUnavailableException>();
 
 			await Assert.That(exception!.Message).Contains($"version {OldVersion}").And.Contains($"version {CliApp.Version}").And.Contains("was not replaced");
 			await Assert.That(IsAlive(old.ProcessId)).IsTrue();
@@ -306,12 +298,11 @@ public class HostReplacementTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home);
 			await using var old = new OldHost(folder);
 			var failing = new LocalApiLaunch("/bin/sh", ["-c", "echo 'no replacement' >&2; exit 3"], CliApp.Version);
 
-			var exception = await Assert.That(async () => await ResolveAsync(folder, pg, failing)).Throws<LocalApiUnavailableException>();
+			var exception = await Assert.That(async () => await ResolveAsync(folder, failing)).Throws<LocalApiUnavailableException>();
 
 			await Assert.That(exception!.Message).StartsWith("The Local API host did not start.").And.Contains("no replacement");
 			await Assert.That(IsAlive(old.ProcessId)).IsFalse();
@@ -329,12 +320,11 @@ public class HostReplacementTests
 		var home = NewHome();
 		try
 		{
-			var pg = await LocalPostgresServer.CreateDatabaseUrlAsync();
 			var folder = CliProcess.Folder(home);
 			await using var old = new OldHost(folder);
 
 			// The tool starts hosts of the real version, but this caller expects another one, like a caller that races a tool of a different version.
-			var exception = await Assert.That(async () => await ResolveAsync(folder, pg, RealLaunch("9.9.9"))).Throws<LocalApiUnavailableException>();
+			var exception = await Assert.That(async () => await ResolveAsync(folder, RealLaunch("9.9.9"))).Throws<LocalApiUnavailableException>();
 
 			await Assert.That(exception!.Message).Contains("keeps changing to a version other than 9.9.9");
 			await Assert.That(IsAlive(old.ProcessId)).IsFalse();
