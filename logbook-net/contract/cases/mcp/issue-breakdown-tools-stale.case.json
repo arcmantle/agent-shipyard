@@ -1,0 +1,77 @@
+{
+	"id": "mcp/issue-breakdown-tools-stale",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-breakdown-tools-stale"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "issue_breakdown_create",
+				"arguments": {
+					"targetId": "${initiative.reference}",
+					"issues": [
+						{
+							"key": "first",
+							"title": "Issue first",
+							"outcome": "Outcome first.",
+							"workMode": "AFK",
+							"scope": [
+								"Scope item."
+							],
+							"acceptanceCriteria": [
+								"Criterion."
+							],
+							"relationReferences": []
+						}
+					]
+				}
+			},
+			"as": "created",
+			"omit": [
+				"/content"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "issue_breakdown_approve",
+				"arguments": {
+					"draftId": "${created.structuredContent.draft.id}",
+					"snapshotDigest": "0000000000000000000000000000000000000000000000000000000000000000"
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		}
+	]
+}

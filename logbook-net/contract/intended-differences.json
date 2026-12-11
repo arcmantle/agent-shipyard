@@ -3797,5 +3797,167 @@
 		"action": "set-value",
 		"replace": "[\"1.0.0\",\"2.0.0\"]",
 		"reason": "The .NET site route reads the release of the host, which is its tool version, and a check database also holds the fixture releases 1.0.0 and 2.0.0 (contract/instruction-fixtures); both are newer than a development tool version, so the comparison lists them. The TypeScript site host reads the release 2.0.0, which has no newer release."
+	},
+	{
+		"id": "mcp-initiative-bundle-command-1",
+		"cases": "mcp/initiative-bundle",
+		"path": "/steps/1/response/result/structuredContent/initiative/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-command-2",
+		"cases": "mcp/initiative-bundle",
+		"path": "/steps/1/response/result/structuredContent/issues/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-command-3",
+		"cases": "mcp/initiative-bundle",
+		"path": "/steps/2/response/result/structuredContent/initiative/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-command-4",
+		"cases": "mcp/initiative-bundle",
+		"path": "/steps/2/response/result/structuredContent/issues/0/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-1",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/blockerLinks/0/source/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-2",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/blockerLinks/0/target/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-3",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/constrainsLinks/0/adr/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-4",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/constrainsLinks/0/issue/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-5",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/fixLinks/0/issue/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-6",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/fixLinks/0/userStory/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-7",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/initiative/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-8",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/subIssueLinks/0/issue/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-links-command-9",
+		"cases": "mcp/initiative-bundle-links",
+		"path": "/steps/1/response/result/structuredContent/subIssueLinks/0/parent/reads/details/command",
+		"action": "rewrite",
+		"match": "^agent-issues$",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool has the one command agent-logbook (Command name and aliases). The read reference of an entity summary names it."
+	},
+	{
+		"id": "mcp-initiative-bundle-validation-1",
+		"cases": "mcp/initiative-bundle-errors",
+		"path": "/steps/4/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool initiative_bundle: Too small: expected string to have >=1 characters at initiativeId$",
+		"replace": "Invalid initiative_bundle input: initiativeId must not be empty and continuation must have 1 to 2048 characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-issue-breakdown-create-validation-1",
+		"cases": "mcp/issue-breakdown-tools-errors",
+		"path": "/steps/2/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool issue_breakdown_create: Too small: expected array to have >=1 items at issues$",
+		"replace": "Invalid issue_breakdown_create input: targetId must not be empty and issues must have at least one issue.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-issue-breakdown-create-validation-2",
+		"cases": "mcp/issue-breakdown-tools-errors",
+		"path": "/steps/3/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool issue_breakdown_create: Too small: expected string to have >=1 characters at issues\\[0\\]\\.title$",
+		"replace": "Invalid issue_breakdown_create input: title must be a non-empty string.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-issue-breakdown-approve-validation-1",
+		"cases": "mcp/issue-breakdown-tools-errors",
+		"path": "/steps/6/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool issue_breakdown_approve: Too small: expected string to have >=64 characters at snapshotDigest\nInvalid string: must match pattern /\\^\\[a-f0-9\\]\\+\\$/ at snapshotDigest$",
+		"replace": "Invalid issue_breakdown_approve input: draftId must not be empty and snapshotDigest must be 64 lower-case hexadecimal characters.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "mcp-tenant-rename-validation-1",
+		"cases": "mcp/tenant-rename",
+		"path": "/steps/1/response/result/content/0/text",
+		"action": "rewrite",
+		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool tenant_rename: Too small: expected string to have >=1 characters at newTenantId$",
+		"replace": "Invalid tenant_rename input: previousTenantId and newTenantId must not be empty.",
+		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
 	}
 ]

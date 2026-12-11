@@ -211,6 +211,13 @@ public static class AgentLogbookMcp
 						Description = "Read relation and linked Plan provenance summaries within 65536 serialized UTF-8 JSON bytes. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Copy nextContinuation into continuation with the same request until null; join all sections across pages. Continuation is bound to the entity, tenant, workspace/project, direction, type filters, and server process. Pages are live reads, not a snapshot: later keys use current metadata; removed links disappear; keys at or before the cursor are not revisited. Invalid continuation or oversized metadata returns a bounded error with no page. Bodies use separate detail reads.",
 					}),
 				McpSchemas.CreateTool(
+					tools.InitiativeBundleAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "initiative_bundle",
+						Description = "Explicitly read initiative summary sections within 65536 UTF-8 JSON bytes. Copy nextContinuation into continuation with the same initiative until null and join every section across pages. Keys sort by section and immutable IDs. Bodies use resource_body. Continuation is bound to the initiative, tenant, workspace/project, operation, order, and server process. Pages read current data, not a snapshot: earlier keys are not revisited and later keys use current records. Invalid continuation or oversized metadata returns an error with a complete CLI detail reference.",
+					}),
+				McpSchemas.CreateTool(
 					tools.EntityNextWorkAsync,
 					new McpServerToolCreateOptions
 					{
