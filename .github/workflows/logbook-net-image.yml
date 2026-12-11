@@ -1,0 +1,94 @@
+name: Build Logbook .NET API Image
+
+# Builds, tests and publishes the production .NET API image as ghcr.io/arcmantle/logbook-api:dotnet-source-<commit SHA>.
+# It is separate from logbook-release-image.yml, which keeps the TypeScript source-<commit SHA> tags until cutover.
+# It never deploys, and it uses no secret except the built-in GITHUB_TOKEN of the run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  verify:
+    if: github.repository == 'arcmantle/agent-shipyard' && github.ref == 'refs/heads/main' && github.actor == 'roenlie' && github.triggering_actor == 'roenlie'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: logbook-net/global.json
+      - name: Build the production API
+        run: dotnet build logbook-net/src/AgentLogbook.ProductionApi/AgentLogbook.ProductionApi.csproj -c Release --nologo -v quiet
+      # The tests start PostgreSQL with Testcontainers (Docker on the runner). Run from logbook-net: its global.json selects Microsoft.Testing.Platform.
+      - name: Test the production API
+        working-directory: logbook-net
+        run: dotnet test --project tests/AgentLogbook.ProductionApi.Tests/AgentLogbook.ProductionApi.Tests.csproj -c Release --nologo
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/arcmantle/logbook-api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the .NET API image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: logbook-net
+          file: logbook-net/docker/api.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:dotnet-source-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/arcmantle/agent-shipyard
+          provenance: mode=max
+          sbom: true
+      # The manifest is written only after the published digest passes this check: non-root user, exit code 2 for missing settings,
+      # PostgreSQL-backed startup and setup, the live and ready probes, and the embedded site.
+      - name: Check the published digest
+        env:
+          REFERENCE: ${{ env.IMAGE }}@${{ steps.image.outputs.digest }}
+        run: |
+          docker pull --quiet "$REFERENCE"
+          bun logbook-net/tests/verify-api-image.ts "$REFERENCE"
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Write the release manifest
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          jq -n --arg image "$IMAGE@$DIGEST" --arg source_sha "$GITHUB_SHA" \
+            --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            '{image: $image, source_sha: $source_sha, run_id: $run_id, run_attempt: $run_attempt}' > release-manifest.json
+          cat release-manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logbook-net-release-manifest
+          path: release-manifest.json
+          retention-days: 90
