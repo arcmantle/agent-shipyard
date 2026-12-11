@@ -1,0 +1,13 @@
+{
+	"id": "cli/issue-breakdown-unknown-option",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"issue-breakdown",
+		"--bogus"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

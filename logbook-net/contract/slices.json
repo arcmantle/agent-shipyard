@@ -654,6 +654,19 @@
 			"storage": []
 		},
 		{
+			"id": "general-help",
+			"claimed": true,
+			"description": "The general help, the help command, capabilities, the fallback for an unknown command, and the bare comment and issue-breakdown commands. They print the list of every command. The cases state the lines that differ from the TypeScript list in intended-differences.json: the command name, the removed agent init command and --db option, and the commands only the .NET tool has (cloud migrate, host, kanban, plugin install). The cases that print JSON use --pretty, so each rule names one line or one command object.",
+			"surfaces": [
+				"cli:(default)",
+				"cli:help",
+				"cli:capabilities",
+				"cli:comment",
+				"cli:issue-breakdown"
+			],
+			"storage": []
+		},
+		{
 			"id": "site-project-routes",
 			"claimed": true,
 			"description": "The project reads of the website, served by the Local API host and the production API host (SiteRoutes.Projects.cs): GET /api/projects (project discovery, with the optional project parameter), GET /api/snapshot (the snapshot of the project of the request), GET /api/project-debt (the debt records, with no relations) and GET /api/project-graph (the records of every entity kind and the relations between them). They read through the RPC methods getProjectDiscovery, getDatabaseSnapshot, queryEntities, listEntities and listAllRelations. These routes have no HTTP 400 request: the invalid-request cases are the unavailable answers (no project, an unknown project, a tenant that is not the tenant of the login). The array order of the snapshot, the debt records and the graph is open in the TypeScript host; the cases name those arrays in unordered (a get step accepts the field, as an RPC step does).",
@@ -668,25 +681,10 @@
 	],
 	"notYetPorted": [
 		{
-			"group": "CLI family: fallback",
-			"reason": "Owned by a later Port slice. No case drives it yet.",
-			"surfaces": [
-				"cli:(default)"
-			]
-		},
-		{
 			"group": "CLI family: plugin",
 			"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install. The .NET command writes the generated Local plugin folder to logbook/plugin in the Shipyard data folder and does not run a host CLI, so no parity case drives it. It is tested in .NET (PluginInstallCommandTests, PluginPackageTests). The host options (--host, --vscode) and the version warning of MCP are tested in .NET with a fake host runner (PluginHostOptionTests, PluginVersionCheckTests, McpServerTests).",
 			"surfaces": [
 				"cli:agent init"
-			]
-		},
-		{
-			"group": "CLI family: meta",
-			"reason": "The general help, the help command and capabilities print every command, so their output matches the TypeScript result only when all commands are ported. Their per-command help and error cases already exist.",
-			"surfaces": [
-				"cli:capabilities",
-				"cli:help"
 			]
 		},
 		{
@@ -715,20 +713,6 @@
 			"reason": "Owned by a later Port slice. No case drives it yet.",
 			"surfaces": [
 				"storage:project-scoped snapshots"
-			]
-		},
-		{
-			"group": "CLI family: comments",
-			"reason": "The command without a subcommand and with --json prints the general help in TypeScript. That help lists every command, so it matches only when all commands are ported. The five subcommands are claimed by the issue-comments slice.",
-			"surfaces": [
-				"cli:comment"
-			]
-		},
-		{
-			"group": "CLI family: issue-breakdowns",
-			"reason": "The command without a subcommand and with --json prints the general help in TypeScript. That help lists every command, so it matches only when all commands are ported. The four subcommands are claimed by the issue-breakdowns slice.",
-			"surfaces": [
-				"cli:issue-breakdown"
 			]
 		}
 	]

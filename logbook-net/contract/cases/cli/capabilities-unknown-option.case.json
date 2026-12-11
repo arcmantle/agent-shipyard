@@ -1,0 +1,13 @@
+{
+	"id": "cli/capabilities-unknown-option",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"capabilities",
+		"--bogus"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

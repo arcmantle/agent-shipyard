@@ -25,10 +25,14 @@ test("the walking skeleton claim is limited to the surfaces that it implements",
 	expect(claimed.claimed).toBe(true);
 	expect(claimed.surfaces).toContain("cli:project-identity");
 	expect(claimed.surfaces).toContain("rpc:createEntity");
-	// Their output lists every command, so they match the TypeScript result only when all commands are ported.
+	// The walking skeleton does not claim the surfaces that print the list of every command; the slice general-help does.
 	for (const notClaimed of ["cli:capabilities", "cli:help", "cli:(default)", "mcp:resource_show", "cli:auth login"]) expect(claimed.surfaces).not.toContain(notClaimed);
 	const pending = new Set(sliceFile.notYetPorted.flatMap((entry) => entry.surfaces));
-	for (const notClaimed of ["cli:capabilities", "cli:help", "cli:auth login"]) expect(pending.has(notClaimed)).toBe(true);
+	for (const notClaimed of ["cli:auth login"]) expect(pending.has(notClaimed)).toBe(true);
+	// The slice general-help claims the surfaces that print the list of every command.
+	const general = sliceFile.slices.find((slice) => slice.id === "general-help")!;
+	expect(general.claimed).toBe(true);
+	expect(general.surfaces).toEqual(["cli:(default)", "cli:help", "cli:capabilities", "cli:comment", "cli:issue-breakdown"]);
 });
 
 test("deleting a required case fails the check for the claimed slice", () => {
@@ -73,7 +77,7 @@ test("a surface in no list fails, so a surface cannot be removed silently", () =
 test("a stale, duplicate, or contradictory entry fails", () => {
 	const stale = clone(sliceFile);
 	stale.notYetPorted[0].surfaces.push("cli:no-such-command");
-	expect(development({ sliceFile: stale })).toContain("notYetPorted CLI family: fallback: cli:no-such-command is not a surface in the inventory");
+	expect(development({ sliceFile: stale })).toContain(`notYetPorted ${stale.notYetPorted[0].group}: cli:no-such-command is not a surface in the inventory`);
 
 	const duplicate = clone(sliceFile);
 	duplicate.notYetPorted[0].surfaces.push("cli:project-identity");

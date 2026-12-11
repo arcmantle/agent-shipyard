@@ -1,0 +1,13 @@
+{
+	"id": "cli/comment-unknown-option",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"comment",
+		"--bogus"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

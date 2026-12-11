@@ -1,0 +1,12 @@
+{
+	"id": "cli/default-unknown-command",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"bogus"
+	],
+	"stdout": "text",
+	"expectExitCode": 1
+}

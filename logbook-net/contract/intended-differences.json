@@ -3959,5 +3959,627 @@
 		"match": "^MCP error -32602: Input validation error: Invalid arguments for tool tenant_rename: Too small: expected string to have >=1 characters at newTenantId$",
 		"replace": "Invalid tenant_rename input: previousTenantId and newTenantId must not be empty.",
 		"reason": "The TypeScript tool answers the validation text of its schema library. The .NET tool refuses the input itself with its own text. Both answer an error result."
+	},
+	{
+		"id": "general-help-default-human-sql-summary",
+		"cases": "cli/default-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "  sql               Run a read-only SQL query against the active local SQLite database\\.",
+		"replace": "  sql               Run a read-only SQL query against the active local PostgreSQL database.",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-default-human-no-agent-init",
+		"cases": "cli/default-human",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  agent init +Install the Agent Issues plugin for Copilot CLI or Claude Code\\.$",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-default-human-cloud-migrate",
+		"cases": "cli/default-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(\\n  auth switch +Activate a named saved login or advance to the next saved login\\.)\\n",
+		"replace": "$1\n  cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-default-human-net-only-commands",
+		"cases": "cli/default-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\\n(  site +Start the live site in the background and print its URL\\.)\\n",
+		"replace": "\n  host              Show, stop, or restart the background Local API host.\n  kanban            Open the Kanban board in the browser, or run or stop its local server.\n  plugin install    Write the local Agent Logbook plugin that the installed tool generates.\n$1\n",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-default-human-no-db-option",
+		"cases": "cli/default-human",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  --db <path> +Use a specific SQLite database path\\.$",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-default-human-command-name",
+		"cases": "cli/default-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \\n])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-default-long-flag-sql-summary",
+		"cases": "cli/default-long-flag",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "  sql               Run a read-only SQL query against the active local SQLite database\\.",
+		"replace": "  sql               Run a read-only SQL query against the active local PostgreSQL database.",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-default-long-flag-no-agent-init",
+		"cases": "cli/default-long-flag",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  agent init +Install the Agent Issues plugin for Copilot CLI or Claude Code\\.$",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-default-long-flag-cloud-migrate",
+		"cases": "cli/default-long-flag",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(\\n  auth switch +Activate a named saved login or advance to the next saved login\\.)\\n",
+		"replace": "$1\n  cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-default-long-flag-net-only-commands",
+		"cases": "cli/default-long-flag",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\\n(  site +Start the live site in the background and print its URL\\.)\\n",
+		"replace": "\n  host              Show, stop, or restart the background Local API host.\n  kanban            Open the Kanban board in the browser, or run or stop its local server.\n  plugin install    Write the local Agent Logbook plugin that the installed tool generates.\n$1\n",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-default-long-flag-no-db-option",
+		"cases": "cli/default-long-flag",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  --db <path> +Use a specific SQLite database path\\.$",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-default-long-flag-command-name",
+		"cases": "cli/default-long-flag",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \\n])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-help-human-sql-summary",
+		"cases": "cli/help-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "  sql               Run a read-only SQL query against the active local SQLite database\\.",
+		"replace": "  sql               Run a read-only SQL query against the active local PostgreSQL database.",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-help-human-no-agent-init",
+		"cases": "cli/help-human",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  agent init +Install the Agent Issues plugin for Copilot CLI or Claude Code\\.$",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-help-human-cloud-migrate",
+		"cases": "cli/help-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(\\n  auth switch +Activate a named saved login or advance to the next saved login\\.)\\n",
+		"replace": "$1\n  cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-help-human-net-only-commands",
+		"cases": "cli/help-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\\n(  site +Start the live site in the background and print its URL\\.)\\n",
+		"replace": "\n  host              Show, stop, or restart the background Local API host.\n  kanban            Open the Kanban board in the browser, or run or stop its local server.\n  plugin install    Write the local Agent Logbook plugin that the installed tool generates.\n$1\n",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-help-human-no-db-option",
+		"cases": "cli/help-human",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  --db <path> +Use a specific SQLite database path\\.$",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-help-human-command-name",
+		"cases": "cli/help-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \\n])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-capabilities-human-sql-summary",
+		"cases": "cli/capabilities-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "  sql               Run a read-only SQL query against the active local SQLite database\\.",
+		"replace": "  sql               Run a read-only SQL query against the active local PostgreSQL database.",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-capabilities-human-no-agent-init",
+		"cases": "cli/capabilities-human",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  agent init +Install the Agent Issues plugin for Copilot CLI or Claude Code\\.$",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-capabilities-human-cloud-migrate",
+		"cases": "cli/capabilities-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(\\n  auth switch +Activate a named saved login or advance to the next saved login\\.)\\n",
+		"replace": "$1\n  cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-capabilities-human-net-only-commands",
+		"cases": "cli/capabilities-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\\n(  site +Start the live site in the background and print its URL\\.)\\n",
+		"replace": "\n  host              Show, stop, or restart the background Local API host.\n  kanban            Open the Kanban board in the browser, or run or stop its local server.\n  plugin install    Write the local Agent Logbook plugin that the installed tool generates.\n$1\n",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-capabilities-human-no-db-option",
+		"cases": "cli/capabilities-human",
+		"path": "/stdout",
+		"action": "remove-line",
+		"match": "^  --db <path> +Use a specific SQLite database path\\.$",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-capabilities-human-command-name",
+		"cases": "cli/capabilities-human",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \\n])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-json-help-json-no-db-option",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"--db <path>\",\n      \"description\": \"Use a specific SQLite database path\\.\"\n    \\},\n",
+		"replace": "",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The rule removes the entry of the global options."
+	},
+	{
+		"id": "general-help-json-help-json-sql-summary",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\"summary\": \"Run a read-only SQL query against the active local SQLite database\\.\"",
+		"replace": "\"summary\": \"Run a read-only SQL query against the active local PostgreSQL database.\"",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-json-help-json-no-agent-init",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"agent init\",\n      \"summary\": \"Install the Agent Issues plugin for Copilot CLI or Claude Code\\.\",\n      \"usage\": \\[\n        \"agent-issues agent init \\[--host <copilot\\|claude>\\]\"\n      \\]\n    \\},\n",
+		"replace": "",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-json-help-json-no-list-tenants-db-usage",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": ",\n        \"agent-issues list-tenants --db <path> --json\"",
+		"replace": "",
+		"reason": "The usage line of list-tenants names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-help-json-cloud-migrate",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(        \"agent-issues auth switch[^\\n]*\\n      \\]\n    \\},\n)",
+		"replace": "$1    {\n      \"name\": \"cloud migrate\",\n      \"summary\": \"Move the whole local tenant into the empty tenant of the active remote saved login.\",\n      \"usage\": [\n        \"agent-logbook cloud migrate [--dry-run]\"\n      ]\n    },\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-json-help-json-net-only-commands",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(    \\{\n      \"name\": \"site\",)",
+		"replace": "    {\n      \"name\": \"host\",\n      \"summary\": \"Show, stop, or restart the background Local API host.\",\n      \"usage\": [\n        \"agent-logbook host <status|stop|restart>\"\n      ]\n    },\n    {\n      \"name\": \"kanban\",\n      \"summary\": \"Open the Kanban board in the browser, or run or stop its local server.\",\n      \"usage\": [\n        \"agent-logbook kanban [--port <port>] [--serve] [--stop]\"\n      ]\n    },\n    {\n      \"name\": \"plugin install\",\n      \"summary\": \"Write the local Agent Logbook plugin that the installed tool generates.\",\n      \"usage\": [\n        \"agent-logbook plugin install [--host <host>] [--vscode] [--vscode-settings <file>]\"\n      ]\n    },\n$1",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-json-help-json-no-import-db-usage",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import <archive-directory> \\[--db <path>\\] \\[--include-instructions\\]",
+		"replace": "import <archive-directory> [--include-instructions]",
+		"reason": "The usage line of import names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-help-json-command-name",
+		"cases": "cli/help-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \"])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-json-comment-json-no-db-option",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"--db <path>\",\n      \"description\": \"Use a specific SQLite database path\\.\"\n    \\},\n",
+		"replace": "",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The rule removes the entry of the global options."
+	},
+	{
+		"id": "general-help-json-comment-json-sql-summary",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\"summary\": \"Run a read-only SQL query against the active local SQLite database\\.\"",
+		"replace": "\"summary\": \"Run a read-only SQL query against the active local PostgreSQL database.\"",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-json-comment-json-no-agent-init",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"agent init\",\n      \"summary\": \"Install the Agent Issues plugin for Copilot CLI or Claude Code\\.\",\n      \"usage\": \\[\n        \"agent-issues agent init \\[--host <copilot\\|claude>\\]\"\n      \\]\n    \\},\n",
+		"replace": "",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-json-comment-json-no-list-tenants-db-usage",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": ",\n        \"agent-issues list-tenants --db <path> --json\"",
+		"replace": "",
+		"reason": "The usage line of list-tenants names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-comment-json-cloud-migrate",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(        \"agent-issues auth switch[^\\n]*\\n      \\]\n    \\},\n)",
+		"replace": "$1    {\n      \"name\": \"cloud migrate\",\n      \"summary\": \"Move the whole local tenant into the empty tenant of the active remote saved login.\",\n      \"usage\": [\n        \"agent-logbook cloud migrate [--dry-run]\"\n      ]\n    },\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-json-comment-json-net-only-commands",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(    \\{\n      \"name\": \"site\",)",
+		"replace": "    {\n      \"name\": \"host\",\n      \"summary\": \"Show, stop, or restart the background Local API host.\",\n      \"usage\": [\n        \"agent-logbook host <status|stop|restart>\"\n      ]\n    },\n    {\n      \"name\": \"kanban\",\n      \"summary\": \"Open the Kanban board in the browser, or run or stop its local server.\",\n      \"usage\": [\n        \"agent-logbook kanban [--port <port>] [--serve] [--stop]\"\n      ]\n    },\n    {\n      \"name\": \"plugin install\",\n      \"summary\": \"Write the local Agent Logbook plugin that the installed tool generates.\",\n      \"usage\": [\n        \"agent-logbook plugin install [--host <host>] [--vscode] [--vscode-settings <file>]\"\n      ]\n    },\n$1",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-json-comment-json-no-import-db-usage",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import <archive-directory> \\[--db <path>\\] \\[--include-instructions\\]",
+		"replace": "import <archive-directory> [--include-instructions]",
+		"reason": "The usage line of import names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-comment-json-command-name",
+		"cases": "cli/comment-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \"])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-no-db-option",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"--db <path>\",\n      \"description\": \"Use a specific SQLite database path\\.\"\n    \\},\n",
+		"replace": "",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The rule removes the entry of the global options."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-sql-summary",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\"summary\": \"Run a read-only SQL query against the active local SQLite database\\.\"",
+		"replace": "\"summary\": \"Run a read-only SQL query against the active local PostgreSQL database.\"",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-no-agent-init",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"agent init\",\n      \"summary\": \"Install the Agent Issues plugin for Copilot CLI or Claude Code\\.\",\n      \"usage\": \\[\n        \"agent-issues agent init \\[--host <copilot\\|claude>\\]\"\n      \\]\n    \\},\n",
+		"replace": "",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-no-list-tenants-db-usage",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": ",\n        \"agent-issues list-tenants --db <path> --json\"",
+		"replace": "",
+		"reason": "The usage line of list-tenants names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-cloud-migrate",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(        \"agent-issues auth switch[^\\n]*\\n      \\]\n    \\},\n)",
+		"replace": "$1    {\n      \"name\": \"cloud migrate\",\n      \"summary\": \"Move the whole local tenant into the empty tenant of the active remote saved login.\",\n      \"usage\": [\n        \"agent-logbook cloud migrate [--dry-run]\"\n      ]\n    },\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-net-only-commands",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(    \\{\n      \"name\": \"site\",)",
+		"replace": "    {\n      \"name\": \"host\",\n      \"summary\": \"Show, stop, or restart the background Local API host.\",\n      \"usage\": [\n        \"agent-logbook host <status|stop|restart>\"\n      ]\n    },\n    {\n      \"name\": \"kanban\",\n      \"summary\": \"Open the Kanban board in the browser, or run or stop its local server.\",\n      \"usage\": [\n        \"agent-logbook kanban [--port <port>] [--serve] [--stop]\"\n      ]\n    },\n    {\n      \"name\": \"plugin install\",\n      \"summary\": \"Write the local Agent Logbook plugin that the installed tool generates.\",\n      \"usage\": [\n        \"agent-logbook plugin install [--host <host>] [--vscode] [--vscode-settings <file>]\"\n      ]\n    },\n$1",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-no-import-db-usage",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import <archive-directory> \\[--db <path>\\] \\[--include-instructions\\]",
+		"replace": "import <archive-directory> [--include-instructions]",
+		"reason": "The usage line of import names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-issue-breakdown-json-command-name",
+		"cases": "cli/issue-breakdown-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \"])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "general-help-json-capabilities-json-no-db-option",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "      \\{\n        \"name\": \"--db <path>\",\n        \"description\": \"Use a specific SQLite database path\\.\"\n      \\},\n",
+		"replace": "",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The rule removes the entry of the global options."
+	},
+	{
+		"id": "general-help-json-capabilities-json-sql-summary",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\"summary\": \"Run a read-only SQL query against the active local SQLite database\\.\"",
+		"replace": "\"summary\": \"Run a read-only SQL query against the active local PostgreSQL database.\"",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-json-capabilities-json-no-agent-init",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "      \\{\n        \"name\": \"agent init\",\n        \"summary\": \"Install the Agent Issues plugin for Copilot CLI or Claude Code\\.\",\n        \"usage\": \\[\n          \"agent-issues agent init \\[--host <copilot\\|claude>\\]\"\n        \\]\n      \\},\n",
+		"replace": "",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-json-capabilities-json-no-list-tenants-db-usage",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": ",\n          \"agent-issues list-tenants --db <path> --json\"",
+		"replace": "",
+		"reason": "The usage line of list-tenants names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-capabilities-json-cloud-migrate",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(          \"agent-issues auth switch[^\\n]*\\n        \\]\n      \\},\n)",
+		"replace": "$1      {\n        \"name\": \"cloud migrate\",\n        \"summary\": \"Move the whole local tenant into the empty tenant of the active remote saved login.\",\n        \"usage\": [\n          \"agent-logbook cloud migrate [--dry-run]\"\n        ]\n      },\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-json-capabilities-json-net-only-commands",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(      \\{\n        \"name\": \"site\",)",
+		"replace": "      {\n        \"name\": \"host\",\n        \"summary\": \"Show, stop, or restart the background Local API host.\",\n        \"usage\": [\n          \"agent-logbook host <status|stop|restart>\"\n        ]\n      },\n      {\n        \"name\": \"kanban\",\n        \"summary\": \"Open the Kanban board in the browser, or run or stop its local server.\",\n        \"usage\": [\n          \"agent-logbook kanban [--port <port>] [--serve] [--stop]\"\n        ]\n      },\n      {\n        \"name\": \"plugin install\",\n        \"summary\": \"Write the local Agent Logbook plugin that the installed tool generates.\",\n        \"usage\": [\n          \"agent-logbook plugin install [--host <host>] [--vscode] [--vscode-settings <file>]\"\n        ]\n      },\n$1",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-json-capabilities-json-no-import-db-usage",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import <archive-directory> \\[--db <path>\\] \\[--include-instructions\\]",
+		"replace": "import <archive-directory> [--include-instructions]",
+		"reason": "The usage line of import names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-capabilities-json-command-name",
+		"cases": "cli/capabilities-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \"])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
+	},
+	{
+		"id": "default-unknown-command-message",
+		"cases": "cli/default-unknown-command",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: Command not implemented yet: bogus\\n[\\s\\S]*$",
+		"replace": "agent-logbook: unknown command 'bogus'. Use agent-logbook help.\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name). The one line names the command and the help command."
+	},
+	{
+		"id": "default-unknown-command-json-message",
+		"cases": "cli/default-unknown-command-json",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^\\{\"error\":\"Command not implemented yet: bogus\"\\}\\n$",
+		"replace": "agent-logbook: unknown command 'bogus'. Use agent-logbook help.\n",
+		"reason": "The .NET tool prints the one-line parse error also with --json, and its text names the command and the help command (command name). The TypeScript command prints the JSON error of its fallback command."
+	},
+	{
+		"id": "help-unknown-command-message",
+		"cases": "cli/help-unknown-command",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Internal Error: Unknown command: bogus\\n[\\s\\S]*$",
+		"replace": "agent-logbook: unknown command 'bogus'. Use agent-logbook help.\n",
+		"reason": "The TypeScript command lets the error escape, so the CLI prints Internal Error and a stack trace. The .NET tool prints one line with the command name, as for every other command failure (command name). The one line names the command and the help command."
+	},
+	{
+		"id": "capabilities-unknown-option-message",
+		"cases": "cli/capabilities-unknown-option",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues capabilities [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for capabilities. Use agent-logbook capabilities --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "comment-unknown-option-message",
+		"cases": "cli/comment-unknown-option",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues comment [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for comment. Use agent-logbook comment --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "issue-breakdown-unknown-option-message",
+		"cases": "cli/issue-breakdown-unknown-option",
+		"path": "/stderr",
+		"action": "rewrite",
+		"match": "^Unknown Syntax Error: Unsupported option name \\(\"--bogus\"\\)\\.\\n\\n\\$ agent-issues issue-breakdown [^\\n]*\\n$",
+		"replace": "agent-logbook: unknown option '--bogus' for issue-breakdown. Use agent-logbook issue-breakdown --help.\n",
+		"reason": "The .NET tool prints one line for a parse error and no clipanion usage text (Command name and aliases). The one line names the option, the command, and the help command."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-no-db-option",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"--db <path>\",\n      \"description\": \"Use a specific SQLite database path\\.\"\n    \\},\n",
+		"replace": "",
+		"reason": "The SQLite backend and the --db option are removed (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The rule removes the entry of the global options."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-sql-summary",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "\"summary\": \"Run a read-only SQL query against the active local SQLite database\\.\"",
+		"replace": "\"summary\": \"Run a read-only SQL query against the active local PostgreSQL database.\"",
+		"reason": "The Local backend has no SQLite database (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option. The Local API host runs the query on its PostgreSQL database."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-no-agent-init",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "    \\{\n      \"name\": \"agent init\",\n      \"summary\": \"Install the Agent Issues plugin for Copilot CLI or Claude Code\\.\",\n      \"usage\": \\[\n        \"agent-issues agent init \\[--host <copilot\\|claude>\\]\"\n      \\]\n    \\},\n",
+		"replace": "",
+		"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install (Local plugin folder). The .NET tool has no agent init command."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-no-list-tenants-db-usage",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": ",\n        \"agent-issues list-tenants --db <path> --json\"",
+		"replace": "",
+		"reason": "The usage line of list-tenants names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-cloud-migrate",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(        \"agent-issues auth switch[^\\n]*\\n      \\]\n    \\},\n)",
+		"replace": "$1    {\n      \"name\": \"cloud migrate\",\n      \"summary\": \"Move the whole local tenant into the empty tenant of the active remote saved login.\",\n      \"usage\": [\n        \"agent-logbook cloud migrate [--dry-run]\"\n      ]\n    },\n",
+		"reason": "The .NET tool has the command cloud migrate, which the TypeScript list has not; it stands after the auth commands."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-net-only-commands",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(    \\{\n      \"name\": \"site\",)",
+		"replace": "    {\n      \"name\": \"host\",\n      \"summary\": \"Show, stop, or restart the background Local API host.\",\n      \"usage\": [\n        \"agent-logbook host <status|stop|restart>\"\n      ]\n    },\n    {\n      \"name\": \"kanban\",\n      \"summary\": \"Open the Kanban board in the browser, or run or stop its local server.\",\n      \"usage\": [\n        \"agent-logbook kanban [--port <port>] [--serve] [--stop]\"\n      ]\n    },\n    {\n      \"name\": \"plugin install\",\n      \"summary\": \"Write the local Agent Logbook plugin that the installed tool generates.\",\n      \"usage\": [\n        \"agent-logbook plugin install [--host <host>] [--vscode] [--vscode-settings <file>]\"\n      ]\n    },\n$1",
+		"reason": "The .NET tool has the commands host, kanban and plugin install, which the TypeScript list has not; they stand before site."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-no-import-db-usage",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "import <archive-directory> \\[--db <path>\\] \\[--include-instructions\\]",
+		"replace": "import <archive-directory> [--include-instructions]",
+		"reason": "The usage line of import names the --db option, which the .NET tool does not have (Local backend without SQLite): the .NET tool stores data in PostgreSQL, so it has no SQLite database and no --db option."
+	},
+	{
+		"id": "general-help-json-default-long-flag-json-command-name",
+		"cases": "cli/default-long-flag-json",
+		"path": "/stdout",
+		"action": "rewrite",
+		"match": "(?<![.\\w/-])agent-issues(?=[ \"])",
+		"replace": "agent-logbook",
+		"reason": "The .NET tool is named agent-logbook, the TypeScript tool agent-issues (Command name and aliases). The rule skips .agent-issues, a retained project-identity input."
 	}
 ]
