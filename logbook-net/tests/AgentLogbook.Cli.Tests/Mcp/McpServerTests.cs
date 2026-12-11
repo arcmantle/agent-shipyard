@@ -318,6 +318,8 @@ public class McpServerTests
 		await Assert.That(result["counts"]!["entities"]!.GetValue<int>()).IsGreaterThan(0);
 		await Assert.That(renamed["structuredContent"]!.ToJsonString()).IsEqualTo(result.ToJsonString());
 		await Assert.That(empty["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(empty["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid tenant_rename input");
+		await Assert.That(host.Stores.TenantScript.CallsOf(nameof(ITenantAdmin.RenameAsync)).Count).IsEqualTo(2);
 	}
 
 	[Test]
@@ -415,6 +417,7 @@ public class McpServerTests
 		await Assert.That(entities[0]!.AsObject().ContainsKey("body")).IsFalse();
 		await Assert.That(all["structuredContent"]!["nextContinuation"]).IsNull();
 		await Assert.That(onlyAdrs["structuredContent"]!["entities"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That((string?)host.Stores.EntityScript.CallsOf(nameof(IEntityStore.ListOrphansAsync))[1][2]).IsEqualTo("adr");
 		await Assert.That(other["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(other["content"]![0]!["text"]!.GetValue<string>()).Contains("orphanEntity");
 		await Assert.That(badContinuation["isError"]!.GetValue<bool>()).IsTrue();

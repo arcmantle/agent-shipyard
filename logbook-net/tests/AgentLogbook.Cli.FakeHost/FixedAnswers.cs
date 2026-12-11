@@ -14,17 +14,12 @@ public static class FixedAnswers
 	/// <summary>When set, the fake <c>serve</c> process fails to start with this text, as a host whose database is unreachable does.</summary>
 	public const string StartErrorVariable = "AGENT_LOGBOOK_FAKE_START_ERROR";
 
-	public static readonly EntityRecord Initiative = Fixtures.Record("initiative", "Started on demand", "draft", serial: 1);
+	private static readonly EntityRecord Initiative = Fixtures.Record("initiative", "Started on demand", "draft", serial: 1);
 
 	public static ScriptedStores Create(Func<string, string?> getEnvironmentVariable)
 	{
 		var delay = int.TryParse(getEnvironmentVariable(DelayVariable), out var milliseconds) ? milliseconds : 0;
 		var stores = new ScriptedStores();
-		var project = new WorkspaceEntity("p-id", "PRJ_FIXED", "PRJ_FIXED", "Project");
-		var epic = new WorkspaceEntity("e-id", "EPIC_FIXED", "EPIC_FIXED", "Epic");
-		stores.WorkspaceScript.On(
-			nameof(AgentLogbook.Storage.IWorkspaceInitializer.InitializeAsync),
-			arguments => new InitializedWorkspace((string)arguments[0]!, project, epic, true, project, epic));
 		stores.TenantScript.On(
 			nameof(AgentLogbook.Storage.ITenantAdmin.ListAsync),
 			arguments => (IReadOnlyList<TenantSummary>)[new TenantSummary(new TenantRecordCounts(0, 0, 1, 0, 0), (string)arguments[0]!, (string)arguments[0]!)]);
