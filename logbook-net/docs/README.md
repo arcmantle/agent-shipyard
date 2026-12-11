@@ -10,6 +10,7 @@ Agent Logbook is the .NET release of Logbook. The package is `Arcmantle.AgentLog
 | [API](api.md) | Call the HTTP API of the API host. |
 | [Local development](local-development.md) | Build, test, and run the code of this folder. |
 | [Database](database.md) | Set up the PostgreSQL database and read the data. |
+| [Release evidence](release-evidence.md) | Read the result of the final verification before cutover. |
 
 ## Order for a new user
 
