@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api;
 
@@ -15,19 +15,14 @@ internal static class DirectQuery
 {
 	public const string Path = "/direct-query";
 
-	/// <summary>The most rows one request returns. A larger result is a structured failure, so a request cannot exhaust host memory.</summary>
-	internal const int MaxRows = 10_000;
-
-	private static readonly TimeSpan StatementTimeout = TimeSpan.FromSeconds(30);
-
-	public static void Map(IEndpointRouteBuilder endpoints, NpgsqlDataSource dataSource)
+	public static void Map(IEndpointRouteBuilder endpoints, IDirectQueryStore store)
 	{
 		// The explicit delegate type keeps the route on the IResult overload; a bare lambda would bind to RequestDelegate and drop the result.
-		Func<HttpContext, Task<IResult>> handler = context => RunAsync(context, dataSource);
+		Func<HttpContext, Task<IResult>> handler = context => RunAsync(context, store);
 		endpoints.MapPost(Path, handler);
 	}
 
-	private static async Task<IResult> RunAsync(HttpContext context, NpgsqlDataSource dataSource)
+	private static async Task<IResult> RunAsync(HttpContext context, IDirectQueryStore store)
 	{
 		// A browser page can send a text/plain POST to a loopback address without a preflight, and DNS rebinding changes the Host.
 		// Requiring JSON forces a preflight that the host never allows, and only loopback host names are accepted.
@@ -63,53 +58,16 @@ internal static class DirectQuery
 
 		try
 		{
-			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
-			timeout.CancelAfter(StatementTimeout);
-
-			await using var connection = await dataSource.OpenConnectionAsync(timeout.Token);
-			await using var transaction = await connection.BeginTransactionAsync(timeout.Token);
-			await using (var readOnly = new NpgsqlCommand($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = {(int)StatementTimeout.TotalMilliseconds}", connection, transaction))
-			{
-				await readOnly.ExecuteNonQueryAsync(timeout.Token);
-			}
-
-			// One batch command is one statement. Text with a second statement, such as COMMIT, would end the read-only
-			// transaction and let the next statement write, so PostgreSQL must refuse it.
-			await using var batch = new NpgsqlBatch(connection, transaction) { BatchCommands = { new NpgsqlBatchCommand(statement) } };
-			await using var reader = await batch.ExecuteReaderAsync(timeout.Token);
-
-			var rows = new List<(string Name, object? Value)[]>();
-			var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
-			if (names.Distinct(StringComparer.Ordinal).Count() != names.Length)
-			{
-				return Failure(StatusCodes.Status400BadRequest, "The result has duplicate column names. Give each column a distinct alias.", null);
-			}
-
-			while (await reader.ReadAsync(timeout.Token))
-			{
-				var row = new (string, object?)[names.Length];
-				for (var i = 0; i < names.Length; i++)
-				{
-					row[i] = (names[i], reader.IsDBNull(i) ? null : reader.GetValue(i));
-				}
-
-				if (rows.Count == MaxRows)
-				{
-					return Failure(StatusCodes.Status400BadRequest, $"The result has more than {MaxRows} rows. Add a LIMIT clause.", null);
-				}
-
-				rows.Add(row);
-			}
-
+			var rows = await store.RunAsync(statement, context.RequestAborted);
 			return Results.Content(Serialize(rows), "application/json");
 		}
-		catch (PostgresException exception)
+		catch (DirectQueryException exception)
 		{
-			return Failure(StatusCodes.Status400BadRequest, exception.MessageText, exception.SqlState);
+			return Failure(StatusCodes.Status400BadRequest, exception.Message, exception.SqlState);
 		}
-		catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested)
+		catch (DirectQueryTimeoutException exception)
 		{
-			return Failure(StatusCodes.Status408RequestTimeout, $"The statement did not finish within {StatementTimeout.TotalSeconds:0} seconds.", null);
+			return Failure(StatusCodes.Status408RequestTimeout, exception.Message, null);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -121,7 +79,7 @@ internal static class DirectQuery
 		host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
 		|| (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var address) && System.Net.IPAddress.IsLoopback(address));
 
-	private static string Serialize(List<(string Name, object? Value)[]> rows)
+	private static string Serialize(IReadOnlyList<DirectQueryRow> rows)
 	{
 		using var stream = new MemoryStream();
 		using (var writer = new Utf8JsonWriter(stream))
@@ -131,7 +89,7 @@ internal static class DirectQuery
 			foreach (var row in rows)
 			{
 				writer.WriteStartObject();
-				foreach (var (name, value) in row)
+				foreach (var (name, value) in row.Columns)
 				{
 					writer.WritePropertyName(name);
 					JsonSerializer.Serialize(writer, value);
