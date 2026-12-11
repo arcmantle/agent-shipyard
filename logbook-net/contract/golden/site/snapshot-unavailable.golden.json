@@ -1,0 +1,171 @@
+{
+	"steps": [
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "9d958a78b38ea80b40d8405a52632d7318bb9626a0e0864b8abf0dcffd7c0cf8",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#2>",
+					"kind": "project",
+					"priority": null,
+					"reference": "<ref#1>",
+					"revision": 1,
+					"shortReference": "<sref#1>",
+					"status": "draft",
+					"title": "Snapshot gone project",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "f331abf846dd869f43172dbfa0c0d1587ab91c7e774cf960b768664a5fba4856",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#3>",
+					"kind": "epic",
+					"priority": null,
+					"reference": "<ref#2>",
+					"revision": 1,
+					"shortReference": "<sref#2>",
+					"status": "draft",
+					"title": "Snapshot gone epic",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "a8a255b1c4c39acd07cac5dda7746aaa88b38943fddd5ea279f699e53f35d778",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#4>",
+					"kind": "initiative",
+					"priority": null,
+					"reference": "<ref#3>",
+					"revision": 1,
+					"shortReference": "<sref#3>",
+					"status": "draft",
+					"title": "Snapshot gone initiative",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": null,
+					"contentHash": "31f467dff479414d122e0695f74205bbd5acb50a34a27e5584b0f3f6850cedec",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#5>",
+					"kind": "issue",
+					"priority": null,
+					"reference": "<ref#4>",
+					"revision": 1,
+					"shortReference": "<sref#4>",
+					"status": "todo",
+					"title": "Snapshot gone issue",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"category": "technical",
+					"contentHash": "5e0cd913b1919b284e08a118ebefb1c4b27ea9c2181d3e1049febe5d0b46f38f",
+					"createdAt": "<timestamp>",
+					"createdBy": "<uuid#1>",
+					"id": "<uuid#6>",
+					"kind": "debt",
+					"priority": "high",
+					"reference": "<ref#5>",
+					"revision": 1,
+					"shortReference": "<sref#5>",
+					"status": "open",
+					"title": "Snapshot gone debt",
+					"type": null,
+					"updatedAt": "<timestamp>",
+					"updatedBy": "<uuid#1>"
+				}
+			},
+			"method": "createEntity",
+			"status": 200
+		},
+		{
+			"body": {
+				"id": 1,
+				"jsonrpc": "2.0",
+				"result": {
+					"created": true,
+					"relation": {
+						"createdAt": "<timestamp>",
+						"createdBy": "<uuid#1>",
+						"fromId": "<uuid#5>",
+						"toId": "<uuid#6>",
+						"type": "resolves"
+					}
+				}
+			},
+			"method": "linkEntities",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/snapshot",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/snapshot?project=no-such-project",
+			"status": 200
+		},
+		{
+			"body": {
+				"kind": "unavailable"
+			},
+			"method": "GET",
+			"path": "/api/snapshot?project=<uuid#2>&tenant=no-such-tenant",
+			"status": 200
+		}
+	]
+}

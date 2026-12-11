@@ -81,7 +81,7 @@ Ten groups, 21 surfaces. The acceptance criterion needs zero. None was small and
 | CLI family: auth | `cli:auth login` | The success path needs a device-code sign-in by a person against a real Azure tenant. | ISS_4MJRGVRT6883KSJPGCZ7JWT2ZB |
 | CLI family: cloud | `cli:cloud migrate` | The success path needs a remote service and a remote saved login that no case can create. | ISS_7HY8S95XXB9NBA12RYXXTSE7KR |
 | MCP tools | `initiative_bundle`, `issue_breakdown_approve`, `issue_breakdown_create`, `issue_breakdown_preview`, `resource_body`, `resource_create`, `tenant_rename` | No parity case calls them. The .NET MCP process tests cover them. | ISS_1QQ8JDGBZF9DDBF6E6HXCT1PWC |
-| Website routes | `GET /api/project-debt`, `GET /api/project-graph`, `GET /api/projects`, `GET /api/snapshot`, `POST /__agent_issues/stop` | The .NET host has no handler for the four GET routes. The stop route belongs to the removed daemon and needs an approved removal. | ISS_24JQACR9CP8HZ9MV5H8A67J66C |
+| Website routes | `POST /__agent_issues/stop` | The stop route belongs to the removed daemon and needs an approved removal. A person must decide. | ISS_24JQACR9CP8HZ9MV5H8A67J66C |
 | Storage-driver groups | `storage:project-scoped snapshots` | Not claimed. Together with the 5 failing tests and the 6 partly claimed groups (release mode needs all tests of a group). | ISS_7H9BJP0QY687QV7K85TYR3K146 |
 
 ## Open items before cutover

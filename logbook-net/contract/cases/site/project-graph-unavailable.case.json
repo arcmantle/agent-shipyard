@@ -1,0 +1,58 @@
+{
+	"id": "site/project-graph-unavailable",
+	"surface": "site",
+	"projectIdentity": "site-project-graph-tenant",
+	"steps": [
+		{
+			"as": "epic",
+			"method": "createEntity",
+			"params": {
+				"kind": "epic",
+				"title": "Graph gone epic"
+			}
+		},
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Graph gone initiative",
+				"parentId": "${epic.id}"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Graph gone issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "debt",
+			"method": "createEntity",
+			"params": {
+				"kind": "debt",
+				"title": "Graph gone debt",
+				"parentId": "${initiative.id}",
+				"category": "technical",
+				"priority": "high"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${issue.id}",
+				"toId": "${debt.id}",
+				"relationType": "resolves"
+			}
+		},
+		{
+			"get": "/api/project-graph?project=site-project-graph-tenant&tenant=no-such-tenant"
+		},
+		{
+			"get": "/api/project-graph?project=no-such-project"
+		}
+	]
+}

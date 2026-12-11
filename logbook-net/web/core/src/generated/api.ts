@@ -2271,6 +2271,285 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the projects with their rollups. The project parameter selects one project. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    project?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectDiscovery"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads the whole data of the selected project. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description Without it the answer is unavailable. */
+                    project?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectSnapshot"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-debt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the debt records of the selected project. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectDebtResponse"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads the records of the selected project and the relations between them. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGraphResponse"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-config.json": {
         parameters: {
             query?: never;
@@ -2500,6 +2779,20 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        DatabaseSnapshot: {
+            generatedAt: string;
+            users: components["schemas"]["UserDirectoryRecord"][];
+            issueComments: {
+                [key: string]: components["schemas"]["IssueCommentPage"];
+            };
+            planEntries: components["schemas"]["PlanEntryRecord"][];
+            entities: components["schemas"]["EntityRecord"][];
+            relations: components["schemas"]["RelationRecord"][];
+            orphans: components["schemas"]["EntityRecord"][];
+            projectAdrs: components["schemas"]["EntityRecord"][];
+            initiatives: components["schemas"]["InitiativeBundle"][];
+            contexts: components["schemas"]["SnapshotContexts"];
+        };
         EntityDetails: {
             entity: components["schemas"]["EntityRecord"];
             incoming: components["schemas"]["EntityRelationLink"][];
@@ -2566,8 +2859,33 @@ export interface components {
             initiative: components["schemas"]["EntityRecord"];
             adrs: components["schemas"]["EntityRecord"][];
         };
+        InitiativeBlockerLink: {
+            source: components["schemas"]["EntityRecord"];
+            target: components["schemas"]["EntityRecord"];
+        };
+        InitiativeBundle: {
+            initiative: components["schemas"]["EntityRecord"];
+            entities: components["schemas"]["EntityRecord"][];
+            prds: components["schemas"]["EntityRecord"][];
+            userStories: components["schemas"]["EntityRecord"][];
+            adrs: components["schemas"]["EntityRecord"][];
+            issues: components["schemas"]["EntityRecord"][];
+            fixLinks: components["schemas"]["InitiativeFixLink"][];
+            subIssueLinks: components["schemas"]["InitiativeSubIssueLink"][];
+            blockerLinks: components["schemas"]["InitiativeBlockerLink"][];
+            constrainsLinks: components["schemas"]["InitiativeConstrainsLink"][];
+            versionCoverage: components["schemas"]["VersionCoverage"][];
+        };
+        InitiativeConstrainsLink: {
+            adr: components["schemas"]["EntityRecord"];
+            issue: components["schemas"]["EntityRecord"];
+        };
         InitiativeDetail: {
             initiative: components["schemas"]["EntityRecord"];
+        };
+        InitiativeFixLink: {
+            issue: components["schemas"]["EntityRecord"];
+            userStory: components["schemas"]["EntityRecord"];
         };
         InitiativeRollup: {
             initiative: components["schemas"]["EntitySummary"];
@@ -2589,6 +2907,10 @@ export interface components {
             prdCount: number;
             /** Format: int32 */
             userStoryCount: number;
+        };
+        InitiativeSubIssueLink: {
+            parent: components["schemas"]["EntityRecord"];
+            issue: components["schemas"]["EntityRecord"];
         };
         InitiativeTabData: {
             tab: string;
@@ -2777,6 +3099,18 @@ export interface components {
             at: string;
             type: string;
         };
+        ProjectDebtResponse: {
+            records: components["schemas"]["EntitySummary"][];
+            relations: components["schemas"]["RelationRecord"][];
+        };
+        ProjectDiscovery: {
+            kind: string;
+            projects?: null | components["schemas"]["ProjectRollup"][];
+        };
+        ProjectGraphResponse: {
+            records: components["schemas"]["EntityRecord"][];
+            relations: components["schemas"]["RelationRecord"][];
+        };
         ProjectMutationRequest: {
             correlationId: string;
             method: string;
@@ -2785,6 +3119,19 @@ export interface components {
         ProjectMutationResponse: {
             event: components["schemas"]["ProjectChangeEvent"];
             result: null | components["schemas"]["JsonElement"];
+        };
+        ProjectRollup: {
+            project: components["schemas"]["EntityRecord"];
+            /** Format: int32 */
+            epicCount: number;
+            /** Format: int32 */
+            initiativeCount: number;
+            /** Format: int32 */
+            completedInitiativeCount: number;
+        };
+        ProjectSnapshot: {
+            kind: string;
+            snapshot?: null | components["schemas"]["DatabaseSnapshot"];
         };
         ProjectSummary: {
             kind: string;
@@ -2949,6 +3296,10 @@ export interface components {
             body: string;
             /** Format: int64 */
             expectedRevision: number;
+        };
+        SnapshotContexts: {
+            shared: components["schemas"]["ContextDetails"];
+            initiatives: components["schemas"]["ContextDetails"][];
         };
         TenantRecordCounts: {
             /** Format: int32 */
