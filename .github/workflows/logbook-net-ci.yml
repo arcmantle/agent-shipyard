@@ -49,8 +49,8 @@ jobs:
         run: dotnet build logbook-net/AgentLogbook.slnx --nologo -v quiet
       - name: Test the solution (unit, vector, Testcontainers PostgreSQL, API host, CLI, MCP, and AgentLogbook.Contract.Tests)
         # Run from logbook-net: its global.json selects Microsoft.Testing.Platform.
-        # AgentLogbook.Contract.Tests runs the Bun parity tools (Bun is set up above) against the build output with its own Testcontainers PostgreSQL and Local API host:
-        # the coverage check, every parity case with the intended differences and the unused-rule check, and the test-vector files.
+        # AgentLogbook.Contract.Tests runs the Bun parity tools (Bun is set up above): the coverage check and the test-vector files.
+        # Its parity corpus is skipped here (AGENT_LOGBOOK_PARITY_GATE is not set). The job `parity-gate` runs it.
         working-directory: logbook-net
         run: dotnet test --solution AgentLogbook.slnx --no-build --nologo
       - name: Tool tests, test vectors and workflow schema against the TypeScript source
@@ -153,6 +153,25 @@ jobs:
         env:
           AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:5433/packed_tool
         run: bun logbook-net/tools/check-slices.ts --candidate-cli "$RUNNER_TEMP/tools/agent-logbook"
+
+  parity-gate:
+    # The parity corpus of AgentLogbook.Contract.Tests (every case against its golden file, and the unused-rule check) on Testcontainers PostgreSQL.
+    # It is a separate database gate: the plain solution test run in `build-and-test` skips it, because AGENT_LOGBOOK_PARITY_GATE is not set there.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: logbook-net/global.json
+      - uses: oven-sh/setup-bun@v2
+      - name: Build
+        run: dotnet build logbook-net/AgentLogbook.slnx --nologo -v quiet
+      - name: Run the parity gate
+        # The workers share the cases; each has its own host and database on one PostgreSQL container.
+        working-directory: logbook-net
+        env:
+          AGENT_LOGBOOK_PARITY_GATE: '1'
+        run: dotnet test --project tests/AgentLogbook.Contract.Tests --no-build --nologo --treenode-filter "/*/*/ParityTests/*"
 
   ui-resources:
     # The two MCP UI bundles in the .NET MCP project must equal the bundles that the TypeScript release builds.

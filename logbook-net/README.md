@@ -18,6 +18,7 @@ tests/verify-packed-tool.sh                # required gate: pack, install in an 
   - **Skeleton paths.** Automatic Local API start, `init`, `create`, `show`, `list`, `capabilities`, `host status`, and MCP stdio `resource_show`. An unported command must fail.
   - **Cleanup.** After `host stop` no host process and no discovery file remain.
 - `parity`: `tools/check-slices.ts` (coverage, every parity case, and the storage-driver groups of the claimed slices) once against the build output and once against the installed packed tool.
+- `parity-gate`: the parity corpus of `tests/AgentLogbook.Contract.Tests` (see "Test layout and database gates" below).
 
 `logbook-net-drift.yml` (TypeScript drift against the golden files) and `logbook-net-coverage.yml` (build output) stay separate checks of the same paths. Run the skeleton script alone with `AGENT_LOGBOOK_LOCAL_PG_URL=<postgres url of an empty database owner without superuser right> tests/verify-packed-skeleton.sh`.
 
@@ -30,10 +31,28 @@ Guides (install, MCP, auth, API, local development, database): [docs/README.md](
 `tests/AgentLogbook.Contract.Tests` (TUnit, part of `AgentLogbook.slnx`) runs the Bun parity tools from `dotnet test`. It needs Bun on the PATH and Docker. It starts its own PostgreSQL (Testcontainers) and a Local API host from the build output, and it repeats no logic of the tools:
 
 - `CoverageTests`: `tools/src/coverage.ts`. It fails on an unclassified surface or a claimed surface without its required cases. Unported surfaces stay marked in `contract/slices.json`.
-- `ParityTests`: every case in `contract/cases` against its golden file with the rules of `contract/intended-differences.json` (`tools/src/parity.ts check`, each case on empty tables). It fails on a difference and on an intended-difference rule that changed no case.
+- `ParityTests`: every case in `contract/cases` against its golden file with the rules of `contract/intended-differences.json` (`tools/src/parity.ts check`, each case on empty tables). It fails on a difference and on an intended-difference rule that changed no case. It is the parity gate: a plain test run skips it (see below).
 - `VectorTests`: `tools/test-vectors.ts --check` (the files match a fresh export of the TypeScript source) and a guard that a .NET test reads each file in `contract/test-vectors`. The vectors run against the implementation in `AgentLogbook.Core.Tests`.
 
 The TypeScript storage-driver groups stay in `tools/check-slices.ts` (CI job `parity`), because they need the built TypeScript packages. The tests that need a tenant of their own and a switched user (the user directory group, and the comment test that acts as an authenticated user) run in the same check against the authenticated test host `tests/AgentLogbook.Api.TestHost`. It is the shared API host with a fake token login (`test.` and base64url JSON with tenant, subject and display name), it listens on a loopback address only, and no package contains it. A claim in `contract/slices.json` marks such tests with `authenticated`.
+
+## Test layout and database gates
+
+`dotnet test --solution AgentLogbook.slnx` is the default run. It reports the parity corpus as skipped. These suites need a database (Docker), and each has its own reason:
+
+| Suite | Why it needs a database | Run |
+| --- | --- | --- |
+| `tests/AgentLogbook.Storage.Postgres.Tests` | Database behavior: migrations, row-level security, SQL and the stores need a real PostgreSQL (Testcontainers). | Default run. |
+| Parity gate: `tests/AgentLogbook.Contract.Tests` `ParityTests`, and `tools/check-slices.ts` | The corpus compares the .NET CLI, MCP server and Local API host with the golden files. The host needs a real PostgreSQL, and each case needs empty tables. | Separate gate (below). |
+| `tests/AgentLogbook.ProductionApi.Tests` | The startup-setup tests start the production host against a real PostgreSQL (roles, setup and schema checks at start). | Default run. |
+
+Run the parity gate with one command from the `logbook-net` folder (build first, and Bun must be on the PATH):
+
+```sh
+AGENT_LOGBOOK_PARITY_GATE=1 dotnet test --project tests/AgentLogbook.Contract.Tests --no-build --treenode-filter "/*/*/ParityTests/*"
+```
+
+Without `AGENT_LOGBOOK_PARITY_GATE=1` the test is skipped and its reason names the variable. CI runs the command in the job `parity-gate`; the job `build-and-test` leaves the variable unset. The gate compares every case in the same way as before. It starts one PostgreSQL container and runs the cases with several workers: each worker has its own Local API host and its own database, and runs its cases one after the other on empty tables. The default is the processor count, at most 4; `AGENT_LOGBOOK_PARITY_WORKERS=<n>` sets it.
 
 ## project-identity
 

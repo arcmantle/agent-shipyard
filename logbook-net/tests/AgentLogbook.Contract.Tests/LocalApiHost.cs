@@ -11,33 +11,58 @@ using Testcontainers.PostgreSql;
 namespace AgentLogbook.Contract.Tests;
 
 /// <summary>
-/// One real Local API host (<c>agent-logbook serve</c> from the build output) on one real PostgreSQL server for the test run.
+/// One real PostgreSQL server for the test run, and Local API hosts (<c>agent-logbook serve</c> from the build output) on it: one host and one database for each parity worker.
+/// A host has one tenant, so the cases of one host run one after the other. Workers run their cases at the same time, each on its own host and database.
 /// The parity tool compares the candidate CLI and the host with the golden files.
 /// </summary>
-internal static partial class LocalApiHost
+internal sealed partial class LocalApiHost
 {
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 
-	private const string HostRole = "logbook_contract";
 	private const string HostPassword = "contract";
-	private const string HostDatabase = "contract";
 
-	private static readonly Lazy<Task<Running>> Instance = new(StartAsync);
+	private static readonly Lazy<Task<PostgreSqlContainer>> Server = new(StartServerAsync);
+	private static readonly List<LocalApiHost> Hosts = [];
+
+	private readonly Process process;
+	private readonly string shipyardHome;
+	private readonly string databaseConnectionString;
+
+	private LocalApiHost(Process process, string shipyardHome, string url, string postgresUrl, string databaseConnectionString)
+	{
+		this.process = process;
+		this.shipyardHome = shipyardHome;
+		Url = url;
+		PostgresUrl = postgresUrl;
+		this.databaseConnectionString = databaseConnectionString;
+	}
 
 	internal static string CliDll { get; } = Path.Combine(AppContext.BaseDirectory, "AgentLogbook.Cli.dll");
 
 	internal static string DotnetHost { get; } = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
 
-	internal static async Task<string> UrlAsync() => (await Instance.Value).Url;
+	internal string Url { get; }
 
 	/// <summary>The PostgreSQL URL of the database of the host. The parity tool writes the fixture instruction release there for a site case.</summary>
-	internal static async Task<string> PostgresUrlAsync() => (await Instance.Value).PostgresUrl;
+	internal string PostgresUrl { get; }
 
-	/// <summary>Empties every table except the migration ledger. The host has one tenant, so each case starts on empty tables.</summary>
-	internal static async Task EmptyTablesAsync()
+	/// <summary>Starts a host on a new database of the shared PostgreSQL server. The first call starts the server.</summary>
+	internal static async Task<LocalApiHost> StartAsync(int index)
 	{
-		var running = await Instance.Value;
-		await using var connection = new NpgsqlConnection(running.AdminConnectionString);
+		var container = await Server.Value;
+		var started = await StartHostAsync(container, index);
+		lock (Hosts)
+		{
+			Hosts.Add(started);
+		}
+
+		return started;
+	}
+
+	/// <summary>Empties every table except the migration ledger and the instruction release tables. The host has one tenant, so each case starts on empty tables.</summary>
+	internal async Task EmptyTablesAsync()
+	{
+		await using var connection = new NpgsqlConnection(databaseConnectionString);
 		await connection.OpenAsync();
 		await using var list = new NpgsqlCommand("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('schema_migrations', 'instruction_bundles', 'instruction_defaults')", connection);
 		var tables = new List<string>();
@@ -59,57 +84,59 @@ internal static partial class LocalApiHost
 	[After(TestSession)]
 	public static async Task StopAsync()
 	{
-		if (!Instance.IsValueCreated)
+		LocalApiHost[] running;
+		lock (Hosts)
 		{
-			return;
+			running = [.. Hosts];
+			Hosts.Clear();
 		}
 
-		var running = await Instance.Value;
-		if (!running.Host.HasExited)
+		foreach (var host in running)
 		{
-			running.Host.Kill(entireProcessTree: true);
-			await running.Host.WaitForExitAsync();
+			if (!host.process.HasExited)
+			{
+				host.process.Kill(entireProcessTree: true);
+				await host.process.WaitForExitAsync();
+			}
+
+			host.process.Dispose();
+			try
+			{
+				Directory.Delete(host.shipyardHome, recursive: true);
+			}
+			catch (IOException)
+			{
+				// A temporary folder that stays is not a test failure.
+			}
 		}
 
-		running.Host.Dispose();
-		await running.Container.DisposeAsync();
-		try
+		if (Server.IsValueCreated)
 		{
-			Directory.Delete(running.ShipyardHome, recursive: true);
-		}
-		catch (IOException)
-		{
-			// A temporary folder that stays is not a test failure.
+			await (await Server.Value).DisposeAsync();
 		}
 	}
 
-	private static async Task<Running> StartAsync()
+	private static async Task<PostgreSqlContainer> StartServerAsync()
 	{
 		var container = new PostgreSqlBuilder("postgres:16-alpine")
 			// The data lives in memory: the tests need no persistence.
 			.WithTmpfsMount("/var/lib/postgresql/data")
 			.Build();
 		await container.StartAsync();
-		try
-		{
-			return await StartHostAsync(container);
-		}
-		catch
-		{
-			// A failed start must not leave the container running until the test session ends.
-			await container.DisposeAsync();
-			throw;
-		}
+		return container;
 	}
 
-	private static async Task<Running> StartHostAsync(PostgreSqlContainer container)
+	private static async Task<LocalApiHost> StartHostAsync(PostgreSqlContainer container, int index)
 	{
+		var hostRole = $"logbook_contract_{index}";
+		var hostDatabase = $"contract_{index}";
+
 		// A superuser skips row-level security, so the host runs as the owner of its own database, without that right.
 		var adminConnectionString = container.GetConnectionString();
 		await using (var admin = new NpgsqlConnection(adminConnectionString))
 		{
 			await admin.OpenAsync();
-			foreach (var statement in new[] { $"CREATE ROLE {HostRole} LOGIN PASSWORD '{HostPassword}'", $"CREATE DATABASE {HostDatabase} OWNER {HostRole}" })
+			foreach (var statement in new[] { $"CREATE ROLE {hostRole} LOGIN PASSWORD '{HostPassword}'", $"CREATE DATABASE {hostDatabase} OWNER {hostRole}" })
 			{
 				await using var command = new NpgsqlCommand(statement, admin);
 				await command.ExecuteNonQueryAsync();
@@ -117,7 +144,7 @@ internal static partial class LocalApiHost
 		}
 
 		var shipyardHome = Directory.CreateTempSubdirectory("contract-shipyard-").FullName;
-		var postgresUrl = $"postgres://{HostRole}:{HostPassword}@{container.Hostname}:{container.GetMappedPublicPort(5432)}/{HostDatabase}";
+		var postgresUrl = $"postgres://{hostRole}:{HostPassword}@{container.Hostname}:{container.GetMappedPublicPort(5432)}/{hostDatabase}";
 		var info = new ProcessStartInfo(DotnetHost)
 		{
 			RedirectStandardOutput = true,
@@ -175,18 +202,18 @@ internal static partial class LocalApiHost
 			}
 		}
 
-		await InstallInstructionFixturesAsync(adminConnectionString);
-		return new Running(container, host, shipyardHome, await url.Task, postgresUrl, new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = HostDatabase, Username = HostRole, Password = HostPassword }.ConnectionString);
+		var databaseConnectionString = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = hostDatabase, Username = hostRole, Password = HostPassword }.ConnectionString;
+		await InstallInstructionFixturesAsync(databaseConnectionString);
+		return new LocalApiHost(host, shipyardHome, await url.Task, postgresUrl, databaseConnectionString);
 	}
 
 	/// <summary>
 	/// Installs the fixture releases that the instruction cases read (<c>contract/instruction-fixtures</c>), as the TypeScript recorder does.
 	/// The release tables hold no tenant data, so <see cref="EmptyTablesAsync"/> keeps them.
 	/// </summary>
-	private static async Task InstallInstructionFixturesAsync(string adminConnectionString)
+	private static async Task InstallInstructionFixturesAsync(string databaseConnectionString)
 	{
-		var connection = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = HostDatabase, Username = HostRole, Password = HostPassword };
-		await using var dataSource = NpgsqlDataSource.Create(connection);
+		await using var dataSource = NpgsqlDataSource.Create(databaseConnectionString);
 		foreach (var file in Directory.EnumerateFiles(Path.Combine(ContractPaths.Contract, "instruction-fixtures"), "*.json").Order(StringComparer.Ordinal))
 		{
 			using var document = JsonDocument.Parse(await File.ReadAllTextAsync(file));
@@ -200,6 +227,4 @@ internal static partial class LocalApiHost
 
 	[GeneratedRegex(@"listening on (http://\S+) ")]
 	private static partial Regex ListeningUrl();
-
-	private sealed record Running(PostgreSqlContainer Container, Process Host, string ShipyardHome, string Url, string PostgresUrl, string AdminConnectionString);
 }
