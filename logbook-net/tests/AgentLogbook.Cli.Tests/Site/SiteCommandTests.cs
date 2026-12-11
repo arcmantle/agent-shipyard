@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Serve;
 using AgentLogbook.Cli.Tests.Serve;
 using AgentLogbook.Cli.Site;
@@ -9,7 +10,7 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Tests.Site;
 
-/// <summary>The <c>site</c> command: the live site is the Local API host on a chosen port. Each test uses its own Shipyard data folder and database.</summary>
+/// <summary>The <c>site</c> command: the live site is the Local API host on a chosen port. Each test uses its own Shipyard data folder. The host serves fixed answers and uses no database.</summary>
 [NotInParallel]
 public class SiteCommandTests
 {
@@ -82,8 +83,7 @@ public class SiteCommandTests
 	public async Task The_foreground_site_serves_the_embedded_site_on_its_port_publishes_discovery_and_ends_on_a_stop_request()
 	{
 		var port = FreePort();
-		var url = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var process = ServeProcess.StartCommand(["site", "--foreground", "--port", Text(port)], ServeProcess.NewShipyardHome(), url);
+		await using var process = ServeProcess.StartCommand(["site", "--foreground", "--port", Text(port)], ServeProcess.NewShipyardHome());
 
 		var discovery = await process.WaitForDiscoveryAsync();
 
@@ -109,11 +109,10 @@ public class SiteCommandTests
 	public async Task The_foreground_site_fails_with_one_line_when_another_Local_API_host_runs()
 	{
 		var port = FreePort();
-		var url = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		await using var first = ServeProcess.Start(ServeProcess.NewShipyardHome(), url);
+		await using var first = ServeProcess.Start(ServeProcess.NewShipyardHome());
 		await first.WaitForDiscoveryAsync();
 		// The second process shares the data folder, so the start lock and the discovery file refuse it.
-		await using var second = ServeProcess.StartCommand(["site", "--foreground", "--port", Text(port)], first.ShipyardHome, url);
+		await using var second = ServeProcess.StartCommand(["site", "--foreground", "--port", Text(port)], first.ShipyardHome);
 
 		var exit = await second.WaitForExitAsync();
 
@@ -126,8 +125,7 @@ public class SiteCommandTests
 	{
 		var port = FreePort();
 		var home = ServeProcess.NewShipyardHome();
-		var url = await LocalPostgresServer.CreateDatabaseUrlAsync();
-		using var environment = new TemporaryEnvironment((ShipyardLogbookFolder.HomeVariable, home), (LocalPostgresSelection.UrlVariable, url));
+		using var environment = new TemporaryEnvironment((ShipyardLogbookFolder.HomeVariable, home));
 
 		var started = await SiteCommand.StartBackgroundAsync(port, Launch(), Directory.GetCurrentDirectory(), TimeSpan.FromSeconds(60), CancellationToken.None);
 
@@ -152,7 +150,7 @@ public class SiteCommandTests
 		var port = FreePort();
 		using var environment = new TemporaryEnvironment(
 			(ShipyardLogbookFolder.HomeVariable, ServeProcess.NewShipyardHome()),
-			(LocalPostgresSelection.UrlVariable, LocalPostgresServer.UnreachableUrl));
+			(FixedAnswers.StartErrorVariable, "the store is not reachable"));
 
 		var failure = await Assert.That(async () => await SiteCommand.StartBackgroundAsync(port, Launch(), Directory.GetCurrentDirectory(), TimeSpan.FromSeconds(60), CancellationToken.None))
 			.Throws<LiveSiteStartupException>();
@@ -183,9 +181,7 @@ public class SiteCommandTests
 				}
 			}
 		});
-		using var environment = new TemporaryEnvironment(
-			(ShipyardLogbookFolder.HomeVariable, ServeProcess.NewShipyardHome()),
-			(LocalPostgresSelection.UrlVariable, await LocalPostgresServer.CreateDatabaseUrlAsync()));
+		using var environment = new TemporaryEnvironment((ShipyardLogbookFolder.HomeVariable, ServeProcess.NewShipyardHome()));
 
 		var failure = await Assert.That(async () => await SiteCommand.StartBackgroundAsync(port, Launch(), Directory.GetCurrentDirectory(), TimeSpan.FromSeconds(60), CancellationToken.None))
 			.Throws<LiveSiteStartupException>();
@@ -196,7 +192,7 @@ public class SiteCommandTests
 	}
 
 	private static LocalApiLaunch Launch() =>
-		new(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet", [typeof(CliApp).Assembly.Location, "serve"]);
+		new(FakeTool.Path, ["serve"]);
 
 	private static async Task WaitUntilUnreachableAsync(int port)
 	{

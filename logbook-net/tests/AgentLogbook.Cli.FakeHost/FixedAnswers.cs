@@ -25,6 +25,9 @@ public static class FixedAnswers
 		stores.WorkspaceScript.On(
 			nameof(AgentLogbook.Storage.IWorkspaceInitializer.InitializeAsync),
 			arguments => new InitializedWorkspace((string)arguments[0]!, project, epic, true, project, epic));
+		stores.TenantScript.On(
+			nameof(AgentLogbook.Storage.ITenantAdmin.ListAsync),
+			arguments => (IReadOnlyList<TenantSummary>)[new TenantSummary(new TenantRecordCounts(0, 0, 1, 0, 0), (string)arguments[0]!, (string)arguments[0]!)]);
 		stores.EntityScript
 			.OnAsync(
 				nameof(AgentLogbook.Storage.IEntityStore.QueryAsync),
@@ -33,7 +36,12 @@ public static class FixedAnswers
 					await Task.Delay(delay);
 					return new QueryEntitiesResult([Initiative.ToSummary()], 1);
 				})
-			.Returns(nameof(AgentLogbook.Storage.IEntityStore.CreateAsync), Initiative.ToSummary());
+			.Returns(nameof(AgentLogbook.Storage.IEntityStore.CreateAsync), Initiative.ToSummary())
+			.On(
+				nameof(AgentLogbook.Storage.IEntityStore.GetDetailsAsync),
+				arguments => (string?)arguments[2] == Initiative.Reference || (string?)arguments[2] == Initiative.Id
+					? Fixtures.Details(Initiative)
+					: throw new Core.Entities.EntityException($"Entity not found: {arguments[2]}"));
 		return stores;
 	}
 }

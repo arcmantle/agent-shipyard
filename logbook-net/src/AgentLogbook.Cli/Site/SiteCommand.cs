@@ -87,6 +87,10 @@ internal sealed class SiteCommand : IHiddenOptionsCommand
 		}
 	}
 
+	/// <summary>How the foreground site starts its host. The test tool replaces it with a host on fixed answers.</summary>
+	internal static Func<Func<string, string?>, int, CancellationToken, Task<LocalApiHost>> StartHost { get; set; } =
+		(getEnvironmentVariable, port, cancellationToken) => LocalApiHost.StartAsync(CliApp.Version, getEnvironmentVariable, Environment.UserName, port, cancellationToken);
+
 	/// <summary>Runs the Local API host on the port until a stop request or a termination signal ends it.</summary>
 	private static async Task<int> ServeAsync(CliInvocation invocation, int port)
 	{
@@ -97,7 +101,7 @@ internal sealed class SiteCommand : IHiddenOptionsCommand
 		LocalApiHost host;
 		try
 		{
-			host = await LocalApiHost.StartAsync(CliApp.Version, invocation.Runtime.GetEnvironmentVariable, Environment.UserName, port, shutdown.Token);
+			host = await StartHost(invocation.Runtime.GetEnvironmentVariable, port, shutdown.Token);
 		}
 		catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
 		{

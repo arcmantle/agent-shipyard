@@ -77,8 +77,9 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
 		StoreBackend backend,
+		int listenPort = 0,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort: 0, backend, cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, backend, cancellationToken);
 
 	private static async Task<LocalApiHost> StartAsync(
 		string toolVersion,
