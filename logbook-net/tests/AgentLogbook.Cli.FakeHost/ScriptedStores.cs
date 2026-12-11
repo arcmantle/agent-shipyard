@@ -14,6 +14,7 @@ public sealed class ScriptedStores : ILogbookStores
 		(ProspectorSettings, ProspectorScript) = ScriptedStore.Create<IProspectorSettingsStore>();
 		(Instructions, InstructionScript) = ScriptedStore.Create<IInstructionStore>();
 		(Tenants, TenantScript) = ScriptedStore.Create<ITenantAdmin>();
+		(DirectQuery, DirectQueryScript) = ScriptedStore.Create<IDirectQueryStore>();
 	}
 
 	public IEntityStore Entities { get; }
@@ -30,6 +31,8 @@ public sealed class ScriptedStores : ILogbookStores
 
 	public ITenantAdmin Tenants { get; }
 
+	public IDirectQueryStore DirectQuery { get; }
+
 	public ScriptedStore<IEntityStore> EntityScript { get; }
 
 	public ScriptedStore<ICanonicalChainStore> ChainScript { get; }
@@ -43,4 +46,6 @@ public sealed class ScriptedStores : ILogbookStores
 	public ScriptedStore<IInstructionStore> InstructionScript { get; }
 
 	public ScriptedStore<ITenantAdmin> TenantScript { get; }
+
+	public ScriptedStore<IDirectQueryStore> DirectQueryScript { get; }
 }

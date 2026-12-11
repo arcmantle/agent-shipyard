@@ -57,7 +57,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string osUserName,
 		int listenPort,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, stores: null, cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort, stores: null, directQueryStore: null, cancellationToken);
 
 	/// <summary>Starts the host with the instruction defaults that <paramref name="createBundle"/> gives for the tool version. The tests use it to change the instruction text.</summary>
 	internal static async Task<LocalApiHost> StartAsync(
@@ -66,7 +66,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 		string osUserName,
 		Func<string, InstructionBundle> createBundle,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort: 0, stores: null, cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort: 0, stores: null, directQueryStore: null, cancellationToken);
 
 	/// <summary>
 	/// Starts the host on other stores and no database, with the same start lock, discovery file and stop path as the PostgreSQL host. A test
@@ -77,8 +77,9 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, string?> getEnvironmentVariable,
 		string osUserName,
 		AgentLogbook.Storage.ILogbookStores stores,
+		AgentLogbook.Storage.IDirectQueryStore? directQueryStore = null,
 		CancellationToken cancellationToken = default) =>
-		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort: 0, stores, cancellationToken);
+		await StartAsync(toolVersion, getEnvironmentVariable, osUserName, version => EmbeddedInstructions.CreateBundle(version), listenPort: 0, stores, directQueryStore, cancellationToken);
 
 	private static async Task<LocalApiHost> StartAsync(
 		string toolVersion,
@@ -87,11 +88,12 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, InstructionBundle> createBundle,
 		int listenPort,
 		AgentLogbook.Storage.ILogbookStores? stores,
+		AgentLogbook.Storage.IDirectQueryStore? directQueryStore,
 		CancellationToken cancellationToken)
 	{
 		try
 		{
-			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort, stores, cancellationToken);
+			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort, stores, directQueryStore, cancellationToken);
 		}
 		catch (Exception exception) when (exception is LocalPostgresSettingsException or ShipyardDataFolderException
 			or Npgsql.NpgsqlException or UnrecognizedSchemaException or InvalidOperationException or ArgumentException
@@ -109,6 +111,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 		Func<string, InstructionBundle> createBundle,
 		int listenPort,
 		AgentLogbook.Storage.ILogbookStores? stores,
+		AgentLogbook.Storage.IDirectQueryStore? directQueryStore,
 		CancellationToken cancellationToken)
 	{
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
@@ -159,6 +162,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 					AuthProvider = LocalNoAuthProvider.Enable(osUserName),
 					DataSource = dataSource,
 					Stores = stores,
+					DirectQueryStore = directQueryStore,
 					ToolVersion = toolVersion,
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = listenPort,

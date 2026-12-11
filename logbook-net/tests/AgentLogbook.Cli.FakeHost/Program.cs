@@ -28,7 +28,7 @@ try
 			Console.Error,
 			token => Environment.GetEnvironmentVariable(FixedAnswers.StartErrorVariable) is { Length: > 0 } error
 				? throw new LocalApiStartupException(error)
-				: LocalApiHost.StartWithStoresAsync(CliApp.Version, Environment.GetEnvironmentVariable, Environment.UserName, FixedAnswers.Create(Environment.GetEnvironmentVariable), token),
+				: LocalApiHost.StartWithStoresAsync(CliApp.Version, Environment.GetEnvironmentVariable, Environment.UserName, FixedAnswers.Create(Environment.GetEnvironmentVariable), cancellationToken: token),
 			shutdown.Token);
 	}
 

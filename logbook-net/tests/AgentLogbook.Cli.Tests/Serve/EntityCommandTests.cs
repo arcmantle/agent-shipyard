@@ -199,7 +199,7 @@ public class EntityCommandTests
 		var plan = Fixtures.Record("plan", "Plan", "draft", serial: 3);
 		await using var host = await StartHostAsync(stores => stores.EntityScript
 			.Returns(nameof(IEntityStore.GetInitiativeBundleAsync), new InitiativeBundle(initiative, [issue], [], [], [], [issue], [], [], [], [], []))
-			.Returns(nameof(IEntityStore.GetDetailsAsync), Fixtures.Details(plan))
+			.On(nameof(IEntityStore.GetDetailsAsync), arguments => Fixtures.Details((string?)arguments[2] == plan.Reference ? plan : initiative))
 			.Returns(nameof(IEntityStore.ListPlanEntriesAsync), (IReadOnlyList<PlanEntryRecord>)[])
 			.Returns(nameof(IEntityStore.ListPlanEntryHistoryAsync), (IReadOnlyList<PlanEntryHistoryEntry>)[]));
 		var workspace = NewWorkspace("projections");

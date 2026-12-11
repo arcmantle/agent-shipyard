@@ -43,7 +43,8 @@ public sealed class FakeLocalHost : IAsyncDisposable
 			toolVersion ?? CliApp.Version,
 			name => name == ShipyardLogbookFolder.HomeVariable ? shipyardHome : null,
 			System.Environment.UserName,
-			stores);
+			stores,
+			stores.DirectQuery);
 		return new FakeLocalHost(host, shipyardHome, stores);
 	}
 
