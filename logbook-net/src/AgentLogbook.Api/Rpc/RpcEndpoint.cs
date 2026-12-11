@@ -1,10 +1,9 @@
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.Rpc;
-using AgentLogbook.Storage.Postgres.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api.Rpc;
 
@@ -22,7 +21,7 @@ internal static partial class RpcEndpoint
 	public static async Task<IResult> HandleAsync(
 		HttpContext context,
 		IAuthProvider authProvider,
-		NpgsqlDataSource dataSource,
+		ILogbookStores stores,
 		RpcMethodRegistry registry,
 		ILogger logger)
 	{
@@ -63,13 +62,13 @@ internal static partial class RpcEndpoint
 				identity,
 				context.Request.Headers[RpcWire.ProjectIdentityHeader].FirstOrDefault(),
 				root.TryGetProperty("params", out var parameters) ? parameters.Clone() : null,
-				dataSource,
+				stores,
 				context.RequestAborted);
 			try
 			{
 				if (!string.IsNullOrWhiteSpace(identity.DisplayName))
 				{
-					await EntityStore.UpsertUserAsync(dataSource, identity.TenantId, null, identity.UserName, identity.DisplayName, context.RequestAborted);
+					await stores.Entities.UpsertUserAsync(identity.TenantId, null, identity.UserName, identity.DisplayName, context.RequestAborted);
 				}
 
 				return Result(id, await handler(call));

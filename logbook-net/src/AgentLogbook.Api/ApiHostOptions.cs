@@ -9,7 +9,18 @@ public sealed class ApiHostOptions
 {
 	public required IAuthProvider AuthProvider { get; init; }
 
-	public required NpgsqlDataSource DataSource { get; init; }
+	/// <summary>
+	/// The PostgreSQL data source. Without <see cref="Stores"/>, the host builds the PostgreSQL stores from it. It also serves the
+	/// default readiness check and the Local API host direct query endpoint, so a host with other stores has neither unless it sets a
+	/// <see cref="ReadinessCheck"/>.
+	/// </summary>
+	public NpgsqlDataSource? DataSource { get; init; }
+
+	/// <summary>
+	/// The stores that the handlers and site routes use. Null builds the PostgreSQL stores from <see cref="DataSource"/>. A test sets this
+	/// to start the host with other implementations of the store interfaces and no database. Set this or <see cref="DataSource"/>.
+	/// </summary>
+	public AgentLogbook.Storage.ILogbookStores? Stores { get; init; }
 
 	public required string ToolVersion { get; init; }
 
@@ -28,13 +39,22 @@ public sealed class ApiHostOptions
 	public Action? OnStopRequested { get; init; }
 
 	/// <summary>
-	/// The check that makes the host ready. It throws when the host is not ready. Null checks the database connection only.
+	/// The check that makes the host ready. It throws when the host is not ready. Null checks the database connection when there is a <see cref="DataSource"/>, and is ready otherwise.
 	/// The host is never ready after a stop was requested, whatever the check says.
 	/// </summary>
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
 
+	/// <summary>The stores that the host uses: <see cref="Stores"/>, or the PostgreSQL stores on <see cref="DataSource"/>.</summary>
+	internal AgentLogbook.Storage.ILogbookStores ResolveStores() =>
+		Stores ?? new AgentLogbook.Storage.Postgres.PostgresLogbookStores(DataSource!);
+
 	internal void Validate()
 	{
+		if (Stores is null && DataSource is null)
+		{
+			throw new InvalidOperationException("Set Stores or DataSource: the host needs a store to serve.");
+		}
+
 		if (AuthProvider.RequiresLoopback && !IPAddress.IsLoopback(ListenAddress))
 		{
 			throw new InvalidOperationException(

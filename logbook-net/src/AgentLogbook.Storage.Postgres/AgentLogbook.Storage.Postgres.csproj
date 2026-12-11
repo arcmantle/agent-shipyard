@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AgentLogbook.Core/AgentLogbook.Core.csproj" />
+    <ProjectReference Include="../AgentLogbook.Storage/AgentLogbook.Storage.csproj" />
     <ProjectReference Include="../AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Npgsql" />

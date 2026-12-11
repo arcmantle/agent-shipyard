@@ -2,7 +2,6 @@ using System.Net;
 using AgentLogbook.Api.Rpc;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Api.Auth;
-using AgentLogbook.Storage.Postgres;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -68,17 +67,18 @@ public static class ApiHost
 			statusCode: StatusCodes.Status200OK));
 
 		var registry = options.Rpc ?? RpcMethodRegistry.CreateDefault();
+		var stores = options.ResolveStores();
 		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
-			RpcEndpoint.HandleAsync(context, options.AuthProvider, options.DataSource, registry, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
+			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
 
-		Site.SiteRoutes.Map(endpoints, options.AuthProvider, options.DataSource, registry, options.ToolVersion);
-		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, options.DataSource, registry);
+		Site.SiteRoutes.Map(endpoints, options.AuthProvider, stores, registry, options.ToolVersion);
+		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, stores, registry);
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
 		// whatever role a user has, because the route does not exist.
-		if (options.AuthProvider is LocalNoAuthProvider)
+		if (options.AuthProvider is LocalNoAuthProvider && options.DataSource is { } directQuerySource)
 		{
-			DirectQuery.Map(endpoints, options.DataSource);
+			DirectQuery.Map(endpoints, directQuerySource);
 		}
 
 		if (options.AuthProvider is LocalNoAuthProvider && options.OnStopRequested is { } requestStop)
@@ -105,9 +105,9 @@ public static class ApiHost
 				{
 					await check(timeout.Token);
 				}
-				else
+				else if (options.DataSource is { } readinessSource)
 				{
-					await using var command = options.DataSource.CreateCommand("SELECT 1");
+					await using var command = readinessSource.CreateCommand("SELECT 1");
 					await command.ExecuteScalarAsync(timeout.Token);
 				}
 

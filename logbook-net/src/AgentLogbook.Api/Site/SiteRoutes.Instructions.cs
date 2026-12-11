@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api.Site;
 
@@ -28,7 +28,7 @@ internal static partial class SiteRoutes
 
 	private const string ResetAllConfirmation = "instruction_reset_all";
 
-	private static void MapInstructionRoutes(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger, string toolVersion)
+	private static void MapInstructionRoutes(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, string toolVersion)
 	{
 		var tokens = new SiteConfirmationTokens(() => DateTimeOffset.UtcNow);
 
@@ -52,7 +52,7 @@ internal static partial class SiteRoutes
 				else
 				{
 					var query = context.Request.Query;
-					var request = new InstructionRequest(identity, new SiteRequest(identity, null, query, dataSource, registry, context.RequestAborted), context, toolVersion, tokens);
+					var request = new InstructionRequest(identity, new SiteRequest(identity, null, query, stores, registry, context.RequestAborted), context, toolVersion, tokens);
 					try
 					{
 						result = Trimmed(query["tenant"]) is { } tenant && tenant != identity.TenantId

@@ -2,30 +2,23 @@ using System.Text.Json;
 using AgentLogbook.Api.Rpc;
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
-using AgentLogbook.Storage.Postgres.Entities;
 
 namespace AgentLogbook.Api.Entities;
 
 internal static class EntityRpcHandlers
 {
 	public static RpcMethodRegistry AddEntityMethods(this RpcMethodRegistry registry) => registry
-		.Add(EntityRpc.CreateMethod, async call => await EntityStore.CreateAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
+		.Add(EntityRpc.CreateMethod, async call => await call.Stores.Entities.CreateAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
 			ReadParameters<CreateEntityRequest>(call, EntityRpc.CreateMethod), call.CancellationToken))
-		.Add(EntityRpc.GetDetailsMethod, async call => await EntityStore.GetDetailsAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
+		.Add(EntityRpc.GetDetailsMethod, async call => await call.Stores.Entities.GetDetailsAsync(call.Identity.TenantId, call.ProjectIdentity,
 			ReadParameters<GetEntityDetailsRequest>(call, EntityRpc.GetDetailsMethod).EntityId ?? "undefined", call.CancellationToken))
-		.Add(EntityRpc.ListMethod, async call => await EntityStore.ListAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
+		.Add(EntityRpc.ListMethod, async call => await call.Stores.Entities.ListAsync(call.Identity.TenantId, call.ProjectIdentity,
 			ReadParameters<ListEntitiesRequest>(call, EntityRpc.ListMethod).Kind, call.CancellationToken))
-		.Add(EntityRpc.QueryMethod, async call => await EntityStore.QueryAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
+		.Add(EntityRpc.QueryMethod, async call => await call.Stores.Entities.QueryAsync(call.Identity.TenantId, call.ProjectIdentity,
 			ReadParameters<QueryEntitiesRequest>(call, EntityRpc.QueryMethod), call.CancellationToken))
-		.Add(EntityRpc.GetInitiativeBundleMethod, async call => await EntityStore.GetInitiativeBundleAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
+		.Add(EntityRpc.GetInitiativeBundleMethod, async call => await call.Stores.Entities.GetInitiativeBundleAsync(call.Identity.TenantId, call.ProjectIdentity,
 			ReadParameters<GetInitiativeBundleRequest>(call, EntityRpc.GetInitiativeBundleMethod).InitiativeId ?? "undefined", call.CancellationToken))
-		.Add(EntityRpc.ListOrphansMethod, async call => await EntityStore.ListOrphansAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity,
+		.Add(EntityRpc.ListOrphansMethod, async call => await call.Stores.Entities.ListOrphansAsync(call.Identity.TenantId, call.ProjectIdentity,
 			ReadParameters<ListOrphansRequest>(call, EntityRpc.ListOrphansMethod).Kind, call.CancellationToken));
 
 	/// <summary>The parameters of a call. A call without <c>params</c> has all fields unset.</summary>

@@ -1,0 +1,70 @@
+using System.Text.Json;
+using AgentLogbook.Core.Rpc;
+
+namespace AgentLogbook.Storage;
+
+/// <summary>The storage operations of <c>EntityStore</c>. Each operation acts for the tenant (and project identity, where the operation takes one) that the caller names. An implementation owns its connection to the store.</summary>
+public interface IEntityStore
+{
+	Task<EntitySummary> CreateAsync(string tenantId, string? projectIdentity, string actorSubject, CreateEntityRequest request, CancellationToken cancellationToken = default);
+	Task<EntityDetails> GetDetailsAsync(string tenantId, string? projectIdentity, string entityId, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<EntitySummary>> ListAsync(string tenantId, string? projectIdentity, string? kind, CancellationToken cancellationToken = default);
+	Task<QueryEntitiesResult> QueryAsync(string tenantId, string? projectIdentity, QueryEntitiesRequest request, CancellationToken cancellationToken = default);
+	Task<InitiativeBundle> GetInitiativeBundleAsync(string tenantId, string? projectIdentity, string initiativeId, CancellationToken cancellationToken = default);
+	Task<StatusUpdateResult> UpdateStatusAsync(string tenantId, string? projectIdentity, string actorSubject, string entityId, string? status, System.Text.Json.JsonElement? workspaceObservation = null, CancellationToken cancellationToken = default);
+	Task<StatusUpdateResult> ArchiveAsync(string tenantId, string? projectIdentity, string actorSubject, string entityId, CancellationToken cancellationToken = default);
+	Task<EntityRecord> SetBodyAsync(string tenantId, string? projectIdentity, string actorSubject, SetEntityBodyRequest request, CancellationToken cancellationToken = default);
+	Task<EntityRecord> UpdateAsync(string tenantId, string? projectIdentity, string actorSubject, UpdateEntityRequest request, CancellationToken cancellationToken = default);
+	Task<MoveResult> MoveAsync(string tenantId, string? projectIdentity, string actorSubject, MoveEntityRequest request, CancellationToken cancellationToken = default);
+	Task<DeleteResult> DeleteAsync(string tenantId, string? projectIdentity, string actorSubject, string entityId, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<HistoryEntryRecord>> ListHistoryAsync(string tenantId, string? projectIdentity, string entityId, CancellationToken cancellationToken = default);
+	Task<MaterializedEntityRevision> MaterializeAsync(string tenantId, string? projectIdentity, MaterializeEntityRevisionRequest request, CancellationToken cancellationToken = default);
+	Task<MaterializedEntityRevision> RestoreAsync(string tenantId, string? projectIdentity, string actorSubject, RestoreEntityRevisionRequest request, CancellationToken cancellationToken = default);
+	Task<LinkResult> LinkAsync(string tenantId, string? projectIdentity, string actorSubject, RelationRequest request, CancellationToken cancellationToken = default);
+	Task<UnlinkResult> UnlinkAsync(string tenantId, string? projectIdentity, RelationRequest request, CancellationToken cancellationToken = default);
+	Task<EntityRelations> QueryRelationsAsync(string tenantId, string? projectIdentity, QueryEntityRelationsRequest request, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<EntityRecord>> ListOrphansAsync(string tenantId, string? projectIdentity, string? kind, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<RelationRecord>> ListAllRelationsAsync(string tenantId, string? projectIdentity, CancellationToken cancellationToken = default);
+	Task<ApplyRelationsResult> ApplyRelationsAsync(string tenantId, string? projectIdentity, IReadOnlyList<RelationRecord> relations, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<EntityRecord>> ListProjectAdrsAsync(string tenantId, string? projectIdentity, CancellationToken cancellationToken = default);
+	Task<ProjectDiscovery> GetProjectDiscoveryAsync(string tenantId, string? projectIdentity, string? projectId, CancellationToken cancellationToken = default);
+	Task<ProjectSummary> GetProjectSummaryAsync(string tenantId, string? projectIdentity, string? projectId, CancellationToken cancellationToken = default);
+	Task<InitiativeDetail> GetInitiativeDetailAsync(string tenantId, string? projectIdentity, string? initiativeId, CancellationToken cancellationToken = default);
+	Task<InitiativeTabData> GetInitiativeTabAsync(string tenantId, string? projectIdentity, string? initiativeId, string? tab, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<UserDirectoryRecord>> ListUsersAsync(string tenantId, string? projectIdentity, CancellationToken cancellationToken = default);
+	Task<UserDirectoryRecord> UpsertUserAsync(string tenantId, string? projectIdentity, string authenticationSubject, string? displayName, CancellationToken cancellationToken = default);
+	Task<string> GetSnapshotSignatureAsync(string tenantId, CancellationToken cancellationToken = default);
+	Task<DatabaseSnapshot> GetDatabaseSnapshotAsync(string tenantId, string? projectIdentity, CancellationToken cancellationToken = default);
+	Task<ProjectSnapshot> GetProjectSnapshotAsync(string tenantId, string? projectIdentity, string projectId, CancellationToken cancellationToken = default);
+	Task<PlanEntrySummary> CreatePlanEntryAsync(string tenantId, string? projectIdentity, string actorSubject, CreatePlanEntryRequest request, CancellationToken cancellationToken = default);
+	Task<PlanEntryRecord> GetPlanEntryAsync(string tenantId, string? projectIdentity, string entryId, CancellationToken cancellationToken = default);
+	Task<PlanEntryRecord> UpdatePlanEntryAsync(string tenantId, string? projectIdentity, string actorSubject, UpdatePlanEntryRequest request, CancellationToken cancellationToken = default);
+	Task<PlanEntryRecord> DeletePlanEntryAsync(string tenantId, string? projectIdentity, string actorSubject, DeletePlanEntryRequest request, CancellationToken cancellationToken = default);
+	Task<LinkResult> LinkPlanEntryEntityAsync(string tenantId, string? projectIdentity, string actorSubject, PlanEntryLinkRequest request, CancellationToken cancellationToken = default);
+	Task<UnlinkResult> UnlinkPlanEntryEntityAsync(string tenantId, string? projectIdentity, string actorSubject, PlanEntryLinkRequest request, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<PlanEntryRecord>> ListPlanEntriesAsync(string tenantId, string? projectIdentity, string? planId, CancellationToken cancellationToken = default);
+	Task<PlanEntryPage> ListPlanEntryPageAsync(string tenantId, string? projectIdentity, ListPlanEntryPageRequest request, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<PlanEntryHistoryEntry>> ListPlanEntryHistoryAsync(string tenantId, string? projectIdentity, string? entryId, CancellationToken cancellationToken = default);
+	Task<IssueCommentSummary> CreateIssueCommentAsync(string tenantId, string? projectIdentity, string actorSubject, CreateIssueCommentRequest request, CancellationToken cancellationToken = default);
+	Task<IssueCommentRecord> UpdateIssueCommentAsync(string tenantId, string? projectIdentity, string actorSubject, UpdateIssueCommentRequest request, CancellationToken cancellationToken = default);
+	Task<IssueCommentRecord> DeleteIssueCommentAsync(string tenantId, string? projectIdentity, string actorSubject, DeleteIssueCommentRequest request, CancellationToken cancellationToken = default);
+	Task<IssueCommentPage> ListIssueCommentsAsync(string tenantId, string? projectIdentity, ListIssueCommentsRequest request, CancellationToken cancellationToken = default);
+	Task<IReadOnlyList<IssueCommentHistoryEntry>> ListIssueCommentHistoryAsync(string tenantId, string? projectIdentity, string? commentId, CancellationToken cancellationToken = default);
+	Task<IssueBreakdownDraft> CreateIssueBreakdownDraftAsync(string tenantId, string? projectIdentity, string actorSubject, CreateIssueBreakdownDraftRequest request, CancellationToken cancellationToken = default);
+	Task<IssueBreakdownDraft> GetIssueBreakdownDraftAsync(string tenantId, string? projectIdentity, string? draftId, CancellationToken cancellationToken = default);
+	Task<IssueBreakdownDraft> GetLatestIssueBreakdownDraftAsync(string tenantId, string? projectIdentity, string? targetId, CancellationToken cancellationToken = default);
+	Task<IssueBreakdownApprovalResult> ApproveIssueBreakdownDraftAsync(string tenantId, string? projectIdentity, string actorSubject, ApproveIssueBreakdownDraftRequest request, CancellationToken cancellationToken = default);
+	Task<SearchResponse> SearchAsync(string tenantId, string? projectIdentity, SearchRequest? request, CancellationToken cancellationToken = default);
+	Task<PlanConfirmationResult> ConfirmPlanAsync(string tenantId, string? projectIdentity, string actorSubject, ConfirmPlanRequest request, CancellationToken cancellationToken = default);
+	Task<ContextListResult> ListContextsAsync(string tenantId, string? projectIdentity, CancellationToken cancellationToken = default);
+	Task<ContextDetails> GetContextDetailsAsync(string tenantId, string? projectIdentity, GetContextDetailsRequest request, CancellationToken cancellationToken = default);
+	Task<ContextDirectory> GetContextDirectoryAsync(string tenantId, string? projectIdentity, CancellationToken cancellationToken = default);
+	Task<QueryContextDirectoryResult> QueryContextDirectoryAsync(string tenantId, string? projectIdentity, QueryContextDirectoryRequest request, CancellationToken cancellationToken = default);
+	Task<ContextWriteResult> UpsertContextAsync(string tenantId, string? projectIdentity, string actorSubject, UpsertContextRequest request, CancellationToken cancellationToken = default);
+	Task<DefineContextTermAcknowledgement> DefineContextTermAsync(string tenantId, string? projectIdentity, string actorSubject, DefineContextTermRequest request, CancellationToken cancellationToken = default);
+	Task<ForgetContextTermResult> ForgetContextTermAsync(string tenantId, string? projectIdentity, string actorSubject, ForgetContextTermRequest request, CancellationToken cancellationToken = default);
+	Task<MaterializedContextRevision> MaterializeContextRevisionAsync(string tenantId, string? projectIdentity, MaterializeContextRevisionRequest request, CancellationToken cancellationToken = default);
+	Task<MaterializedContextTermRevision> MaterializeContextTermRevisionAsync(string tenantId, string? projectIdentity, MaterializeContextTermRevisionRequest request, CancellationToken cancellationToken = default);
+	Task<MaterializedContextRevision> RestoreContextRevisionAsync(string tenantId, string? projectIdentity, string actorSubject, RestoreContextRevisionRequest request, CancellationToken cancellationToken = default);
+	Task<MaterializedContextTermRevision> RestoreContextTermRevisionAsync(string tenantId, string? projectIdentity, string actorSubject, RestoreContextTermRevisionRequest request, CancellationToken cancellationToken = default);
+}

@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api.Site;
 
@@ -43,7 +43,7 @@ internal static partial class SiteRoutes
 		("X-Content-Type-Options", "nosniff"),
 	];
 
-	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry)
+	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
@@ -78,7 +78,7 @@ internal static partial class SiteRoutes
 			IResult result;
 			try
 			{
-				var tenants = (JsonArray)(await new SiteRequest(identity, null, context.Request.Query, dataSource, registry, context.RequestAborted).CallAsync(TenantAdminRpc.ListMethod, null))!;
+				var tenants = (JsonArray)(await new SiteRequest(identity, null, context.Request.Query, stores, registry, context.RequestAborted).CallAsync(TenantAdminRpc.ListMethod, null))!;
 				var currentTenant = tenants.Any(tenant => tenant!["id"]!.GetValue<string>() == identity.TenantId)
 					? identity.TenantId
 					: tenants.FirstOrDefault()?["id"]?.GetValue<string>() ?? identity.TenantId;
