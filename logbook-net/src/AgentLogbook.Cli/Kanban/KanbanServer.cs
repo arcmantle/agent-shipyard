@@ -31,7 +31,7 @@ internal sealed class KanbanServer : IAsyncDisposable
 	public const string StopPath = "/__agent_logbook/kanban/stop";
 	public const string DiscoveryPath = "/__agent_logbook/kanban/discovery";
 
-	private static readonly TimeSpan StopTimeout = TimeSpan.FromMilliseconds(500);
+	private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
 	private const string DiscoveryJson = """{"projects":[{"id":"agent-logbook","name":"Agent Logbook","boards":[{"id":"active-work","name":"Active work"}]}]}""";
 

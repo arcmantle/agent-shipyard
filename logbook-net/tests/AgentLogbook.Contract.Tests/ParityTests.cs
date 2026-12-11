@@ -32,7 +32,12 @@ public partial class ParityTests
 		var cli = JsonSerializer.Serialize(new[] { LocalApiHost.DotnetHost, LocalApiHost.CliDll });
 		return await BunTool.RunAsync(
 			["src/parity.ts", "check", "--candidate-cli", cli, "--candidate-url", url, caseId],
-			new Dictionary<string, string> { ["AGENT_LOGBOOK_API_URL"] = url });
+			new Dictionary<string, string>
+			{
+				["AGENT_LOGBOOK_API_URL"] = url,
+				// A site case installs the fixture instruction release in the database of this host. The variable of the environment of the run must not name another database.
+				["AGENT_LOGBOOK_LOCAL_PG_URL"] = await LocalApiHost.PostgresUrlAsync(),
+			});
 	}
 
 	/// <summary>
