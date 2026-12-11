@@ -1,59 +1,36 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using AgentLogbook.Api.Auth;
+using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
-using AgentLogbook.Storage.Postgres;
-using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
 
-/// <summary>The website read routes under <c>/api</c>, through real HTTP requests. The parity cases compare their results with the TypeScript release; these tests cover what a case cannot hold.</summary>
+/// <summary>
+/// The website read routes under <c>/api</c>, through real HTTP requests on fake stores. The parity cases compare their results with the TypeScript release; these tests cover
+/// what a case cannot hold: the headers, the parameters that reach the store, and the answer for a record that the selected project does not list.
+/// </summary>
 public class SiteRoutesTests
 {
-	private static int databaseCounter;
-
-	private static async Task<RunningApiHost> StartAsync()
+	private static FakeStores InitiativeStore()
 	{
-		var container = await ApiPostgresServer.Container();
-		var name = $"site_routes_{Interlocked.Increment(ref databaseCounter)}";
-		await using (var admin = new NpgsqlConnection(container.GetConnectionString()))
-		{
-			await admin.OpenAsync();
-			await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
-			await create.ExecuteNonQueryAsync();
-		}
-
-		var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name });
-		await PostgresSchemaInitializer.InitializeAsync(dataSource);
-		return await ApiHost.StartAsync(new ApiHostOptions
-		{
-			AuthProvider = LocalNoAuthProvider.Enable("site-user"),
-			DataSource = dataSource,
-			ToolVersion = "9.9.9",
-			ListenAddress = IPAddress.Loopback,
-		});
-	}
-
-	private static async Task<JsonElement> RpcAsync(HttpClient client, string method, object parameters, string project)
-	{
-		using var request = new HttpRequestMessage(HttpMethod.Post, RpcWire.Path)
-		{
-			Content = JsonContent.Create(new Dictionary<string, object?> { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters }),
-		};
-		request.Headers.Add(RpcWire.ProjectIdentityHeader, project);
-		using var response = await client.SendAsync(request);
-		return JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("result");
+		var stores = new FakeStores();
+		stores.Entity
+			// A project lists only its own initiatives: another project lists none.
+			.On("ListAsync", arguments => (string?)arguments[1] == "site-a"
+				? new[] { Wire.Read<EntitySummary>("""{"id":"init-1","reference":"ref-1","shortReference":"s-1","kind":"initiative"}""") }
+				: [])
+			.Returns("GetInitiativeDetailAsync", Wire.Read<InitiativeDetail>("""{"initiative":{"id":"init-1","title":"Site initiative"}}"""));
+		return stores;
 	}
 
 	[Test]
 	public async Task A_route_answers_the_JSON_of_its_result_with_a_line_feed_and_no_caching()
 	{
-		await using var host = await StartAsync();
+		var stores = InitiativeStore();
+		await using var host = await TestApi.StartAsync(stores, "site-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		var initiative = await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Site initiative" }, "site-a");
 
-		using var response = await client.GetAsync($"/api/initiative-detail?project=site-a&initiative={initiative.GetProperty("id").GetString()}");
+		using var response = await client.GetAsync("/api/initiative-detail?project=site-a&initiative=init-1");
 		var body = await response.Content.ReadAsStringAsync();
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -61,79 +38,92 @@ public class SiteRoutesTests
 		await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
 		await Assert.That(body).EndsWith("\n");
 		await Assert.That(JsonElement.Parse(body).GetProperty("initiative").GetProperty("title").GetString()).IsEqualTo("Site initiative");
+		var read = stores.Entity.Single("GetInitiativeDetailAsync").Arguments;
+		await Assert.That(read[0]).IsEqualTo("local-site-user");
+		await Assert.That(read[1]).IsEqualTo("site-a");
+		await Assert.That(read[2]).IsEqualTo("init-1");
 	}
 
 	[Test]
-	public async Task A_record_of_another_project_and_a_tenant_other_than_the_login_are_unavailable()
+	public async Task A_record_that_the_selected_project_does_not_list_and_a_tenant_other_than_the_login_are_unavailable()
 	{
-		await using var host = await StartAsync();
+		var stores = InitiativeStore();
+		await using var host = await TestApi.StartAsync(stores, "site-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		var initiative = await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Site initiative" }, "site-a");
-		var id = initiative.GetProperty("id").GetString();
 
-		var otherProject = await client.GetStringAsync($"/api/initiative-detail?project=site-b&initiative={id}");
-		var otherTenant = await client.GetStringAsync($"/api/initiative-detail?project=site-a&tenant=another&initiative={id}");
+		var otherProject = await client.GetStringAsync("/api/initiative-detail?project=site-b&initiative=init-1");
+		var otherTenant = await client.GetStringAsync("/api/initiative-detail?project=site-a&tenant=another&initiative=init-1");
 
 		await Assert.That(JsonElement.Parse(otherProject).GetProperty("kind").GetString()).IsEqualTo("unavailable");
 		await Assert.That(JsonElement.Parse(otherTenant).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That(stores.Entity.CallsTo("GetInitiativeDetailAsync")).IsEmpty();
 	}
 
 	[Test]
 	public async Task A_request_without_its_required_parameter_is_HTTP_400_with_a_text_body()
 	{
-		await using var host = await StartAsync();
+		var stores = new FakeStores();
+		await using var host = await TestApi.StartAsync(stores, "site-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
 
 		using var response = await client.GetAsync("/api/initiative-tab?initiative=x&tab=bogus");
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
 		await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("Invalid initiative tab request.");
+		await Assert.That(stores.Entity.Calls).IsEmpty();
 	}
 
 	[Test]
-	public async Task The_project_context_route_answers_the_context_directory_of_the_selected_project_only()
+	public async Task The_project_context_route_asks_for_the_context_directory_of_the_selected_project()
 	{
-		await using var host = await StartAsync();
+		var stores = new FakeStores();
+		stores.Entity.Returns("GetContextDirectoryAsync", Wire.Read<ContextDirectory>("""{"shared":{"key":"shared"},"initiatives":[],"terms":[{"term":"Order","sources":[],"hasSharedSource":true,"hasDuplicates":false,"hasConflictingDefinitions":false}],"duplicateTerms":[]}"""));
+		await using var host = await TestApi.StartAsync(stores, "site-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		await RpcAsync(client, "defineContextTerm", new { term = "Order", definition = "A purchase." }, "site-a");
-		await RpcAsync(client, "defineContextTerm", new { term = "Release", definition = "A shipped build." }, "site-b");
 
 		var directory = JsonElement.Parse(await client.GetStringAsync("/api/project-context?project=site-a"));
 
-		await Assert.That(directory.ToString()).Contains("Order");
-		await Assert.That(directory.ToString()).DoesNotContain("Release");
+		await Assert.That(directory.GetProperty("terms")[0].GetProperty("term").GetString()).IsEqualTo("Order");
+		await Assert.That(stores.Entity.Single("GetContextDirectoryAsync").Arguments[1]).IsEqualTo("site-a");
 	}
 
 	[Test]
-	public async Task The_issue_comments_route_answers_the_comments_of_an_issue_of_the_selected_project_only()
+	public async Task The_issue_comments_route_asks_for_the_comments_of_an_issue_and_answers_unavailable_for_an_issue_that_the_store_does_not_find()
 	{
-		await using var host = await StartAsync();
+		var stores = new FakeStores();
+		stores.Entity.On("ListIssueCommentsAsync", arguments => (string?)arguments[1] == "site-a"
+			? Wire.Read<IssueCommentPage>("""{"comments":[{"id":"c1","body":"Visible note."}],"users":[],"total":1,"nextBefore":null}""")
+			: throw new EntityException("Entity not found: issue-1"));
+		await using var host = await TestApi.StartAsync(stores, "site-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		var issue = await RpcAsync(client, "createEntity", new { kind = "issue", title = "Commented" }, "site-a");
-		var issueId = issue.GetProperty("id").GetString();
-		await RpcAsync(client, "createIssueComment", new { issueId, body = "Visible note." }, "site-a");
 
-		var own = await client.GetStringAsync($"/api/issue-comments?project=site-a&issue={issueId}");
-		var other = await client.GetStringAsync($"/api/issue-comments?project=site-b&issue={issueId}");
+		var own = await client.GetStringAsync("/api/issue-comments?project=site-a&issue=issue-1&before=c9&all=true");
+		var other = await client.GetStringAsync("/api/issue-comments?project=site-b&issue=issue-1");
+		using var invalid = await client.GetAsync("/api/issue-comments?project=site-a");
 
 		await Assert.That(own).Contains("Visible note.");
 		await Assert.That(JsonElement.Parse(other).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That((int)invalid.StatusCode).IsEqualTo(400);
+		var request = (ListIssueCommentsRequest)stores.Entity.CallsTo("ListIssueCommentsAsync")[0].Arguments[2]!;
+		await Assert.That(request.IssueId).IsEqualTo("issue-1");
+		await Assert.That(request.Before).IsEqualTo("c9");
+		await Assert.That(request.All).IsTrue();
 	}
 
 	[Test]
-	public async Task The_plan_entries_route_answers_the_entries_of_a_plan_and_rejects_a_request_without_one()
+	public async Task The_plan_entries_route_asks_for_the_entries_of_a_plan_and_rejects_a_request_without_one()
 	{
-		await using var host = await StartAsync();
+		var stores = new FakeStores();
+		stores.Entity.Returns("ListPlanEntryPageAsync", Wire.Read<PlanEntryPage>("""{"entries":[{"id":"e1","body":"Visible question?"}],"total":1,"nextBefore":null}"""));
+		await using var host = await TestApi.StartAsync(stores, "site-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		var initiative = await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Owner" }, "site-a");
-		var plan = await RpcAsync(client, "createEntity", new { kind = "plan", title = "Plan", parentId = initiative.GetProperty("id").GetString() }, "site-a");
-		var planId = plan.GetProperty("id").GetString();
-		await RpcAsync(client, "createPlanEntry", new { planId, role = "question", body = "Visible question?" }, "site-a");
 
-		var own = await client.GetStringAsync($"/api/plan-entries?project=site-a&plan={planId}");
+		var own = await client.GetStringAsync("/api/plan-entries?project=site-a&plan=plan-1");
 		var invalid = await client.GetAsync("/api/plan-entries?project=site-a");
 
 		await Assert.That(own).Contains("Visible question?");
 		await Assert.That((int)invalid.StatusCode).IsEqualTo(400);
+		var request = (ListPlanEntryPageRequest)stores.Entity.Single("ListPlanEntryPageAsync").Arguments[2]!;
+		await Assert.That(request.PlanId).IsEqualTo("plan-1");
 	}
 }

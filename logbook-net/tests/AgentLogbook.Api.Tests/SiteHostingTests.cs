@@ -2,39 +2,25 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.SiteAssets;
-using AgentLogbook.Storage.Postgres;
 using Microsoft.AspNetCore.Http;
-using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
 
-/// <summary>The embedded website, <c>/site-config.json</c> and the stream <c>/events</c>, through real HTTP requests.</summary>
+/// <summary>The embedded website, <c>/site-config.json</c> and the stream <c>/events</c>, through real HTTP requests on fake stores.</summary>
 public class SiteHostingTests
 {
-	private static int databaseCounter;
-
-	private static async Task<RunningApiHost> StartAsync(IAuthProvider? authProvider = null)
+	private static FakeStores Store()
 	{
-		var container = await ApiPostgresServer.Container();
-		var name = $"site_hosting_{Interlocked.Increment(ref databaseCounter)}";
-		await using (var admin = new NpgsqlConnection(container.GetConnectionString()))
-		{
-			await admin.OpenAsync();
-			await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
-			await create.ExecuteNonQueryAsync();
-		}
-
-		var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name });
-		await PostgresSchemaInitializer.InitializeAsync(dataSource);
-		return await ApiHost.StartAsync(new ApiHostOptions
-		{
-			AuthProvider = authProvider ?? LocalNoAuthProvider.Enable("site-user"),
-			DataSource = dataSource,
-			ToolVersion = "9.9.9",
-			ListenAddress = IPAddress.Loopback,
-		});
+		var stores = new FakeStores();
+		stores.Tenant.Returns("ListAsync", new[] { Wire.Read<TenantSummary>("""{"id":"local-site-user","displayName":"Local Site User"}""") });
+		stores.Entity.Returns("CreateAsync", Wire.Read<EntitySummary>("""{"id":"new-1","kind":"initiative","title":"Events"}"""));
+		return stores;
 	}
+
+	private static Task<RunningApiHost> StartAsync(IAuthProvider? authProvider = null) =>
+		TestApi.StartAsync(Store(), "site-user", authProvider);
 
 	[Test]
 	public async Task The_embedded_site_has_an_entry_page_and_hashed_files()
@@ -86,14 +72,6 @@ public class SiteHostingTests
 	{
 		await using var host = await StartAsync();
 		using var client = new HttpClient { BaseAddress = host.Url };
-		using var create = new HttpRequestMessage(HttpMethod.Post, "/rpc")
-		{
-			Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"createEntity","params":{"kind":"initiative","title":"Config"}}""", Encoding.UTF8, "application/json"),
-		};
-		create.Headers.Add("x-agent-issues-project-identity", "site-config");
-		using var created = await client.SendAsync(create);
-		created.EnsureSuccessStatusCode();
-
 		using var response = await client.GetAsync("/site-config.json");
 		var body = await response.Content.ReadAsStringAsync();
 		var config = JsonElement.Parse(body);
@@ -104,7 +82,7 @@ public class SiteHostingTests
 		await Assert.That(body).EndsWith("\n");
 		await Assert.That(config.GetProperty("dbPath").GetString()).IsEqualTo(string.Empty);
 		await Assert.That(config.GetProperty("availableTenants").GetArrayLength()).IsEqualTo(1);
-		await Assert.That(config.GetProperty("currentTenant").GetString()).IsEqualTo(config.GetProperty("availableTenants")[0].GetProperty("id").GetString());
+		await Assert.That(config.GetProperty("currentTenant").GetString()).IsEqualTo("local-site-user");
 	}
 
 	[Test]

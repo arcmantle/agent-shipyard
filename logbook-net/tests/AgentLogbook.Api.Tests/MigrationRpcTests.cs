@@ -1,83 +1,74 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
-using AgentLogbook.Storage.Postgres;
-using AgentLogbook.Testing;
-using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
 
-/// <summary>The migration-bundle methods through real HTTP requests against a real API host and PostgreSQL.</summary>
+/// <summary>
+/// The migration-bundle methods through real HTTP requests on fake stores. The tests check the sections of the wire form, the owner of the personal instructions that the host
+/// passes, and the answers for a bundle that is not valid. How a database moves a bundle is checked in <c>AgentLogbook.Storage.Postgres.Tests</c>.
+/// </summary>
 public class MigrationRpcTests
 {
-	private static int databaseCounter;
+	private const string Counts = """{"entities":3,"relations":1,"contexts":0,"contextTerms":0,"issueComments":0,"planEntries":0,"completionObservations":0,"revisionEntries":3,"issueBreakdownDrafts":0,"projectSettings":0,"instructionOverrides":1,"instructionPersonalFragments":1,"instructionHistory":1}""";
 
-	private static async Task<(RunningApiHost Host, NpgsqlDataSource DataSource)> StartAsync()
+	private const string AlreadyHoldsRecords = "The migration target already contains records. Migrate only into an empty tenant.";
+
+	private static MigrationBundle Bundle() => Wire.Read<MigrationBundle>("""
+		{"chains":{"entities":[],"contexts":[],"contextTerms":[],"issueComments":[],"planEntries":[],"users":[]},
+		"relations":[],"issueBreakdownDrafts":[],"projectSettings":[],
+		"instructions":{"overrides":[],"personalFragments":[],"history":[]}}
+		""");
+
+	private static FakeStores Store()
 	{
-		var container = await ApiPostgresServer.Container();
-		var name = $"migration_rpc_{Interlocked.Increment(ref databaseCounter)}";
-		await using (var admin = new NpgsqlConnection(container.GetConnectionString()))
-		{
-			await admin.OpenAsync();
-			await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
-			await create.ExecuteNonQueryAsync();
-		}
+		var stores = new FakeStores();
+		var imported = false;
+		stores.Migration
+			.Returns("ExportAsync", Bundle())
+			.Returns("CountAsync", Wire.Read<MigrationRecordCounts>(Counts))
+			.On("ImportAsync", _ =>
+			{
+				// The store refuses a second import: its target is no longer empty.
+				if (imported)
+				{
+					throw new SynchronizeException(AlreadyHoldsRecords);
+				}
 
-		var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name });
-		await PostgresSchemaInitializer.InitializeAsync(dataSource);
-		var host = await ApiHost.StartAsync(new ApiHostOptions
-		{
-			AuthProvider = LocalNoAuthProvider.Enable("migration-wire"),
-			DataSource = dataSource,
-			ToolVersion = "9.9.9",
-			ListenAddress = IPAddress.Loopback,
-		});
-		return (host, dataSource);
-	}
-
-	private static async Task<JsonElement> CallAsync(RunningApiHost host, string method, object? parameters = null)
-	{
-		using var client = new HttpClient { BaseAddress = host.Url };
-		using var response = await client.PostAsJsonAsync(
-			RpcWire.Path, new Dictionary<string, object?> { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters });
-		return JsonElement.Parse(await response.Content.ReadAsStringAsync());
+				imported = true;
+				return Wire.Read<MigrationRecordCounts>(Counts);
+			});
+		return stores;
 	}
 
 	[Test]
-	public async Task The_export_has_the_wire_sections_and_the_import_returns_the_counts_of_the_export()
+	public async Task The_export_has_the_wire_sections_and_the_import_returns_the_counts_of_the_store_and_passes_the_owner()
 	{
-		var (source, sourceData) = await StartAsync();
-		var (target, targetData) = await StartAsync();
-		await using var sourceScope = source;
-		await using var sourceDataScope = sourceData;
-		await using var targetScope = target;
-		await using var targetDataScope = targetData;
-		await CallAsync(source, "createEntity", new { kind = "initiative", title = "Wire", body = "One" });
-		var exported = (await CallAsync(source, MigrationRpc.ExportMigrationBundleMethod)).GetProperty("result");
-		var counts = (await CallAsync(source, MigrationRpc.CountMigrationRecordsMethod)).GetProperty("result");
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "migration-wire");
 
-		var imported = (await CallAsync(target, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported })).GetProperty("result");
-		var again = await CallAsync(target, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
+		var exported = await TestApi.ResultAsync(host, MigrationRpc.ExportMigrationBundleMethod);
+		var counts = await TestApi.ResultAsync(host, MigrationRpc.CountMigrationRecordsMethod);
+		var imported = await TestApi.ResultAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
+		var again = await TestApi.CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
 
 		await Assert.That(exported.EnumerateObject().Select(property => property.Name).Order().ToArray())
 			.IsEquivalentTo(["chains", "instructions", "issueBreakdownDrafts", "projectSettings", "relations"]);
 		await Assert.That(exported.GetProperty("instructions").EnumerateObject().Select(property => property.Name).Order().ToArray())
 			.IsEquivalentTo(["history", "overrides", "personalFragments"]);
 		await Assert.That(imported.GetRawText()).IsEqualTo(counts.GetRawText());
-		await Assert.That(counts.GetProperty("entities").GetInt32()).IsGreaterThanOrEqualTo(3);
-		await Assert.That(again.GetProperty("error").GetProperty("message").GetString())
-			.IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
+		await Assert.That(again.GetProperty("error").GetProperty("message").GetString()).IsEqualTo(AlreadyHoldsRecords);
+		await Assert.That(stores.Migration.Single("ExportAsync").Arguments[1]).IsEqualTo("migration-wire");
+		await Assert.That(stores.Migration.Single("CountAsync").Arguments[1]).IsEqualTo("migration-wire");
+		await Assert.That(stores.Migration.CallsTo("ImportAsync")[0].Arguments[0]).IsEqualTo("local-migration-wire");
+		await Assert.That(stores.Migration.CallsTo("ImportAsync")[0].Arguments[2]).IsEqualTo("migration-wire");
 	}
 
 	[Test]
-	public async Task The_personal_instructions_of_the_login_move_with_the_bundle_and_count()
+	public async Task The_personal_instructions_of_a_bundle_reach_the_store_with_the_login_as_their_owner()
 	{
-		var (host, dataSource) = await StartAsync();
-		await using var hostScope = host;
-		await using var dataScope = dataSource;
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "migration-wire");
 		var body = "Use short sentences.\n";
 		var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)));
 		var bundle = new
@@ -94,36 +85,34 @@ public class MigrationRpcTests
 			},
 		};
 
-		var imported = (await CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle })).GetProperty("result");
-		var counts = (await CallAsync(host, MigrationRpc.CountMigrationRecordsMethod)).GetProperty("result");
-		var exported = (await CallAsync(host, MigrationRpc.ExportMigrationBundleMethod)).GetProperty("result").GetProperty("instructions");
-		var again = await CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle });
+		var imported = await TestApi.ResultAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle });
 
+		var call = stores.Migration.Single("ImportAsync").Arguments;
+		var received = (MigrationBundle)call[1]!;
+		await Assert.That(call[2]).IsEqualTo("migration-wire");
+		await Assert.That(received.Instructions.Overrides.Single().Body).IsEqualTo(body);
+		await Assert.That(received.Instructions.PersonalFragments.Single().ItemKey).IsEqualTo("fragment/note");
+		await Assert.That(received.Instructions.History.Count).IsEqualTo(1);
 		await Assert.That(imported.GetProperty("instructionOverrides").GetInt32()).IsEqualTo(1);
 		await Assert.That(imported.GetProperty("instructionPersonalFragments").GetInt32()).IsEqualTo(1);
 		await Assert.That(imported.GetProperty("instructionHistory").GetInt32()).IsEqualTo(1);
-		await Assert.That(counts.GetRawText()).IsEqualTo(imported.GetRawText());
-		await Assert.That(exported.GetProperty("overrides")[0].GetProperty("body").GetString()).IsEqualTo(body);
-		await Assert.That(exported.GetProperty("personalFragments")[0].GetProperty("itemKey").GetString()).IsEqualTo("fragment/note");
-		await Assert.That(exported.GetProperty("history").GetArrayLength()).IsEqualTo(1);
-		await Assert.That(again.GetProperty("error").GetProperty("message").GetString())
-			.IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
 	}
 
 	[Test]
 	public async Task A_missing_bundle_or_section_is_an_invalid_migration_bundle()
 	{
-		var (host, dataSource) = await StartAsync();
-		await using var hostScope = host;
-		await using var dataScope = dataSource;
-		var exported = (await CallAsync(host, MigrationRpc.ExportMigrationBundleMethod)).GetProperty("result");
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "migration-wire");
+		var exported = await TestApi.ResultAsync(host, MigrationRpc.ExportMigrationBundleMethod);
 		var withoutRelations = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(exported.GetRawText())!;
 		withoutRelations.Remove("relations");
 
-		var missing = await CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { });
-		var section = await CallAsync(host, MigrationRpc.RestoreProjectBundleMethod, new { bundle = withoutRelations });
+		var missing = await TestApi.CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { });
+		var section = await TestApi.CallAsync(host, MigrationRpc.RestoreProjectBundleMethod, new { bundle = withoutRelations });
 
 		await Assert.That(missing.GetProperty("error").GetProperty("message").GetString()).IsEqualTo("Invalid migration bundle: chains must be an object.");
 		await Assert.That(section.GetProperty("error").GetProperty("message").GetString()).IsEqualTo("Invalid migration bundle: relations must be an array.");
+		await Assert.That(stores.Migration.CallsTo("ImportAsync")).IsEmpty();
+		await Assert.That(stores.Migration.CallsTo("RestoreProjectAsync")).IsEmpty();
 	}
 }

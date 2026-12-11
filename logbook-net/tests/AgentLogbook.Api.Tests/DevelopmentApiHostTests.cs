@@ -5,7 +5,7 @@ public class DevelopmentApiHostTests
 	private static Func<string, string?> Environment(params (string Name, string Value)[] values) =>
 		name => values.Where(item => item.Name == name).Select(item => item.Value).FirstOrDefault();
 
-	private static readonly (string, string) Connection = (DevelopmentApiHost.ConnectionStringVariable, "Host=127.0.0.1;Port=1;Username=u;Password=p;Database=d;Timeout=2;Pooling=false");
+	private static readonly (string, string) Connection = (DevelopmentApiHost.ConnectionStringVariable, "not used: every test here stops before the host opens a connection");
 
 	private static readonly (string, string) Port = (DevelopmentApiHost.PortVariable, "5000");
 
