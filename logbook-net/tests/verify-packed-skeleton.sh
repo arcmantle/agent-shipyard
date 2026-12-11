@@ -116,10 +116,10 @@ mcp_output="$(cat "$mcp_out")"
 grep -q "$reference" <<<"$mcp_output" && grep -q 'Skeleton initiative' <<<"$mcp_output" || fail "MCP resource_show did not return the created entity: $mcp_output"
 [ "$(host_pid)" = "$pid" ] || fail "MCP started a second Local API host"
 
-# A path that is not ported stays outside the skeleton claim and fails explicitly.
+# A removed command (the daemon is replaced by the Local API host) is not a command of the tool and fails explicitly.
 unported_status=0
-unported_stdout="$(run context --json 2>"$work/unported.err")" || unported_status=$?
-[ "$unported_status" = 1 ] && [ -z "$unported_stdout" ] && grep -q "unknown command 'context'" "$work/unported.err" \
+unported_stdout="$(run daemon --json 2>"$work/unported.err")" || unported_status=$?
+[ "$unported_status" = 1 ] && [ -z "$unported_stdout" ] && grep -q "unknown command 'daemon'" "$work/unported.err" \
 	|| fail "an unported command was not rejected explicitly (exit $unported_status): $(cat "$work/unported.err")"
 
 [ "$(run host status --json | grep -o '"state":"[a-z]*"')" = '"state":"running"' ] || fail "host status is not running"
