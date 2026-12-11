@@ -4,7 +4,7 @@ Issue: ISS_33K2TRR6CK9CB98B8DC1FBY06W. Date of the run: 2026-12-11. Host: macOS,
 
 ## Result
 
-The release gate does not pass yet. The checks that can run on a local machine pass, with the exceptions that this file names. Release mode of the coverage check fails, because 21 surfaces (10 groups) stay in `notYetPorted` and 6 storage groups claim only some tests. The full storage-driver contract has 5 failing tests. One manual host-installation check needs a person. The issue stays in progress. Each open item has a follow-up issue (see "Open items").
+The release gate does not pass yet. The checks that ran on a local machine pass, except the items that this file names (the first whole `dotnet test` run had 40 failures from a PostgreSQL container problem; the same project passed alone). Release mode of the coverage check fails, because 21 surfaces (10 groups) stay in `notYetPorted` and 6 storage groups claim only some tests. The full storage-driver contract has 5 failing tests. One manual host-installation check needs a person. The issue stays in progress. Each open item has a follow-up issue (see "Open items").
 
 ## Image that was tested
 
@@ -47,7 +47,7 @@ Follow-up: ISS_7H9BJP0QY687QV7K85TYR3K146.
 - `bun tools/check-drift.ts`: 756 of 756 ported cases match their golden files; 24 cases of not-yet-ported surfaces were not compared.
 - `bun tools/test-vectors.ts --check`: test vectors are current.
 - `bun tools/export-workflow-schema.ts --check`: `workflow-schema.json` is current.
-- Parity against the .NET tool: `tools/check-slices.ts --release` ran every parity case on empty tables against the Local API host. No parity case failed. The only failed step of that run was the release-mode coverage check.
+- Parity against the .NET tool: `tools/check-slices.ts --release` ran every claimed parity case on empty tables against the Local API host. No parity case failed. The only failed step of that run was the release-mode coverage check.
 
 ## 3. Test suites
 
