@@ -104,6 +104,12 @@ variable "existing_database_identities" {
   }
 }
 
+variable "agent_logbook_database_enabled" {
+  description = "Create the empty agent_logbook database and the new runtime and migration identities. The API keeps using the logbook database until a later approved change switches it."
+  type        = bool
+  default     = false
+}
+
 variable "backup_retention_days" {
   type    = number
   default = 7

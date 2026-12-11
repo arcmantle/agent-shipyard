@@ -41,6 +41,28 @@ locals {
   }
   database_owner_role = local.uses_existing_identities ? var.existing_database_identities.owner_role : "${replace(var.name_prefix, "-", "_")}_owner"
   database_host       = azurerm_postgresql_flexible_server.logbook.fqdn
+
+  # The isolated production database contract. These names are fixed; the old logbook database keeps its own roles.
+  agent_logbook = {
+    database_name = "agent_logbook"
+    owner_role    = "agent_logbook_owner"
+    roles = {
+      runtime   = "agent_logbook_runtime"
+      migration = "agent_logbook_migration"
+    }
+  }
+  # The setup identity is shared with the old database. Only the runtime and migration identities are new.
+  agent_logbook_identities = merge(
+    { setup = local.database_identities.setup },
+    {
+      for kind, identity in azurerm_user_assigned_identity.agent_logbook : kind => {
+        id           = identity.id
+        client_id    = identity.client_id
+        principal_id = identity.principal_id
+        role         = local.agent_logbook.roles[kind]
+      }
+    }
+  )
 }
 
 data "azuread_application" "existing" {
@@ -133,6 +155,14 @@ resource "azurerm_user_assigned_identity" "database" {
   location            = var.location
 }
 
+# New runtime and migration identities for the isolated agent_logbook database. The API creates their PostgreSQL roles on start.
+resource "azurerm_user_assigned_identity" "agent_logbook" {
+  for_each            = var.agent_logbook_database_enabled ? local.agent_logbook.roles : {}
+  name                = "agent-logbook-db-${each.key}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+}
+
 resource "azurerm_postgresql_flexible_server" "logbook" {
   name                          = local.names.postgresql_server
   resource_group_name           = var.resource_group_name
@@ -177,6 +207,15 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "se
 # The API requires the database name "logbook".
 resource "azurerm_postgresql_flexible_server_database" "logbook" {
   name      = "logbook"
+  server_id = azurerm_postgresql_flexible_server.logbook.id
+  charset   = "UTF8"
+  collation = "en_US.utf8"
+}
+
+# A new empty database on the same server. The old logbook database and its container app settings do not change.
+resource "azurerm_postgresql_flexible_server_database" "agent_logbook" {
+  count     = var.agent_logbook_database_enabled ? 1 : 0
+  name      = local.agent_logbook.database_name
   server_id = azurerm_postgresql_flexible_server.logbook.id
   charset   = "UTF8"
   collation = "en_US.utf8"
