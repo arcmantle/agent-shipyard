@@ -1,0 +1,13 @@
+{
+	"id": "cli/comment-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"comment",
+		"--json",
+		"--pretty"
+	],
+	"stdout": "text"
+}

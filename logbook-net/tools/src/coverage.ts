@@ -125,6 +125,8 @@ export function classifyCliCase(testCase: Case & { surface: "cli" }, commands: C
 		}
 	}
 	if (words[0] === "help" && length === 0) target = "cli:help";
+	// The fallback command never succeeds with a word, so its only successful JSON output is the general help that --json and --help print together.
+	if (target === "cli:(default)" && asHelp && testCase.argv.includes("--json") && (testCase.expectExitCode ?? 0) === 0) return { target, kind: "json" };
 	if (asHelp || (words[0] === "help" && length > 0)) return { target, kind: "help" };
 	const exitCode = testCase.expectExitCode ?? 0;
 	if (exitCode !== 0) return { target, kind: "error" };

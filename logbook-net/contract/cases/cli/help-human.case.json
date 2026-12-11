@@ -1,0 +1,11 @@
+{
+	"id": "cli/help-human",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"help"
+	],
+	"stdout": "text"
+}

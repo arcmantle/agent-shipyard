@@ -1,0 +1,11 @@
+{
+	"id": "cli/default-long-flag",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"--help"
+	],
+	"stdout": "text"
+}

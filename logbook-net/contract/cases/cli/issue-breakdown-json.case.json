@@ -1,0 +1,13 @@
+{
+	"id": "cli/issue-breakdown-json",
+	"surface": "cli",
+	"workspace": {
+		"folder": "default-project"
+	},
+	"argv": [
+		"issue-breakdown",
+		"--json",
+		"--pretty"
+	],
+	"stdout": "text"
+}
