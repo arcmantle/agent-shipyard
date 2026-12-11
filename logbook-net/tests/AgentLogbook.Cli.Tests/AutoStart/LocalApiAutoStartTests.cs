@@ -209,7 +209,7 @@ public class LocalApiAutoStartTests
 	}
 
 	[Test]
-	public async Task Metadata_and_project_identity_commands_start_neither_postgres_nor_the_host()
+	public async Task Metadata_and_project_identity_commands_start_neither_a_store_nor_the_host()
 	{
 		var home = NewHome();
 		try

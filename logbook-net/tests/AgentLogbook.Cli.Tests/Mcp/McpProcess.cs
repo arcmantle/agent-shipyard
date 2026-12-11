@@ -48,7 +48,7 @@ internal sealed class McpProcess : IAsyncDisposable
 	/// Starts the process in <paramref name="workspace"/>. <paramref name="answerServerRequest"/> answers the requests that the server sends to the host,
 	/// by method name (for example <c>roots/list</c>); it returns the <c>result</c>.
 	/// </summary>
-	internal static McpProcess Start(string workspace, string? shipyardHome, string[] arguments, Func<string, JsonNode?>? answerServerRequest = null, string? apiUrl = null)
+	internal static McpProcess Start(string workspace, string? shipyardHome, string[] arguments, Func<string, JsonNode?>? answerServerRequest = null, string? apiUrl = null, params (string Name, string Value)[] environment)
 	{
 		var info = FakeTool.StartInfo(["--mcp", .. arguments]);
 		info.RedirectStandardInput = true;
@@ -69,6 +69,11 @@ internal sealed class McpProcess : IAsyncDisposable
 		if (apiUrl is not null)
 		{
 			info.Environment["AGENT_LOGBOOK_API_URL"] = apiUrl;
+		}
+
+		foreach (var (name, value) in environment)
+		{
+			info.Environment[name] = value;
 		}
 
 		var started = Process.Start(info) ?? throw new InvalidOperationException("The MCP process did not start.");

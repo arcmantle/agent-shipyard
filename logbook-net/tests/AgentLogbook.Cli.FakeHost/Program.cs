@@ -41,7 +41,7 @@ finally
 
 static Task<LocalApiHost> StartOnPortAsync(Func<string, string?> getEnvironmentVariable, int port, CancellationToken cancellationToken)
 {
-	// The start failure happens where the PostgreSQL host sets up its schema: after the start lock and the removal of a stale discovery file.
+	// The start failure happens where the real host sets up its schema: after the start lock and the removal of a stale discovery file.
 	Task Prepare(CancellationToken token) =>
 		Environment.GetEnvironmentVariable(FixedAnswers.StartErrorVariable) is { Length: > 0 } error
 			? throw new LocalApiStartupException(error)
