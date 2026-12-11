@@ -59,6 +59,8 @@ export type SiteGetStep = {
 	headers?: string[];
 	/** The observation keeps no body. Use it for a served file, whose bytes differ by design between the two releases. */
 	omitBody?: boolean;
+	/** JSON Pointers into the response body of arrays whose order the TypeScript host leaves open; see `RpcStep`. */
+	unordered?: string[];
 };
 /**
  * One request of a site case that opens the stream `/events`: the observation keeps the response headers named in `headers` and the first `take` events.
@@ -142,6 +144,7 @@ export function validateCase(value: unknown, source: string): Case {
 				if (step.headers !== undefined && (!Array.isArray(step.headers) || !step.headers.every((name) => typeof name === "string" && name === name.toLowerCase()))) return fail("step headers must be an array of lower-case names");
 				if (step.expectStatus !== undefined && !Number.isInteger(step.expectStatus)) return fail("expectStatus must be an integer");
 				if (step.candidateStatus !== undefined && !Number.isInteger(step.candidateStatus)) return fail("candidateStatus must be an integer");
+				if (step.unordered !== undefined && (!Array.isArray(step.unordered) || !step.unordered.every((entry) => typeof entry === "string" && entry.startsWith("/")))) return fail("step unordered must be an array of JSON Pointers");
 				continue;
 			}
 			if (item.surface === "site" && step && typeof step.events === "string") {

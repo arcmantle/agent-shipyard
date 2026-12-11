@@ -1,0 +1,59 @@
+{
+	"id": "site/project-graph",
+	"surface": "site",
+	"projectIdentity": "site-project-graph",
+	"steps": [
+		{
+			"as": "epic",
+			"method": "createEntity",
+			"params": {
+				"kind": "epic",
+				"title": "Graph epic"
+			}
+		},
+		{
+			"as": "initiative",
+			"method": "createEntity",
+			"params": {
+				"kind": "initiative",
+				"title": "Graph initiative",
+				"parentId": "${epic.id}"
+			}
+		},
+		{
+			"as": "issue",
+			"method": "createEntity",
+			"params": {
+				"kind": "issue",
+				"title": "Graph issue",
+				"parentId": "${initiative.id}"
+			}
+		},
+		{
+			"as": "debt",
+			"method": "createEntity",
+			"params": {
+				"kind": "debt",
+				"title": "Graph debt",
+				"parentId": "${initiative.id}",
+				"category": "technical",
+				"priority": "high"
+			}
+		},
+		{
+			"method": "linkEntities",
+			"params": {
+				"fromId": "${issue.id}",
+				"toId": "${debt.id}",
+				"relationType": "resolves"
+			}
+		},
+		{
+			"get": "/api/project-graph?project=site-project-graph",
+			"unordered": [
+				"/records",
+				"/relations"
+			]
+		}
+	]
+}

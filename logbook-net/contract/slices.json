@@ -645,6 +645,18 @@
 				"route:POST /api/instructions/source"
 			],
 			"storage": []
+		},
+		{
+			"id": "site-project-routes",
+			"claimed": true,
+			"description": "The project reads of the website, served by the Local API host and the production API host (SiteRoutes.Projects.cs): GET /api/projects (project discovery, with the optional project parameter), GET /api/snapshot (the snapshot of the project of the request), GET /api/project-debt (the debt records, with no relations) and GET /api/project-graph (the records of every entity kind and the relations between them). They read through the RPC methods getProjectDiscovery, getDatabaseSnapshot, queryEntities, listEntities and listAllRelations. These routes have no HTTP 400 request: the invalid-request cases are the unavailable answers (no project, an unknown project, a tenant that is not the tenant of the login). The array order of the snapshot, the debt records and the graph is open in the TypeScript host; the cases name those arrays in unordered (a get step accepts the field, as an RPC step does).",
+			"surfaces": [
+				"route:GET /api/project-debt",
+				"route:GET /api/project-graph",
+				"route:GET /api/projects",
+				"route:GET /api/snapshot"
+			],
+			"storage": []
 		}
 	],
 	"notYetPorted": [
@@ -699,12 +711,8 @@
 		},
 		{
 			"group": "Website routes",
-			"reason": "Owned by the Website integration slices. A site case reads the routes that a slice claims; the routes listed here have no case yet.",
+			"reason": "The stop route POST /__agent_issues/stop belongs to the TypeScript daemon, which the .NET migration removes. No .NET host has the route. A removal rule needs a decision that a person approves (ISS_24JQACR9CP8HZ9MV5H8A67J66C), so the route stays here until that decision is made.",
 			"surfaces": [
-				"route:GET /api/project-debt",
-				"route:GET /api/project-graph",
-				"route:GET /api/projects",
-				"route:GET /api/snapshot",
 				"route:POST /__agent_issues/stop"
 			]
 		},

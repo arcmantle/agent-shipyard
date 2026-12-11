@@ -204,6 +204,7 @@ internal static partial class SiteRoutes
 		MapInstructionRoutes(endpoints, authProvider, dataSource, registry, logger, toolVersion);
 
 		MapSearchReads(MapRead);
+		MapProjectReads(MapRead);
 	}
 
 	[LoggerMessage(Level = LogLevel.Error, Message = "Site route {Path} failed.")]

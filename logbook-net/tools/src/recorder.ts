@@ -513,8 +513,10 @@ export async function recordRpc(target: RpcTarget, testCase: RpcCase | SiteCase)
 		[tenantDisplayName(tenantId)]: "<tenant-name>"
 	})({ steps: target.actorSubject ? maskActor(steps, target.actorSubject) : steps }) as Observation;
 	for (const [index, step] of testCase.steps.entries()) {
-		for (const pointer of "method" in step ? step.unordered ?? [] : []) {
-			sortUnordered((observation as unknown as { steps: { body?: { result?: unknown } }[] }).steps[index]?.body?.result, pointer.split("/").slice(1).map((key) => key.replace(/~1/g, "/").replace(/~0/g, "~")), `${testCase.id} step ${index + 1}`, pointer);
+		const observed = (observation as unknown as { steps: { body?: { result?: unknown } }[] }).steps[index];
+		// An RPC step names pointers into the result; a get step names pointers into the response body.
+		for (const pointer of "method" in step ? step.unordered ?? [] : "get" in step ? step.unordered ?? [] : []) {
+			sortUnordered("method" in step ? observed?.body?.result : observed?.body, pointer.split("/").slice(1).map((key) => key.replace(/~1/g, "/").replace(/~0/g, "~")), `${testCase.id} step ${index + 1}`, pointer);
 		}
 	}
 	return observation;
