@@ -13,6 +13,7 @@
     <Project Path="src/AgentLogbook.OpenApi/AgentLogbook.OpenApi.csproj" />
     <Project Path="src/AgentLogbook.Kanban.Assets/AgentLogbook.Kanban.Assets.csproj" />
     <Project Path="src/AgentLogbook.SiteAssets/AgentLogbook.SiteAssets.csproj" />
+    <Project Path="src/AgentLogbook.ProductionApi/AgentLogbook.ProductionApi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentLogbook.Core.Tests/AgentLogbook.Core.Tests.csproj" />
@@ -25,5 +26,6 @@
     <Project Path="tests/AgentLogbook.Hosting.Tests/AgentLogbook.Hosting.Tests.csproj" />
     <Project Path="tests/AgentLogbook.AppHost.Tests/AgentLogbook.AppHost.Tests.csproj" />
     <Project Path="tests/AgentLogbook.Instructions.Tests/AgentLogbook.Instructions.Tests.csproj" />
+    <Project Path="tests/AgentLogbook.ProductionApi.Tests/AgentLogbook.ProductionApi.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AgentLogbook.ProductionApi</AssemblyName>
+    <RootNamespace>AgentLogbook.ProductionApi</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
+    <ProjectReference Include="../AgentLogbook.Api/AgentLogbook.Api.csproj" />
+    <InternalsVisibleTo Include="AgentLogbook.ProductionApi.Tests" />
+  </ItemGroup>
+</Project>

@@ -117,8 +117,7 @@ public class PostgresSchemaInitializerTests
 		await database.InitializeAsync();
 		await using var runtime = database.Runtime();
 
-		await using var restricted = runtime.CreateCommand(RuntimeRestrictionQuery);
-		await Assert.That((bool)(await restricted.ExecuteScalarAsync())!).IsTrue();
+		await Assert.That(await PostgresRuntimeRole.IsRestrictedAsync(runtime)).IsTrue();
 
 		foreach (var statement in new[]
 		{
@@ -257,26 +256,4 @@ public class PostgresSchemaInitializerTests
 
 		await Assert.That(await database.ColumnAsync(TableList)).IsEmpty();
 	}
-
-	private const string RuntimeRestrictionQuery = """
-		SELECT current_user = session_user
-			AND NOT (role.rolsuper OR role.rolcreatedb OR role.rolcreaterole OR role.rolreplication OR role.rolbypassrls OR role.rolinherit)
-			AND role.rolcanlogin
-			AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = role.oid)
-			AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = current_database() AND datdba = role.oid)
-			AND NOT has_database_privilege(current_database(), 'CREATE, TEMP')
-			AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
-				AND (nspowner = role.oid OR has_schema_privilege(oid, 'CREATE')))
-			AND NOT EXISTS (SELECT 1 FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
-				WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema'
-				AND (relowner = role.oid OR (relkind IN ('r', 'p', 'v', 'm', 'f') AND (
-					has_table_privilege(relation.oid, 'TRUNCATE, REFERENCES, TRIGGER')
-					OR has_any_column_privilege(relation.oid, 'REFERENCES')
-					OR CASE
-						WHEN relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND relrowsecurity AND relforcerowsecurity THEN false
-						WHEN relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND relname IN ('instruction_bundles', 'instruction_defaults') THEN
-							has_table_privilege(relation.oid, 'INSERT, UPDATE, DELETE') OR has_any_column_privilege(relation.oid, 'INSERT, UPDATE')
-						ELSE has_table_privilege(relation.oid, 'SELECT, INSERT, UPDATE, DELETE') OR has_any_column_privilege(relation.oid, 'SELECT, INSERT, UPDATE') END)))) AS restricted
-		FROM pg_roles role WHERE rolname = current_user
-		""";
 }
