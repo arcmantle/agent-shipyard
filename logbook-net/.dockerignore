@@ -1,0 +1,10 @@
+**/bin
+**/obj
+artifacts
+tests
+tools
+web
+docs
+contract
+docker
+.agent-shipyard
