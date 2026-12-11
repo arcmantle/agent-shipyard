@@ -369,4 +369,47 @@ public class PlanEntryStoreTests
 		await Assert.That(otherProject!.Message).IsEqualTo($"Plan entry not found: {entry.Id}");
 		await Assert.That(unknown!.Message).IsEqualTo("Plan entry not found: PLAN_ENTRY404");
 	}
+
+	[Test]
+	public async Task The_entries_of_a_plan_of_another_project_are_not_listed()
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		await Add(fixture, "question", "Visible question?");
+
+		var own = await EntityStore.ListPlanEntryPageAsync(fixture.Runtime, Tenant, null, new ListPlanEntryPageRequest { PlanId = fixture.Plan.Id });
+		var otherProject = await Assert.ThrowsAsync<EntityException>(() =>
+			EntityStore.ListPlanEntryPageAsync(fixture.Runtime, Tenant, "other-project", new ListPlanEntryPageRequest { PlanId = fixture.Plan.Id }));
+		var otherTenant = await Assert.ThrowsAsync<EntityException>(() =>
+			EntityStore.ListPlanEntryPageAsync(fixture.Runtime, "other-tenant", null, new ListPlanEntryPageRequest { PlanId = fixture.Plan.Id }));
+
+		await Assert.That(own.Entries.Select(entry => entry.Body!)).IsEquivalentTo(["Visible question?"]);
+		await Assert.That(own.Total).IsEqualTo(1);
+		await Assert.That(otherProject!.Message).IsEqualTo($"Plan not found: {fixture.Plan.Id}");
+		await Assert.That(otherTenant!.Message).IsEqualTo($"Plan not found: {fixture.Plan.Id}");
+	}
+
+	[Test]
+	public async Task A_digest_of_an_earlier_state_is_stale_after_another_entry_is_added()
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		await Add(fixture, "decision", "Use PostgreSQL.");
+		var earlier = await ProposedAsync(fixture);
+		await Add(fixture, "constraint", "No new services.");
+		var current = await ProposedAsync(fixture);
+
+		var stale = await Assert.ThrowsAsync<EntityException>(() =>
+			EntityStore.ConfirmPlanAsync(fixture.Runtime, Tenant, null, "alice", new ConfirmPlanRequest(fixture.Plan.Id, earlier.SnapshotDigest)));
+		var confirmed = await EntityStore.ConfirmPlanAsync(fixture.Runtime, Tenant, null, "alice", new ConfirmPlanRequest(fixture.Plan.Id, current.SnapshotDigest));
+		var repeated = await EntityStore.ConfirmPlanAsync(fixture.Runtime, Tenant, null, "alice", new ConfirmPlanRequest(fixture.Plan.Id, current.SnapshotDigest));
+
+		await Assert.That(earlier.SnapshotDigest).IsNotEqualTo(current.SnapshotDigest);
+		await Assert.That(stale!.Message).IsEqualTo($"Plan snapshot is stale: {fixture.Plan.Id}");
+		await Assert.That(confirmed.Confirmed).IsTrue();
+		await Assert.That(confirmed.PreviousStatus).IsEqualTo("in-progress");
+		await Assert.That(confirmed.Entity.Status).IsEqualTo("ready");
+		await Assert.That(repeated.Confirmed).IsFalse();
+		await Assert.That(repeated.PreviousStatus).IsEqualTo("ready");
+	}
 }
