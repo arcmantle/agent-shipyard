@@ -31,7 +31,7 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["instruction_retrieve", "instruction_inspect", "instruction_update", "instruction_reset", "project_identity", "resource_show", "resource_list", "resource_create", "resource_body", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename", "body_backfill_inspect", "body_backfill"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["instruction_retrieve", "instruction_inspect", "instruction_update", "instruction_reset", "project_identity", "resource_show", "resource_list", "resource_create", "resource_body", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "initiative_bundle", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename", "body_backfill_inspect", "body_backfill"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
@@ -355,6 +355,48 @@ public class McpServerTests
 		await Assert.That(tooMany["isError"]!.GetValue<bool>()).IsTrue();
 		var unknown = await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", "ISS99999")));
 		await Assert.That(unknown["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Entity not found: ISS99999");
+	}
+
+	[Test]
+	public async Task The_initiative_bundle_tool_pages_every_section_item_once_and_refuses_bad_input()
+	{
+		var shipyard = ServeProcess.NewShipyardHome();
+		await using var host = ServeProcess.Start(shipyard, await LocalPostgresServer.CreateDatabaseUrlAsync());
+		await Assert.That(await host.WaitForDiscoveryAsync()).IsNotNull();
+		var workspace = NewWorkspace("mcp-initiative-bundle");
+		var parent = JsonNode.Parse(RunCli(workspace, shipyard, "create", "initiative", "--title", "Owner", "--json"))!["reference"]!.GetValue<string>();
+		var longTitle = new string('x', 6000);
+		var issues = Enumerable.Range(0, 5)
+			.Select(index => JsonNode.Parse(RunCli(workspace, shipyard, "create", "issue", "--title", $"{index}{longTitle}", "--parent", parent, "--json"))!["reference"]!.GetValue<string>())
+			.ToArray();
+		RunCli(workspace, shipyard, "link", issues[0], "blocks", issues[1], "--json");
+		await using var mcp = McpProcess.Start(workspace, shipyard, []);
+		await mcp.InitializeAsync();
+
+		var seen = new List<string>();
+		var links = 0;
+		var pages = 0;
+		string? continuation = null;
+		do
+		{
+			var page = Text(await mcp.CallToolAsync("initiative_bundle", continuation is null ? Arguments(("initiativeId", parent)) : Arguments(("initiativeId", parent), ("continuation", continuation))));
+			await Assert.That(page["initiative"]!["reference"]!.GetValue<string>()).IsEqualTo(parent);
+			seen.AddRange(page["issues"]!.AsArray().Select(issue => issue!["reference"]!.GetValue<string>()));
+			links += page["blockerLinks"]!.AsArray().Count;
+			continuation = page["nextContinuation"]?.GetValue<string>();
+			pages++;
+		}
+		while (continuation is not null);
+
+		await Assert.That(pages).IsGreaterThan(1);
+		await Assert.That(seen.Order(StringComparer.Ordinal).ToArray()).IsEquivalentTo(issues.Order(StringComparer.Ordinal).ToArray());
+		await Assert.That(links).IsEqualTo(1);
+		var badToken = await mcp.CallToolAsync("initiative_bundle", Arguments(("initiativeId", parent), ("continuation", "not-a-token")));
+		await Assert.That(badToken["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Invalid initiative_bundle continuation or changed request. Restart without continuation.");
+		var empty = await mcp.CallToolAsync("initiative_bundle", Arguments(("initiativeId", "")));
+		await Assert.That(empty["isError"]!.GetValue<bool>()).IsTrue();
+		var unknown = await mcp.CallToolAsync("initiative_bundle", Arguments(("initiativeId", "INIT99999")));
+		await Assert.That(unknown["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
 	[Test]

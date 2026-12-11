@@ -1,0 +1,150 @@
+{
+	"id": "mcp/initiative-bundle-links",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-initiative-bundle-links"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"prd",
+				"--title",
+				"Bundle PRD",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "prd"
+		},
+		{
+			"argv": [
+				"create",
+				"userStory",
+				"--title",
+				"Bundle story",
+				"--parent",
+				"${prd.reference}",
+				"--json"
+			],
+			"as": "story"
+		},
+		{
+			"argv": [
+				"create",
+				"adr",
+				"--title",
+				"Bundle ADR",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "adr"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Blocking issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "first"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Blocked issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "second"
+		},
+		{
+			"argv": [
+				"link",
+				"${first.reference}",
+				"blocks",
+				"${second.reference}",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"link",
+				"${first.reference}",
+				"fixes",
+				"${story.reference}",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"link",
+				"${adr.reference}",
+				"constrains",
+				"${second.reference}",
+				"--json"
+			]
+		},
+		{
+			"argv": [
+				"link",
+				"${first.reference}",
+				"decomposes",
+				"${second.reference}",
+				"--json"
+			]
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "initiative_bundle",
+				"arguments": {
+					"initiativeId": "${initiative.reference}"
+				}
+			},
+			"pick": [
+				"/structuredContent/initiative",
+				"/structuredContent/blockerLinks",
+				"/structuredContent/fixLinks",
+				"/structuredContent/constrainsLinks",
+				"/structuredContent/subIssueLinks",
+				"/structuredContent/versionCoverage",
+				"/structuredContent/nextContinuation"
+			]
+		}
+	]
+}

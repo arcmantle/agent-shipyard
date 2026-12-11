@@ -1,0 +1,66 @@
+{
+	"id": "mcp/tenant-rename",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-tenant-rename"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Tenant initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"current-tenant",
+				"--json"
+			],
+			"as": "tenant"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "tenant_rename",
+				"arguments": {
+					"previousTenantId": "${tenant.tenantId}",
+					"newTenantId": ""
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "tenant_rename",
+				"arguments": {
+					"previousTenantId": "${tenant.tenantId}",
+					"newTenantId": "renamed-tenant"
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		}
+	]
+}

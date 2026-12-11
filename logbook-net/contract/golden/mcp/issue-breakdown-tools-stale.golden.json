@@ -1,0 +1,85 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"draft": {
+							"approvedAt": null,
+							"createdIssueReferences": [],
+							"id": "<uuid#1>",
+							"issues": [
+								{
+									"acceptanceCriteria": [
+										"Criterion."
+									],
+									"key": "first",
+									"outcome": "Outcome first.",
+									"relationReferences": [],
+									"scope": [
+										"Scope item."
+									],
+									"title": "Issue first",
+									"workMode": "AFK"
+								}
+							],
+							"snapshotDigest": "<digest#1>",
+							"status": "active",
+							"targetId": "<uuid#2>",
+							"targetReference": "<ref#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"draft": {
+							"approvedAt": null,
+							"createdIssueReferences": [],
+							"id": "<uuid#1>",
+							"issues": [
+								{
+									"acceptanceCriteria": [
+										"Criterion."
+									],
+									"key": "first",
+									"outcome": "Outcome first.",
+									"relationReferences": [],
+									"scope": [
+										"Scope item."
+									],
+									"title": "Issue first",
+									"workMode": "AFK"
+								}
+							],
+							"snapshotDigest": "<digest#1>",
+							"status": "active",
+							"targetId": "<uuid#2>",
+							"targetReference": "<ref#1>"
+						},
+						"status": "stale"
+					}
+				}
+			}
+		}
+	]
+}

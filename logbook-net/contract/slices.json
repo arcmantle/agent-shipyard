@@ -182,7 +182,7 @@
 		{
 			"id": "graph-reads",
 			"claimed": true,
-			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource of resource_list (the one resource that this release lists) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The website routes /api/project-summary, /api/initiative-detail, /api/initiative-tab and /api/project-adrs have site cases. The user-directory storage tests need a tenant of their own and a switched identity, so they run against the authenticated test host (tests/AgentLogbook.Api.TestHost) and not against the Local API host; the parity cases also cover upsertUser and listUsers.",
+			"description": "The graph reads of the work graph through the Local API host and the CLI: next-work (derived on the client from the initiative bundle and the issue query, as the TypeScript command does) and orphans; the project discovery and summary, the initiative detail and tab reads, the ADR list of a project, and the user directory. The initiative context tab and the overview term count read the stored glossary, which is empty until the context slice ports its writes. The MCP tool entity_next_work and the orphan resource of resource_list (the one resource that this release lists) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts). The MCP tool initiative_bundle has MCP cases (mcp/initiative-bundle, -links and -errors) over the same store: the entities and the other sections of a one-issue initiative, then one link of each kind (blocker, fix, constrains, sub-issue), and the error answers (unknown ID, an ID that is not an initiative, an invalid continuation, an empty ID). The cases leave out the entities section and pick one link of each kind, because a section lists its items in random ID order. The paging of a large initiative has no case, because a page holds 65536 bytes; the .NET tests cover it. The website routes /api/project-summary, /api/initiative-detail, /api/initiative-tab and /api/project-adrs have site cases. The user-directory storage tests need a tenant of their own and a switched identity, so they run against the authenticated test host (tests/AgentLogbook.Api.TestHost) and not against the Local API host; the parity cases also cover upsertUser and listUsers.",
 			"surfaces": [
 				"cli:next-work",
 				"cli:orphans",
@@ -195,6 +195,7 @@
 				"rpc:listUsers",
 				"rpc:upsertUser",
 				"mcp:entity_next_work",
+				"mcp:initiative_bundle",
 				"mcp:resource_list",
 				"route:GET /api/project-summary",
 				"route:GET /api/initiative-detail",
@@ -293,7 +294,7 @@
 		{
 			"id": "contexts",
 			"claimed": true,
-			"description": "Contexts and glossary terms through the Local API host, the CLI and the TypeScript HttpStore: the shared project glossary, the tenant default glossary, initiative glossaries and the glossary of the owning initiative of a nested entity; define, forget, edit, restore and materialize of contexts and terms with compare-and-set heads; tombstones; the merged directory with duplicate and conflict detection; and the search with token-prefix matching. The three MCP tools context_search, context_conflicts and context_term_define have store-backed MCP cases that compare structuredContent. Their optional-parameter schema differs from TypeScript, so no tool-list case exists for them. The website route GET /api/project-context has site cases. The context and contextTerm resources of the MCP tools resource_show, resource_list (views list and directory) and resource_history (action revision) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts); the claims of those tools stay with the slices that own them. The cases compare structuredContent and omit the text block, because the text of a glossary result lists object keys in the order of the TypeScript store; the .NET MCP process tests check the text. A list case holds one glossary, because a list orders glossaries by their random stable keys. The context and contextTerm variants of the MCP tools resource_body (current and historical text), resource_create (context) and resource_delete (contextTerm) have MCP cases too (mcp/resource-body-context, mcp/resource-create-context, mcp/resource-delete-context-term). The body cases pick the second text block, because the metadata block of resource_body holds a documentHash of this server that differs from the TypeScript one. The multi-page and oversize behavior of resource_list on contexts is tested in the .NET MCP process tests, because a list orders glossaries by their random stable keys.",
+			"description": "Contexts and glossary terms through the Local API host, the CLI and the TypeScript HttpStore: the shared project glossary, the tenant default glossary, initiative glossaries and the glossary of the owning initiative of a nested entity; define, forget, edit, restore and materialize of contexts and terms with compare-and-set heads; tombstones; the merged directory with duplicate and conflict detection; and the search with token-prefix matching. The three MCP tools context_search, context_conflicts and context_term_define have store-backed MCP cases that compare structuredContent. Their optional-parameter schema differs from TypeScript, so no tool-list case exists for them. The website route GET /api/project-context has site cases. The context and contextTerm resources of the MCP tools resource_show, resource_list (views list and directory) and resource_history (action revision) have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts); the claims of those tools stay with the slices that own them. The cases compare structuredContent and omit the text block, because the text of a glossary result lists object keys in the order of the TypeScript store; the .NET MCP process tests check the text. A list case holds one glossary, because a list orders glossaries by their random stable keys. The context and contextTerm variants of the MCP tools resource_body (current and historical text), resource_create (context) and resource_delete (contextTerm) have MCP cases too (mcp/resource-body-context, mcp/resource-create-context, mcp/resource-delete-context-term). This slice claims resource_body and resource_create, with success and invalid-request answers for the context and contextTerm resources. The .NET tools do not read or create the entity, planEntry, comment and instructionSource variants of resource_body, or the entity, comment and planEntry variants of resource_create, so those variants have no case yet. The body cases pick the second text block, because the metadata block of resource_body holds a documentHash of this server that differs from the TypeScript one. The multi-page and oversize behavior of resource_list on contexts is tested in the .NET MCP process tests, because a list orders glossaries by their random stable keys.",
 			"surfaces": [
 				"cli:context",
 				"rpc:defineContextTerm",
@@ -310,7 +311,9 @@
 				"route:GET /api/project-context",
 				"mcp:context_search",
 				"mcp:context_conflicts",
-				"mcp:context_term_define"
+				"mcp:context_term_define",
+				"mcp:resource_body",
+				"mcp:resource_create"
 			],
 			"storage": [
 				{
@@ -353,12 +356,15 @@
 		{
 			"id": "issue-breakdowns",
 			"claimed": true,
-			"description": "Issue-breakdown drafts through the Local API host, the CLI and the TypeScript HttpStore: create, show, latest and approve; the digest of the exact proposed snapshot; the superseded, active and approved states; the stale answer that returns the current draft; and the atomic approval that creates the issues, the parent structure, the relations and the Plan-entry provenance in one transaction. The snapshot digest hashes the random target ID and reference, so the recorder and the parity run replace it with a placeholder after they check it against the SHA-256 of the target ID, the reference and the issues of the same object, and the .NET tests check the digest algorithm against a vector from the TypeScript release. The three MCP tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are tested in the .NET MCP process tests, because their schema differs from TypeScript. The issueBreakdown resource of resource_show (action show and action latest) has MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts); the claim of resource_show stays with the slice that owns the tool.",
+			"description": "Issue-breakdown drafts through the Local API host, the CLI and the TypeScript HttpStore: create, show, latest and approve; the digest of the exact proposed snapshot; the superseded, active and approved states; the stale answer that returns the current draft; and the atomic approval that creates the issues, the parent structure, the relations and the Plan-entry provenance in one transaction. The snapshot digest hashes the random target ID and reference, so the recorder and the parity run replace it with a placeholder after they check it against the SHA-256 of the target ID, the reference and the issues of the same object, and the .NET tests check the digest algorithm against a vector from the TypeScript release. The three MCP tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve have MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts): the create, preview and approve of one draft, the second approve of an approved draft, the stale digest, and the error answers (unknown target and draft, empty issues, empty title, malformed digest). The cases omit the text block of a success, because the digest of a draft hashes the random target ID; the structured content holds the digest, which the normalizer checks. The .NET MCP process tests cover the text and the input schema. The issueBreakdown resource of resource_show (action show and action latest) has MCP cases that the TypeScript MCP server answers over a store (legacy-mcp.ts); the claim of resource_show stays with the slice that owns the tool.",
 			"surfaces": [
 				"cli:issue-breakdown approve",
 				"cli:issue-breakdown create",
 				"cli:issue-breakdown latest",
 				"cli:issue-breakdown show",
+				"mcp:issue_breakdown_approve",
+				"mcp:issue_breakdown_create",
+				"mcp:issue_breakdown_preview",
 				"rpc:approveIssueBreakdownDraft",
 				"rpc:createIssueBreakdownDraft",
 				"rpc:getIssueBreakdownDraft",
@@ -396,12 +402,13 @@
 		{
 			"id": "tenant-administration",
 			"claimed": true,
-			"description": "Tenant administration through the Local API host, the CLI and the TypeScript HttpStore: the RPC methods listTenants, renameTenant and deleteTenant, and the CLI commands current-tenant, list-tenants, rename-tenant and delete-tenant. The host serves one tenant for each login, so every call acts on the tenant of the login only, as the TypeScript PostgreSQL store does; a request for another tenant fails with the own-tenant message. The CLI commands take the tenant from the host, and the dbPath field is the API URL, as it is for init. The rename copies every column of every table of the tenant, and also the completion observations and issue-breakdown drafts, which the TypeScript rename leaves behind (a behavior of the TypeScript release that loses data). The tool tenant_rename is implemented and tested in the .NET MCP process tests, because its recording needs a store. The shared storage-driver suite has no tenant-administration group, so .NET storage and API tests cover the guard, the copy and the counts. The CLI cases for another tenant are .NET tests too, because the TypeScript local store answers them without an error.",
+			"description": "Tenant administration through the Local API host, the CLI and the TypeScript HttpStore: the RPC methods listTenants, renameTenant and deleteTenant, and the CLI commands current-tenant, list-tenants, rename-tenant and delete-tenant. The host serves one tenant for each login, so every call acts on the tenant of the login only, as the TypeScript PostgreSQL store does; a request for another tenant fails with the own-tenant message. The CLI commands take the tenant from the host, and the dbPath field is the API URL, as it is for init. The rename copies every column of every table of the tenant, and also the completion observations and issue-breakdown drafts, which the TypeScript rename leaves behind (a behavior of the TypeScript release that loses data). The tool tenant_rename has an MCP case (mcp/tenant-rename) that the TypeScript MCP server answers over a store: an empty new tenant ID and the rename of the tenant of the login. The case has no rename of another tenant, because the TypeScript SQLite store answers renamed false for it where the .NET host refuses it with the own-tenant message; the .NET MCP process tests cover that refusal. The case omits the text block of the rename, because the key order of the JSON text differs; the structured content has the same counts. The shared storage-driver suite has no tenant-administration group, so .NET storage and API tests cover the guard, the copy and the counts. The CLI cases for another tenant are .NET tests too, because the TypeScript local store answers them without an error.",
 			"surfaces": [
 				"cli:current-tenant",
 				"cli:list-tenants",
 				"cli:rename-tenant",
 				"cli:delete-tenant",
+				"mcp:tenant_rename",
 				"rpc:listTenants",
 				"rpc:renameTenant",
 				"rpc:deleteTenant"
@@ -682,19 +689,6 @@
 			"reason": "Ported and tested in .NET (CloudMigrateCommandTests), with parity cases for its failures (no remote saved login, with and without --json, and an unknown option). The success path, the dry-run output and the help need a remote service with a remote saved login, which no case can create, and the TypeScript help has no entry for cloud migrate.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "MCP tools",
-			"reason": "Owned by the later Port slices of their storage group. The tools relation_link, relation_unlink and relation_query, and the tools context_search, context_conflicts and context_term_define, have cases and belong to the slices relations and contexts. The Plan tools have cases in the plans slice. A case with needsStore runs the TypeScript tools over a store, so the cases of the tools below can be recorded; they are not recorded yet. Their behavior is tested in the .NET MCP process tests. The tools issue_breakdown_create, issue_breakdown_preview and issue_breakdown_approve are implemented too. The tool tenant_rename is implemented and has the same limit. They have the same limit, and their behavior is tested in the .NET MCP process tests. The case mcp/tool-list-schemas compares the input schema of the implemented tools with the TypeScript schema, so the optional-parameter schema matches. The tools resource_body and resource_create are implemented for the context and contextTerm (resource_body) and context (resource_create) resources only; their cases are in the contexts slice, and the other resources wait for their slices.",
-			"surfaces": [
-				"mcp:initiative_bundle",
-				"mcp:issue_breakdown_approve",
-				"mcp:issue_breakdown_create",
-				"mcp:issue_breakdown_preview",
-				"mcp:resource_body",
-				"mcp:resource_create",
-				"mcp:tenant_rename"
 			]
 		},
 		{

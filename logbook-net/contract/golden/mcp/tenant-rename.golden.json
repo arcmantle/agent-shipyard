@@ -1,0 +1,54 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool tenant_rename: Too small: expected string to have >=1 characters at newTenantId",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"counters": 11,
+						"counts": {
+							"contextTerms": 0,
+							"contexts": 0,
+							"entities": 5,
+							"historyEntries": 5,
+							"relations": 3
+						},
+						"newDisplayName": "Renamed Tenant",
+						"newTenantId": "renamed-tenant",
+						"previousDisplayName": "<local-tenant-name>",
+						"previousTenantId": "<local-tenant>",
+						"renamed": true
+					}
+				}
+			}
+		}
+	]
+}

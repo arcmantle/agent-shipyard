@@ -28,7 +28,7 @@ test("the walking skeleton claim is limited to the surfaces that it implements",
 	// Their output lists every command, so they match the TypeScript result only when all commands are ported.
 	for (const notClaimed of ["cli:capabilities", "cli:help", "cli:(default)", "mcp:resource_show", "cli:auth login"]) expect(claimed.surfaces).not.toContain(notClaimed);
 	const pending = new Set(sliceFile.notYetPorted.flatMap((entry) => entry.surfaces));
-	for (const notClaimed of ["cli:capabilities", "cli:help", "mcp:resource_body", "cli:auth login"]) expect(pending.has(notClaimed)).toBe(true);
+	for (const notClaimed of ["cli:capabilities", "cli:help", "cli:auth login"]) expect(pending.has(notClaimed)).toBe(true);
 });
 
 test("deleting a required case fails the check for the claimed slice", () => {
@@ -42,6 +42,7 @@ test("deleting a required case fails the check for the claimed slice", () => {
 		[["cli/show-not-found"], "cli:show needs an error case"],
 		[["rpc/archive-entity"], "rpc:archiveEntity needs an RPC case"],
 		[["mcp/project-identity"], "mcp:project_identity needs an MCP tools/call case"],
+		[["mcp/initiative-bundle", "mcp/initiative-bundle-links", "mcp/initiative-bundle-errors"], "mcp:initiative_bundle needs an MCP tools/call case"],
 		[["mcp/tool-list", "mcp/tool-list-plans", "mcp/tool-list-schemas"], "mcp:tools/list needs an MCP tools/list case"]
 	];
 	for (const [deleted, message] of expectations) {
@@ -59,7 +60,6 @@ test("registering an uncovered surface in a claimed slice fails the check", () =
 		return development({ sliceFile: changed });
 	};
 	expect(claim("cli:auth login")).toContain("slice walking-skeleton: cli:auth login needs a --json success case");
-	expect(claim("mcp:initiative_bundle")).toContain("slice walking-skeleton: mcp:initiative_bundle needs an MCP tools/call case");
 	expect(claim("route:GET /api/project-debt").some((error) => error.includes("needs a site case"))).toBe(true);
 });
 
