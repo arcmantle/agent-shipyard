@@ -151,7 +151,7 @@ All files start the CLI or the MCP server as a process with `LocalPostgresServer
 
 ### AgentLogbook.ProductionApi.Tests
 
-The conversion issue is ISS_5NSHW1FXCN8ZZA4RGE20C7TVKW. `ProductionFixture.cs` creates roles and databases on a PostgreSQL container (`TestDeployment`).
+The conversion issue is ISS_5NSHW1FXCN8ZZA4RGE20C7TVKW. Done: probes, site, discovery, unreachable database, drain and all auth tests use fake stores (`FakeProduction.cs`). Only `ProductionDatabaseTests.cs` (startup setup, second start, foreign table, role check) uses a PostgreSQL container (`TestDeployment` in `ProductionFixture.cs`). The public schema belongs to the owner role in this setup (the test asserts that), not to `pg_database_owner`.
 
 | Test (`ProductionHostTests.cs`) | What it checks | Code and covering storage test |
 | --- | --- | --- |
@@ -181,7 +181,7 @@ These three projects use no real database. Leave them as they are. The conversio
 | --- | --- | --- |
 | G1 | Closed. `DirectQuery` (`src/AgentLogbook.Api/DirectQuery.cs`) now calls `IDirectQueryStore` (`src/AgentLogbook.Storage`). `PostgresDirectQueryStore` runs the statement, and `DirectQueryStoreTests` (storage) checks the read-only transaction, one statement, row limit, SQL state and value types. `ApiHostOptions.DirectQueryStore` sets a fake. | `SqlCommandTests` in the Cli project can use a fake store: the conversion issue for the Cli tests does that. |
 | G2 | `LocalApiHost.StartAsync` and `DevelopmentApiHost.StartAsync` take a PostgreSQL URL, import the instruction bundle, and run the clean-up. The sequence is host behavior; only the release rows are database behavior (now covered). | Put the import and clean-up behind a store interface, or keep one small start test on a real database in the storage project. Decide in the Api conversion issue. |
-| G3 | `ProductionHost.StartAsync` does the role setup and schema setup on a real server with token login. The role and schema facts are covered in storage. The order of the setup steps is not. | Put the setup steps behind an interface and check the order with a fake, or accept one documented host start test on a real server. Decide in the ProductionApi conversion issue. |
+| G3 (decided) | `ProductionHost.StartAsync` does the role setup and schema setup on a real server with token login. The role and schema facts are covered in storage. The order of the setup steps is not. | Put the setup steps behind an interface and check the order with a fake, or accept one documented host start test on a real server. Decision: `ProductionDatabaseTests` is the one documented host start test on a real server. It checks the setup order through the order of the token requests. The other host tests use `ProductionHostDependencies.Stores` and `ReadinessCheck` with fake stores. |
 
 ## Run time of the storage project
 

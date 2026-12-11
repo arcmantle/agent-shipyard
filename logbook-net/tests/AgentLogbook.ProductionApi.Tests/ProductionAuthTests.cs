@@ -3,16 +3,16 @@ using System.Text.Json;
 
 namespace AgentLogbook.ProductionApi.Tests;
 
-/// <summary>The production login paths against a real host: Entra v2 validation, the delegated scope, and the app roles.</summary>
+/// <summary>The production login paths against a host with fake stores (no database): Entra v2 validation, the delegated scope, and the app roles.</summary>
 public class ProductionAuthTests
 {
 	private const string Reader = "Logbook.Reader";
 	private const string Writer = "Logbook.Writer";
 	private const string Admin = "Logbook.Admin";
 
-	private static async Task<(TestDeployment Deployment, ProductionHost Host)> StartAsync()
+	private static async Task<(FakeDeployment Deployment, ProductionHost Host)> StartAsync()
 	{
-		var deployment = await TestDeployment.CreateAsync();
+		var deployment = new FakeDeployment();
 		return (deployment, await deployment.StartAsync());
 	}
 
@@ -26,8 +26,7 @@ public class ProductionAuthTests
 	public async Task A_valid_token_with_the_reader_role_reads_and_a_token_without_a_role_also_reads()
 	{
 		var (deployment, host) = await StartAsync();
-		await using var _ = deployment;
-		await using var __ = host;
+		await using var _ = host;
 		using var client = new HttpClient();
 
 		var reader = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", deployment.Signing.Token([Reader]));
@@ -43,8 +42,7 @@ public class ProductionAuthTests
 	public async Task A_login_without_the_writer_role_cannot_change_data_and_a_login_without_the_admin_role_cannot_administer()
 	{
 		var (deployment, host) = await StartAsync();
-		await using var _ = deployment;
-		await using var __ = host;
+		await using var _ = host;
 		using var client = new HttpClient();
 
 		var readerWrite = await HttpHelpers.RpcAsync(client, host.Url, "createEntity", deployment.Signing.Token([Reader]));
@@ -65,8 +63,7 @@ public class ProductionAuthTests
 	public async Task The_site_mutation_route_applies_the_same_roles()
 	{
 		var (deployment, host) = await StartAsync();
-		await using var _ = deployment;
-		await using var __ = host;
+		await using var _ = host;
 		using var client = new HttpClient();
 
 		using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, "/api/project-mutation"))
@@ -84,8 +81,7 @@ public class ProductionAuthTests
 	public async Task A_bad_token_a_wrong_tenant_a_wrong_audience_and_a_wrong_scope_are_rejected_with_401()
 	{
 		var (deployment, host) = await StartAsync();
-		await using var _ = deployment;
-		await using var __ = host;
+		await using var _ = host;
 		using var client = new HttpClient();
 		var other = "99999999-9999-4999-8999-999999999999";
 		var signing = deployment.Signing;
@@ -97,7 +93,7 @@ public class ProductionAuthTests
 			["tid of another tenant"] = signing.Token([Admin], tenant: other),
 			["issuer of another tenant"] = signing.Token([Admin], issuerTenant: other),
 			["audience of another app"] = signing.Token([Admin], audience: other),
-			["audience with the api:// prefix"] = signing.Token([Admin], audience: $"api://{TestDeployment.ClientId}"),
+			["audience with the api:// prefix"] = signing.Token([Admin], audience: $"api://{TestIds.ClientId}"),
 			["no delegated scope"] = signing.Token([Admin], scope: null),
 			["another scope"] = signing.Token([Admin], scope: "user_impersonation"),
 			["no user claim"] = signing.Token([Admin], user: null),
@@ -122,8 +118,7 @@ public class ProductionAuthTests
 	public async Task A_deployment_has_no_direct_sql_route_and_no_local_stop_route()
 	{
 		var (deployment, host) = await StartAsync();
-		await using var _ = deployment;
-		await using var __ = host;
+		await using var _ = host;
 		using var client = new HttpClient();
 		var token = deployment.Signing.Token([Admin]);
 

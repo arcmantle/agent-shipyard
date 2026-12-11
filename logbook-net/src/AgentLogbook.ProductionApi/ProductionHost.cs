@@ -27,6 +27,12 @@ internal sealed class ProductionHostDependencies
 	public IPrincipalRegistrar? Registrar { get; init; }
 
 	public string ToolVersion { get; init; } = ProductionHost.ReleaseVersion;
+
+	/// <summary>The stores that the handlers use. Null builds the PostgreSQL stores on the runtime database. Only a test sets it.</summary>
+	public AgentLogbook.Storage.ILogbookStores? Stores { get; init; }
+
+	/// <summary>The readiness check. Null checks that the database role of the API is restricted. Only a test sets it.</summary>
+	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
 }
 
 /// <summary>
@@ -76,16 +82,17 @@ internal sealed class ProductionHost : IAsyncDisposable
 				{
 					AuthProvider = new EntraAuthProvider(settings.EntraTenantId, settings.EntraClientId, dependencies.SigningKeys),
 					DataSource = dataSource,
+					Stores = dependencies.Stores,
 					ToolVersion = dependencies.ToolVersion,
 					ListenAddress = settings.Host,
 					ListenPort = settings.Port,
-					ReadinessCheck = async check =>
+					ReadinessCheck = dependencies.ReadinessCheck ?? (async check =>
 					{
 						if (!await PostgresRuntimeRole.IsRestrictedAsync(dataSource, check))
 						{
 							throw new InvalidOperationException("The database role of the API is not restricted.");
 						}
-					},
+					}),
 				},
 				cancellationToken);
 			return new ProductionHost(host, dataSource, settings.ShutdownTimeout);
