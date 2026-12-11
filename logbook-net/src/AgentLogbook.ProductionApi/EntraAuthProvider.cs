@@ -54,20 +54,15 @@ internal sealed class EntraAuthProvider : IAuthProvider
 
 		try
 		{
-			var keys = await configuration.GetConfigurationAsync(context.RequestAborted);
-			var result = await handler.ValidateTokenAsync(header[scheme.Length..].Trim(), new TokenValidationParameters
+			var token = header[scheme.Length..].Trim();
+			var result = await ValidateAsync(token, context.RequestAborted);
+			if (!result.IsValid && result.Exception is SecurityTokenSignatureKeyNotFoundException)
 			{
-				ValidIssuer = $"https://login.microsoftonline.com/{tenantId}/v2.0",
-				ValidAudience = clientId,
-				ValidAlgorithms = SigningAlgorithms,
-				IssuerSigningKeys = keys.SigningKeys,
-				ValidateIssuer = true,
-				ValidateAudience = true,
-				ValidateLifetime = true,
-				ValidateIssuerSigningKey = true,
-				RequireSignedTokens = true,
-				RequireExpirationTime = true,
-			});
+				// Entra rotated its keys: read the key set again once and validate again.
+				configuration.RequestRefresh();
+				result = await ValidateAsync(token, context.RequestAborted);
+			}
+
 			return result.IsValid ? ToIdentity(result.ClaimsIdentity) : null;
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -75,6 +70,24 @@ internal sealed class EntraAuthProvider : IAuthProvider
 			// A bad token and a failed key lookup both answer as a request without a valid login.
 			return null;
 		}
+	}
+
+	private async Task<TokenValidationResult> ValidateAsync(string token, CancellationToken cancellationToken)
+	{
+		var keys = await configuration.GetConfigurationAsync(cancellationToken);
+		return await handler.ValidateTokenAsync(token, new TokenValidationParameters
+		{
+			ValidIssuer = $"https://login.microsoftonline.com/{tenantId}/v2.0",
+			ValidAudience = clientId,
+			ValidAlgorithms = SigningAlgorithms,
+			IssuerSigningKeys = keys.SigningKeys,
+			ValidateIssuer = true,
+			ValidateAudience = true,
+			ValidateLifetime = true,
+			ValidateIssuerSigningKey = true,
+			RequireSignedTokens = true,
+			RequireExpirationTime = true,
+		});
 	}
 
 	private ApiIdentity? ToIdentity(ClaimsIdentity token)

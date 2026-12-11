@@ -33,7 +33,14 @@ internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, 
 		await using var create = registration.CreateCommand("SELECT * FROM pgaadauth_create_principal_with_oid($1, $2, 'service', false, false)");
 		create.Parameters.AddWithValue(identity.Role);
 		create.Parameters.AddWithValue(identity.PrincipalId);
-		await create.ExecuteNonQueryAsync(cancellationToken);
+		try
+		{
+			await create.ExecuteNonQueryAsync(cancellationToken);
+		}
+		catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.DuplicateObject)
+		{
+			// Another replica registered the same identity first.
+		}
 	}
 }
 
@@ -62,6 +69,8 @@ internal static class DatabaseRoleSetup
 		}
 
 		await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+		// Replicas that start together run this one after the other.
+		await ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext('agent_logbook_role_setup'))", cancellationToken);
 		var owner = Quote(setup.OwnerRole);
 		var runtime = Quote(setup.Runtime.Role);
 		var migration = Quote(setup.Migration.Role);
