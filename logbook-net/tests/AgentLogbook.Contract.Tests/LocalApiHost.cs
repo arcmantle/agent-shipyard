@@ -30,6 +30,9 @@ internal static partial class LocalApiHost
 
 	internal static async Task<string> UrlAsync() => (await Instance.Value).Url;
 
+	/// <summary>The PostgreSQL URL of the database of the host. The parity tool writes the fixture instruction release there for a site case.</summary>
+	internal static async Task<string> PostgresUrlAsync() => (await Instance.Value).PostgresUrl;
+
 	/// <summary>Empties every table except the migration ledger. The host has one tenant, so each case starts on empty tables.</summary>
 	internal static async Task EmptyTablesAsync()
 	{
@@ -173,7 +176,7 @@ internal static partial class LocalApiHost
 		}
 
 		await InstallInstructionFixturesAsync(adminConnectionString);
-		return new Running(container, host, shipyardHome, await url.Task, new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = HostDatabase, Username = HostRole, Password = HostPassword }.ConnectionString);
+		return new Running(container, host, shipyardHome, await url.Task, postgresUrl, new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = HostDatabase, Username = HostRole, Password = HostPassword }.ConnectionString);
 	}
 
 	/// <summary>
@@ -198,5 +201,5 @@ internal static partial class LocalApiHost
 	[GeneratedRegex(@"listening on (http://\S+) ")]
 	private static partial Regex ListeningUrl();
 
-	private sealed record Running(PostgreSqlContainer Container, Process Host, string ShipyardHome, string Url, string AdminConnectionString);
+	private sealed record Running(PostgreSqlContainer Container, Process Host, string ShipyardHome, string Url, string PostgresUrl, string AdminConnectionString);
 }

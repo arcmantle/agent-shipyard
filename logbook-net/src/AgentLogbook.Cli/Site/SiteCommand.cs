@@ -38,7 +38,7 @@ internal sealed class SiteCommand : IHiddenOptionsCommand
 
 	private const string StopPath = "/local/host/stop";
 	private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(15);
-	private static readonly TimeSpan StopTimeout = TimeSpan.FromMilliseconds(500);
+	private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
 	public CommandSpec Spec { get; } = new(
 		Name,
