@@ -21,6 +21,7 @@ tests/verify-packed-tool.sh
 
 - The tests use TUnit on Microsoft.Testing.Platform.
 - Some tests start PostgreSQL with Testcontainers. They need Docker.
+- The parity corpus (`AgentLogbook.Contract.Tests`, `ParityTests`) is a separate gate and the default run skips it. To run it: `AGENT_LOGBOOK_PARITY_GATE=1 dotnet test --project tests/AgentLogbook.Contract.Tests --no-build --treenode-filter "/*/*/ParityTests/*"`. See the README, "Test layout and database gates".
 - `tests/verify-packed-tool.sh` packs the tool, installs it in an isolated folder, runs it, and removes it. It is a required gate.
 - `dotnet build` and `dotnet pack` need neither Bun nor pnpm.
 
