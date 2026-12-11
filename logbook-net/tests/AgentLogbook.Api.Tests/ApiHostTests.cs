@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Testing;
-using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
 
@@ -11,8 +10,9 @@ public class ApiHostTests
 	private static ApiHostOptions Options(IPAddress address, IAuthProvider? auth = null) => new()
 	{
 		AuthProvider = auth ?? LocalNoAuthProvider.Enable("tester"),
-		// Nothing listens on port 1, so every database use fails. Creating the data source does not connect.
-		DataSource = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Username=u;Password=p;Database=d;Timeout=2;Pooling=false"),
+		Stores = new FakeStores(),
+		// A host that cannot reach its store: the readiness check fails, as the default check does when the database is down.
+		ReadinessCheck = _ => throw new InvalidOperationException("The store is down."),
 		ToolVersion = "9.9.9",
 		ListenAddress = address,
 	};
@@ -51,6 +51,26 @@ public class ApiHostTests
 		await Assert.That(ready.StatusCode).IsEqualTo(HttpStatusCode.ServiceUnavailable);
 		await Assert.That(await ready.Content.ReadAsStringAsync()).IsEqualTo("""{"status":"not-ready"}""");
 		await Assert.That(ready.Headers.CacheControl?.NoStore).IsTrue();
+	}
+
+	[Test]
+	public async Task Ready_reports_ready_when_the_readiness_check_passes()
+	{
+		var options = new ApiHostOptions
+		{
+			AuthProvider = LocalNoAuthProvider.Enable("tester"),
+			Stores = new FakeStores(),
+			ReadinessCheck = _ => Task.CompletedTask,
+			ToolVersion = "9.9.9",
+			ListenAddress = IPAddress.Loopback,
+		};
+		await using var host = await ApiHost.StartAsync(options);
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		var ready = await client.GetAsync("/health/ready");
+
+		await Assert.That(ready.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(await ready.Content.ReadAsStringAsync()).IsEqualTo("""{"status":"ready"}""");
 	}
 
 	[Test]

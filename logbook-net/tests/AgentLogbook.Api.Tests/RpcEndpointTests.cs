@@ -7,7 +7,6 @@ using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Workspaces;
 using AgentLogbook.Testing;
 using Microsoft.AspNetCore.Http;
-using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
 
@@ -39,8 +38,7 @@ public class RpcEndpointTests
 		await ApiHost.StartAsync(new ApiHostOptions
 		{
 			AuthProvider = auth ?? LocalNoAuthProvider.Enable("tester"),
-			// Nothing listens on port 1; the methods of these tests never use the database.
-			DataSource = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Username=u;Password=p;Database=d;Timeout=2;Pooling=false"),
+			Stores = new FakeStores(),
 			ToolVersion = "9.9.9",
 			ListenAddress = IPAddress.Loopback,
 			Rpc = TestMethods(),

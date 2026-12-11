@@ -1,57 +1,29 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.Rpc;
-using AgentLogbook.Storage.Postgres;
-using Npgsql;
 
 namespace AgentLogbook.Api.Tests;
 
-/// <summary>The search RPC methods and the search routes of the website, through real HTTP requests. The parity cases compare their answers with the TypeScript release.</summary>
+/// <summary>
+/// The search RPC methods and the search routes of the website, through real HTTP requests on fake stores. The parity cases compare their answers with the TypeScript release.
+/// The tests check the request that the host reads and passes to the store, and the answer of a route. What a search finds is checked in <c>AgentLogbook.Storage.Postgres.Tests</c>.
+/// </summary>
 public class SearchRoutesTests
 {
-	private static int databaseCounter;
-
-	private static async Task<RunningApiHost> StartAsync()
+	private static FakeStores Store()
 	{
-		var container = await ApiPostgresServer.Container();
-		var name = $"search_routes_{Interlocked.Increment(ref databaseCounter)}";
-		await using (var admin = new NpgsqlConnection(container.GetConnectionString()))
-		{
-			await admin.OpenAsync();
-			await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
-			await create.ExecuteNonQueryAsync();
-		}
-
-		var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = name });
-		await PostgresSchemaInitializer.InitializeAsync(dataSource);
-		return await ApiHost.StartAsync(new ApiHostOptions
-		{
-			AuthProvider = LocalNoAuthProvider.Enable("search-user"),
-			DataSource = dataSource,
-			ToolVersion = "9.9.9",
-			ListenAddress = IPAddress.Loopback,
-		});
-	}
-
-	private static async Task<JsonElement> RpcAsync(HttpClient client, string method, object parameters)
-	{
-		using var request = new HttpRequestMessage(HttpMethod.Post, RpcWire.Path)
-		{
-			Content = JsonContent.Create(new Dictionary<string, object?> { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters }),
-		};
-		request.Headers.Add(RpcWire.ProjectIdentityHeader, "search-a");
-		using var response = await client.SendAsync(request);
-		return JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("result");
+		var stores = new FakeStores();
+		stores.Entity.Returns("SearchAsync", Wire.Read<SearchResponse>(
+			"""{"state":"available","results":[{"id":"r1","identity":{"sourceType":"entity","sourceId":"init-1","reference":"ref-1","shortReference":"s-1"},"title":"Zebra programme","projectId":"p-1","projectLabel":"P","updatedAt":"t","navigationTarget":{"type":"entity","entityId":"init-1"},"match":{"field":"title"}}]}"""));
+		return stores;
 	}
 
 	[Test]
 	public async Task The_search_route_reads_the_whole_tenant_whatever_its_project_parameter_and_answers_with_a_line_feed()
 	{
-		await using var host = await StartAsync();
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "search-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		var initiative = await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Zebra programme" });
 
 		using var response = await client.GetAsync("/api/search?query=zebra&scope=all-projects&project=another-project&sourceTypes=entity,context&limit=5");
 		var body = await response.Content.ReadAsStringAsync();
@@ -62,46 +34,55 @@ public class SearchRoutesTests
 		await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
 		await Assert.That(body).EndsWith("\n");
 		await Assert.That(results.GetArrayLength()).IsEqualTo(1);
-		await Assert.That(results[0].GetProperty("identity").GetProperty("sourceId").GetString()).IsEqualTo(initiative.GetProperty("id").GetString());
+		await Assert.That(results[0].GetProperty("identity").GetProperty("sourceId").GetString()).IsEqualTo("init-1");
 		await Assert.That(results[0].GetProperty("navigationTarget").GetProperty("type").GetString()).IsEqualTo("entity");
+		var call = stores.Entity.Single("SearchAsync").Arguments;
+		var request = (SearchRequest)call[2]!;
+		await Assert.That(call[0]).IsEqualTo("local-search-user");
+		await Assert.That(call[1]).IsNull();
+		await Assert.That(request.Query).IsEqualTo("zebra");
+		await Assert.That(request.CurrentProject).IsFalse();
+		await Assert.That(request.ProjectId).IsNull();
+		await Assert.That(request.SourceTypes).IsEquivalentTo(["entity", "context"]);
+		await Assert.That(request.Limit).IsEqualTo(5);
 	}
 
 	[Test]
 	public async Task A_current_project_scope_uses_the_project_parameter_as_the_project_ID()
 	{
-		await using var host = await StartAsync();
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "search-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Zebra programme" });
-		var found = JsonElement.Parse(await client.GetStringAsync("/api/search?query=zebra&scope=all-projects")).GetProperty("results")[0];
-		var projectId = found.GetProperty("projectId").GetString();
 
-		var same = JsonElement.Parse(await client.GetStringAsync($"/api/search?query=zebra&scope=current-project&project={projectId}")).GetProperty("results");
-		var other = JsonElement.Parse(await client.GetStringAsync("/api/search?query=zebra&scope=current-project&project=search-a")).GetProperty("results");
+		await client.GetStringAsync("/api/search?query=zebra&scope=current-project&project=p-1");
 
-		await Assert.That(same.GetArrayLength()).IsEqualTo(1);
-		await Assert.That(other.GetArrayLength()).IsEqualTo(0);
+		var request = (SearchRequest)stores.Entity.Single("SearchAsync").Arguments[2]!;
+		await Assert.That(request.CurrentProject).IsTrue();
+		await Assert.That(request.ProjectId).IsEqualTo("p-1");
 	}
 
 	[Test]
 	public async Task The_capability_route_and_the_RPC_methods_report_available_search_with_no_kept_diagnostics()
 	{
-		await using var host = await StartAsync();
+		var stores = new FakeStores();
+		await using var host = await TestApi.StartAsync(stores, "search-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
-		await RpcAsync(client, "search", new { query = "zebra", scope = new { type = "all-projects" } });
 
 		var route = JsonElement.Parse(await client.GetStringAsync("/api/search/capability"));
-		var capability = await RpcAsync(client, "getSearchCapability", new { });
-		var diagnostics = await RpcAsync(client, "getSearchDiagnostics", new { });
+		var capability = await TestApi.ResultAsync(host, "getSearchCapability", new { });
+		var diagnostics = await TestApi.ResultAsync(host, "getSearchDiagnostics", new { });
 
 		await Assert.That(route.GetProperty("state").GetString()).IsEqualTo("available");
 		await Assert.That(capability.GetProperty("state").GetString()).IsEqualTo("available");
 		await Assert.That(diagnostics.GetArrayLength()).IsEqualTo(0);
+		await Assert.That(stores.Entity.Calls).IsEmpty();
 	}
 
 	[Test]
 	public async Task A_tenant_other_than_the_login_is_unsupported_on_both_routes_and_a_bad_request_is_HTTP_400()
 	{
-		await using var host = await StartAsync();
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "search-user");
 		using var client = new HttpClient { BaseAddress = host.Url };
 
 		var search = JsonElement.Parse(await client.GetStringAsync("/api/search?query=zebra&scope=all-projects&tenant=another"));
@@ -117,22 +98,25 @@ public class SearchRoutesTests
 			await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
 			await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("Invalid search request.");
 		}
+
+		await Assert.That(stores.Entity.Calls).IsEmpty();
 	}
 
 	[Test]
-	public async Task A_malformed_RPC_search_request_answers_the_state_operational_error_and_not_an_RPC_error()
+	public async Task An_RPC_search_request_that_names_no_query_reaches_the_store_as_no_request_and_a_scope_is_read_as_sent()
 	{
-		await using var host = await StartAsync();
-		using var client = new HttpClient { BaseAddress = host.Url };
-		await RpcAsync(client, "createEntity", new { kind = "initiative", title = "Zebra programme" });
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "search-user");
 
-		var noQuery = await RpcAsync(client, "search", new { scope = new { type = "all-projects" } });
-		var noScope = await RpcAsync(client, "search", new { query = "zebra" });
-		var parseError = await RpcAsync(client, "search", new { query = "zebra OR", scope = new { type = "all-projects" } });
+		await TestApi.ResultAsync(host, "search", new { scope = new { type = "all-projects" } });
+		await TestApi.ResultAsync(host, "search", new { query = "zebra" });
+		await TestApi.ResultAsync(host, "search", new { query = "zebra OR", scope = new { type = "current-project", projectId = "p-1" } });
 
-		await Assert.That(noQuery.GetProperty("state").GetString()).IsEqualTo("operational-error");
-		await Assert.That(noScope.GetProperty("state").GetString()).IsEqualTo("operational-error");
-		await Assert.That(parseError.GetProperty("state").GetString()).IsEqualTo("parse-error");
-		await Assert.That(parseError.GetProperty("error").GetProperty("start").GetInt32()).IsEqualTo(8);
+		var requests = stores.Entity.CallsTo("SearchAsync").Select(call => (SearchRequest?)call.Arguments[2]).ToList();
+		await Assert.That(requests[0]).IsNull();
+		await Assert.That(requests[1]!.ScopeMissing).IsTrue();
+		await Assert.That(requests[2]!.Query).IsEqualTo("zebra OR");
+		await Assert.That(requests[2]!.CurrentProject).IsTrue();
+		await Assert.That(requests[2]!.ProjectId).IsEqualTo("p-1");
 	}
 }
