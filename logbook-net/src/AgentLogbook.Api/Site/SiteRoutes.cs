@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api.Site;
 
@@ -22,7 +22,7 @@ internal static partial class SiteRoutes
 {
 	private const string JsonContentType = "application/json; charset=utf-8";
 
-	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, string toolVersion)
+	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, string toolVersion)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		void MapRead(string path, SiteOperation operation, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null)
@@ -39,11 +39,11 @@ internal static partial class SiteRoutes
 
 				var query = context.Request.Query;
 				var tenant = Trimmed(query["tenant"]);
-				var site = new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted);
+				var site = new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted);
 				IResult result;
 				try
 				{
-					result = tenant is not null && tenant != identity.TenantId ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
+					result = tenant is not null && tenant != identity.TenantId ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
 				}
 				catch (RpcDomainException exception) when (exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
 				{
@@ -200,8 +200,8 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
-		MapProjectMutation(endpoints, authProvider, dataSource, registry, logger);
-		MapInstructionRoutes(endpoints, authProvider, dataSource, registry, logger, toolVersion);
+		MapProjectMutation(endpoints, authProvider, stores, registry, logger);
+		MapInstructionRoutes(endpoints, authProvider, stores, registry, logger, toolVersion);
 
 		MapSearchReads(MapRead);
 		MapProjectReads(MapRead);
@@ -221,7 +221,7 @@ internal static partial class SiteRoutes
 	private static IResult Json(JsonNode? value) => Results.Text($"{(value is null ? "null" : value.ToJsonString(RpcWire.JsonOptions))}\n", JsonContentType);
 
 	/// <summary>One request of a site route: the login, the query, and the RPC methods that it reads through.</summary>
-	private sealed class SiteRequest(ApiIdentity identity, string? project, IQueryCollection query, NpgsqlDataSource dataSource, RpcMethodRegistry registry, CancellationToken cancellationToken)
+	private sealed class SiteRequest(ApiIdentity identity, string? project, IQueryCollection query, ILogbookStores stores, RpcMethodRegistry registry, CancellationToken cancellationToken)
 	{
 		public string? Project { get; } = project;
 
@@ -235,7 +235,7 @@ internal static partial class SiteRoutes
 				identity,
 				withProject ? Project : null,
 				parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RpcWire.JsonOptions),
-				dataSource,
+				stores,
 				cancellationToken);
 			return JsonSerializer.SerializeToNode(await handler(call), RpcWire.JsonOptions);
 		}

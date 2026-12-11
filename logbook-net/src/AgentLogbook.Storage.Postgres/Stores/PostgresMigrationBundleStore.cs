@@ -1,0 +1,22 @@
+using AgentLogbook.Core.Synchronize;
+using AgentLogbook.Storage;
+using AgentLogbook.Storage.Postgres.Synchronize;
+using Npgsql;
+
+namespace AgentLogbook.Storage.Postgres;
+
+/// <summary>Runs the PostgreSQL implementation of <see cref="IMigrationBundleStore"/> on one data source.</summary>
+public sealed class PostgresMigrationBundleStore(NpgsqlDataSource dataSource) : IMigrationBundleStore
+{
+	public Task<MigrationBundle> ExportAsync(string tenantId, string? instructionOwnerId, CancellationToken cancellationToken) =>
+		MigrationBundleStore.ExportAsync(dataSource, tenantId, instructionOwnerId, cancellationToken);
+
+	public Task<MigrationRecordCounts> CountAsync(string tenantId, string? instructionOwnerId, CancellationToken cancellationToken) =>
+		MigrationBundleStore.CountAsync(dataSource, tenantId, instructionOwnerId, cancellationToken);
+
+	public Task<MigrationRecordCounts> ImportAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId, CancellationToken cancellationToken) =>
+		MigrationBundleStore.ImportAsync(dataSource, tenantId, bundle, instructionOwnerId, cancellationToken);
+
+	public Task<MigrationRecordCounts> RestoreProjectAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId, CancellationToken cancellationToken) =>
+		MigrationBundleStore.RestoreProjectAsync(dataSource, tenantId, bundle, instructionOwnerId, cancellationToken);
+}

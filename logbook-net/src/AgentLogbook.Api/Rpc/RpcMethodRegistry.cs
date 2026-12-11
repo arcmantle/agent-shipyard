@@ -3,16 +3,16 @@ using AgentLogbook.Api.Auth;
 using AgentLogbook.Api.Entities;
 using AgentLogbook.Api.Instructions;
 using AgentLogbook.Api.Workspaces;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api.Rpc;
 
-/// <summary>What one JSON-RPC method gets: who calls, the project identity header, the raw params, and the database.</summary>
+/// <summary>What one JSON-RPC method gets: who calls, the project identity header, the raw params, and the stores.</summary>
 public sealed record RpcCall(
 	ApiIdentity Identity,
 	string? ProjectIdentity,
 	JsonElement? Params,
-	NpgsqlDataSource DataSource,
+	ILogbookStores Stores,
 	CancellationToken CancellationToken);
 
 /// <summary>

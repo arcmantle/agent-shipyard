@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
-using Npgsql;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Api.Site;
 
@@ -50,7 +50,7 @@ internal static partial class SiteRoutes
 
 	private static readonly HashSet<string> ProjectSummaryEntityKinds = new(StringComparer.Ordinal) { "epic", "initiative", "issue", "project", "userStory" };
 
-	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger)
+	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger)
 	{
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
 		Func<HttpContext, Task> handler = async context =>
@@ -63,7 +63,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await MutateAsync(context, identity, dataSource, registry, logger, changeEvents)
+				? await MutateAsync(context, identity, stores, registry, logger, changeEvents)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -80,7 +80,7 @@ internal static partial class SiteRoutes
 		endpoints.Map("/api/project-mutation", handler);
 	}
 
-	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, NpgsqlDataSource dataSource, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents)
+	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents)
 	{
 		var body = await ReadBoundedBodyAsync(context.Request.Body, context.RequestAborted);
 		if (body is null)
@@ -114,7 +114,7 @@ internal static partial class SiteRoutes
 			return Text(StatusCodes.Status500InternalServerError, "Project mutation failed.");
 		}
 
-		var site = new SiteRequest(identity, Trimmed(query["project"]), query, dataSource, registry, context.RequestAborted);
+		var site = new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted);
 		var parameters = request!["params"];
 		try
 		{

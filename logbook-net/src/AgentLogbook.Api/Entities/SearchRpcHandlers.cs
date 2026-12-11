@@ -1,6 +1,5 @@
 using AgentLogbook.Api.Rpc;
 using AgentLogbook.Core.Rpc;
-using AgentLogbook.Storage.Postgres.Entities;
 
 namespace AgentLogbook.Api.Entities;
 
@@ -13,6 +12,5 @@ internal static class SearchRpcHandlers
 	public static RpcMethodRegistry AddSearchMethods(this RpcMethodRegistry registry) => registry
 		.Add(SearchRpc.CapabilityMethod, _ => Task.FromResult<object?>(Available))
 		.Add(SearchRpc.DiagnosticsMethod, _ => Task.FromResult<object?>(Array.Empty<object>()))
-		.Add(SearchRpc.SearchMethod, async call => await EntityStore.SearchAsync(
-			call.DataSource, call.Identity.TenantId, call.ProjectIdentity, SearchRequest.TryRead(call.Params), call.CancellationToken));
+		.Add(SearchRpc.SearchMethod, async call => await call.Stores.Entities.SearchAsync(call.Identity.TenantId, call.ProjectIdentity, SearchRequest.TryRead(call.Params), call.CancellationToken));
 }
