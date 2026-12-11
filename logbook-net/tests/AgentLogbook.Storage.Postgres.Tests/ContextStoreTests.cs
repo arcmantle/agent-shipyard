@@ -180,4 +180,20 @@ public class ContextStoreTests
 		await Assert.That(directory.DuplicateTerms).IsEquivalentTo(["Order"]);
 		await Assert.That(directory.Terms.Single().HasConflictingDefinitions).IsTrue();
 	}
+
+	[Test]
+	public async Task The_directory_of_a_project_holds_the_terms_of_that_project_only()
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		await Define(fixture, "Order", "A purchase.");
+		await EntityStore.DefineContextTermAsync(
+			fixture.Runtime, Tenant, "other-project", "alice", new DefineContextTermRequest(null, "Release", "A shipped build.", null, null, null, null));
+
+		var own = await EntityStore.GetContextDirectoryAsync(fixture.Runtime, Tenant, "ctx-project");
+		var other = await EntityStore.GetContextDirectoryAsync(fixture.Runtime, Tenant, "other-project");
+
+		await Assert.That(own.Terms.Select(term => term.Term)).IsEquivalentTo(["Order"]);
+		await Assert.That(other.Terms.Select(term => term.Term)).IsEquivalentTo(["Release"]);
+	}
 }

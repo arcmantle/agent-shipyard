@@ -531,4 +531,23 @@ public class EntityStoreTests
 		await Assert.That(notInitiative.Message).IsEqualTo($"{project.Id} is not an initiative.");
 		await Assert.That(missing.Message).IsEqualTo("Entity not found: missing");
 	}
+
+	[Test]
+	public async Task A_query_for_initiatives_carries_no_open_blockers_and_the_list_of_issues_is_plain()
+	{
+		var (_, runtime) = await NewDatabaseAsync();
+		await using var _ = runtime;
+		var initiative = await CreateAsync(runtime, Entity("initiative", "Initiative"));
+		var issue = await CreateAsync(runtime, Entity("issue", "Issue", initiative.Id));
+
+		var issues = await EntityStore.QueryAsync(runtime, Tenant, null, new QueryEntitiesRequest { Kind = "issue" });
+		var initiatives = await EntityStore.QueryAsync(runtime, Tenant, null, new QueryEntitiesRequest { Kind = "initiative", Statuses = ["draft", "active"] });
+		var list = await EntityStore.ListAsync(runtime, Tenant, null, "issue");
+
+		await Assert.That(issues.Total).IsEqualTo(1);
+		await Assert.That(issues.OpenBlockers!.Keys).IsEquivalentTo([issue.Reference]);
+		await Assert.That(initiatives.Entities.Select(entity => entity.Id)).IsEquivalentTo([initiative.Id]);
+		await Assert.That(initiatives.OpenBlockers).IsNull();
+		await Assert.That(list.Select(entity => entity.Id)).IsEquivalentTo([issue.Id]);
+	}
 }

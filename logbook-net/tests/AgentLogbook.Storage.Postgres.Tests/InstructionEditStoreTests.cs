@@ -144,6 +144,7 @@ public class InstructionEditStoreTests
 		await Assert.That(Reason(duplicate)).IsEqualTo("already-exists");
 		await Assert.That(CurrentSource(duplicate).Body).IsEqualTo("Mine.\n");
 		await Assert.That(Reason(badKey)).IsEqualTo("invalid-source");
+		await Assert.That((IReadOnlyList<string>)((Dictionary<string, object?>)badKey.ErrorData!)["affectedReferences"]!).IsEmpty();
 		await Assert.That(Reason(referenced)).IsEqualTo("referenced");
 		await Assert.That(((IReadOnlyList<string>)((Dictionary<string, object?>)referenced.ErrorData!)["affectedReferences"]!)[0]).IsEqualTo("skill/demo");
 		await Assert.That(Reason(notPersonal)).IsEqualTo("not-personal");
@@ -275,6 +276,7 @@ public class InstructionEditStoreTests
 		var personal = await RefusedAsync<InstructionRpcException>(() => store.ResetSourceAsync(Tenant, Owner, Reset("fragment/mine", 1)));
 
 		await Assert.That(inspection.CurrentSource.Source.Type).IsEqualTo("override");
+		await Assert.That(inspection.ProposedSource.Source.Type).IsEqualTo("default");
 		await Assert.That(inspection.ProposedSource.Source.Revision).IsEqualTo(3);
 		await Assert.That(inspection.AffectedInstructions[0]).IsEqualTo("skill/demo");
 		await Assert.That(Reason(stale)).IsEqualTo("revision-conflict");
@@ -422,5 +424,188 @@ public class InstructionEditStoreTests
 		await Assert.That(removed).IsEqualTo(1);
 		await Assert.That(versionsAfter).IsEquivalentTo(new[] { "0.0.9", named.Version, running.Version }.Order(StringComparer.Ordinal));
 		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM instruction_defaults WHERE version = '{unused.Version}'")).IsEqualTo(0L);
+	}
+
+	private static string Key(RpcDomainException exception) => (string)((Dictionary<string, object?>)exception.ErrorData!)["key"]!;
+
+	[Test]
+	public async Task A_revision_that_is_not_a_positive_number_is_refused_with_the_current_source_and_changes_nothing()
+	{
+		var (database, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+		await store.CreateFragmentAsync(Tenant, Owner, Create("fragment/mine", "Mine.\n"));
+		await store.SaveAsync(Tenant, Owner, Save("fragment/inner", "First.\n", 1));
+		var overridesBefore = await database.ScalarAsync<long>("SELECT count(*) FROM instruction_overrides");
+		static InstructionChangeRequest ChangeSave(string key, string body, long? revision) => new() { Operation = "save", Key = key, Body = body, ExpectedRevision = revision };
+		CommitInstructionChangesRequest Commit(params InstructionChangeRequest[] changes) => new() { Version = Version, Changes = changes };
+
+		var zero = await RefusedAsync<InstructionWriteException>(() => store.SaveAsync(Tenant, Owner, Save("fragment/outer", "x", 0)));
+		var restore = await RefusedAsync<InstructionWriteException>(() => store.RestoreRevisionAsync(Tenant, Owner, new RestoreInstructionRevisionRequest { Version = Version, Key = "fragment/inner", Revision = 2, ExpectedRevision = null }));
+		var removal = await RefusedAsync<InstructionFragmentException>(() => store.RemoveFragmentAsync(Tenant, Owner, new RemoveInstructionFragmentRequest { Version = Version, Key = "fragment/mine", ExpectedRevision = null }));
+		var commit = await RefusedAsync<InstructionWriteException>(() => store.CommitChangesAsync(Tenant, Owner, Commit(ChangeSave("fragment/outer", "x", 0))));
+		var operation = await RefusedAsync<InstructionRpcException>(() => store.CommitChangesAsync(Tenant, Owner, Commit(new InstructionChangeRequest { Operation = "rename", Key = "fragment/outer" })));
+		var duplicate = await RefusedAsync<InstructionRpcException>(() => store.CommitChangesAsync(Tenant, Owner, Commit(ChangeSave("fragment/outer", "x", 1), ChangeSave("fragment/outer", "y", 1))));
+		var empty = await RefusedAsync<InstructionRpcException>(() => store.CommitChangesAsync(Tenant, Owner, Commit()));
+		var resetAll = await RefusedAsync<InstructionResetAllException>(() => store.ResetAllAsync(Tenant, Owner, new ResetInstructionAllRequest
+		{
+			Version = Version,
+			ExpectedRevisions = [new ResetInstructionAllRevision { Key = "fragment/inner", SourceType = "override", ExpectedRevision = 0 }],
+		}));
+		var conflict = await RefusedAsync<InstructionResetAllException>(() => store.ResetAllAsync(Tenant, Owner, new ResetInstructionAllRequest
+		{
+			Version = Version,
+			ExpectedRevisions = [new ResetInstructionAllRevision { Key = "fragment/inner", SourceType = "override", ExpectedRevision = 1 }],
+		}));
+		var inner = await store.ReadSourceAsync(Tenant, Owner, Version, "fragment/inner");
+		var mine = await store.ReadSourceAsync(Tenant, Owner, Version, "fragment/mine");
+
+		await Assert.That(zero.Message).IsEqualTo("Invalid instruction save.");
+		await Assert.That(Reason(zero)).IsEqualTo("invalid-source");
+		await Assert.That(CurrentSource(zero).Source.Revision).IsEqualTo(1);
+		await Assert.That(restore.Message).IsEqualTo("Invalid instruction save.");
+		await Assert.That(Reason(restore)).IsEqualTo("invalid-source");
+		await Assert.That(removal.Message).IsEqualTo("Invalid fragment removal revision.");
+		await Assert.That(Reason(removal)).IsEqualTo("invalid-source");
+		await Assert.That(commit.Message).IsEqualTo("Invalid instruction save.");
+		await Assert.That(operation.Message).IsEqualTo("Invalid instruction change or duplicate key.");
+		await Assert.That(duplicate.Message).IsEqualTo("Invalid instruction change or duplicate key.");
+		await Assert.That(empty.Message).IsEqualTo("Invalid instruction changes.");
+		await Assert.That(resetAll.Message).IsEqualTo("Invalid Reset All revisions.");
+		await Assert.That(Reason(resetAll)).IsEqualTo("invalid-source");
+		await Assert.That(((InstructionResetAllInspection)((Dictionary<string, object?>)resetAll.ErrorData!)["currentInspection"]!).ExpectedRevisions.Count).IsEqualTo(2);
+		await Assert.That(Reason(conflict)).IsEqualTo("revision-conflict");
+		await Assert.That(((InstructionResetAllInspection)((Dictionary<string, object?>)conflict.ErrorData!)["currentInspection"]!).ExpectedRevisions.Count).IsEqualTo(2);
+		await Assert.That(inner.Body).IsEqualTo("First.\n");
+		await Assert.That(inner.Source.Revision).IsEqualTo(2);
+		await Assert.That(mine.Source.Revision).IsEqualTo(1);
+		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM instruction_overrides")).IsEqualTo(overridesBefore);
+	}
+
+	[Test]
+	public async Task A_save_that_names_a_missing_fragment_is_refused_as_an_invalid_source()
+	{
+		var (database, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+
+		var missing = await RefusedAsync<InstructionWriteException>(() => store.SaveAsync(Tenant, Owner, Save("skill/demo", "\n<!-- include:fragment/missing -->\n", 1, "---\nname: demo\ndescription: Demo.\n---\n")));
+
+		await Assert.That(missing.Message).IsEqualTo("Instruction fragment not found: fragment/missing");
+		await Assert.That(Reason(missing)).IsEqualTo("invalid-source");
+		await Assert.That(CurrentSource(missing).Source.Type).IsEqualTo("default");
+		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM instruction_overrides")).IsEqualTo(0L);
+	}
+
+	[Test]
+	public async Task A_retrieval_expands_the_includes_recursively_and_lists_each_fragment_once_with_its_source()
+	{
+		var (_, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+
+		var retrieved = await store.RetrieveAsync(Tenant, Owner, Version, "skill/demo");
+
+		await Assert.That(retrieved.Body).IsEqualTo("---\nname: demo\ndescription: Demo.\n---\n\nIntro.\nOuter start.\nInner text.\n\nOuter end.\n\nEnd.\n");
+		await Assert.That(retrieved.Version).IsEqualTo(Version);
+		await Assert.That(retrieved.Kind).IsEqualTo("skill");
+		await Assert.That(retrieved.Source.Type).IsEqualTo("default");
+		await Assert.That(retrieved.Source.Revision).IsEqualTo(1);
+		await Assert.That(retrieved.Fragments.Select(fragment => fragment.Key)).IsEquivalentTo(["fragment/outer", "fragment/inner"]);
+		await Assert.That(retrieved.Fragments[0].Source.Type).IsEqualTo("default");
+	}
+
+	[Test]
+	public async Task The_embedded_instructions_are_imported_and_retrieved_with_their_includes_expanded()
+	{
+		var (database, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+		await using (var migration = database.Migration())
+		{
+			await InstructionDefaultsStore.ImportAsync(migration, EmbeddedInstructions.CreateBundle("9.9.9"), PostgresFixture.Roles.Owner);
+		}
+
+		var retrieved = await store.RetrieveAsync(Tenant, Owner, "9.9.9", "skill/tdd");
+
+		await Assert.That(retrieved.Body).DoesNotContain("<!-- include:");
+		await Assert.That(retrieved.Body).Contains("Test-Driven Development");
+		await Assert.That(retrieved.Fragments.Select(fragment => fragment.Key)).Contains("fragment/agent-logbook-language");
+		await Assert.That(retrieved.Fragments.Select(fragment => fragment.Key)).Contains("fragment/agent-logbook-operating-contract");
+	}
+
+	[Test]
+	public async Task The_catalog_and_a_retrieval_show_the_overrides_and_personal_fragments_of_the_owner_only()
+	{
+		var (database, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+		await database.ExecuteAsync(
+			$"INSERT INTO instruction_overrides (tenant_id, user_id, item_key, kind, body, revision, content_hash, default_version) VALUES ('{Tenant}', '{Owner}', 'fragment/inner', 'fragment', 'My inner.', 3, 'h3', '{Version}')");
+		await database.ExecuteAsync(
+			$"INSERT INTO instruction_personal_fragments (tenant_id, user_id, item_key, revision, body, content_hash, removed) VALUES ('{Tenant}', '{Owner}', 'fragment/mine', 2, 'Mine.', 'hm', FALSE)");
+		await database.ExecuteAsync(
+			$"INSERT INTO instruction_personal_fragments (tenant_id, user_id, item_key, revision, body, content_hash, removed) VALUES ('{Tenant}', '{Other}', 'fragment/theirs', 1, 'Theirs.', 'ht', FALSE)");
+
+		var retrieved = await store.RetrieveAsync(Tenant, Owner, Version, "skill/demo");
+		var catalog = await store.ListAsync(Tenant, Owner, Version);
+		var theirCatalog = await store.ListAsync(Tenant, Other, Version);
+		var theirRetrieved = await store.RetrieveAsync(Tenant, Other, Version, "skill/demo");
+
+		var inner = retrieved.Fragments.Single(fragment => fragment.Key == "fragment/inner").Source;
+		await Assert.That(retrieved.Body).Contains("My inner.");
+		await Assert.That(inner.Type).IsEqualTo("override");
+		await Assert.That(inner.Revision).IsEqualTo(3);
+		await Assert.That(inner.DefaultVersion).IsEqualTo(Version);
+		await Assert.That(catalog.Items.Select(item => item.Key)).IsEquivalentTo(["fragment/inner", "fragment/mine", "fragment/outer", "skill/demo"]);
+		await Assert.That(catalog.Items.Single(item => item.Key == "fragment/mine").Source.Type).IsEqualTo("personal");
+		await Assert.That(theirCatalog.Items.Select(item => item.Key)).IsEquivalentTo(["fragment/inner", "fragment/outer", "fragment/theirs", "skill/demo"]);
+		await Assert.That(theirRetrieved.Body).DoesNotContain("My inner.");
+	}
+
+	[Test]
+	public async Task A_read_of_an_unknown_key_or_of_a_release_without_defaults_is_refused()
+	{
+		var (_, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+
+		var unknownKey = await RefusedAsync<InstructionRpcException>(() => store.RetrieveAsync(Tenant, Owner, Version, "skill/none"));
+		var noRelease = await RefusedAsync<InstructionRpcException>(() => store.RetrieveAsync(Tenant, Owner, "7.7.7", "skill/demo"));
+		var noReleaseList = await RefusedAsync<InstructionRpcException>(() => store.ListAsync(Tenant, Owner, "7.7.7"));
+		var noReleasePreview = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, "7.7.7", "skill/demo", []));
+		var noReleaseResetAll = await RefusedAsync<InstructionRpcException>(() => store.InspectResetAllAsync(Tenant, Owner, "7.7.7"));
+		var noOwner = await RefusedAsync<InstructionRpcException>(() => store.RetrieveAsync(Tenant, "", Version, "skill/demo"));
+
+		await Assert.That(unknownKey.Message).IsEqualTo("Instruction not found for release 2.0.0: skill/none");
+		await Assert.That(noRelease.Message).IsEqualTo("Instruction defaults unavailable for release: 7.7.7");
+		await Assert.That(noReleaseList.Message).IsEqualTo("Instruction defaults unavailable for release: 7.7.7");
+		await Assert.That(noReleasePreview.Message).IsEqualTo("Instruction defaults unavailable for release: 7.7.7");
+		await Assert.That(noReleaseResetAll.Message).IsEqualTo("Instruction defaults unavailable for release: 7.7.7");
+		await Assert.That(noOwner.Message).IsEqualTo("Instruction retrieval requires an authenticated owner.");
+	}
+
+	[Test]
+	public async Task A_preview_checks_its_changes_and_the_include_rules_and_splits_the_frontmatter_from_the_body()
+	{
+		var (_, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+		static PreviewInstructionChange Change(string key, string? body, string? frontmatter = null) => new() { Key = key, Body = body, Frontmatter = frontmatter };
+
+		var none = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, Version, "skill/demo", []));
+		var unknown = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("skill/none", "x")]));
+		var duplicate = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("fragment/inner", "a"), Change("fragment/inner", "b")]));
+		var withoutBody = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("fragment/inner", null)]));
+		var missing = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("fragment/inner", "<!-- include:fragment/nothing -->")]));
+		var cycle = await RefusedAsync<InstructionRpcException>(() => store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("fragment/inner", "<!-- include:fragment/outer -->")]));
+		var whole = await store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("fragment/inner", "Pending inner.\n")]);
+		var apart = await store.PreviewAsync(Tenant, Owner, Version, "skill/demo", [Change("skill/demo", "Edited <!-- include:fragment/inner -->\n", "---\nname: edited\n---\n")]);
+
+		await Assert.That(none.Message).IsEqualTo("Instruction preview requires pending changes.");
+		await Assert.That(unknown.Message).IsEqualTo("Instruction not found for release 2.0.0: skill/none");
+		await Assert.That(duplicate.Message).IsEqualTo("Invalid instruction preview change or duplicate key.");
+		await Assert.That(withoutBody.Message).IsEqualTo("Invalid instruction preview change or duplicate key.");
+		await Assert.That(missing.Message).IsEqualTo("Instruction fragment not found: fragment/nothing");
+		await Assert.That(Reason(missing)).IsEqualTo("invalid-source");
+		await Assert.That(Key(missing)).IsEqualTo("skill/demo");
+		await Assert.That(cycle.Message).IsEqualTo("Instruction fragment cycle: fragment/inner -> fragment/outer -> fragment/inner");
+		await Assert.That(whole.Frontmatter).IsEqualTo("---\nname: demo\ndescription: Demo.\n---\n");
+		await Assert.That(whole.Body).Contains("Pending inner.");
+		await Assert.That(apart.Frontmatter).IsEqualTo("---\nname: edited\n---\n");
+		await Assert.That(apart.Body).IsEqualTo("Edited Inner text.\n\n");
 	}
 }

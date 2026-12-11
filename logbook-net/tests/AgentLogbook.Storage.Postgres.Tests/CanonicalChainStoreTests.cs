@@ -343,4 +343,21 @@ public class CanonicalChainStoreTests
 		await Assert.That(after.Context.MaxMaterializationDepth).IsEqualTo(1);
 		await Assert.That(after.ContextTerm.MaxMaterializationDepth).IsEqualTo(1);
 	}
+
+	[Test]
+	public async Task An_export_holds_one_delta_per_revision_with_a_reverse_patch_and_an_unchanged_import_advances_nothing()
+	{
+		await using var runtime = await StartAsync();
+		var created = await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "initiative", Title = "Wire", Body = "One" });
+		await EditAsync(runtime, Source, (await EntityStore.GetDetailsAsync(runtime, Source, null, created.Id)).Entity, "Wire", "Two");
+
+		var bundle = await CanonicalChainStore.ExportAsync(runtime, Source);
+		var chain = bundle.Entities.Single(candidate => candidate.Head.Id == created.Id);
+		var imported = await CanonicalChainStore.ImportAsync(runtime, Source, bundle);
+
+		await Assert.That(chain.Deltas.Select(delta => delta.Revision)).IsEquivalentTo([1, 2]);
+		await Assert.That(chain.Deltas.Single(delta => delta.Revision == 2).ReversePatch.Length).IsGreaterThan(0);
+		await Assert.That(imported.EntitiesCreated).IsEmpty();
+		await Assert.That(imported.EntitiesAdvanced).IsEmpty();
+	}
 }
