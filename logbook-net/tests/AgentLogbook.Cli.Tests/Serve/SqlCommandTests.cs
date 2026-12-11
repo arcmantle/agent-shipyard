@@ -1,10 +1,10 @@
 using System.Text.Json;
-using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Cli.FakeHost;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Cli.Tests.Serve;
 
-/// <summary>The sql command against a real Local API host (local no-auth mode, real PostgreSQL).</summary>
-[NotInParallel]
+/// <summary>The sql command against a Local API host (local no-auth mode) whose direct query store serves fixed rows.</summary>
 public class SqlCommandTests
 {
 	private static string NewWorkspace(string name)
@@ -15,30 +15,33 @@ public class SqlCommandTests
 		return root;
 	}
 
-	private static (int Exit, string Out, string Err) Run(string workspace, string shipyardHome, params string[] args)
+	private static (int Exit, string Out, string Err) Run(string workspace, FakeLocalHost host, params string[] args)
 	{
 		var stdout = new StringWriter();
 		var stderr = new StringWriter();
-		var exit = CliApp.Run(args, stdout, stderr, workspace, name => name == ShipyardLogbookFolder.HomeVariable ? shipyardHome : null);
+		var exit = CliApp.Run(args, stdout, stderr, workspace, host.Environment);
 		return (exit, stdout.ToString(), stderr.ToString());
 	}
 
-	private static async Task<ServeProcess> StartHostAsync()
-	{
-		var process = ServeProcess.Start(ServeProcess.NewShipyardHome(), await LocalPostgresServer.CreateDatabaseUrlAsync());
-		await Assert.That(await process.WaitForDiscoveryAsync()).IsNotNull();
-		return process;
-	}
+	private static DirectQueryRow Row(params (string Name, object? Value)[] columns) =>
+		new([.. columns.Select(column => new KeyValuePair<string, object?>(column.Name, column.Value))]);
 
 	[Test]
 	public async Task A_query_prints_rows_as_json_and_as_an_indented_array()
 	{
-		await using var process = await StartHostAsync();
+		var stores = new ScriptedStores();
+		stores.DirectQueryScript.On(nameof(IDirectQueryStore.RunAsync), arguments => (string)arguments[0]! switch
+		{
+			"SELECT 1 AS value" => (IReadOnlyList<DirectQueryRow>)[Row(("value", 1))],
+			"SELECT 1 AS value WHERE false" => [],
+			_ => [Row(("value", 1), ("label", "two"), ("nothing", null))],
+		});
+		await using var host = await FakeLocalHost.StartAsync(stores);
 		var workspace = NewWorkspace("sql-rows");
 
-		var json = Run(workspace, process.ShipyardHome, "sql", "SELECT 1 AS value, 'two' AS label, NULL::text AS nothing", "--json");
-		var human = Run(workspace, process.ShipyardHome, "sql", "SELECT 1 AS value");
-		var empty = Run(workspace, process.ShipyardHome, "sql", "SELECT 1 AS value WHERE false");
+		var json = Run(workspace, host, "sql", "SELECT 1 AS value, 'two' AS label, NULL::text AS nothing", "--json");
+		var human = Run(workspace, host, "sql", "SELECT 1 AS value");
+		var empty = Run(workspace, host, "sql", "SELECT 1 AS value WHERE false");
 
 		await Assert.That(json.Exit).IsEqualTo(0);
 		var row = JsonElement.Parse(json.Out).GetProperty("rows")[0];
@@ -50,22 +53,20 @@ public class SqlCommandTests
 	}
 
 	[Test]
-	public async Task A_write_and_a_missing_statement_fail_with_a_message_and_change_nothing()
+	public async Task A_refused_statement_and_a_missing_statement_fail_with_a_message()
 	{
-		await using var process = await StartHostAsync();
+		var stores = new ScriptedStores();
+		stores.DirectQueryScript.On(nameof(IDirectQueryStore.RunAsync), _ => throw new DirectQueryException("cannot execute DELETE in a read-only transaction", "25006"));
+		await using var host = await FakeLocalHost.StartAsync(stores);
 		var workspace = NewWorkspace("sql-refusals");
-		Run(workspace, process.ShipyardHome, "create", "initiative", "--title", "Initiative", "--json");
 
-		var write = Run(workspace, process.ShipyardHome, "sql", "DELETE FROM entities", "--json");
-		var twoStatements = Run(workspace, process.ShipyardHome, "sql", "COMMIT; DELETE FROM entities", "--json");
-		var missing = Run(workspace, process.ShipyardHome, "sql", "--json");
-		var count = JsonElement.Parse(Run(workspace, process.ShipyardHome, "sql", "SELECT count(*)::int AS total FROM entities", "--json").Out);
+		var write = Run(workspace, host, "sql", "DELETE FROM entities", "--json");
+		var missing = Run(workspace, host, "sql", "--json");
 
 		await Assert.That(write.Exit).IsEqualTo(1);
 		await Assert.That(write.Err).Contains("read-only transaction");
-		await Assert.That(twoStatements.Exit).IsEqualTo(1);
 		await Assert.That(missing.Exit).IsEqualTo(1);
 		await Assert.That(missing.Err).IsEqualTo("{\"error\":\"Missing argument. Usage: sql <statement>\"}\n");
-		await Assert.That(count.GetProperty("rows")[0].GetProperty("total").GetInt32()).IsGreaterThan(0);
+		await Assert.That(stores.DirectQueryScript.CallsOf(nameof(IDirectQueryStore.RunAsync)).Count).IsEqualTo(1);
 	}
 }

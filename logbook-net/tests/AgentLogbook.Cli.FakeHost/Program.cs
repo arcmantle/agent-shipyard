@@ -22,14 +22,7 @@ try
 {
 	if (args is ["serve", .. var serveArguments])
 	{
-		return await ServeCommand.RunAsync(
-			serveArguments,
-			Console.Out,
-			Console.Error,
-			token => Environment.GetEnvironmentVariable(FixedAnswers.StartErrorVariable) is { Length: > 0 } error
-				? throw new LocalApiStartupException(error)
-				: LocalApiHost.StartWithStoresAsync(CliApp.Version, Environment.GetEnvironmentVariable, Environment.UserName, FixedAnswers.Create(Environment.GetEnvironmentVariable), cancellationToken: token),
-			shutdown.Token);
+		return await ServeCommand.RunAsync(serveArguments, Console.Out, Console.Error, StartAsync, shutdown.Token);
 	}
 
 	return await CliApp.RunAsync(args, Console.Out, Console.Error, shutdown.Token);
@@ -40,4 +33,20 @@ finally
 	{
 		registration.Dispose();
 	}
+}
+
+static Task<LocalApiHost> StartAsync(CancellationToken cancellationToken)
+{
+	// The start failure happens where the PostgreSQL host sets up its schema: after the start lock and the removal of a stale discovery file.
+	Task Prepare(CancellationToken token) =>
+		Environment.GetEnvironmentVariable(FixedAnswers.StartErrorVariable) is { Length: > 0 } error
+			? throw new LocalApiStartupException(error)
+			: Task.CompletedTask;
+
+	return LocalApiHost.StartWithStoresAsync(
+		CliApp.Version,
+		Environment.GetEnvironmentVariable,
+		Environment.UserName,
+		new StoreBackend(FixedAnswers.Create(Environment.GetEnvironmentVariable), Prepare: Prepare),
+		cancellationToken);
 }
