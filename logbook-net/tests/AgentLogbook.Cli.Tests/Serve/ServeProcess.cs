@@ -37,26 +37,17 @@ internal sealed class ServeProcess : IAsyncDisposable
 
 	internal static string NewShipyardHome() => Directory.CreateTempSubdirectory("serve-shipyard-").FullName;
 
-	internal static ServeProcess Start(string shipyardHome, string postgresUrl, params (string Name, string Value)[] extraEnvironment) =>
-		StartCommand(["serve"], shipyardHome, postgresUrl, extraEnvironment);
+	internal static ServeProcess Start(string shipyardHome, params (string Name, string Value)[] extraEnvironment) =>
+		StartCommand(["serve"], shipyardHome, extraEnvironment);
 
 	/// <summary>Runs a command of the tool that keeps the Local API host in the foreground, such as <c>site --foreground</c>.</summary>
-	internal static ServeProcess StartCommand(string[] words, string shipyardHome, string postgresUrl, params (string Name, string Value)[] extraEnvironment)
+	internal static ServeProcess StartCommand(string[] words, string shipyardHome, params (string Name, string Value)[] extraEnvironment)
 	{
-		var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-		};
-		info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "AgentLogbook.Cli.dll"));
-		foreach (var word in words)
-		{
-			info.ArgumentList.Add(word);
-		}
+		var info = FakeTool.StartInfo(words);
+		info.RedirectStandardOutput = true;
+		info.RedirectStandardError = true;
 
 		info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;
-		info.Environment[LocalPostgresSelection.UrlVariable] = postgresUrl;
 		foreach (var (name, value) in extraEnvironment)
 		{
 			info.Environment[name] = value;

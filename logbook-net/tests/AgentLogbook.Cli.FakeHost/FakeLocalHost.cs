@@ -1,0 +1,62 @@
+using AgentLogbook.Api;
+using AgentLogbook.Core.LocalApi;
+using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Storage;
+
+namespace AgentLogbook.Cli.FakeHost;
+
+/// <summary>
+/// A Local API host inside the test process: the shared start (lock, discovery file, stop path) on the stores of the test and no database.
+/// CLI and MCP processes find it through the discovery file in <see cref="ShipyardHome"/> and talk to it over HTTP, as they talk to the
+/// real host.
+/// </summary>
+public sealed class FakeLocalHost : IAsyncDisposable
+{
+	private readonly LocalApiHost host;
+
+	private FakeLocalHost(LocalApiHost host, string shipyardHome, ScriptedStores stores)
+	{
+		this.host = host;
+		ShipyardHome = shipyardHome;
+		Stores = stores;
+		Folder = ShipyardLogbookFolder.Resolve(Environment, shipyardHome);
+	}
+
+	public string ShipyardHome { get; }
+
+	public ScriptedStores Stores { get; }
+
+	public ShipyardLogbookFolder Folder { get; }
+
+	public string Url => host.Discovery.Url;
+
+	/// <summary>The environment of a command that runs against this host: only the Shipyard data folder.</summary>
+	public string? Environment(string name) => name == ShipyardLogbookFolder.HomeVariable ? ShipyardHome : null;
+
+	public static string NewShipyardHome() => Directory.CreateTempSubdirectory("fake-shipyard-").FullName;
+
+	/// <summary>Starts the host with <paramref name="stores"/> as tool <paramref name="toolVersion"/> (the version of the CLI by default).</summary>
+	public static async Task<FakeLocalHost> StartAsync(ScriptedStores stores, string? shipyardHome = null, string? toolVersion = null)
+	{
+		shipyardHome ??= NewShipyardHome();
+		var host = await LocalApiHost.StartWithStoresAsync(
+			toolVersion ?? CliApp.Version,
+			name => name == ShipyardLogbookFolder.HomeVariable ? shipyardHome : null,
+			System.Environment.UserName,
+			stores);
+		return new FakeLocalHost(host, shipyardHome, stores);
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		await host.DisposeAsync();
+		try
+		{
+			Directory.Delete(ShipyardHome, recursive: true);
+		}
+		catch (IOException)
+		{
+			// A temporary folder that stays is not a test failure.
+		}
+	}
+}

@@ -9,38 +9,40 @@ internal static class CliProcess
 {
 	private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
 
-	internal static Process Start(string workspace, string shipyardHome, string? postgresUrl, params string[] args)
-	{
-		var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-			WorkingDirectory = workspace,
-		};
-		info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "AgentLogbook.Cli.dll"));
-		foreach (var argument in args)
-		{
-			info.ArgumentList.Add(argument);
-		}
+	internal static Process Start(string workspace, string shipyardHome, params string[] args) =>
+		StartWith(workspace, shipyardHome, [], args);
 
-		foreach (var name in new[] { "AGENT_LOGBOOK_API_URL", "AGENT_SHIPYARD_PROJECT_IDENTITY", "AGENT_ISSUES_PROJECT_IDENTITY", LocalPostgresSelection.UrlVariable })
+	/// <summary>Starts the command with extra environment variables, for example the settings of the fake host.</summary>
+	internal static Process StartWith(string workspace, string shipyardHome, (string Name, string Value)[] environment, params string[] args)
+	{
+		var info = FakeTool.StartInfo(args);
+		info.RedirectStandardOutput = true;
+		info.RedirectStandardError = true;
+		info.WorkingDirectory = workspace;
+
+		foreach (var name in new[] { "AGENT_LOGBOOK_API_URL", "AGENT_SHIPYARD_PROJECT_IDENTITY", "AGENT_ISSUES_PROJECT_IDENTITY" })
 		{
 			info.Environment.Remove(name);
 		}
 
 		info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;
-		if (postgresUrl is not null)
+		foreach (var (name, value) in environment)
 		{
-			info.Environment[LocalPostgresSelection.UrlVariable] = postgresUrl;
+			info.Environment[name] = value;
 		}
 
 		return Process.Start(info) ?? throw new InvalidOperationException("The CLI process did not start.");
 	}
 
-	internal static async Task<(int Exit, string Out, string Err)> RunAsync(string workspace, string shipyardHome, string? postgresUrl, params string[] args)
+	internal static async Task<(int Exit, string Out, string Err)> RunAsync(string workspace, string shipyardHome, params string[] args)
 	{
-		using var process = Start(workspace, shipyardHome, postgresUrl, args);
+		using var process = Start(workspace, shipyardHome, args);
+		return await WaitAsync(process);
+	}
+
+	internal static async Task<(int Exit, string Out, string Err)> RunWithAsync(string workspace, string shipyardHome, (string Name, string Value)[] environment, params string[] args)
+	{
+		using var process = StartWith(workspace, shipyardHome, environment, args);
 		return await WaitAsync(process);
 	}
 

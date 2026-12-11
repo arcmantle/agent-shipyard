@@ -48,22 +48,13 @@ internal sealed class McpProcess : IAsyncDisposable
 	/// Starts the process in <paramref name="workspace"/>. <paramref name="answerServerRequest"/> answers the requests that the server sends to the host,
 	/// by method name (for example <c>roots/list</c>); it returns the <c>result</c>.
 	/// </summary>
-	internal static McpProcess Start(string workspace, string? shipyardHome, string[] arguments, Func<string, JsonNode?>? answerServerRequest = null, string? apiUrl = null, string? postgresUrl = null)
+	internal static McpProcess Start(string workspace, string? shipyardHome, string[] arguments, Func<string, JsonNode?>? answerServerRequest = null, string? apiUrl = null)
 	{
-		var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-		{
-			RedirectStandardInput = true,
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-			WorkingDirectory = workspace,
-		};
-		info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "AgentLogbook.Cli.dll"));
-		info.ArgumentList.Add("--mcp");
-		foreach (var argument in arguments)
-		{
-			info.ArgumentList.Add(argument);
-		}
+		var info = FakeTool.StartInfo(["--mcp", .. arguments]);
+		info.RedirectStandardInput = true;
+		info.RedirectStandardOutput = true;
+		info.RedirectStandardError = true;
+		info.WorkingDirectory = workspace;
 
 		foreach (var name in new[] { "AGENT_LOGBOOK_API_URL", "AGENT_SHIPYARD_PROJECT_IDENTITY", "AGENT_ISSUES_PROJECT_IDENTITY" })
 		{
@@ -73,12 +64,6 @@ internal sealed class McpProcess : IAsyncDisposable
 		if (shipyardHome is not null)
 		{
 			info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;
-		}
-
-		info.Environment.Remove(LocalPostgresSelection.UrlVariable);
-		if (postgresUrl is not null)
-		{
-			info.Environment[LocalPostgresSelection.UrlVariable] = postgresUrl;
 		}
 
 		if (apiUrl is not null)
