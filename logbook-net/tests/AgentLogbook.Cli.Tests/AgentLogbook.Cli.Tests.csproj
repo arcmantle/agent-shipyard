@@ -14,6 +14,6 @@
     <ProjectReference Include="../AgentLogbook.Cli.FakeHost/AgentLogbook.Cli.FakeHost.csproj" />
   </ItemGroup>
   <ItemGroup Label="TEMP">
-    <Compile Remove="Host/**;AutoStart/LocalApiAutoStartTests.cs;AutoStart/HostReplacementTests.cs;Site/**;Serve/ServeCommandTests.cs;Serve/ExportImportCommandTests.cs;Serve/SqlCommandTests.cs;Mcp/McpServerTests.cs;Mcp/McpInstructionToolTests.cs" />
+    <Compile Remove="Host/**;AutoStart/LocalApiAutoStartTests.cs;AutoStart/HostReplacementTests.cs;Site/**;Serve/ServeCommandTests.cs;Serve/SqlCommandTests.cs;Mcp/McpServerTests.cs;Mcp/McpInstructionToolTests.cs" />
   </ItemGroup>
 </Project>
