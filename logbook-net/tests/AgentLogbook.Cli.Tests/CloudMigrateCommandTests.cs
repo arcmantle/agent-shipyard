@@ -23,23 +23,40 @@ public class CloudMigrateCommandTests
 	/// <summary>A loopback JSON-RPC service. It records each call and answers from <paramref name="answers"/>.</summary>
 	private sealed class FakeRpcService : IDisposable
 	{
-		private readonly HttpListener listener = new();
+		private readonly HttpListener listener;
 		private readonly Func<string, object?> answers;
 		private readonly Task loop;
 
 		public FakeRpcService(Func<string, object?> answers)
 		{
 			this.answers = answers;
-			var port = 0;
-			using (var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+			// The port is free when it is picked and another test can take it before the listener binds it, so a taken port gets a new try.
+			for (var attempt = 1; ; attempt++)
 			{
-				probe.Start();
-				port = ((IPEndPoint)probe.LocalEndpoint).Port;
+				int port;
+				using (var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+				{
+					probe.Start();
+					port = ((IPEndPoint)probe.LocalEndpoint).Port;
+				}
+
+				var candidate = new HttpListener();
+				candidate.Prefixes.Add($"http://127.0.0.1:{port}/");
+				try
+				{
+					candidate.Start();
+				}
+				catch (HttpListenerException) when (attempt < 10)
+				{
+					candidate.Close();
+					continue;
+				}
+
+				listener = candidate;
+				Url = $"http://127.0.0.1:{port}";
+				break;
 			}
 
-			Url = $"http://127.0.0.1:{port}";
-			listener.Prefixes.Add(Url + "/");
-			listener.Start();
 			loop = Task.Run(Serve);
 		}
 
