@@ -1,14 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Storage;
 using Microsoft.AspNetCore.Http;
-using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace AgentLogbook.Api.Tests;
 
-/// <summary>The mode boundary of the direct query endpoint, through real API requests against real PostgreSQL.</summary>
+/// <summary>
+/// The HTTP shape and the mode boundary of the direct query endpoint, through real API requests and a fake <see cref="IDirectQueryStore"/>.
+/// The database behavior (read-only transaction, one statement, row limit, SQL state, value types) is in the storage tests.
+/// </summary>
 public class DirectQueryTests
 {
 	/// <summary>A deployment provider: it authenticates a user with the admin role and never runs without a login.</summary>
@@ -21,14 +25,52 @@ public class DirectQueryTests
 		public ValueTask<ApiIdentity?> AuthenticateAsync(HttpContext context) => ValueTask.FromResult<ApiIdentity?>(new ApiIdentity("tenant", "admin"));
 	}
 
-	private static async Task<RunningApiHost> StartAsync(IAuthProvider auth) =>
-		await ApiHost.StartAsync(new ApiHostOptions
+	/// <summary>Answers each statement with the result or the failure that the test sets, and records the statements.</summary>
+	private sealed class FakeDirectQueryStore(Func<string, IReadOnlyList<DirectQueryRow>> answer) : IDirectQueryStore
+	{
+		public List<string> Statements { get; } = [];
+
+		public Task<IReadOnlyList<DirectQueryRow>> RunAsync(string statement, CancellationToken cancellationToken = default)
+		{
+			Statements.Add(statement);
+			return Task.FromResult(answer(statement));
+		}
+	}
+
+#pragma warning disable CA1852 // DispatchProxy creates a subclass, so the type cannot be sealed.
+	private class UnusedStore : DispatchProxy
+	{
+		protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+			throw new InvalidOperationException($"{targetMethod?.DeclaringType?.Name}.{targetMethod?.Name} is not part of this test.");
+	}
+
+#pragma warning restore CA1852
+
+	private sealed class UnusedStores : ILogbookStores
+	{
+		public IEntityStore Entities { get; } = DispatchProxy.Create<IEntityStore, UnusedStore>();
+		public ICanonicalChainStore CanonicalChains { get; } = DispatchProxy.Create<ICanonicalChainStore, UnusedStore>();
+		public IMigrationBundleStore Migrations { get; } = DispatchProxy.Create<IMigrationBundleStore, UnusedStore>();
+		public IWorkspaceInitializer Workspaces { get; } = DispatchProxy.Create<IWorkspaceInitializer, UnusedStore>();
+		public IProspectorSettingsStore ProspectorSettings { get; } = DispatchProxy.Create<IProspectorSettingsStore, UnusedStore>();
+		public IInstructionStore Instructions { get; } = DispatchProxy.Create<IInstructionStore, UnusedStore>();
+		public ITenantAdmin Tenants { get; } = DispatchProxy.Create<ITenantAdmin, UnusedStore>();
+	}
+
+	private static DirectQueryRow Row(params (string Name, object? Value)[] columns) =>
+		new(columns.Select(column => new KeyValuePair<string, object?>(column.Name, column.Value)).ToArray());
+
+	private static Task<RunningApiHost> StartAsync(IAuthProvider auth, IDirectQueryStore store) =>
+		ApiHost.StartAsync(new ApiHostOptions
 		{
 			AuthProvider = auth,
-			DataSource = NpgsqlDataSource.Create((await ApiPostgresServer.Container()).GetConnectionString()),
+			Stores = new UnusedStores(),
+			DirectQueryStore = store,
 			ToolVersion = "9.9.9",
 			ListenAddress = IPAddress.Loopback,
 		});
+
+	private static Task<RunningApiHost> StartLocalAsync(IDirectQueryStore store) => StartAsync(LocalNoAuthProvider.Enable("tester"), store);
 
 	private static async Task<HttpResponseMessage> QueryAsync(RunningApiHost host, string statement)
 	{
@@ -36,14 +78,22 @@ public class DirectQueryTests
 		return await client.PostAsJsonAsync("/direct-query", new { statement });
 	}
 
-	[Test]
-	public async Task The_explicitly_enabled_local_host_runs_a_direct_query_and_returns_typed_rows()
+	private static async Task<JsonElement> ErrorAsync(HttpResponseMessage response)
 	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
+		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		return body.RootElement.GetProperty("error").Clone();
+	}
 
-		var response = await QueryAsync(host, "SELECT 1 AS one, 'a' AS text, NULL::int AS nothing, true AS flag");
+	[Test]
+	public async Task The_explicitly_enabled_local_host_passes_the_statement_to_the_store_and_returns_typed_rows()
+	{
+		var store = new FakeDirectQueryStore(_ => [Row(("one", 1), ("text", "a"), ("nothing", null), ("flag", true))]);
+		await using var host = await StartLocalAsync(store);
+
+		var response = await QueryAsync(host, "SELECT the statement");
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(store.Statements.Single()).IsEqualTo("SELECT the statement");
 		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 		var row = body.RootElement.GetProperty("rows")[0];
 		await Assert.That(row.GetProperty("one").GetInt32()).IsEqualTo(1);
@@ -55,7 +105,7 @@ public class DirectQueryTests
 	[Test]
 	public async Task A_statement_without_rows_returns_an_empty_rows_array()
 	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
+		await using var host = await StartLocalAsync(new FakeDirectQueryStore(_ => []));
 
 		var response = await QueryAsync(host, "SELECT 1 WHERE false");
 
@@ -66,39 +116,78 @@ public class DirectQueryTests
 	[Test]
 	public async Task A_deployment_host_has_no_direct_query_endpoint_even_for_an_authenticated_admin()
 	{
-		await using var host = await StartAsync(new DeploymentAuthProvider());
+		var store = new FakeDirectQueryStore(_ => [Row(("one", 1))]);
+		await using var host = await StartAsync(new DeploymentAuthProvider(), store);
 
 		var response = await QueryAsync(host, "SELECT 1");
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
 		await Assert.That(await response.Content.ReadAsStringAsync()).DoesNotContain("rows");
+		await Assert.That(store.Statements).IsEmpty();
 	}
 
 	[Test]
-	public async Task A_failing_query_returns_structured_failure_information()
+	public async Task A_store_refusal_is_a_bad_request_with_the_message_and_the_SQL_state()
 	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
+		await using var host = await StartLocalAsync(new FakeDirectQueryStore(_ => throw new DirectQueryException("relation does not exist", "42P01")));
 
-		var response = await QueryAsync(host, "SELECT * FROM table_that_does_not_exist");
+		var response = await QueryAsync(host, "SELECT 1");
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-		await Assert.That(body.RootElement.TryGetProperty("rows", out _)).IsFalse();
-		var error = body.RootElement.GetProperty("error");
+		var error = await ErrorAsync(response);
 		await Assert.That(error.GetProperty("sqlState").GetString()).IsEqualTo("42P01");
-		await Assert.That(error.GetProperty("message").GetString()).Contains("table_that_does_not_exist");
+		await Assert.That(error.GetProperty("message").GetString()).IsEqualTo("relation does not exist");
 	}
 
 	[Test]
-	public async Task A_result_over_the_row_limit_is_a_structured_failure()
+	public async Task A_store_refusal_without_a_SQL_state_has_a_null_SQL_state()
 	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
+		await using var host = await StartLocalAsync(new FakeDirectQueryStore(_ => throw new DirectQueryException("Add a LIMIT clause.")));
 
-		var response = await QueryAsync(host, $"SELECT generate_series(1, {DirectQuery.MaxRows + 1}) AS n");
+		var response = await QueryAsync(host, "SELECT 1");
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-		await Assert.That(body.RootElement.GetProperty("error").GetProperty("message").GetString()).Contains("LIMIT");
+		var error = await ErrorAsync(response);
+		await Assert.That(error.GetProperty("sqlState").ValueKind).IsEqualTo(JsonValueKind.Null);
+		await Assert.That(error.GetProperty("message").GetString()).Contains("LIMIT");
+	}
+
+	[Test]
+	public async Task A_store_timeout_is_a_request_timeout()
+	{
+		await using var host = await StartLocalAsync(new FakeDirectQueryStore(_ => throw new DirectQueryTimeoutException("The statement did not finish.")));
+
+		var response = await QueryAsync(host, "SELECT 1");
+
+		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.RequestTimeout);
+		await Assert.That((await ErrorAsync(response)).GetProperty("message").GetString()).IsEqualTo("The statement did not finish.");
+	}
+
+	[Test]
+	public async Task An_unexpected_store_failure_is_an_internal_error_with_a_structured_body()
+	{
+		await using var host = await StartLocalAsync(new FakeDirectQueryStore(_ => throw new InvalidOperationException("store is broken")));
+
+		var response = await QueryAsync(host, "SELECT 1");
+
+		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.InternalServerError);
+		await Assert.That((await ErrorAsync(response)).GetProperty("message").GetString()).IsEqualTo("store is broken");
+	}
+
+	[Test]
+	public async Task A_value_that_cannot_be_written_as_JSON_is_a_structured_failure_not_an_empty_error()
+	{
+		await using var host = await StartLocalAsync(new FakeDirectQueryStore(_ => [Row(("loop", new Cycle()))]));
+
+		var response = await QueryAsync(host, "SELECT 1");
+
+		await Assert.That(response.IsSuccessStatusCode).IsFalse();
+		await Assert.That((await ErrorAsync(response)).GetProperty("message").GetString()).IsNotNull();
+	}
+
+	private sealed class Cycle
+	{
+		public Cycle Self => this;
 	}
 
 	[Test]
@@ -134,7 +223,8 @@ public class DirectQueryTests
 	[Test]
 	public async Task A_cross_origin_style_request_is_refused()
 	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
+		var store = new FakeDirectQueryStore(_ => []);
+		await using var host = await StartLocalAsync(store);
 		using var client = new HttpClient { BaseAddress = host.Url };
 
 		var plainText = await client.PostAsync("/direct-query", new StringContent("""{"statement":"SELECT 1"}""", System.Text.Encoding.UTF8, "text/plain"));
@@ -147,30 +237,7 @@ public class DirectQueryTests
 
 		await Assert.That(plainText.StatusCode).IsEqualTo(HttpStatusCode.UnsupportedMediaType);
 		await Assert.That(rebindResponse.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
-	}
-
-	[Test]
-	public async Task Duplicate_column_names_are_a_structured_failure()
-	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
-
-		var response = await QueryAsync(host, "SELECT 1 AS a, 2 AS a");
-
-		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-		await Assert.That(body.RootElement.GetProperty("error").GetProperty("message").GetString()).Contains("duplicate");
-	}
-
-	[Test]
-	public async Task A_value_type_that_cannot_be_returned_is_a_structured_failure_not_an_empty_error()
-	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
-
-		var response = await QueryAsync(host, "SELECT '1.2.3.4'::inet AS address");
-
-		var text = await response.Content.ReadAsStringAsync();
-		using var body = JsonDocument.Parse(text);
-		await Assert.That(body.RootElement.TryGetProperty(response.IsSuccessStatusCode ? "rows" : "error", out _)).IsTrue();
+		await Assert.That(store.Statements).IsEmpty();
 	}
 
 	[Test]
@@ -179,30 +246,14 @@ public class DirectQueryTests
 	[Arguments("not json")]
 	public async Task A_request_without_a_statement_is_a_structured_failure(string requestBody)
 	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
+		var store = new FakeDirectQueryStore(_ => []);
+		await using var host = await StartLocalAsync(store);
 		using var client = new HttpClient { BaseAddress = host.Url };
 
 		var response = await client.PostAsync("/direct-query", new StringContent(requestBody, System.Text.Encoding.UTF8, "application/json"));
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-		await Assert.That(body.RootElement.GetProperty("error").GetProperty("message").GetString()).IsNotNull();
-	}
-
-	[Test]
-	[Arguments("CREATE TABLE direct_query_write (id int)")]
-	[Arguments("COMMIT; CREATE TABLE direct_query_escape (id int)")]
-	[Arguments("SELECT 1; CREATE TABLE direct_query_escape (id int)")]
-	[Arguments("SET TRANSACTION READ WRITE; CREATE TABLE direct_query_escape (id int)")]
-	public async Task A_direct_query_cannot_change_the_database(string statement)
-	{
-		await using var host = await StartAsync(LocalNoAuthProvider.Enable("tester"));
-
-		var response = await QueryAsync(host, statement);
-
-		await Assert.That(response.IsSuccessStatusCode).IsFalse();
-		var check = await QueryAsync(host, "SELECT count(*)::int AS n FROM pg_tables WHERE tablename LIKE 'direct_query_%'");
-		using var body = JsonDocument.Parse(await check.Content.ReadAsStringAsync());
-		await Assert.That(body.RootElement.GetProperty("rows")[0].GetProperty("n").GetInt32()).IsEqualTo(0);
+		await Assert.That((await ErrorAsync(response)).GetProperty("message").GetString()).IsNotNull();
+		await Assert.That(store.Statements).IsEmpty();
 	}
 }

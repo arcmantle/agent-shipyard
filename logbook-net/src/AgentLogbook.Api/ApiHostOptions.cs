@@ -22,6 +22,12 @@ public sealed class ApiHostOptions
 	/// </summary>
 	public AgentLogbook.Storage.ILogbookStores? Stores { get; init; }
 
+	/// <summary>
+	/// The store that the Local API host direct query endpoint uses. Null builds the PostgreSQL store from <see cref="DataSource"/>.
+	/// A host with neither has no direct query endpoint.
+	/// </summary>
+	public AgentLogbook.Storage.IDirectQueryStore? DirectQueryStore { get; init; }
+
 	public required string ToolVersion { get; init; }
 
 	/// <summary>The RPC methods that the host serves. Null serves the methods of this release.</summary>
@@ -47,6 +53,10 @@ public sealed class ApiHostOptions
 	/// <summary>The stores that the host uses: <see cref="Stores"/>, or the PostgreSQL stores on <see cref="DataSource"/>.</summary>
 	internal AgentLogbook.Storage.ILogbookStores ResolveStores() =>
 		Stores ?? new AgentLogbook.Storage.Postgres.PostgresLogbookStores(DataSource!);
+
+	/// <summary>The direct query store of the host: <see cref="DirectQueryStore"/>, or the PostgreSQL store on <see cref="DataSource"/>, or null.</summary>
+	internal AgentLogbook.Storage.IDirectQueryStore? ResolveDirectQueryStore() =>
+		DirectQueryStore ?? (DataSource is { } source ? new AgentLogbook.Storage.Postgres.PostgresDirectQueryStore(source) : null);
 
 	internal void Validate()
 	{

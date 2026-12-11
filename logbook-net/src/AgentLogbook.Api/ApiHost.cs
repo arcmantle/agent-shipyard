@@ -76,9 +76,9 @@ public static class ApiHost
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
 		// whatever role a user has, because the route does not exist.
-		if (options.AuthProvider is LocalNoAuthProvider && options.DataSource is { } directQuerySource)
+		if (options.AuthProvider is LocalNoAuthProvider && options.ResolveDirectQueryStore() is { } directQueryStore)
 		{
-			DirectQuery.Map(endpoints, directQuerySource);
+			DirectQuery.Map(endpoints, directQueryStore);
 		}
 
 		if (options.AuthProvider is LocalNoAuthProvider && options.OnStopRequested is { } requestStop)
