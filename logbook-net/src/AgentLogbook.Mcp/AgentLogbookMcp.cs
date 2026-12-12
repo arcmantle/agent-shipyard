@@ -73,7 +73,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_create",
-						Description = "Create or update tracker context text. Set request.resource to context with title and summary, an optional scopeRef, and expectedRevision with expectedContentHash to update an existing glossary.",
+						Description = "Create an entity, issue comment, or Plan entry, or create or update tracker context text. Set request.resource to select the resource and provide its typed fields.",
 					}),
 				McpServerTool.Create(
 					tools.ResourceEditAsync,

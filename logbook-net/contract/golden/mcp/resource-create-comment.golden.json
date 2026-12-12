@@ -1,0 +1,70 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"comment": {
+							"contentHash": "338d0820b2e27745cc553f0283f090e1289d8f4dcf53771d1aeb7395ead6072f",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"issueId": "<uuid#3>",
+							"reference": "<ref#1>",
+							"referencedIssueIds": [],
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"tombstone": false,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool resource_create: Too small: expected string to have >=1 characters at request.body",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Entity not found: ISSUE_NOSUCHISSUE",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

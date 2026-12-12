@@ -1,0 +1,100 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"entity": {
+							"category": "technical",
+							"contentHash": "ac5713a1512f768803332b3827296f8e9a4d54972253b8fd3436a8a7739013eb",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"kind": "issue",
+							"priority": "high",
+							"reference": "<ref#1>",
+							"revision": 1,
+							"shortReference": "<sref#1>",
+							"status": "todo",
+							"title": "Created by MCP",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"entity": {
+							"category": null,
+							"contentHash": "12a42e99cbbf90fdac4f27381722d7fa1540cd395055f35782c8f57a354e6a70",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#3>",
+							"kind": "issue",
+							"priority": null,
+							"reference": "<ref#2>",
+							"revision": 1,
+							"shortReference": "<sref#2>",
+							"status": "todo",
+							"title": "Second by MCP",
+							"type": null,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool resource_create: Too small: expected string to have >=1 characters at request.title",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Entity not found: NOSUCHPARENT",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

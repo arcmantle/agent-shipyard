@@ -1,0 +1,118 @@
+{
+	"id": "mcp/resource-create-entity",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-entity-create"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Target issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "target"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "entity",
+						"kind": "issue",
+						"title": "Created by MCP",
+						"body": "The body.",
+						"parentId": "${initiative.reference}",
+						"category": "technical",
+						"priority": "high"
+					}
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "entity",
+						"kind": "issue",
+						"title": "Second by MCP",
+						"parentId": "${initiative.reference}",
+						"links": [
+							{
+								"relationType": "blocks",
+								"targetId": "${target.reference}"
+							}
+						]
+					}
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "entity",
+						"kind": "issue",
+						"title": ""
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "entity",
+						"kind": "issue",
+						"title": "Orphan parent",
+						"parentId": "NOSUCHPARENT"
+					}
+				}
+			}
+		}
+	]
+}

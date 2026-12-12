@@ -1,0 +1,100 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"entry": {
+							"contentHash": "1fde3cb8849c0e4b277c76ec5832b65b7d22a4d50b954529b89840ec1881835d",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#2>",
+							"planId": "<uuid#3>",
+							"reference": "<ref#1>",
+							"referencedEntityIds": [],
+							"revision": 1,
+							"role": "decision",
+							"scopeDirection": null,
+							"shortReference": "<sref#1>",
+							"supersededEntryIds": [],
+							"tombstone": false,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"structuredContent": {
+						"entry": {
+							"contentHash": "57a2fe823cf6bbcf864c021d94855739dbe441066d8bdf2eb5958518edd07af3",
+							"createdAt": "<timestamp>",
+							"createdBy": "<uuid#1>",
+							"id": "<uuid#4>",
+							"planId": "<uuid#3>",
+							"reference": "<ref#2>",
+							"referencedEntityIds": [],
+							"revision": 1,
+							"role": "scope",
+							"scopeDirection": "included",
+							"shortReference": "<sref#2>",
+							"supersededEntryIds": [],
+							"tombstone": false,
+							"updatedAt": "<timestamp>",
+							"updatedBy": "<uuid#1>"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "MCP error -32602: Input validation error: Invalid arguments for tool resource_create: Invalid option: expected one of \"question\"|\"decision\"|\"scope\"|\"constraint\"|\"preference\"|\"consideration\" at request.role",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Plan not found: <ref#3>",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

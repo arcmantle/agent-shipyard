@@ -85,23 +85,6 @@ internal sealed partial class AgentLogbookTools
 		}
 	}
 
-	/// <summary>Creates or updates the title and the summary text of a glossary.</summary>
-	public Task<CallToolResult> ResourceCreateAsync(McpServer server, ResourceCreateRequest request, CancellationToken cancellationToken) =>
-		RunEntityToolAsync(server, "Resource create failed.", async store =>
-		{
-			if (request.Resource != "context")
-			{
-				throw new ToolInputException($"Unsupported resource: {request.Resource}. This release creates the context resource only.");
-			}
-
-			if (string.IsNullOrEmpty(request.Title) || string.IsNullOrEmpty(request.Summary) || request.ScopeRef is "" || request.ExpectedRevision is <= 0 || request.ExpectedContentHash is "")
-			{
-				throw new ToolInputException("Invalid resource_create input: a context needs title and summary, and takes an optional scopeRef, a positive expectedRevision and an expectedContentHash.");
-			}
-
-			return (object)await store.UpsertContextAsync(new UpsertContextRequest(request.ScopeRef, request.Title, request.Summary, null, request.ExpectedRevision, request.ExpectedContentHash), cancellationToken);
-		}, cancellationToken);
-
 	/// <summary>The removal of a term. The term stays as a tombstone.</summary>
 	private static async Task<object> ForgetContextTermAsync(HttpStore store, ResourceDeleteRequest request, CancellationToken cancellationToken)
 	{
@@ -136,27 +119,4 @@ public sealed record ResourceBodyRequest
 
 	[System.ComponentModel.Description("The documentHash of the previous part. Required with offset.")]
 	public string? DocumentHash { get; init; }
-}
-
-/// <summary>The input of <c>resource_create</c>: the text of a glossary. The other resources of the TypeScript tool are not ported yet.</summary>
-public sealed record ResourceCreateRequest
-{
-	[System.ComponentModel.Description("The resource kind: context.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("context")]
-	public required string Resource { get; init; }
-
-	[System.ComponentModel.Description("The ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
-	public string? ScopeRef { get; init; }
-
-	[System.ComponentModel.Description("The title of the glossary. Required.")]
-	public string? Title { get; init; }
-
-	[System.ComponentModel.Description("The summary text of the glossary. Required.")]
-	public string? Summary { get; init; }
-
-	[System.ComponentModel.Description("The revision that the update starts from. Omit to create the glossary.")]
-	public int? ExpectedRevision { get; init; }
-
-	[System.ComponentModel.Description("The content hash that the update starts from.")]
-	public string? ExpectedContentHash { get; init; }
 }
