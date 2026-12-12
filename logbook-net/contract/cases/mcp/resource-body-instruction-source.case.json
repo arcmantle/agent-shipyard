@@ -1,0 +1,127 @@
+{
+	"id": "mcp/resource-body-instruction-source",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-body-instruction"
+	},
+	"needsStore": true,
+	"instructionRelease": true,
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_body",
+				"arguments": {
+					"request": {
+						"resource": "instructionSource",
+						"key": "fragment/inner"
+					}
+				}
+			},
+			"pick": [
+				"/content/1"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "instruction_update",
+				"arguments": {
+					"request": {
+						"action": "save",
+						"key": "fragment/inner",
+						"body": "Edited inner.\n",
+						"expectedRevision": 1
+					}
+				}
+			},
+			"omit": [
+				"/content/0/text",
+				"/structuredContent"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_body",
+				"arguments": {
+					"request": {
+						"resource": "instructionSource",
+						"key": "fragment/inner"
+					}
+				}
+			},
+			"pick": [
+				"/content/1"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_body",
+				"arguments": {
+					"request": {
+						"resource": "instructionSource",
+						"key": "fragment/inner",
+						"revision": 2
+					}
+				}
+			},
+			"pick": [
+				"/content/1"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_body",
+				"arguments": {
+					"request": {
+						"resource": "instructionSource",
+						"key": "fragment/inner",
+						"revision": 1
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_body",
+				"arguments": {
+					"request": {
+						"resource": "instructionSource",
+						"key": "fragment/nosuch"
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_body",
+				"arguments": {
+					"request": {
+						"resource": "instructionSource",
+						"key": "fragment/inner",
+						"revision": 9
+					}
+				}
+			}
+		}
+	]
+}

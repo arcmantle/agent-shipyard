@@ -1,0 +1,89 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": {
+						"1": {
+							"text": "Use PostgreSQL.\n",
+							"type": "text"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": {
+						"1": {
+							"text": "Which storage engine?\n",
+							"type": "text"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Plan entry not found: PLAN_ENTRY_NOSUCHENTRY",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Plan-entry revision 7 is unavailable.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Continuation requires documentHash. Discard all parts and restart resource_body without offset and documentHash.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}

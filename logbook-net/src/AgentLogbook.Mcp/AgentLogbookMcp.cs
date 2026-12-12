@@ -107,11 +107,11 @@ public static class AgentLogbookMcp
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
-					tools.ResourceBodyAsync,
+					tools.ResourceBodyReadAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_body",
-						Description = "Read complete current or historical resource text in parts within 65536 UTF-8 JSON bytes. Set request.resource to context or contextTerm and supply its identifiers. The first text block is metadata; the second is Markdown. Copy nextOffset into request.offset with the same resource, revision, and documentHash until null. Read all parts before use. On a changed document, discard all parts and restart without offset and documentHash.",
+						Description = "Read complete current or historical resource text in parts within 65536 UTF-8 JSON bytes. Set request.resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supply its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. The first text block is metadata; the second is Markdown. Copy nextOffset into request.offset with the same resource, revision, and documentHash until null. Read all parts before use. On a changed document, discard all parts and restart without offset and documentHash.",
 						ReadOnly = true,
 					}),
 				McpServerTool.Create(
