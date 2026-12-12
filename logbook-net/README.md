@@ -20,7 +20,7 @@ tests/verify-packed-tool.sh                # required gate: pack, install in an 
 - `parity`: `tools/check-slices.ts` (coverage, every parity case, and the storage-driver groups of the claimed slices) once against the build output and once against the installed packed tool.
 - `parity-gate`: the parity corpus of `tests/AgentLogbook.Contract.Tests` (see "Test layout and database gates" below).
 
-`logbook-net-drift.yml` (TypeScript drift against the golden files) and `logbook-net-coverage.yml` (build output) stay separate checks of the same paths. Run the skeleton script alone with `AGENT_LOGBOOK_LOCAL_PG_URL=<postgres url of an empty database owner without superuser right> tests/verify-packed-skeleton.sh`.
+`logbook-net-coverage.yml` (build output) stays a separate check of the same paths. The golden files are .NET answers. When you change behavior on purpose, run the update mode in the same commit: `bun src/parity.ts check --update` (from `logbook-net/tools`). See `tools/README.md`. Run the skeleton script alone with `AGENT_LOGBOOK_LOCAL_PG_URL=<postgres url of an empty database owner without superuser right> tests/verify-packed-skeleton.sh`.
 
 The package is one framework-dependent `any` tool. It has no RID-specific or Native AOT build and only the `agent-logbook` command.
 
@@ -31,7 +31,7 @@ Guides (install, MCP, auth, API, local development, database): [docs/README.md](
 `tests/AgentLogbook.Contract.Tests` (TUnit, part of `AgentLogbook.slnx`) runs the Bun parity tools from `dotnet test`. It needs Bun on the PATH and Docker. It starts its own PostgreSQL (Testcontainers) and a Local API host from the build output, and it repeats no logic of the tools:
 
 - `CoverageTests`: `tools/src/coverage.ts`. It fails on an unclassified surface or a claimed surface without its required cases. Unported surfaces stay marked in `contract/slices.json`.
-- `ParityTests`: every case in `contract/cases` against its golden file with the rules of `contract/intended-differences.json` (`tools/src/parity.ts check`, each case on empty tables). It fails on a difference and on an intended-difference rule that changed no case. It is the parity gate: a plain test run skips it (see below).
+- `ParityTests`: every case in `contract/cases` against its golden file (`tools/src/parity.ts check`, each case on empty tables). The golden files are .NET answers. It fails on a difference. It is the parity gate: a plain test run skips it (see below).
 - `VectorTests`: `tools/test-vectors.ts --check` (the files match a fresh export of the TypeScript source) and a guard that a .NET test reads each file in `contract/test-vectors`. The vectors run against the implementation in `AgentLogbook.Core.Tests`.
 
 The TypeScript storage-driver groups stay in `tools/check-slices.ts` (CI job `parity`), because they need the built TypeScript packages. The tests that need a tenant of their own and a switched user (the user directory group, and the comment test that acts as an authenticated user) run in the same check against the authenticated test host `tests/AgentLogbook.Api.TestHost`. It is the shared API host with a fake token login (`test.` and base64url JSON with tenant, subject and display name), it listens on a loopback address only, and no package contains it. A claim in `contract/slices.json` marks such tests with `authenticated`.
@@ -86,7 +86,7 @@ agent-logbook --version
 These commands read the tool only. They start no API host and need no workspace or database.
 
 - `help` lists the commands that this release implements. `schema` prints the workflow schema (entity kinds, status flows, relations, and the context, comment and Plan-entry records). `capabilities` prints both in one payload (`{ "help": ..., "schema": ... }`).
-- Human output and JSON follow the recorded TypeScript results. The approved differences are in `contract/intended-differences.json`: the command name, no `--db` option, the Shipyard project files, and help examples that name an implemented command.
+- Human output and JSON follow the golden files, which are .NET answers (update mode: `bun src/parity.ts check --update`). `contract/intended-differences.json` is empty.
 - An invalid option or argument prints one line to stderr, prints nothing to stdout, and exits 1: `agent-logbook: unknown option '--bogus' for schema. Use schema --help.` An unknown command, and a command that is not ported yet (`create`, `daemon`, ...), fails the same way. No placeholder command succeeds.
 - Running `agent-logbook` with no command prints the general help and exits 0, as the TypeScript CLI does.
 - The general help, `help`, `capabilities`, the fallback for an unknown command, and the bare `comment` and `issue-breakdown` commands are claimed by the slice `general-help` (`contract/slices.json`). The list of commands has the order of the TypeScript list; the commands that only this tool has (`cloud migrate`, `host`, `kanban`, `plugin install`) stand at fixed places, and the Discovery lines are the TypeScript lines with the new command name. The cases that print JSON use `--pretty`, so each rule `general-help-*` in `contract/intended-differences.json` names one line or one command object: the removed `agent init` command and `--db` option, the SQL summary, and the inserted commands. `comment --json` prints the help payload of the whole CLI with the command `comment` in it, as the TypeScript command does.
@@ -95,7 +95,7 @@ These commands read the tool only. They start no API host and need no workspace 
 
 `CommandCatalog` (`src/AgentLogbook.Cli/Commands`) holds the implemented commands. Each `ICliCommand` has one `CommandSpec` (summary, usage, arguments, options, examples, notes, output). The catalog builds the System.CommandLine tree from the specs, and `help` and `capabilities` read the same specs, so one registration adds a command to parsing, help, and capabilities. `CommandModel.Walk(catalog.Root)` lists every command path with its options and arguments. `CommandModelTests` compares that list with `contract/inventory.json`: an implemented command must exist there, and every inventory command that has no registered command is unported.
 
-Add a command to `CliApp.Catalog`. Add its help cases to `contract/cases/cli`, record them, and run the parity check.
+Add a command to `CliApp.Catalog`. Add its help cases to `contract/cases/cli`, write the golden files with the update mode (`bun src/parity.ts check --update`), and run the parity check.
 
 ### Workflow schema data
 

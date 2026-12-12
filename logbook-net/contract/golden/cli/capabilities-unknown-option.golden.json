@@ -1,5 +1,5 @@
 {
 	"exitCode": 1,
-	"stderr": "Unknown Syntax Error: Unsupported option name (\"--bogus\").\n\n$ agent-issues capabilities [--json] [--pretty] [--project-identity #0]\n",
+	"stderr": "agent-logbook: unknown option '--bogus' for capabilities. Use agent-logbook capabilities --help.\n",
 	"stdout": ""
 }

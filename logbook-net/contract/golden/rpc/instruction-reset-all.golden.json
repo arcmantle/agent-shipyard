@@ -46,6 +46,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -66,6 +67,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -84,7 +86,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+					"body": "\n<!-- include:fragment/mine -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -105,6 +108,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Other.\n",
+					"frontmatter": "",
 					"key": "fragment/other",
 					"kind": "fragment",
 					"source": {
@@ -124,6 +128,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Other.\n",
+					"frontmatter": "",
 					"key": "fragment/other",
 					"kind": "fragment",
 					"source": {
@@ -166,6 +171,7 @@
 						{
 							"currentSource": {
 								"body": "Edited inner.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -178,6 +184,7 @@
 							},
 							"proposedSource": {
 								"body": "Inner text.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -190,7 +197,8 @@
 						},
 						{
 							"currentSource": {
-								"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+								"body": "\n<!-- include:fragment/mine -->\n",
+								"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 								"key": "skill/demo",
 								"kind": "skill",
 								"source": {
@@ -202,7 +210,8 @@
 								"version": "2.0.0"
 							},
 							"proposedSource": {
-								"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+								"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+								"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 								"key": "skill/demo",
 								"kind": "skill",
 								"source": {
@@ -222,6 +231,7 @@
 					"personalFragments": [
 						{
 							"body": "Mine.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -280,6 +290,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -292,6 +303,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -304,7 +316,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -316,7 +329,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -336,6 +350,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -389,6 +404,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -401,6 +417,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -413,7 +430,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -425,7 +443,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -445,6 +464,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -498,6 +518,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -510,6 +531,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -522,7 +544,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -534,7 +557,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -554,6 +578,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -607,6 +632,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -619,6 +645,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -631,7 +658,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -643,7 +671,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -663,6 +692,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -716,6 +746,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -728,6 +759,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -740,7 +772,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -752,7 +785,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -772,6 +806,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -825,6 +860,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -837,6 +873,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -849,7 +886,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -861,7 +899,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -881,6 +920,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -934,6 +974,7 @@
 								{
 									"currentSource": {
 										"body": "Edited inner.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -946,6 +987,7 @@
 									},
 									"proposedSource": {
 										"body": "Inner text.\n",
+										"frontmatter": "",
 										"key": "fragment/inner",
 										"kind": "fragment",
 										"source": {
@@ -958,7 +1000,8 @@
 								},
 								{
 									"currentSource": {
-										"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+										"body": "\n<!-- include:fragment/mine -->\n",
+										"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -970,7 +1013,8 @@
 										"version": "2.0.0"
 									},
 									"proposedSource": {
-										"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+										"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 										"key": "skill/demo",
 										"kind": "skill",
 										"source": {
@@ -990,6 +1034,7 @@
 							"personalFragments": [
 								{
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -1054,6 +1099,7 @@
 						{
 							"currentSource": {
 								"body": "Edited inner.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -1066,6 +1112,7 @@
 							},
 							"proposedSource": {
 								"body": "Inner text.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -1078,7 +1125,8 @@
 						},
 						{
 							"currentSource": {
-								"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+								"body": "\n<!-- include:fragment/mine -->\n",
+								"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 								"key": "skill/demo",
 								"kind": "skill",
 								"source": {
@@ -1090,7 +1138,8 @@
 								"version": "2.0.0"
 							},
 							"proposedSource": {
-								"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+								"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+								"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 								"key": "skill/demo",
 								"kind": "skill",
 								"source": {
@@ -1110,6 +1159,7 @@
 					"personalFragments": [
 						{
 							"body": "Mine.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -1207,7 +1257,8 @@
 					"key": "skill/demo",
 					"revisions": [
 						{
-							"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+							"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+							"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 							"key": "skill/demo",
 							"kind": "skill",
 							"source": {
@@ -1218,7 +1269,8 @@
 							"version": "2.0.0"
 						},
 						{
-							"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+							"body": "\n<!-- include:fragment/mine -->\n",
+							"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 							"key": "skill/demo",
 							"kind": "skill",
 							"source": {
@@ -1254,6 +1306,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Back.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {

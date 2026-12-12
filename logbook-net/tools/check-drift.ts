@@ -1,3 +1,4 @@
+// Opt-in, for reference only (AGENT_LOGBOOK_TS_PARITY=1): the golden files are .NET answers now, so no default or release path runs this.
 // Rejects TypeScript drift in the ported golden cases.
 // Usage (from any folder): bun logbook-net/tools/check-drift.ts [--slice <id> ...]
 //
@@ -12,6 +13,11 @@ import { validateSliceFile, type CoverageInventory } from "./src/coverage.ts";
 import { checkDrift, driftPassed, formatDrift, orphanGoldenFiles, selectPortedCases } from "./src/drift.ts";
 import { legacyCli, legacyRoot, startLegacy } from "./src/legacy.ts";
 import { recordCli, recordMcp, recordRpc } from "./src/recorder.ts";
+
+if (process.env.AGENT_LOGBOOK_TS_PARITY !== "1") {
+	console.error("check-drift.ts runs the TypeScript implementation, which is opt-in: set AGENT_LOGBOOK_TS_PARITY=1. It can overwrite golden files that the .NET tool owns.");
+	process.exit(2);
+}
 
 const netRoot = path.resolve(import.meta.dir, "..");
 const sliceIds: string[] = [];
@@ -55,6 +61,6 @@ const report = formatDrift(results, selection, orphans);
 if (driftPassed(results, selection, orphans)) {
 	console.log(report);
 } else {
-	console.error(`${report}\n\nThe TypeScript implementation no longer matches the golden files. Update the golden files (bun src/record.ts <case>) and the .NET code in the same change or in a linked issue. Do not edit the golden files only to silence this check.`);
+	console.error(`${report}\n\nThe TypeScript implementation no longer matches the golden files. This check is opt-in and for reference only. Do not accept its recordings: the .NET tool owns the golden files (bun src/parity.ts check --update).`);
 	process.exit(1);
 }

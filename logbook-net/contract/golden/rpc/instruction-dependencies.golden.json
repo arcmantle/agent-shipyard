@@ -97,6 +97,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -115,7 +116,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Demo.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"body": "\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {

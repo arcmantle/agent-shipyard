@@ -19,7 +19,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool tenant_rename: Too small: expected string to have >=1 characters at newTenantId",
+							"text": "Invalid tenant_rename input: previousTenantId and newTenantId must not be empty.",
 							"type": "text"
 						}
 					],

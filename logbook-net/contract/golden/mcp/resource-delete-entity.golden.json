@@ -19,7 +19,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool resource_delete: Invalid input: expected string, received undefined at request.confirmationToken",
+							"text": "The delete action needs the confirmationToken of an inspect call.",
 							"type": "text"
 						}
 					],

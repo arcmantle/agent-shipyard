@@ -21,6 +21,7 @@
 						{
 							"text": {
 								"body": "Edited inner.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -36,6 +37,7 @@
 					],
 					"structuredContent": {
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -69,6 +71,7 @@
 							"text": {
 								"currentSource": {
 									"body": "Edited inner.\n",
+									"frontmatter": "",
 									"key": "fragment/inner",
 									"kind": "fragment",
 									"source": {
@@ -81,6 +84,7 @@
 								},
 								"defaultSource": {
 									"body": "Inner text.\n",
+									"frontmatter": "",
 									"key": "fragment/inner",
 									"kind": "fragment",
 									"source": {
@@ -271,7 +275,7 @@
 					"content": [
 						{
 							"text": {
-								"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOuter starts.\nPending inner.\n\nOuter ends.\n\nPending inner.\n\n\nDemo ends.\n",
+								"body": "\n# Demo\n\nOuter starts.\nPending inner.\n\nOuter ends.\n\nPending inner.\n\n\nDemo ends.\n",
 								"fragments": [
 									{
 										"key": "fragment/outer",
@@ -291,6 +295,7 @@
 										}
 									}
 								],
+								"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 								"key": "skill/demo",
 								"kind": "skill",
 								"pending": true,
@@ -308,7 +313,7 @@
 						}
 					],
 					"structuredContent": {
-						"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOuter starts.\nPending inner.\n\nOuter ends.\n\nPending inner.\n\n\nDemo ends.\n",
+						"body": "\n# Demo\n\nOuter starts.\nPending inner.\n\nOuter ends.\n\nPending inner.\n\n\nDemo ends.\n",
 						"fragments": [
 							{
 								"key": "fragment/outer",
@@ -328,6 +333,7 @@
 								}
 							}
 						],
+						"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 						"key": "skill/demo",
 						"kind": "skill",
 						"pending": true,

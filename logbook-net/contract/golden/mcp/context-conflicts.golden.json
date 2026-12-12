@@ -531,7 +531,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_conflicts: Invalid option: expected one of \"all\"|\"initiatives\" at view",
+							"text": "Invalid context_conflicts input: query must not be empty and view must be all or initiatives.",
 							"type": "text"
 						}
 					],
@@ -546,7 +546,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_conflicts: Too small: expected string to have >=1 characters at query",
+							"text": "Invalid context_conflicts input: query must not be empty and view must be all or initiatives.",
 							"type": "text"
 						}
 					],

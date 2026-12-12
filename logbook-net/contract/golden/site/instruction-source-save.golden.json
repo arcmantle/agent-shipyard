@@ -3,6 +3,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -18,22 +19,62 @@
 			"status": 200
 		},
 		{
-			"body": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+			"body": {
+				"data": {
+					"currentSource": {
+						"body": "Edited inner.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					},
+					"instructionWriteError": true,
+					"reason": "revision-conflict"
+				},
+				"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}"
+			},
 			"method": "POST",
 			"path": "/api/instructions/source",
-			"status": 400
+			"status": 422
 		},
 		{
-			"body": "Instruction fragment not found: fragment/nothing",
+			"body": {
+				"data": {
+					"currentSource": {
+						"body": "Edited inner.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					},
+					"instructionWriteError": true,
+					"reason": "invalid-source"
+				},
+				"error": "Instruction fragment not found: fragment/nothing"
+			},
 			"method": "POST",
 			"path": "/api/instructions/source",
-			"status": 400
+			"status": 422
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "POST",
 			"path": "/api/instructions/source",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": "Invalid instruction save request.",
@@ -62,6 +103,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -79,6 +121,7 @@
 		{
 			"body": {
 				"body": "Second.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -96,6 +139,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -111,16 +155,37 @@
 			"status": 200
 		},
 		{
-			"body": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":4,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+			"body": {
+				"data": {
+					"currentSource": {
+						"body": "Edited inner.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 4,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					},
+					"instructionWriteError": true,
+					"reason": "revision-conflict"
+				},
+				"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":4,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}"
+			},
 			"method": "POST",
 			"path": "/api/instructions/restore",
-			"status": 400
+			"status": 422
 		},
 		{
-			"body": "Instruction revision not found: fragment/inner@7",
+			"body": {
+				"error": "Instruction revision not found: fragment/inner@7"
+			},
 			"method": "POST",
 			"path": "/api/instructions/restore",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": "Invalid instruction restore request.",
@@ -146,6 +211,7 @@
 				"revisions": [
 					{
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -158,6 +224,7 @@
 					},
 					{
 						"body": "Second.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -170,6 +237,7 @@
 					},
 					{
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {

@@ -6,6 +6,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -24,7 +25,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Demo.\n---\n\n<!-- include:fragment/mine -->\n",
+					"body": "\n<!-- include:fragment/mine -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -61,6 +63,7 @@
 						],
 						"currentSource": {
 							"body": "Mine.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -112,6 +115,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -139,6 +143,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -167,6 +172,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -197,6 +203,7 @@
 							"operation": "save",
 							"source": {
 								"body": "Committed inner.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -211,7 +218,8 @@
 						{
 							"operation": "save",
 							"source": {
-								"body": "---\nname: demo\ndescription: Demo.\n---\n\nNo includes.\n",
+								"body": "\nNo includes.\n",
+								"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 								"key": "skill/demo",
 								"kind": "skill",
 								"source": {
@@ -227,6 +235,7 @@
 							"operation": "remove",
 							"source": {
 								"body": "Mine.\n",
+								"frontmatter": "",
 								"key": "fragment/mine",
 								"kind": "fragment",
 								"source": {

@@ -59,7 +59,7 @@
 											"<uuid#3>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"termCount": 1
@@ -103,7 +103,7 @@
 										"<uuid#5>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"termCount": 2
@@ -247,7 +247,7 @@
 											"<uuid#3>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"termCount": 1
@@ -291,7 +291,7 @@
 										"<uuid#5>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"termCount": 1
@@ -405,7 +405,7 @@
 											"<uuid#3>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"termCount": 1
@@ -449,7 +449,7 @@
 										"<uuid#5>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"termCount": 1
@@ -581,7 +581,7 @@
 										"<uuid#5>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"termCount": 2
@@ -701,7 +701,7 @@
 											"<uuid#3>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"termCount": 1
@@ -794,7 +794,7 @@
 										"<uuid#5>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"termCount": 1
@@ -843,7 +843,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_search: Invalid option: expected one of \"all\"|\"global\"|\"initiatives\" at view",
+							"text": "Invalid context_search input: query must not be empty, view must be all, global or initiatives, and continuation must have 1 to 2048 characters.",
 							"type": "text"
 						}
 					],
@@ -858,7 +858,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_search: Too small: expected string to have >=1 characters at query",
+							"text": "Invalid context_search input: query must not be empty, view must be all, global or initiatives, and continuation must have 1 to 2048 characters.",
 							"type": "text"
 						}
 					],

@@ -173,7 +173,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected string to have >=1 characters at term",
+							"text": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
 							"type": "text"
 						}
 					],
@@ -188,7 +188,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected string to have >=1 characters at definition",
+							"text": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
 							"type": "text"
 						}
 					],
@@ -203,7 +203,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool context_term_define: Too small: expected number to be >0 at expectedRevision",
+							"text": "Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive.",
 							"type": "text"
 						}
 					],

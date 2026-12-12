@@ -1,3 +1,4 @@
+// Opt-in, for reference only (AGENT_LOGBOOK_TS_PARITY=1): the .NET tool owns the golden files, and `bun src/parity.ts check --update` writes them.
 // Records golden files from the TypeScript implementation.
 // Usage (from logbook-net/tools): bun src/record.ts [--out <dir>] [case-id-glob ...]
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -6,6 +7,11 @@ import { fileURLToPath } from "node:url";
 import { loadCases, type Case } from "./cases.ts";
 import { legacyCli, legacyRoot, startLegacy } from "./legacy.ts";
 import { recordCli, recordMcp, recordRpc, RecordingError, type Observation } from "./recorder.ts";
+
+if (process.env.AGENT_LOGBOOK_TS_PARITY !== "1") {
+	console.error("record.ts runs the TypeScript implementation, which is opt-in: set AGENT_LOGBOOK_TS_PARITY=1. It can overwrite golden files that the .NET tool owns.");
+	process.exit(2);
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const netRoot = path.resolve(here, "../..");

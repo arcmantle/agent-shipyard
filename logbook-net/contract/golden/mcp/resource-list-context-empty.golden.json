@@ -54,7 +54,7 @@
 											"<uuid#1>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"termCount": 0
@@ -109,7 +109,7 @@
 										"<uuid#1>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"termCount": 0

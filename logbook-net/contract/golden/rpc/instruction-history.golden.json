@@ -19,6 +19,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -39,6 +40,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Third inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -62,6 +64,7 @@
 					"revisions": [
 						{
 							"body": "Third inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -74,6 +77,7 @@
 						},
 						{
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -97,6 +101,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -165,6 +170,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -186,6 +192,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -226,6 +233,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -266,6 +274,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -294,6 +303,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -321,6 +331,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -344,6 +355,7 @@
 					"revisions": [
 						{
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -356,6 +368,7 @@
 						},
 						{
 							"body": "Third inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -368,6 +381,7 @@
 						},
 						{
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -391,6 +405,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine one.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -410,6 +425,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine two.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -432,6 +448,7 @@
 					"revisions": [
 						{
 							"body": "Mine two.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -443,6 +460,7 @@
 						},
 						{
 							"body": "Mine one.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -465,6 +483,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine one.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -484,6 +503,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine one.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -506,6 +526,7 @@
 					"revisions": [
 						{
 							"body": "Mine one.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -517,6 +538,7 @@
 						},
 						{
 							"body": "Mine two.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -528,6 +550,7 @@
 						},
 						{
 							"body": "Mine one.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -550,6 +573,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "<!-- include:fragment/mine -->\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"source": {
@@ -570,6 +594,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Plain outer.\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"source": {
@@ -590,6 +615,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine one.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -610,6 +636,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Plain outer.\n",
+							"frontmatter": "",
 							"key": "fragment/outer",
 							"kind": "fragment",
 							"source": {

@@ -1,5 +1,5 @@
 {
 	"exitCode": 1,
-	"stderr": "Unknown Syntax Error: Command not found; did you mean one of:\n\n  0. agent-issues plan-entry add [--json] [--pretty] [--project-identity #0] [--db #0] [--body-file #0] [--role #0] [--scope-direction #0] [--reference #0] [--supersedes #0] ...\n  1. agent-issues plan-entry edit [--json] [--pretty] [--project-identity #0] [--db #0] [--body-file #0] ...\n  2. agent-issues plan-entry delete [--json] [--pretty] [--project-identity #0] [--db #0] ...\n  3. agent-issues plan-entry list [--json] [--pretty] [--project-identity #0] [--db #0] ...\n  4. agent-issues plan-entry history [--json] [--pretty] [--project-identity #0] [--db #0] ...\n\nWhile running plan-entry bogus\n",
+	"stderr": "agent-logbook: unexpected argument 'bogus' for plan-entry. Use agent-logbook plan-entry --help.\n",
 	"stdout": ""
 }

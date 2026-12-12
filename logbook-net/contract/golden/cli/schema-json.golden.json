@@ -225,19 +225,19 @@
 			}
 		],
 		"context": {
-			"conflictsCommand": "agent-issues context conflicts [<query>] [--view <all|initiatives>] --json",
+			"conflictsCommand": "agent-logbook context conflicts [<query>] [--view <all|initiatives>] --json",
 			"defaultKey": "default",
-			"defineCommand": "agent-issues context define <term> --scope <entityOrProjectOrInitiativeId|default> --body-file <path|-> [--avoid <comma-separated terms>] --json",
-			"forgetCommand": "agent-issues context forget <term> --scope <entityOrProjectOrInitiativeId|default> --json",
-			"initializeCommand": "agent-issues context set --scope <entityOrProjectOrInitiativeId|default> --title <title> --body-file <path|-> --json",
-			"listCommand": "agent-issues context list --json",
-			"readCommand": "agent-issues context show [<entityOrProjectOrInitiativeId>|default] --json",
+			"defineCommand": "agent-logbook context define <term> --scope <entityOrProjectOrInitiativeId|default> --body-file <path|-> [--avoid <comma-separated terms>] --json",
+			"forgetCommand": "agent-logbook context forget <term> --scope <entityOrProjectOrInitiativeId|default> --json",
+			"initializeCommand": "agent-logbook context set --scope <entityOrProjectOrInitiativeId|default> --title <title> --body-file <path|-> --json",
+			"listCommand": "agent-logbook context list --json",
+			"readCommand": "agent-logbook context show [<entityOrProjectOrInitiativeId>|default] --json",
 			"scopes": [
 				"default",
 				"project",
 				"initiative"
 			],
-			"searchCommand": "agent-issues context search <query> [--view <all|global|initiatives>] --json",
+			"searchCommand": "agent-logbook context search <query> [--view <all|global|initiatives>] --json",
 			"storage": "database",
 			"termFields": [
 				"term",
@@ -394,9 +394,9 @@
 			"critical"
 		],
 		"issueComments": {
-			"addCommand": "agent-issues comment add <issueId> --body-file <path|-> [--reference <issueId>] --json",
-			"deleteCommand": "agent-issues comment delete <issueId> <commentId> --json",
-			"editCommand": "agent-issues comment edit <issueId> <commentId> --body-file <path|-> [--reference <issueId>] --json",
+			"addCommand": "agent-logbook comment add <issueId> --body-file <path|-> [--reference <issueId>] --json",
+			"deleteCommand": "agent-logbook comment delete <issueId> <commentId> --json",
+			"editCommand": "agent-logbook comment edit <issueId> <commentId> --body-file <path|-> [--reference <issueId>] --json",
 			"fields": [
 				"id",
 				"reference",
@@ -409,8 +409,8 @@
 				"createdAt",
 				"updatedAt"
 			],
-			"historyCommand": "agent-issues comment history <commentId> --json",
-			"listCommand": "agent-issues comment list <issueId> [--before <cursor>] [--all] --json",
+			"historyCommand": "agent-logbook comment history <commentId> --json",
+			"listCommand": "agent-logbook comment list <issueId> [--before <cursor>] [--all] --json",
 			"parentKind": "issue",
 			"recordPrefix": "COM",
 			"storage": "database"
@@ -493,7 +493,7 @@
 			}
 		],
 		"planEntries": {
-			"addCommand": "agent-issues plan-entry add <planId> --role <role> --body-file <path|-> [--reference <entityId>] --json",
+			"addCommand": "agent-logbook plan-entry add <planId> --role <role> --body-file <path|-> [--reference <entityId>] --json",
 			"fields": [
 				"id",
 				"reference",
@@ -508,13 +508,13 @@
 				"createdAt",
 				"updatedAt"
 			],
-			"linkCommand": "agent-issues link <planEntryId> informs <targetId> --json",
+			"linkCommand": "agent-logbook link <planEntryId> informs <targetId> --json",
 			"linkRelationType": "informs",
 			"linkTargetKind": "entity",
 			"parentKind": "plan",
 			"recordPrefix": "PLAN_ENTRY",
 			"storage": "database",
-			"unlinkCommand": "agent-issues unlink <planEntryId> informs <targetId> --json"
+			"unlinkCommand": "agent-logbook unlink <planEntryId> informs <targetId> --json"
 		},
 		"relationTypes": [
 			"blocks",

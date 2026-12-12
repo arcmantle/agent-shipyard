@@ -64,7 +64,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool initiative_bundle: Too small: expected string to have >=1 characters at initiativeId",
+							"text": "Invalid initiative_bundle input: initiativeId must not be empty and continuation must have 1 to 2048 characters.",
 							"type": "text"
 						}
 					],

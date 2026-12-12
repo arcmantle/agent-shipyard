@@ -58,7 +58,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_unlink: Too small: expected string to have >=1 characters at fromId",
+							"text": "fromId, relationType and toId must not be empty.",
 							"type": "text"
 						}
 					],

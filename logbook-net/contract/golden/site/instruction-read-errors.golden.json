@@ -55,34 +55,44 @@
 			"status": 400
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "GET",
 			"path": "/api/instructions/source?key=skill/none",
-			"status": 500
+			"status": 422
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "GET",
 			"path": "/api/instructions/compare?key=skill/none",
-			"status": 500
+			"status": 422
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "GET",
 			"path": "/api/instructions/dependencies?key=skill/none",
-			"status": 500
+			"status": 422
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "GET",
 			"path": "/api/instructions/history?key=skill/none",
-			"status": 500
+			"status": 422
 		},
 		{
-			"body": "Instruction revision not found: fragment/inner@9",
+			"body": {
+				"error": "Instruction revision not found: fragment/inner@9"
+			},
 			"method": "GET",
 			"path": "/api/instructions/revision?key=fragment/inner&revision=9",
-			"status": 500
+			"status": 422
 		},
 		{
 			"body": "Method Not Allowed",

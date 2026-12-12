@@ -1,5 +1,5 @@
 {
 	"exitCode": 1,
-	"stderr": "Unknown Syntax Error: Unsupported option name (\"--bogus\").\n\n$ agent-issues auth status [--json] [--pretty] [--project-identity #0]\n",
+	"stderr": "agent-logbook: unknown option '--bogus' for auth status. Use agent-logbook auth status --help.\n",
 	"stdout": ""
 }

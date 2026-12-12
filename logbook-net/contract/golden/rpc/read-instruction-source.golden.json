@@ -5,7 +5,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+					"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+					"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -25,6 +26,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -43,7 +45,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+					"body": "\nAgent text.\n",
+					"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 					"key": "agent/demo-agent",
 					"kind": "agent",
 					"source": {

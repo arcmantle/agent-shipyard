@@ -65,7 +65,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool resource_list: Too small: expected string to have >=1 characters at request.kind",
+							"text": "Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.",
 							"type": "text"
 						}
 					],
@@ -113,7 +113,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool resource_list: Too small: expected string to have >=1 characters at request.continuation",
+							"text": "Invalid resource_list input: kind must not be empty and continuation must have 1 to 2048 characters.",
 							"type": "text"
 						}
 					],

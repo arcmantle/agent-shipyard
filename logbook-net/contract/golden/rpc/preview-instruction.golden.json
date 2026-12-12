@@ -5,7 +5,7 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOuter starts.\nPending inner.\n\nOuter ends.\n\nPending inner.\n\n\nDemo ends.\n",
+					"body": "\n# Demo\n\nOuter starts.\nPending inner.\n\nOuter ends.\n\nPending inner.\n\n\nDemo ends.\n",
 					"fragments": [
 						{
 							"key": "fragment/outer",
@@ -24,6 +24,7 @@
 							}
 						}
 					],
+					"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"pending": true,
@@ -46,7 +47,7 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Edited.\n---\n\nEdited Both pending.\n\n",
+					"body": "\nEdited Both pending.\n\n",
 					"fragments": [
 						{
 							"key": "fragment/inner",
@@ -57,6 +58,7 @@
 							}
 						}
 					],
+					"frontmatter": "---\nname: demo\ndescription: Edited.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"pending": true,
@@ -91,6 +93,7 @@
 							}
 						}
 					],
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"pending": true,
@@ -112,6 +115,11 @@
 			"body": {
 				"error": {
 					"code": -32000,
+					"data": {
+						"instructionError": true,
+						"key": "skill/demo",
+						"reason": "invalid-source"
+					},
 					"message": "Instruction fragment not found: fragment/nothing"
 				},
 				"id": 1,
@@ -124,6 +132,11 @@
 			"body": {
 				"error": {
 					"code": -32000,
+					"data": {
+						"instructionError": true,
+						"key": "skill/demo",
+						"reason": "invalid-source"
+					},
 					"message": "Instruction fragment cycle: fragment/inner -> fragment/outer -> fragment/inner"
 				},
 				"id": 1,
@@ -136,6 +149,11 @@
 			"body": {
 				"error": {
 					"code": -32000,
+					"data": {
+						"instructionError": true,
+						"key": "skill/demo",
+						"reason": "invalid-source"
+					},
 					"message": "Instruction includes must target a fragment: skill/demo"
 				},
 				"id": 1,

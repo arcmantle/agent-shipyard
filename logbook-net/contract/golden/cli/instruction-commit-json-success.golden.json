@@ -7,6 +7,7 @@
 				"operation": "save",
 				"source": {
 					"body": "Committed inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {

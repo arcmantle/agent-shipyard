@@ -3,6 +3,7 @@
 	"stderr": "",
 	"stdout": {
 		"body": "Mine.\n",
+		"frontmatter": "",
 		"key": "fragment/mine",
 		"kind": "fragment",
 		"source": {

@@ -57,7 +57,8 @@
 		},
 		{
 			"body": {
-				"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+				"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+				"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 				"key": "skill/demo",
 				"kind": "skill",
 				"source": {
@@ -73,7 +74,8 @@
 		},
 		{
 			"body": {
-				"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+				"body": "\nAgent text.\n",
+				"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 				"key": "agent/demo-agent",
 				"kind": "agent",
 				"source": {
@@ -90,6 +92,7 @@
 		{
 			"body": {
 				"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+				"frontmatter": "",
 				"key": "fragment/outer",
 				"kind": "fragment",
 				"source": {
@@ -107,6 +110,7 @@
 			"body": {
 				"currentSource": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -118,6 +122,7 @@
 				},
 				"defaultSource": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -129,7 +134,10 @@
 				},
 				"different": false,
 				"key": "fragment/inner",
-				"newerDefaultVersions": [],
+				"newerDefaultVersions": [
+					"1.0.0",
+					"2.0.0"
+				],
 				"version": "2.0.0"
 			},
 			"method": "GET",
@@ -185,6 +193,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -205,6 +214,7 @@
 				"revisions": [
 					{
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -225,6 +235,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -240,15 +251,18 @@
 			"status": 200
 		},
 		{
-			"body": "Instruction revision not found: fragment/inner@1",
+			"body": {
+				"error": "Instruction revision not found: fragment/inner@1"
+			},
 			"method": "GET",
 			"path": "/api/instructions/revision?key=fragment/inner&revision=1",
-			"status": 500
+			"status": 422
 		},
 		{
 			"body": {
 				"currentSource": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -261,6 +275,7 @@
 				},
 				"defaultSource": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -272,7 +287,10 @@
 				},
 				"different": true,
 				"key": "fragment/inner",
-				"newerDefaultVersions": [],
+				"newerDefaultVersions": [
+					"1.0.0",
+					"2.0.0"
+				],
 				"version": "2.0.0"
 			},
 			"method": "GET",

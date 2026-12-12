@@ -4,6 +4,7 @@
 	"stdout": {
 		"currentSource": {
 			"body": "Edited inner.\n",
+			"frontmatter": "",
 			"key": "fragment/inner",
 			"kind": "fragment",
 			"source": {
@@ -16,6 +17,7 @@
 		},
 		"defaultSource": {
 			"body": "Inner text.\n",
+			"frontmatter": "",
 			"key": "fragment/inner",
 			"kind": "fragment",
 			"source": {
