@@ -29,6 +29,7 @@ test("the real skeleton corpus is owned: every case is ported or not yet ported,
 	const pending = selection.notYetPorted.map((testCase) => testCase.id);
 	// The slice general-help claims the help cases, so they are compared now.
 	for (const id of ["cli/capabilities-help", "cli/help-help"]) expect(ported).toContain(id);
+	for (const id of ["cli/auth-login-help", "cli/cloud-migrate-local-login"]) expect(pending).toContain(id);
 	expect(ported.length + pending.length).toBe(cases.length);
 });
 
