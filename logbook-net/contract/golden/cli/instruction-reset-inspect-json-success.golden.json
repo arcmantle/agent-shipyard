@@ -7,6 +7,7 @@
 		],
 		"currentSource": {
 			"body": "Edited inner.\n",
+			"frontmatter": "",
 			"key": "fragment/inner",
 			"kind": "fragment",
 			"source": {
@@ -21,6 +22,7 @@
 		"modifiedFragments": [],
 		"proposedSource": {
 			"body": "Inner text.\n",
+			"frontmatter": "",
 			"key": "fragment/inner",
 			"kind": "fragment",
 			"source": {

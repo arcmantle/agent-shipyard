@@ -10,6 +10,7 @@
 					],
 					"currentSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -23,6 +24,7 @@
 					"modifiedFragments": [],
 					"proposedSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -48,6 +50,7 @@
 					],
 					"currentSource": {
 						"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+						"frontmatter": "",
 						"key": "fragment/outer",
 						"kind": "fragment",
 						"source": {
@@ -61,6 +64,7 @@
 					"modifiedFragments": [],
 					"proposedSource": {
 						"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+						"frontmatter": "",
 						"key": "fragment/outer",
 						"kind": "fragment",
 						"source": {
@@ -82,6 +86,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -102,6 +107,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited outer.\n<!-- include:fragment/inner -->\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"source": {
@@ -122,6 +128,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -140,7 +147,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"body": "\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -165,6 +173,7 @@
 					],
 					"currentSource": {
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -182,6 +191,7 @@
 					],
 					"proposedSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -206,7 +216,8 @@
 						"skill/demo"
 					],
 					"currentSource": {
-						"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+						"body": "\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+						"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 						"key": "skill/demo",
 						"kind": "skill",
 						"source": {
@@ -223,7 +234,8 @@
 						"fragment/outer"
 					],
 					"proposedSource": {
-						"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+						"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+						"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 						"key": "skill/demo",
 						"kind": "skill",
 						"source": {
@@ -246,6 +258,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -274,6 +287,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -302,6 +316,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -330,6 +345,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -357,6 +373,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -376,6 +393,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -398,6 +416,7 @@
 					"revisions": [
 						{
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -409,6 +428,7 @@
 						},
 						{
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -436,6 +456,7 @@
 					],
 					"currentSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -452,6 +473,7 @@
 					],
 					"proposedSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -473,6 +495,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -491,7 +514,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo-agent\ndescription: Mine.\n---\n\nMy agent.\n",
+					"body": "\nMy agent.\n",
+					"frontmatter": "---\nname: demo-agent\ndescription: Mine.\n---\n",
 					"key": "agent/demo-agent",
 					"kind": "agent",
 					"source": {
@@ -591,7 +615,8 @@
 						"agent/demo-agent"
 					],
 					"currentSource": {
-						"body": "---\nname: demo-agent\ndescription: Mine.\n---\n\nMy agent.\n",
+						"body": "\nMy agent.\n",
+						"frontmatter": "---\nname: demo-agent\ndescription: Mine.\n---\n",
 						"key": "agent/demo-agent",
 						"kind": "agent",
 						"source": {
@@ -605,7 +630,8 @@
 					"key": "agent/demo-agent",
 					"modifiedFragments": [],
 					"proposedSource": {
-						"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+						"body": "\nAgent text.\n",
+						"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 						"key": "agent/demo-agent",
 						"kind": "agent",
 						"source": {
@@ -626,7 +652,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+					"body": "\nAgent text.\n",
+					"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 					"key": "agent/demo-agent",
 					"kind": "agent",
 					"source": {
@@ -648,7 +675,8 @@
 					"key": "agent/demo-agent",
 					"revisions": [
 						{
-							"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+							"body": "\nAgent text.\n",
+							"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 							"key": "agent/demo-agent",
 							"kind": "agent",
 							"source": {
@@ -659,7 +687,8 @@
 							"version": "2.0.0"
 						},
 						{
-							"body": "---\nname: demo-agent\ndescription: Mine.\n---\n\nMy agent.\n",
+							"body": "\nMy agent.\n",
+							"frontmatter": "---\nname: demo-agent\ndescription: Mine.\n---\n",
 							"key": "agent/demo-agent",
 							"kind": "agent",
 							"source": {

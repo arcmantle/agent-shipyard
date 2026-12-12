@@ -1,5 +1,5 @@
 {
 	"exitCode": 1,
-	"stderr": "Internal Error: Unknown command: bogus\n    at getCommandSpec (file://<ts-root>/packages/cli/dist/chunk-PTKVLFOZ.js:1309:11)\n    at getHelpPayload (file://<ts-root>/packages/cli/dist/chunk-PTKVLFOZ.js:1149:33)\n    at HelpCommand.execute (file://<ts-root>/packages/cli/dist/meta-BIX7JOZS.js:29:21)\n    at HelpCommand.validateAndExecute (file://<ts-root>/packages/cli/dist/chunk-FEL6DW6M.js:198:33)\n    at main (file://<ts-root>/packages/cli/dist/cli-H7VVDDPH.js:274:26)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async startCli (file://<ts-root>/packages/cli/dist/cli.js:60:24)\n",
+	"stderr": "agent-logbook: unknown command 'bogus'. Use agent-logbook help.\n",
 	"stdout": ""
 }

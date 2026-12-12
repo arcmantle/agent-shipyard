@@ -6,6 +6,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -27,6 +28,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Mine.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -55,6 +57,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -161,6 +164,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Other.\n",
+					"frontmatter": "",
 					"key": "fragment/other",
 					"kind": "fragment",
 					"source": {
@@ -180,6 +184,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine two.\n<!-- include:fragment/other -->\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -198,7 +203,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Demo.\n---\n\n<!-- include:fragment/mine -->\n",
+					"body": "\n<!-- include:fragment/mine -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -223,6 +229,7 @@
 						],
 						"currentSource": {
 							"body": "Mine two.\n<!-- include:fragment/other -->\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -253,6 +260,7 @@
 						],
 						"currentSource": {
 							"body": "Other.\n",
+							"frontmatter": "",
 							"key": "fragment/other",
 							"kind": "fragment",
 							"source": {
@@ -281,6 +289,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Mine two.\n<!-- include:fragment/other -->\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -309,6 +318,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Mine two.\n<!-- include:fragment/other -->\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -337,6 +347,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -364,7 +375,8 @@
 					"data": {
 						"affectedReferences": [],
 						"currentSource": {
-							"body": "---\nname: demo\ndescription: Demo.\n---\n\n<!-- include:fragment/mine -->\n",
+							"body": "\n<!-- include:fragment/mine -->\n",
+							"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 							"key": "skill/demo",
 							"kind": "skill",
 							"source": {
@@ -403,7 +415,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Demo.\n---\n\nNo includes.\n",
+					"body": "\nNo includes.\n",
+					"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -424,6 +437,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine three.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -443,6 +457,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Other.\n",
+					"frontmatter": "",
 					"key": "fragment/other",
 					"kind": "fragment",
 					"source": {
@@ -462,6 +477,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine three.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -493,6 +509,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Back.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -512,6 +529,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Back.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {

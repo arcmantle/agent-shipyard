@@ -21,6 +21,7 @@
 						{
 							"text": {
 								"body": "Edited inner.\n",
+								"frontmatter": "",
 								"key": "fragment/inner",
 								"kind": "fragment",
 								"source": {
@@ -36,6 +37,7 @@
 					],
 					"structuredContent": {
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -59,6 +61,7 @@
 							"text": {
 								"currentSource": {
 									"body": "Edited inner.\n",
+									"frontmatter": "",
 									"key": "fragment/inner",
 									"kind": "fragment",
 									"source": {
@@ -79,6 +82,7 @@
 					"structuredContent": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -119,6 +123,7 @@
 						{
 							"text": {
 								"body": "Mine.\n",
+								"frontmatter": "",
 								"key": "fragment/mine",
 								"kind": "fragment",
 								"source": {
@@ -133,6 +138,7 @@
 					],
 					"structuredContent": {
 						"body": "Mine.\n",
+						"frontmatter": "",
 						"key": "fragment/mine",
 						"kind": "fragment",
 						"source": {
@@ -156,6 +162,7 @@
 								"affectedReferences": [],
 								"currentSource": {
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -176,6 +183,7 @@
 						"affectedReferences": [],
 						"currentSource": {
 							"body": "Mine.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -203,7 +211,8 @@
 									{
 										"operation": "save",
 										"source": {
-											"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+											"body": "\n<!-- include:fragment/mine -->\n",
+											"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 											"key": "skill/demo",
 											"kind": "skill",
 											"source": {
@@ -226,7 +235,8 @@
 							{
 								"operation": "save",
 								"source": {
-									"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+									"body": "\n<!-- include:fragment/mine -->\n",
+									"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 									"key": "skill/demo",
 									"kind": "skill",
 									"source": {
@@ -257,6 +267,7 @@
 								],
 								"currentSource": {
 									"body": "Mine.\n",
+									"frontmatter": "",
 									"key": "fragment/mine",
 									"kind": "fragment",
 									"source": {
@@ -279,6 +290,7 @@
 						],
 						"currentSource": {
 							"body": "Mine.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -303,7 +315,8 @@
 						{
 							"text": {
 								"currentSource": {
-									"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+									"body": "\n<!-- include:fragment/mine -->\n",
+									"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 									"key": "skill/demo",
 									"kind": "skill",
 									"source": {
@@ -323,7 +336,8 @@
 					"isError": true,
 					"structuredContent": {
 						"currentSource": {
-							"body": "---\nname: demo\ndescription: Mine.\n---\n\n<!-- include:fragment/mine -->\n",
+							"body": "\n<!-- include:fragment/mine -->\n",
+							"frontmatter": "---\nname: demo\ndescription: Mine.\n---\n",
 							"key": "skill/demo",
 							"kind": "skill",
 							"source": {

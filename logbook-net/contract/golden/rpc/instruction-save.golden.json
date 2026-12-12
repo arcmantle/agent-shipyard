@@ -6,6 +6,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -27,6 +28,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -55,6 +57,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -83,6 +86,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -134,6 +138,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -153,7 +158,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Demo.\n---\n\nSkill text.\n<!-- include:fragment/outer -->\n",
+					"body": "\nSkill text.\n<!-- include:fragment/outer -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -173,7 +179,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: Demo.\n---\n\nSkill text.\n<!-- include:fragment/outer -->\n",
+					"body": "\nSkill text.\n<!-- include:fragment/outer -->\n",
+					"frontmatter": "---\nname: demo\ndescription: Demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -195,6 +202,7 @@
 					"data": {
 						"currentSource": {
 							"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+							"frontmatter": "",
 							"key": "fragment/outer",
 							"kind": "fragment",
 							"source": {

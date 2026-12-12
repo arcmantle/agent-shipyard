@@ -1,5 +1,5 @@
 {
 	"exitCode": 1,
-	"stderr": "{\"error\":\"Command not implemented yet: bogus\"}\n",
+	"stderr": "agent-logbook: unknown command 'bogus'. Use agent-logbook help.\n",
 	"stdout": ""
 }

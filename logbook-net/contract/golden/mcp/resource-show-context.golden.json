@@ -51,7 +51,7 @@
 									"show",
 									"--json"
 								],
-								"command": "agent-issues"
+								"command": "agent-logbook"
 							}
 						},
 						"terms": [
@@ -78,7 +78,7 @@
 											"show",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"reference": "<ref#2>",
@@ -111,7 +111,7 @@
 											"show",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"reference": "<ref#3>",
@@ -167,7 +167,7 @@
 									"<ref#5>",
 									"--json"
 								],
-								"command": "agent-issues"
+								"command": "agent-logbook"
 							}
 						},
 						"terms": [
@@ -196,7 +196,7 @@
 											"<ref#5>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"reference": "<ref#6>",
@@ -234,7 +234,7 @@
 									"show",
 									"--json"
 								],
-								"command": "agent-issues"
+								"command": "agent-logbook"
 							}
 						},
 						"term": {
@@ -260,7 +260,7 @@
 										"show",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"reference": "<ref#3>",
@@ -299,7 +299,7 @@
 									"<ref#5>",
 									"--json"
 								],
-								"command": "agent-issues"
+								"command": "agent-logbook"
 							}
 						},
 						"term": {
@@ -327,7 +327,7 @@
 										"<ref#5>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"reference": "<ref#6>",

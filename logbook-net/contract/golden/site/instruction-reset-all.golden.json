@@ -39,6 +39,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -56,6 +57,7 @@
 		{
 			"body": {
 				"body": "Mine.\n",
+				"frontmatter": "",
 				"key": "fragment/mine",
 				"kind": "fragment",
 				"source": {
@@ -92,6 +94,7 @@
 					{
 						"currentSource": {
 							"body": "Edited inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -104,6 +107,7 @@
 						},
 						"proposedSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -123,6 +127,7 @@
 				"personalFragments": [
 					{
 						"body": "Mine.\n",
+						"frontmatter": "",
 						"key": "fragment/mine",
 						"kind": "fragment",
 						"source": {
@@ -160,6 +165,7 @@
 		{
 			"body": {
 				"body": "Edited again.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -203,6 +209,7 @@
 					{
 						"currentSource": {
 							"body": "Edited again.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -215,6 +222,7 @@
 						},
 						"proposedSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -234,6 +242,7 @@
 				"personalFragments": [
 					{
 						"body": "Mine.\n",
+						"frontmatter": "",
 						"key": "fragment/mine",
 						"kind": "fragment",
 						"source": {
@@ -252,71 +261,77 @@
 		},
 		{
 			"body": {
-				"currentInspection": {
-					"affectedInstructions": [
-						"skill/demo"
-					],
-					"expectedRevisions": [
-						{
-							"expectedRevision": 3,
-							"key": "fragment/inner",
-							"sourceType": "override"
-						},
-						{
-							"expectedRevision": 1,
-							"key": "fragment/mine",
-							"sourceType": "personal"
-						}
-					],
-					"overrides": [
-						{
-							"currentSource": {
-								"body": "Edited again.\n",
+				"data": {
+					"currentInspection": {
+						"affectedInstructions": [
+							"skill/demo"
+						],
+						"expectedRevisions": [
+							{
+								"expectedRevision": 3,
 								"key": "fragment/inner",
-								"kind": "fragment",
-								"source": {
-									"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
-									"defaultVersion": "2.0.0",
-									"revision": 3,
-									"type": "override"
-								},
-								"version": "2.0.0"
+								"sourceType": "override"
 							},
-							"proposedSource": {
-								"body": "Inner text.\n",
-								"key": "fragment/inner",
+							{
+								"expectedRevision": 1,
+								"key": "fragment/mine",
+								"sourceType": "personal"
+							}
+						],
+						"overrides": [
+							{
+								"currentSource": {
+									"body": "Edited again.\n",
+									"frontmatter": "",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "1c7d0cc2bc7468833f597cee2cd34cf628ed70ce0c5cb62868b90778f5b98e6c",
+										"defaultVersion": "2.0.0",
+										"revision": 3,
+										"type": "override"
+									},
+									"version": "2.0.0"
+								},
+								"proposedSource": {
+									"body": "Inner text.\n",
+									"frontmatter": "",
+									"key": "fragment/inner",
+									"kind": "fragment",
+									"source": {
+										"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+										"revision": 4,
+										"type": "default"
+									},
+									"version": "2.0.0"
+								}
+							}
+						],
+						"owner": {
+							"tenantId": "<tenant>",
+							"type": "cloud",
+							"userId": "<actor>"
+						},
+						"personalFragments": [
+							{
+								"body": "Mine.\n",
+								"frontmatter": "",
+								"key": "fragment/mine",
 								"kind": "fragment",
 								"source": {
-									"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
-									"revision": 4,
-									"type": "default"
+									"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+									"revision": 1,
+									"type": "personal"
 								},
 								"version": "2.0.0"
 							}
-						}
-					],
-					"owner": {
-						"tenantId": "<tenant>",
-						"type": "cloud",
-						"userId": "<actor>"
+						],
+						"version": "2.0.0"
 					},
-					"personalFragments": [
-						{
-							"body": "Mine.\n",
-							"key": "fragment/mine",
-							"kind": "fragment",
-							"source": {
-								"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
-								"revision": 1,
-								"type": "personal"
-							},
-							"version": "2.0.0"
-						}
-					],
-					"version": "2.0.0"
+					"instructionResetAllError": true,
+					"reason": "revision-conflict"
 				},
-				"error": "Instruction Reset All revision conflict. Inspect the complete set again before confirmation.",
-				"reason": "revision-conflict"
+				"error": "Instruction Reset All revision conflict. Inspect the complete set again before confirmation."
 			},
 			"method": "POST",
 			"path": "/api/instructions/reset-all",
@@ -345,6 +360,7 @@
 					{
 						"currentSource": {
 							"body": "Edited again.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -357,6 +373,7 @@
 						},
 						"proposedSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -376,6 +393,7 @@
 				"personalFragments": [
 					{
 						"body": "Mine.\n",
+						"frontmatter": "",
 						"key": "fragment/mine",
 						"kind": "fragment",
 						"source": {
@@ -413,6 +431,7 @@
 					{
 						"currentSource": {
 							"body": "Edited again.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -425,6 +444,7 @@
 						},
 						"proposedSource": {
 							"body": "Inner text.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -444,6 +464,7 @@
 				"personalFragments": [
 					{
 						"body": "Mine.\n",
+						"frontmatter": "",
 						"key": "fragment/mine",
 						"kind": "fragment",
 						"source": {

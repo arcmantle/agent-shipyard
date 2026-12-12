@@ -4,6 +4,6 @@
 	"type": "module",
 	"scripts": {
 		"test": "bun test",
-		"record": "bun src/record.ts"
+		"record:typescript": "AGENT_LOGBOOK_TS_PARITY=1 bun src/record.ts"
 	}
 }

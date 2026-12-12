@@ -10,6 +10,10 @@ Every other test project checks handler or process behavior. A handler or proces
 
 The storage project starts one PostgreSQL container for the run. Each test makes its own database and drops it at the end. The project does not use `AGENT_LOGBOOK_TEST_PG_URL`.
 
+## Golden files
+
+The .NET tool owns the golden files in `contract/golden`. When you change behavior on purpose, run the update mode in the same commit: `bun src/parity.ts check --update` (from `logbook-net/tools`). The real-PostgreSQL parity gate compares .NET with those files. No default or release path runs the TypeScript implementation (see `tools/README.md`).
+
 ## Codes
 
 | Code | Meaning |

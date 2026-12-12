@@ -3,6 +3,7 @@
 		{
 			"body": {
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -24,6 +25,7 @@
 				],
 				"currentSource": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -38,6 +40,7 @@
 				"modifiedFragments": [],
 				"proposedSource": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -60,6 +63,7 @@
 				],
 				"currentSource": {
 					"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"source": {
@@ -75,6 +79,7 @@
 				],
 				"proposedSource": {
 					"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"source": {
@@ -91,22 +96,43 @@
 			"status": 200
 		},
 		{
-			"body": "An instruction key is required.",
+			"body": "Instruction key is required.",
 			"method": "GET",
 			"path": "/api/instructions/reset/inspect",
 			"status": 400
 		},
 		{
-			"body": "Instruction default not found: skill/none",
+			"body": {
+				"error": "Instruction default not found: skill/none"
+			},
 			"method": "GET",
 			"path": "/api/instructions/reset/inspect?key=skill/none",
-			"status": 400
+			"status": 422
 		},
 		{
-			"body": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+			"body": {
+				"data": {
+					"currentSource": {
+						"body": "Edited inner.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					},
+					"instructionWriteError": true,
+					"reason": "revision-conflict"
+				},
+				"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Edited inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}"
+			},
 			"method": "POST",
 			"path": "/api/instructions/reset",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": "Invalid instruction reset revision.",
@@ -123,6 +149,7 @@
 		{
 			"body": {
 				"body": "Inner text.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {
@@ -142,6 +169,7 @@
 				"revisions": [
 					{
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -153,6 +181,7 @@
 					},
 					{
 						"body": "Edited inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -173,6 +202,7 @@
 		{
 			"body": {
 				"body": "Inner text.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {

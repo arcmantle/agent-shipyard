@@ -3,6 +3,7 @@
 		{
 			"body": {
 				"body": "Mine.\n",
+				"frontmatter": "",
 				"key": "fragment/mine",
 				"kind": "fragment",
 				"source": {
@@ -18,34 +19,41 @@
 		},
 		{
 			"body": {
-				"affectedReferences": [],
-				"currentSource": {
-					"body": "Mine.\n",
-					"key": "fragment/mine",
-					"kind": "fragment",
-					"source": {
-						"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
-						"revision": 1,
-						"type": "personal"
+				"data": {
+					"affectedReferences": [],
+					"currentSource": {
+						"body": "Mine.\n",
+						"frontmatter": "",
+						"key": "fragment/mine",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "c838bf7d8a9bbcbe9c4ea8de1c37948f2e48eb18d8fe1865fe442107c909af10",
+							"revision": 1,
+							"type": "personal"
+						},
+						"version": "2.0.0"
 					},
-					"version": "2.0.0"
+					"instructionFragmentError": true,
+					"reason": "already-exists"
 				},
-				"message": "Instruction already exists: fragment/mine",
-				"reason": "already-exists"
+				"error": "Instruction already exists: fragment/mine"
 			},
 			"method": "POST",
 			"path": "/api/instructions/fragments/create",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": {
-				"affectedReferences": [],
-				"message": "Instruction fragment not found: fragment/nothing",
-				"reason": "invalid-source"
+				"data": {
+					"affectedReferences": [],
+					"instructionFragmentError": true,
+					"reason": "invalid-source"
+				},
+				"error": "Instruction fragment not found: fragment/nothing"
 			},
 			"method": "POST",
 			"path": "/api/instructions/fragments/create",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": "Invalid fragment request.",
@@ -68,6 +76,7 @@
 		{
 			"body": {
 				"body": "Mine.\n",
+				"frontmatter": "",
 				"key": "fragment/mine",
 				"kind": "fragment",
 				"source": {
@@ -88,6 +97,7 @@
 						"operation": "save",
 						"source": {
 							"body": "Mine edited.\n",
+							"frontmatter": "",
 							"key": "fragment/mine",
 							"kind": "fragment",
 							"source": {
@@ -107,45 +117,53 @@
 		},
 		{
 			"body": {
-				"affectedReferences": [],
-				"currentSource": {
-					"body": "Mine edited.\n",
-					"key": "fragment/mine",
-					"kind": "fragment",
-					"source": {
-						"contentHash": "e7655d46bfc6e525e31a3bfb77e8b5390170a77c0f484a1a27b69f2b97f53b33",
-						"revision": 2,
-						"type": "personal"
+				"data": {
+					"affectedReferences": [],
+					"currentSource": {
+						"body": "Mine edited.\n",
+						"frontmatter": "",
+						"key": "fragment/mine",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "e7655d46bfc6e525e31a3bfb77e8b5390170a77c0f484a1a27b69f2b97f53b33",
+							"revision": 2,
+							"type": "personal"
+						},
+						"version": "2.0.0"
 					},
-					"version": "2.0.0"
+					"instructionFragmentError": true,
+					"reason": "revision-conflict"
 				},
-				"message": "Instruction revision conflict: fragment/mine",
-				"reason": "revision-conflict"
+				"error": "Instruction revision conflict: fragment/mine"
 			},
 			"method": "POST",
 			"path": "/api/instructions/fragments/remove",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": {
-				"affectedReferences": [],
-				"currentSource": {
-					"body": "Inner text.\n",
-					"key": "fragment/inner",
-					"kind": "fragment",
-					"source": {
-						"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
-						"revision": 1,
-						"type": "default"
+				"data": {
+					"affectedReferences": [],
+					"currentSource": {
+						"body": "Inner text.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb",
+							"revision": 1,
+							"type": "default"
+						},
+						"version": "2.0.0"
 					},
-					"version": "2.0.0"
+					"instructionFragmentError": true,
+					"reason": "not-personal"
 				},
-				"message": "Only personal fragments can be removed: fragment/inner",
-				"reason": "not-personal"
+				"error": "Only personal fragments can be removed: fragment/inner"
 			},
 			"method": "POST",
 			"path": "/api/instructions/fragments/remove",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": "Invalid fragment request.",
@@ -162,6 +180,7 @@
 		{
 			"body": {
 				"body": "Mine edited.\n",
+				"frontmatter": "",
 				"key": "fragment/mine",
 				"kind": "fragment",
 				"source": {
@@ -176,10 +195,12 @@
 			"status": 200
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: fragment/mine",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: fragment/mine"
+			},
 			"method": "GET",
 			"path": "/api/instructions/source?key=fragment/mine",
-			"status": 500
+			"status": 422
 		},
 		{
 			"body": {

@@ -181,6 +181,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "My outer.\n<!-- include:fragment/inner -->\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"releaseChanges": {
@@ -211,6 +212,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -229,7 +231,8 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: My demo.\n---\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"body": "\n<!-- include:fragment/outer -->\n<!-- include:fragment/mine -->\n",
+					"frontmatter": "---\nname: demo\ndescription: My demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"source": {
@@ -249,7 +252,7 @@
 				"id": 1,
 				"jsonrpc": "2.0",
 				"result": {
-					"body": "---\nname: demo\ndescription: My demo.\n---\n\nMy outer.\nInner text.\n\n\nPending mine.\n\n",
+					"body": "\nMy outer.\nInner text.\n\n\nPending mine.\n\n",
 					"fragments": [
 						{
 							"key": "fragment/outer",
@@ -277,6 +280,7 @@
 							}
 						}
 					],
+					"frontmatter": "---\nname: demo\ndescription: My demo.\n---\n",
 					"key": "skill/demo",
 					"kind": "skill",
 					"pending": true,
@@ -299,6 +303,11 @@
 			"body": {
 				"error": {
 					"code": -32000,
+					"data": {
+						"instructionError": true,
+						"key": "skill/demo",
+						"reason": "invalid-source"
+					},
 					"message": "Instruction fragment not found: fragment/missing"
 				},
 				"id": 1,

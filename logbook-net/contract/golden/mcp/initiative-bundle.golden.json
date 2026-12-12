@@ -46,7 +46,7 @@
 										"<ref#1>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"reference": "<ref#1>",
@@ -83,7 +83,7 @@
 											"<ref#2>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"reference": "<ref#2>",
@@ -139,7 +139,7 @@
 										"<ref#1>",
 										"--json"
 									],
-									"command": "agent-issues"
+									"command": "agent-logbook"
 								}
 							},
 							"reference": "<ref#1>",
@@ -176,7 +176,7 @@
 											"<ref#2>",
 											"--json"
 										],
-										"command": "agent-issues"
+										"command": "agent-logbook"
 									}
 								},
 								"reference": "<ref#2>",

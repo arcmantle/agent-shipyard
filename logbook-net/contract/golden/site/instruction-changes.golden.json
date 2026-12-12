@@ -13,6 +13,7 @@
 						}
 					}
 				],
+				"frontmatter": "",
 				"key": "fragment/outer",
 				"kind": "fragment",
 				"pending": true,
@@ -32,7 +33,7 @@
 		},
 		{
 			"body": {
-				"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOther outer.\nOther inner.\n\n\nOther inner.\n\n\nDemo ends.\n",
+				"body": "\n# Demo\n\nOther outer.\nOther inner.\n\n\nOther inner.\n\n\nDemo ends.\n",
 				"fragments": [
 					{
 						"key": "fragment/outer",
@@ -51,6 +52,7 @@
 						}
 					}
 				],
+				"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 				"key": "skill/demo",
 				"kind": "skill",
 				"pending": true,
@@ -70,16 +72,25 @@
 			"status": 200
 		},
 		{
-			"body": "Instruction fragment not found: fragment/nothing",
+			"body": {
+				"data": {
+					"instructionError": true,
+					"key": "fragment/outer",
+					"reason": "invalid-source"
+				},
+				"error": "Instruction fragment not found: fragment/nothing"
+			},
 			"method": "POST",
 			"path": "/api/instructions/preview",
-			"status": 500
+			"status": 422
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "POST",
 			"path": "/api/instructions/preview",
-			"status": 500
+			"status": 422
 		},
 		{
 			"body": "Invalid instruction preview request.",
@@ -112,6 +123,7 @@
 						"operation": "save",
 						"source": {
 							"body": "Committed inner.\n",
+							"frontmatter": "",
 							"key": "fragment/inner",
 							"kind": "fragment",
 							"source": {
@@ -131,16 +143,37 @@
 			"status": 200
 		},
 		{
-			"body": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Committed inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}",
+			"body": {
+				"data": {
+					"currentSource": {
+						"body": "Committed inner.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					},
+					"instructionWriteError": true,
+					"reason": "revision-conflict"
+				},
+				"error": "Instruction revision conflict: {\"key\":\"fragment/inner\",\"kind\":\"fragment\",\"body\":\"Committed inner.\\n\",\"source\":{\"type\":\"override\",\"revision\":2,\"contentHash\":\"f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb\",\"defaultVersion\":\"2.0.0\"},\"version\":\"2.0.0\"}"
+			},
 			"method": "POST",
 			"path": "/api/instructions/changes",
-			"status": 400
+			"status": 422
 		},
 		{
-			"body": "Instruction not found for release 2.0.0: skill/none",
+			"body": {
+				"error": "Instruction not found for release 2.0.0: skill/none"
+			},
 			"method": "POST",
 			"path": "/api/instructions/changes",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": "Invalid instruction changes request.",
@@ -167,10 +200,30 @@
 			"status": 400
 		},
 		{
-			"body": "Only personal fragments can be removed: fragment/inner",
+			"body": {
+				"data": {
+					"affectedReferences": [],
+					"currentSource": {
+						"body": "Committed inner.\n",
+						"frontmatter": "",
+						"key": "fragment/inner",
+						"kind": "fragment",
+						"source": {
+							"contentHash": "f35f46aafca6574b657d9dbbe8fb431dc92a7fa1a22bc1e5cb343e10c5ebd9fb",
+							"defaultVersion": "2.0.0",
+							"revision": 2,
+							"type": "override"
+						},
+						"version": "2.0.0"
+					},
+					"instructionFragmentError": true,
+					"reason": "not-personal"
+				},
+				"error": "Only personal fragments can be removed: fragment/inner"
+			},
 			"method": "POST",
 			"path": "/api/instructions/changes",
-			"status": 400
+			"status": 422
 		},
 		{
 			"body": {
@@ -178,6 +231,7 @@
 				"revisions": [
 					{
 						"body": "Committed inner.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {

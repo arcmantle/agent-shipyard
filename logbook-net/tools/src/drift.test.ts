@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test as baseTest } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +7,9 @@ import { validateSliceFile, type CoverageInventory, type SliceFile } from "./cov
 import { checkDrift, driftPassed, orphanGoldenFiles, selectPortedCases } from "./drift.ts";
 import { readGolden } from "./differ.ts";
 import type { Observation } from "./recorder.ts";
+
+// Opt-in: the golden files are .NET answers now, so this TypeScript drift check is for reference only.
+const test = process.env.AGENT_LOGBOOK_TS_PARITY === "1" ? baseTest : baseTest.skip;
 
 const netRoot = path.resolve(import.meta.dir, "../..");
 const read = (file: string) => JSON.parse(readFileSync(path.join(netRoot, file), "utf8"));

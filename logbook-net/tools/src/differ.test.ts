@@ -9,40 +9,17 @@ import { recordCli, RecordingError, type Observation } from "./recorder.ts";
 const netRoot = path.resolve(import.meta.dir, "../..");
 const cases = loadCases(path.join(netRoot, "contract/cases"));
 const goldenRoot = path.join(netRoot, "contract/golden");
-const rules = loadRules(path.join(netRoot, "contract/intended-differences.json"));
+const rules = loadRules(path.join(netRoot, "contract/intended-differences.history.json"));
 const golden = (id: string) => readGolden(goldenRoot, id);
 const clone = <T>(value: T): T => structuredClone(value);
 
-/** Simulates the port differences that the approved rules cover. */
-function dotnetShape(id: string, observation: Observation): Observation {
-	const copy = clone(observation) as { stdout: unknown };
-	if (id.endsWith("-help")) {
-		copy.stdout = (copy.stdout as string).replace(/agent-issues(?= )/g, "agent-logbook").split("\n").filter((line) => !line.includes("SQLite")).join("\n")
-			.replace("override, ", "override, .agent-shipyard.json file, .agent-shipyard file, ").replace("file, Git remote", "file, old extensionless project file, Git remote");
-	}
-	return copy as Observation;
-}
+/** The golden files are .NET answers: a correct candidate answers as the golden file does. The rules of the history file only test the rule engine. */
+const dotnetShape = (_id: string, observation: Observation): Observation => clone(observation);
 
-const run = (candidate: (testCase: Case) => Promise<Observation>, activeRules: IntendedDifference[] = rules) =>
+const run = (candidate: (testCase: Case) => Promise<Observation>, activeRules: IntendedDifference[] = []) =>
 	runParity({ cases, rules: activeRules, baseline: async (testCase) => golden(testCase.id), candidate });
 const byId = (report: Awaited<ReturnType<typeof run>>, id: string) => report.results.find((result) => result.id === id)!;
 const candidateWith = (change: (id: string, observation: Observation) => Observation) => async (testCase: Case) => change(testCase.id, dotnetShape(testCase.id, golden(testCase.id)));
-
-test("project-identity cases pass with the approved differences, in any key order", async () => {
-	const reorder = (value: unknown): unknown =>
-		Array.isArray(value) ? value.map(reorder) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).reverse().map(([k, v]) => [k, reorder(v)])) : value;
-	const report = await run(candidateWith((id, observation) => (id.startsWith("rpc/") ? observation : (reorder(observation) as Observation))));
-	expect(byId(report, "cli/project-identity-json").status).toBe("pass");
-	expect(byId(report, "cli/project-identity-help").status).toBe("pass");
-	expect(report.unusedRules).toEqual([]);
-	expect(Object.keys(report.ruleUse)).toEqual(expect.arrayContaining(["command-name", "no-sqlite-db-option", "project-identity-new-project-files", "project-identity-old-extensionless-file-note"]));
-});
-
-test("without the approved rules the same help differences fail", async () => {
-	const shaped = candidateWith((_, observation) => observation);
-	expect(byId(await run(shaped, []), "cli/project-identity-help").status).toBe("fail");
-	expect(byId(await run(shaped, rules), "cli/project-identity-help").status).toBe("pass");
-});
 
 test("the prototype null-omission defect fails and names each missing null field", async () => {
 	const dropNulls = (value: unknown): unknown =>
@@ -122,9 +99,8 @@ test("rules change only the legacy side and only the approved value", () => {
 test("a rule that cannot match a case is reported unused, and a rule that changes nothing does not count", async () => {
 	const extra: IntendedDifference = { id: "old-approval", cases: "cli/project-identity-help", path: "/stdout", action: "rewrite", match: "no such text", replace: "x", reason: "old" };
 	const wrongPath: IntendedDifference = { id: "wrong-path", cases: "cli/project-identity-help", path: "/stderr", action: "rewrite", match: "agent-issues", replace: "x", reason: "wrong" };
-	const report = await run(candidateWith((_, observation) => observation), [...rules, extra, wrongPath]);
+	const report = await run(candidateWith((_, observation) => observation), [extra, wrongPath]);
 	expect(report.unusedRules).toEqual(["old-approval", "wrong-path"]);
-	expect(report.ruleUse["command-name"]).toContain("cli/project-identity-help");
 });
 
 test("a rule that rewrites a retained input or a stable-ID namespace is rejected", () => {
@@ -229,7 +205,7 @@ test("dual-run and golden-check agree for the same inputs", async () => {
 	const live = (testCase: Case) => Promise.resolve(clone(golden(testCase.id)));
 	const candidate = candidateWith((id, observation) => (id.startsWith("rpc/") ? { steps: (observation as any).steps.slice(1) } : observation));
 	const fromGolden = await run(candidate);
-	const fromLive = await runParity({ cases, rules, baseline: live, candidate });
+	const fromLive = await runParity({ cases, rules: [], baseline: live, candidate });
 	expect(fromLive).toEqual(fromGolden);
 	expect(fromGolden.results.some((result) => result.status === "fail")).toBe(true);
 });

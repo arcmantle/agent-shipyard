@@ -25,20 +25,28 @@ Limits:
 
 ## Workflow schema exporter
 
-`export-workflow-schema.ts` writes the embedded `workflow-schema.json` that `agent-logbook schema` serves, from `contract/golden/cli/schema-json.golden.json`, with the product rename applied. `--check` fails when the resource differs from a fresh export. Record `cli/schema-json` again first when the TypeScript schema changes.
+`export-workflow-schema.ts` writes the embedded `workflow-schema.json` that `agent-logbook schema` serves, from `contract/golden/cli/schema-json.golden.json`, with the product rename applied. `--check` fails when the resource differs from a fresh export. Run the update mode for `cli/schema-json` first when the schema changes on purpose.
 
-## Parity recorder
+## Parity corpus and golden files
 
-A Bun and TypeScript tool that records repeatable results from the TypeScript Logbook implementation.
+The .NET tool owns its golden files in `contract/golden`. They are .NET answers. The tag `parity-final` marks the last TypeScript baseline. When you change behavior on purpose, run the update mode in the same commit: `bun src/parity.ts check --update` (from `logbook-net/tools`). The update mode runs the cases against the .NET candidate and writes its answers (normalized as before) as the golden files, and removes a golden file that has no case. No person approves the diff. A changed answer without an update fails the parity gate.
 
-### Record golden files
+```sh
+bun src/parity.ts check --update [--candidate-cli ... --candidate-url ...] [case-id-glob ...]
+```
+
+The Local API host has one tenant: run each case on empty tables, as `check-slices.ts` does, or run one case at a time.
+
+### Record golden files from TypeScript (opt-in, for reference)
+
+The TypeScript recorder (`src/record.ts`), the TypeScript drift check (`check-drift.ts`, `src/drift.test.ts`) and `parity.ts diff` run the TypeScript implementation. No default test and no release path runs them, and they stop unless `AGENT_LOGBOOK_TS_PARITY=1` is set. The recorder overwrites the golden files with TypeScript answers: do not run it for normal work.
 
 Build the TypeScript packages in `logbook/` first (or set `AGENT_LOGBOOK_TS_ROOT` to another checkout that has them) (`core`, `api-local`, `api-pg`, `site`, `agent-issues`).
 PostgreSQL must run on `127.0.0.1:5433`, or set `AGENT_ISSUES_TEST_PG_URL` and `AGENT_ISSUES_TEST_PG_APP_URL`.
 
 ```sh
 cd logbook-net/tools
-bun src/record.ts [case-id-glob ...]
+AGENT_LOGBOOK_TS_PARITY=1 bun src/record.ts [case-id-glob ...]
 bun test
 ```
 
@@ -90,7 +98,7 @@ bun src/parity.ts check --candidate-cli "<command>" --candidate-url <url> [case-
 bun src/parity.ts diff  --candidate-cli "<command>" --candidate-url <url> [case-id-glob ...]   # live TypeScript run; local investigation
 ```
 
-Options: `--candidate-token` (omit for no-auth mode), `--candidate-tenant` (default: a new tenant for each case), `--rules <file>`, `--fail-on-unused`. The candidate runs through the recorder, so it gets the same clean environment and normalization as the recording.
+Options: `--candidate-token` (omit for no-auth mode), `--candidate-tenant` (default: a new tenant for each case), `--rules <file>`, `--fail-on-unused` (both are for the opt-in TypeScript comparison; the default rules file is empty), `--update`, `--contract <dir>`. The candidate runs through the recorder, so it gets the same clean environment and normalization as the recording.
 
 - A case passes only when the candidate observation equals the expected one. Each difference is listed with its JSON Pointer. Array order, JSON type, literal content hashes, HTTP status, exit code, stdout, stderr, and `null` versus absent all count. Object key order does not.
 - A candidate that fails to run (exit code other than the case expects, output that is not the declared kind, timeout, no server) is reported as `ERROR` for that case. The other cases still run. The tool exits with a non-zero code when any case does not pass.
@@ -135,9 +143,9 @@ AGENT_LOGBOOK_LOCAL_PG_URL=postgres://<user>:<password>@127.0.0.1:<port>/<empty 
 
 It runs the coverage check, starts `agent-logbook serve` with a temporary Shipyard data folder, empties every table of the database (it must have no other use), runs each parity case on empty tables, and runs the claimed storage-driver tests through the TypeScript `HttpStore` (build `logbook/packages/core` first). It exits with a non-zero code when any step fails. `.github/workflows/logbook-net-coverage.yml` runs it on real PostgreSQL.
 
-### Drift check
+### Drift check (opt-in, for reference)
 
-`check-drift.ts` rejects TypeScript drift in the ported golden cases. It records every case of the claimed slices from the current TypeScript implementation again (in memory) and compares each recording with its golden file by the strict comparison of the differ. It needs the same setup as the recorder (built `logbook/` packages, and PostgreSQL for rpc cases).
+The golden files are .NET answers now, so no workflow or release step runs this check. Set `AGENT_LOGBOOK_TS_PARITY=1` to run it. `check-drift.ts` rejects TypeScript drift in the ported golden cases. It records every case of the claimed slices from the current TypeScript implementation again (in memory) and compares each recording with its golden file by the strict comparison of the differ. It needs the same setup as the recorder (built `logbook/` packages, and PostgreSQL for rpc cases).
 
 ```sh
 bun logbook-net/tools/check-drift.ts [--slice <id> ...]
@@ -145,9 +153,9 @@ bun logbook-net/tools/check-drift.ts [--slice <id> ...]
 
 - A case of a claimed slice is compared. A case that drives only not-yet-ported surfaces is counted but not compared. A case that no slice claims or lists (`UNOWNED`), and a golden file that no case has (`ORPHAN`), fail the check.
 - A missing golden file or a failed recording is an `ERROR` and fails the check. The check applies no intended-difference rule: both sides are TypeScript results, so a rule cannot hide drift.
-- The check never writes a golden file and never publishes. To accept a difference, record the case again (`bun src/record.ts <case>`) and update the .NET code in the same change or in a linked issue.
+- The check never writes a golden file and never publishes. Do not accept a TypeScript recording: the .NET tool owns the golden files (`bun src/parity.ts check --update`).
 - An MCP case that drives no tool, list or resource (a handshake case) belongs to the MCP server, the owner of `mcp:tools/list`.
-- `.github/workflows/logbook-net-drift.yml` runs it with read-only permissions when a change touches `logbook/`, the contract, or these tools.
+- No workflow runs it (the workflow `logbook-net-drift.yml` is removed).
 
 ### Storage-driver contract through HttpStore
 
@@ -161,7 +169,7 @@ Each store gets its own project identity (the host has one tenant), and an ident
 
 ### Intended differences
 
-`contract/intended-differences.json` holds the approved differences. A rule has `id`, `cases` (glob), `path` (JSON Pointer to one string), `action` (`rewrite` or `remove-line`), `match` (regular expression), `replace` (rewrite only), and `reason`.
+`contract/intended-differences.json` is empty: the golden files are .NET answers, so no rule is needed, and nobody adds a rule for a new difference (run the update mode instead). The old rules stay in `contract/intended-differences.history.json` (tests of the rule engine read it) and in the history of Git (tag `parity-final`). The rule engine below stays for the opt-in TypeScript comparison. A rule file holds the approved differences. A rule has `id`, `cases` (glob), `path` (JSON Pointer to one string), `action` (`rewrite` or `remove-line`), `match` (regular expression), `replace` (rewrite only), and `reason`.
 
 Two structural actions need no `match`. `split-frontmatter`: `path` names a string that holds an instruction text; the legacy value keeps the text after the frontmatter block and a new sibling key `frontmatter` holds the block (empty without one). `add-field`: `path` names a key that the legacy side does not have, and `replace` is the JSON text of its value. A structural rule counts as used only when it adds the key. `set-value`: `path` names a value that exists on the legacy side, and `replace` is the JSON text of the value that it gets; the rule counts as used only when it changes the value.
 

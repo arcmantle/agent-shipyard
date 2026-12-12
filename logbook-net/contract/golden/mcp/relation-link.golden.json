@@ -112,7 +112,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_link: Too small: expected string to have >=1 characters at toId",
+							"text": "fromId, relationType and toId must not be empty.",
 							"type": "text"
 						}
 					],

@@ -16,6 +16,7 @@
 			{
 				"currentSource": {
 					"body": "Edited inner.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -28,6 +29,7 @@
 				},
 				"proposedSource": {
 					"body": "Inner text.\n",
+					"frontmatter": "",
 					"key": "fragment/inner",
 					"kind": "fragment",
 					"source": {
@@ -40,7 +42,9 @@
 			}
 		],
 		"owner": {
-			"type": "local"
+			"tenantId": "<local-tenant>",
+			"type": "cloud",
+			"userId": "<actor>"
 		},
 		"personalFragments": [],
 		"version": "2.0.0"

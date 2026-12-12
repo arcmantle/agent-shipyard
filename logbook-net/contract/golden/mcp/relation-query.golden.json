@@ -254,7 +254,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_query: Invalid option: expected one of \"incoming\"|\"outgoing\"|\"both\" at direction",
+							"text": "Invalid relation_query input: entityId, direction (incoming, outgoing or both), types and continuation (1 to 2048 characters) must be valid.",
 							"type": "text"
 						}
 					],
@@ -299,7 +299,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool relation_query: Too small: expected string to have >=1 characters at entityId",
+							"text": "Invalid relation_query input: entityId, direction (incoming, outgoing or both), types and continuation (1 to 2048 characters) must be valid.",
 							"type": "text"
 						}
 					],

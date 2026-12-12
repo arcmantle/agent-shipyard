@@ -3,6 +3,7 @@
 	"stderr": "",
 	"stdout": {
 		"body": "Inner text.\n",
+		"frontmatter": "",
 		"key": "fragment/inner",
 		"kind": "fragment",
 		"source": {

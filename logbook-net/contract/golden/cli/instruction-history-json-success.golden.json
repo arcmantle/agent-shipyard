@@ -6,6 +6,7 @@
 		"revisions": [
 			{
 				"body": "Edited inner.\n",
+				"frontmatter": "",
 				"key": "fragment/inner",
 				"kind": "fragment",
 				"source": {

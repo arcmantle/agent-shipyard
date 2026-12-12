@@ -34,7 +34,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool issue_breakdown_create: Too small: expected array to have >=1 items at issues",
+							"text": "Invalid issue_breakdown_create input: targetId must not be empty and issues must have at least one issue.",
 							"type": "text"
 						}
 					],
@@ -49,22 +49,7 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool issue_breakdown_create: Too small: expected string to have >=1 characters at issues[0].title",
-							"type": "text"
-						}
-					],
-					"isError": true
-				}
-			}
-		},
-		{
-			"method": "tools/call",
-			"response": {
-				"jsonrpc": "2.0",
-				"result": {
-					"content": [
-						{
-							"text": "Issue-breakdown draft not found.",
+							"text": "Invalid issue_breakdown_create input: title must be a non-empty string.",
 							"type": "text"
 						}
 					],
@@ -94,7 +79,22 @@
 				"result": {
 					"content": [
 						{
-							"text": "MCP error -32602: Input validation error: Invalid arguments for tool issue_breakdown_approve: Too small: expected string to have >=64 characters at snapshotDigest\nInvalid string: must match pattern /^[a-f0-9]+$/ at snapshotDigest",
+							"text": "Issue-breakdown draft not found.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Invalid issue_breakdown_approve input: draftId must not be empty and snapshotDigest must be 64 lower-case hexadecimal characters.",
 							"type": "text"
 						}
 					],

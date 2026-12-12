@@ -2,7 +2,8 @@
 	"exitCode": 0,
 	"stderr": "",
 	"stdout": {
-		"body": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+		"body": "\n# Demo\n\n<!-- include:fragment/outer -->\n<!-- include:fragment/inner -->\n\nDemo ends.\n",
+		"frontmatter": "---\nname: demo\ndescription: The demo skill.\n---\n",
 		"key": "skill/demo",
 		"kind": "skill",
 		"source": {

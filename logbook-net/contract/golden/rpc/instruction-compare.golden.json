@@ -6,6 +6,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "My outer.\n",
+					"frontmatter": "",
 					"key": "fragment/outer",
 					"kind": "fragment",
 					"source": {
@@ -27,6 +28,7 @@
 				"result": {
 					"currentSource": {
 						"body": "My outer.\n",
+						"frontmatter": "",
 						"key": "fragment/outer",
 						"kind": "fragment",
 						"source": {
@@ -39,6 +41,7 @@
 					},
 					"defaultSource": {
 						"body": "Outer starts.\n<!-- include:fragment/inner -->\nOuter ends.\n",
+						"frontmatter": "",
 						"key": "fragment/outer",
 						"kind": "fragment",
 						"source": {
@@ -64,6 +67,7 @@
 				"result": {
 					"currentSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -75,6 +79,7 @@
 					},
 					"defaultSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -100,6 +105,7 @@
 				"result": {
 					"currentSource": {
 						"body": "My outer.\n",
+						"frontmatter": "",
 						"key": "fragment/outer",
 						"kind": "fragment",
 						"releaseChanges": {
@@ -124,6 +130,7 @@
 					},
 					"defaultSource": {
 						"body": "Old outer.\n",
+						"frontmatter": "",
 						"key": "fragment/outer",
 						"kind": "fragment",
 						"source": {
@@ -150,7 +157,8 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"currentSource": {
-						"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+						"body": "\nAgent text.\n",
+						"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 						"key": "agent/demo-agent",
 						"kind": "agent",
 						"source": {
@@ -161,7 +169,8 @@
 						"version": "1.0.0"
 					},
 					"defaultSource": {
-						"body": "---\nname: demo-agent\ndescription: The demo agent.\n---\n\nAgent text.\n",
+						"body": "\nAgent text.\n",
+						"frontmatter": "---\nname: demo-agent\ndescription: The demo agent.\n---\n",
 						"key": "agent/demo-agent",
 						"kind": "agent",
 						"source": {
@@ -212,6 +221,7 @@
 				"jsonrpc": "2.0",
 				"result": {
 					"body": "Mine.\n",
+					"frontmatter": "",
 					"key": "fragment/mine",
 					"kind": "fragment",
 					"source": {
@@ -232,6 +242,7 @@
 				"result": {
 					"currentSource": {
 						"body": "Mine.\n",
+						"frontmatter": "",
 						"key": "fragment/mine",
 						"kind": "fragment",
 						"source": {
@@ -258,6 +269,7 @@
 				"result": {
 					"currentSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
@@ -269,6 +281,7 @@
 					},
 					"defaultSource": {
 						"body": "Inner text.\n",
+						"frontmatter": "",
 						"key": "fragment/inner",
 						"kind": "fragment",
 						"source": {
