@@ -615,13 +615,6 @@
 	],
 	"notYetPorted": [
 		{
-			"group": "CLI family: plugin",
-			"reason": "The TypeScript command agent init is replaced by agent-logbook plugin install. The .NET command writes the generated Local plugin folder to logbook/plugin in the Shipyard data folder and does not run a host CLI, so no parity case drives it. It is tested in .NET (PluginInstallCommandTests, PluginPackageTests). The host options (--host, --vscode) and the version warning of MCP are tested in .NET with a fake host runner (PluginHostOptionTests, PluginVersionCheckTests, McpServerTests).",
-			"surfaces": [
-				"cli:agent init"
-			]
-		},
-		{
 			"group": "CLI family: auth",
 			"reason": "Ported and tested in .NET (AuthCommandTests), with parity cases for its errors and help. The --json success and the human output need a device-code sign-in that a person completes in a browser against a real Azure tenant, so neither implementation can run it in a case.",
 			"surfaces": [
@@ -633,13 +626,6 @@
 			"reason": "Ported and tested in .NET (CloudMigrateCommandTests), with parity cases for its failures (no remote saved login, with and without --json, and an unknown option). The success path, the dry-run output and the help need a remote service with a remote saved login, which no case can create, and the TypeScript help has no entry for cloud migrate.",
 			"surfaces": [
 				"cli:cloud migrate"
-			]
-		},
-		{
-			"group": "Website routes",
-			"reason": "The stop route POST /__agent_issues/stop belongs to the TypeScript daemon, which the .NET migration removes. No .NET host has the route. A removal rule needs a decision that a person approves (ISS_24JQACR9CP8HZ9MV5H8A67J66C), so the route stays here until that decision is made.",
-			"surfaces": [
-				"route:POST /__agent_issues/stop"
 			]
 		}
 	]

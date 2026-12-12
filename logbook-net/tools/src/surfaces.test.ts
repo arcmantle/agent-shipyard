@@ -15,8 +15,8 @@ const cases = loadCases(path.join(netRoot, "contract/cases"));
 const removed = (kind: string) => removals.filter((rule) => rule.kind === kind).map((rule) => rule.name).sort();
 
 test("the approved removals are exactly the decided surfaces", () => {
-	expect(removed("cli-command")).toEqual(["cli:daemon", "cli:synchronize"]);
-	expect(removed("host-route")).toEqual(["POST /daemon/stop"]);
+	expect(removed("cli-command")).toEqual(["cli:agent init", "cli:daemon", "cli:synchronize"]);
+	expect(removed("host-route")).toEqual(["POST /__agent_issues/stop", "POST /daemon/stop"]);
 	expect(removed("legacy-name")).toEqual([
 		"AGENT_ISSUES_DAEMON_IDLE_MS", "AGENT_ISSUES_DB", "AGENT_ISSUES_NO_DAEMON", "agent-issues-daemon", "agent-issues.db", "agent-issues.db-shm", "agent-issues.db-wal",
 		"alb", "backups/", "daemon[-<slot>].json", "daemon[-<slot>].lock", "daemonHealth", "x-agent-issues-db-path"
@@ -27,7 +27,7 @@ test("the approved removals are exactly the decided surfaces", () => {
 test("a removal never hides a retained surface", () => {
 	const report = checkCoverage({ inventory, removals, cases, sliceFile: validateSliceFile(JSON.parse(readFileSync(path.join(netRoot, "contract/slices.json"), "utf8"))), mode: "development" });
 	const removedSurfaces = report.dispositions.filter((entry) => entry.disposition === "removed").map((entry) => entry.surface).sort();
-	expect(removedSurfaces).toEqual(["cli:daemon", "cli:synchronize", "route:POST /daemon/stop"]);
+	expect(removedSurfaces).toEqual(["cli:agent init", "cli:daemon", "cli:synchronize", "route:POST /__agent_issues/stop", "route:POST /daemon/stop"]);
 	// Same family, kept: the canonical-chain methods that the synchronize store owns, and the commands that share a name prefix.
 	for (const kept of ["rpc:exportCanonicalChains", "rpc:importCanonicalChains", "cli:comment", "cli:auth login", "cli:project-identity", "cli:sql"]) {
 		expect(report.dispositions.find((entry) => entry.surface === kept)?.disposition).not.toBe("removed");

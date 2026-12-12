@@ -69,7 +69,7 @@ Defect found and fixed in the gate: `tests/verify-packed-skeleton.sh` expected t
 
 ## 4. Remaining `notYetPorted` groups of `contract/slices.json`
 
-Ten groups, 21 surfaces. The acceptance criterion needs zero. None was small and local, so each has a follow-up issue under INIT_3HE813DWZ69ZBTMCHMJ2PGJZV3 that blocks this issue.
+Eight groups, 19 surfaces. The acceptance criterion needs zero. None was small and local, so each has a follow-up issue under INIT_3HE813DWZ69ZBTMCHMJ2PGJZV3 that blocks this issue.
 
 | Group | Surfaces | Reason | Follow-up |
 | --- | --- | --- | --- |
@@ -77,11 +77,9 @@ Ten groups, 21 surfaces. The acceptance criterion needs zero. None was small and
 | CLI family: meta | `cli:capabilities`, `cli:help` | The TypeScript output lists every command, and the .NET tool has a different command set. Needs exact intended-difference rules. | ISS_7KRH0GRGHM82ZTWV9D1HFV2HHT |
 | CLI family: comments | `cli:comment` | The bare command prints the general help (same reason). | ISS_7KRH0GRGHM82ZTWV9D1HFV2HHT |
 | CLI family: issue-breakdowns | `cli:issue-breakdown` | The bare command prints the general help (same reason). | ISS_7KRH0GRGHM82ZTWV9D1HFV2HHT |
-| CLI family: plugin | `cli:agent init` | Replaced by `plugin install`. A removal rule needs a decision that a person approves. | ISS_3RXJ1XEGD59JWVQ0B92PX3PTRK |
 | CLI family: auth | `cli:auth login` | The success path needs a device-code sign-in by a person against a real Azure tenant. | ISS_4MJRGVRT6883KSJPGCZ7JWT2ZB |
 | CLI family: cloud | `cli:cloud migrate` | The success path needs a remote service and a remote saved login that no case can create. | ISS_7HY8S95XXB9NBA12RYXXTSE7KR |
 | MCP tools | `initiative_bundle`, `issue_breakdown_approve`, `issue_breakdown_create`, `issue_breakdown_preview`, `resource_body`, `resource_create`, `tenant_rename` | No parity case calls them. The .NET MCP process tests cover them. | ISS_1QQ8JDGBZF9DDBF6E6HXCT1PWC |
-| Website routes | `POST /__agent_issues/stop` | The stop route belongs to the removed daemon and needs an approved removal. A person must decide. | ISS_24JQACR9CP8HZ9MV5H8A67J66C |
 | Storage-driver groups | `storage:project-scoped snapshots` | Not claimed. Together with the 5 failing tests and the 6 partly claimed groups (release mode needs all tests of a group). | ISS_7H9BJP0QY687QV7K85TYR3K146 |
 
 ## Open items before cutover
@@ -89,7 +87,7 @@ Ten groups, 21 surfaces. The acceptance criterion needs zero. None was small and
 - Zero not-yet-ported groups: 7 follow-up issues above. Release mode of `tools/src/coverage.ts` fails until they are done.
 - Full contract: 5 failing tests (item 1).
 - Person step: the manual host-installation check of ISS_52JH8NTSSZ9T9TDJ796F0M3V7A (install the packed tool and the Local plugin in a real agent host) is not done and is not recorded here. It needs a person.
-- Person step: the sign-in of `auth login` against a real Azure tenant (ISS_4MJRGVRT6883KSJPGCZ7JWT2ZB), the approval of the `agent init` and stop-route removals.
+- Person step: the sign-in of `auth login` against a real Azure tenant (ISS_4MJRGVRT6883KSJPGCZ7JWT2ZB).
 - The registry digest of the CI image: this run tested a local build.
 
 ## Update: storage-driver contract closed (ISS_7H9BJP0QY687QV7K85TYR3K146)

@@ -64,7 +64,7 @@ test("registering an uncovered surface in a claimed slice fails the check", () =
 		return development({ sliceFile: changed });
 	};
 	expect(claim("cli:auth login")).toContain("slice walking-skeleton: cli:auth login needs a --json success case");
-	expect(claim("route:POST /__agent_issues/stop").some((error) => error.includes("needs a site case"))).toBe(true);
+	expect(claim("route:POST /__agent_issues/stop").some((error) => error.includes("is removed by agent-issues-stop-route, so it cannot be claimed"))).toBe(true);
 });
 
 test("a surface in no list fails, so a surface cannot be removed silently", () => {

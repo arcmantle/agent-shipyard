@@ -4,6 +4,8 @@
 		{ "id": "synchronize-command", "kind": "cli-command", "name": "cli:synchronize", "decision": "PLAN_ENTRY_27X2TWATJV8XD9QVW2BEPMFCJM", "reason": "The synchronize command and feature are removed. exportCanonicalChains and importCanonicalChains stay." },
 		{ "id": "daemon-stop-route", "kind": "host-route", "name": "POST /daemon/stop", "decision": "PLAN_ENTRY_27X2TWATJV8XD9QVW2BEPMFCJM", "reason": "The daemon is removed." },
 		{ "id": "daemon-health-method", "kind": "legacy-name", "category": "rpc-method", "name": "daemonHealth", "decision": "PLAN_ENTRY_27X2TWATJV8XD9QVW2BEPMFCJM", "reason": "The daemon is removed. The JSON-RPC host answers this method outside the rpcMethods list." },
+		{ "id": "agent-init-command", "kind": "cli-command", "name": "cli:agent init", "decision": "PLAN_ENTRY_6S264YJYC19F59TA6E8PBPFTYF", "reason": "The command agent-logbook plugin install replaces agent init." },
+		{ "id": "agent-issues-stop-route", "kind": "host-route", "name": "POST /__agent_issues/stop", "decision": "PLAN_ENTRY_26W96RTWWY9CYVHJNP16HTNRN7", "reason": "The route belongs to the TypeScript daemon. The daemon is removed." },
 		{ "id": "alb-alias", "kind": "legacy-name", "category": "alias", "name": "alb", "decision": "PLAN_ENTRY_5Q1WDN9AFM8BKRF8468DT01775", "reason": "The .NET tool has the one command agent-logbook." },
 		{ "id": "daemon-idle-env", "kind": "legacy-name", "category": "environment", "name": "AGENT_ISSUES_DAEMON_IDLE_MS", "decision": "PLAN_ENTRY_2PAVNM6YGX8QMA0314BVD52B5H", "reason": "The daemon is removed." },
 		{ "id": "no-daemon-env", "kind": "legacy-name", "category": "environment", "name": "AGENT_ISSUES_NO_DAEMON", "decision": "PLAN_ENTRY_2PAVNM6YGX8QMA0314BVD52B5H", "reason": "The daemon is removed." },
