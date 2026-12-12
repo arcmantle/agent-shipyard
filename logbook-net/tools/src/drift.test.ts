@@ -27,7 +27,8 @@ test("the real skeleton corpus is owned: every case is ported or not yet ported,
 	// The handshake case belongs to the MCP server; commands that stay not yet ported are not compared.
 	for (const id of ["cli/init-json", "rpc/list-entities", "mcp/project-identity", "mcp/server-info", "cli/schema-json"]) expect(ported).toContain(id);
 	const pending = selection.notYetPorted.map((testCase) => testCase.id);
-	for (const id of ["cli/capabilities-help", "cli/help-help"]) expect(pending).toContain(id);
+	// The slice general-help claims the help cases, so they are compared now.
+	for (const id of ["cli/capabilities-help", "cli/help-help"]) expect(ported).toContain(id);
 	expect(ported.length + pending.length).toBe(cases.length);
 });
 

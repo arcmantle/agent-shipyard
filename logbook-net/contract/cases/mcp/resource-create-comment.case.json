@@ -1,0 +1,90 @@
+{
+	"id": "mcp/resource-create-comment",
+	"surface": "mcp",
+	"workspace": {
+		"folder": "mcp-comment-create"
+	},
+	"needsStore": true,
+	"setup": [
+		{
+			"argv": [
+				"create",
+				"initiative",
+				"--title",
+				"Parity initiative",
+				"--json"
+			],
+			"as": "initiative"
+		},
+		{
+			"argv": [
+				"create",
+				"issue",
+				"--title",
+				"Commented issue",
+				"--parent",
+				"${initiative.reference}",
+				"--json"
+			],
+			"as": "issue"
+		}
+	],
+	"steps": [
+		{
+			"method": "initialize",
+			"params": {
+				"protocolVersion": "2025-06-18",
+				"capabilities": {},
+				"clientInfo": {
+					"name": "parity-host",
+					"version": "1.0.0"
+				}
+			},
+			"pick": [
+				"/protocolVersion"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "comment",
+						"issueId": "${issue.reference}",
+						"body": "Created by MCP."
+					}
+				}
+			},
+			"omit": [
+				"/content"
+			]
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "comment",
+						"issueId": "${issue.reference}",
+						"body": ""
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"params": {
+				"name": "resource_create",
+				"arguments": {
+					"request": {
+						"resource": "comment",
+						"issueId": "ISSUE_NOSUCHISSUE",
+						"body": "Lost."
+					}
+				}
+			}
+		}
+	]
+}
