@@ -1,0 +1,89 @@
+{
+	"exitCode": 0,
+	"stderr": "",
+	"stdoutAfterClose": [],
+	"steps": [
+		{
+			"method": "initialize",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"protocolVersion": "2025-06-18"
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": {
+						"1": {
+							"text": "The second body.\n",
+							"type": "text"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": {
+						"1": {
+							"text": "The first body.\n",
+							"type": "text"
+						}
+					}
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Entity not found: ISSUE_NOSUCHENTITY",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Revision 9 is out of range for <uuid#1>: head is at revision 2.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		},
+		{
+			"method": "tools/call",
+			"response": {
+				"jsonrpc": "2.0",
+				"result": {
+					"content": [
+						{
+							"text": "Continuation requires documentHash. Discard all parts and restart resource_body without offset and documentHash.",
+							"type": "text"
+						}
+					],
+					"isError": true
+				}
+			}
+		}
+	]
+}
