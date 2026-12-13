@@ -158,7 +158,7 @@ public class HostCommandTests
 	[Test]
 	public async Task While_a_stopped_host_drains_status_says_stopping_and_a_repeated_stop_waits_for_the_same_end()
 	{
-		await using var host = await StartHostAsync(queryDelayMs: 6000);
+		await using var host = await StartHostAsync(queryDelayMs: 15000);
 		var discovery = LocalApiDiscovery.Read(host.Folder)!;
 
 		using var client = new HttpClient();

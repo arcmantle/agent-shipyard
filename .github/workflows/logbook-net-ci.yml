@@ -153,7 +153,8 @@ jobs:
           dotnet pack logbook-net/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj -c Release -o $feed --nologo -v quiet `
             -p:ToolPackageRuntimeIdentifiers=win-x64 -p:RuntimeIdentifiers=win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $package = Get-ChildItem $feed -Filter 'Arcmantle.AgentLogbook.[0-9]*.nupkg' | Select-Object -First 1
+          $package = Get-ChildItem $feed -Filter 'Arcmantle.AgentLogbook.*.nupkg' | Where-Object { $_.Name -match '^Arcmantle\.AgentLogbook\.[0-9]' } | Select-Object -First 1
+          if (-not $package) { Get-ChildItem $feed; throw 'No pointer package was packed.' }
           $version = $package.BaseName.Substring('Arcmantle.AgentLogbook.'.Length)
           dotnet tool install Arcmantle.AgentLogbook --tool-path $tools --add-source $feed --version $version --ignore-failed-sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
