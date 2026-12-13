@@ -117,6 +117,9 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - name: Keep the line endings of the repository
+        # The tests compare files with generated text, which has LF line endings. A Windows checkout would change them to CRLF.
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
