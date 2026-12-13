@@ -44,7 +44,7 @@ If one document mixes more than one concern, split it into the smallest set of t
 
 Publish blockers before you publish blocked issues, so every relation points to a real record.
 
-When you migrate markdown docs, store the source text in the record body. Do not compress it into a title. Drop only the duplicate top-level heading when the record title already covers it. The **Entity Create And Edit** recipe uses direct MCP body input or its exact CLI standard-input fallback, so multiline markdown lands exactly as written.
+When you migrate markdown docs, store the source text in the record body. Do not compress it into a title. Drop only the duplicate top-level heading when the record title already covers it. The **Entity Create And Edit** recipe uses MCP body input or CLI standard input, so multiline markdown lands exactly as written.
 
 ### 4. Handle gaps and unclear cases carefully
 

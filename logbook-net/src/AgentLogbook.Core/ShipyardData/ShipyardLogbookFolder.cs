@@ -17,6 +17,7 @@ public sealed class ShipyardLogbookFolder
 	public const string StartLockFileName = "local-api.start.lock";
 	public const string LogFileName = "local-api.log";
 	public const string ProjectMapFileName = "projects.json";
+	public const string UserSettingsFileName = "user-settings.json";
 
 	private static readonly string[] ForbiddenSegments = [".agent-issues", ".agent-wayfinder"];
 
@@ -36,6 +37,8 @@ public sealed class ShipyardLogbookFolder
 
 	/// <summary>The map of project names to folders. It decides the project of a command.</summary>
 	public string ProjectMapFile => System.IO.Path.Combine(Path, ProjectMapFileName);
+
+	public string UserSettingsFile => System.IO.Path.Combine(Path, UserSettingsFileName);
 
 	public string LogFile => System.IO.Path.Combine(Path, LogFileName);
 

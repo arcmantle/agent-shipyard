@@ -89,6 +89,20 @@
       ]
     },
     {
+      "name": "settings get",
+      "summary": "Show one user setting, or all of them.",
+      "usage": [
+        "alog settings get [name]"
+      ]
+    },
+    {
+      "name": "settings set",
+      "summary": "Change one user setting.",
+      "usage": [
+        "alog settings set \u003Cname\u003E \u003Con|off\u003E"
+      ]
+    },
+    {
       "name": "list-tenants",
       "summary": "List the tenants currently present in the selected database.",
       "usage": [

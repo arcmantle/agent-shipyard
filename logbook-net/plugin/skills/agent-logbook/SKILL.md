@@ -15,7 +15,7 @@ Do not start this skill only because the repository uses `agent-logbook`. Start 
 
 ## What to do
 
-Start from the named recipes in the shared operating contract before you guess. Each recipe specifies the MCP tool, required input fields, and exact CLI fallback. Use available MCP tool names, descriptions, and typed inputs to validate the recipe against the running server.
+Start from the named recipes in the shared operating contract before you guess. Each recipe specifies the tool, the required input fields, and the exact CLI command. Run a recipe with its MCP tool or with `alog tool`: the two are equal. When MCP is available, you can use its tool names, descriptions, and typed inputs to validate the recipe against the running server.
 
 Once you have this information, act. Do not keep explaining the task to yourself. Match the task to the smallest tracker action or Agent Logbook skill that moves the work forward.
 

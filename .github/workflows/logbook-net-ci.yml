@@ -124,6 +124,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: logbook-net/global.json
+      - uses: oven-sh/setup-bun@v2
+      - name: Run the developer shim
+        # The shim of the developer builds the managed version of the tool and starts it. This checks the Bun launcher on Windows.
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'devshim'
+          bun logbook-net/tools/install-dev-shim.ts $folder
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = & (Join-Path $folder 'alog.cmd') --version
+          if ($LASTEXITCODE -ne 0 -or -not $version) { throw "The developer shim did not run: $version" }
       - name: Test the projects that need no database
         working-directory: logbook-net
         run: |

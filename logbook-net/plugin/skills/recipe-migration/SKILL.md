@@ -44,6 +44,6 @@ Use existing tracker operations only. Do not add a recipe operation group or con
 
 ## Report
 
-Report updated, unchanged, excluded, and stale records separately. For every item, include its complete tracker reference. For updated records, report the prior and resulting revisions. Run the **Revision Read** recipe before the **Entity Restore** recipe or the **Context Restore** recipe. The context restore recipe explicitly identifies its CLI-only fallback.
+Report updated, unchanged, excluded, and stale records separately. For every item, include its complete tracker reference. For updated records, report the prior and resulting revisions. Run the **Revision Read** recipe before the **Entity Restore** recipe or the **Context Restore** recipe. The context restore recipe explicitly identifies its CLI-only form.
 
 End after the report. A stale record needs a new preview before it can be considered again.

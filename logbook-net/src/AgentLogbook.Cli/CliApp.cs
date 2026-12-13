@@ -14,6 +14,7 @@ using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Migrate;
 using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
+using AgentLogbook.Cli.Settings;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Instructions;
 using AgentLogbook.Mcp;
@@ -56,6 +57,8 @@ public static class CliApp
 		new ProjectAddCommand(),
 		new ProjectListCommand(),
 		new ProjectRemoveCommand(),
+		new SettingsGetCommand(),
+		new SettingsSetCommand(),
 		new ListTenantsCommand(),
 		new DeleteTenantCommand(),
 		new RenameTenantCommand(),

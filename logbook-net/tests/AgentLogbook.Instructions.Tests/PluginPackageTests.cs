@@ -40,10 +40,10 @@ public partial class PluginPackageTests
 			await Assert.That(frontmatter).IsNotEmpty();
 			await Assert.That(content.StartsWith(frontmatter, StringComparison.Ordinal)).IsTrue();
 			await Assert.That(content).Contains($"This file is the loader for the `{name}` {kind}.");
-			await Assert.That(content).Contains("call the agent-logbook MCP tool `instruction_retrieve` with these arguments:");
+			await Assert.That(content).Contains("Call the agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`.");
 			await Assert.That(KeyOf(content)).IsEqualTo(key);
 			await Assert.That(content).Contains("the metadata has `file.path`");
-			await Assert.That(content).Contains("Do not use shell commands or other local files to retrieve these instructions.");
+			await Assert.That(content).Contains("Do not read other local files to retrieve these instructions.");
 			await Assert.That(content).DoesNotContain("nextOffset");
 			await Assert.That(content).DoesNotContain("documentHash");
 			await Assert.That(content).Contains("Do not use cached, bundled, or older-default instructions");

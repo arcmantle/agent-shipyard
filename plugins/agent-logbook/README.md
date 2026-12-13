@@ -66,7 +66,7 @@ The first text block contains metadata (`version`). A small document is the seco
 
 The same document gives the same file path. Files older than 24 hours are removed when a new file is written. Use a file tool only for the file that `instruction_retrieve` names; no other local files or shell commands are required. CLI retrieval still returns the complete document in one call.
 
-The CLI supplies immutable release defaults for database import. Personal changes remain in the database. Runtime instructions do not load from plugin files. If the tool is unavailable or retrieval fails, the agent must stop. It must not use cached instructions or another release as a fallback.
+The CLI supplies immutable release defaults for database import. Personal changes remain in the database. Runtime instructions do not load from plugin files. If neither the MCP tool nor `alog tool` can retrieve the instructions, or retrieval fails, the agent must stop. It must not use cached instructions or another release as a fallback.
 
 ## Resource Collections
 

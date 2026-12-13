@@ -61,6 +61,12 @@ A folder that none of these names has no project, and the command stops. In a te
 
 The resolver is `AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver` and the map is `ProjectMap`. Result files still go to `.agent-logbook/out/` in the workspace root (the first folder upward with `.git` or `pnpm-workspace.yaml`); that root does not decide a project.
 
+## User settings and skill self-improvement
+
+- `alog settings get [name]` and `alog settings set <name> <on|off>` read and change the settings of the user. They are in `user-settings.json` in the Logbook subfolder of the Shipyard data folder, replaced in one step on each write. They follow the user across projects. A missing file or value gives the default. A broken file is reported and never replaced.
+- The one setting is `skillImprovement`. It is `on` by default. When it is on, the shared operating contract tells an agent that finished a skill to review the run and, if the run showed a real lesson, save one small improvement of that skill with `instruction_update` (a personal override of `skill/<name>`, with the revision check) and tell the user how to undo it. The tool does not run the review: the agent runs it as the last step of the skill, and the contract is the source of the rules. See **Skill self-improvement** in `plugin/skills/agent-logbook-operating-contract.md`.
+- A personal override stays when a new release ships a new default of that skill. Use `alog instruction compare <key>` to see the difference, and `alog instruction reset` to go back to the default.
+
 ## help, schema, capabilities
 
 ```sh

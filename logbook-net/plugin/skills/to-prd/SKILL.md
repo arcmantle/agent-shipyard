@@ -26,7 +26,7 @@ A PRD is not created until the `prd` entity exists and its user stories exist as
 
 7. Run the **Entity Create And Edit** recipe to create one `userStory` entity for each approved numbered user story with the PRD as parent. The title can be short, but the body must keep the full committed user story sentence and any essential note tied to that story.
 
-8. Run the **Plan Entry Issue Link** recipe to create the non-structural Plan `informs` PRD provenance relation. The MCP operation supports issue targets. If this Plan link targets a PRD, use the explicit CLI fallback in that recipe. Verify that the PRD has initiative ownership and Plan provenance.
+8. Run the **Plan Entry Issue Link** recipe to create the non-structural Plan `informs` PRD provenance relation. The MCP operation supports issue targets. If this Plan link targets a PRD, use the CLI form in that recipe. Verify that the PRD has initiative ownership and Plan provenance.
 
 9. Return the PRD content together with the tracked IDs you created. Do not create or update a markdown PRD file. The tracked `prd` and `userStory` records are the only canonical PRD representation for this workflow.
 

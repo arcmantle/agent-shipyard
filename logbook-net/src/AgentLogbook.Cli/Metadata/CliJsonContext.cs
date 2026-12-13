@@ -44,6 +44,8 @@ namespace AgentLogbook.Cli.Metadata;
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectRemoveOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectView))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectFolderView))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Settings.SettingsGetOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Settings.SettingView))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Storage.CliStore.ErrorOutput))]
 [JsonSerializable(typeof(List<System.Text.Json.JsonElement>))]
 [JsonSerializable(typeof(IReadOnlyList<System.Text.Json.JsonElement>))]

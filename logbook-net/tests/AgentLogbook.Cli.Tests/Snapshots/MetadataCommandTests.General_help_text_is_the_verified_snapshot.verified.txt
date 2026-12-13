@@ -11,6 +11,8 @@ Commands:
   project add       Add a folder to a project in the project map. A new name makes a new project entry.
   project list      List the projects of the project map and their folders.
   project remove    Remove a folder from a project, or a whole project, from the project map.
+  settings get      Show one user setting, or all of them.
+  settings set      Change one user setting.
   list-tenants      List the tenants currently present in the selected database.
   delete-tenant     Delete one tenant and all of its rows from the selected database.
   rename-tenant     Rename one tenant namespace across the selected database.
