@@ -178,7 +178,9 @@ jobs:
           if ($status.state -ne 'running') { throw "The host is not running: $status" }
           Set-Location $workspace
           Run project add windows-smoke $workspace
-          $created = (& $alog tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Windows smoke"}}') -join "`n"
+          # The cmd shim of the tool changes double quotes in arguments, so the JSON input comes through standard input.
+          $created = '{"request":{"resource":"entity","kind":"initiative","title":"Windows smoke"}}' | & $alog tool resource_create -
+          $created = $created -join "`n"
           if ($LASTEXITCODE -ne 0 -or $created -notmatch 'Windows smoke') { throw "resource_create failed: $created" }
           Run stop --json
           $status = (& $alog status --json) | ConvertFrom-Json
