@@ -15,7 +15,7 @@ public static class ReverseTextPatch
 	private const byte InsertOpcode = 3;
 	private const byte ReplaceOpcode = 4;
 
-	// A lone surrogate becomes U+FFFD in the bytes, the same as the TypeScript text encoder.
+	// A lone surrogate becomes U+FFFD in the bytes.
 	private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
 	private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);

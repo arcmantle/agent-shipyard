@@ -62,6 +62,27 @@ public class InstructionReadCommandTests
 	}
 
 	[Test]
+	public async Task A_large_instruction_is_written_to_a_file_in_both_output_forms()
+	{
+		var text = string.Join("\n", Enumerable.Range(0, 400).Select(index => $"Instruction line {index}."));
+		await using var host = await StartHostAsync(script => script.Returns(
+			nameof(IInstructionStore.RetrieveAsync), InstructionFixtures.Retrieved(Skill, text, Version, Fragment)));
+		var workspace = NewWorkspace();
+
+		var human = Run(workspace, host, "instruction", "retrieve", Skill);
+		var json = JsonElement.Parse(Run(workspace, host, "instruction", "retrieve", Skill, "--json").Out);
+
+		var humanPath = human.Out.Split(' ')[2];
+		await Assert.That(human.Out).StartsWith("Result file: ");
+		await Assert.That(humanPath).StartsWith(Path.Combine(workspace, ".agent-logbook", "out"));
+		await Assert.That(humanPath).EndsWith(".md");
+		await Assert.That(await File.ReadAllTextAsync(humanPath)).IsEqualTo(text);
+		var jsonPath = json.GetProperty("file").GetProperty("path").GetString()!;
+		await Assert.That(jsonPath).EndsWith(".json");
+		await Assert.That(JsonElement.Parse(await File.ReadAllTextAsync(jsonPath)).GetProperty("body").GetString()).IsEqualTo(text);
+	}
+
+	[Test]
 	public async Task Read_prints_the_source_text_with_its_includes_and_with_json_the_result()
 	{
 		await using var host = await StartHostAsync(script => script.Returns(nameof(IInstructionStore.ReadSourceAsync), SkillSource));

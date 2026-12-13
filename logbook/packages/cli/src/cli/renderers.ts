@@ -333,10 +333,6 @@ export function renderAuthSwitch(login: SavedLoginView): string {
 	return `Switched to saved login ${login.name}.`;
 }
 
-export function renderAgentInit(result: { host: "claude" | "copilot" }): string {
-	return `Installed the Agent Issues plugin for ${result.host}.`;
-}
-
 export function renderCloudMigrate(result: {
 	command: "cloud migrate";
 	dryRun: boolean;

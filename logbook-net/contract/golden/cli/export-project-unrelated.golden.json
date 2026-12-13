@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Export output already exists: <workspace>/archive. Use --force only to replace a project archive.\"}\n",
-	"stdout": ""
-}

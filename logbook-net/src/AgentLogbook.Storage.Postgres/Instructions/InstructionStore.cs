@@ -22,7 +22,7 @@ public static partial class InstructionStore
 		}, cancellationToken);
 
 	/// <summary>An instruction with pending changes in place of the saved text, with its includes expanded.</summary>
-	/// <param name="changes">The pending changes. Each has a key and a text (<c>Frontmatter</c> plus <c>Body</c>). The checks run in the order of the TypeScript store.</param>
+	/// <param name="changes">The pending changes. Each has a key and a text (<c>Frontmatter</c> plus <c>Body</c>).</param>
 	public static Task<InstructionPreview> PreviewAsync(
 		NpgsqlDataSource dataSource, string tenantId, string owner, string version, string key, IReadOnlyList<PreviewInstructionChange?>? changes, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, owner, async session =>

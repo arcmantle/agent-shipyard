@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
@@ -12,12 +13,12 @@ namespace AgentLogbook.Cli.Instructions;
 
 /// <summary>
 /// The <c>instruction</c> family: the read subcommands (InstructionReadCommand.cs) and the write subcommands save, commit, restore, reset, reset-all, reset-inspect, reset-all-inspect,
-/// fragment create and fragment remove. Each one sends the RPC call that the TypeScript command sends and prints the same text or JSON.
+/// fragment create and fragment remove. Each one sends an RPC call and prints text or JSON.
 /// A refusal of the instruction rules prints its error data on stdout with <c>--json</c> and exits with 1; without <c>--json</c> it is an error line.
 /// </summary>
 internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCommand
 {
-	private static readonly JsonSerializerOptions InputOptions = new(JsonSerializerDefaults.Web);
+	private static readonly JsonSerializerOptions InputOptions = CliJson.WithMetadata(new(JsonSerializerDefaults.Web));
 
 	public override CommandSpec Spec => InstructionSpecs.Instruction;
 
@@ -71,7 +72,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 		};
 	}
 
-	/// <summary>The command without a subcommand prints its help and succeeds, as the TypeScript command does.</summary>
+	/// <summary>The command without a subcommand prints its help and succeeds.</summary>
 	private static int PrintHelp(CliInvocation invocation)
 	{
 		CliOutput.Write(invocation, InstructionSpecs.Instruction, MetadataRenderer.RenderCommandHelp);
@@ -81,7 +82,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 	private static async Task<int> SaveAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var key = RequirePositional(invocation, "instruction save <key>");
-		var body = await CreateCommand.ReadBodyFileAsync(Option(invocation, "--body-file"), invocation.Runtime.WorkingDirectory, cancellationToken)
+		var body = await BodyFile.ReadAsync(Option(invocation, "--body-file"), invocation.Runtime.WorkingDirectory, cancellationToken)
 			?? throw new CommandInputException("--body-file is required for instruction save.");
 		var expectedRevision = RevisionOption(invocation, "--expected-revision");
 		return await WriteAsync(
@@ -148,7 +149,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 		}
 
 		var input = await ReadInputAsync(invocation, "expectedRevisions", "an expectedRevisions array", cancellationToken);
-		var expectedRevisions = input.Deserialize<List<InstructionExpectedRevision>>(InputOptions)!;
+		var expectedRevisions = JsonTypes.Deserialize<List<InstructionExpectedRevision>>(input, InputOptions)!;
 		return await WriteAsync(
 			invocation,
 			store => store.ResetInstructionAllAsync(CliApp.Version, expectedRevisions, cancellationToken),
@@ -160,7 +161,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 	private static async Task<int> CommitAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var input = await ReadInputAsync(invocation, "changes", "a changes array", cancellationToken);
-		var changes = input.Deserialize<List<InstructionChangeRequest>>(InputOptions)!;
+		var changes = JsonTypes.Deserialize<List<InstructionChangeRequest>>(input, InputOptions)!;
 		return await WriteAsync(
 			invocation,
 			store => store.CommitInstructionChangesAsync(CliApp.Version, changes, cancellationToken),
@@ -172,7 +173,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 	private static async Task<int> FragmentCreateAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var key = RequirePositional(invocation, "instruction fragment create <key>");
-		var body = await CreateCommand.ReadBodyFileAsync(Option(invocation, "--body-file"), invocation.Runtime.WorkingDirectory, cancellationToken)
+		var body = await BodyFile.ReadAsync(Option(invocation, "--body-file"), invocation.Runtime.WorkingDirectory, cancellationToken)
 			?? throw new CommandInputException("--body-file is required for fragment creation.");
 		return await WriteAsync(
 			invocation,
@@ -211,14 +212,14 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 		try
 		{
 			var result = await call(store);
-			Print(invocation, result, text(result), keepNulls: true);
+			PrintInline(invocation, result, text(result), keepNulls: true);
 			return 0;
 		}
 		catch (RpcException exception) when (RefusalJson(exception, refusals) is not null)
 		{
 			if (invocation.Json)
 			{
-				Print(invocation, RefusalJson(exception, refusals)!, exception.Message, keepNulls: true);
+				PrintInline(invocation, RefusalJson(exception, refusals)!, exception.Message, keepNulls: true);
 				return 1;
 			}
 
@@ -284,7 +285,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 	/// <summary>The array <paramref name="property"/> of the JSON object in the file of <c>--input-file</c>. A missing array is an input error.</summary>
 	private static async Task<JsonElement> ReadInputAsync(CliInvocation invocation, string property, string description, CancellationToken cancellationToken)
 	{
-		var text = await CreateCommand.ReadBodyFileAsync(Option(invocation, "--input-file"), invocation.Runtime.WorkingDirectory, cancellationToken, "--input-file")
+		var text = await BodyFile.ReadAsync(Option(invocation, "--input-file"), invocation.Runtime.WorkingDirectory, cancellationToken, "--input-file")
 			?? throw new CommandInputException("Missing required option --input-file.");
 		using var document = JsonDocument.Parse(text);
 		return document.RootElement.ValueKind == JsonValueKind.Object
@@ -294,7 +295,7 @@ internal sealed partial class InstructionCommand : EntityCommand, ISubcommandCom
 				: throw new CommandInputException($"Instruction input must contain {description}.");
 	}
 
-	/// <summary>A positive whole number of an option, as the TypeScript command checks it.</summary>
+	/// <summary>A positive whole number of an option.</summary>
 	private static long RevisionOption(CliInvocation invocation, string flag)
 	{
 		var value = Option(invocation, flag) ?? throw new CommandInputException($"Missing required option {flag}.");

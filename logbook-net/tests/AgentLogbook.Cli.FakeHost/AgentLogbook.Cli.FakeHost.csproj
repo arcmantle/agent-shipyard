@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- The program name is the tool command name: a process that starts "agent-logbook serve" in the background then starts this program. -->
+    <!-- The program name is the tool command name: a process that starts "agent-logbook start" in the background then starts this program. -->
     <AssemblyName>agent-logbook</AssemblyName>
     <RootNamespace>AgentLogbook.Cli.FakeHost</RootNamespace>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" />
+    <ProjectReference Include="../../src/AgentLogbook.Api/AgentLogbook.Api.csproj" />
   </ItemGroup>
 </Project>

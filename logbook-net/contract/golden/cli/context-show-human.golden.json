@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "context-show-human-project Context (default:<uuid#1>)\nScope: project directory\nView: all\nQuery: none\nConflicts only: no\nShared context stored in database: not matched or not initialized\nShared summary: Shared glossary of project-specific domain terms and preferred language for context-show-human-project.\nShared terms: 0\nInitiative contexts: 0\nDiscovered terms: 0\nDuplicate labels across scopes: 0\n\nInitiative contexts:\nnone\n\nDiscovered terms:\nnone\n"
-}

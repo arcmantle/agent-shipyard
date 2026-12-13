@@ -35,18 +35,14 @@ public static class BackendRouter
 	/// The override when <see cref="ApiUrlVariable"/> is set. The override reads neither the discovery file nor any saved state.
 	/// Otherwise, with <paramref name="savedLogins"/>, an active remote saved login routes to its service URL with its access token (renewed first when it is near its end).
 	/// Otherwise the permanent default <c>local login</c>: the discovery file must name a live process, and the host must answer
-	/// its live check. The local login has no token. When <paramref name="autoStart"/> is set and no host runs, this starts one in the background
-	/// and waits until it answers; it then writes the Local API log in the Logbook data folder, and nothing else.
-	/// When <paramref name="autoStart"/> names a tool version and the running host has another version, the host first finishes its active requests
-	/// and stops, and one host of the caller's version replaces it. A request never uses a host of another version.
+	/// its live check. The local login has no token. A request never starts a host: the user starts it with <c>agent-logbook start</c>.
 	/// </summary>
 	/// <exception cref="InvalidBackendRouteException">The override is not an absolute http or https URL.</exception>
-	/// <exception cref="LocalApiUnavailableException">There is no answering Local API host, or a host of another version cannot be replaced.</exception>
+	/// <exception cref="LocalApiUnavailableException">There is no answering Local API host.</exception>
 	public static async Task<BackendRoute> ResolveAsync(
 		Func<string, string?> getEnvironmentVariable,
 		ShipyardLogbookFolder folder,
 		HttpClient? probeClient = null,
-		LocalApiLaunch? autoStart = null,
 		SavedLoginRouting? savedLogins = null,
 		CancellationToken cancellationToken = default)
 	{
@@ -65,48 +61,19 @@ public static class BackendRouter
 			return new BackendRoute(new Uri(fresh.ServiceUrl), fresh.AccessToken, BackendRouteSource.SavedLogin);
 		}
 
-		if (autoStart?.ToolVersion is not { } expectedVersion)
-		{
-			return await ResolveLocalAsync(getEnvironmentVariable, folder, probeClient, autoStart, cancellationToken);
-		}
-
-		// Another tool of a different version can start its own host between the replacement and the route. The version of the host
-		// that the route names is checked again, so a request never uses a host of another version.
-		for (var attempt = 0; attempt < MaxVersionAttempts; attempt++)
-		{
-			await LocalApiHostControl.ReplaceMismatchedAsync(folder, expectedVersion, probeClient, cancellationToken);
-			var route = await ResolveLocalAsync(getEnvironmentVariable, folder, probeClient, autoStart, cancellationToken);
-			if (LocalApiDiscovery.Read(folder) is { } current && current.ToolVersion == expectedVersion
-				&& new Uri(current.Url).Equals(route.BaseUrl))
-			{
-				return route;
-			}
-		}
-
-		throw new LocalApiUnavailableException(
-			$"The Local API host keeps changing to a version other than {expectedVersion}. Another tool of a different version may start it again. " +
-			"Run 'agent-logbook host status', and use one installed version.");
+		return await ResolveLocalAsync(folder, probeClient, cancellationToken);
 	}
 
-	private const int MaxVersionAttempts = 3;
-
 	private static async Task<BackendRoute> ResolveLocalAsync(
-		Func<string, string?> getEnvironmentVariable,
 		ShipyardLogbookFolder folder,
 		HttpClient? probeClient,
-		LocalApiLaunch? autoStart,
 		CancellationToken cancellationToken)
 	{
 		var discovery = LocalApiDiscovery.Read(folder);
 		if (discovery is null || !discovery.IsProcessAlive())
 		{
-			if (autoStart is not null)
-			{
-				return await LocalApiStarter.StartAsync(folder, autoStart, getEnvironmentVariable, probeClient, LocalApiStarter.DefaultStartTimeout, cancellationToken);
-			}
-
 			throw new LocalApiUnavailableException(
-				$"No Local API host is running (looked in {folder.DiscoveryFile}). Start one with 'agent-logbook serve', or set {ApiUrlVariable}.");
+				$"No Local API host is running (looked in {folder.DiscoveryFile}). Start it with 'agent-logbook start', or set {ApiUrlVariable}.");
 		}
 
 		if (!Uri.TryCreate(discovery.Url, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttp)
@@ -149,7 +116,7 @@ public static class BackendRouter
 		catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
 		{
 			return new LocalApiUnavailableException(
-				$"The Local API host at {hostUrl} does not answer. Stop it and start it again with 'agent-logbook serve'.", exception);
+				$"The Local API host at {hostUrl} does not answer. Stop it with 'agent-logbook stop' and start it again with 'agent-logbook start'.", exception);
 		}
 		finally
 		{

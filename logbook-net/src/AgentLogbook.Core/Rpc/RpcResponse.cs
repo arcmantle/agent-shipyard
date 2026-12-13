@@ -25,7 +25,7 @@ public sealed record RpcFailure(JsonElement? Id, RpcErrorObject Error);
 [JsonConverter(typeof(RpcResponseConverter))]
 public union RpcResponse(RpcSuccess, RpcFailure);
 
-/// <summary>Reads and writes <see cref="RpcResponse"/> in the exact JSON that the TypeScript host sends: <c>jsonrpc</c>, <c>id</c>, then <c>result</c> or <c>error</c>.</summary>
+/// <summary>Reads and writes <see cref="RpcResponse"/> in this JSON: <c>jsonrpc</c>, <c>id</c>, then <c>result</c> or <c>error</c>.</summary>
 public sealed class RpcResponseConverter : JsonConverter<RpcResponse>
 {
 	public override RpcResponse Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -56,7 +56,7 @@ public sealed class RpcResponseConverter : JsonConverter<RpcResponse>
 				if (success.Result is not JsonElement { ValueKind: JsonValueKind.Undefined })
 				{
 					writer.WritePropertyName("result");
-					JsonSerializer.Serialize(writer, success.Result, options);
+					AgentLogbook.Core.Json.JsonTypes.Write(writer, success.Result, options);
 				}
 
 				break;

@@ -22,6 +22,9 @@ public sealed class ScriptedStores : ILogbookStores
 		WorkspaceScript.On(
 			nameof(IWorkspaceInitializer.InitializeAsync),
 			arguments => new Core.Rpc.InitializedWorkspace((string)arguments[0]!, project, epic, true, project, epic));
+		WorkspaceScript.On(
+			nameof(IWorkspaceInitializer.CreateProjectAsync),
+			arguments => new Core.Rpc.InitializedWorkspace((string)arguments[0]!, project, epic, true, project, epic));
 	}
 
 	public IEntityStore Entities { get; }

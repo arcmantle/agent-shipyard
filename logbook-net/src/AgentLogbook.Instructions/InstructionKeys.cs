@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace AgentLogbook.Instructions;
 
-/// <summary>The key rules and the bundle check of the TypeScript instruction store.</summary>
+/// <summary>The key rules and the bundle check of the instruction store.</summary>
 public static partial class InstructionKeys
 {
 	/// <summary>True when the key is <c>&lt;kind&gt;/&lt;name&gt;</c> with a name of <c>a-z 0-9 . _ / -</c> that starts with a letter or digit.</summary>

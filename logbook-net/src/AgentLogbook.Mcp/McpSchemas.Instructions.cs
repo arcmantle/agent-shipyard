@@ -1,10 +1,10 @@
 namespace AgentLogbook.Mcp;
 
-/// <summary>The schema of the request field of the instruction tools. A request is a union of shapes that the parameter types cannot express, so the schema is set as a whole, as the TypeScript server publishes it.</summary>
+/// <summary>The schema of the request field of the instruction tools. A request is a union of shapes that the parameter types cannot express, so the schema is set as a whole.</summary>
 internal static partial class McpSchemas
 {
 	private const string InstructionInspectRequestSchema = """
-		{"oneOf":[{"properties":{"action":{"const":"compare","type":"string"},"documentHash":{"pattern":"^[a-f0-9]{64}$","type":"string"},"key":{"minLength":1,"type":"string"},"offset":{"maximum":9007199254740991,"minimum":0,"type":"integer"}},"required":["action","key"],"type":"object"},{"properties":{"action":{"const":"dependencies","type":"string"},"continuation":{"maxLength":2048,"minLength":1,"type":"string"},"key":{"minLength":1,"type":"string"}},"required":["action","key"],"type":"object"},{"properties":{"action":{"const":"preview","type":"string"},"changes":{"items":{"properties":{"body":{"type":"string"},"key":{"minLength":1,"type":"string"}},"required":["key","body"],"type":"object"},"minItems":1,"type":"array"},"key":{"minLength":1,"type":"string"}},"required":["action","key","changes"],"type":"object"}]}
+		{"oneOf":[{"properties":{"action":{"const":"compare","type":"string"},"key":{"minLength":1,"type":"string"}},"required":["action","key"],"type":"object"},{"properties":{"action":{"const":"dependencies","type":"string"},"key":{"minLength":1,"type":"string"}},"required":["action","key"],"type":"object"},{"properties":{"action":{"const":"preview","type":"string"},"changes":{"items":{"properties":{"body":{"type":"string"},"key":{"minLength":1,"type":"string"}},"required":["key","body"],"type":"object"},"minItems":1,"type":"array"},"key":{"minLength":1,"type":"string"}},"required":["action","key","changes"],"type":"object"}]}
 		""";
 
 	private const string InstructionUpdateRequestSchema = """
@@ -16,5 +16,5 @@ internal static partial class McpSchemas
 		""";
 
 	private static void SetRequestSchema(System.Text.Json.Nodes.JsonObject schema, string requestSchema) =>
-		Property(schema, "request").ReplaceWith(System.Text.Json.Nodes.JsonNode.Parse(requestSchema.Replace("__UUID__", UuidPattern))!);
+		schema["properties"]!["request"] = System.Text.Json.Nodes.JsonNode.Parse(requestSchema.Replace("__UUID__", UuidPattern));
 }

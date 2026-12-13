@@ -5,8 +5,7 @@ using ModelContextProtocol.Server;
 namespace AgentLogbook.Mcp;
 
 /// <summary>
-/// The two UI resources of the MCP server: the Plan preview page and the issue preview page. Each page is the page that the TypeScript server
-/// sends, with the bundled script of the page inside it. The script is a copy of the TypeScript build (bun logbook-net/tools/export-ui-resources.ts).
+/// The two UI resources of the MCP server: the Plan preview page and the issue preview page. Each page holds the bundled script of the page. The script is a bundled copy that the project keeps as a file.
 /// </summary>
 internal static class UiResources
 {

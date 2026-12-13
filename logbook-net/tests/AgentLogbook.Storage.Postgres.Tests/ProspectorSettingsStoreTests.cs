@@ -19,6 +19,8 @@ public class ProspectorSettingsStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		await using var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "first-project");
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "second-project");
 
 		var empty = await ProspectorSettingsStore.GetAsync(runtime, Tenant, "first-project");
 		var stored = await ProspectorSettingsStore.SetAsync(runtime, Tenant, "first-project", Full());
@@ -37,6 +39,7 @@ public class ProspectorSettingsStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		await using var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "replace-project");
 
 		await ProspectorSettingsStore.SetAsync(runtime, Tenant, "replace-project", Full());
 		var replaced = await ProspectorSettingsStore.SetAsync(runtime, Tenant, "replace-project", JsonNode.Parse("""{"maxCommitScan":50,"other":1,"commitBumpPatterns":null}"""));
@@ -52,6 +55,7 @@ public class ProspectorSettingsStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		await using var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "refuse-project");
 
 		var notObject = await Assert.ThrowsAsync<EntityException>(() => ProspectorSettingsStore.SetAsync(runtime, Tenant, "refuse-project", JsonValue.Create("text")));
 		var missing = await Assert.ThrowsAsync<EntityException>(() => ProspectorSettingsStore.SetAsync(runtime, Tenant, "refuse-project", null));
@@ -70,6 +74,7 @@ public class ProspectorSettingsStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		await using var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "damaged-project");
 		await ProspectorSettingsStore.SetAsync(runtime, Tenant, "damaged-project", Full());
 		await using (var admin = database.Admin())
 		{

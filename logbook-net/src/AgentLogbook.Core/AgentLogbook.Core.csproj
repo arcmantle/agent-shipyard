@@ -3,6 +3,8 @@
     <AssemblyName>AgentLogbook.Core</AssemblyName>
     <RootNamespace>AgentLogbook.Core</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- The native client uses this library: the analyzers report code that needs reflection or runtime code generation. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Markdig" />

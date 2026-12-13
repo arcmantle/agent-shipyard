@@ -11,6 +11,7 @@
     <PackageReference Include="Dapper" />
     <PackageReference Include="Npgsql" />
     <EmbeddedResource Include="Schema/baseline.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.baseline.sql" />
+    <EmbeddedResource Include="Schema/002-search-trigram.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.002-search-trigram.sql" />
     <InternalsVisibleTo Include="AgentLogbook.Storage.Postgres.Tests" />
   </ItemGroup>
 </Project>

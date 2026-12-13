@@ -37,7 +37,7 @@ public static class EmbeddedInstructions
 					using var stream = assembly.GetManifestResourceStream(name)!;
 					using var buffer = new MemoryStream();
 					stream.CopyTo(buffer);
-					// GetString keeps a byte order mark as a character, like the TypeScript read.
+					// GetString keeps a byte order mark as a character.
 					return new InstructionSourceFile(name[Prefix.Length..].Replace('\\', '/'), Encoding.UTF8.GetString(buffer.ToArray()));
 				})
 		];

@@ -10,7 +10,7 @@ namespace AgentLogbook.Core.Synchronize;
 /// <summary>
 /// Compares and merges canonical bundles. A record that only one side has is taken. A record at the same revision must match. A record that
 /// is ahead must extend the other chain: its reverse deltas must lead from its head to the other head. Anything else is a conflict, and
-/// no history union, timestamp resolution or overwrite is tried. It is the port of the TypeScript <c>canonical-chain.ts</c>.
+/// no history union, timestamp resolution or overwrite is tried.
 /// </summary>
 public static class CanonicalChainMerge
 {

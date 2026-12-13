@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unknown option '--bogus' for init. Use agent-logbook init --help.\n",
-	"stdout": ""
-}

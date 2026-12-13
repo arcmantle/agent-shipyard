@@ -10,7 +10,7 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Core.Synchronize;
 
 /// <summary>
-/// Selects one project out of a migration bundle and checks a project bundle. It is the port of the TypeScript <c>project-bundle.ts</c>. A
+/// Selects one project out of a migration bundle and checks a project bundle. A
 /// project bundle holds exactly one project with its records, relations, drafts and settings, and every chain must replay to its first revision.
 /// </summary>
 public static class ProjectBundle

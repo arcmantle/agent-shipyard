@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Missing argument. Usage: context define <term> --body-file <path|-> [--avoid <comma-separated terms>]\"}\n",
-	"stdout": ""
-}

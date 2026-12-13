@@ -7,16 +7,16 @@ using AgentLogbook.Core.ShipyardData;
 namespace AgentLogbook.Client;
 
 /// <summary>
-/// Starts the Local API host in the background when a local storage request needs it. The child is the same <c>agent-logbook serve</c> command
-/// that a user runs by hand. It outlives the caller and has no idle shutdown.
+/// Starts the Local API host in the background for <c>agent-logbook start</c>. The child is the same <c>agent-logbook start --foreground</c> command
+/// that a user can run by hand. It outlives the caller and has no idle shutdown. No storage request starts it.
 /// </summary>
 /// <remarks>
-/// Duplicate hosts cannot happen: <c>serve</c> takes <c>local-api.start.lock</c> and refuses to start while the discovery file names a live host.
+/// Duplicate hosts cannot happen: the host takes <c>local-api.start.lock</c> and refuses to start while the discovery file names a live host.
 /// A caller whose child lost that race finds the running host through the discovery file, as every other caller does.
 /// </remarks>
-internal static class LocalApiStarter
+public static class LocalApiStarter
 {
-	internal static readonly TimeSpan DefaultStartTimeout = TimeSpan.FromSeconds(60);
+	public static readonly TimeSpan DefaultStartTimeout = TimeSpan.FromSeconds(60);
 
 	private const long MaxLogBytes = 256 * 1024;
 	private const int DiagnosticsBytes = 4096;
@@ -36,7 +36,7 @@ internal static class LocalApiStarter
 	{
 		if (OperatingSystem.IsWindows())
 		{
-			throw new LocalApiUnavailableException("The Local API host cannot start automatically on Windows yet. Start it with 'agent-logbook serve'.");
+			throw new LocalApiUnavailableException("The Local API host cannot start in the background on Windows yet. Run 'agent-logbook start --foreground' in a terminal that stays open.");
 		}
 
 		folder.EnsureExists();

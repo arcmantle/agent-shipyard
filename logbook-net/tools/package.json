@@ -1,9 +1,5 @@
 {
-	"name": "logbook-net-parity-tools",
+	"name": "logbook-net-tools",
 	"private": true,
-	"type": "module",
-	"scripts": {
-		"test": "bun test",
-		"record:typescript": "AGENT_LOGBOOK_TS_PARITY=1 bun src/record.ts"
-	}
+	"type": "module"
 }

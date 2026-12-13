@@ -12,8 +12,8 @@ namespace AgentLogbook.Storage.Postgres.Synchronize;
 
 /// <summary>
 /// Exports every canonical chain of a tenant and imports a bundle of chains in one transaction. The import compares the bundle with the
-/// stored chains first: it rejects a divergent or stale record and then changes nothing. It is the port of the TypeScript
-/// <c>canonical-chain-store.ts</c>, with the SQL of the TypeScript Postgres storage. The calls work on the whole tenant, not on one project.
+/// stored chains first: it rejects a divergent or stale record and then changes nothing.
+/// The calls work on the whole tenant, not on one project.
 /// </summary>
 public static partial class CanonicalChainStore
 {
@@ -490,7 +490,10 @@ public static partial class CanonicalChainStore
 			await WriteDeltasAsync(chain.Deltas, projectId, "entity", RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, head.Id));
 		}
 
-		/// <summary>The project of an entity: the nearest project above it, or the migrated default project when the chain has no parent.</summary>
+		/// <summary>
+		/// The project of an entity: the nearest project above it. An entity without a parent (a handoff, or an entity that lost its parent)
+		/// keeps the project that its head names. Without a project in the bundle, it gets the migrated default project.
+		/// </summary>
 		private static string ResolveProjectId(CanonicalEntityChain chain, Dictionary<string, CanonicalEntityChain> byId)
 		{
 			var current = chain;
@@ -499,6 +502,11 @@ public static partial class CanonicalChainStore
 			{
 				if (current.Head.ParentId is null)
 				{
+					if (current.Head.ProjectId is { } namedProjectId && byId.TryGetValue(namedProjectId, out var named) && named.Head.Kind == "project")
+					{
+						return namedProjectId;
+					}
+
 					var defaultProjectId = StableIdentity.DeriveEntity(ReferenceKind.Project, "PROJ0").StableId;
 					return byId.ContainsKey(defaultProjectId) ? defaultProjectId : throw new SynchronizeException("Missing canonical default project PROJ0.");
 				}

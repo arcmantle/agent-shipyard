@@ -24,7 +24,7 @@ internal abstract class TenantCommand : EntityCommand
 	protected static string DescribeCounts(TenantRecordCounts counts) =>
 		$"entities={counts.Entities} relations={counts.Relations} contexts={counts.Contexts} terms={counts.ContextTerms} history={counts.HistoryEntries}";
 
-	/// <summary>Tenant IDs are sanitized as the TypeScript command does: display-style input resolves to a lower-case slug.</summary>
+	/// <summary>Tenant IDs are sanitized: display-style input resolves to a lower-case slug.</summary>
 	protected static string ResolveTenantSlug(string value)
 	{
 		var slug = PathSegment.Sanitize(value.Trim());

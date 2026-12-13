@@ -13,7 +13,10 @@ public class PostgresMigrationTests
 
 	private static string TableList() => "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'";
 
-	private static readonly PostgresMigration Baseline = PostgresSchemaInitializer.Chain.Migrations[0];
+	/// <summary>The migrations of the storage. The test migrations come after them.</summary>
+	private static readonly IReadOnlyList<PostgresMigration> Current = PostgresSchemaInitializer.Chain.Migrations;
+
+	private static readonly string[] CurrentIds = [.. PostgresSchemaInitializer.Chain.Ids];
 
 	/// <summary>The signature that a migration sequence must give, found by running it once in a scratch database.</summary>
 	private static async Task<string> SignatureAfterAsync(params string[] sql)
@@ -30,7 +33,7 @@ public class PostgresMigrationTests
 
 	private static async Task<PostgresMigrationChain> TwoMigrationsAsync() => new(
 	[
-		Baseline,
+		.. Current,
 		new PostgresMigration("test-1-labels", CreateLabels + BackfillLabels, await SignatureAfterAsync(CreateLabels)),
 		new PostgresMigration("test-2-note", AddNote, await SignatureAfterAsync(CreateLabels, AddNote)),
 	]);
@@ -47,7 +50,7 @@ public class PostgresMigrationTests
 
 		await Assert.That(upgrade).IsEqualTo(PostgresSchemaInitialization.Upgraded);
 		await Assert.That(repeat).IsEqualTo(PostgresSchemaInitialization.AlreadyCurrent);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id, "test-1-labels", "test-2-note"]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([.. CurrentIds, "test-1-labels", "test-2-note"]);
 		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM labels")).IsEqualTo(2L);
 	}
 
@@ -56,12 +59,12 @@ public class PostgresMigrationTests
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		var chain = await TwoMigrationsAsync();
-		await database.InitializeAsync(new PostgresMigrationChain([.. chain.Migrations.Take(2)]));
+		await database.InitializeAsync(new PostgresMigrationChain([.. chain.Migrations.Take(Current.Count + 1)]));
 
 		var result = await database.InitializeAsync(chain);
 
 		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id, "test-1-labels", "test-2-note"]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([.. CurrentIds, "test-1-labels", "test-2-note"]);
 		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM labels WHERE note IS NOT NULL")).IsEqualTo(2L);
 	}
 
@@ -70,7 +73,7 @@ public class PostgresMigrationTests
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		var good = await TwoMigrationsAsync();
-		var chain = new PostgresMigrationChain([Baseline, good.Migrations[1] with { Signature = "wrong" }, good.Migrations[2]]);
+		var chain = new PostgresMigrationChain([.. Current, good.Migrations[Current.Count] with { Signature = "wrong" }, good.Migrations[Current.Count + 1]]);
 
 		await Assert.ThrowsAsync<UnrecognizedSchemaException>(async () => await database.InitializeAsync(chain));
 
@@ -85,7 +88,7 @@ public class PostgresMigrationTests
 		var result = await database.InitializeAsync(await TwoMigrationsAsync());
 
 		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Created);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id, "test-1-labels", "test-2-note"]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([.. CurrentIds, "test-1-labels", "test-2-note"]);
 	}
 
 	[Test]
@@ -111,7 +114,7 @@ public class PostgresMigrationTests
 		await Assert.That(results.Count(result => result == PostgresSchemaInitialization.Upgraded)).IsEqualTo(1);
 		await Assert.That(results.Count(result => result == PostgresSchemaInitialization.AlreadyCurrent)).IsEqualTo(3);
 		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM labels")).IsEqualTo(2L);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id, "test-1-labels", "test-2-note"]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([.. CurrentIds, "test-1-labels", "test-2-note"]);
 	}
 
 	[Test]
@@ -121,14 +124,14 @@ public class PostgresMigrationTests
 		await database.InitializeAsync();
 		var chain = new PostgresMigrationChain(
 		[
-			Baseline,
+			.. Current,
 			new PostgresMigration("test-1-labels", CreateLabels + BackfillLabels, await SignatureAfterAsync(CreateLabels)),
 			new PostgresMigration("test-2-broken", "ALTER TABLE labels ADD COLUMN note text; SELECT 1 / 0;", "unused"),
 		]);
 
 		await Assert.ThrowsAsync<PostgresException>(async () => await database.InitializeAsync(chain));
 
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(CurrentIds);
 		await Assert.That(await database.ColumnAsync(LabelTable)).IsEmpty();
 	}
 
@@ -139,14 +142,14 @@ public class PostgresMigrationTests
 		await database.InitializeAsync();
 		var chain = new PostgresMigrationChain(
 		[
-			Baseline,
+			.. Current,
 			new PostgresMigration("test-1-labels", CreateLabels + BackfillLabels, "not-the-signature"),
 		]);
 
 		var error = await Assert.ThrowsAsync<UnrecognizedSchemaException>(async () => await database.InitializeAsync(chain));
 
 		await Assert.That(error!.Message).Contains("does not match");
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(CurrentIds);
 		await Assert.That(await database.ColumnAsync(LabelTable)).IsEmpty();
 	}
 
@@ -160,7 +163,7 @@ public class PostgresMigrationTests
 		var error = await Assert.ThrowsAsync<UnrecognizedSchemaException>(async () => await database.InitializeAsync(await TwoMigrationsAsync()));
 
 		await Assert.That(error!.Message).Contains("does not match");
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([Baseline.Id]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(CurrentIds);
 		await Assert.That(await database.ColumnAsync(LabelTable)).IsEmpty();
 	}
 
@@ -173,7 +176,7 @@ public class PostgresMigrationTests
 		var error = await Assert.ThrowsAsync<UnrecognizedSchemaException>(async () => await database.InitializeAsync());
 
 		await Assert.That(error!.Message).Contains("did not write");
-		await Assert.That(await database.LedgerAsync()).Count().IsEqualTo(3);
+		await Assert.That(await database.LedgerAsync()).Count().IsEqualTo(Current.Count + 2);
 	}
 
 	[Test]
@@ -181,6 +184,8 @@ public class PostgresMigrationTests
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.ExecuteAsync($"CREATE SCHEMA second AUTHORIZATION {PostgresFixture.Roles.Owner}");
+		// The baseline alone: the trigram extension lives in one schema of a database, so a second schema cannot share it.
+		var baseline = new PostgresMigrationChain([Current[0]]);
 		await using var admin = database.Admin();
 		await using var holder = await admin.OpenConnectionAsync();
 		await using var hold = await holder.BeginTransactionAsync();
@@ -190,13 +195,13 @@ public class PostgresMigrationTests
 			await lockPublic.ExecuteNonQueryAsync();
 		}
 
-		var blocked = database.InitializeAsync(PostgresSchemaInitializer.Chain);
+		var blocked = database.InitializeAsync(baseline);
 		while (await database.ScalarAsync<long>("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted") == 0)
 		{
 			await Task.Delay(50);
 		}
 
-		var other = database.InitializeAsync(PostgresSchemaInitializer.Chain, "second");
+		var other = database.InitializeAsync(baseline, "second");
 		var otherResult = await other.WaitAsync(TimeSpan.FromSeconds(30));
 		var stillBlocked = !blocked.IsCompleted;
 		await hold.CommitAsync();

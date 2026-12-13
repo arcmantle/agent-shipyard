@@ -1,4 +1,7 @@
 using System.Runtime.CompilerServices;
+using AgentLogbook.Cli.Commands;
+using AgentLogbook.Core.Output;
+using AgentLogbook.Core.ProjectIdentity;
 using Spectre.Console;
 
 namespace AgentLogbook.Cli.Rendering;
@@ -30,6 +33,47 @@ internal static class HumanConsole
 
 		WriteLine(writer, humanText());
 	}
+
+	/// <summary>
+	/// Like <see cref="Emit"/>, but a result above <see cref="ResultFile.InlineThresholdBytes"/> goes to a file in <c>.agent-logbook/out/</c>,
+	/// and the output is the path of that file with its size.
+	/// </summary>
+	public static void EmitResult(CliInvocation invocation, string command, Func<string> jsonText, Func<string> humanText, string? subject = null)
+	{
+		var json = invocation.Json;
+		var text = json ? jsonText() : humanText();
+		var file = ResultFile.WriteIfLarge(ProjectIdentityResolver.FindWorkspaceRoot(invocation.Runtime.WorkingDirectory), command, text, json ? "json" : "txt", subject);
+		if (file is null)
+		{
+			Emit(invocation.Runtime.Stdout, json, () => text, () => text);
+			return;
+		}
+
+		Emit(
+			invocation.Runtime.Stdout,
+			json,
+			() => new System.Text.Json.Nodes.JsonObject { ["file"] = new System.Text.Json.Nodes.JsonObject { ["path"] = file.Path, ["bytes"] = file.Bytes, ["lines"] = file.Lines, ["format"] = file.Format } }.ToJsonString(),
+			() => ResultFileMessage(file));
+	}
+
+	/// <summary>
+	/// Writes <paramref name="text"/> as it is, with no final line break, or writes it to a result file when it is large. The file is
+	/// <paramref name="format"/> and the output is the path of the file.
+	/// </summary>
+	public static void WriteRawResult(CliInvocation invocation, string command, string text, string format, string? subject = null)
+	{
+		var file = ResultFile.WriteIfLarge(ProjectIdentityResolver.FindWorkspaceRoot(invocation.Runtime.WorkingDirectory), command, text, format, subject);
+		if (file is null)
+		{
+			invocation.Runtime.Stdout.Write(text);
+			return;
+		}
+
+		WriteLine(invocation.Runtime.Stdout, ResultFileMessage(file));
+	}
+
+	private static string ResultFileMessage(ResultFileInfo file) =>
+		$"Result file: {file.Path} ({file.Bytes} bytes, {file.Lines} lines, {file.Format}). Read it with a file tool; search it before you read all of it.";
 
 	private static IAnsiConsole Create(TextWriter writer)
 	{

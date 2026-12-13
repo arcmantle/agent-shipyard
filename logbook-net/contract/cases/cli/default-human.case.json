@@ -1,9 +1,0 @@
-{
-	"id": "cli/default-human",
-	"surface": "cli",
-	"workspace": {
-		"folder": "default-project"
-	},
-	"argv": [],
-	"stdout": "text"
-}

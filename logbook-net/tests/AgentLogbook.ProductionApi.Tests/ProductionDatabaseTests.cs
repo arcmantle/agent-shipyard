@@ -24,7 +24,7 @@ public class ProductionDatabaseTests
 		using var client = new HttpClient();
 
 		await Assert.That((await client.GetAsync(new Uri(host.Url, "/health/ready"))).StatusCode).IsEqualTo(HttpStatusCode.OK);
-		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT string_agg(id, ',') FROM schema_migrations")).IsEqualTo("agent-logbook-baseline-1");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT string_agg(id, ',') FROM schema_migrations")).IsEqualTo("agent-logbook-baseline-1,agent-logbook-search-trigram-1");
 		await Assert.That(await ScalarAsync(deployment.Admin, $"SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'public'")).IsEqualTo(deployment.OwnerRole);
 		await Assert.That(await ScalarAsync(deployment.Admin, $"SELECT count(*) FROM instruction_bundles WHERE version = '0.0.0-production-test'")).IsEqualTo("1");
 

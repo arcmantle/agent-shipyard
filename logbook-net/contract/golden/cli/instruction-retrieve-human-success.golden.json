@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "---\nname: demo\ndescription: The demo skill.\n---\n\n# Demo\n\nOuter starts.\nInner text.\n\nOuter ends.\n\nInner text.\n\n\nDemo ends.\n"
-}

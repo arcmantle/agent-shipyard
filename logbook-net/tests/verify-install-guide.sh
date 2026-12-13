@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Checks docs/installation.md against the pack metadata in the Cli project.
+# Checks docs/installation.md against the pack metadata in the Tool project.
 # It reads files only: it needs no SDK, no network, and no published package.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 guide="$root/docs/installation.md"
-project="$root/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj"
+project="$root/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj"
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
 package_id="$(sed -n 's|.*<PackageId>\(.*\)</PackageId>.*|\1|p' "$project")"
 command_name="$(sed -n 's|.*<ToolCommandName>\(.*\)</ToolCommandName>.*|\1|p' "$project")"
-[ -n "$package_id" ] && [ -n "$command_name" ] || fail "pack metadata not found in the Cli project"
+[ -n "$package_id" ] && [ -n "$command_name" ] || fail "pack metadata not found in the Tool project"
 
 grep -qxF "dotnet tool install --global $package_id" "$guide" || fail "guide lacks the install command for $package_id"
 grep -qxF "dotnet tool update --global $package_id" "$guide" || fail "guide lacks the update command for $package_id"

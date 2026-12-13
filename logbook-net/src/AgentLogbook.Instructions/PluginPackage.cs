@@ -11,8 +11,8 @@ namespace AgentLogbook.Instructions;
 public sealed record PluginFile(string Path, string Content);
 
 /// <summary>
-/// The Local plugin folder that the installed tool generates: skill and agent loaders, manifests, the unpublished local marketplace,
-/// <c>mcp.json</c> and <c>.mcp.json</c>. The tool version, the plugin version and the release instruction version are one value.
+/// The plugin folder that the installed tool generates for Claude Code, GitHub Copilot, Codex and Antigravity: skill and agent loaders, one manifest
+/// for each host, the local marketplaces, <c>mcp.json</c>, <c>.mcp.json</c> and <c>mcp_config.json</c>. <see cref="RepositoryFiles"/> lays the same plugin out for a git repository. The tool version, the plugin version and the release instruction version are one value.
 /// MCP starts the installed command <c>agent-logbook</c> with the argument <c>--mcp</c>.
 /// </summary>
 public sealed partial class PluginPackage
@@ -22,6 +22,12 @@ public sealed partial class PluginPackage
 	public const string McpArgument = "--mcp";
 	public const string PluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
 	public const string McpSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json";
+	public const string AntigravitySchema = "https://antigravity.google/schemas/v1/plugin.json";
+
+	/// <summary>Where the plugin folder is in a git repository. The marketplace files at the root of the repository name this folder.</summary>
+	public const string RepositoryFolder = "plugins/agent-logbook";
+
+	private const string DisplayName = "Agent Logbook";
 
 	/// <summary>The size limit of a loader. A loader must be much smaller than the instruction that it loads.</summary>
 	public const int LoaderSizeLimit = 2000;
@@ -47,6 +53,9 @@ public sealed partial class PluginPackage
 		Version = version;
 		Bundle = bundle;
 		Files = files;
+		RepositoryFiles = [.. Marketplaces(version, "./" + RepositoryFolder)
+			.Concat(files.Where(file => !IsMarketplace(file.Path)).Select(file => new PluginFile($"{RepositoryFolder}/{file.Path}", file.Content)))
+			.OrderBy(file => file.Path, StringComparer.Ordinal)];
 	}
 
 	/// <summary>The tool version. It is also the plugin version and the version of the release instructions.</summary>
@@ -55,8 +64,14 @@ public sealed partial class PluginPackage
 	/// <summary>The release instructions that the loaders retrieve.</summary>
 	public InstructionBundle Bundle { get; }
 
-	/// <summary>All files of the plugin folder, in path order.</summary>
+	/// <summary>All files of the plugin folder, in path order. Its marketplaces name the folder itself (<c>./</c>), so a host can add the folder as a local marketplace.</summary>
 	public IReadOnlyList<PluginFile> Files { get; }
+
+	/// <summary>
+	/// The files of a git repository that carries the plugin: the plugin folder under <see cref="RepositoryFolder"/> without its own marketplaces,
+	/// and the marketplaces at the root of the repository, where each host looks for them. Paths are relative to the root of the repository.
+	/// </summary>
+	public IReadOnlyList<PluginFile> RepositoryFiles { get; }
 
 	/// <summary>Generates the plugin of the embedded instruction sources for a tool version.</summary>
 	/// <exception cref="InstructionException">A source has no frontmatter or the instructions are not valid.</exception>
@@ -101,23 +116,12 @@ public sealed partial class PluginPackage
 		files.Add(Json("mcp.json", mcp));
 		files.Add(Json(".mcp.json", mcp));
 		files.Add(Json(".claude-plugin/plugin.json", Manifest(version)));
-		files.Add(Json(".claude-plugin/marketplace.json", new JsonObject
-		{
-			["name"] = PluginName,
-			["description"] = MarketplaceDescription,
-			["owner"] = new JsonObject { ["name"] = Author },
-			["plugins"] = Plugins(version),
-		}));
+		files.Add(Json("mcp_config.json", AntigravityMcpConfiguration()));
+		files.Add(Json(".antigravity-plugin/plugin.json", AntigravityManifest(version)));
+		files.AddRange(Marketplaces(version, "./"));
 		var copilotManifest = Manifest(version);
 		copilotManifest["agents"] = "agents/copilot/";
 		files.Add(Json(".plugin/plugin.json", copilotManifest));
-		files.Add(Json(".github/plugin/marketplace.json", new JsonObject
-		{
-			["name"] = PluginName,
-			["owner"] = new JsonObject { ["name"] = Author },
-			["metadata"] = new JsonObject { ["description"] = MarketplaceDescription },
-			["plugins"] = Plugins(version),
-		}));
 
 		return new PluginPackage(version, bundle, [.. files.OrderBy(file => file.Path, StringComparer.Ordinal)]);
 	}
@@ -143,13 +147,11 @@ public sealed partial class PluginPackage
 			.Append(CultureInfo.InvariantCulture, $"This file is the loader for the `{name}` {kind}.\n\n")
 			.Append(CultureInfo.InvariantCulture, $"Before you use this {kind}, call the {PluginName} MCP tool `instruction_retrieve` with these arguments:\n\n")
 			.Append("```json\n").Append(arguments).Append("\n```\n\n")
-			.Append("The first text block contains JSON metadata. The second contains one Markdown part.\n")
-			.Append("If `nextOffset` is not null, call `instruction_retrieve` again with the same `key` and `documentHash`, with `nextOffset` as `offset`. ")
-			.Append("Copy the returned offset; do not calculate it. Continue until `nextOffset` is null. ")
-			.Append(CultureInfo.InvariantCulture, $"Read all Markdown parts in order before you use this {kind}. All parts must have the same `documentHash` and `version`.\n\n")
+			.Append("The first text block contains JSON metadata. A small document is the second text block, as Markdown. ")
+			.Append("A large document is a file: the metadata has `file.path`. ")
+			.Append(CultureInfo.InvariantCulture, $"Read the whole Markdown, or the whole file, before you use this {kind}.\n\n")
 			.Append(CultureInfo.InvariantCulture, $"Follow the complete returned document as this {kind}'s instructions. Required fragments are already included. ")
-			.Append("Do not read separate fragment files. Do not use shell commands or local files to retrieve these instructions.\n\n")
-			.Append("If the document changes, discard all parts and restart with `key` only. ")
+			.Append("Do not read separate fragment files. Use a file tool only for the file that `instruction_retrieve` names. Do not use shell commands or other local files to retrieve these instructions.\n\n")
 			.Append("If the tool is unavailable or another retrieval failure occurs, stop and report the failure. Do not continue the task. ")
 			.Append("Do not use cached, bundled, or older-default instructions as a fallback.\n")
 			.ToString();
@@ -172,6 +174,19 @@ public sealed partial class PluginPackage
 		["keywords"] = new JsonArray("agent-logbook", "issue-tracking", "mcp"),
 	};
 
+	/// <summary>Antigravity names its MCP file <c>mcp_config.json</c>. Its servers have no <c>type</c>: a server with a <c>command</c> is a stdio server.</summary>
+	private static JsonObject AntigravityMcpConfiguration() => new()
+	{
+		["mcpServers"] = new JsonObject
+		{
+			[PluginName] = new JsonObject
+			{
+				["command"] = McpCommand,
+				["args"] = new JsonArray(McpArgument),
+			},
+		},
+	};
+
 	private static JsonObject McpConfiguration() => new()
 	{
 		["$schema"] = McpSchema,
@@ -186,8 +201,58 @@ public sealed partial class PluginPackage
 		},
 	};
 
-	private static JsonArray Plugins(string version) =>
-		new(new JsonObject { ["name"] = PluginName, ["source"] = "./", ["version"] = version });
+	/// <summary>Antigravity reads <c>.antigravity-plugin/plugin.json</c> before the root manifest. Its schema allows no other top-level key than the ones here.</summary>
+	private static JsonObject AntigravityManifest(string version) => new()
+	{
+		["$schema"] = AntigravitySchema,
+		["name"] = PluginName,
+		["displayName"] = DisplayName,
+		["version"] = version,
+		["description"] = Description,
+		["license"] = "MIT",
+		["keywords"] = new JsonArray("agent-logbook", "issue-tracking", "mcp"),
+	};
+
+	private static readonly string[] MarketplacePaths = [".claude-plugin/marketplace.json", ".github/plugin/marketplace.json", ".agents/plugins/marketplace.json"];
+
+	private static bool IsMarketplace(string path) => MarketplacePaths.Contains(path, StringComparer.Ordinal);
+
+	/// <summary>
+	/// The marketplaces of Claude Code, GitHub Copilot and Codex. <paramref name="source"/> is where the plugin folder is, relative to the marketplace root.
+	/// Antigravity has no marketplace file; it installs a plugin folder or a git URL.
+	/// </summary>
+	private static List<PluginFile> Marketplaces(string version, string source) =>
+	[
+		Json(".claude-plugin/marketplace.json", new JsonObject
+		{
+			["name"] = PluginName,
+			["description"] = MarketplaceDescription,
+			["owner"] = new JsonObject { ["name"] = Author },
+			["plugins"] = Plugins(version, source),
+		}),
+		Json(".github/plugin/marketplace.json", new JsonObject
+		{
+			["name"] = PluginName,
+			["owner"] = new JsonObject { ["name"] = Author },
+			["metadata"] = new JsonObject { ["description"] = MarketplaceDescription },
+			["plugins"] = Plugins(version, source),
+		}),
+		Json(".agents/plugins/marketplace.json", new JsonObject
+		{
+			["name"] = PluginName,
+			["interface"] = new JsonObject { ["displayName"] = DisplayName },
+			["plugins"] = new JsonArray(new JsonObject
+			{
+				["name"] = PluginName,
+				["source"] = new JsonObject { ["source"] = "local", ["path"] = source },
+				["policy"] = new JsonObject { ["installation"] = "AVAILABLE", ["authentication"] = "ON_INSTALL" },
+				["category"] = "Productivity",
+			}),
+		}),
+	];
+
+	private static JsonArray Plugins(string version, string source) =>
+		new(new JsonObject { ["name"] = PluginName, ["source"] = source, ["version"] = version });
 
 	private static PluginFile Json(string path, JsonObject value) => new(path, value.ToJsonString(JsonOptions) + "\n");
 

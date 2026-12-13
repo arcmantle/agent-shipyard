@@ -1,9 +1,0 @@
-{
-	"id": "mcp/tool-list-plans",
-	"surface": "mcp",
-	"workspace": { "folder": "mcp-tool-list-plans" },
-	"steps": [
-		{ "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "parity-host", "version": "1.0.0" } }, "pick": ["/protocolVersion"] },
-		{ "method": "tools/list", "params": {}, "tools": ["plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink"], "omit": ["/tools/0/execution", "/tools/1/execution", "/tools/2/execution", "/tools/3/execution", "/tools/0/inputSchema/$schema", "/tools/1/inputSchema/$schema", "/tools/2/inputSchema/$schema", "/tools/3/inputSchema/$schema"] }
-	]
-}

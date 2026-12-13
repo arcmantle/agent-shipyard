@@ -19,9 +19,14 @@ public sealed record InitializedWorkspace(
 public static class WorkspaceRpc
 {
 	/// <summary>
-	/// Opens the workspace of the request. The TypeScript implementation does this work when it opens a store for any
-	/// project call; the .NET client opens no store, so <c>init</c> asks for it explicitly. The method has no parameters:
+	/// Opens the workspace of the request. The client opens no store, so <c>init</c> asks for it explicitly. The method has no parameters:
 	/// the tenant comes from the login and the project from <see cref="RpcWire.ProjectIdentityHeader"/>.
 	/// </summary>
 	public const string InitializeMethod = "initializeWorkspace";
+
+	/// <summary>
+	/// Makes the project that <see cref="RpcWire.ProjectIdentityHeader"/> names, or opens it when it exists. This is the only call that makes a project:
+	/// <see cref="InitializeMethod"/> and every other call fail for a name that matches no project, so a wrong name never makes a wrong project.
+	/// </summary>
+	public const string CreateProjectMethod = "createProject";
 }

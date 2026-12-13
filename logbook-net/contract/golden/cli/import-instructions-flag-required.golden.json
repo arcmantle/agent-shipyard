@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"This archive includes personal instructions. Use --include-instructions to import them.\"}\n",
-	"stdout": ""
-}

@@ -1,7 +1,0 @@
-{
-	"id": "cli/project-identity-command-help",
-	"surface": "cli",
-	"workspace": { "folder": "default-project" },
-	"argv": ["help", "project-identity"],
-	"stdout": "text"
-}

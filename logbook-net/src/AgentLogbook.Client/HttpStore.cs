@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -30,8 +31,7 @@ public sealed class HttpStoreOptions
 /// <summary>
 /// The client of the API host: every call is one JSON-RPC 2.0 request to <c>POST /rpc</c>. A JSON-RPC error response becomes
 /// an <see cref="RpcException"/>, a missing or failed HTTP answer becomes a transport or status exception. The store holds no
-/// connection, but it refuses a call after <see cref="Dispose"/>. Typed methods are added next to <see cref="CallAsync"/>
-/// as their slices are ported.
+/// connection, but it refuses a call after <see cref="Dispose"/>. Typed methods sit next to <see cref="CallAsync"/>.
 /// </summary>
 public sealed class HttpStore : IDisposable
 {
@@ -107,17 +107,22 @@ public sealed class HttpStore : IDisposable
 	/// <summary>Calls a method with typed parameters and a typed result. Null fields stay JSON <c>null</c> on the wire.</summary>
 	public async Task<TResult?> CallAsync<TResult>(string method, object? parameters = null, CancellationToken cancellationToken = default)
 	{
-		JsonElement? element = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RpcWire.JsonOptions);
+		JsonElement? element = parameters is null ? null : JsonTypes.SerializeToElement(parameters, RpcWire.JsonOptions);
 		var result = await CallAsync(method, element, cancellationToken);
 		return result.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
 			? default
-			: result.Deserialize<TResult>(RpcWire.JsonOptions);
+			: JsonTypes.Deserialize<TResult>(result, RpcWire.JsonOptions);
 	}
 
 	/// <summary>Opens the workspace of this store: its tenant and its project identity. Calling it again returns the same workspace.</summary>
 	public async Task<InitializedWorkspace> InitializeWorkspaceAsync(CancellationToken cancellationToken = default) =>
 		await CallAsync<InitializedWorkspace>(WorkspaceRpc.InitializeMethod, cancellationToken: cancellationToken)
 		?? throw new HttpStoreProtocolException(WorkspaceRpc.InitializeMethod, "the result is empty.");
+
+	/// <summary>Makes the project of this store, or opens it when it exists. The only call that makes a project; every other call fails for a name that matches no project.</summary>
+	public async Task<InitializedWorkspace> CreateProjectAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<InitializedWorkspace>(WorkspaceRpc.CreateProjectMethod, cancellationToken: cancellationToken)
+		?? throw new HttpStoreProtocolException(WorkspaceRpc.CreateProjectMethod, "the result is empty.");
 
 	/// <summary>Creates an entity, optionally under a structural parent. The result has the stored status, not the derived one.</summary>
 	public async Task<EntitySummary> CreateEntityAsync(CreateEntityRequest request, CancellationToken cancellationToken = default) =>
@@ -577,7 +582,7 @@ public sealed class HttpStore : IDisposable
 		var url = new Uri(options.BaseUrl.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/direct-query");
 		using var request = new HttpRequestMessage(HttpMethod.Post, url)
 		{
-			Content = new StringContent(JsonSerializer.Serialize(new { statement }), Encoding.UTF8, "application/json"),
+			Content = new StringContent(JsonSerializer.Serialize(new DirectQueryRequest(statement), ClientJson.Default.DirectQueryRequest), Encoding.UTF8, "application/json"),
 		};
 		if (options.BearerToken is not null)
 		{
@@ -661,7 +666,7 @@ public sealed class HttpStore : IDisposable
 		try
 		{
 			await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-			parsed = await JsonSerializer.DeserializeAsync<RpcResponse>(body, RpcWire.JsonOptions, cancellationToken);
+			parsed = await JsonTypes.DeserializeAsync<RpcResponse>(body, RpcWire.JsonOptions, cancellationToken);
 		}
 		catch (JsonException exception)
 		{
@@ -678,7 +683,7 @@ public sealed class HttpStore : IDisposable
 
 	/// <summary>Every glossary of the project: the shared one and one for each initiative.</summary>
 	public async Task<ContextListResult> ListContextsAsync(CancellationToken cancellationToken = default) =>
-		await CallAsync<ContextListResult>(ContextRpc.ListMethod, new { }, cancellationToken)
+		await CallAsync<ContextListResult>(ContextRpc.ListMethod, new System.Text.Json.Nodes.JsonObject(), cancellationToken)
 		?? throw new HttpStoreProtocolException(ContextRpc.ListMethod, "the result is empty.");
 
 	/// <summary>The glossary of a scope with its terms.</summary>
@@ -688,7 +693,7 @@ public sealed class HttpStore : IDisposable
 
 	/// <summary>The shared glossary, the initiative glossaries and the merged terms.</summary>
 	public async Task<ContextDirectory> GetContextDirectoryAsync(CancellationToken cancellationToken = default) =>
-		await CallAsync<ContextDirectory>(ContextRpc.GetDirectoryMethod, new { }, cancellationToken)
+		await CallAsync<ContextDirectory>(ContextRpc.GetDirectoryMethod, new System.Text.Json.Nodes.JsonObject(), cancellationToken)
 		?? throw new HttpStoreProtocolException(ContextRpc.GetDirectoryMethod, "the result is empty.");
 
 	/// <summary>The directory filtered by a query, a view and the conflicts-only flag.</summary>

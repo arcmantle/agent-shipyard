@@ -4,7 +4,7 @@ namespace AgentLogbook.Core.Rpc;
 
 /// <summary>
 /// Turns the <see cref="RpcErrorObject"/> of a JSON-RPC error response into an exception. The kind follows the shape of <c>data</c>,
-/// in the order of the TypeScript client, because several shapes share fields.
+/// in a fixed order, because several shapes share fields.
 /// </summary>
 public static class RpcErrorMapper
 {

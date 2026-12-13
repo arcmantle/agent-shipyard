@@ -5,6 +5,8 @@
     <Project Path="src/AgentLogbook.Client/AgentLogbook.Client.csproj" />
     <Project Path="src/AgentLogbook.Mcp/AgentLogbook.Mcp.csproj" />
     <Project Path="src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" />
+    <Project Path="src/AgentLogbook.LocalHost/AgentLogbook.LocalHost.csproj" />
+    <Project Path="src/AgentLogbook.Tool/AgentLogbook.Tool.csproj" />
     <Project Path="src/AgentLogbook.Storage/AgentLogbook.Storage.csproj" />
     <Project Path="src/AgentLogbook.Storage.Postgres/AgentLogbook.Storage.Postgres.csproj" />
     <Project Path="src/AgentLogbook.DevelopmentApi/AgentLogbook.DevelopmentApi.csproj" />
@@ -18,7 +20,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentLogbook.Core.Tests/AgentLogbook.Core.Tests.csproj" />
-    <Project Path="tests/AgentLogbook.Contract.Tests/AgentLogbook.Contract.Tests.csproj" />
     <Project Path="tests/AgentLogbook.Api.Tests/AgentLogbook.Api.Tests.csproj" />
     <Project Path="tests/AgentLogbook.Api.TestHost/AgentLogbook.Api.TestHost.csproj" />
     <Project Path="tests/AgentLogbook.Client.Tests/AgentLogbook.Client.Tests.csproj" />

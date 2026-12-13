@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Missing argument. Usage: instruction history <key> [--json]\"}\n",
-	"stdout": ""
-}

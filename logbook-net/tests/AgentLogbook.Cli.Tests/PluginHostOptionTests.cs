@@ -7,9 +7,9 @@ namespace AgentLogbook.Cli.Tests;
 
 /// <summary>
 /// The host options of <c>plugin install</c>. A fake runner replaces the host command line and every file is in a temporary folder:
-/// no test starts <c>copilot</c> or <c>claude</c> or touches the real VS Code settings.
+/// no test starts <c>copilot</c>, <c>claude</c>, <c>codex</c> or <c>agy</c>.
 /// </summary>
-public partial class PluginHostOptionTests
+public class PluginHostOptionTests
 {
 	private sealed class FakeHostRunner(string marketplaceList = "[]", int failOnCall = -1) : IPluginHostRunner
 	{
@@ -27,11 +27,26 @@ public partial class PluginHostOptionTests
 		}
 	}
 
-	private static (int Exit, string Out, string Err) Run(IPluginHostRunner runner, string home, params string[] args)
+	/// <summary>Chooses the hosts that a test names, and records the hosts that it was offered. No test waits for a key.</summary>
+	private sealed class FakeSelector(params string[] chosen) : IPluginHostSelector
+	{
+		public int Asked { get; private set; }
+
+		public IReadOnlyList<string> Select(CliInvocation invocation, IReadOnlyList<string> installedHosts)
+		{
+			Asked++;
+			return chosen;
+		}
+	}
+
+	private static (int Exit, string Out, string Err) Run(IPluginHostRunner runner, string home, params string[] args) =>
+		Run(runner, new FakeSelector(), home, args);
+
+	private static (int Exit, string Out, string Err) Run(IPluginHostRunner runner, IPluginHostSelector selector, string home, params string[] args)
 	{
 		var stdout = new StringWriter();
 		var stderr = new StringWriter();
-		var catalog = new CommandCatalog([new PluginInstallCommand(runner)]);
+		var catalog = new CommandCatalog([new PluginInstallCommand(runner, selector)]);
 		var exit = CliApp.Run(catalog, args, stdout, stderr, home, name => name == ShipyardLogbookFolder.HomeVariable ? home : null);
 		return (exit, stdout.ToString(), stderr.ToString());
 	}
@@ -57,7 +72,7 @@ public partial class PluginHostOptionTests
 				"copilot plugin install agent-logbook@agent-logbook",
 			]);
 			var json = JsonElement.Parse(output);
-			await Assert.That(json.GetProperty("host").GetString()).IsEqualTo("copilot");
+			await Assert.That(json.GetProperty("hosts").EnumerateArray().Select(item => item.GetString()!)).IsEquivalentTo(["copilot"]);
 			await Assert.That(json.GetProperty("hostCommands").GetArrayLength()).IsEqualTo(3);
 			await Assert.That(File.Exists(Path.Combine(folder, "plugin.json"))).IsTrue();
 		}
@@ -92,6 +107,70 @@ public partial class PluginHostOptionTests
 	}
 
 	[Test]
+	public async Task Host_codex_adds_the_marketplace_and_tells_the_user_to_install_the_plugin_in_codex()
+	{
+		var home = NewHome();
+		try
+		{
+			var runner = new FakeHostRunner();
+			var folder = Path.Combine(home, "logbook", "plugin");
+
+			var (exit, output, _) = Run(runner, home, "plugin", "install", "--host", "codex", "--json");
+
+			await Assert.That(exit).IsEqualTo(0);
+			await Assert.That(runner.Calls).IsEquivalentTo([$"codex plugin marketplace add {folder}"]);
+			var json = JsonElement.Parse(output);
+			await Assert.That(json.GetProperty("hosts").EnumerateArray().Select(item => item.GetString()!)).IsEquivalentTo(["codex"]);
+			await Assert.That(json.GetProperty("nextSteps")[0].GetString()).Contains("Plugins directory");
+			await Assert.That(File.Exists(Path.Combine(folder, ".agents", "plugins", "marketplace.json"))).IsTrue();
+		}
+		finally
+		{
+			Directory.Delete(home, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Host_antigravity_installs_the_plugin_folder_with_the_agy_command()
+	{
+		var home = NewHome();
+		try
+		{
+			var runner = new FakeHostRunner();
+			var folder = Path.Combine(home, "logbook", "plugin");
+
+			var (exit, output, _) = Run(runner, home, "plugin", "install", "--host", "antigravity");
+
+			await Assert.That(exit).IsEqualTo(0);
+			await Assert.That(runner.Calls).IsEquivalentTo([$"agy plugin install {folder}"]);
+			await Assert.That(output).Contains("Installed the plugin in antigravity.");
+			await Assert.That(File.Exists(Path.Combine(folder, ".antigravity-plugin", "plugin.json"))).IsTrue();
+			await Assert.That(File.Exists(Path.Combine(folder, "mcp_config.json"))).IsTrue();
+		}
+		finally
+		{
+			Directory.Delete(home, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task The_removed_vscode_options_are_refused()
+	{
+		var home = NewHome();
+		try
+		{
+			var (exit, _, error) = Run(new FakeHostRunner(), home, "plugin", "install", "--vscode");
+
+			await Assert.That(exit).IsEqualTo(1);
+			await Assert.That(error).Contains("--vscode");
+		}
+		finally
+		{
+			Directory.Delete(home, recursive: true);
+		}
+	}
+
+	[Test]
 	public async Task An_unsupported_host_fails_before_any_file_or_host_command()
 	{
 		var home = NewHome();
@@ -102,7 +181,7 @@ public partial class PluginHostOptionTests
 			var (exit, _, error) = Run(runner, home, "plugin", "install", "--host", "cursor");
 
 			await Assert.That(exit).IsEqualTo(1);
-			await Assert.That(error).Contains("Unsupported plugin host: cursor. Use copilot or claude.");
+			await Assert.That(error).Contains("Unsupported plugin host: cursor.");
 			await Assert.That(runner.Calls).IsEmpty();
 			await Assert.That(Directory.Exists(Path.Combine(home, "logbook"))).IsFalse();
 		}
@@ -134,26 +213,29 @@ public partial class PluginHostOptionTests
 	}
 
 	[Test]
-	public async Task Vscode_settings_receive_chat_plugin_locations_and_keep_other_settings()
+	public async Task Without_host_the_hosts_that_the_selector_returns_get_the_plugin()
 	{
 		var home = NewHome();
 		try
 		{
-			var settings = Path.Combine(home, "Code", "User", "settings.json");
-			Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-			File.WriteAllText(settings, """{ "editor.fontSize": 14, "chat.pluginLocations": { "/other": true, }, }""");
+			var runner = new FakeHostRunner();
+			var selector = new FakeSelector("claude", "codex", "antigravity");
 			var folder = Path.Combine(home, "logbook", "plugin");
 
-			var first = Run(new FakeHostRunner(), home, "plugin", "install", "--vscode-settings", settings, "--json");
-			var second = Run(new FakeHostRunner(), home, "plugin", "install", "--vscode-settings", settings, "--json");
+			var (exit, output, error) = Run(runner, selector, home, "plugin", "install", "--json");
 
-			var written = JsonElement.Parse(File.ReadAllText(settings));
-			await Assert.That(first.Exit).IsEqualTo(0);
-			await Assert.That(JsonElement.Parse(first.Out).GetProperty("vscodeChanged").GetBoolean()).IsTrue();
-			await Assert.That(JsonElement.Parse(second.Out).GetProperty("vscodeChanged").GetBoolean()).IsFalse();
-			await Assert.That(written.GetProperty("editor.fontSize").GetInt32()).IsEqualTo(14);
-			await Assert.That(written.GetProperty("chat.pluginLocations").GetProperty("/other").GetBoolean()).IsTrue();
-			await Assert.That(written.GetProperty("chat.pluginLocations").GetProperty(folder).GetBoolean()).IsTrue();
+			await Assert.That(exit).IsEqualTo(0).Because(error);
+			await Assert.That(selector.Asked).IsEqualTo(1);
+			await Assert.That(runner.Calls).IsEquivalentTo([
+				"claude plugin marketplace list --json",
+				$"claude plugin marketplace add {folder}",
+				"claude plugin install agent-logbook@agent-logbook --scope user",
+				$"codex plugin marketplace add {folder}",
+				$"agy plugin install {folder}",
+			]);
+			var json = JsonElement.Parse(output);
+			await Assert.That(json.GetProperty("hosts").EnumerateArray().Select(item => item.GetString()!)).IsEquivalentTo(["claude", "codex", "antigravity"]);
+			await Assert.That(json.GetProperty("nextSteps").GetArrayLength()).IsEqualTo(1);
 		}
 		finally
 		{
@@ -162,18 +244,19 @@ public partial class PluginHostOptionTests
 	}
 
 	[Test]
-	public async Task A_missing_vscode_settings_file_is_created()
+	public async Task Without_host_and_with_an_empty_selection_only_the_folder_is_written()
 	{
 		var home = NewHome();
 		try
 		{
-			var settings = Path.Combine(home, "new", "settings.json");
+			var runner = new FakeHostRunner();
 
-			var (exit, _, _) = Run(new FakeHostRunner(), home, "plugin", "install", "--vscode-settings", settings);
+			var (exit, output, _) = Run(runner, new FakeSelector(), home, "plugin", "install");
 
-			var written = JsonElement.Parse(File.ReadAllText(settings));
 			await Assert.That(exit).IsEqualTo(0);
-			await Assert.That(written.GetProperty("chat.pluginLocations").EnumerateObject().Count()).IsEqualTo(1);
+			await Assert.That(runner.Calls).IsEmpty();
+			await Assert.That(output).DoesNotContain("Installed the plugin in");
+			await Assert.That(File.Exists(Path.Combine(home, "logbook", "plugin", "plugin.json"))).IsTrue();
 		}
 		finally
 		{
@@ -182,20 +265,39 @@ public partial class PluginHostOptionTests
 	}
 
 	[Test]
-	public async Task A_vscode_settings_file_with_comments_is_not_rewritten()
+	public async Task An_explicit_host_does_not_ask_the_selector()
 	{
 		var home = NewHome();
 		try
 		{
-			var settings = Path.Combine(home, "settings.json");
-			const string content = "{\n\t// my font\n\t\"editor.fontSize\": 14\n}\n";
-			File.WriteAllText(settings, content);
+			var selector = new FakeSelector("claude");
 
-			var (exit, _, error) = Run(new FakeHostRunner(), home, "plugin", "install", "--vscode-settings", settings);
+			var (exit, _, _) = Run(new FakeHostRunner(), selector, home, "plugin", "install", "--host", "antigravity");
+
+			await Assert.That(exit).IsEqualTo(0);
+			await Assert.That(selector.Asked).IsEqualTo(0);
+		}
+		finally
+		{
+			Directory.Delete(home, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task A_failing_host_does_not_stop_the_other_selected_hosts_but_fails_the_command()
+	{
+		var home = NewHome();
+		try
+		{
+			// The first call is the marketplace list of copilot.
+			var runner = new FakeHostRunner(failOnCall: 0);
+			var folder = Path.Combine(home, "logbook", "plugin");
+
+			var (exit, _, error) = Run(runner, new FakeSelector("copilot", "antigravity"), home, "plugin", "install");
 
 			await Assert.That(exit).IsEqualTo(1);
-			await Assert.That(error).Contains("has comments");
-			await Assert.That(File.ReadAllText(settings)).IsEqualTo(content);
+			await Assert.That(error).Contains("copilot:").And.Contains("Installed in: antigravity.");
+			await Assert.That(runner.Calls).Contains($"agy plugin install {folder}");
 		}
 		finally
 		{

@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"--view compact is only valid for context set, define, and forget.\"}\n",
-	"stdout": ""
-}

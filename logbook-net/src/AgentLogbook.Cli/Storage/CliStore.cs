@@ -3,9 +3,10 @@ using System.Text.Json;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Metadata;
-using AgentLogbook.Cli.Serve;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
+using AgentLogbook.Cli.ProjectIdentity;
+using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Core.Synchronize;
@@ -21,14 +22,28 @@ internal static class CliStore
 	/// <summary>Opens the store of the current workspace. <paramref name="projectIdentity"/> or else the <c>--project-identity</c> option replaces the identity of the workspace. The caller disposes it.</summary>
 	public static async Task<HttpStore> OpenAsync(CliRuntime runtime, CancellationToken cancellationToken, string? projectIdentity = null)
 	{
-		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, projectIdentity ?? runtime.ProjectIdentity, cancellationToken: cancellationToken, localApiLaunch: ServeLaunch.Current());
+		var project = projectIdentity ?? runtime.ProjectIdentity;
+		if (project is null && ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable) is null && ProjectPrompt.Ask(runtime) is var (name, folder))
+		{
+			// The user named the project. It is made on the server first, so the map never names a project that failed to be made.
+			using (var creating = await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, name, cancellationToken: cancellationToken))
+			{
+				await creating.CreateProjectAsync(cancellationToken);
+			}
+
+			ProjectIdentityResolver.OpenMap(runtime.GetEnvironmentVariable).Add(name, folder);
+			runtime.Stderr.WriteLine($"Saved: {folder} is in the project \"{name}\".");
+			project = name;
+		}
+
+		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, project, cancellationToken: cancellationToken);
 	}
 
 	/// <summary>The failures of routing, transport and the API host. Anything else is a defect and is not hidden.</summary>
 	public static bool IsReportable(Exception exception) => exception is ShipyardDataFolderException or InvalidBackendRouteException
 		or LocalApiUnavailableException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
 		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or BackfillKindException or JsonException or UriFormatException
-		or ArchiveException or SynchronizeException or SavedLoginException;
+		or ArchiveException or SynchronizeException or SavedLoginException or ProjectNotRegisteredException or ProjectMapException;
 
 	/// <summary>Prints a failure and returns the exit code: <c>{"error":"..."}</c> with <c>--json</c>, else <c>agent-logbook &lt;command&gt;: ...</c>.</summary>
 	public static int Fail(CliInvocation invocation, string command, string message)
@@ -41,5 +56,5 @@ internal static class CliStore
 		return 1;
 	}
 
-	private sealed record ErrorOutput(string Error);
+	internal sealed record ErrorOutput(string Error);
 }

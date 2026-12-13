@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using AgentLogbook.Core.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -15,7 +16,7 @@ public static class CliJson
 
 	/// <summary>Writes <paramref name="value"/>. <paramref name="keepNulls"/> writes a null member as JSON <c>null</c> instead of leaving it out.</summary>
 	public static string Serialize<T>(T value, bool pretty, bool keepNulls = false) =>
-		JsonSerializer.Serialize(value, (pretty, keepNulls) switch
+		JsonTypes.Serialize(value, (pretty, keepNulls) switch
 		{
 			(false, false) => Compact,
 			(true, false) => Pretty,
@@ -23,11 +24,17 @@ public static class CliJson
 			(true, true) => PrettyWithNulls,
 		}).ReplaceLineEndings("\n");
 
-	private static JsonSerializerOptions Create(bool indented, bool keepNulls = false) => new()
+	/// <summary>Adds the generated metadata of the CLI and of the Core library to the options. Nothing in the native client uses reflection.</summary>
+	internal static JsonSerializerOptions WithMetadata(JsonSerializerOptions options)
+	{
+		return JsonTypes.WithMetadata(options, CliJsonContext.Default, CoreJsonContext.Default);
+	}
+
+	private static JsonSerializerOptions Create(bool indented, bool keepNulls = false) => WithMetadata(new()
 	{
 		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
 		DefaultIgnoreCondition = keepNulls ? JsonIgnoreCondition.Never : JsonIgnoreCondition.WhenWritingNull,
 		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
 		WriteIndented = indented,
-	};
+	});
 }

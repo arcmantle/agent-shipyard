@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "auth logout\n\nRemove a remote saved login.\n\nUsage:\n  agent-logbook auth logout [name]\n\nArguments:\n  name | Remote saved login to remove. Defaults to the active saved login.\n\nOptions:\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-logbook auth logout work\n  agent-logbook auth logout --json\n\nNotes:\n  Removing the active remote saved login activates local atomically.\n  The permanent local saved login cannot be removed.\n\nOutput:\n  Human-readable:\n    Confirmation of which saved login was removed\n  JSON fields:\n    command\n    name\n"
-}

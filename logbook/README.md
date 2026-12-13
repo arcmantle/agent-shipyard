@@ -222,19 +222,9 @@ The browser package also uses Cytoscape for graph views and BlockNote for rich-t
 
 ## Agent Integration
 
-Install the global packages from [Quick Start](#quick-start), then install the host plugin:
+The `agent-issues agent init` command and the plugin that it installed are removed. The Agent Logbook plugin now lives in `plugins/agent-logbook/` at the root of this repo, for Claude Code, Copilot, Codex and Antigravity. Register `agent-issues-mcp` as a stdio command with no arguments for direct MCP setup.
 
-```bash
-agent-issues agent init
-```
-
-This installs for Copilot CLI and VS Code. In VS Code, enable `chat.plugins.enabled`. For Claude Code:
-
-```bash
-agent-issues agent init --host claude
-```
-
-The plugin includes agents, workflow skills, and MCP registration. For direct MCP setup, register `agent-issues-mcp` as a stdio command with no arguments. See the [agent integration reference](#agent-integration-installation) for manual installation and updates.
+For direct MCP setup, register `agent-issues-mcp` as a stdio command with no arguments. See the [agent integration reference](#agent-integration-installation).
 
 For a multi-root VS Code workspace, set `agentIssues.projectIdentity` in the workspace settings to use one project identity. See the [project identity reference](#mcp-project-identity) for resolution rules and other hosts.
 
@@ -320,7 +310,7 @@ MCP registration calls `agent-issues-mcp` with no arguments. This executable sta
 }
 ```
 
-Use the host plugin instructions in [Agent integration installation](#agent-integration-installation) to configure Copilot CLI, VS Code, or Claude Code.
+See [Agent integration installation](#agent-integration-installation).
 
 ## Develop from source
 
@@ -721,53 +711,7 @@ agent-issues auth logout work
 
 ## Agent integration installation
 
-Install both global packages before you install a host plugin. The plugin registers the `agent-issues-mcp` command described in [MCP registration](#mcp-registration).
-
-Use one command to install the plugin for Copilot CLI or VS Code:
-
-```bash
-agent-issues agent init
-```
-
-To install for Claude Code, select that host explicitly:
-
-```bash
-agent-issues agent init --host claude
-```
-
-### Copilot CLI and VS Code
-
-```bash
-copilot plugin marketplace add arcmantle/agent-issues-plugin
-copilot plugin install agent-issues@agent-issues
-```
-
-VS Code discovers this shared plugin from `~/.copilot/installed-plugins/` and loads its agents, skills, and MCP server. Set `chat.plugins.enabled` to `true` in VS Code.
-
-Update the marketplace, then update the installed plugin:
-
-```bash
-copilot plugin marketplace update agent-issues
-copilot plugin update agent-issues
-```
-
-Remove the shared plugin with `copilot plugin uninstall agent-issues`. In VS Code, use the Agent Plugins - Installed view to inspect, enable, disable, or uninstall plugins.
-
-### Claude Code
-
-```bash
-claude plugin marketplace add arcmantle/agent-issues-plugin
-claude plugin install agent-issues@agent-issues --scope user
-```
-
-Update the marketplace, then update the installed plugin:
-
-```bash
-claude plugin marketplace update agent-issues
-claude plugin update agent-issues@agent-issues
-```
-
-Remove the plugin with `claude plugin uninstall agent-issues@agent-issues`.
+The host plugin of this package is removed. Use the plugin in `plugins/agent-logbook/` at the root of this repo. The plugin registers the `agent-issues-mcp` command described in [MCP registration](#mcp-registration).
 
 ## Browser viewer
 

@@ -5,13 +5,12 @@ Structured workflow CLI for shared context, initiatives, PRDs, user stories, ADR
 Commands:
   instruction       Read and save personal instruction Markdown for the running CLI release.
   sql               Run a read-only SQL query against the active local PostgreSQL database.
-  context           Read and update shared, project-scoped, and initiative-scoped database-backed context.
-  comment           Add, list, edit, delete, and inspect revision history for issue-owned comment records.
-  issue-breakdown   Create, read, and approve issue-breakdown drafts before issue creation.
-  plan-entry        Add, list, edit, delete, and inspect revision history for Plan entries.
   init              Initialize the local data store.
   current-tenant    Show which tenant the CLI would use from the current workspace.
-  project-identity  Show the project identity resolved from the current workspace.
+  project-identity  Show the project of the current folder and where the answer came from.
+  project add       Add a folder to a project in the project map. A new name makes a new project entry.
+  project list      List the projects of the project map and their folders.
+  project remove    Remove a folder from a project, or a whole project, from the project map.
   list-tenants      List the tenants currently present in the selected database.
   delete-tenant     Delete one tenant and all of its rows from the selected database.
   rename-tenant     Rename one tenant namespace across the selected database.
@@ -21,51 +20,40 @@ Commands:
   auth status       Show the active saved login and its destination and identity details.
   auth switch       Activate a named saved login or advance to the next saved login.
   cloud migrate     Move the whole local tenant into the empty tenant of the active remote saved login.
+  import-legacy     Import the data of the old SQLite tool into the empty tenant of the active login.
   backfill-bodies   Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.
-  create            Create an entity, optionally under a structural parent.
-  archive           Move one entity to its archive status.
-  history           Read one entity or context revision.
-  restore           Restore one entity or context revision after confirmation.
-  delete            Delete one leaf entity.
   export            Export a project archive, or an initiative Markdown report.
   import            Restore a project archive to an empty destination.
-  move              Move one entity under a new structural parent.
-  relations         Show incoming and outgoing relations for one entity.
-  next-work         List ready and blocked unfinished issues for an initiative scope.
-  orphans           List entities not reachable from any initiative.
-  status            Update an entity status.
-  edit              Update an entity title and/or authored markdown body.
-  link              Create a relation between entities, or from a Plan entry to an issue.
-  unlink            Remove one relation between entities, or from a Plan entry to an issue.
-  show              Show one complete entity or initiative.
-  list              List entities by kind.
-  host              Show, stop, or restart the background Local API host.
+  start             Start the Local API host and the live site in the background.
+  stop              Stop the Local API host and the live site.
+  status            Show whether the Local API host and the live site run.
   kanban            Open the Kanban board in the browser, or run or stop its local server.
   plugin install    Write the local Agent Logbook plugin that the installed tool generates.
-  site              Start the live site in the background and print its URL.
+  plugin export     Write the Agent Logbook plugin into a git repository, or check that the files there are current.
   help              Show general or command-specific help.
   schema            Show machine-discoverable workflow schema and relation rules.
   capabilities      Show combined help and schema data in one discovery payload.
 
 Global options:
-  --json             Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.
+  --json             Print machine-readable JSON.
   --pretty           Pretty-print JSON when used with --json.
   --help, -h         Show help for the whole CLI or the selected command.
 
 Discovery:
-  Use `agent-logbook context --json` to read the current project's shared glossary plus initiative-scoped discovery.
+  Use `agent-logbook tool --list` to list the MCP tools that read and write tracker records, and `agent-logbook tool <tool> --schema` for the input of one tool.
+  Use `agent-logbook tool resource_list '{"request":{"resource":"context","view":"directory"}}'` to read the current project's shared glossary plus initiative-scoped discovery.
   Use `agent-logbook current-tenant --json` to see which workspace-derived tenant the CLI will use by default.
   Use `agent-logbook list-tenants --json` to inspect all tenant namespaces present in the selected database before switching or deleting one.
   Use `agent-logbook rename-tenant <tenantId> <newTenantId> --force --json` to normalize a tenant namespace without deleting and recreating it.
   Use `agent-logbook backfill-bodies --json` to fill missing issue, PRD, and user story bodies from existing tracker metadata.
-  Use `agent-logbook context show default --json` to read only the shared glossary.
-  Use `agent-logbook context show <entityOrProjectOrInitiativeId> --json` to read project or initiative context for active work.
-  Use `agent-logbook context search <query> --view initiatives --json` to find initiative-local terminology without reading the full project directory.
-  Use `agent-logbook context conflicts --json` to detect duplicate labels across scopes before you rely on a term.
-  Use `agent-logbook context define <term> --scope <entityOrProjectOrInitiativeId> --body-file <path|-> [--avoid <comma-separated>] --json` to update the scoped glossary when a term is resolved.
-  Use `agent-logbook create plan --parent <initiativeId> --title <title> --body-file <path|-> --json` to create an initiative-owned Plan, then use `agent-logbook plan-entry add` to record its planning state and `agent-logbook link <planEntryId> informs <issueId>` to connect implementation work.
+  Use `agent-logbook tool resource_show '{"request":{"resource":"context"}}'` to read only the shared glossary.
+  Use `agent-logbook tool resource_show '{"request":{"resource":"context","scopeRef":"<entityOrProjectOrInitiativeId>"}}'` to read project or initiative context for active work.
+  Use `agent-logbook tool context_search '{"query":"<query>","view":"initiatives"}'` to find initiative-local terminology without reading the full project directory.
+  Use `agent-logbook tool context_conflicts '{}'` to detect duplicate labels across scopes before you rely on a term.
+  Use `agent-logbook tool context_term_define '{"term":"<term>","definition":"<definition>","scopeRef":"<entityOrProjectOrInitiativeId>"}'` to update the scoped glossary when a term is resolved.
+  Use `agent-logbook tool resource_create '{"request":{"resource":"entity","kind":"plan","parentId":"<initiativeId>","title":"<title>"}}'` to create an initiative-owned Plan, then use `agent-logbook tool resource_create` with `resource: "planEntry"` to record its planning state and `agent-logbook tool plan_entry_entity_link` to connect implementation work.
   Use `agent-logbook help <command> --json` for command-specific guidance.
   Use `agent-logbook schema --json` for entity kinds, statuses, and relation rules.
-  Use `agent-logbook site --json` to launch a detached local server with snapshot and event endpoints.
-  Use `agent-logbook site --stop --json` to stop the local server on the default or selected port.
+  Use `agent-logbook start` to start the Local API host and the live site in the background. No other command starts it.
+  Use `agent-logbook status` to see whether the host runs, and `agent-logbook stop` to stop it.
   Use `agent-logbook capabilities --json` to fetch help and schema data in one call.

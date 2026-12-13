@@ -121,11 +121,6 @@ export async function registerCommandFamily(cli: Cli<AgentIssuesContext>, argv: 
 				cli.register(PlanEntryHistoryCommand);
 				return;
 			}
-			case "plugin": {
-				const { AgentInitCommand } = await import("./commands/plugin.js");
-				cli.register(AgentInitCommand);
-				return;
-			}
 			case "site": {
 				const { SiteCommand } = await import("./commands/site.js");
 				cli.register(SiteCommand);

@@ -18,7 +18,7 @@ public sealed class CommandCatalog
 
 	public static IReadOnlyList<OptionSpec> GlobalOptions { get; } =
 	[
-		new(JsonOption, "Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries."),
+		new(JsonOption, "Print machine-readable JSON."),
 		new(PrettyOption, "Pretty-print JSON when used with --json."),
 		new("--help, -h", "Show help for the whole CLI or the selected command."),
 	];
@@ -130,7 +130,7 @@ public sealed class CommandCatalog
 				node.Arguments.Add(new Argument<string[]>(positional.Name)
 				{
 					Description = positional.Description,
-					// A required value is checked by the command when it runs, with the message of the TypeScript command.
+					// A required value is checked by the command when it runs.
 					Arity = ArgumentArity.ZeroOrMore,
 				});
 			}
@@ -166,8 +166,8 @@ public sealed class CommandCatalog
 		command.Options.Add(new Option<bool>(JsonOption) { Description = GlobalOptions[0].Description, Arity = ArgumentArity.Zero });
 		command.Options.Add(new Option<bool>(PrettyOption) { Description = GlobalOptions[1].Description, Arity = ArgumentArity.Zero });
 		command.Options.Add(new Option<bool>(HelpOption, "-h") { Description = GlobalOptions[2].Description, Arity = ArgumentArity.Zero });
-		// Every TypeScript command accepts this option, and its help does not list it, so no spec names it either.
-		command.Options.Add(new Option<string>(ProjectIdentityOption) { Description = "Use this project identity instead of the identity of the workspace.", Arity = ArgumentArity.ExactlyOne, Hidden = true });
+		// Every command accepts this option, and its help does not list it, so no spec names it either.
+		command.Options.Add(new Option<string>(ProjectIdentityOption, "--project") { Description = "Use this project instead of the project of the current folder.", Arity = ArgumentArity.ExactlyOne, Hidden = true });
 	}
 
 	private static string[] OptionNames(OptionSpec spec)
@@ -198,7 +198,7 @@ public sealed class CommandCatalog
 			: new Option<string>(names[0], names[1..])
 			{
 				Description = spec.Description,
-				// A required option is checked by the command when it runs, with the message of the TypeScript command.
+				// A required option is checked by the command when it runs.
 				Arity = ArgumentArity.ExactlyOne,
 			};
 	}

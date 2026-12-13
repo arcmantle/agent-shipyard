@@ -51,7 +51,7 @@ public class McpInstructionToolTests
 		InstructionFixtures.Document(Key, body ?? "\n# Mine\n", "---\nname: tdd\ndescription: Mine.\n---\n", CliApp.Version, InstructionFixtures.OverrideSource(revision));
 
 	[Test]
-	public async Task The_read_tools_retrieve_in_parts_compare_page_the_dependencies_and_preview_pending_changes()
+	public async Task The_read_tools_retrieve_compare_list_the_dependencies_and_preview_pending_changes()
 	{
 		var stores = new ScriptedStores();
 		var source = InstructionFixtures.Document(Key, "# Test-Driven Development\n", version: CliApp.Version);
@@ -74,36 +74,22 @@ public class McpInstructionToolTests
 		var retrieved = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = Key });
 		var metadata = Text(retrieved);
 		await Assert.That(metadata["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(metadata["offset"]!.GetValue<int>()).IsEqualTo(0);
 		await Assert.That(retrieved["content"]![1]!["text"]!.GetValue<string>()).Contains("# Test-Driven Development").And.DoesNotContain("<!-- include:");
 
-		var hash = metadata["documentHash"]!.GetValue<string>();
-		var changed = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = Key, ["offset"] = 0, ["documentHash"] = new string('0', 64) });
-		await Assert.That(IsError(changed)).IsTrue();
-		await Assert.That(changed["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Document changed or documentHash belongs to another source.");
-		var withoutHash = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = Key, ["offset"] = 5 });
-		await Assert.That(withoutHash["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Continuation requires documentHash.");
 		var missing = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = "skill/no-such-skill" });
 		await Assert.That(IsError(missing)).IsTrue();
-		var repeated = Text(await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = Key, ["offset"] = 0, ["documentHash"] = hash }));
-		await Assert.That(repeated["documentHash"]!.GetValue<string>()).IsEqualTo(hash);
 
 		var compared = await mcp.CallToolAsync("instruction_inspect", Request(("action", "compare"), ("key", Key)));
 		var comparedMetadata = Text(compared);
 		await Assert.That(comparedMetadata["format"]!.GetValue<string>()).IsEqualTo("json");
-		await Assert.That(comparedMetadata["nextOffset"]).IsNull();
 		var comparison = JsonNode.Parse(compared["content"]![1]!["text"]!.GetValue<string>())!;
 		await Assert.That(comparison["key"]!.GetValue<string>()).IsEqualTo(Key);
 		await Assert.That(comparison["currentSource"]!["source"]!["type"]!.GetValue<string>()).IsEqualTo("default");
 
 		var dependencies = await mcp.CallToolAsync("instruction_inspect", Request(("action", "dependencies"), ("key", Key)));
 		var page = Text(dependencies);
-		await Assert.That(page["nextContinuation"]).IsNull();
 		await Assert.That(page["dependencies"]!.AsArray().Select(item => item!["key"]!.GetValue<string>()).ToArray()).Contains(Fragment);
 		await Assert.That(page["affectedInstructions"]!.AsArray().Count).IsEqualTo(0);
-		var badContinuation = await mcp.CallToolAsync("instruction_inspect", Request(("action", "dependencies"), ("key", Key), ("continuation", "not-a-token")));
-		await Assert.That(IsError(badContinuation)).IsTrue();
-		await Assert.That(badContinuation["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Invalid instruction_inspect continuation or changed request. Restart without continuation.");
 
 		var preview = Text(await mcp.CallToolAsync("instruction_inspect", Request(
 			("action", "preview"),

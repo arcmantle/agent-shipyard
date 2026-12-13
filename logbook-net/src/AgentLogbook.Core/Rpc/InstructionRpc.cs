@@ -262,7 +262,7 @@ public sealed class InstructionRpcException(string message, string? reason = nul
 }
 
 /// <summary>
-/// Reads a revision number as the TypeScript host checks it with <c>Number.isSafeInteger</c>. A JSON number with a whole value in the safe range gives that value.
+/// Reads a revision number. A JSON number with a whole value in the safe range gives that value.
 /// Any other value (a fraction, a string, a number that is too large) gives 0, which no stored revision has, so the save rules answer <c>invalid-source</c>
 /// and not a failure of the JSON read. A missing or null value stays null.
 /// </summary>

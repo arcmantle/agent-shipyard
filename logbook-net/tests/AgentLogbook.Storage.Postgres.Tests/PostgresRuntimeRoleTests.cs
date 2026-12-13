@@ -23,7 +23,7 @@ public class PostgresRuntimeRoleTests
 	}
 
 	[Test]
-	public async Task The_database_and_its_tables_belong_to_the_owner_role_and_the_ledger_holds_the_baseline_after_the_setup()
+	public async Task The_database_and_its_tables_belong_to_the_owner_role_and_the_ledger_holds_every_migration_after_the_setup()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
@@ -34,6 +34,6 @@ public class PostgresRuntimeRoleTests
 
 		await Assert.That(databaseOwner).IsEqualTo(PostgresFixture.Roles.Owner);
 		await Assert.That(tableOwners.Single()).IsEqualTo(PostgresFixture.Roles.Owner);
-		await Assert.That(ledger).IsEquivalentTo(["agent-logbook-baseline-1"]);
+		await Assert.That(ledger).IsEquivalentTo(PostgresSchemaInitializer.Chain.Ids);
 	}
 }

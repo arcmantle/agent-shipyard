@@ -46,7 +46,7 @@ public class SearchRankingTests
 	[Test]
 	public async Task The_phrase_check_reads_the_distinct_words_of_the_text_in_order_of_first_appearance()
 	{
-		// TypeScript removes repeated words before it looks for the phrase, so "one two one three" has the words one, two, three.
+		// The search removes repeated words before it looks for the phrase, so "one two one three" has the words one, two, three.
 		await Assert.That(SearchRanking.Matches("one two one three", "", Parse("\"two three\""))).IsTrue();
 		await Assert.That(SearchRanking.Matches("one two one three", "", Parse("\"one one\""))).IsTrue();
 	}
@@ -107,6 +107,41 @@ public class SearchRankingTests
 	public async Task The_full_text_query_is_built_only_when_every_operand_can_narrow_the_read(string query, string? expected)
 	{
 		await Assert.That(SearchRanking.ToIndexedTsQuery(Parse(query))).IsEqualTo(expected);
+	}
+
+	[Test]
+	public async Task An_exact_match_ranks_above_a_match_that_needs_a_typo_correction()
+	{
+		var expression = Parse("interactively");
+		var exactBody = SearchRanking.Rank(Document("Other", "Run it interactively."), "interactively", expression)!;
+		var typoTitle = SearchRanking.Rank(Document("An interactive tool"), "interactively", expression)!;
+
+		await Assert.That(exactBody.MatchRank).IsEqualTo(4);
+		await Assert.That(typoTitle.MatchRank).IsEqualTo(3 + SearchRanking.ApproximateRankOffset);
+		await Assert.That(SearchRanking.Compare(exactBody, typoTitle, compareCompatibility: false)).IsLessThan(0);
+	}
+
+	[Test]
+	[Arguments("alpha", "Fuzzy:alpha")]
+	[Arguments("alpha beta", "All(Fuzzy:alpha,Fuzzy:beta)")]
+	[Arguments("alpha OR beta", "Any(Fuzzy:alpha,Fuzzy:beta)")]
+	[Arguments("alpha led*", "All(Fuzzy:alpha,Text:led:*)")]
+	[Arguments("alpha -beta", "Fuzzy:alpha")]
+	[Arguments("alpha OR -beta", null)]
+	[Arguments("-alpha", null)]
+	[Arguments("led*", "Text:led:*")]
+	public async Task The_database_narrows_a_typo_tolerant_word_by_trigram_similarity_and_never_narrows_a_negation(string query, string? expected)
+	{
+		static string Describe(SearchNarrowing narrowing) => narrowing switch
+		{
+			SearchNarrowing.FullText text => $"Text:{text.TsQuery}",
+			SearchNarrowing.Similar similar => $"Fuzzy:{similar.Word}",
+			SearchNarrowing.All all => $"All({string.Join(",", all.Operands.Select(Describe))})",
+			SearchNarrowing.Any any => $"Any({string.Join(",", any.Operands.Select(Describe))})",
+			_ => throw new InvalidOperationException(),
+		};
+
+		await Assert.That(SearchNarrowing.Of(Parse(query)) is { } narrowing ? Describe(narrowing) : null).IsEqualTo(expected);
 	}
 
 	[Test]

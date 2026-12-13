@@ -17,7 +17,7 @@ public class PostgresSchemaInitializerTests
 	private const string TableList = "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname";
 
 	[Test]
-	public async Task A_fresh_database_gets_the_final_schema_and_only_the_baseline_ledger_entry()
+	public async Task A_fresh_database_gets_the_final_schema_and_the_ledger_entry_of_every_migration()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 
@@ -25,11 +25,11 @@ public class PostgresSchemaInitializerTests
 
 		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Created);
 		await Assert.That(await database.ColumnAsync(TableList)).IsEquivalentTo(ExpectedTables);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([PostgresSchemaInitializer.BaselineId]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(PostgresSchemaInitializer.Chain.Ids);
 	}
 
 	[Test]
-	public async Task The_baseline_does_not_write_the_typescript_migration_ids()
+	public async Task The_baseline_does_not_write_the_earlier_migration_ids()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 
@@ -50,7 +50,7 @@ public class PostgresSchemaInitializerTests
 
 		await Assert.That(second).IsEqualTo(PostgresSchemaInitialization.AlreadyCurrent);
 		await Assert.That(third).IsEqualTo(PostgresSchemaInitialization.AlreadyCurrent);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([PostgresSchemaInitializer.BaselineId]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(PostgresSchemaInitializer.Chain.Ids);
 		await Assert.That(await database.ScalarAsync<DateTime>("SELECT applied_at FROM schema_migrations")).IsEqualTo(appliedAt);
 	}
 
@@ -62,7 +62,7 @@ public class PostgresSchemaInitializerTests
 		var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => database.InitializeAsync()));
 
 		await Assert.That(results.Count(result => result == PostgresSchemaInitialization.Created)).IsEqualTo(1);
-		await Assert.That(await database.LedgerAsync()).IsEquivalentTo([PostgresSchemaInitializer.BaselineId]);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(PostgresSchemaInitializer.Chain.Ids);
 	}
 
 	[Test]
@@ -105,7 +105,8 @@ public class PostgresSchemaInitializerTests
 			""");
 
 		await Assert.That(fullText).IsEquivalentTo([
-			"context_terms_search_idx", "contexts_search_idx", "entities_search_idx", "issue_comments_search_idx", "plan_entries_search_idx",
+			"context_terms_search_idx", "context_terms_search_trgm_idx", "contexts_search_idx", "contexts_search_trgm_idx", "entities_search_idx", "entities_search_trgm_idx",
+			"entities_title_trgm_idx", "issue_comments_search_idx", "issue_comments_search_trgm_idx", "plan_entries_search_idx", "plan_entries_search_trgm_idx",
 		]);
 		await Assert.That(constraints).IsEquivalentTo(["entities_pkey", "relations_pkey", "revision_entries_record_kind", "revision_entries_source_hash_length"]);
 	}
@@ -202,7 +203,7 @@ public class PostgresSchemaInitializerTests
 	}
 
 	[Test]
-	public async Task A_database_that_the_typescript_storage_made_is_rejected_and_not_adopted()
+	public async Task A_database_with_the_earlier_migration_ids_is_rejected_and_not_adopted()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
@@ -215,7 +216,7 @@ public class PostgresSchemaInitializerTests
 
 		var error = await Assert.ThrowsAsync<UnrecognizedSchemaException>(async () => await database.InitializeAsync());
 
-		await Assert.That(error!.Message).Contains("TypeScript");
+		await Assert.That(error!.Message).Contains("earlier storage");
 		await Assert.That(await database.ColumnAsync(TableList)).IsEquivalentTo(before);
 		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(["adr-status-to-current", "final-baseline", "record-provenance", "user-directory"]);
 	}

@@ -2,10 +2,10 @@ using System.Text.Json.Nodes;
 
 namespace AgentLogbook.Core.Search;
 
-/// <summary>A parsed search expression. The shape and the JSON of <see cref="ToJson"/> are those of the TypeScript <c>SearchExpression</c>.</summary>
+/// <summary>A parsed search expression. <see cref="ToJson"/> gives the JSON of the expression.</summary>
 public abstract record SearchExpression
 {
-	/// <summary>The JSON of the expression, with the property names and values of the TypeScript release.</summary>
+	/// <summary>The JSON of the expression.</summary>
 	public abstract JsonObject ToJson();
 }
 
@@ -54,7 +54,7 @@ public sealed record SearchQueryParseError(string Message, int Start, int End);
 /// <summary>The result of <see cref="SearchQueryParser.Parse"/>: an expression, or the first error.</summary>
 public sealed record SearchQueryParseResult(SearchExpression? Expression, SearchQueryParseError? Error)
 {
-	/// <summary>The JSON of the TypeScript result: <c>{ ok: true, query: { source, expression } }</c> or <c>{ ok: false, error }</c>.</summary>
+	/// <summary>The JSON of the result: <c>{ ok: true, query: { source, expression } }</c> or <c>{ ok: false, error }</c>.</summary>
 	public JsonObject ToJson(string source) => Expression is not null
 		? new JsonObject { ["ok"] = true, ["query"] = new JsonObject { ["source"] = source, ["expression"] = Expression.ToJson() } }
 		: new JsonObject { ["ok"] = false, ["error"] = new JsonObject { ["message"] = Error!.Message, ["start"] = Error.Start, ["end"] = Error.End } };

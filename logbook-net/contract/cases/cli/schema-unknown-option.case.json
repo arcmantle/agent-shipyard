@@ -1,8 +1,0 @@
-{
-	"id": "cli/schema-unknown-option",
-	"surface": "cli",
-	"workspace": { "folder": "default-project" },
-	"argv": ["schema","--bogus"],
-	"stdout": "text",
-	"expectExitCode": 1
-}

@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Unsupported backfill kinds: nope. Supported kinds: project, epic, version, initiative, issue, prd, userStory, adr.\"}\n",
-	"stdout": ""
-}

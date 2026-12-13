@@ -4,7 +4,7 @@ namespace AgentLogbook.Core.Workspaces;
 
 /// <summary>
 /// The default project and epic that every tenant has. Their IDs derive from the legacy aliases <c>PROJ0</c> and
-/// <c>EPIC0</c> with the retained entity namespace, so every tenant, every release, and the TypeScript implementation
+/// <c>EPIC0</c> with the retained entity namespace, so every tenant and every release
 /// give the same IDs.
 /// </summary>
 public static class DefaultWorkspace

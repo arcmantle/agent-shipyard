@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AgentLogbook.Core.WorkflowSchema;
 
@@ -56,9 +57,9 @@ public sealed record PlanEntrySchema(
 
 /// <summary>
 /// The workflow schema that <c>schema</c> and <c>capabilities</c> serve. The member order is the JSON key order.
-/// The data comes from the embedded <c>workflow-schema.json</c>, an export of the recorded TypeScript result.
+/// The data comes from the embedded <c>workflow-schema.json</c>, an exported data file.
 /// </summary>
-public sealed record WorkflowSchema(
+public sealed partial record WorkflowSchema(
 	IReadOnlyList<EntityKindSchema> EntityKinds,
 	IReadOnlyList<string> EntityCategories,
 	IReadOnlyList<string> EntityPriorities,
@@ -72,7 +73,10 @@ public sealed record WorkflowSchema(
 {
 	private const string ResourceName = "AgentLogbook.Core.WorkflowSchema.workflow-schema.json";
 
-	private static readonly JsonSerializerOptions ReadOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+	/// <summary>The generated JSON metadata of the embedded schema file: camelCase names.</summary>
+	[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+	[JsonSerializable(typeof(WorkflowSchema))]
+	private sealed partial class WorkflowSchemaJson : JsonSerializerContext;
 
 	/// <summary>The schema that this release serves.</summary>
 	public static WorkflowSchema Current { get; } = Load();
@@ -81,7 +85,7 @@ public sealed record WorkflowSchema(
 	{
 		using var stream = typeof(WorkflowSchema).Assembly.GetManifestResourceStream(ResourceName)
 			?? throw new InvalidOperationException($"The embedded resource {ResourceName} is missing.");
-		return JsonSerializer.Deserialize<WorkflowSchema>(stream, ReadOptions)
+		return JsonSerializer.Deserialize(stream, WorkflowSchemaJson.Default.WorkflowSchema)
 			?? throw new InvalidOperationException("The embedded workflow schema is empty.");
 	}
 }

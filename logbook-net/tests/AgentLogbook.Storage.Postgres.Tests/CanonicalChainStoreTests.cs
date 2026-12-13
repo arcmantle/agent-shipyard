@@ -92,6 +92,24 @@ public class CanonicalChainStoreTests
 	}
 
 	[Test]
+	public async Task An_entity_without_a_parent_keeps_the_project_that_the_bundle_names()
+	{
+		await using var runtime = await StartAsync();
+		var project = await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "project", Title = "Own project" });
+		await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "epic", Title = "Epic", ParentId = project.Id });
+		var initiative = await EntityStore.CreateAsync(runtime, Source, project.Id, Actor, new CreateEntityRequest { Kind = "initiative", Title = "Initiative" });
+		var focus = await EntityStore.CreateAsync(runtime, Source, project.Id, Actor, new CreateEntityRequest { Kind = "issue", Title = "Focus", ParentId = initiative.Id });
+		var handoff = await EntityStore.CreateAsync(runtime, Source, project.Id, Actor, new CreateEntityRequest { Kind = "handoff", Title = "Resume", Links = [new EntityLinkRequest("handsOff", focus.Id)] });
+		var bundle = await CanonicalChainStore.ExportAsync(runtime, Source);
+		await Assert.That(bundle.Entities.Single(chain => chain.Head.Id == handoff.Id).Head.ProjectId).IsEqualTo(project.Id);
+
+		await CanonicalChainStore.ImportAsync(runtime, Target, bundle);
+
+		var imported = await CanonicalChainStore.ExportAsync(runtime, Target);
+		await Assert.That(imported.Entities.Single(chain => chain.Head.Id == handoff.Id).Head.ProjectId).IsEqualTo(project.Id);
+	}
+
+	[Test]
 	public async Task A_longer_chain_advances_the_stored_record_and_an_older_chain_changes_nothing()
 	{
 		await using var runtime = await StartAsync();

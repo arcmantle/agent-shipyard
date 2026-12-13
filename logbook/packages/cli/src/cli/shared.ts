@@ -9,11 +9,7 @@ import type { SavedLoginStoreOptions } from "../auth/auth-session.js";
 import { openStorageDriver } from "../runtime/open-storage-driver.js";
 
 export type AgentIssuesContext = BaseContext & {
-	agentInitProgressActive?: boolean;
 	cwd: string;
-	agentInitDependencies?: {
-		run: AgentInitRunner;
-	};
 	authLoginDependencies?: {
 		deviceCodeLogin?: (options: {
 			tenantId: string;
@@ -39,12 +35,6 @@ export type AgentIssuesContext = BaseContext & {
 	 */
 	credentialStoreOptions?: SavedLoginStoreOptions;
 };
-
-export type AgentInitRunner = (
-	command: string,
-	args: string[],
-	options: { quiet: boolean }
-) => Promise<string>;
 
 export type EntityView = "compact" | "full";
 

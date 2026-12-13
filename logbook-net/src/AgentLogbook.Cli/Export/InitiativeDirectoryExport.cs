@@ -9,7 +9,7 @@ internal sealed record DirectoryExportResult(string Mode, string Scope, string O
 
 /// <summary>
 /// The folder export of an initiative: <c>initiative.md</c> (the whole report), <c>context.md</c>, one file for each PRD, user story, ADR, issue and other
-/// entity, and one file for each relation type. It is the port of <c>writeInitiativeDirectoryExport</c>.
+/// entity, and one file for each relation type.
 /// </summary>
 internal static class InitiativeDirectoryExport
 {

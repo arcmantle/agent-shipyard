@@ -26,11 +26,18 @@ public static class RpcWire
 
 	/// <summary>
 	/// Settings for the typed parameters and results: camelCase names, and a null stays a JSON <c>null</c>
-	/// (the TypeScript wire contract has fields such as <c>category: null</c>).
+	/// (the wire contract has fields such as <c>category: null</c>).
 	/// </summary>
-	public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web)
+	public static JsonSerializerOptions JsonOptions { get; } = CreateOptions();
+
+	/// <summary>The generated metadata of <see cref="AgentLogbook.Core.Json.CoreJsonContext"/> comes first. A host that allows reflection falls back to it for a type that the context does not list.</summary>
+	private static JsonSerializerOptions CreateOptions()
 	{
-		DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never,
-		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-	};
+		var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+		{
+			DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never,
+			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+		};
+		return AgentLogbook.Core.Json.JsonTypes.WithMetadata(options, AgentLogbook.Core.Json.CoreJsonContext.Default);
+	}
 }

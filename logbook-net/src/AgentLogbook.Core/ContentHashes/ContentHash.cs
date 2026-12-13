@@ -140,7 +140,7 @@ public static class ContentHash
 		return Sha256Hex(json.Append("]}").ToString());
 	}
 
-	// Lone surrogates become U+FFFD here, the same as the TypeScript UTF-8 conversion.
+	// Lone surrogates become U+FFFD here.
 	private static string Sha256Hex(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
 	private static void AppendBool(StringBuilder json, bool value) => json.Append(value ? "true" : "false");

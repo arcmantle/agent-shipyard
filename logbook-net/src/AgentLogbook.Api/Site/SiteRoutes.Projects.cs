@@ -10,7 +10,7 @@ namespace AgentLogbook.Api.Site;
 /// </summary>
 internal static partial class SiteRoutes
 {
-	/// <summary>The entity kinds of the graph, in the order of the TypeScript <c>ENTITY_KINDS</c>. The first record of an ID wins.</summary>
+	/// <summary>The entity kinds of the graph, in a fixed order. The first record of an ID wins.</summary>
 	private static readonly string[] GraphEntityKinds = ["project", "epic", "version", "initiative", "prd", "userStory", "adr", "issue", "debt", "handoff", "plan"];
 
 	private static void MapProjectReads(Action<string, SiteOperation, Func<SiteRequest, Task<IResult>>, Func<SiteRequest, IResult>?> mapRead)

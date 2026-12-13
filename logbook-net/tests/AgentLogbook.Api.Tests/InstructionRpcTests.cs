@@ -141,7 +141,7 @@ public class InstructionRpcTests
 	}
 
 	[Test]
-	public async Task The_requests_that_name_nothing_usable_fail_with_the_message_of_the_TypeScript_host()
+	public async Task The_requests_that_name_nothing_usable_fail_with_the_expected_message()
 	{
 		var stores = Store();
 		await using var host = await TestApi.StartAsync(stores, Owner, toolVersion: Version);

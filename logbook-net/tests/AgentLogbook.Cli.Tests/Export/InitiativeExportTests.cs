@@ -5,8 +5,8 @@ using AgentLogbook.Cli.Export;
 namespace AgentLogbook.Cli.Tests.Export;
 
 /// <summary>
-/// The report and the folder of an initiative export without a host. The expected files in <c>Fixtures</c> are the output of the TypeScript
-/// implementation for the same input and the same clock (<c>Fixtures/generate.ts</c> records them), so each test compares the .NET text with it.
+/// The report and the folder of an initiative export without a host. The expected files in <c>Fixtures</c> are the fixed output for the same input
+/// and the same clock, so each test compares the .NET text with them.
 /// </summary>
 public class InitiativeExportTests
 {
@@ -31,7 +31,7 @@ public class InitiativeExportTests
 	private static string NewFolder() => Directory.CreateTempSubdirectory("logbook-initiative-export-").FullName;
 
 	[Test]
-	public async Task The_report_equals_the_report_of_the_TypeScript_implementation()
+	public async Task The_report_equals_the_expected_report()
 	{
 		var report = ExportMarkdown.RenderInitiative(LoadInput(), Clock).TrimEnd() + "\n";
 
@@ -54,7 +54,7 @@ public class InitiativeExportTests
 	}
 
 	[Test]
-	public async Task The_folder_has_the_files_of_the_TypeScript_implementation()
+	public async Task The_folder_has_the_expected_files()
 	{
 		var root = NewFolder();
 		var output = Path.Combine(root, "out");

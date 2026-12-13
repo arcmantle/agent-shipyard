@@ -1,4 +1,6 @@
 using AgentLogbook.Core.Entities;
+using System.Globalization;
+using Dapper;
 using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Search;
@@ -48,7 +50,7 @@ internal sealed partial class EntitySession
 		public string? CalculatedVersion { get; init; }
 	}
 
-	/// <summary>Searches every project of the tenant. A parse error, an unreadable request and a failed read are answers, not exceptions, as in the TypeScript host.</summary>
+	/// <summary>Searches every project of the tenant. A parse error, an unreadable request and a failed read are answers, not exceptions.</summary>
 	public async Task<SearchResponse> SearchAsync(SearchRequest? input)
 	{
 		if (input is null)
@@ -70,12 +72,12 @@ internal sealed partial class EntitySession
 				return new SearchResponse("parse-error", Error: parsed.Error);
 			}
 
-			var documents = (await ListSearchDocumentsAsync(SearchRanking.ToIndexedTsQuery(expression)))
+			var documents = (await ListSearchDocumentsAsync(SearchNarrowing.Of(expression), query))
 				.Where(document => input.SourceTypes is null || input.SourceTypes.Contains(document.SourceType))
 				.ToList();
 			if (input.ScopeMissing && documents.Count > 0)
 			{
-				// The TypeScript host reads the scope of each document, and fails at the first one.
+				// The search reads the scope of each document, and fails at the first one.
 				return new SearchResponse("operational-error");
 			}
 
@@ -103,15 +105,79 @@ internal sealed partial class EntitySession
 		}
 	}
 
-	private async Task<IReadOnlyList<SearchDocument>> ListSearchDocumentsAsync(string? indexedTsQuery)
+	/// <summary>The SQL that tests one record kind against a narrowing: the full-text columns, the trigram columns and the columns of the identity of the record.</summary>
+	private sealed record NarrowingColumns(Func<string, string> FullText, Func<string, string> Similar, string Identity);
+
+	private static string NarrowingSql(SearchNarrowing narrowing, NarrowingColumns columns, DynamicParameters parameters, string? identityQuery)
 	{
-		var narrowed = indexedTsQuery is not null;
-		string Filter(string condition) => narrowed ? $" AND {condition}" : string.Empty;
-		var entityFilter = Filter("to_tsvector('simple', entity.title || ' ' || entity.body) @@ to_tsquery('simple', @indexedTsQuery)");
-		var planFilter = Filter("(to_tsvector('simple', entry.body) @@ to_tsquery('simple', @indexedTsQuery) OR to_tsvector('simple', plan.title) @@ to_tsquery('simple', @indexedTsQuery))");
-		var commentFilter = Filter("(to_tsvector('simple', comment.body) @@ to_tsquery('simple', @indexedTsQuery) OR to_tsvector('simple', issue.title) @@ to_tsquery('simple', @indexedTsQuery))");
-		var contextFilter = Filter("to_tsvector('simple', context.title || ' ' || context.summary) @@ to_tsquery('simple', @indexedTsQuery)");
-		var termFilter = Filter("to_tsvector('simple', term.term || ' ' || term.definition) @@ to_tsquery('simple', @indexedTsQuery)");
+		var index = 0;
+		string Render(SearchNarrowing node)
+		{
+			switch (node)
+			{
+				case SearchNarrowing.FullText fullText:
+					var tsName = $"ts{index++}";
+					parameters.Add(tsName, fullText.TsQuery);
+					return columns.FullText($"@{tsName}");
+				case SearchNarrowing.Similar similar:
+					var wordName = $"word{index++}";
+					parameters.Add(wordName, similar.Word);
+					return columns.Similar($"@{wordName}");
+				case SearchNarrowing.All all:
+					return "(" + string.Join(" AND ", all.Operands.Select(Render)) + ")";
+				case SearchNarrowing.Any any:
+					return "(" + string.Join(" OR ", any.Operands.Select(Render)) + ")";
+				default:
+					throw new InvalidOperationException($"Search narrowing {node.GetType().Name} is not supported.");
+			}
+		}
+
+		var sql = Render(narrowing);
+		// A word of a query can also be the identity of a record, which no column of text holds.
+		return identityQuery is null ? sql : $"({sql} OR {columns.Identity})";
+	}
+
+	private async Task<IReadOnlyList<SearchDocument>> ListSearchDocumentsAsync(SearchNarrowing? narrowing, string query)
+	{
+		var parameters = new DynamicParameters();
+		parameters.Add("defaultProjectId", DefaultWorkspace.Project.StableId);
+		var identityQuery = narrowing is not null && !query.Any(char.IsWhiteSpace) ? query.ToLowerInvariant() : null;
+		if (identityQuery is not null)
+		{
+			parameters.Add("identityQuery", identityQuery);
+		}
+
+		string FullTextOf(string column, string parameter) => $"to_tsvector('simple', {column}) @@ to_tsquery('simple', {parameter})";
+		string Identity(string id, string reference, string shortReference) =>
+			$"(starts_with(lower({id}::text), @identityQuery) OR starts_with(lower(COALESCE({reference}, '')), @identityQuery) OR starts_with(lower({shortReference}), @identityQuery))";
+		string Filter(NarrowingColumns columns) => narrowing is null ? string.Empty : $" AND {NarrowingSql(narrowing, columns, parameters, identityQuery)}";
+
+		var entityFilter = Filter(new NarrowingColumns(
+			parameter => FullTextOf("entity.title || ' ' || entity.body", parameter),
+			parameter => $"({parameter} <% (entity.title || ' ' || entity.body))",
+			Identity("entity.id", "entity.reference", "entity.short_reference")));
+		var planFilter = Filter(new NarrowingColumns(
+			parameter => $"({FullTextOf("entry.body", parameter)} OR {FullTextOf("plan.title", parameter)})",
+			parameter => $"({parameter} <% entry.body OR {parameter} <% plan.title)",
+			Identity("entry.id", "entry.reference", "entry.short_reference")));
+		var commentFilter = Filter(new NarrowingColumns(
+			parameter => $"({FullTextOf("comment.body", parameter)} OR {FullTextOf("issue.title", parameter)})",
+			parameter => $"({parameter} <% comment.body OR {parameter} <% issue.title)",
+			Identity("comment.id", "comment.reference", "comment.short_reference")));
+		var contextFilter = Filter(new NarrowingColumns(
+			parameter => FullTextOf("context.title || ' ' || context.summary", parameter),
+			parameter => $"({parameter} <% (context.title || ' ' || context.summary))",
+			Identity("context.id", "context.reference", "context.short_reference")));
+		var termFilter = Filter(new NarrowingColumns(
+			parameter => FullTextOf("term.term || ' ' || term.definition", parameter),
+			parameter => $"({parameter} <% (term.term || ' ' || term.definition))",
+			Identity("term.id", "NULL", "term.short_reference")));
+		if (narrowing is not null && ContainsSimilar(narrowing))
+		{
+			// The threshold is the one setting of the operator. It lasts to the end of the transaction of this search.
+			await Execute("SELECT set_config('pg_trgm.word_similarity_threshold', @threshold, true)", new { threshold = SearchNarrowing.SimilarityThreshold(narrowing).ToString(CultureInfo.InvariantCulture) });
+		}
+
 		var rows = await Query<SearchDocumentRow>(
 			$"""
 			WITH structural_parents AS (
@@ -162,7 +228,7 @@ internal sealed partial class EntitySession
 			JOIN entities AS project ON project.tenant_id = context.tenant_id AND project.id = COALESCE(scope.project_id, @defaultProjectId::uuid) AND project.kind = 'project'
 			WHERE term.tombstone = FALSE{termFilter}
 			""",
-			new { indexedTsQuery, defaultProjectId = DefaultWorkspace.Project.StableId });
+			parameters);
 		return rows.Select(row => new SearchDocument(
 			row.SourceType,
 			row.SourceId,
@@ -177,6 +243,14 @@ internal sealed partial class EntitySession
 			row.UpdatedAt,
 			VisibleMarkdown.ToText(row.Body))).ToList();
 	}
+
+	private static bool ContainsSimilar(SearchNarrowing narrowing) => narrowing switch
+	{
+		SearchNarrowing.Similar => true,
+		SearchNarrowing.All all => all.Operands.Any(ContainsSimilar),
+		SearchNarrowing.Any any => any.Operands.Any(ContainsSimilar),
+		_ => false,
+	};
 
 	/// <summary>The compatibility of each completed entity of the ranked documents, from the latest completion observation of its issue.</summary>
 	private async Task<Dictionary<string, CodeCompatibility>> ListCodeCompatibilitiesAsync(IEnumerable<string> doneIssueIds, WorkspaceRetrievalContext context)

@@ -5,8 +5,7 @@ import { AgentLogbookStore, describeInstructionError } from "../services/agent-l
 import { InstructionRequestError } from "@agent-logbook/core/instructions";
 import { getJson, postJson, readSource, run, skillKeys, type Source } from "./support.js";
 
-// The routes of the website against the real .NET Local API host, and the instruction-route differences of the .NET host
-// (the rules `site-instruction-*` of `contract/intended-differences.json` and the README of logbook-net).
+// The routes of the website against the real .NET Local API host.
 
 const generatedTypes = path.resolve(import.meta.dirname, "../../../core/src/generated/api.ts");
 

@@ -18,6 +18,7 @@ public class IssueCommentStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, Project);
 		var initiative = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "initiative", Title = "Owner" });
 		var issue = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "issue", Title = "Commented", ParentId = initiative.Id });
 		var first = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "issue", Title = "First reference", ParentId = initiative.Id });
@@ -162,6 +163,7 @@ public class IssueCommentStoreTests
 			EntityStore.CreateIssueCommentAsync(fixture.Runtime, Tenant, Project, "alice", new CreateIssueCommentRequest { IssueId = initiative.Id, Body = "Nowhere." }));
 		var blank = await Assert.ThrowsAsync<EntityException>(() => Add(fixture, "  \n"));
 		var badReference = await Assert.ThrowsAsync<EntityException>(() => Add(fixture, "Reference.", "alice", "ISS_NOSUCHISSUE"));
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(fixture.Runtime, Tenant, "other-project");
 		var otherProject = await Assert.ThrowsAsync<EntityException>(() =>
 			EntityStore.ListIssueCommentsAsync(fixture.Runtime, Tenant, "other-project", new ListIssueCommentsRequest { IssueId = fixture.Issue.Id }));
 

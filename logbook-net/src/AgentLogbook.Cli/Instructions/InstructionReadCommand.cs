@@ -1,3 +1,5 @@
+using AgentLogbook.Core.Json;
+using AgentLogbook.Cli.Rendering;
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -12,14 +14,14 @@ namespace AgentLogbook.Cli.Instructions;
 
 /// <summary>
 /// The read side of the <c>instruction</c> family (the command, its subcommand map and its dispatch are in InstructionWriteCommands.cs): retrieve, preview, list, read, compare, dependencies, history and revision. Each subcommand sends
-/// the RPC call that the TypeScript command sends, for the release of this tool, and prints the same text or JSON. The RPC results split a text in
-/// <c>frontmatter</c> and <c>body</c>; the human output joins them again, as the TypeScript host gives the whole text.
+/// an RPC call and prints text or JSON. The RPC results split a text in
+/// <c>frontmatter</c> and <c>body</c>; the human output joins them again.
 /// </summary>
 internal sealed partial class InstructionCommand
 {
-	private static readonly JsonSerializerOptions ChangeOptions = new() { PropertyNameCaseInsensitive = true };
+	private static readonly JsonSerializerOptions ChangeOptions = CliJson.WithMetadata(new() { PropertyNameCaseInsensitive = true });
 
-	private static readonly JsonSerializerOptions NodeOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+	private static readonly JsonSerializerOptions NodeOptions = CliJson.WithMetadata(new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
 	private static readonly JsonSerializerOptions TextOptions = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -36,7 +38,7 @@ internal sealed partial class InstructionCommand
 	{
 		var key = RequirePositional(invocation, "instruction preview <key> --input-file <path|-> [--json]");
 		var inputFile = Option(invocation, "--input-file") ?? throw new CommandInputException("--input-file is required for instruction preview.");
-		var text = await CreateCommand.ReadBodyFileAsync(inputFile, invocation.Runtime.WorkingDirectory, cancellationToken, "--input-file");
+		var text = await BodyFile.ReadAsync(inputFile, invocation.Runtime.WorkingDirectory, cancellationToken, "--input-file");
 		var changes = ParseChanges(text!);
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
 		var result = await store.PreviewInstructionAsync(CliApp.Version, key, changes, cancellationToken);
@@ -98,7 +100,7 @@ internal sealed partial class InstructionCommand
 		return 0;
 	}
 
-	/// <summary>The text of an instruction. The human output has it as it is, without a final line break, as the TypeScript command writes it.</summary>
+	/// <summary>The text of an instruction. The human output has it as it is, without a final line break.</summary>
 	private static void PrintText(CliInvocation invocation, object json, string text)
 	{
 		if (invocation.Json)
@@ -107,7 +109,7 @@ internal sealed partial class InstructionCommand
 			return;
 		}
 
-		invocation.Runtime.Stdout.Write(text);
+		HumanConsole.WriteRawResult(invocation, invocation.Parse.CommandResult.Command.Name, text, "md", (invocation.Positionals.Count > 0 ? invocation.Positionals[0] : null));
 	}
 
 	private static long ParseRevision(string? value) =>
@@ -133,20 +135,20 @@ internal sealed partial class InstructionCommand
 			throw new CommandInputException("Instruction input must contain a changes array.");
 		}
 
-		return [.. changes.Select(change => change?.Deserialize<PreviewInstructionChange>(ChangeOptions) ?? new PreviewInstructionChange())];
+		return [.. changes.Select(change => JsonTypes.Deserialize<PreviewInstructionChange>(change, ChangeOptions) ?? new PreviewInstructionChange())];
 	}
 
-	/// <summary>The indented JSON text of a result where each source holds the whole text in <c>body</c>, as the TypeScript host gives it.</summary>
+	/// <summary>The indented JSON text of a result where each source holds the whole text in <c>body</c>.</summary>
 	internal static string WholeTextJson(object result, params string[] order)
 	{
-		var node = JsonSerializer.SerializeToNode(result, result.GetType(), NodeOptions);
+		var node = JsonTypes.SerializeToNode(result, NodeOptions);
 		JoinText(node);
 		OrderKeys(node, order);
 		return (node?.ToJsonString(TextOptions) ?? "null").ReplaceLineEndings("\n");
 	}
 
 	/// <summary>
-	/// Puts the members in the order of the TypeScript text: <paramref name="order"/> for the result itself, and for every source the order key, kind, body, source, version
+	/// Puts the members in a fixed order: <paramref name="order"/> for the result itself, and for every source the order key, kind, body, source, version
 	/// (the default source of a comparison has the version first). Members that the order does not name keep their place after the named ones.
 	/// </summary>
 	private static void OrderKeys(JsonNode? node, string[] order)

@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "{\n  \"key\": \"fragment/inner\",\n  \"version\": \"2.0.0\",\n  \"source\": {\n    \"type\": \"default\",\n    \"revision\": 1,\n    \"contentHash\": \"ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb\"\n  },\n  \"dependencies\": [],\n  \"affectedInstructions\": [\n    \"skill/demo\"\n  ],\n  \"modifiedFragments\": []\n}\n"
-}

@@ -9,7 +9,7 @@ The Local API host selects the connection in this order. The first place that is
 1. The environment variable `AGENT_LOGBOOK_LOCAL_PG_URL`.
 2. The setting `postgresUrl` in `local-api.settings.json` in the `logbook/` subfolder of the Shipyard data folder.
 3. The built-in default, which matches `docker/compose.yaml`:
-   `postgres://agent_logbook:agent_logbook_dev_only@127.0.0.1:5433/agent_logbook`
+   `postgres://agent_logbook:agent_logbook_dev_only@127.0.0.1:54329/agent_logbook`
 
 The variable `DATABASE_URL` is never read by the Local API host.
 
@@ -17,10 +17,11 @@ The variable `DATABASE_URL` is never read by the Local API host.
 
 ```sh
 docker compose -f docker/compose.yaml up -d
+agent-logbook start
 agent-logbook init
 ```
 
-Run the first command from the `logbook-net` folder. The service uses PostgreSQL 16, port `5433` on `127.0.0.1`, and a Docker volume that keeps the data.
+Run the first command from the `logbook-net` folder. The service uses PostgreSQL 16, port `54329` on `127.0.0.1`, and a Docker volume that keeps the data.
 
 ### Use your own database
 
@@ -39,21 +40,21 @@ Or write it to the settings file:
 
 The server must be PostgreSQL 16. The database must be empty or hold the Logbook schema. A non-empty database with another schema makes the host fail to start.
 
-A background host keeps the connection that it had at its start. After you change the setting, run `agent-logbook host restart`.
+A background host keeps the connection that it had at its start. After you change the setting, run `agent-logbook stop` and `agent-logbook start`.
 
 ### If the host does not start
 
-The CLI prints the reason and the path of the log. For example:
+`agent-logbook start` prints the reason and the path of the log. For example:
 
 ```text
-agent-logbook list: The Local API host did not start. The process ended with exit code 1. It wrote: agent-logbook serve: the Local API host did not start. Failed to connect to 127.0.0.1:1 (log: <Shipyard data folder>/logbook/local-api.log)
+agent-logbook start: The Local API host did not start. The process ended with exit code 1. It wrote: agent-logbook start: The Local API host did not start. Failed to connect to 127.0.0.1:1 (log: <Shipyard data folder>/logbook/local-api.log)
 ```
 
 Read `local-api.log` in the `logbook/` subfolder for the full text. A setting that is not valid, for example a blank `AGENT_LOGBOOK_LOCAL_PG_URL`, gives an error that names the place of the setting.
 
 ## Schema
 
-The host creates the schema when it starts. All work runs in one transaction under one advisory lock, so two hosts that start together do not conflict. The ledger table `schema_migrations` records the applied steps. The first entry is `agent-logbook-baseline-1`. The host checks the schema signature before and after each upgrade.
+The host creates the schema when it starts. All work runs in one transaction under one advisory lock, so two hosts that start together do not conflict. The ledger table `schema_migrations` records the applied steps. The first entry is `agent-logbook-baseline-1`. The second entry, `agent-logbook-search-trigram-1`, installs the `pg_trgm` extension and the trigram indexes of search. The database user must be allowed to create `pg_trgm`. On a managed server such as Azure Database for PostgreSQL, add `PG_TRGM` to the allow-list of extensions first. The host checks the schema signature before and after each upgrade.
 
 The user of the connection must own the schema objects, because the host creates them. A superuser is not necessary. Without `BYPASSRLS` or superuser rights, the host does not remove old development instruction releases. This does not stop normal use.
 
@@ -94,6 +95,24 @@ agent-logbook import ./project-export
 The import prints the ID of the restored project and the option `--project-identity <ID>` that selects it. The destination must be empty.
 
 Add `--force` to replace an existing export folder. Add `--include-instructions` to include personal instructions. Back up the whole database with the tools of PostgreSQL, such as `pg_dump`.
+
+## Migrate from the old SQLite tool
+
+The .NET tool has no SQLite driver. Use the export script of the old tool to write a bundle file, then import the file:
+
+```sh
+node logbook/scripts/export-migration-bundle.mjs ~/.agent-issues/agent-issues.db ./legacy-bundle.json
+agent-logbook import-legacy ./legacy-bundle.json --dry-run
+agent-logbook import-legacy ./legacy-bundle.json
+```
+
+- The export script needs Node 24 and a built old tool (`pnpm build`). It works on a temporary copy, so your database file does not change. Stop the old tool before the export, so that the copy holds all of your work.
+- `--dry-run` checks the file and prints the record counts. It does not start a host.
+- The destination must be empty. The initial default project and epic do not count. A failure writes nothing, so you can drop the database and try again.
+- The import keeps IDs, references, the full history of each record, and the project of each record. The records of the old local user, and of the system author, belong to the active login after the import.
+- The command compares the counts of the file with the counts that the host stored. It exits with 1 when a count differs.
+- The old counter rows are not imported. The host does not use them.
+- One request is at most 49 MB.
 
 ## Production database (available after cutover)
 

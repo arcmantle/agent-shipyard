@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "sql\n\nRun a read-only SQL query against the active local PostgreSQL database.\n\nUsage:\n  agent-logbook sql <statement>\n\nArguments:\n  statement | The SQL statement to run. Quote the statement in the shell. | required\n\nOptions:\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-logbook sql \"SELECT id, title FROM entities\" --json\n\nNotes:\n  This command is available only when the active saved login is local and the Local API host runs in local no-auth mode.\n  The query runs through the direct query endpoint of the Local API host, in a read-only PostgreSQL transaction.\n\nOutput:\n  Human-readable:\n    A JSON array of result rows.\n  JSON fields:\n    An object with a rows array.\n"
-}

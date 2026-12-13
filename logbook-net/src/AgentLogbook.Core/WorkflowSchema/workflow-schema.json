@@ -222,19 +222,19 @@
 		}
 	],
 	"context": {
-		"conflictsCommand": "agent-logbook context conflicts [<query>] [--view <all|initiatives>] --json",
+		"conflictsCommand": "agent-logbook tool context_conflicts '{\"query\"?:\"<query>\",\"view\"?:\"all|initiatives\"}'",
 		"defaultKey": "default",
-		"defineCommand": "agent-logbook context define <term> --scope <entityOrProjectOrInitiativeId|default> --body-file <path|-> [--avoid <comma-separated terms>] --json",
-		"forgetCommand": "agent-logbook context forget <term> --scope <entityOrProjectOrInitiativeId|default> --json",
-		"initializeCommand": "agent-logbook context set --scope <entityOrProjectOrInitiativeId|default> --title <title> --body-file <path|-> --json",
-		"listCommand": "agent-logbook context list --json",
-		"readCommand": "agent-logbook context show [<entityOrProjectOrInitiativeId>|default] --json",
+		"defineCommand": "agent-logbook tool context_term_define '{\"term\":\"<term>\",\"definition\":\"<definition>\",\"scopeRef\"?:\"<entityOrProjectOrInitiativeId>\",\"avoid\"?:[\"<term>\"]}'",
+		"forgetCommand": "agent-logbook tool resource_delete '{\"request\":{\"resource\":\"contextTerm\",\"action\":\"delete\",\"term\":\"<term>\",\"scopeRef\"?:\"<entityOrProjectOrInitiativeId>\"}}'",
+		"initializeCommand": "agent-logbook tool resource_create '{\"request\":{\"resource\":\"context\",\"title\":\"<title>\",\"summary\":\"<summary>\",\"scopeRef\"?:\"<entityOrProjectOrInitiativeId>\"}}'",
+		"listCommand": "agent-logbook tool resource_list '{\"request\":{\"resource\":\"context\"}}'",
+		"readCommand": "agent-logbook tool resource_show '{\"request\":{\"resource\":\"context\",\"scopeRef\"?:\"<entityOrProjectOrInitiativeId>\"}}'",
 		"scopes": [
 			"default",
 			"project",
 			"initiative"
 		],
-		"searchCommand": "agent-logbook context search <query> [--view <all|global|initiatives>] --json",
+		"searchCommand": "agent-logbook tool context_search '{\"query\":\"<query>\",\"view\"?:\"all|global|initiatives\",\"termsOnly\"?:true}'",
 		"storage": "database",
 		"termFields": [
 			"term",
@@ -391,9 +391,9 @@
 		"critical"
 	],
 	"issueComments": {
-		"addCommand": "agent-logbook comment add <issueId> --body-file <path|-> [--reference <issueId>] --json",
-		"deleteCommand": "agent-logbook comment delete <issueId> <commentId> --json",
-		"editCommand": "agent-logbook comment edit <issueId> <commentId> --body-file <path|-> [--reference <issueId>] --json",
+		"addCommand": "agent-logbook tool resource_create '{\"request\":{\"resource\":\"comment\",\"issueId\":\"<issueId>\",\"body\":\"<body>\",\"referencedIssueIds\"?:[\"<issueId>\"]}}'",
+		"deleteCommand": "agent-logbook tool resource_delete '{\"request\":{\"resource\":\"comment\",\"action\":\"delete\",\"commentId\":\"<commentId>\",\"expectedRevision\":<revision>,\"expectedContentHash\":\"<contentHash>\"}}'",
+		"editCommand": "agent-logbook tool resource_edit '{\"request\":{\"resource\":\"comment\",\"commentId\":\"<commentId>\",\"body\":\"<body>\",\"expectedRevision\":<revision>,\"expectedContentHash\":\"<contentHash>\"}}'",
 		"fields": [
 			"id",
 			"reference",
@@ -406,8 +406,8 @@
 			"createdAt",
 			"updatedAt"
 		],
-		"historyCommand": "agent-logbook comment history <commentId> --json",
-		"listCommand": "agent-logbook comment list <issueId> [--before <cursor>] [--all] --json",
+		"historyCommand": "agent-logbook tool resource_history '{\"request\":{\"resource\":\"comment\",\"action\":\"list\",\"commentId\":\"<commentId>\"}}'",
+		"listCommand": "agent-logbook tool resource_list '{\"request\":{\"resource\":\"comment\",\"issueId\":\"<issueId>\"}}'",
 		"parentKind": "issue",
 		"recordPrefix": "COM",
 		"storage": "database"
@@ -490,7 +490,7 @@
 		}
 	],
 	"planEntries": {
-		"addCommand": "agent-logbook plan-entry add <planId> --role <role> --body-file <path|-> [--reference <entityId>] --json",
+		"addCommand": "agent-logbook tool resource_create '{\"request\":{\"resource\":\"planEntry\",\"planId\":\"<planId>\",\"role\":\"<role>\",\"body\":\"<body>\",\"referencedEntityIds\"?:[\"<entityId>\"]}}'",
 		"fields": [
 			"id",
 			"reference",
@@ -505,13 +505,13 @@
 			"createdAt",
 			"updatedAt"
 		],
-		"linkCommand": "agent-logbook link <planEntryId> informs <targetId> --json",
+		"linkCommand": "agent-logbook tool plan_entry_entity_link '{\"entryId\":\"<planEntryId>\",\"targetId\":\"<targetId>\"}'",
 		"linkRelationType": "informs",
 		"linkTargetKind": "entity",
 		"parentKind": "plan",
 		"recordPrefix": "PLAN_ENTRY",
 		"storage": "database",
-		"unlinkCommand": "agent-logbook unlink <planEntryId> informs <targetId> --json"
+		"unlinkCommand": "agent-logbook tool plan_entry_entity_unlink '{\"entryId\":\"<planEntryId>\",\"targetId\":\"<targetId>\"}'"
 	},
 	"relationTypes": [
 		"blocks",

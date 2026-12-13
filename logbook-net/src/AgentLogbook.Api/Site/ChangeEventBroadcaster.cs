@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AgentLogbook.Api.Site;
 
 /// <summary>
-/// Sends the change events of a tenant to the open <c>GET /events</c> streams of that tenant, as <c>ChangeEventBroadcaster</c> of the TypeScript release does.
+/// Sends the change events of a tenant to the open <c>GET /events</c> streams of that tenant.
 /// A stream that reads too slowly loses its oldest events: the website then loads its data again on the next event.
 /// </summary>
 internal sealed class ChangeEventBroadcaster

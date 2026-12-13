@@ -14,8 +14,8 @@ public static class ProspectorSettingsRpc
 	public const string StoredInvalidMessage = "Stored Prospector settings are invalid.";
 
 	/// <summary>
-	/// Keeps the five known settings in a fixed order and drops every other key, as the TypeScript store does. A setting that the caller
-	/// leaves out stays out. A <c>commitBumpPatterns</c> value of null becomes an empty object, because TypeScript spreads null to nothing.
+	/// Keeps the five known settings in a fixed order and drops every other key. A setting that the caller
+	/// leaves out stays out. A <c>commitBumpPatterns</c> value of null becomes an empty object.
 	/// </summary>
 	/// <exception cref="EntityException">The value is not an object, or a list or object setting has another type.</exception>
 	public static JsonObject Normalize(JsonNode? settings, string method)

@@ -28,6 +28,9 @@ public class StoreSeamTests
 			var epic = new WorkspaceEntity("e-id", "e-ref", "e-short", "Epic");
 			return Task.FromResult(new InitializedWorkspace(tenantId, project, epic, true, project, epic));
 		}
+
+		public Task<InitializedWorkspace> CreateProjectAsync(string tenantId, string projectIdentity, CancellationToken cancellationToken = default) =>
+			InitializeAsync(tenantId, projectIdentity, cancellationToken);
 	}
 
 	// Every other store answers any call with an exception, so a handler that reaches past its own store fails the test.

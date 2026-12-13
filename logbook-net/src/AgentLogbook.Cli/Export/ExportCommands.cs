@@ -143,20 +143,20 @@ internal sealed class ExportCommand : EntityCommand
 	}
 
 	private static void PrintDirectory(CliInvocation invocation, ExportOutput output) =>
-		Print(invocation, output, $"Exported {output.Scope} to {output.OutputPath}\nFiles: {output.Files.Count}");
+		PrintInline(invocation, output, $"Exported {output.Scope} to {output.OutputPath}\nFiles: {output.Files.Count}");
 
 	private static int PrintSingleFile(CliInvocation invocation, SingleFileExport export, string target)
 	{
 		if (Option(invocation, "--output") is not { } output)
 		{
-			Print(invocation, export, export.Markdown);
+			PrintInline(invocation, export, export.Markdown);
 			return 0;
 		}
 
 		var outputPath = Path.GetFullPath(output, invocation.Runtime.WorkingDirectory);
 		Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 		File.WriteAllText(outputPath, export.Markdown.TrimEnd() + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-		Print(invocation, new SingleFileExportToFile(export.InitiativeId, export.GeneratedAt, export.Markdown, export.Mode, export.Scope, outputPath), $"Exported {export.Scope} {target} to {outputPath}");
+		PrintInline(invocation, new SingleFileExportToFile(export.InitiativeId, export.GeneratedAt, export.Markdown, export.Mode, export.Scope, outputPath), $"Exported {export.Scope} {target} to {outputPath}");
 		return 0;
 	}
 }
@@ -164,7 +164,7 @@ internal sealed class ExportCommand : EntityCommand
 /// <summary>The command <c>import</c>: it reads a project archive and restores it into the empty tenant of the login.</summary>
 internal sealed class ImportCommand : EntityCommand, IHiddenOptionsCommand
 {
-	// The TypeScript parser accepts --force and then refuses it, so a user gets the reason and not an unknown-option message.
+	// The parser accepts --force and then refuses it, so a user gets the reason and not an unknown-option message.
 	public IReadOnlyList<OptionSpec> HiddenOptions { get; } = [new("--force", "Refused: an import never replaces records.")];
 
 	public override CommandSpec Spec => ExportSpecs.Import;
@@ -192,7 +192,7 @@ internal sealed class ImportCommand : EntityCommand, IHiddenOptionsCommand
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, projectIdentity: "");
 		var counts = await store.RestoreProjectBundleAsync(archive.Bundle, cancellationToken);
 		var projectReference = archive.Bundle.Chains.Entities.First(chain => chain.Head.Id == archive.Manifest.ProjectId).Head.Reference;
-		Print(
+		PrintInline(
 			invocation,
 			new ImportOutput("import", archive.Manifest.ProjectId, projectReference, inputPath, counts, archive.EditedReferences),
 			$"Imported project {projectReference} from {inputPath}.\nUse --project-identity {projectReference} to select the restored project.");

@@ -20,9 +20,17 @@ public class EntityStoreTests
 		return (database, database.Runtime());
 	}
 
-	private static Task<EntitySummary> CreateAsync(
-		NpgsqlDataSource runtime, CreateEntityRequest request, string? identity = null, string tenant = Tenant, string actor = "alice") =>
-		EntityStore.CreateAsync(runtime, tenant, identity, actor, request);
+	private static async Task<EntitySummary> CreateAsync(
+		NpgsqlDataSource runtime, CreateEntityRequest request, string? identity = null, string tenant = Tenant, string actor = "alice")
+	{
+		// A name makes no project by itself: the project is made first, as the project add command does.
+		if (identity is not null && !CanonicalReference.IsDirectEntitySelector(identity))
+		{
+			await Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, tenant, identity);
+		}
+
+		return await EntityStore.CreateAsync(runtime, tenant, identity, actor, request);
+	}
 
 	private static CreateEntityRequest Entity(string kind, string title, string? parent = null) =>
 		new() { Kind = kind, Title = title, ParentId = parent };
@@ -290,6 +298,7 @@ public class EntityStoreTests
 		var projectList = await EntityStore.ListAsync(runtime, Tenant, "my-repo", "initiative");
 		var defaultList = await EntityStore.ListAsync(runtime, Tenant, null, "initiative");
 		var failure = await ExpectFailureAsync(() => EntityStore.GetDetailsAsync(runtime, Tenant, "my-repo", inDefault.Id));
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "other-repo");
 		var issueFailure = await ExpectFailureAsync(() => EntityStore.GetDetailsAsync(runtime, Tenant, "other-repo", issueInProject.Id));
 		var visible = await EntityStore.GetDetailsAsync(runtime, Tenant, "my-repo", issueInProject.Id);
 
@@ -306,7 +315,7 @@ public class EntityStoreTests
 	{
 		var (_, runtime) = await NewDatabaseAsync();
 		await using var _ = runtime;
-		var workspace = await Workspaces.WorkspaceInitializer.InitializeAsync(runtime, Tenant, "my-repo");
+		var workspace = await Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "my-repo");
 		var outside = await CreateAsync(runtime, Entity("initiative", "Outside"));
 
 		var failure = await ExpectFailureAsync(() => CreateAsync(runtime, Entity("issue", "Inside?", outside.Id), identity: workspace.Project.Reference));

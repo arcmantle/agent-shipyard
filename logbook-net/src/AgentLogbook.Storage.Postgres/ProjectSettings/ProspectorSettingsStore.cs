@@ -7,7 +7,7 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.ProjectSettings;
 
 /// <summary>
-/// The Prospector settings of the current project. Port of the TypeScript <c>pgProjectSettingsStore</c>: one row of <c>project_settings</c>
+/// The Prospector settings of the current project. One row of <c>project_settings</c>
 /// for each project, stored as JSON text. A project without a row has empty settings.
 /// </summary>
 public static class ProspectorSettingsStore

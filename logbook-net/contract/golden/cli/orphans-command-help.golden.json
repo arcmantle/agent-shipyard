@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "orphans\n\nList entities not reachable from any initiative.\n\nUsage:\n  agent-logbook orphans [kind]\n\nArguments:\n  kind | Optional entity kind filter. | allowed: project, epic, version, initiative, prd, userStory, adr, issue, debt, handoff, plan\n\nOptions:\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-logbook orphans\n  agent-logbook orphans issue --json\n\nOutput:\n  Human-readable:\n    One line per orphaned entity: <id> <kind> <status> <title>\n  JSON fields:\n    Array<EntityRecord>\n"
-}

@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Client;
@@ -10,7 +11,7 @@ namespace AgentLogbook.Mcp;
 /// <summary>The tool <c>resource_body</c> for all six resources. The context and contextTerm variants stay in <c>ContextWrites.cs</c>; this part reads the others.</summary>
 internal sealed partial class AgentLogbookTools
 {
-	/// <summary>The complete text of an entity, a Plan entry, a comment, a glossary, a term or an instruction source, current or of one revision, in parts within the response budget.</summary>
+	/// <summary>The complete text of an entity, a Plan entry, a comment, a glossary, a term or an instruction source, current or of one revision.</summary>
 	public async Task<CallToolResult> ResourceBodyReadAsync(McpServer server, ResourceBodyReadRequest request, CancellationToken cancellationToken)
 	{
 		if (request.Resource is "context" or "contextTerm")
@@ -18,7 +19,7 @@ internal sealed partial class AgentLogbookTools
 			if (request.EntityId is not null || request.CommentId is not null || request.EntryId is not null || request.Key is not null)
 			{
 				return Failure(
-					$"Invalid resource_body input: a {request.Resource} takes an optional scopeRef{(request.Resource == "contextTerm" ? " and needs term" : string.Empty)}, a positive revision, a non-negative offset and a 64-character documentHash.",
+					$"Invalid resource_body input: a {request.Resource} takes an optional scopeRef{(request.Resource == "contextTerm" ? " and needs term" : string.Empty)}, and a positive revision.",
 					ResourceBodyFallback,
 					ResourceBodyOversized);
 			}
@@ -31,8 +32,6 @@ internal sealed partial class AgentLogbookTools
 					ScopeRef = request.ScopeRef,
 					Term = request.Term,
 					Revision = request.Revision,
-					Offset = request.Offset,
-					DocumentHash = request.DocumentHash,
 				},
 				cancellationToken);
 		}
@@ -49,13 +48,13 @@ internal sealed partial class AgentLogbookTools
 			};
 			var identifiers = new[] { request.EntityId, request.CommentId, request.EntryId, request.Key }.Count(value => value is not null);
 			if (string.IsNullOrEmpty(identifier) || identifiers != 1 || request.ScopeRef is not null || request.Term is not null
-				|| request.Revision is <= 0 || request.Offset is < 0 || request.DocumentHash is { } hash && !IsDigest(hash))
+				|| request.Revision is <= 0)
 			{
-				throw new ToolInputException($"Invalid resource_body input: a {request.Resource} needs {identifierName} only, and takes a positive revision, a non-negative offset and a 64-character documentHash.");
+				throw new ToolInputException($"Invalid resource_body input: a {request.Resource} needs {identifierName} only, and takes a positive revision.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
 			string body;
 			string reference;
 			int revision;
@@ -107,24 +106,16 @@ internal sealed partial class AgentLogbookTools
 					body = source.Body;
 					reference = source.Key;
 					revision = source.Source.Revision;
-					metadata["owner"] = JsonSerializer.SerializeToNode(owner, Json);
+					metadata["owner"] = JsonTypes.SerializeToNode(owner, Json);
 					metadata["version"] = options.ToolVersion;
-					metadata["source"] = JsonSerializer.SerializeToNode(source.Source, Json);
+					metadata["source"] = JsonTypes.SerializeToNode(source.Source, Json);
 					break;
 				}
 			}
 
 			metadata["reference"] = reference;
 			metadata["revision"] = revision;
-			var documentHash = Sha256(new JsonObject
-			{
-				["toolName"] = "resource_body",
-				["identity"] = metadata.DeepClone(),
-				["projectIdentity"] = scope.ProjectIdentity,
-				["workspaceRoot"] = scope.WorkspaceRoot,
-				["body"] = body,
-			}.ToJsonString());
-			return FormatMarkdownParts(body, metadata, documentHash, "resource_body", request.Offset ?? 0, request.DocumentHash);
+			return MarkdownResult(body, metadata, "resource_body");
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -160,10 +151,4 @@ public sealed record ResourceBodyReadRequest
 
 	[System.ComponentModel.Description("The revision to read, from 1. Default: the current revision.")]
 	public int? Revision { get; init; }
-
-	[System.ComponentModel.Description("The nextOffset of the previous part.")]
-	public int? Offset { get; init; }
-
-	[System.ComponentModel.Description("The documentHash of the previous part. Required with offset.")]
-	public string? DocumentHash { get; init; }
 }

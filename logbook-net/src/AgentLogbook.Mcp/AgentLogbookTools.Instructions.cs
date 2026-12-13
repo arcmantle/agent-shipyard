@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -11,21 +12,16 @@ namespace AgentLogbook.Mcp;
 /// <summary>The tools <c>instruction_retrieve</c>, <c>instruction_inspect</c>, <c>instruction_update</c> and <c>instruction_reset</c>. The release is the tool version of the server.</summary>
 internal sealed partial class AgentLogbookTools
 {
-	private const string DocumentHashPattern = "^[a-f0-9]{64}$";
-
-	/// <summary>The instruction with its includes expanded, in parts within the response budget.</summary>
+	/// <summary>The instruction with its includes expanded.</summary>
 	public Task<CallToolResult> InstructionRetrieveAsync(
 		McpServer server,
-		[MinLength(1)] string key,
-		CancellationToken cancellationToken,
-		[Range(0, McpSchemas.MaxSafeInteger)] long? offset = null,
-		[RegularExpression(DocumentHashPattern)] string? documentHash = null) =>
+		[NonEmpty] string key,
+		CancellationToken cancellationToken) =>
 		RunInstructionToolAsync(server, "Instruction retrieve failed.", async (store, _) =>
 		{
 			RequireInstructionText(key);
 			var instruction = await store.RetrieveInstructionAsync(options.ToolVersion, key, cancellationToken);
-			var hash = Sha256(JsonSerializer.Serialize(instruction, Json));
-			return FormatMarkdownParts(instruction.Body, new JsonObject { ["version"] = instruction.Version }, hash, "instruction_retrieve", InstructionOffset(offset), documentHash);
+			return MarkdownResult(instruction.Body, new JsonObject { ["version"] = instruction.Version }, "instruction_retrieve", key);
 		}, cancellationToken);
 
 	/// <summary>Reads the source of an instruction without a write: the comparison with the default, the dependencies, or a preview of pending changes.</summary>
@@ -39,33 +35,20 @@ internal sealed partial class AgentLogbookTools
 				return await RunInstructionToolAsync(server, "Instruction comparison read failed.", async (store, scope) =>
 				{
 					RequireInstructionText(request.Key);
-					if (request.Changes is not null || request.Continuation is not null)
+					if (request.Changes is not null)
 					{
-						throw new ToolInputException("Invalid instruction_inspect input: compare takes key, offset and documentHash only.");
+						throw new ToolInputException("Invalid instruction_inspect input: compare takes key only.");
 					}
 
-					var owner = (await store.InspectInstructionResetAllAsync(options.ToolVersion, cancellationToken)).Owner;
 					var comparison = await store.CompareInstructionSourceAsync(options.ToolVersion, request.Key!, cancellationToken);
-					var text = JsonSerializer.Serialize(comparison, Json);
-					var hash = Sha256(new JsonObject
-					{
-						["tool"] = "instruction_inspect",
-						["action"] = "compare",
-						["key"] = request.Key,
-						["tenantId"] = owner.TenantId,
-						["scope"] = ScopeNode(scope),
-						["owner"] = JsonSerializer.SerializeToNode(owner, Json),
-						["version"] = options.ToolVersion,
-						["text"] = text,
-					}.ToJsonString());
 					var metadata = new JsonObject { ["key"] = request.Key, ["version"] = options.ToolVersion, ["format"] = "json" };
-					return FormatMarkdownParts(text, metadata, hash, "instruction_inspect", InstructionOffset(request.Offset), request.DocumentHash);
-				}, cancellationToken, "Instruction comparison read failed. No part was returned. Restart without offset and documentHash.");
+					return MarkdownResult(JsonTypes.Serialize(comparison, Json), metadata, "instruction_inspect");
+				}, cancellationToken);
 			case "preview":
 				return await RunInstructionToolAsync(server, "Instruction preview failed.", async (store, _) =>
 				{
 					RequireInstructionText(request.Key);
-					if (request.Changes is not { Count: > 0 } || request.Offset is not null || request.DocumentHash is not null || request.Continuation is not null
+					if (request.Changes is not { Count: > 0 }
 						|| request.Changes.Any(change => change is null || string.IsNullOrEmpty(change.Key) || change.Body is null || change.Operation is not null || change.ExpectedRevision is not null))
 					{
 						throw new ToolInputException("Invalid instruction_inspect input: preview needs key and changes that each have a key and a body.");
@@ -82,76 +65,25 @@ internal sealed partial class AgentLogbookTools
 	private async Task<CallToolResult> ReadInstructionDependenciesAsync(McpServer server, InstructionInspectRequest request, CancellationToken cancellationToken)
 	{
 		const string fallback = "Instruction dependency read failed.";
-		const string oversized = "Instruction dependency read failed. No page was returned. Restart without continuation.";
+		const string oversized = "Instruction dependency read failed.";
 		return await RunInstructionToolAsync(server, fallback, async (store, scope) =>
 		{
 			RequireInstructionText(request.Key);
-			if (request.Changes is not null || request.Offset is not null || request.DocumentHash is not null || request.Continuation is { Length: 0 or > 2048 })
+			if (request.Changes is not null)
 			{
-				throw new ToolInputException("Invalid instruction_inspect input: dependencies takes key and continuation only; continuation must have 1 to 2048 characters.");
+				throw new ToolInputException("Invalid instruction_inspect input: dependencies takes key only.");
 			}
 
-			var owner = (await store.InspectInstructionResetAllAsync(options.ToolVersion, cancellationToken)).Owner;
-			var requestHash = PageContinuations.RequestHash(new JsonObject
-			{
-				["tool"] = "instruction_inspect",
-				["action"] = "dependencies",
-				["key"] = request.Key,
-				["tenantId"] = owner.TenantId,
-				["scope"] = ScopeNode(scope),
-				["owner"] = JsonSerializer.SerializeToNode(owner, Json),
-				["version"] = options.ToolVersion,
-				["order"] = "section-key-asc",
-			});
-			var after = continuations.Read(request.Continuation, requestHash, "instruction_inspect");
 			var inspection = await store.InspectInstructionDependenciesAsync(options.ToolVersion, request.Key!, cancellationToken);
-			var items = inspection.Dependencies.Select(item => (Section: "dependencies", Key: JsonSerializer.Serialize(new[] { "dependencies", item.Key }, Json), Value: JsonSerializer.SerializeToNode(item, Json)))
-				.Concat(inspection.AffectedInstructions.Select(key => (Section: "affectedInstructions", Key: JsonSerializer.Serialize(new[] { "affectedInstructions", key }, Json), Value: (JsonNode?)JsonValue.Create(key))))
-				.Concat(inspection.ModifiedFragments.Select(key => (Section: "modifiedFragments", Key: JsonSerializer.Serialize(new[] { "modifiedFragments", key }, Json), Value: (JsonNode?)JsonValue.Create(key))))
-				.Where(item => after is null || string.CompareOrdinal(item.Key, after) > 0)
-				.OrderBy(item => item.Key, StringComparer.Ordinal)
-				.ToList();
-
-			CallToolResult ResponseAt(int count)
+			return Result(new JsonObject
 			{
-				var page = items.Take(count).ToList();
-				JsonArray Section(string name) => new([.. page.Where(item => item.Section == name).Select(item => item.Value?.DeepClone())]);
-				return Result(new JsonObject
-				{
-					["key"] = inspection.Key,
-					["version"] = options.ToolVersion,
-					["source"] = JsonSerializer.SerializeToNode(inspection.Source, Json),
-					["dependencies"] = Section("dependencies"),
-					["affectedInstructions"] = Section("affectedInstructions"),
-					["modifiedFragments"] = Section("modifiedFragments"),
-					["nextContinuation"] = count > 0 && count < items.Count ? continuations.Issue(requestHash, items[count - 1].Key) : null,
-				});
-			}
-
-			const string details = "agent-logbook instruction dependencies <key> --json";
-			var response = ResponseAt(0);
-			if (Size(response) > ResponseBudgetBytes)
-			{
-				throw new InvalidOperationException($"Instruction request metadata exceeds the 65536-byte response budget. No page was returned. Use {details}.");
-			}
-
-			for (var count = 1; count <= items.Count; count++)
-			{
-				var candidate = ResponseAt(count);
-				if (Size(candidate) > ResponseBudgetBytes)
-				{
-					if (count == 1)
-					{
-						throw new InvalidOperationException($"Instruction summary exceeds the 65536-byte response budget. No page was returned. Use {details} for complete details.");
-					}
-
-					break;
-				}
-
-				response = candidate;
-			}
-
-			return response;
+				["key"] = inspection.Key,
+				["version"] = options.ToolVersion,
+				["source"] = JsonTypes.SerializeToNode(inspection.Source, Json),
+				["dependencies"] = new JsonArray([.. inspection.Dependencies.OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => JsonTypes.SerializeToNode(item, Json))]),
+				["affectedInstructions"] = new JsonArray([.. inspection.AffectedInstructions.Order(StringComparer.Ordinal).Select(key => (JsonNode?)JsonValue.Create(key))]),
+				["modifiedFragments"] = new JsonArray([.. inspection.ModifiedFragments.Order(StringComparer.Ordinal).Select(key => (JsonNode?)JsonValue.Create(key))]),
+			});
 		}, cancellationToken, oversized);
 	}
 
@@ -207,7 +139,7 @@ internal sealed partial class AgentLogbookTools
 			}
 			catch (InstructionFragmentRpcException exception)
 			{
-				return InstructionError(exception.Message, exception.Reason, exception.ErrorData, "currentSource", ("affectedReferences", JsonSerializer.SerializeToNode(exception.AffectedReferences, Json)));
+				return InstructionError(exception.Message, exception.Reason, exception.ErrorData, "currentSource", ("affectedReferences", JsonTypes.SerializeToNode(exception.AffectedReferences, Json)));
 			}
 		}, cancellationToken);
 
@@ -243,7 +175,7 @@ internal sealed partial class AgentLogbookTools
 					if (impact.CurrentSource.Source.Revision != request.ExpectedRevision)
 					{
 						return InstructionError(
-							$"Instruction revision conflict: {JsonSerializer.Serialize(impact.CurrentSource, Json)}", "revision-conflict", null, null, ("currentSource", JsonSerializer.SerializeToNode(impact.CurrentSource, Json)));
+							$"Instruction revision conflict: {JsonTypes.Serialize(impact.CurrentSource, Json)}", "revision-conflict", null, null, ("currentSource", JsonTypes.SerializeToNode(impact.CurrentSource, Json)));
 					}
 
 					confirmations.Consume(request.ConfirmationToken!, "instruction_reset", ("tenantId", tenantId), ("key", request.Key!), ("expectedRevision", request.ExpectedRevision!.Value), ("impact", impact));
@@ -287,7 +219,7 @@ internal sealed partial class AgentLogbookTools
 	/// <summary>An inspection with its confirmation token and the time that the token expires.</summary>
 	private static JsonObject InstructionResetInspectionResult(object impact, (string Token, string ExpiresAt) confirmation)
 	{
-		var node = (JsonObject)JsonSerializer.SerializeToNode(impact, Json)!;
+		var node = (JsonObject)JsonTypes.SerializeToNode(impact, Json)!;
 		node["confirmationToken"] = confirmation.Token;
 		node["expiresAt"] = confirmation.ExpiresAt;
 		return node;
@@ -307,7 +239,7 @@ internal sealed partial class AgentLogbookTools
 			node[name] = extra;
 		}
 
-		var result = Result(node);
+		var result = ToResult(node);
 		result.IsError = true;
 		return result;
 	}
@@ -318,7 +250,7 @@ internal sealed partial class AgentLogbookTools
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
 			return await operation(store, scope);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -328,9 +260,6 @@ internal sealed partial class AgentLogbookTools
 	}
 
 	private static JsonObject ScopeNode(Scope scope) => new() { ["projectIdentity"] = scope.ProjectIdentity, ["workspaceRoot"] = scope.WorkspaceRoot };
-
-	private static int InstructionOffset(long? offset) =>
-		offset is null ? 0 : offset is >= 0 and <= int.MaxValue ? (int)offset.Value : throw new InvalidOperationException("Invalid document offset. Discard all parts and restart without offset and documentHash.");
 
 	private static void RequireInstructionText(string? key)
 	{
@@ -353,18 +282,12 @@ internal sealed partial class AgentLogbookTools
 	private static bool IsUuid(string? value) => Guid.TryParseExact(value, "D", out _);
 }
 
-/// <summary>The input of <c>instruction_inspect</c>. The action selects the fields: compare (key, offset, documentHash), dependencies (key, continuation) or preview (key, changes).</summary>
+/// <summary>The input of <c>instruction_inspect</c>. The action selects the fields: compare (key), dependencies (key) or preview (key, changes).</summary>
 public sealed record InstructionInspectRequest
 {
 	public required string Action { get; init; }
 
 	public string? Key { get; init; }
-
-	public long? Offset { get; init; }
-
-	public string? DocumentHash { get; init; }
-
-	public string? Continuation { get; init; }
 
 	public IReadOnlyList<InstructionChangeInput?>? Changes { get; init; }
 }

@@ -7,8 +7,8 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Api.Tests;
 
 /// <summary>
-/// <c>POST /api/project-mutation</c> and <c>GET /api/entity-detail</c>, through real HTTP requests on fake stores. The parity cases compare the results with the TypeScript release;
-/// these tests cover what a case cannot hold. The scope of a change event comes from the reads that the host makes before and after the write.
+/// <c>POST /api/project-mutation</c> and <c>GET /api/entity-detail</c>, through real HTTP requests on fake stores.
+/// The scope of a change event comes from the reads that the host makes before and after the write.
 /// </summary>
 public class SiteMutationRoutesTests
 {

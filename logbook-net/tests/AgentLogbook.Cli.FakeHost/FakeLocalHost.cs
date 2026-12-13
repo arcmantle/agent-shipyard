@@ -31,7 +31,15 @@ public sealed class FakeLocalHost : IAsyncDisposable
 	public string Url => host.Discovery.Url;
 
 	/// <summary>The environment of a command that runs against this host: only the Shipyard data folder.</summary>
-	public string? Environment(string name) => name == ShipyardLogbookFolder.HomeVariable ? ShipyardHome : null;
+	/// <summary>The Shipyard home, and a project for every folder: a command needs one, and the folders of the tests are in no project map.</summary>
+	public string? Environment(string name) => name switch
+	{
+		ShipyardLogbookFolder.HomeVariable => ShipyardHome,
+		"AGENT_SHIPYARD_PROJECT_IDENTITY" => TestProject,
+		_ => null,
+	};
+
+	public const string TestProject = "test-project";
 
 	public static string NewShipyardHome() => Directory.CreateTempSubdirectory("fake-shipyard-").FullName;
 

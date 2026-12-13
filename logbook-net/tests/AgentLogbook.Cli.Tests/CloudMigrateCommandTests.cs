@@ -144,6 +144,7 @@ public class CloudMigrateCommandTests
 			ShipyardLogbookFolder.HomeVariable => home,
 			OsCredentialStore.ToolFolderVariable => tools.BinFolder,
 			BackendRouter.ApiUrlVariable => localUrl,
+			"AGENT_SHIPYARD_PROJECT_IDENTITY" => "test-project",
 			_ => null,
 		};
 

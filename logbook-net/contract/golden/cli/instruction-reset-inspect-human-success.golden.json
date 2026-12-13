@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "{\n  \"key\": \"fragment/inner\",\n  \"version\": \"2.0.0\",\n  \"currentSource\": {\n    \"key\": \"fragment/inner\",\n    \"kind\": \"fragment\",\n    \"body\": \"Edited inner.\\n\",\n    \"source\": {\n      \"type\": \"override\",\n      \"revision\": 2,\n      \"contentHash\": \"eb260a65d615b6a13b4ab94576905d1d410b0f2b326a527e375cf0aa9ded3827\",\n      \"defaultVersion\": \"2.0.0\"\n    },\n    \"version\": \"2.0.0\"\n  },\n  \"proposedSource\": {\n    \"key\": \"fragment/inner\",\n    \"kind\": \"fragment\",\n    \"body\": \"Inner text.\\n\",\n    \"source\": {\n      \"type\": \"default\",\n      \"revision\": 3,\n      \"contentHash\": \"ac6f1d24e890e8e89e6f8a9bb65e25a3cb1118e9a2c75ec6e44e99427f195cfb\"\n    },\n    \"version\": \"2.0.0\"\n  },\n  \"affectedInstructions\": [\n    \"skill/demo\"\n  ],\n  \"modifiedFragments\": []\n}\n"
-}

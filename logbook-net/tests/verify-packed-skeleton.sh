@@ -3,8 +3,8 @@
 #
 # 1. Startup limit: `project-identity --json` must answer within STARTUP_LIMIT_MS (default 1000) as the median of
 #    STARTUP_RUNS runs, and it must start no Local API host.
-# 2. Skeleton paths against real PostgreSQL (AGENT_LOGBOOK_LOCAL_PG_URL, required): the automatic Local API start,
-#    init, create, show, list, capabilities, `host status`, MCP stdio `resource_show`, and `host stop`.
+# 2. Skeleton paths against real PostgreSQL (AGENT_LOGBOOK_LOCAL_PG_URL, required): the explicit `start`,
+#    init, `tool resource_create`, `tool resource_show`, `tool resource_list`, capabilities, `start`, `status`, MCP stdio `resource_show`, and `stop`.
 # 3. Cleanup: no Local API host process and no discovery file remain.
 #
 # The script fails on the first failed check. The measured startup result is printed and, in CI, written to the job summary.
@@ -28,7 +28,7 @@ cleanup() {
 	local status=$?
 	# Stop the host through the tool; fall back to its recorded process only for a host that this run started.
 	if [ -x "${tool:-}" ] && [ -f "$discovery" ]; then
-		"$tool" host stop >/dev/null 2>&1 || true
+		"$tool" stop >/dev/null 2>&1 || true
 	fi
 	local pid
 	pid="$(host_pid)"
@@ -41,8 +41,10 @@ trap cleanup EXIT
 feed="$work/feed"
 tool_path="$work/tools"
 mkdir -p "$feed"
-dotnet pack "$root/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" -c Release -o "$feed" --nologo -v quiet
-package="$(ls "$feed"/Arcmantle.AgentLogbook.*.nupkg)"
+rid="$(dotnet --info | sed -n 's/^ *RID: *//p')"
+dotnet pack "$root/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj" -c Release -o "$feed" --nologo -v quiet \
+	-p:ToolPackageRuntimeIdentifiers="$rid" -p:RuntimeIdentifiers="$rid"
+package="$(ls "$feed"/Arcmantle.AgentLogbook.[0-9]*.nupkg)"
 version="$(basename "$package" .nupkg)"
 version="${version#Arcmantle.AgentLogbook.}"
 dotnet tool install Arcmantle.AgentLogbook --tool-path "$tool_path" --add-source "$feed" --version "$version" --ignore-failed-sources >/dev/null
@@ -51,6 +53,9 @@ tool="$tool_path/agent-logbook"
 workspace="$work/workspace/Skeleton Project"
 mkdir -p "$workspace"
 run() { (cd "$workspace" && "$tool" "$@"); }
+# A command needs a project, and the folder is in none yet. No host runs here, so the map file is written as project add writes it.
+mkdir -p "$AGENT_SHIPYARD_HOME/logbook"
+printf '{"projects":{"skeleton":{"paths":["%s"]}}}' "$(cd "$workspace" && pwd -P)" > "$AGENT_SHIPYARD_HOME/logbook/projects.json"
 
 # ---- 1. Startup limit -------------------------------------------------------------------------------------------
 now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time() * 1000'; }
@@ -69,27 +74,36 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$summary" >> "$GITHUB_STEP_SUMM
 [ ! -e "$discovery" ] || fail "project-identity started a Local API host"
 
 # ---- 2. Skeleton paths ------------------------------------------------------------------------------------------
-[ "$(run host status --json | grep -o '"state":"[a-z]*"')" = '"state":"stopped"' ] || fail "a Local API host runs before the first store request"
+[ "$(run status --json | grep -o '"state":"[a-z]*"')" = '"state":"stopped"' ] || fail "a Local API host runs before start"
 
 capabilities="$(run capabilities --json)"
 grep -q '"help":' <<<"$capabilities" && grep -q '"schema":' <<<"$capabilities" || fail "capabilities --json lacks help or schema"
 [ ! -e "$discovery" ] || fail "capabilities started a Local API host"
 
-# The first store request starts the host automatically.
+# A store request does not start the host: without a host it fails and names `agent-logbook start`.
+no_host_status=0
+no_host_stderr="$(run init --json 2>&1 >/dev/null)" || no_host_status=$?
+[ "$no_host_status" = 1 ] && grep -q "agent-logbook start" <<<"$no_host_stderr" || fail "init without a host did not fail with the start message (exit $no_host_status): $no_host_stderr"
+[ ! -e "$discovery" ] || fail "init started a Local API host"
+
+# `start` starts the host. The port is a free one, so a host of the user on the default port does not clash.
+start_port=$((40000 + RANDOM % 20000))
+started="$(run start --port "$start_port" --json)"
+grep -q '"started":true' <<<"$started" || fail "start --json printed: $started"
 init="$(run init --json)"
 grep -q '"command":"init"' <<<"$init" && grep -q '"status":"ok"' <<<"$init" || fail "init --json printed: $init"
-[ -f "$discovery" ] || fail "init did not start the Local API host"
+[ -f "$discovery" ] || fail "start did not write the discovery file"
 pid="$(host_pid)"
 [ -n "$pid" ] && kill -0 "$pid" || fail "the discovery file names no live process"
 [ "$(run init --json)" = "$init" ] || fail "a repeated init changed its result"
 
-created="$(run create initiative --title "Skeleton initiative" --json)"
-reference="$(sed -n 's/.*"reference":"\([^"]*\)".*/\1/p' <<<"$created")"
-[ -n "$reference" ] || fail "create --json printed no reference: $created"
-shown="$(run show "$reference" --json)"
-grep -q "\"$reference\"" <<<"$shown" && grep -q 'Skeleton initiative' <<<"$shown" || fail "show did not return the created entity: $shown"
-listed="$(run list initiative --json)"
-grep -q "$reference" <<<"$listed" || fail "list did not return the created entity: $listed"
+created="$(run tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Skeleton initiative"}}')"
+reference="$(sed -n 's/.*"reference": *"\([^"]*\)".*/\1/p' <<<"$created" | head -n 1)"
+[ -n "$reference" ] || fail "tool resource_create printed no reference: $created"
+shown="$(run tool resource_show '{"request":{"resource":"entity","reference":"'"$reference"'"}}')"
+grep -q "\"$reference\"" <<<"$shown" && grep -q 'Skeleton initiative' <<<"$shown" || fail "tool resource_show did not return the created entity: $shown"
+listed="$(run tool resource_list '{"request":{"resource":"entity","kind":"initiative"}}')"
+grep -q "$reference" <<<"$listed" || fail "tool resource_list did not return the created entity: $listed"
 
 # MCP stdio uses the running host and reads the same entity.
 # The input stays open until the answer to request 2 arrives (at most 120 seconds), so no fixed wait decides the result.
@@ -122,12 +136,12 @@ removed_stdout="$(run daemon --json 2>"$work/unported.err")" || removed_status=$
 [ "$removed_status" = 1 ] && [ -z "$removed_stdout" ] && grep -q "unknown command 'daemon'" "$work/unported.err" \
 	|| fail "a removed command was not rejected explicitly (exit $removed_status): $(cat "$work/unported.err")"
 
-[ "$(run host status --json | grep -o '"state":"[a-z]*"')" = '"state":"running"' ] || fail "host status is not running"
+[ "$(run status --json | grep -o '"state":"[a-z]*"')" = '"state":"running"' ] || fail "status is not running"
 
 # ---- 3. Cleanup -------------------------------------------------------------------------------------------------
-run host stop >/dev/null
-[ ! -e "$discovery" ] || fail "host stop left the discovery file"
+run stop >/dev/null
+[ ! -e "$discovery" ] || fail "stop left the discovery file"
 for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-if kill -0 "$pid" 2>/dev/null; then fail "the Local API host process $pid still runs after host stop"; fi
+if kill -0 "$pid" 2>/dev/null; then fail "the Local API host process $pid still runs after stop"; fi
 
 echo "OK: walking skeleton verified through the packed Arcmantle.AgentLogbook $version"

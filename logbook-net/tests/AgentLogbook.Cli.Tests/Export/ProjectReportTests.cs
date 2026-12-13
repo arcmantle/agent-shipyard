@@ -5,10 +5,7 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Cli.Tests.Export;
 
 /// <summary>
-/// The single-file report of the project without a host. <c>Fixtures/project-report.md</c> is the output of the TypeScript
-/// <c>renderProjectMarkdownExport</c> for <c>Fixtures/project-snapshot.json</c> (<c>Fixtures/generate.ts</c> records both).
-/// No Parity corpus case drives the report: the default project of the TypeScript SQLite store and of the .NET host differ (the creator of the
-/// default records and the body source), and the order of records that share a creation time is open in both.
+/// The single-file report of the project without a host. <c>Fixtures/project-report.md</c> is the expected report for <c>Fixtures/project-snapshot.json</c>.
 /// </summary>
 public class ProjectReportTests
 {
@@ -23,7 +20,7 @@ public class ProjectReportTests
 	}
 
 	[Test]
-	public async Task The_report_equals_the_report_of_the_TypeScript_implementation()
+	public async Task The_report_equals_the_expected_report()
 	{
 		var (snapshot, comments) = Load();
 

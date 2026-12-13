@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unknown option '--bogus' for issue-breakdown. Use agent-logbook issue-breakdown --help.\n",
-	"stdout": ""
-}

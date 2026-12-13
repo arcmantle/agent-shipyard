@@ -30,7 +30,7 @@ Use `--json` for a machine-readable result. No output of an `auth` command conta
 
 A remote service needs the production API host. It does not exist before the approved cutover. The commands in this section work as written, but they have no target service before the cutover.
 
-Sign in again after the cutover. The production service uses a new, empty database and new credentials. Old credentials and old data of the previous service do not move. The sign-in is an Entra ID device-code login.
+Sign in after the cutover. The production service uses a new, empty database and new credentials. The sign-in is an Entra ID device-code login.
 
 ```sh
 agent-logbook auth login --name <name> --url <service-url>

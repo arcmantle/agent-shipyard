@@ -6,7 +6,7 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.Instructions;
 
 /// <summary>
-/// The history, restore and reset methods of the instruction store, with the rules and the order of checks of the TypeScript store. A release
+/// The history, restore and reset methods of the instruction store, A release
 /// never changes: a reset writes a history row and removes the override of the owner, and never touches a default. Each write is one
 /// transaction of the tenant that first takes an advisory lock on the owner.
 /// </summary>
@@ -233,7 +233,7 @@ public static partial class InstructionStore
 		}
 	}
 
-	/// <summary>Orders keys as the TypeScript <c>localeCompare</c> does for the characters of an instruction key: <c>_ - . /</c>, then digits, then letters.</summary>
+	/// <summary>Orders keys by the characters of an instruction key: <c>_ - . /</c>, then digits, then letters.</summary>
 	private sealed class LocaleKeyComparer : IComparer<string>
 	{
 		public static readonly LocaleKeyComparer Instance = new();

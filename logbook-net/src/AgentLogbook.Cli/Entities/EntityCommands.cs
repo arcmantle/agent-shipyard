@@ -1,17 +1,14 @@
 using AgentLogbook.Cli.Rendering;
-using System.Globalization;
 using System.Text;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Storage;
-using AgentLogbook.Core.Entities;
-using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Cli.Entities;
 
 /// <summary>
-/// The <c>create</c>, <c>show</c> and <c>list</c> commands. Each one checks its arguments, then sends one RPC call through
-/// <see cref="Client.HttpStore"/> and prints what the TypeScript command prints. A failure prints one line on stderr and exits with 1.
+/// The base of the commands that call the API host: sql, the tenant commands and backfill-bodies. Each one checks its arguments, then sends
+/// RPC calls through <see cref="Client.HttpStore"/> and prints the result. A failure prints one line on stderr and exits with 1.
 /// </summary>
 internal abstract class EntityCommand : ICliCommand
 {
@@ -40,73 +37,22 @@ internal abstract class EntityCommand : ICliCommand
 
 	protected static string? Option(CliInvocation invocation, string name) => invocation.Parse.GetValue<string>(name);
 
-	protected static void Print(CliInvocation invocation, object json, string text, bool keepNulls = false) =>
+	/// <summary>Prints the result in the chat stream, with no result file. Export, import and the commands that write a record use it: a script reads their output (a new reference, a draft ID, a digest).</summary>
+	protected static void PrintInline(CliInvocation invocation, object json, string text, bool keepNulls = false) =>
 		HumanConsole.Emit(invocation.Runtime.Stdout, invocation.Json, () => CliJson.Serialize(json, invocation.Pretty, keepNulls), () => text);
+
+	protected static void Print(CliInvocation invocation, object json, string text, bool keepNulls = false) =>
+		HumanConsole.EmitResult(invocation, invocation.Parse.CommandResult.Command.Name, () => CliJson.Serialize(json, invocation.Pretty, keepNulls), () => text, (invocation.Positionals.Count > 0 ? invocation.Positionals[0] : null));
 }
 
 /// <summary>An argument or option that a command refuses before it calls the API host. The message is safe to show.</summary>
 internal sealed class CommandInputException(string message) : Exception(message);
 
-internal sealed class CreateCommand : EntityCommand
+/// <summary>Reads the text of a file option: <c>--body-file</c> or <c>--input-file</c>.</summary>
+internal static class BodyFile
 {
-	public override CommandSpec Spec => EntitySpecs.Create;
-
-	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
-	{
-		var kind = RequirePositional(invocation, "create <kind>");
-		if (!EntityRules.IsKind(kind))
-		{
-			throw new CommandInputException($"Unknown entity kind: {kind}");
-		}
-
-		var body = await ReadBodyFileAsync(Option(invocation, "--body-file"), invocation.Runtime.WorkingDirectory, cancellationToken);
-		var title = Option(invocation, "--title");
-		if (string.IsNullOrEmpty(title))
-		{
-			throw new CommandInputException("--title is required for create.");
-		}
-
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
-		var entity = await store.CreateEntityAsync(
-			new CreateEntityRequest
-			{
-				Kind = kind,
-				Title = title,
-				ParentId = Option(invocation, "--parent"),
-				Status = Option(invocation, "--status"),
-				Body = body,
-				Category = Option(invocation, "--category"),
-				Priority = Option(invocation, "--priority"),
-				Type = Option(invocation, "--type"),
-				Links = ParseLinks(invocation.Parse.GetValue<string[]>("--link")),
-			},
-			cancellationToken);
-
-		Print(
-			invocation,
-			new CreateAcknowledgement("create", entity.Id, entity.Reference, entity.Status, entity.Revision),
-			$"{entity.Reference} {entity.Kind} {entity.Status} {entity.Title}");
-		return 0;
-	}
-
-	private static List<EntityLinkRequest>? ParseLinks(string[]? values)
-	{
-		if (values is not { Length: > 0 })
-		{
-			return null;
-		}
-
-		var links = new List<EntityLinkRequest>();
-		for (var index = 0; index + 1 < values.Length; index += 2)
-		{
-			links.Add(new EntityLinkRequest(values[index], values[index + 1]));
-		}
-
-		return links;
-	}
-
 	/// <summary>The markdown body: the file at <paramref name="path"/>, or standard input for <c>-</c>. Null when the option is not set.</summary>
-	internal static async Task<string?> ReadBodyFileAsync(string? path, string workingDirectory, CancellationToken cancellationToken, string flagName = "--body-file")
+	internal static async Task<string?> ReadAsync(string? path, string workingDirectory, CancellationToken cancellationToken, string flagName = "--body-file")
 	{
 		if (path is null)
 		{
@@ -133,77 +79,6 @@ internal sealed class CreateCommand : EntityCommand
 		}
 	}
 
-	// A byte order mark stays in the text, as it does when the TypeScript command reads the file.
+	// A byte order mark stays in the text.
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
-}
-
-internal sealed class ShowCommand : EntityCommand
-{
-	public override CommandSpec Spec => EntitySpecs.Show;
-
-	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
-	{
-		var entityId = RequirePositional(invocation, "show <id>");
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
-		var details = await store.GetEntityDetailsAsync(entityId, cancellationToken);
-
-		if (details.Entity.Kind == "initiative")
-		{
-			var bundle = await store.GetInitiativeBundleAsync(entityId, cancellationToken);
-			Print(invocation, bundle, EntityOutput.RenderBundle(bundle), keepNulls: true);
-			return 0;
-		}
-
-		if (details.Entity.Kind == "plan")
-		{
-			Print(invocation, EntityOutput.PlanDetails(details), EntityOutput.RenderPlanDetails(details), keepNulls: true);
-			return 0;
-		}
-
-		Print(invocation, details, EntityOutput.RenderDetails(details), keepNulls: true);
-		return 0;
-	}
-}
-
-internal sealed class ListCommand : EntityCommand
-{
-	public override CommandSpec Spec => EntitySpecs.List;
-
-	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
-	{
-		var limit = ParseLimit(Option(invocation, "--limit"));
-		var kind = RequirePositional(invocation, "list <kind>");
-		if (!EntityRules.IsKind(kind))
-		{
-			throw new CommandInputException($"Unknown entity kind: {kind}");
-		}
-
-		var statuses = (Option(invocation, "--status") ?? string.Empty)
-			.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-		if (statuses.FirstOrDefault(status => !EntityRules.IsValidStatus(kind, status)) is { } invalid)
-		{
-			throw new CommandInputException($"Invalid {kind} status: {invalid}");
-		}
-
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
-		var result = await store.QueryEntitiesAsync(
-			new QueryEntitiesRequest { Kind = kind, Statuses = statuses, ParentId = Option(invocation, "--parent"), Limit = limit },
-			cancellationToken);
-
-		Print(invocation, EntityOutput.ToCompactList(result), EntityOutput.RenderList(kind, result));
-		return 0;
-	}
-
-	private static int? ParseLimit(string? value)
-	{
-		if (value is null)
-		{
-			return null;
-		}
-
-		return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
-			&& number >= 1 && number <= int.MaxValue && number == Math.Floor(number)
-			? (int)number
-			: throw new CommandInputException($"--limit must be a positive integer: {value}");
-	}
 }

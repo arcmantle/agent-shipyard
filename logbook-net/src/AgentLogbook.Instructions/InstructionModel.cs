@@ -37,5 +37,5 @@ public sealed record InstructionItem(string Key, InstructionKind Kind, string Bo
 /// <summary>The instructions of one release or development build. Items keep the source order (skills and fragments by path, then agents).</summary>
 public sealed record InstructionBundle(string Version, IReadOnlyList<InstructionItem> Items);
 
-/// <summary>The error of this library. The message has the same text as the TypeScript error.</summary>
+/// <summary>The error of this library.</summary>
 public sealed class InstructionException(string message) : Exception(message);

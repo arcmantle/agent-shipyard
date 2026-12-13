@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"`context show <scope>` does not support --query or --view. Use `context search` for filtered project-wide discovery.\"}\n",
-	"stdout": ""
-}

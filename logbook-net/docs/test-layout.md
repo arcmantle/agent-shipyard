@@ -10,10 +10,6 @@ Every other test project checks handler or process behavior. A handler or proces
 
 The storage project starts one PostgreSQL container for the run. Each test makes its own database and drops it at the end. The project does not use `AGENT_LOGBOOK_TEST_PG_URL`.
 
-## Golden files
-
-The .NET tool owns the golden files in `contract/golden`. When you change behavior on purpose, run the update mode in the same commit: `bun src/parity.ts check --update` (from `logbook-net/tools`). The real-PostgreSQL parity gate compares .NET with those files. No default or release path runs the TypeScript implementation (see `tools/README.md`).
-
 ## Codes
 
 | Code | Meaning |
@@ -138,19 +134,16 @@ All files start the CLI or the MCP server as a process with `LocalPostgresServer
 
 | File | What it checks | Code and covering storage test |
 | --- | --- | --- |
-| `Host/HostCommandTests.cs` | `host` command: status, stop with active request, restart, stale file, foreign process, refused stop, help. Two tests start a slow `SELECT pg_sleep` through the direct query to keep a request active. | M (11 tests). `pg_sleep` is a way to make a slow request: replace it with a fake store that waits. |
-| `AutoStart/LocalApiAutoStartTests.cs` | Auto start of the host by a storage command, reuse, no idle stop, concurrent start gives one host, stale files, unrelated process, unreachable PostgreSQL fails fast, bounded log, signals, MCP shares the host. | M (10 tests). `An_unreachable_postgres_fails_fast_...`: M for the message; the database fact is Compose `Unavailable_postgres_fails_explicitly_and_does_not_use_another_database`. |
-| `AutoStart/HostReplacementTests.cs` | Replacement of a host of another version, single replacement, same version kept, refused stop, failed start. | M (7 tests). |
+| `Host/HostCommandTests.cs` | `status` and `stop`: stop with active request, stale file, foreign process, refused stop, help. Two tests start a slow `SELECT pg_sleep` through the direct query to keep a request active. | M. `pg_sleep` is a way to make a slow request: replace it with a fake store that waits. |
+| `Host/StartCommandTests.cs` | `start`: a store command with no host fails and starts nothing, the start, status, stop lifecycle, a second start reports the running host, a different port is refused, the host outlives the command, concurrent starts give one host, stale files, unrelated process, start failure reason, bounded log, signals, MCP never starts the host. | M. |
 | `AutoStart/CliProcess.cs`, `Mcp/McpProcess.cs`, `Serve/ServeProcess.cs`, `Serve/LocalPostgresServer.cs` | Test helpers. | Done: `LocalPostgresServer` is removed. The Cli tests use the fake-store host in `tests/AgentLogbook.Cli.FakeHost`. |
-| `Serve/ServeCommandTests.cs` | `serve`: discovery, loopback only, idle, termination signal, unreachable database, tool-less database, stale discovery, second serve, two hosts together, arguments. | M. D: `A_database_that_the_tool_did_not_create_fails_visibly_without_discovery` (Schema: `A_schema_with_unknown_objects_fails_clearly_and_is_left_unchanged`, `A_database_that_the_typescript_storage_made_is_rejected_and_not_adopted`); `Two_hosts_that_start_together_...` (Schema: `Hosts_that_start_together_create_the_schema_once`). |
+| `Serve/ForegroundStartTests.cs` | `start --foreground`: discovery, loopback only, idle, termination signal, unreachable database, tool-less database, stale discovery, second serve, two hosts together, arguments. | M. D: `A_database_that_the_tool_did_not_create_fails_visibly_without_discovery` (Schema: `A_schema_with_unknown_objects_fails_clearly_and_is_left_unchanged`, `A_database_that_the_typescript_storage_made_is_rejected_and_not_adopted`); `Two_hosts_that_start_together_...` (Schema: `Hosts_that_start_together_create_the_schema_once`). |
 | `Serve/InitCommandTests.cs` | `init`: workspace of the folder, sentence output, project identity, override URL, errors, help. | M. D: Workspace `An_identity_registers_its_own_project_with_an_epic_once`; Schema `Repeated_startup_is_idempotent`. |
-| `Serve/EntityCommandTests.cs` | `create`, `show`, `list`: output formats, filters, workspace isolation, refusal, graph, help. | M. D: `Two_workspaces_do_not_see_each_others_entities` (Entity project isolation); `A_refused_command_...` (Entity workflow rule test); filters (Entity list and query tests). |
 | `Serve/TenantCommandTests.cs` | Delete and rename refuse another tenant. | M. D: Tenant `A_call_may_act_on_the_tenant_of_the_login_only_and_the_names_must_differ`. |
 | `Serve/SqlCommandTests.cs` | `sql`: rows as JSON, write refused, two statements refused. | G1. M: output formats. D (no storage test yet): `A_write_and_a_missing_statement_fail_...`. |
 | `Serve/ExportImportCommandTests.cs` | Archive export and import, non-empty target refused, folder and report output, personal instructions flag. | M for files and flags. D: `An_archive_that_the_export_wrote_restores_...` and `An_import_into_a_tenant_that_holds_records_fails_and_changes_nothing` (Bundle: `A_migration_bundle_moves_every_project_...`, `A_failed_import_writes_nothing`); instructions (Bundle: personal instruction tests). |
 | `Serve/InstructionReadCommandTests.cs` | `instruction retrieve, read, list, compare, dependencies, preview, history`: output formats and input checks. | M. D: InstructionEdit (compare, history, preview) and Instruction (retrieve, list). |
 | `Serve/InstructionWriteCommandTests.cs` | `instruction save, restore, reset, commit, fragment`: text output, stale save output, confirmation flags, input files. | M. D: InstructionEdit (save, history restore, reset, Reset All, commit, fragment). |
-| `Site/SiteCommandTests.cs` | `site` command: foreground and background start, port rules, stop, help. | M (9 tests). Needs a database only because the host needs a store. |
 | `Mcp/McpServerTests.cs` | MCP server info, tool list, project identity, resource show, lifecycle tools, tenant rename, next work, initiative bundle, relation, comment, context, plan and breakdown tools, orphan list, plan entry reads, text cut. | M for tool schema, arguments, paging tokens and output text (34 tests). D per test, covered in storage: lifecycle (Lifecycle), `The_tenant_rename_tool_...` (Tenant), `The_next_work_tool_...` (Entity `A_query_with_an_unknown_parent_or_no_match_is_empty_and_issue_results_carry_open_blockers`; the order by unblock count is Client code, M), `The_initiative_bundle_tool_...` (Entity initiative bundle), `The_relation_tools_...` (Relation), `The_comment_tools_...` (Comment), `The_context_*` (Context), `The_plan_tools_...` and `The_plan_entry_reads_...` (Plan), `The_issue_breakdown_*` (Breakdown), `The_orphan_list_...` (Orphan). |
 | `Mcp/McpInstructionToolTests.cs` | Instruction read tools and update and reset tools with token. | M. D: InstructionEdit (all tests used by the tools). |
 
@@ -178,7 +171,7 @@ These three projects use no real database. Leave them as they are. The conversio
 | `AgentLogbook.Hosting.Tests/AddAgentLogbookTests.cs` | Checks the Aspire resource model of PostgreSQL. No server starts. | N. |
 | `AgentLogbook.Core.Tests/LocalApi/LocalPostgresSelectionTests.cs` | Parses URLs and settings. No server starts. | N. |
 
-`AgentLogbook.Contract.Tests`, `AgentLogbook.AppHost.Tests`, `AgentLogbook.Instructions.Tests` and `AgentLogbook.Api.TestHost` are outside this list.
+`AgentLogbook.AppHost.Tests`, `AgentLogbook.Instructions.Tests` and `AgentLogbook.Api.TestHost` are outside this list.
 
 ## Open gaps
 
@@ -222,7 +215,7 @@ This table covers every test that the conversion of ISS_0R35TNJQDC8MH8Q4R93JJFWN
 | Api `InstructionRpcTests` `An_override_of_an_older_release_reports_what_the_requested_release_changed` | Release changes | `InstructionEditStoreTests.cs`: `An_override_of_an_older_release_reports_what_the_requested_release_changed` |
 | Api `InstructionRpcTests` `A_preview_puts_the_pending_text_in_place_and_splits_the_frontmatter_from_the_body` | Pending text, frontmatter split, nothing stored | `InstructionEditStoreTests.cs`: `A_preview_puts_the_pending_text_in_place_and_stores_nothing`; added `A_preview_checks_its_changes_and_the_include_rules_and_splits_the_frontmatter_from_the_body` |
 | Api `InstructionRpcTests` `A_preview_that_breaks_the_include_rules_fails_with_structured_error_data` (reduced) | Cycle message, structured data | Added `InstructionEditStoreTests.cs`: `A_preview_checks_its_changes_and_the_include_rules_and_splits_the_frontmatter_from_the_body` |
-| Api `InstructionRpcTests` `The_requests_that_name_nothing_usable_fail_with_the_message_of_the_TypeScript_host` (reduced) | Unknown key, release without defaults, preview checks | Added `InstructionEditStoreTests.cs`: `A_read_of_an_unknown_key_or_of_a_release_without_defaults_is_refused`, `A_preview_checks_its_changes_and_the_include_rules_and_splits_the_frontmatter_from_the_body` |
+| Api `InstructionRpcTests` `The_requests_that_name_nothing_usable_fail_with_the_expected_message` (reduced) | Unknown key, release without defaults, preview checks | Added `InstructionEditStoreTests.cs`: `A_read_of_an_unknown_key_or_of_a_release_without_defaults_is_refused`, `A_preview_checks_its_changes_and_the_include_rules_and_splits_the_frontmatter_from_the_body` |
 | Api `InstructionRpcTests` `The_source_has_the_frontmatter_and_the_body_apart_and_the_catalog_keeps_the_whole_text` (reduced) | Frontmatter and body apart | `InstructionEditStoreTests.cs`: `A_save_stores_the_join_of_frontmatter_and_body_and_a_stale_revision_names_the_stored_source`, `A_preview_checks_its_changes_and_the_include_rules_and_splits_the_frontmatter_from_the_body` |
 | Api `LocalApiHostDevelopmentInstructionTests` `A_second_start_with_changed_text_installs_a_new_development_release_and_removes_the_unused_old_one` (moved) | Clean-up of unused development releases | `InstructionEditStoreTests.cs`: `The_clean_up_removes_the_unused_development_releases_only_and_keeps_the_release_of_the_running_build` |
 | Api `LocalApiHostDevelopmentInstructionTests` `A_development_release_that_an_override_names_stays_and_a_release_row_is_never_removed` (moved) | Release named by an override stays | `InstructionEditStoreTests.cs`: `The_clean_up_removes_the_unused_development_releases_only_and_keeps_the_release_of_the_running_build` |

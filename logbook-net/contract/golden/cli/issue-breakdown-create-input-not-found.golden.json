@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Could not read issue-breakdown input absent.json: ENOENT: no such file or directory, open 'absent.json'\"}\n",
-	"stdout": ""
-}

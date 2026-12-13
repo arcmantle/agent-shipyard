@@ -12,7 +12,9 @@ public class InitCommandTests
 	private static Func<string, string?> Environment(string shipyardHome, params (string Name, string Value)[] extra) =>
 		name => name == ShipyardLogbookFolder.HomeVariable
 			? shipyardHome
-			: extra.FirstOrDefault(item => item.Name == name).Value;
+			: extra.Any(item => item.Name == name)
+				? extra.First(item => item.Name == name).Value
+				: name == "AGENT_SHIPYARD_PROJECT_IDENTITY" ? "test-project" : null;
 
 	private static string NewWorkspace(string name)
 	{
@@ -47,7 +49,7 @@ public class InitCommandTests
 		await Assert.That(error).IsEmpty();
 		var open = Opened(host).Single();
 		await Assert.That((string?)open[0]).IsEqualTo($"local-{System.Environment.UserName}");
-		await Assert.That((string?)open[1]).IsEqualTo("my-init-repo");
+		await Assert.That((string?)open[1]).IsEqualTo("test-project");
 	}
 
 	[Test]
@@ -67,16 +69,17 @@ public class InitCommandTests
 	}
 
 	[Test]
-	public async Task Init_uses_the_project_identity_of_the_resolver_not_only_the_folder_name()
+	public async Task Init_uses_the_project_of_the_project_map_not_the_folder_name()
 	{
 		await using var host = await StartHostAsync();
 		var workspace = NewWorkspace("folder-name");
-		File.WriteAllText(Path.Combine(workspace, ".agent-shipyard.json"), """{"projectIdentity":"From The File"}""");
+		Func<string, string?> homeOnly = name => name == ShipyardLogbookFolder.HomeVariable ? host.ShipyardHome : null;
+		AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver.OpenMap(homeOnly).Add("From The Map", workspace);
 
-		var (exit, _, _) = Run(workspace, host.Environment, "init");
+		var (exit, _, _) = Run(workspace, homeOnly, "init");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That((string?)Opened(host).Single()[1]).IsEqualTo("from-the-file");
+		await Assert.That((string?)Opened(host).Single()[1]).IsEqualTo("From The Map");
 	}
 
 	[Test]
@@ -117,22 +120,21 @@ public class InitCommandTests
 	}
 
 	[Test]
-	public async Task Init_that_cannot_start_a_host_fails_with_the_reason_and_writes_nothing_to_stdout()
+	public async Task Init_without_a_running_host_says_to_run_start_and_writes_nothing_to_stdout()
 	{
 		var workspace = NewWorkspace("no-host");
 		var emptyHome = ServeProcess.NewShipyardHome();
-		var failure = new[] { (FixedAnswers.StartErrorVariable, "the store is not reachable") };
 
-		var human = await CliProcess.RunWithAsync(workspace, emptyHome, failure, "init");
-		var json = await CliProcess.RunWithAsync(workspace, emptyHome, failure, "init", "--json");
+		var human = await CliProcess.RunAsync(workspace, emptyHome, "init");
+		var json = await CliProcess.RunAsync(workspace, emptyHome, "init", "--json");
 
 		await Assert.That(human.Exit).IsEqualTo(1);
 		await Assert.That(human.Out).IsEmpty();
-		await Assert.That(human.Err).StartsWith("agent-logbook init: The Local API host did not start.").And.Contains("the store is not reachable");
+		await Assert.That(human.Err).StartsWith("agent-logbook init: No Local API host is running").And.Contains("agent-logbook start");
 		await Assert.That(json.Exit).IsEqualTo(1);
 		await Assert.That(json.Out).IsEmpty();
 		using var error = JsonDocument.Parse(json.Err);
-		await Assert.That(error.RootElement.GetProperty("error").GetString()).StartsWith("The Local API host did not start.");
+		await Assert.That(error.RootElement.GetProperty("error").GetString()).StartsWith("No Local API host is running");
 		await Assert.That(File.Exists(Path.Combine(emptyHome, "logbook", ShipyardLogbookFolder.DiscoveryFileName))).IsFalse();
 	}
 

@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Relation blocks is not allowed from handoff to issue. Valid relation types: handsOff.\"}\n",
-	"stdout": ""
-}

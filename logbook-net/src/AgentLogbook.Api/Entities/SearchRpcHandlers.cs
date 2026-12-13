@@ -5,8 +5,7 @@ namespace AgentLogbook.Api.Entities;
 
 internal static class SearchRpcHandlers
 {
-	// Search is always available on this host. The TypeScript host keeps its search diagnostics in the store of one request, so a call
-	// from another request always reads an empty list; this host keeps none.
+	// Search is always available on this host. This host keeps no search diagnostics, so a call always reads an empty list.
 	private static readonly SearchCapability Available = new("available");
 
 	public static RpcMethodRegistry AddSearchMethods(this RpcMethodRegistry registry) => registry

@@ -5,7 +5,7 @@ namespace AgentLogbook.Cli.Export;
 
 /// <summary>
 /// The single-file report of the whole project: the front matter, the summary, the user directory, every entity and relation, and the report of each
-/// initiative one level lower. It is the port of <c>renderProjectMarkdownExport</c>.
+/// initiative one level lower.
 /// </summary>
 internal static class ProjectMarkdown
 {

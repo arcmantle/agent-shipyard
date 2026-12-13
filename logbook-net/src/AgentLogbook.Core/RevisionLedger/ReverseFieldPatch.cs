@@ -13,9 +13,7 @@ public sealed record ReverseFieldPatchTransition(int PatchFormat, byte[] Reverse
 /// Reverse field patches over record states. A state is a JSON object. A field that the state does
 /// not have is absent, which is not the same as a field with the value null. Field values are
 /// strings, booleans, null and arrays of those values; numbers and objects are not supported.
-/// Differences from the TypeScript code, all outside real record data: text fields must be strings
-/// (TypeScript turns null into the text "null"), a leading byte order mark in restored text is kept
-/// (TypeScript drops it and then fails the target hash check), and the value and UTF-8 failures
+/// Text fields must be strings (null is refused), and a leading byte order mark in restored text is kept. The value and UTF-8 failures
 /// have their own messages.
 /// </summary>
 /// <remarks>

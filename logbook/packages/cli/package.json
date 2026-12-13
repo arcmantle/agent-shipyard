@@ -19,9 +19,7 @@
 		"build:dev": "node ./scripts/build.mjs --development",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"validate:plugin:claude": "node ./scripts/validate-claude-plugin.mjs",
-		"validate:plugin:copilot": "node ./scripts/validate-copilot-plugin.mjs"
+		"typecheck": "tsc --noEmit -p tsconfig.json"
 	},
 	"devDependencies": {
 		"@agent-issues/api-local": "workspace:*",

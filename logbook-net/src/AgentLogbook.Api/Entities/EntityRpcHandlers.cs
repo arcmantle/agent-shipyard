@@ -24,7 +24,7 @@ internal static class EntityRpcHandlers
 	/// <summary>The parameters of a call. A call without <c>params</c> has all fields unset.</summary>
 	private static T ReadParameters<T>(RpcCall call, string method)
 	{
-		// A JSON null for these is not "not set": the TypeScript host refuses it as a value, so this one does too.
+		// A JSON null for these is not "not set": the host refuses it as a value.
 		if (method == EntityRpc.CreateMethod && call.Params is { ValueKind: JsonValueKind.Object } raw)
 		{
 			foreach (var field in new[] { "category", "priority" })

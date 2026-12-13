@@ -27,7 +27,7 @@ internal sealed class BackfillBodiesCommand : EntityCommand
 		var tenant = await BodyBackfill.RunAsync(store, kinds, dryRun, force, cancellationToken);
 		var output = new BackfillBodiesOutput(
 			"backfill-bodies", store.BaseUrl.OriginalString, dryRun, force, kinds, allTenants ? "all-tenants" : "current-tenant", [tenant]);
-		Print(invocation, output, Render(output));
+		PrintInline(invocation, output, Render(output));
 		return 0;
 	}
 

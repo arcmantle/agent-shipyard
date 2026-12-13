@@ -1,8 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": {
-		"command": "auth-logout",
-		"name": "work"
-	}
-}

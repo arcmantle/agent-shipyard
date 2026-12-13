@@ -4,11 +4,11 @@ namespace AgentLogbook.Mcp;
 /// <param name="WorkspaceRoot">The workspace when the MCP client offers no file root.</param>
 /// <param name="GetEnvironmentVariable">The environment of the process.</param>
 /// <param name="ProjectIdentity">An identity from <c>--project-identity</c>. It replaces the identity of the workspace.</param>
-/// <param name="LocalApiLaunch">How to start the Local API host in the background when a storage request finds none.</param>
+/// <param name="PersistConfirmations">Keep the confirmation tokens in files in the workspace: each call is a process of its own (the <c>tool</c> command), and the inspect call and the write call share them.</param>
 /// <param name="ToolVersion">The version that the server reports in its server info.</param>
 public sealed record AgentLogbookMcpOptions(
 	string WorkspaceRoot,
 	Func<string, string?> GetEnvironmentVariable,
 	string ToolVersion,
 	string? ProjectIdentity = null,
-	AgentLogbook.Client.LocalApiLaunch? LocalApiLaunch = null);
+	bool PersistConfirmations = false);

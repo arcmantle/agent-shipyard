@@ -16,6 +16,7 @@ public class PlanEntryStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "other-project");
 		var initiative = await EntityStore.CreateAsync(runtime, Tenant, null, "alice", new CreateEntityRequest { Kind = "initiative", Title = "Owner" });
 		var plan = await EntityStore.CreateAsync(runtime, Tenant, null, "alice", new CreateEntityRequest { Kind = "plan", Title = "Plan", ParentId = initiative.Id, Body = "## Goal\n\nShip.\n\n## Context\n\nWhy." });
 		return new Fixture(runtime, initiative, plan);

@@ -4,7 +4,7 @@
 
 ## Prerequisite
 
-Install the .NET 11 SDK. The SDK includes the .NET 11 runtime that the tool needs. The tool is framework-dependent, so it does not run without that runtime.
+Install the .NET 11 SDK. The SDK includes the .NET 11 runtime that the Local API host needs. The command `agent-logbook` is a native program, so it starts without the runtime. Only `start` and `kanban` run the managed host program of the tool, and that program needs the runtime.
 
 ## Install
 
@@ -40,6 +40,5 @@ Put that line in your shell profile to keep it.
 
 - It has one package and one command. There is no `alb` alias.
 - There is no local tool manifest. Use `--global`.
-- There is no RID-specific package and no Native AOT build.
+- The command is a native AOT program. The package has one native program for each operating system and processor, and `dotnet tool install` takes the one for your machine. The managed host program (the Local API host and the Kanban server) ships in the same package, in the folder `host` next to the native program.
 - There is no npm binary distribution of the .NET tool.
-- It does not replace the TypeScript `agent-issues` command.

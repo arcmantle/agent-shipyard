@@ -13,7 +13,7 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Api.Site;
 
 /// <summary>
-/// The read routes of the website under <c>/api</c>, from <c>site-routes.ts</c> of the TypeScript release. Each route reads through the RPC methods
+/// The read routes of the website under <c>/api</c>. Each route reads through the RPC methods
 /// that the host already has, so a route and its method cannot drift apart. The query parameter <c>project</c> is the project identity of the
 /// request, as the project identity header is for <c>/rpc</c>; <c>tenant</c> may name only the tenant of the login, because this host has one tenant per login.
 /// A record outside the selected project, or one that does not exist, is answered as <c>{ "kind": "unavailable" }</c>.
@@ -217,7 +217,7 @@ internal static partial class SiteRoutes
 
 	private static IResult Invalid(string message) => Results.Text(message, "text/plain; charset=utf-8", statusCode: StatusCodes.Status400BadRequest);
 
-	/// <summary>The body is the JSON of the result and one line feed, as the TypeScript host writes it.</summary>
+	/// <summary>The body is the JSON of the result and one line feed.</summary>
 	private static IResult Json(JsonNode? value) => Results.Text($"{(value is null ? "null" : value.ToJsonString(RpcWire.JsonOptions))}\n", JsonContentType);
 
 	/// <summary>One request of a site route: the login, the query, and the RPC methods that it reads through.</summary>

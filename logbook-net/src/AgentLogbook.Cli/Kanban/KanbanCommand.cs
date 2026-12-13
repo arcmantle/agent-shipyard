@@ -5,7 +5,7 @@ using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Rendering;
-using AgentLogbook.Cli.Serve;
+using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Storage;
 using AgentLogbook.Client;
 
@@ -20,7 +20,7 @@ internal static class KanbanSpecs
 		["agent-logbook kanban [--port <port>] [--serve] [--stop]"],
 		Options:
 		[
-			new OptionSpec("--port <port>", $"Port of the Kanban server (default {KanbanServer.DefaultPort})."),
+			new OptionSpec("--port <port>", $"Port of the Kanban server (default {KanbanEndpoint.DefaultPort})."),
 			new OptionSpec("--serve", "Run the Kanban server in the foreground until it gets a stop request or a termination signal."),
 			new OptionSpec("--stop", "Stop the Kanban server at the port."),
 		],
@@ -43,6 +43,9 @@ internal sealed class KanbanCommand : ICliCommand
 {
 	public const string Name = "kanban";
 
+	/// <summary>How the foreground server starts. The host program sets it; the native client has no server and fails.</summary>
+	internal static Func<int, CancellationToken, Task<IKanbanServer>>? StartKanbanServer { get; set; }
+
 	private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(3);
 
 	public CommandSpec Spec => KanbanSpecs.Kanban;
@@ -51,7 +54,7 @@ internal sealed class KanbanCommand : ICliCommand
 	{
 		try
 		{
-			var port = ParsePort(invocation.Parse.GetValue<string>("--port")) ?? KanbanServer.DefaultPort;
+			var port = ParsePort(invocation.Parse.GetValue<string>("--port")) ?? KanbanEndpoint.DefaultPort;
 			var serve = invocation.Parse.GetValue<bool>("--serve");
 			if (invocation.Parse.GetValue<bool>("--stop"))
 			{
@@ -60,7 +63,7 @@ internal sealed class KanbanCommand : ICliCommand
 					throw new CommandInputException("--serve and --stop cannot be used together.");
 				}
 
-				var result = KanbanServer.StopAsync(port).GetAwaiter().GetResult();
+				var result = KanbanEndpoint.StopAsync(port).GetAwaiter().GetResult();
 				Print(invocation, result, StopText(result));
 				return 0;
 			}
@@ -70,7 +73,7 @@ internal sealed class KanbanCommand : ICliCommand
 				return ServeAsync(port).GetAwaiter().GetResult();
 			}
 
-			var info = StartBackgroundAsync(port, ServeLaunch.Current(), OpenUrl, StartupTimeout, CancellationToken.None).GetAwaiter().GetResult();
+			var info = StartBackgroundAsync(port, ToolLaunch.Current(), OpenUrl, StartupTimeout, CancellationToken.None).GetAwaiter().GetResult();
 			Print(invocation, info, $"Opened Kanban at {info.Url}");
 			return 0;
 		}
@@ -80,6 +83,9 @@ internal sealed class KanbanCommand : ICliCommand
 		}
 	}
 
+	private static Task<IKanbanServer> StartServer(int port, CancellationToken cancellationToken) =>
+		(StartKanbanServer ?? throw new KanbanStartupException("This program does not run the Kanban server. Run it through the host program of the tool."))(port, cancellationToken);
+
 	/// <summary>Runs the server until a stop request or a termination signal ends it.</summary>
 	internal static async Task<int> ServeAsync(int port)
 	{
@@ -87,7 +93,7 @@ internal sealed class KanbanCommand : ICliCommand
 		using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, context => Cancel(context, shutdown));
 		using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context => Cancel(context, shutdown));
 
-		await using var server = await KanbanServer.StartAsync(port, shutdown.Token);
+		await using var server = await StartServer(port, shutdown.Token);
 		try
 		{
 			await Task.WhenAny(server.StopRequested, Task.Delay(Timeout.Infinite, shutdown.Token));
@@ -111,8 +117,8 @@ internal sealed class KanbanCommand : ICliCommand
 		TimeSpan timeout,
 		CancellationToken cancellationToken)
 	{
-		// The launch of the Local API host ends in its `serve` word. The Kanban server starts the same program with its own words.
-		var arguments = launch.Arguments.Take(launch.Arguments.Count - 1).Concat([Name, "--serve", "--port", port.ToString(CultureInfo.InvariantCulture)]).ToList();
+		// The Kanban server starts the same program with its own words.
+		var arguments = launch.Arguments.Concat([Name, "--serve", "--port", port.ToString(CultureInfo.InvariantCulture)]).ToList();
 		var startInfo = new ProcessStartInfo(launch.FileName)
 		{
 			UseShellExecute = false,
@@ -130,7 +136,7 @@ internal sealed class KanbanCommand : ICliCommand
 		// The detached server runs on its own. The command does not read its output, so close the pipes it holds.
 		process.StandardInput.Close();
 
-		var url = $"http://{KanbanServer.Host}:{port}";
+		var url = $"http://{KanbanEndpoint.Host}:{port}";
 		using var client = new HttpClient { Timeout = TimeSpan.FromMilliseconds(500) };
 		using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		deadline.CancelAfter(timeout);
@@ -138,10 +144,10 @@ internal sealed class KanbanCommand : ICliCommand
 		{
 			while (!deadline.IsCancellationRequested)
 			{
-				if (await KanbanServer.IsHealthyAsync(client, url, deadline.Token))
+				if (await KanbanEndpoint.IsHealthyAsync(client, url, deadline.Token))
 				{
 					openUrl(url);
-					return new KanbanServerInfo(KanbanServer.Host, port, url);
+					return new KanbanServerInfo(KanbanEndpoint.Host, port, url);
 				}
 
 				await Task.Delay(25, deadline.Token);

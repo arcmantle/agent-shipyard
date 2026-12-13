@@ -3,7 +3,7 @@ namespace AgentLogbook.Core.Identity;
 /// <summary>
 /// The namespace text that every derived stable ID hashes first. They are fixed data-format values of
 /// the retained agent-issues format, not product names: a change gives different IDs for the same
-/// input and breaks the TypeScript storage-driver contract suite. They are the only names that keep
+/// input and breaks the storage contract tests. They are the only names that keep
 /// the old product name.
 /// </summary>
 public static class IdentityNamespaces

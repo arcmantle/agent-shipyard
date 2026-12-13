@@ -10,11 +10,10 @@ using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Init;
 using AgentLogbook.Cli.Instructions;
 using AgentLogbook.Cli.Kanban;
-using AgentLogbook.Cli.Site;
 using AgentLogbook.Cli.Metadata;
+using AgentLogbook.Cli.Migrate;
 using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
-using AgentLogbook.Cli.Serve;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Instructions;
 using AgentLogbook.Mcp;
@@ -33,6 +32,9 @@ public static class CliApp
 	/// </summary>
 	public static string Version { get; } = ResolveVersion();
 
+	/// <summary>The release version, also for a development build. The plugin files in the git repository carry this version, so a build does not change them.</summary>
+	public static string ReleaseVersion { get; } = typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+
 	private static string ResolveVersion()
 	{
 		var assembly = typeof(CliApp).Assembly;
@@ -45,16 +47,15 @@ public static class CliApp
 	/// <summary>The commands that this release implements. Add a command here and it joins help, schema discovery, and the tree.</summary>
 	public static CommandCatalog Catalog { get; } = new(
 	[
-		// The order of the general help. It follows the TypeScript list; the commands that only this release has stand where the list is closest to their topic.
+		// The order of the general help.
 		new InstructionCommand(),
 		new SqlCommand(),
-		new ContextCommand(),
-		new CommentCommand(),
-		new IssueBreakdownCommand(),
-		new PlanEntryCommand(),
 		new InitCommand(),
 		new CurrentTenantCommand(),
 		new ProjectIdentityCommand(),
+		new ProjectAddCommand(),
+		new ProjectListCommand(),
+		new ProjectRemoveCommand(),
 		new ListTenantsCommand(),
 		new DeleteTenantCommand(),
 		new RenameTenantCommand(),
@@ -64,28 +65,16 @@ public static class CliApp
 		new AuthStatusCommand(),
 		new AuthSwitchCommand(),
 		new CloudMigrateCommand(),
+		new LegacyImportCommand(),
 		new BackfillBodiesCommand(),
-		new CreateCommand(),
-		new ArchiveCommand(),
-		new HistoryCommand(),
-		new RestoreCommand(),
-		new DeleteCommand(),
 		new ExportCommand(),
 		new ImportCommand(),
-		new MoveCommand(),
-		new RelationsCommand(),
-		new NextWorkCommand(),
-		new OrphansCommand(),
+		new StartCommand(),
+		new StopCommand(),
 		new StatusCommand(),
-		new EditCommand(),
-		new LinkCommand(),
-		new UnlinkCommand(),
-		new ShowCommand(),
-		new ListCommand(),
-		new HostCommand(),
 		new KanbanCommand(),
 		new PluginInstallCommand(),
-		new SiteCommand(),
+		new PluginExportCommand(),
 		new HelpCommand(),
 		new SchemaCommand(),
 		new CapabilitiesCommand(),
@@ -102,11 +91,12 @@ public static class CliApp
 		TextWriter stderr,
 		CancellationToken shutdown,
 		string? workingDirectory = null,
-		Func<string, string?>? getEnvironmentVariable = null) =>
+		Func<string, string?>? getEnvironmentVariable = null,
+		TextReader? stdin = null) =>
 		args switch
 		{
 			[McpLaunch.Flag, ..] => RunMcpAsync(args[1..], stderr, workingDirectory, getEnvironmentVariable, shutdown),
-			[ServeCommand.Name, ..] => ServeCommand.RunAsync(args[1..], stdout, stderr, getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
+			[Tool.ToolCommand.Name, ..] => Tool.ToolCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			_ => Task.FromResult(Run(args, stdout, stderr, workingDirectory, getEnvironmentVariable)),
 		};
 
@@ -141,8 +131,7 @@ public static class CliApp
 				workingDirectory ?? Directory.GetCurrentDirectory(),
 				getEnvironmentVariable ?? Environment.GetEnvironmentVariable,
 				Version,
-				projectIdentity,
-				ServeLaunch.Current()),
+				projectIdentity),
 			shutdown);
 		return 0;
 	}

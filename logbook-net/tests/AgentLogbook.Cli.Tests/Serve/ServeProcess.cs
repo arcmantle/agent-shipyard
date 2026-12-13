@@ -5,7 +5,7 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Tests.Serve;
 
-/// <summary>Runs <c>agent-logbook serve</c> as a real process with its own Shipyard data folder.</summary>
+/// <summary>Runs <c>agent-logbook start --foreground</c> as a real process with its own Shipyard data folder.</summary>
 internal sealed class ServeProcess : IAsyncDisposable
 {
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
@@ -38,9 +38,9 @@ internal sealed class ServeProcess : IAsyncDisposable
 	internal static string NewShipyardHome() => Directory.CreateTempSubdirectory("serve-shipyard-").FullName;
 
 	internal static ServeProcess Start(string shipyardHome, params (string Name, string Value)[] extraEnvironment) =>
-		StartCommand(["serve"], shipyardHome, extraEnvironment);
+		StartCommand(["start", "--foreground", "--port", AutoStart.CliProcess.FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture)], shipyardHome, extraEnvironment);
 
-	/// <summary>Runs a command of the tool that keeps the Local API host in the foreground, such as <c>site --foreground</c>.</summary>
+	/// <summary>Runs a command of the tool that keeps the Local API host in the foreground, such as <c>start --foreground --port 48400</c>.</summary>
 	internal static ServeProcess StartCommand(string[] words, string shipyardHome, params (string Name, string Value)[] extraEnvironment)
 	{
 		var info = FakeTool.StartInfo(words);
@@ -53,7 +53,7 @@ internal sealed class ServeProcess : IAsyncDisposable
 			info.Environment[name] = value;
 		}
 
-		var started = Process.Start(info) ?? throw new InvalidOperationException("The serve process did not start.");
+		var started = Process.Start(info) ?? throw new InvalidOperationException("The foreground host process did not start.");
 		var serve = new ServeProcess(shipyardHome, started);
 		started.BeginOutputReadLine();
 		started.BeginErrorReadLine();
@@ -80,7 +80,7 @@ internal sealed class ServeProcess : IAsyncDisposable
 			await Task.Delay(50);
 		}
 
-		throw new TimeoutException($"The serve process published no discovery file in {StartTimeout}.{Environment.NewLine}{Output}{Error}");
+		throw new TimeoutException($"The foreground host process published no discovery file in {StartTimeout}.{Environment.NewLine}{Output}{Error}");
 	}
 
 	internal async Task<int> WaitForExitAsync()

@@ -12,7 +12,6 @@ import {
 	type EntityKind
 } from "@agent-issues/core";
 import { DEFAULT_CONTEXT_KEY } from "@agent-issues/api-local";
-import { AGENT_HOSTS } from "./commands/plugin.js";
 
 type OptionSpec = {
 	name: string;
@@ -439,30 +438,6 @@ const COMMAND_SPECS: CommandSpec[] = [
 		output: {
 			human: ["Initialized data store at <dbPath>"],
 			json: ["command", "dbPath", "status"]
-		}
-	},
-	{
-		name: "agent init",
-		summary: "Install the Agent Issues plugin for Copilot CLI or Claude Code.",
-		usage: ["agent-issues agent init [--host <copilot|claude>]"],
-		options: [
-			{
-				name: "--host",
-				description: "Host CLI that installs the plugin. Default: copilot.",
-				allowedValues: AGENT_HOSTS
-			}
-		],
-		examples: [
-			"agent-issues agent init",
-			"agent-issues agent init --host claude"
-		],
-		notes: [
-			"Install agent-issues and agent-issues-mcp globally before you run this command.",
-			"The selected host CLI must be installed and available on PATH."
-		],
-		output: {
-			human: ["Installed the Agent Issues plugin for <host>."],
-			json: ["command", "host", "marketplace", "plugin"]
 		}
 	},
 	{

@@ -26,6 +26,7 @@ public class MigrationBundleStoreTests
 
 	private static async Task<(string ProjectId, string IssueId)> FillSourceAsync(NpgsqlDataSource runtime)
 	{
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, Project);
 		var initiative = await EntityStore.CreateAsync(runtime, Source, Project, Actor, new CreateEntityRequest { Kind = "initiative", Title = "Initiative", Body = "One" });
 		var issue = await EntityStore.CreateAsync(runtime, Source, Project, Actor, new CreateEntityRequest { Kind = "issue", Title = "Issue", ParentId = initiative.Id });
 		await EntityStore.UpdateAsync(
@@ -34,6 +35,7 @@ public class MigrationBundleStoreTests
 		await EntityStore.CreateIssueCommentAsync(runtime, Source, Project, Actor, new CreateIssueCommentRequest { IssueId = issue.Id, Body = "A comment" });
 		await EntityStore.UpsertContextAsync(runtime, Source, Project, Actor, new UpsertContextRequest(null, "Language", "Terms.", null, null, null));
 		await EntityStore.DefineContextTermAsync(runtime, Source, Project, Actor, new DefineContextTermRequest(null, "Order", "A request.", ["Sale"], null, null, null));
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, "Other");
 		await EntityStore.CreateAsync(runtime, Source, "Other", Actor, new CreateEntityRequest { Kind = "issue", Title = "Excluded issue" });
 		var projectId = (await CanonicalChainStore.ExportAsync(runtime, Source)).Entities.Single(chain => chain.Head.Id == initiative.Id).Head.ProjectId!;
 		return (projectId, issue.Id);

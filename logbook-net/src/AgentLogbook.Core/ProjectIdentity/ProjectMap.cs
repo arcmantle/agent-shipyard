@@ -1,0 +1,247 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using AgentLogbook.Core.ShipyardData;
+
+namespace AgentLogbook.Core.ProjectIdentity;
+
+/// <summary>The paths of one project in the map file.</summary>
+public sealed record ProjectMapEntry(List<string> Paths);
+
+/// <summary>The content of the map file: each project name has the folders of that project.</summary>
+public sealed record ProjectMapDocument(Dictionary<string, ProjectMapEntry> Projects);
+
+/// <summary>A folder of the map that holds the folder that a command runs in.</summary>
+public readonly record struct ProjectMapMatch(string Project, string Path);
+
+/// <summary>The map file of the user is not usable, or a change to it is not allowed.</summary>
+public sealed class ProjectMapException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// The local map from project names to folders. A project can have many folders (clones, worktrees); a folder belongs to one project.
+/// A folder is in a project when it is one of the folders of the map or is below one. When folders are nested, the longest one wins.
+/// This is the only thing that decides the project of a folder.
+/// </summary>
+public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
+{
+	/// <summary>The generated JSON metadata of the file: web names, indented.</summary>
+	[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
+	[JsonSerializable(typeof(ProjectMapDocument))]
+	private sealed partial class MapJson : JsonSerializerContext;
+
+	private static readonly StringComparison PathComparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+	/// <summary>
+	/// The full physical path of a folder without a closing separator: a symbolic link in the path is followed, so the folder that a user
+	/// writes and the working folder that the system reports (for example /var and /private/var on macOS) compare as equal.
+	/// </summary>
+	public static string Normalize(string path) => Normalize(path, 0);
+
+	private static string Normalize(string path, int depth)
+	{
+		var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+		var root = Path.GetPathRoot(full) ?? string.Empty;
+		var segments = full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+		var current = root;
+		for (var index = 0; index < segments.Length; index++)
+		{
+			current = Path.Combine(current, segments[index]);
+			var info = new DirectoryInfo(current);
+			if (depth < 16 && info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+			{
+				// The target can run through other links (a link to /var/x where /var is a link): resolve the whole path again. The depth stops a loop of links.
+				var rest = string.Join(Path.DirectorySeparatorChar, segments.Skip(index + 1));
+				return Normalize(rest.Length == 0 ? target.FullName : Path.Combine(target.FullName, rest), depth + 1);
+			}
+		}
+
+		return current;
+	}
+
+	/// <summary>Each project name with its folders, in the order of the file.</summary>
+	public IReadOnlyDictionary<string, IReadOnlyList<string>> Load()
+	{
+		var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+		foreach (var (name, entry) in Read().Projects)
+		{
+			result[name] = entry.Paths;
+		}
+
+		return result;
+	}
+
+	/// <summary>The project of <paramref name="directory"/>, or null when no folder of the map holds it.</summary>
+	public ProjectMapMatch? Find(string directory)
+	{
+		var target = Normalize(directory);
+		ProjectMapMatch? best = null;
+		foreach (var (name, entry) in Read().Projects)
+		{
+			foreach (var path in entry.Paths)
+			{
+				if (IsSameOrBelow(target, path) && (best is null || path.Length > best.Value.Path.Length))
+				{
+					best = new ProjectMapMatch(name, path);
+				}
+			}
+		}
+
+		return best;
+	}
+
+	/// <summary>The project that has exactly this folder in the map, or null.</summary>
+	public string? OwnerOf(string path)
+	{
+		var normalized = Normalize(path);
+		return Read().Projects.FirstOrDefault(project => project.Value.Paths.Any(existing => string.Equals(existing, normalized, PathComparison))).Key;
+	}
+
+	/// <summary>Adds a folder to a project. A new name makes a new project entry. A folder that belongs to another project is refused.</summary>
+	public void Add(string project, string path)
+	{
+		project = project.Trim();
+		if (project.Length == 0)
+		{
+			throw new ProjectMapException("A project name cannot be empty.");
+		}
+
+		var normalized = Normalize(path);
+		using var _ = Lock();
+		var document = Read();
+		foreach (var (name, entry) in document.Projects)
+		{
+			if (!string.Equals(name, project, StringComparison.OrdinalIgnoreCase) && entry.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
+			{
+				throw new ProjectMapException($"The folder {normalized} already belongs to the project \"{name}\".");
+			}
+		}
+
+		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project, StringComparison.OrdinalIgnoreCase)) ?? project;
+		if (!document.Projects.TryGetValue(key, out var current))
+		{
+			current = new ProjectMapEntry([]);
+			document.Projects[key] = current;
+		}
+
+		if (!current.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
+		{
+			current.Paths.Add(normalized);
+		}
+
+		Write(document);
+	}
+
+	/// <summary>
+	/// Removes one folder of a project, or the whole project when <paramref name="path"/> is null. A project with no folders left is removed.
+	/// Gives false when there was nothing to remove. The data of the project in the tracker is not touched.
+	/// </summary>
+	public bool Remove(string project, string? path)
+	{
+		using var _ = Lock();
+		var document = Read();
+		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project.Trim(), StringComparison.OrdinalIgnoreCase));
+		if (key is null)
+		{
+			return false;
+		}
+
+		if (path is null)
+		{
+			document.Projects.Remove(key);
+		}
+		else
+		{
+			var normalized = Normalize(path);
+			if (document.Projects[key].Paths.RemoveAll(existing => string.Equals(existing, normalized, PathComparison)) == 0)
+			{
+				return false;
+			}
+
+			if (document.Projects[key].Paths.Count == 0)
+			{
+				document.Projects.Remove(key);
+			}
+		}
+
+		Write(document);
+		return true;
+	}
+
+	/// <summary>Holds a lock file while the map is read, changed and written, so two processes that add a folder at the same time both keep their change.</summary>
+	private FileStream Lock()
+	{
+		folder.EnsureExists();
+		var path = Path.Combine(folder.Path, $"{ShipyardLogbookFolder.ProjectMapFileName}.lock");
+		var deadline = DateTime.UtcNow.AddSeconds(10);
+		while (true)
+		{
+			try
+			{
+				return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+			}
+			catch (IOException) when (DateTime.UtcNow < deadline)
+			{
+				Thread.Sleep(25);
+			}
+			catch (IOException exception)
+			{
+				throw new ProjectMapException($"The project map {folder.ProjectMapFile} is locked by another process: {exception.Message}", exception);
+			}
+		}
+	}
+
+	private static bool IsSameOrBelow(string target, string root)
+	{
+		if (!target.StartsWith(root, PathComparison))
+		{
+			return false;
+		}
+
+		return target.Length == root.Length || target[root.Length] == Path.DirectorySeparatorChar || root.EndsWith(Path.DirectorySeparatorChar);
+	}
+
+	private ProjectMapDocument Read()
+	{
+		if (!File.Exists(folder.ProjectMapFile))
+		{
+			return new ProjectMapDocument(new Dictionary<string, ProjectMapEntry>(StringComparer.OrdinalIgnoreCase));
+		}
+
+		try
+		{
+			var document = JsonSerializer.Deserialize(File.ReadAllText(folder.ProjectMapFile), MapJson.Default.ProjectMapDocument);
+			var projects = new Dictionary<string, ProjectMapEntry>(StringComparer.OrdinalIgnoreCase);
+			foreach (var (name, entry) in document?.Projects ?? [])
+			{
+				if (entry?.Paths is null || entry.Paths.Any(string.IsNullOrWhiteSpace))
+				{
+					throw new JsonException($"The project \"{name}\" has no list of folders.");
+				}
+
+				// A folder that a person wrote by hand is compared in the same form as the folder of a command.
+				projects.Add(name, new ProjectMapEntry(entry.Paths.Select(stored => Normalize(stored)).Distinct().ToList()));
+			}
+
+			return new ProjectMapDocument(projects);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+		{
+			// A broken file is never replaced silently: the user keeps their map and fixes the file.
+			throw new ProjectMapException($"The project map {folder.ProjectMapFile} cannot be read: {exception.Message}", exception);
+		}
+	}
+
+	private void Write(ProjectMapDocument document)
+	{
+		folder.EnsureExists();
+		var temporary = Path.Combine(folder.Path, $"{ShipyardLogbookFolder.ProjectMapFileName}.{Guid.NewGuid():N}.tmp");
+		try
+		{
+			File.WriteAllText(temporary, JsonSerializer.Serialize(document, MapJson.Default.ProjectMapDocument));
+			File.Move(temporary, folder.ProjectMapFile, overwrite: true);
+		}
+		finally
+		{
+			File.Delete(temporary);
+		}
+	}
+}

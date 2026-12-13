@@ -13,7 +13,7 @@ internal sealed partial class AgentLogbookTools
 			var selected = BodyBackfill.ValidateKinds(kinds);
 			var impact = await BodyBackfill.RunAsync(store, selected, dryRun: true, force: force ?? false, cancellationToken);
 			var confirmation = confirmations.Issue("body_backfill", ("kinds", selected), ("force", force ?? false));
-			return new { impact, confirmationToken = confirmation.Token, expiresAt = confirmation.ExpiresAt };
+			return McpJson.Object(("impact", impact), ("confirmationToken", confirmation.Token), ("expiresAt", confirmation.ExpiresAt));
 		}, cancellationToken);
 
 	public Task<CallToolResult> BodyBackfillAsync(McpServer server, string confirmationToken, string[]? kinds = null, bool? force = null, CancellationToken cancellationToken = default) =>

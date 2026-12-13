@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"--snapshot-digest is required for issue-breakdown approve.\"}\n",
-	"stdout": ""
-}

@@ -72,6 +72,23 @@ public sealed record MigrationRecordCounts(
 	int InstructionPersonalFragments,
 	int InstructionHistory)
 {
+	/// <summary>The counts of the records that a bundle holds. A revision entry is one delta of any chain.</summary>
+	public static MigrationRecordCounts Of(MigrationBundle bundle) => new(
+		bundle.Chains.Entities.Count,
+		bundle.Relations.Count,
+		bundle.Chains.Contexts.Count,
+		bundle.Chains.ContextTerms.Count,
+		bundle.Chains.IssueComments.Count,
+		bundle.Chains.PlanEntries.Count,
+		bundle.Chains.CompletionObservations?.Count ?? 0,
+		bundle.Chains.Entities.Sum(chain => chain.Deltas.Count) + bundle.Chains.Contexts.Sum(chain => chain.Deltas.Count) + bundle.Chains.ContextTerms.Sum(chain => chain.Deltas.Count)
+			+ bundle.Chains.IssueComments.Sum(chain => chain.Deltas.Count) + bundle.Chains.PlanEntries.Sum(chain => chain.Deltas.Count),
+		bundle.IssueBreakdownDrafts.Count,
+		bundle.ProjectSettings.Count,
+		bundle.Instructions.Overrides.Count,
+		bundle.Instructions.PersonalFragments.Count,
+		bundle.Instructions.History.Count);
+
 	/// <summary>The names (as on the wire) of the features whose counts differ.</summary>
 	public static IReadOnlyList<string> Differences(MigrationRecordCounts source, MigrationRecordCounts destination)
 	{
@@ -106,7 +123,7 @@ public static class MigrationBundles
 	/// <summary>The author of a record that an old store wrote before it had users.</summary>
 	public const string ReservedSystemAuthor = "system";
 
-	/// <summary>Checks that every section of a decoded bundle is present, as the TypeScript decoder does.</summary>
+	/// <summary>Checks that every section of a decoded bundle is present.</summary>
 	/// <exception cref="SynchronizeException">A section is missing.</exception>
 	public static MigrationBundle Require(MigrationBundle? bundle)
 	{

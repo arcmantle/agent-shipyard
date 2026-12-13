@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Cannot delete <uuid#1> while it still has outgoing relations. Unlink or delete dependents first.\"}\n",
-	"stdout": ""
-}

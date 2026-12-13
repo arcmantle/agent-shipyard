@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Packs Arcmantle.AgentLogbook, installs it into an isolated tool directory,
 # runs agent-logbook --version and project-identity, checks the installed commands, and uninstalls it.
+# The package is a pointer package plus one native AOT package for each runtime identifier. The pack here builds only the identifier of this machine.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,21 +12,28 @@ feed="$work/feed"
 tool_path="$work/tools"
 mkdir -p "$feed"
 
-dotnet pack "$root/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" -c Release -o "$feed" --nologo -v quiet
+rid="$(dotnet --info | sed -n 's/^ *RID: *//p')"
+dotnet pack "$root/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj" -c Release -o "$feed" --nologo -v quiet \
+	-p:ToolPackageRuntimeIdentifiers="$rid" -p:RuntimeIdentifiers="$rid"
 
-package="$(ls "$feed"/Arcmantle.AgentLogbook.*.nupkg)"
+# The pointer package has a numeric version after the name. The package of a runtime identifier has the identifier first.
+package="$(ls "$feed"/Arcmantle.AgentLogbook.[0-9]*.nupkg)"
 version="$(basename "$package" .nupkg)"
 version="${version#Arcmantle.AgentLogbook.}"
+rid_package="$feed/Arcmantle.AgentLogbook.$rid.$version.nupkg"
+[ -f "$rid_package" ] || { echo "FAIL: no package for $rid" >&2; exit 1; }
 
-# The package must be one framework-dependent "any" tool package: no RID-specific layout.
-listing="$(unzip -l "$package")"
-settings="$(unzip -p "$package" tools/net11.0/any/DotnetToolSettings.xml)" \
-	|| { echo "FAIL: package is not an 'any' tool package" >&2; exit 1; }
-if grep -qE '/(osx|linux|win)-' <<<"$listing"; then
-	echo "FAIL: package contains a RID-specific layout" >&2; exit 1
-fi
+# The package of this machine names the command, holds the native program, and holds the managed host program in a folder next to it. It has no managed command line.
+settings="$(unzip -p "$rid_package" "tools/any/$rid/DotnetToolSettings.xml")" \
+	|| { echo "FAIL: package of $rid has no DotnetToolSettings.xml" >&2; exit 1; }
 grep -q 'Name="agent-logbook"' <<<"$settings" \
 	|| { echo "FAIL: tool command is not agent-logbook" >&2; exit 1; }
+listing="$(unzip -l "$rid_package")"
+grep -q "tools/any/$rid/host/AgentLogbook.LocalHost.dll" <<<"$listing" \
+	|| { echo "FAIL: package has no host program" >&2; exit 1; }
+if grep -q "tools/any/$rid/AgentLogbook.Cli.dll" <<<"$listing"; then
+	echo "FAIL: package has a managed command line next to the native program" >&2; exit 1
+fi
 
 dotnet tool install Arcmantle.AgentLogbook --tool-path "$tool_path" \
 	--add-source "$feed" --version "$version" --ignore-failed-sources >/dev/null
@@ -61,28 +69,27 @@ if "$tool" help nosuch >/dev/null 2>&1; then
 	echo "FAIL: help for an unknown command exited 0" >&2; exit 1
 fi
 
-# project-identity reads the workspace only: no PostgreSQL and no Local API host run here.
+# project-identity reads the project map only: no PostgreSQL and no Local API host run here. The map is in a folder of this run, not in the home of the user.
+export AGENT_SHIPYARD_HOME="$work/shipyard"
 workspace="$work/workspace/My Project"
-mkdir -p "$workspace"
+mkdir -p "$workspace/src"
 touch "$workspace/pnpm-workspace.yaml"
-identity() { (cd "$workspace" && env -u AGENT_SHIPYARD_PROJECT_IDENTITY -u AGENT_ISSUES_PROJECT_IDENTITY "$tool_path/agent-logbook" project-identity --json); }
-expect_identity() {
-	local actual
-	actual="$(identity)"
-	[ "$actual" = "{\"command\":\"project-identity\",\"identity\":\"$1\",\"source\":\"$2\"}" ] \
-		|| { echo "FAIL: project-identity printed '$actual', expected $1 from $2" >&2; exit 1; }
-}
-expect_identity my-project folder-name
-echo '{"projectIdentity":"Old File"}' > "$workspace/.agent-issues.json"
-expect_identity old-file project-file
-echo '{"projectIdentity":"New File"}' > "$workspace/.agent-shipyard.json"
-expect_identity new-file project-file
-[ "$(cd "$workspace" && AGENT_ISSUES_PROJECT_IDENTITY="Old Env" "$tool_path/agent-logbook" project-identity --json)" \
-	= '{"command":"project-identity","identity":"old-env","source":"environment"}' ] \
-	|| { echo "FAIL: old environment variable not applied" >&2; exit 1; }
-[ "$(cd "$workspace" && AGENT_SHIPYARD_PROJECT_IDENTITY="New Env" AGENT_ISSUES_PROJECT_IDENTITY="Old Env" "$tool_path/agent-logbook" project-identity --json)" \
-	= '{"command":"project-identity","identity":"new-env","source":"environment"}' ] \
-	|| { echo "FAIL: new environment variable does not win" >&2; exit 1; }
+echo '{"projectIdentity":"Old File"}' > "$workspace/.agent-shipyard.json"
+identity() { (cd "${2:-$workspace}" && env -u AGENT_SHIPYARD_PROJECT_IDENTITY -u AGENT_ISSUES_PROJECT_IDENTITY "$tool_path/agent-logbook" project-identity --json); }
+if identity >/dev/null 2>&1; then
+	echo "FAIL: project-identity gave a project for a folder that is not in the project map" >&2; exit 1
+fi
+# project add makes the project on the server, and no host runs here, so the map file is written as the command writes it.
+mkdir -p "$AGENT_SHIPYARD_HOME/logbook"
+printf '{"projects":{"My Project":{"paths":["%s"]}}}' "$(cd "$workspace" && pwd -P)" > "$AGENT_SHIPYARD_HOME/logbook/projects.json"
+actual="$(identity x "$workspace/src")"
+case "$actual" in
+	*'"identity":"My Project"'*'"source":"map"'*) ;;
+	*) echo "FAIL: project-identity printed '$actual', expected My Project from the map" >&2; exit 1 ;;
+esac
+[ "$(cd "$workspace" && AGENT_SHIPYARD_PROJECT_IDENTITY="From Env" "$tool_path/agent-logbook" project-identity --json)" \
+	= '{"command":"project-identity","identity":"From Env","source":"environment","path":null}' ] \
+	|| { echo "FAIL: environment variable not applied" >&2; exit 1; }
 
 # The installed command serves MCP over standard input and output. Standard output holds protocol messages only; no API host runs here.
 mcp_output="$(cd "$workspace" && {
@@ -97,7 +104,7 @@ mcp_output="$(cd "$workspace" && {
 grep -q "\"name\":\"agent-logbook\",\"version\":\"$version\"" <<<"$mcp_output" || { echo "FAIL: --mcp server info lacks the tool name and version" >&2; exit 1; }
 grep -q '"name":"project_identity"' <<<"$mcp_output" && grep -q '"name":"resource_show"' <<<"$mcp_output" \
 	|| { echo "FAIL: --mcp did not list its tools" >&2; exit 1; }
-grep -q '"projectIdentity":"new-file"' <<<"$mcp_output" || { echo "FAIL: --mcp project_identity did not resolve the workspace identity" >&2; exit 1; }
+grep -q '"projectIdentity":"My Project"' <<<"$mcp_output" || { echo "FAIL: --mcp project_identity did not resolve the workspace identity" >&2; exit 1; }
 if "$tool_path/agent-logbook" --mcp --bogus </dev/null >/dev/null 2>&1; then
 	echo "FAIL: --mcp with an unknown argument exited 0" >&2; exit 1
 fi
@@ -107,7 +114,8 @@ IFS=. read -r major minor patch <<<"${version%%-*}"
 update_version="$major.$minor.$((patch + 1))"
 update_feed="$work/update-feed"
 mkdir -p "$update_feed"
-dotnet pack "$root/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" -c Release -o "$update_feed" --nologo -v quiet \
+dotnet pack "$root/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj" -c Release -o "$update_feed" --nologo -v quiet \
+	-p:ToolPackageRuntimeIdentifiers="$rid" -p:RuntimeIdentifiers="$rid" \
 	-p:Version="$update_version" -p:InformationalVersion="$update_version"
 dotnet tool update Arcmantle.AgentLogbook --tool-path "$tool_path" \
 	--add-source "$update_feed" --version "$update_version" --ignore-failed-sources >/dev/null

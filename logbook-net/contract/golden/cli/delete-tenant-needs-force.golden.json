@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"`delete-tenant` requires `--force`.\"}\n",
-	"stdout": ""
-}

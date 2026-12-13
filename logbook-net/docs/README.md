@@ -26,7 +26,7 @@ The production API host and its container image do not exist before the approved
 
 ## Sign in again (available after cutover)
 
-The production service uses a new, empty database. It has no data and no login of the old service. After the cutover, sign in again with `agent-logbook auth login`. See [Auth](auth.md).
+The production service uses a new, empty database. It has no data and no saved login. After the cutover, sign in with `agent-logbook auth login`. See [Auth](auth.md).
 
 ## Terms
 
@@ -35,3 +35,4 @@ The production service uses a new, empty database. It has no data and no login o
 - **Development API host**: the API host that the Aspire AppHost starts for development.
 - **Shipyard data folder**: `~/.agent-shipyard`. Set `AGENT_SHIPYARD_HOME` to use another folder. Logbook writes only in the `logbook/` subfolder.
 - **Local plugin folder**: `logbook/plugin/` in the Shipyard data folder. `agent-logbook plugin install` writes it.
+- **Committed plugin**: `plugins/agent-logbook/` at the root of the git repository, with the marketplace files for Claude Code, GitHub Copilot and Codex. `agent-logbook plugin export` writes it.

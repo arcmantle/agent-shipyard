@@ -61,6 +61,12 @@ internal sealed class McpProcess : IAsyncDisposable
 			info.Environment.Remove(name);
 		}
 
+		// A test that writes a project map in its Shipyard home tests the map. Every other test gets one project through the environment.
+		if (shipyardHome is null || !File.Exists(System.IO.Path.Combine(shipyardHome, "logbook", ShipyardLogbookFolder.ProjectMapFileName)))
+		{
+			info.Environment["AGENT_SHIPYARD_PROJECT_IDENTITY"] = "test-project";
+		}
+
 		if (shipyardHome is not null)
 		{
 			info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;

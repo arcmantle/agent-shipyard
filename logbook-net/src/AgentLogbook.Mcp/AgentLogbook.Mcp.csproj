@@ -3,6 +3,8 @@
     <AssemblyName>AgentLogbook.Mcp</AssemblyName>
     <RootNamespace>AgentLogbook.Mcp</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- The native client uses this library: the analyzers report code that needs reflection or runtime code generation. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="UiResources/plan-preview.js" LogicalName="AgentLogbook.Mcp.UiResources.plan-preview.js" />

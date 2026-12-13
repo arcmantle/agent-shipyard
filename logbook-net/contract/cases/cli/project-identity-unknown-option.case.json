@@ -1,8 +1,0 @@
-{
-	"id": "cli/project-identity-unknown-option",
-	"surface": "cli",
-	"workspace": { "folder": "default-project" },
-	"argv": ["project-identity","--bogus"],
-	"stdout": "text",
-	"expectExitCode": 1
-}

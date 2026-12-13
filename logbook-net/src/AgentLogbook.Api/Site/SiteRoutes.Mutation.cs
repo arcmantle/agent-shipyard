@@ -14,7 +14,7 @@ namespace AgentLogbook.Api.Site;
 
 /// <summary>
 /// <c>POST /api/project-mutation</c>: one write RPC method of the website, answered as <c>{ "event": ..., "result": ... }</c>. The event names what the
-/// write changed, as <c>change-events.ts</c> of the TypeScript release computes it: once before and once after the write, then merged.
+/// write changed: once before and once after the write, then merged.
 /// The route accepts only the methods of <see cref="MutationMethods"/> that this release registers. A failed method answers HTTP 500 with its message as text.
 /// </summary>
 internal static partial class SiteRoutes
@@ -69,7 +69,7 @@ internal static partial class SiteRoutes
 			await result.ExecuteAsync(context);
 		};
 
-		// The POST route carries the contract. The route without a method answers every other method as text, as the TypeScript host does.
+		// The POST route carries the contract. The route without a method answers every other method as text.
 		endpoints.MapMethods("/api/project-mutation", [HttpMethods.Post], handler).Describe(new SiteOperation(
 			"Runs one write method of the website and returns the change event of the write.",
 			typeof(ProjectMutationResponse),
@@ -165,7 +165,7 @@ internal static partial class SiteRoutes
 
 	private static JsonArray ToArray(IEnumerable<string> values) => new(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
 
-	/// <summary>What one side of a write touches (<c>projectChangeEventForWrite</c> of the TypeScript release).</summary>
+	/// <summary>What one side of a write touches.</summary>
 	private static async Task<JsonObject> ChangeEventDetailsAsync(SiteRequest site, string method, JsonNode? parameters, JsonNode? result, string correlationId)
 	{
 		var input = parameters as JsonObject ?? new JsonObject();

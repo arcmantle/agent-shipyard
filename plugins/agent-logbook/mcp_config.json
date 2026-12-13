@@ -1,0 +1,10 @@
+{
+	"mcpServers": {
+		"agent-logbook": {
+			"command": "agent-logbook",
+			"args": [
+				"--mcp"
+			]
+		}
+	}
+}

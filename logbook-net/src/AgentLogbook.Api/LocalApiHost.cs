@@ -9,7 +9,7 @@ using AgentLogbook.Storage.Postgres.Instructions;
 namespace AgentLogbook.Api;
 
 /// <summary>The foreground Local API host: shared API, explicit no-auth, loopback only, user-supplied PostgreSQL.</summary>
-public sealed class LocalApiHost : IAsyncDisposable
+public sealed class LocalApiHost : IForegroundHost
 {
 	private static readonly TimeSpan StartLockTimeout = TimeSpan.FromSeconds(30);
 
@@ -245,17 +245,3 @@ internal sealed record StoreBackend(
 	AgentLogbook.Storage.ILogbookStores Stores,
 	AgentLogbook.Storage.IDirectQueryStore? DirectQueryStore = null,
 	Func<CancellationToken, Task>? Prepare = null);
-
-/// <summary>The Local API host did not start. No discovery file was published.</summary>
-public sealed class LocalApiStartupException : Exception
-{
-	public LocalApiStartupException(string message)
-		: base(message)
-	{
-	}
-
-	public LocalApiStartupException(string message, Exception innerException)
-		: base(message, innerException)
-	{
-	}
-}

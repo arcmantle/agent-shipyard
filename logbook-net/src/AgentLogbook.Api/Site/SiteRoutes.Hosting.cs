@@ -15,8 +15,7 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Api.Site;
 
 /// <summary>
-/// What the website needs besides <c>/api</c>: its files, <c>GET /site-config.json</c> and the stream <c>GET /events</c>, from <c>site-routes.ts</c> and the hosted site
-/// of the TypeScript release. A route that reads data answers a request without a login as HTTP 401 and sets the security headers of the hosted site.
+/// What the website needs besides <c>/api</c>: its files, <c>GET /site-config.json</c> and the stream <c>GET /events</c>. A route that reads data answers a request without a login as HTTP 401 and sets the security headers of the hosted site.
 /// The files are the embedded build of <c>web/site</c> (<see cref="EmbeddedSite"/>); each has its own route, so a path that names no file keeps the
 /// answer of the host for an unknown path.
 /// </summary>

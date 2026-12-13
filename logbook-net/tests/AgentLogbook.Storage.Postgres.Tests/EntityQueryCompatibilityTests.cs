@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace AgentLogbook.Storage.Postgres.Tests;
 
-/// <summary>The code compatibility of completed issues in an entity query, as the TypeScript storage driver orders them.</summary>
+/// <summary>The code compatibility of completed issues in an entity query, in the order that the storage driver gives.</summary>
 public class EntityQueryCompatibilityTests
 {
 	private const string Tenant = "tenant-query-compatibility";

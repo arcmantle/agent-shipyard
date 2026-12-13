@@ -1,9 +1,0 @@
-{
-	"id": "rpc/list-all-relations-empty",
-	"surface": "rpc",
-	"steps": [
-		{
-			"method": "listAllRelations"
-		}
-	]
-}

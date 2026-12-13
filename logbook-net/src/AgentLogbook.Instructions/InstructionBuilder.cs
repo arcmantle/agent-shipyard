@@ -12,7 +12,7 @@ public sealed record InstructionAgentSource(string Path, string Key);
 
 /// <summary>
 /// Turns the source files into the instruction bundle. It derives the keys, appends the reference-key section to each
-/// document that links to another document, and calculates the version. It follows the TypeScript plugin build.
+/// document that links to another document, and calculates the version.
 /// </summary>
 public static partial class InstructionBuilder
 {

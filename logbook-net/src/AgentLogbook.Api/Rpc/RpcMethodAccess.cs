@@ -11,7 +11,7 @@ public enum RpcAccess
 }
 
 /// <summary>
-/// The access level of each RPC method, the same table as <c>storage-access.ts</c> of the TypeScript release. A method that is not in the
+/// The access level of each RPC method. A method that is not in the
 /// table needs <see cref="RpcAccess.Admin"/>, so a new method is never open by mistake.
 /// </summary>
 public static class RpcMethodAccess
@@ -22,8 +22,9 @@ public static class RpcMethodAccess
 
 	private static readonly Dictionary<string, RpcAccess> Levels = new(StringComparer.Ordinal)
 	{
-		// Not a TypeScript storage method: the .NET host creates the project record of a workspace with it.
+		// The .NET host creates the project record of a workspace with it.
 		["initializeWorkspace"] = RpcAccess.Write,
+		["createProject"] = RpcAccess.Write,
 		["createEntity"] = RpcAccess.Write,
 		["applyRelations"] = RpcAccess.Write,
 		["updateEntityStatus"] = RpcAccess.Write,

@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "Shared (default:<uuid#1>)\nScope: project <uuid#1> context-show-default-human-project\nStored in database: yes\nSummary: Shared language of the workstream.\nUpdated: <timestamp>\nTerms:\n- Order: A purchase request from a customer.\n  Avoid: Purchase, Sale\n"
-}

@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook kanban: --serve and --stop cannot be used together.\n",
-	"stdout": ""
-}

@@ -2,14 +2,17 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- dotnet test -p:StrictJson=true runs with the JSON setting of the native client: no reflection. A type that no generated context lists then fails a test. Test code that uses reflection fails too; ignore those. -->
+    <JsonSerializerIsReflectionEnabledByDefault Condition="'$(StrictJson)' == 'true'">false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <Compile Include="../Shared/FakeCredentialTools.cs" Link="Shared/FakeCredentialTools.cs" />
     <Compile Include="../Shared/Snapshot.cs" Link="Shared/Snapshot.cs" />
     <Compile Include="../Shared/SnapshotOrphanTests.cs" Link="Shared/SnapshotOrphanTests.cs" />
-    <None Include="Export/Fixtures/**" Exclude="Export/Fixtures/generate.ts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Export/Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/AgentLogbook.Cli/AgentLogbook.Cli.csproj" />
+    <ProjectReference Include="../../src/AgentLogbook.LocalHost/AgentLogbook.LocalHost.csproj" />
     <ProjectReference Include="../AgentLogbook.Cli.FakeHost/AgentLogbook.Cli.FakeHost.csproj" />
   </ItemGroup>
 </Project>

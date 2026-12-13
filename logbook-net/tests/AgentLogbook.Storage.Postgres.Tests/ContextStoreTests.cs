@@ -16,6 +16,11 @@ public class ContextStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		var runtime = database.Runtime();
+		if (project is not null)
+		{
+			await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, project);
+		}
+
 		var initiative = await EntityStore.CreateAsync(runtime, Tenant, project, "alice", new CreateEntityRequest { Kind = "initiative", Title = "Owner" });
 		return new Fixture(runtime, initiative);
 	}
@@ -187,6 +192,7 @@ public class ContextStoreTests
 		var fixture = await CreateAsync();
 		await using var _ = fixture.Runtime;
 		await Define(fixture, "Order", "A purchase.");
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(fixture.Runtime, Tenant, "other-project");
 		await EntityStore.DefineContextTermAsync(
 			fixture.Runtime, Tenant, "other-project", "alice", new DefineContextTermRequest(null, "Release", "A shipped build.", null, null, null, null));
 

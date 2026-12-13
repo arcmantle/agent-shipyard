@@ -25,13 +25,23 @@ public enum PostgresSchemaInitialization
 /// </summary>
 public static class PostgresSchemaInitializer
 {
-	/// <summary>The ledger entry of the final schema. It is not an ID of the TypeScript migration sequence.</summary>
+	/// <summary>The ledger entry of the final schema. It is the only ID of the ledger.</summary>
 	public const string BaselineId = "agent-logbook-baseline-1";
 
 	/// <summary>The migrations of this storage in the order that it applies them. A later change adds one entry here.</summary>
-	internal static readonly PostgresMigrationChain Chain = new([new PostgresMigration(BaselineId, ReadBaselineScript(), BaselineSignature)]);
+	internal static readonly PostgresMigrationChain Chain = new(
+	[
+		new PostgresMigration(BaselineId, ReadScript("baseline.sql"), BaselineSignature),
+		new PostgresMigration(SearchTrigramId, ReadScript("002-search-trigram.sql"), SearchTrigramSignature),
+	]);
 
-	/// <summary>The signature of the schema that the baseline script creates. It equals the signature of the final schema of the TypeScript storage.</summary>
+	/// <summary>The ledger entry of the trigram search indexes.</summary>
+	public const string SearchTrigramId = "agent-logbook-search-trigram-1";
+
+	/// <summary>The signature of the schema after the trigram search migration.</summary>
+	internal const string SearchTrigramSignature = "1fa02096261a3af04a07f794cd463fc9d612805d59b5bcbd2a3e59abeebebda9";
+
+	/// <summary>The signature of the schema that the baseline script creates.</summary>
 	internal const string BaselineSignature = "22367ba1b048aa18db5ff505027e3bb8c6583111eb5d3d3c4367db95c07332e0";
 
 	private const string LedgerTable = "schema_migrations";
@@ -134,7 +144,7 @@ public static class PostgresSchemaInitializer
 		if (typescriptIds.Length > 0)
 		{
 			var origin = typescriptIds.Contains("final-baseline", StringComparer.Ordinal)
-				? "was made by the TypeScript storage"
+				? "was made by an earlier storage"
 				: "has ledger entries that this storage did not write";
 			throw new UnrecognizedSchemaException(
 				$"The database {origin} ({string.Join(", ", typescriptIds.Take(3))}"
@@ -288,10 +298,10 @@ public static class PostgresSchemaInitializer
 		}
 	}
 
-	private static string ReadBaselineScript()
+	private static string ReadScript(string name)
 	{
-		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("AgentLogbook.Storage.Postgres.Schema.baseline.sql")
-			?? throw new InvalidOperationException("The baseline schema script is not embedded.");
+		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"AgentLogbook.Storage.Postgres.Schema.{name}")
+			?? throw new InvalidOperationException($"The schema script {name} is not embedded.");
 		using var reader = new StreamReader(stream);
 		return reader.ReadToEnd();
 	}

@@ -4,7 +4,7 @@ using AgentLogbook.Core.Search;
 
 namespace AgentLogbook.Core.Tests.Search;
 
-/// <summary>Runs the vectors of <c>contract/test-vectors/search.json</c>, exported from the real TypeScript search grammar and code compatibility rules.</summary>
+/// <summary>Runs the vectors of <c>contract/test-vectors/search.json</c>, for the search grammar and the code compatibility rules.</summary>
 public class SearchVectorTests
 {
 	private static readonly Lazy<IReadOnlyList<JsonElement>> Vectors = new(LoadVectors);

@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: Required argument missing for option: '--project-identity'. Use agent-logbook instruction list --help.\n",
-	"stdout": ""
-}

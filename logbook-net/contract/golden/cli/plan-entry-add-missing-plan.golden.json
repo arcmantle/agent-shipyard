@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Missing argument. Usage: plan-entry add <planId> --role <role> --body-file <path|->\"}\n",
-	"stdout": ""
-}

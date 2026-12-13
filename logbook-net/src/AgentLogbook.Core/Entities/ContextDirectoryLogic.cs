@@ -5,8 +5,8 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Core.Entities;
 
 /// <summary>
-/// The merge and the filter of the context directory, from the TypeScript core. Both work on glossaries that the store has read, so they
-/// have no storage. The sort order of labels is the culture-aware order of the invariant culture, as the TypeScript <c>localeCompare</c> sorts.
+/// The merge and the filter of the context directory. Both work on glossaries that the store has read, so they
+/// have no storage. The sort order of labels is the culture-aware order of the invariant culture.
 /// </summary>
 public static partial class ContextDirectoryLogic
 {
@@ -153,7 +153,7 @@ public static partial class ContextDirectoryLogic
 		return left.ScopeLabel != right.ScopeLabel ? Compare(left.ScopeLabel, right.ScopeLabel) : Compare(left.ContextKey, right.ContextKey);
 	}
 
-#pragma warning disable CA1309 // The directory sorts as the TypeScript localeCompare sorts, with the culture rules.
+#pragma warning disable CA1309 // The directory sorts with the culture rules.
 	private static int Compare(string left, string right) => string.Compare(left, right, CultureInfo.InvariantCulture, CompareOptions.None);
 #pragma warning restore CA1309
 

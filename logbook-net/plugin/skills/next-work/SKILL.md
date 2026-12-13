@@ -17,7 +17,7 @@ Accept the active initiative, or an issue whose initiative you can resolve from 
 
 ## Selection
 
-1. Run the **Next Work** recipe with the supplied initiative or descendant. This operation resolves the owning initiative and returns up to five next-in-line candidates, total available and blocked counts, and `hasMore`.
+1. Run the **Next Work** recipe with the supplied initiative or descendant. This operation resolves the owning initiative and returns up to five next-in-line candidates, every blocked issue with its `blockers`, total available and blocked counts, and `hasMore`.
 2. A candidate is **workable** when it appears in `available`. The command excludes issues with an open `blocks` source and parent issues with unfinished decomposed children.
 3. Use `unfinishedUnblockCount` to prefer work that releases the most unfinished issues. This count includes an unfinished decomposed parent that the child can release. The server orders candidates by this count, then by immutable issue ID. It does not choose the recommendation.
 4. Choose the thinnest tracer-bullet slice among the returned candidates with the largest unblock count. Use the candidates' **Entity Body Read** references only for finalists whose authored outcome or acceptance criteria you need to compare. Use immutable issue ID when those comparisons still tie.
@@ -47,6 +47,6 @@ When only one candidate is returned, still label it as the recommendation. Call 
 If no issue is workable, return one of:
 
 - **Complete:** `counts.available` and `counts.blocked` are both zero. No unfinished, non-deferred issue work remains, no matter what the initiative's manual status says.
-- **Blocked:** `counts.available` is zero and `counts.blocked` is positive. Report the blocked count. Use the **Entity List** and filtered **Relation Query** recipes only when the caller needs a blocker chain.
+- **Blocked:** `counts.available` is zero and `counts.blocked` is positive. Report the blocked count. Use the `blockers` of the `blocked` items when the caller needs the blockers. Use the filtered **Relation Query** recipe only when the caller needs a longer blocker chain.
 
 Do not set the selected issue to `in-progress`. The caller decides whether to start it.

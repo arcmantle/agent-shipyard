@@ -13,3 +13,6 @@ web/*/dist/
 
 # Received snapshots of a failed comparison. Only reviewed *.verified.* files are committed.
 *.received.*
+
+# Result files and project state that agent-logbook writes in a workspace.
+.agent-logbook/

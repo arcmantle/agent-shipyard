@@ -95,7 +95,7 @@ public static partial class PlanProjection
 		_ => entry.Role == "consideration",
 	};
 
-	// The TypeScript pattern is /^## Heading\s*$\n?([\s\S]*?)(?=^## |$)/m. In that pattern "$" matches before every line end, so the section
+	// The section pattern is /^## Heading\s*$\n?([\s\S]*?)(?=^## |$)/m. In that pattern "$" matches before every line end, so the section
 	// is the first line of the text that follows the heading. The classes below are the line ends and the white space of JavaScript.
 	private static string ExtractSection(string body, string heading)
 	{

@@ -4,7 +4,7 @@
   "globalOptions": [
     {
       "name": "--json",
-      "description": "Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries."
+      "description": "Print machine-readable JSON."
     },
     {
       "name": "--pretty",
@@ -47,57 +47,6 @@
       ]
     },
     {
-      "name": "context",
-      "summary": "Read and update shared, project-scoped, and initiative-scoped database-backed context.",
-      "usage": [
-        "agent-logbook context",
-        "agent-logbook context list",
-        "agent-logbook context show",
-        "agent-logbook context show --view initiatives --query \u003Ctext\u003E",
-        "agent-logbook context show default",
-        "agent-logbook context show \u003CentityOrProjectOrInitiativeId\u003E",
-        "agent-logbook context search \u003Cquery\u003E [--view \u003Call|global|initiatives\u003E]",
-        "agent-logbook context conflicts [\u003Cquery\u003E] [--view \u003Call|initiatives\u003E]",
-        "agent-logbook context set [--scope \u003CentityOrProjectOrInitiativeId|default\u003E] --title \u003Ctitle\u003E --body-file \u003Cpath|-\u003E [--view \u003Ccompact|full\u003E]",
-        "agent-logbook context define \u003Cterm\u003E [--scope \u003CentityOrProjectOrInitiativeId|default\u003E] --body-file \u003Cpath|-\u003E [--avoid \u003Ccomma-separated terms\u003E] [--view \u003Ccompact|full\u003E]",
-        "agent-logbook context forget \u003Cterm\u003E [--scope \u003CentityOrProjectOrInitiativeId|default\u003E] [--view \u003Ccompact|full\u003E]"
-      ]
-    },
-    {
-      "name": "comment",
-      "summary": "Add, list, edit, delete, and inspect revision history for issue-owned comment records.",
-      "usage": [
-        "agent-logbook comment",
-        "agent-logbook comment add \u003CissueId\u003E --body-file \u003Cpath|-\u003E [--reference \u003CissueId\u003E]",
-        "agent-logbook comment list \u003CissueId\u003E [--before \u003Ccursor\u003E] [--all]",
-        "agent-logbook comment edit \u003CissueId\u003E \u003CcommentId\u003E --body-file \u003Cpath|-\u003E [--reference \u003CissueId\u003E]",
-        "agent-logbook comment delete \u003CissueId\u003E \u003CcommentId\u003E",
-        "agent-logbook comment history \u003CcommentId\u003E"
-      ]
-    },
-    {
-      "name": "issue-breakdown",
-      "summary": "Create, read, and approve issue-breakdown drafts before issue creation.",
-      "usage": [
-        "agent-logbook issue-breakdown",
-        "agent-logbook issue-breakdown create \u003CtargetId\u003E --input-file \u003Cpath\u003E",
-        "agent-logbook issue-breakdown show \u003CdraftId\u003E",
-        "agent-logbook issue-breakdown latest \u003CtargetId\u003E",
-        "agent-logbook issue-breakdown approve \u003CdraftId\u003E --snapshot-digest \u003Cdigest\u003E"
-      ]
-    },
-    {
-      "name": "plan-entry",
-      "summary": "Add, list, edit, delete, and inspect revision history for Plan entries.",
-      "usage": [
-        "agent-logbook plan-entry add \u003CplanId\u003E --role \u003Cquestion|decision|scope|constraint|preference|consideration\u003E --body-file \u003Cpath|-\u003E [--scope-direction \u003Cincluded|excluded\u003E] [--reference \u003CentityId\u003E] [--supersedes \u003CentryId\u003E]",
-        "agent-logbook plan-entry list \u003CplanId\u003E",
-        "agent-logbook plan-entry edit \u003CplanId\u003E \u003CentryId\u003E --body-file \u003Cpath|-\u003E",
-        "agent-logbook plan-entry delete \u003CplanId\u003E \u003CentryId\u003E",
-        "agent-logbook plan-entry history \u003CentryId\u003E"
-      ]
-    },
-    {
       "name": "init",
       "summary": "Initialize the local data store.",
       "usage": [
@@ -113,9 +62,30 @@
     },
     {
       "name": "project-identity",
-      "summary": "Show the project identity resolved from the current workspace.",
+      "summary": "Show the project of the current folder and where the answer came from.",
       "usage": [
         "agent-logbook project-identity"
+      ]
+    },
+    {
+      "name": "project add",
+      "summary": "Add a folder to a project in the project map. A new name makes a new project entry.",
+      "usage": [
+        "agent-logbook project add \u003Cproject\u003E [folder]"
+      ]
+    },
+    {
+      "name": "project list",
+      "summary": "List the projects of the project map and their folders.",
+      "usage": [
+        "agent-logbook project list"
+      ]
+    },
+    {
+      "name": "project remove",
+      "summary": "Remove a folder from a project, or a whole project, from the project map.",
+      "usage": [
+        "agent-logbook project remove \u003Cproject\u003E [folder]"
       ]
     },
     {
@@ -183,50 +153,18 @@
       ]
     },
     {
+      "name": "import-legacy",
+      "summary": "Import the data of the old SQLite tool into the empty tenant of the active login.",
+      "usage": [
+        "agent-logbook import-legacy \u003Cbundle-file\u003E [--dry-run]"
+      ]
+    },
+    {
       "name": "backfill-bodies",
       "summary": "Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.",
       "usage": [
         "agent-logbook backfill-bodies [--kinds \u003Ccomma-separated kinds\u003E] [--dry-run] [--force]",
         "agent-logbook backfill-bodies --all-tenants --json"
-      ]
-    },
-    {
-      "name": "create",
-      "summary": "Create an entity, optionally under a structural parent.",
-      "usage": [
-        "agent-logbook create \u003Ckind\u003E --title \u003Ctitle\u003E [--parent \u003Cid\u003E] [--status \u003Cstatus\u003E] [--body-file \u003Cpath|-\u003E]"
-      ]
-    },
-    {
-      "name": "archive",
-      "summary": "Move one entity to its archive status.",
-      "usage": [
-        "agent-logbook archive \u003Cid\u003E"
-      ]
-    },
-    {
-      "name": "history",
-      "summary": "Read one entity or context revision.",
-      "usage": [
-        "agent-logbook history \u003Cid\u003E --revision \u003Crevision\u003E",
-        "agent-logbook history --context \u003Cscope\u003E --revision \u003Crevision\u003E",
-        "agent-logbook history --context \u003Cscope\u003E --term \u003Cterm\u003E --revision \u003Crevision\u003E"
-      ]
-    },
-    {
-      "name": "restore",
-      "summary": "Restore one entity or context revision after confirmation.",
-      "usage": [
-        "agent-logbook restore \u003Cid\u003E --revision \u003Crevision\u003E",
-        "agent-logbook restore --context \u003Cscope\u003E --revision \u003Crevision\u003E [--view \u003Ccompact|full\u003E]",
-        "agent-logbook restore --context \u003Cscope\u003E --term \u003Cterm\u003E --revision \u003Crevision\u003E [--view \u003Ccompact|full\u003E]"
-      ]
-    },
-    {
-      "name": "delete",
-      "summary": "Delete one leaf entity.",
-      "usage": [
-        "agent-logbook delete \u003Cid\u003E"
       ]
     },
     {
@@ -246,80 +184,24 @@
       ]
     },
     {
-      "name": "move",
-      "summary": "Move one entity under a new structural parent.",
+      "name": "start",
+      "summary": "Start the Local API host and the live site in the background.",
       "usage": [
-        "agent-logbook move \u003Cid\u003E \u003CnewParentId\u003E"
+        "agent-logbook start [--port \u003Cport\u003E]"
       ]
     },
     {
-      "name": "relations",
-      "summary": "Show incoming and outgoing relations for one entity.",
+      "name": "stop",
+      "summary": "Stop the Local API host and the live site.",
       "usage": [
-        "agent-logbook relations \u003Cid\u003E [--direction \u003Cincoming|outgoing|both\u003E] [--type \u003Ccomma-separated types\u003E]"
-      ]
-    },
-    {
-      "name": "next-work",
-      "summary": "List ready and blocked unfinished issues for an initiative scope.",
-      "usage": [
-        "agent-logbook next-work \u003CinitiativeOrDescendantId\u003E"
-      ]
-    },
-    {
-      "name": "orphans",
-      "summary": "List entities not reachable from any initiative.",
-      "usage": [
-        "agent-logbook orphans [kind]"
+        "agent-logbook stop"
       ]
     },
     {
       "name": "status",
-      "summary": "Update an entity status.",
+      "summary": "Show whether the Local API host and the live site run.",
       "usage": [
-        "agent-logbook status \u003Cid\u003E \u003Cstatus\u003E"
-      ]
-    },
-    {
-      "name": "edit",
-      "summary": "Update an entity title and/or authored markdown body.",
-      "usage": [
-        "agent-logbook edit \u003Cid\u003E [--title \u003Ctitle\u003E] [--body-file \u003Cpath|-\u003E] [--category \u003Ccategory\u003E] [--priority \u003Cpriority\u003E] [--type \u003Ctype\u003E]"
-      ]
-    },
-    {
-      "name": "link",
-      "summary": "Create a relation between entities, or from a Plan entry to an issue.",
-      "usage": [
-        "agent-logbook link \u003CfromId\u003E \u003CrelationType\u003E \u003CtoId\u003E"
-      ]
-    },
-    {
-      "name": "unlink",
-      "summary": "Remove one relation between entities, or from a Plan entry to an issue.",
-      "usage": [
-        "agent-logbook unlink \u003CfromId\u003E \u003CrelationType\u003E \u003CtoId\u003E"
-      ]
-    },
-    {
-      "name": "show",
-      "summary": "Show one complete entity or initiative.",
-      "usage": [
-        "agent-logbook show \u003Cid\u003E"
-      ]
-    },
-    {
-      "name": "list",
-      "summary": "List entities by kind.",
-      "usage": [
-        "agent-logbook list \u003Ckind\u003E [--status \u003Ccomma-separated statuses\u003E] [--parent \u003Cid\u003E] [--limit \u003Ccount\u003E]"
-      ]
-    },
-    {
-      "name": "host",
-      "summary": "Show, stop, or restart the background Local API host.",
-      "usage": [
-        "agent-logbook host \u003Cstatus|stop|restart\u003E"
+        "agent-logbook status"
       ]
     },
     {
@@ -333,16 +215,14 @@
       "name": "plugin install",
       "summary": "Write the local Agent Logbook plugin that the installed tool generates.",
       "usage": [
-        "agent-logbook plugin install [--host \u003Chost\u003E] [--vscode] [--vscode-settings \u003Cfile\u003E]"
+        "agent-logbook plugin install [--host \u003Chost\u003E]"
       ]
     },
     {
-      "name": "site",
-      "summary": "Start the live site in the background and print its URL.",
+      "name": "plugin export",
+      "summary": "Write the Agent Logbook plugin into a git repository, or check that the files there are current.",
       "usage": [
-        "agent-logbook site [--port \u003Cport\u003E]",
-        "agent-logbook site --stop [--port \u003Cport\u003E]",
-        "agent-logbook site --json"
+        "agent-logbook plugin export [--repo \u003Cfolder\u003E] [--check]"
       ]
     },
     {
@@ -371,21 +251,22 @@
     }
   ],
   "discovery": [
-    "Use \u0060agent-logbook context --json\u0060 to read the current project\u0027s shared glossary plus initiative-scoped discovery.",
+    "Use \u0060agent-logbook tool --list\u0060 to list the MCP tools that read and write tracker records, and \u0060agent-logbook tool \u003Ctool\u003E --schema\u0060 for the input of one tool.",
+    "Use \u0060agent-logbook tool resource_list \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022,\u0022view\u0022:\u0022directory\u0022}}\u0027\u0060 to read the current project\u0027s shared glossary plus initiative-scoped discovery.",
     "Use \u0060agent-logbook current-tenant --json\u0060 to see which workspace-derived tenant the CLI will use by default.",
     "Use \u0060agent-logbook list-tenants --json\u0060 to inspect all tenant namespaces present in the selected database before switching or deleting one.",
     "Use \u0060agent-logbook rename-tenant \u003CtenantId\u003E \u003CnewTenantId\u003E --force --json\u0060 to normalize a tenant namespace without deleting and recreating it.",
     "Use \u0060agent-logbook backfill-bodies --json\u0060 to fill missing issue, PRD, and user story bodies from existing tracker metadata.",
-    "Use \u0060agent-logbook context show default --json\u0060 to read only the shared glossary.",
-    "Use \u0060agent-logbook context show \u003CentityOrProjectOrInitiativeId\u003E --json\u0060 to read project or initiative context for active work.",
-    "Use \u0060agent-logbook context search \u003Cquery\u003E --view initiatives --json\u0060 to find initiative-local terminology without reading the full project directory.",
-    "Use \u0060agent-logbook context conflicts --json\u0060 to detect duplicate labels across scopes before you rely on a term.",
-    "Use \u0060agent-logbook context define \u003Cterm\u003E --scope \u003CentityOrProjectOrInitiativeId\u003E --body-file \u003Cpath|-\u003E [--avoid \u003Ccomma-separated\u003E] --json\u0060 to update the scoped glossary when a term is resolved.",
-    "Use \u0060agent-logbook create plan --parent \u003CinitiativeId\u003E --title \u003Ctitle\u003E --body-file \u003Cpath|-\u003E --json\u0060 to create an initiative-owned Plan, then use \u0060agent-logbook plan-entry add\u0060 to record its planning state and \u0060agent-logbook link \u003CplanEntryId\u003E informs \u003CissueId\u003E\u0060 to connect implementation work.",
+    "Use \u0060agent-logbook tool resource_show \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022}}\u0027\u0060 to read only the shared glossary.",
+    "Use \u0060agent-logbook tool resource_show \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022,\u0022scopeRef\u0022:\u0022\u003CentityOrProjectOrInitiativeId\u003E\u0022}}\u0027\u0060 to read project or initiative context for active work.",
+    "Use \u0060agent-logbook tool context_search \u0027{\u0022query\u0022:\u0022\u003Cquery\u003E\u0022,\u0022view\u0022:\u0022initiatives\u0022}\u0027\u0060 to find initiative-local terminology without reading the full project directory.",
+    "Use \u0060agent-logbook tool context_conflicts \u0027{}\u0027\u0060 to detect duplicate labels across scopes before you rely on a term.",
+    "Use \u0060agent-logbook tool context_term_define \u0027{\u0022term\u0022:\u0022\u003Cterm\u003E\u0022,\u0022definition\u0022:\u0022\u003Cdefinition\u003E\u0022,\u0022scopeRef\u0022:\u0022\u003CentityOrProjectOrInitiativeId\u003E\u0022}\u0027\u0060 to update the scoped glossary when a term is resolved.",
+    "Use \u0060agent-logbook tool resource_create \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022entity\u0022,\u0022kind\u0022:\u0022plan\u0022,\u0022parentId\u0022:\u0022\u003CinitiativeId\u003E\u0022,\u0022title\u0022:\u0022\u003Ctitle\u003E\u0022}}\u0027\u0060 to create an initiative-owned Plan, then use \u0060agent-logbook tool resource_create\u0060 with \u0060resource: \u0022planEntry\u0022\u0060 to record its planning state and \u0060agent-logbook tool plan_entry_entity_link\u0060 to connect implementation work.",
     "Use \u0060agent-logbook help \u003Ccommand\u003E --json\u0060 for command-specific guidance.",
     "Use \u0060agent-logbook schema --json\u0060 for entity kinds, statuses, and relation rules.",
-    "Use \u0060agent-logbook site --json\u0060 to launch a detached local server with snapshot and event endpoints.",
-    "Use \u0060agent-logbook site --stop --json\u0060 to stop the local server on the default or selected port.",
+    "Use \u0060agent-logbook start\u0060 to start the Local API host and the live site in the background. No other command starts it.",
+    "Use \u0060agent-logbook status\u0060 to see whether the host runs, and \u0060agent-logbook stop\u0060 to stop it.",
     "Use \u0060agent-logbook capabilities --json\u0060 to fetch help and schema data in one call."
   ]
 }

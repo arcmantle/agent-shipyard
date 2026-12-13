@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AgentLogbook.Tool</AssemblyName>
+    <RootNamespace>AgentLogbook.Tool</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>agent-logbook</ToolCommandName>
+    <PackageId>Arcmantle.AgentLogbook</PackageId>
+    <Authors>Arcmantle</Authors>
+    <Description>Agent Logbook command line tool.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <!-- The command is a native AOT program, so it starts in tens of milliseconds. The package has one native program for each runtime identifier below.
+         `dotnet pack` builds only the identifiers of the operating system it runs on: native code does not cross-compile between operating systems.
+         The managed host program that runs the Local API host and the Kanban server ships in the same package (see PublishLocalHost). -->
+    <PublishAot>true</PublishAot>
+    <ToolPackageRuntimeIdentifiers>osx-arm64;osx-x64;linux-x64;linux-arm64;win-x64;win-arm64</ToolPackageRuntimeIdentifiers>
+    <RuntimeIdentifiers>$(ToolPackageRuntimeIdentifiers)</RuntimeIdentifiers>
+    <!-- The properties of this build that the host program must share, passed only when they are set (an empty global property would replace a computed one). -->
+    <HostBuildProperties>-p:Version=$(Version)</HostBuildProperties>
+    <HostBuildProperties Condition="'$(InformationalVersion)' != ''">$(HostBuildProperties) -p:InformationalVersion=$(InformationalVersion)</HostBuildProperties>
+    <HostBuildProperties Condition="'$(LogbookDevelopmentBuild)' != ''">$(HostBuildProperties) -p:LogbookDevelopmentBuild=$(LogbookDevelopmentBuild)</HostBuildProperties>
+    <HostPublishFolder>$(MSBuildThisFileDirectory)obj/host/</HostPublishFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AgentLogbook.Cli/AgentLogbook.Cli.csproj" />
+  </ItemGroup>
+  <!-- The host program must have the version and the build marker of the native program, because the two compare them. The properties are passed on. It is portable: the same files run on every runtime identifier, on the .NET runtime of the machine. It is a separate program that is only run as a process,
+       so its own command publishes it, and it is not referenced. `dotnet pack` publishes it once, before the native programs; a single `dotnet publish -r` publishes it when it is missing.
+       Its files go into the publish folder after the native compile, so the compiler never sees them. -->
+  <Target Name="PublishLocalHost" BeforeTargets="Pack" Condition="'$(RuntimeIdentifier)' == ''">
+    <RemoveDir Directories="$(HostPublishFolder)" />
+    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)../AgentLogbook.LocalHost/AgentLogbook.LocalHost.csproj&quot; --configuration $(Configuration) --output &quot;$(HostPublishFolder)&quot; -p:UseAppHost=false $(HostBuildProperties) --nologo --verbosity quiet" />
+  </Target>
+  <Target Name="CopyLocalHost" AfterTargets="Publish" DependsOnTargets="EnsureLocalHost">
+    <ItemGroup>
+      <HostFile Include="$(HostPublishFolder)**" Exclude="$(HostPublishFolder)**/*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(HostFile)" DestinationFiles="@(HostFile->'$(PublishDir)host/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="EnsureLocalHost">
+    <Exec Condition="!Exists('$(HostPublishFolder)AgentLogbook.LocalHost.dll')" Command="dotnet publish &quot;$(MSBuildThisFileDirectory)../AgentLogbook.LocalHost/AgentLogbook.LocalHost.csproj&quot; --configuration $(Configuration) --output &quot;$(HostPublishFolder)&quot; -p:UseAppHost=false $(HostBuildProperties) --nologo --verbosity quiet" />
+  </Target>
+</Project>

@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unknown option '--bogus' for cloud migrate. Use agent-logbook cloud migrate --help.\n",
-	"stdout": ""
-}

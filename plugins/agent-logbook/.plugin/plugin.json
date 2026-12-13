@@ -1,0 +1,16 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "agent-logbook",
+	"version": "0.1.0",
+	"description": "Agent Logbook workflow skills and MCP tools.",
+	"author": {
+		"name": "Agent Logbook contributors"
+	},
+	"license": "MIT",
+	"keywords": [
+		"agent-logbook",
+		"issue-tracking",
+		"mcp"
+	],
+	"agents": "agents/copilot/"
+}

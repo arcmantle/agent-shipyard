@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Server;
@@ -5,21 +6,28 @@ using ModelContextProtocol.Server;
 namespace AgentLogbook.Mcp;
 
 /// <summary>
-/// The input schema of a tool as the TypeScript server publishes it. A tool parameter with a default value or a null value is optional: the schema lists it under
+/// The input schema of a tool. A tool parameter with a default value or a null value is optional: the schema lists it under
 /// <c>properties</c> with its plain type, without <c>null</c> in the type and without a <c>default</c> of null, and not under <c>required</c>.
 /// </summary>
 internal static partial class McpSchemas
 {
-	/// <summary>The largest integer that a JSON number holds exactly. The TypeScript schemas of a positive integer use it as the maximum.</summary>
+	/// <summary>The largest integer that a JSON number holds exactly. The schemas of a positive integer use it as the maximum.</summary>
 	public const double MaxSafeInteger = 9007199254740991;
 
-	/// <summary>The pattern of a UUID string in the TypeScript schemas.</summary>
+	/// <summary>The pattern of a UUID string in the schemas.</summary>
 	public const string UuidPattern = "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$";
 
-	/// <summary>Creates a tool and rewrites its input schema to the TypeScript form. A shape that the parameter types cannot express is set in <see cref="Refinements"/>.</summary>
+	/// <summary>Creates a tool that reads its arguments through the generated metadata of <see cref="McpJson.Tool"/>.</summary>
+	public static McpServerTool Create(Delegate method, McpServerToolCreateOptions options)
+	{
+		options.SerializerOptions ??= McpJson.Tool;
+		return McpServerTool.Create(method, options);
+	}
+
+	/// <summary>Creates a tool and rewrites its input schema to the published form. A shape that the parameter types cannot express is set in <see cref="Refinements"/>.</summary>
 	public static McpServerTool CreateTool(Delegate method, McpServerToolCreateOptions options)
 	{
-		var tool = McpServerTool.Create(method, options);
+		var tool = Create(method, options);
 		var schema = JsonNode.Parse(tool.ProtocolTool.InputSchema.GetRawText())!.AsObject();
 		Normalize(schema);
 		if (Refinements.TryGetValue(options.Name!, out var refine))
@@ -27,7 +35,7 @@ internal static partial class McpSchemas
 			refine(schema);
 		}
 
-		tool.ProtocolTool.InputSchema = JsonSerializer.SerializeToElement(schema);
+		tool.ProtocolTool.InputSchema = JsonTypes.SerializeToElement(schema, McpJson.Result);
 		return tool;
 	}
 

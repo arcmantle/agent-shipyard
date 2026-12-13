@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unknown option '--bogus' for schema. Use agent-logbook schema --help.\n",
-	"stdout": ""
-}

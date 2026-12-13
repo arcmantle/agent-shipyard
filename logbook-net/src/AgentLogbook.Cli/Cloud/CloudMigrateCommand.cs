@@ -1,9 +1,9 @@
+using AgentLogbook.Core.Json;
 using System.Globalization;
 using System.Text.Json;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Metadata;
-using AgentLogbook.Cli.Serve;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.ProjectIdentity;
@@ -60,7 +60,8 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var runtime = invocation.Runtime;
 		var dryRun = invocation.Parse.GetValue<bool>("--dry-run");
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.Resolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable).Identity;
+		// The migration moves the whole tenant, so a folder with no project is fine here: the identity is optional.
+		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable)?.Identity;
 
 		var savedLogins = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
 		var remote = await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken)
@@ -69,7 +70,7 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var destination = await SavedLoginRefresh.EnsureFreshAsync(remote, savedLogins, cancellationToken);
 
 		// No saved logins are given, so the route is the process override or the local login, never the destination.
-		var source = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, autoStart: ServeLaunch.Current(), cancellationToken: cancellationToken);
+		var source = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, cancellationToken: cancellationToken);
 		var destinationUrl = new Uri(destination.ServiceUrl);
 		if (Uri.Compare(source.BaseUrl, destinationUrl, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0)
 		{
@@ -81,7 +82,7 @@ internal sealed class CloudMigrateCommand : EntityCommand
 
 		var bundle = await local.ExportMigrationBundleAsync(cancellationToken);
 		var localCounts = await local.CountMigrationRecordsAsync(cancellationToken);
-		var bytes = JsonSerializer.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions).LongLength;
+		var bytes = JsonTypes.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions).LongLength;
 		if (bytes > MaximumMigrationBytes)
 		{
 			throw new SynchronizeException(
@@ -98,7 +99,7 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var cloudCounts = await cloud.ImportMigrationBundleAsync(bundle, cancellationToken);
 		var result = new CloudMigrateOutput(
 			"cloud migrate", false, destination.ServiceUrl, destination.TenantId, bytes, localCounts, cloudCounts, MigrationRecordCounts.Differences(localCounts, cloudCounts));
-		Print(invocation, result, Render(result));
+		PrintInline(invocation, result, Render(result));
 		return result.Mismatched.Count == 0 ? 0 : 1;
 	}
 

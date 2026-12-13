@@ -33,14 +33,11 @@ public sealed record LocalApiHostStatus(LocalApiHostState State, LocalApiDiscove
 /// <summary>What a stop did. <see cref="Stopped"/> is the host that ended, or null when no host was running.</summary>
 public sealed record LocalApiHostStopResult(LocalApiDiscovery? Stopped, string? Note);
 
-/// <summary>What a restart did. <see cref="Replaced"/> is the host that ended, or null when none was running.</summary>
-public sealed record LocalApiHostRestartResult(LocalApiDiscovery? Replaced, LocalApiDiscovery Started);
-
 /// <summary>A control command cannot do what it was asked to do. The message says why and what the user can do.</summary>
 public sealed class LocalApiHostControlException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 /// <summary>
-/// Inspects, stops and restarts the background Local API host. The discovery file names the host, and the host proves that it is the one
+/// Inspects and stops the background Local API host. The discovery file names the host, and the host proves that it is the one
 /// through <c>GET /local/host</c>. A stop is a request to that host, never a signal to a process ID, so a process that only reuses the ID of
 /// a dead host, or any other process, is never stopped and never adopted. Inspecting never starts a host and never writes the discovery
 /// file; only the host writes and removes its own file.
@@ -125,139 +122,6 @@ public static class LocalApiHostControl
 		return new(discovery, null);
 	}
 
-	/// <summary>
-	/// Stops the running host as <see cref="StopAsync"/> does, then starts one replacement with the Local API settings of the caller.
-	/// With no host running it only starts one.
-	/// </summary>
-	/// <exception cref="LocalApiHostControlException">The stop fails.</exception>
-	/// <exception cref="LocalApiUnavailableException">The replacement does not start. The old host is gone then.</exception>
-	public static async Task<LocalApiHostRestartResult> RestartAsync(
-		ShipyardLogbookFolder folder,
-		LocalApiLaunch launch,
-		Func<string, string?> getEnvironmentVariable,
-		HttpClient? client = null,
-		TimeSpan? stopTimeout = null,
-		TimeSpan? startTimeout = null,
-		CancellationToken cancellationToken = default)
-	{
-		ArgumentNullException.ThrowIfNull(launch);
-		ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
-
-		var stopped = await StopAsync(folder, client, stopTimeout, cancellationToken);
-		await LocalApiStarter.StartAsync(folder, launch, getEnvironmentVariable, client, startTimeout ?? LocalApiStarter.DefaultStartTimeout, cancellationToken);
-
-		// The route proved a live host. The file says which one it is.
-		var started = LocalApiDiscovery.Read(folder)
-			?? throw new LocalApiUnavailableException($"The replacement host answered, but {folder.DiscoveryFile} does not describe it.");
-		return new(stopped.Stopped, started);
-	}
-
-	/// <summary>
-	/// Stops every host whose tool version is not <paramref name="expectedVersion"/>, so that the next start gives one host of the expected version.
-	/// A host that drains from an earlier stop is waited for. A host of the expected version is never touched: a caller that lost a race to another
-	/// caller finds the replacement of that caller and leaves it running. Only the host that the discovery file named when it was checked gets a stop request.
-	/// </summary>
-	/// <exception cref="LocalApiUnavailableException">The host of another version cannot be stopped. The message says why, and the host is not used.</exception>
-	internal static async Task ReplaceMismatchedAsync(
-		ShipyardLogbookFolder folder,
-		string expectedVersion,
-		HttpClient? client,
-		CancellationToken cancellationToken)
-	{
-		// Only a caller that sees a host of another version takes the lock, so a request that needs no replacement never writes a file.
-		if (!await FindsMismatchAsync(folder, expectedVersion, client, cancellationToken))
-		{
-			return;
-		}
-
-		// Callers replace one at a time. The next caller then finds the replacement of the first one and does not stop it again.
-		await using var replaceLock = await AcquireReplaceLockAsync(folder, cancellationToken);
-
-		// Each round ends a host or finds that none of another version remains. Two tools of different versions that start each other
-		// again and again must end in an error and not in a loop.
-		for (var round = 0; round < MaxReplaceRounds; round++)
-		{
-			var status = await InspectAsync(folder, client, cancellationToken);
-			if (!IsMismatchedHost(status, expectedVersion))
-			{
-				return;
-			}
-
-			var discovery = status.Discovery!;
-			try
-			{
-				if (status.State == LocalApiHostState.Running)
-				{
-					await RequestStopAsync(discovery, client, cancellationToken);
-				}
-
-				await WaitForEndAsync(discovery, DefaultStopTimeout, cancellationToken);
-			}
-			catch (LocalApiHostControlException) when (HostChanged(folder, discovery))
-			{
-				// The host ended or changed in the meantime. The next round looks at what is there now.
-			}
-			catch (LocalApiHostControlException exception)
-			{
-				throw new LocalApiUnavailableException(
-					$"The running Local API host has version {discovery.ToolVersion}, and this tool has version {expectedVersion}. " +
-					$"The host was not replaced, so no request uses it. {exception.Message}",
-					exception);
-			}
-		}
-
-		throw new LocalApiUnavailableException(
-			$"The Local API host keeps changing to a version other than {expectedVersion}. Another tool of a different version may start it again. " +
-			"Run 'agent-logbook host status', and use one installed version.");
-	}
-
-	private static async Task<bool> FindsMismatchAsync(ShipyardLogbookFolder folder, string expectedVersion, HttpClient? client, CancellationToken cancellationToken)
-	{
-		var status = await InspectAsync(folder, client, cancellationToken);
-		return IsMismatchedHost(status, expectedVersion);
-	}
-
-	/// <summary>
-	/// True for a host that answers as itself, or drains, with another version. A live process that does not answer as the host is no host:
-	/// the router reports it and does not touch it, as it does for every version.
-	/// </summary>
-	private static bool IsMismatchedHost(LocalApiHostStatus status, string expectedVersion) =>
-		status is { State: LocalApiHostState.Running or LocalApiHostState.Stopping, Discovery: { } discovery } && discovery.ToolVersion != expectedVersion;
-
-	/// <summary>The lock lives as long as the stream. A process that ends releases it, so a crash never leaves a lock that blocks a caller.</summary>
-	private static async Task<FileStream> AcquireReplaceLockAsync(ShipyardLogbookFolder folder, CancellationToken cancellationToken)
-	{
-		folder.EnsureExists();
-		var clock = System.Diagnostics.Stopwatch.StartNew();
-		while (true)
-		{
-			try
-			{
-				return new FileStream(folder.ReplaceLockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None);
-			}
-			catch (IOException) when (clock.Elapsed < ReplaceLockTimeout)
-			{
-				await Task.Delay(PollInterval, cancellationToken);
-			}
-			catch (IOException exception)
-			{
-				throw new LocalApiUnavailableException(
-					$"Another tool is replacing the Local API host, and it did not finish in {ReplaceLockTimeout.TotalSeconds:0} seconds. Run 'agent-logbook host status'.", exception);
-			}
-		}
-	}
-
-	private static readonly TimeSpan ReplaceLockTimeout = (DefaultStopTimeout * MaxReplaceRounds) + TimeSpan.FromSeconds(30);
-
-	private const int MaxReplaceRounds = 3;
-
-	/// <summary>True when the discovery file no longer names <paramref name="discovery"/>: another caller replaced or ended that host.</summary>
-	private static bool HostChanged(ShipyardLogbookFolder folder, LocalApiDiscovery discovery)
-	{
-		var current = LocalApiDiscovery.Read(folder);
-		return current is null || current.ProcessId != discovery.ProcessId || current.StartedAt != discovery.StartedAt;
-	}
-
 	/// <summary>The process ID that the host at the discovery URL reports, or null when nothing there answers as a Local API host.</summary>
 	private static async Task<int?> ReadIdentityAsync(LocalApiDiscovery discovery, HttpClient? client, CancellationToken cancellationToken)
 	{
@@ -337,7 +201,7 @@ public static class LocalApiHostControl
 			{
 				throw new LocalApiHostControlException(
 					$"The Local API host (process {discovery.ProcessId}) was asked to stop but is still running after {timeout.TotalSeconds:0} seconds. " +
-					"It is finishing active requests. Run 'agent-logbook host status' later.");
+					"It is finishing active requests. Run 'agent-logbook status' later.");
 			}
 
 			await Task.Delay(PollInterval, cancellationToken);

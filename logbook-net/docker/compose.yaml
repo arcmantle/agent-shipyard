@@ -1,6 +1,6 @@
 # Local PostgreSQL for the Agent Logbook Local API host.
 # The service matches LocalPostgresSelection.DefaultUrl:
-#   postgres://agent_logbook:agent_logbook_dev_only@127.0.0.1:5433/agent_logbook
+#   postgres://agent_logbook:agent_logbook_dev_only@127.0.0.1:54329/agent_logbook
 # Start it with: docker compose -f logbook-net/docker/compose.yaml up -d
 # For development only. The password is public. The port listens on 127.0.0.1 only.
 name: agent-logbook-local
@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: agent_logbook_dev_only
       POSTGRES_DB: agent_logbook
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:54329:5432"
     volumes:
       - agent-logbook-postgres-data:/var/lib/postgresql/data
     healthcheck:

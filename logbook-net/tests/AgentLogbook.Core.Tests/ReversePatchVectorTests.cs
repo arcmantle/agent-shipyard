@@ -294,7 +294,7 @@ public class ReversePatchVectorTests
 		{
 			var restored = ReverseTextPatch.Apply(successor, ReverseTextPatch.Create(successor, predecessor));
 
-			// A lone surrogate is written as U+FFFD, like the TypeScript text encoder.
+			// A lone surrogate is written as U+FFFD, as the UTF-8 text encoder does.
 			await Assert.That(restored).IsEqualTo(predecessor.Replace('\uD801', '�'));
 		}
 	}

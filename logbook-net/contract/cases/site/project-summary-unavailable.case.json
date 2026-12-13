@@ -1,9 +1,0 @@
-{
-	"id": "site/project-summary-unavailable",
-	"surface": "site",
-	"steps": [
-		{
-			"get": "/api/project-summary"
-		}
-	]
-}

@@ -11,7 +11,7 @@ using AgentLogbook.Core.LocalApi;
 namespace AgentLogbook.Cli.Tests.Host;
 
 /// <summary>
-/// <c>agent-logbook host status|stop|restart</c> as real processes against a host process that serves fixed answers. Each test owns one
+/// <c>agent-logbook status</c> and <c>agent-logbook stop</c> as real processes against a host process that serves fixed answers. Each test owns one
 /// Shipyard data folder and touches only the processes that it started itself. A slow request is a query of the fixed answers that waits.
 /// </summary>
 [NotInParallel]
@@ -20,7 +20,7 @@ public class HostCommandTests
 	private static string NewWorkspace() => Directory.CreateTempSubdirectory("logbook-host-workspace-").FullName;
 
 	private static Task<(int Exit, string Out, string Err)> HostAsync(string home, params string[] args) =>
-		CliProcess.RunAsync(NewWorkspace(), home, ["host", .. args]);
+		CliProcess.RunAsync(NewWorkspace(), home, args);
 
 	private static JsonElement Json(string text) => JsonElement.Parse(text);
 
@@ -90,9 +90,9 @@ public class HostCommandTests
 			var human = await HostAsync(home, "status");
 			var json = await HostAsync(home, "status", "--json");
 
-			await Assert.That(human).IsEqualTo((0, "No Local API host is running.\n", string.Empty));
+			await Assert.That(human).IsEqualTo((0, "No Local API host is running. Start it with 'agent-logbook start'.\n", string.Empty));
 			await Assert.That(json.Exit).IsEqualTo(0);
-			await Assert.That(json.Out).IsEqualTo("{\"command\":\"host\",\"action\":\"status\",\"state\":\"stopped\"}\n");
+			await Assert.That(json.Out).IsEqualTo("{\"command\":\"status\",\"state\":\"stopped\"}\n");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 			await Assert.That(File.Exists(CliProcess.Folder(home).LogFile)).IsFalse();
 		}
@@ -112,7 +112,8 @@ public class HostCommandTests
 		var json = await HostAsync(host.ShipyardHome, "status", "--json");
 
 		await Assert.That(human.Exit).IsEqualTo(0).Because(human.Err);
-		await Assert.That(human.Out).StartsWith($"Local API host running at {discovery.Url} (process {discovery.ProcessId}, version {CliApp.Version}, started ");
+		await Assert.That(human.Out).StartsWith("Local API host: running\n");
+		await Assert.That(human.Out).Contains($"  URL      {discovery.Url}").And.Contains($"  Process  {discovery.ProcessId}").And.Contains("  Started  ");
 		var status = Json(json.Out);
 		await Assert.That(status.GetProperty("state").GetString()).IsEqualTo("running");
 		await Assert.That(status.GetProperty("url").GetString()).IsEqualTo(discovery.Url);
@@ -150,8 +151,8 @@ public class HostCommandTests
 		var status = await HostAsync(host.ShipyardHome, "status");
 
 		await Assert.That(again.Exit).IsEqualTo(0).Because(again.Err);
-		await Assert.That(again.Out).IsEqualTo("{\"command\":\"host\",\"action\":\"stop\",\"state\":\"stopped\"}\n");
-		await Assert.That(status.Out).IsEqualTo("No Local API host is running.\n");
+		await Assert.That(again.Out).IsEqualTo("{\"command\":\"stop\",\"state\":\"stopped\"}\n");
+		await Assert.That(status.Out).IsEqualTo("No Local API host is running. Start it with 'agent-logbook start'.\n");
 	}
 
 	[Test]
@@ -173,7 +174,6 @@ public class HostCommandTests
 
 		var status = await HostAsync(host.ShipyardHome, "status", "--json");
 		var secondStop = await HostAsync(host.ShipyardHome, "stop");
-		var restart = await HostAsync(host.ShipyardHome, "restart");
 		var first = await firstStop;
 		using var answer = await inFlight;
 
@@ -184,12 +184,6 @@ public class HostCommandTests
 		await Assert.That(first.Exit).IsEqualTo(0).Because(first.Err);
 		await Assert.That((int)answer.StatusCode).IsEqualTo(200);
 
-		// The restart ran after the drain ended, so it started exactly one replacement.
-		await Assert.That(restart.Exit).IsEqualTo(0).Because(restart.Err);
-		var replacement = LocalApiDiscovery.Read(host.Folder);
-		await Assert.That(replacement).IsNotNull();
-		await Assert.That(replacement!.ProcessId).IsNotEqualTo(discovery.ProcessId);
-		await HostAsync(host.ShipyardHome, "stop");
 	}
 
 	[Test]
@@ -205,46 +199,7 @@ public class HostCommandTests
 	}
 
 	[Test]
-	public async Task Restart_replaces_the_host_each_time_and_starts_one_when_none_runs()
-	{
-		await using var first = await StartHostAsync();
-		var home = first.ShipyardHome;
-		var firstId = LocalApiDiscovery.Read(first.Folder)!.ProcessId;
-		try
-		{
-			var one = await HostAsync(home, "restart", "--json");
-			var second = LocalApiDiscovery.Read(first.Folder)!;
-			var two = await HostAsync(home, "restart", "--json");
-			var third = LocalApiDiscovery.Read(first.Folder)!;
-
-			await Assert.That(one.Exit).IsEqualTo(0).Because(one.Err);
-			await Assert.That(Json(one.Out).GetProperty("state").GetString()).IsEqualTo("running");
-			await Assert.That(Json(one.Out).GetProperty("stoppedProcessId").GetInt32()).IsEqualTo(firstId);
-			await Assert.That(Json(one.Out).GetProperty("processId").GetInt32()).IsEqualTo(second.ProcessId);
-			await Assert.That(second.ProcessId).IsNotEqualTo(firstId);
-			await Assert.That(first.HasExited).IsTrue();
-			await Assert.That(two.Exit).IsEqualTo(0).Because(two.Err);
-			await Assert.That(Json(two.Out).GetProperty("stoppedProcessId").GetInt32()).IsEqualTo(second.ProcessId);
-			await Assert.That(third.ProcessId).IsNotEqualTo(second.ProcessId);
-			await Assert.That(third.IsProcessAlive()).IsTrue();
-			await WaitUntilGoneAsync(second.ProcessId);
-
-			var stopped = await HostAsync(home, "stop");
-			var fresh = await HostAsync(home, "restart");
-
-			await Assert.That(stopped.Exit).IsEqualTo(0).Because(stopped.Err);
-			await Assert.That(fresh.Exit).IsEqualTo(0).Because(fresh.Err);
-			await Assert.That(fresh.Out).StartsWith("No Local API host was running. Local API host running at ");
-			await Assert.That(LocalApiDiscovery.Read(first.Folder)!.IsProcessAlive()).IsTrue();
-		}
-		finally
-		{
-			await CliProcess.StopHostAndCleanAsync(home);
-		}
-	}
-
-	[Test]
-	public async Task The_stale_file_of_an_ended_host_is_reported_and_stop_and_restart_deal_with_it()
+	public async Task The_stale_file_of_an_ended_host_is_reported_and_start_replaces_it()
 	{
 		await using var host = await StartHostAsync();
 		var home = host.ShipyardHome;
@@ -268,7 +223,7 @@ public class HostCommandTests
 			await Assert.That(stop.Out).StartsWith("No Local API host is running. The discovery file names process");
 			await Assert.That(LocalApiDiscovery.Read(host.Folder)).IsEqualTo(discovery);
 
-			var restart = await HostAsync(home, "restart", "--json");
+			var restart = await HostAsync(home, "start", "--port", CliProcess.FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture), "--json");
 
 			await Assert.That(restart.Exit).IsEqualTo(0).Because(restart.Err);
 			await Assert.That(LocalApiDiscovery.Read(host.Folder)!.ProcessId).IsNotEqualTo(discovery.ProcessId);
@@ -293,17 +248,17 @@ public class HostCommandTests
 
 			var status = await HostAsync(home, "status", "--json");
 			var stop = await HostAsync(home, "stop", "--json");
-			var restart = await HostAsync(home, "restart", "--json");
+			var start = await HostAsync(home, "start", "--json");
 
 			await Assert.That(status.Exit).IsEqualTo(1);
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("stale");
 			await Assert.That(Json(status.Out).GetProperty("reason").GetString()).Contains("nothing at").And.Contains("answers as that Local API host");
-			foreach (var failed in new[] { stop, restart })
-			{
-				await Assert.That(failed.Exit).IsEqualTo(1);
-				await Assert.That(failed.Out).IsEmpty();
-				await Assert.That(Json(failed.Err).GetProperty("error").GetString()).Contains($"Process {unrelated.Id} is running").And.Contains("is not touched");
-			}
+			await Assert.That(stop.Exit).IsEqualTo(1);
+			await Assert.That(stop.Out).IsEmpty();
+			await Assert.That(Json(stop.Err).GetProperty("error").GetString()).Contains($"Process {unrelated.Id} is running").And.Contains("is not touched");
+			await Assert.That(start.Exit).IsEqualTo(1);
+			await Assert.That(start.Out).IsEmpty();
+			await Assert.That(Json(start.Err).GetProperty("error").GetString()).Contains("stale");
 
 			await Assert.That(unrelated.HasExited).IsFalse();
 			await Assert.That(File.ReadAllBytes(CliProcess.Folder(home).DiscoveryFile)).IsEquivalentTo(before);
@@ -336,7 +291,7 @@ public class HostCommandTests
 
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("stale");
 			await Assert.That(stop.Exit).IsEqualTo(1);
-			await Assert.That(stop.Err).StartsWith("agent-logbook host: Process").And.Contains("is not touched");
+			await Assert.That(stop.Err).StartsWith("agent-logbook stop: Process").And.Contains("is not touched");
 			await Assert.That(stopRequests).IsEqualTo(0);
 			await Assert.That(unrelated.HasExited).IsFalse();
 		}
@@ -367,17 +322,16 @@ public class HostCommandTests
 
 			var status = await HostAsync(home, "status", "--json");
 			var stop = await HostAsync(home, "stop");
-			var restart = await HostAsync(home, "restart");
 
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("running");
-			foreach (var failed in new[] { stop, restart })
 			{
+				var failed = stop;
 				await Assert.That(failed.Exit).IsEqualTo(1);
 				await Assert.That(failed.Out).IsEmpty();
-				await Assert.That(failed.Err).StartsWith("agent-logbook host: The Local API host at").And.Contains($"(process {unrelated.Id}) refused the stop request with HTTP 500");
+				await Assert.That(failed.Err).StartsWith("agent-logbook stop: The Local API host at").And.Contains($"(process {unrelated.Id}) refused the stop request with HTTP 500");
 			}
 
-			await Assert.That(stopRequests).IsEqualTo(2);
+			await Assert.That(stopRequests).IsEqualTo(1);
 			await Assert.That(unrelated.HasExited).IsFalse();
 		}
 		finally
@@ -386,36 +340,6 @@ public class HostCommandTests
 			await serving;
 			unrelated.Kill();
 			await unrelated.WaitForExitAsync();
-			await CliProcess.StopHostAndCleanAsync(home);
-		}
-	}
-
-	[Test]
-	public async Task The_command_rejects_a_missing_or_unknown_action_and_describes_itself_in_help()
-	{
-		var home = ServeProcess.NewShipyardHome();
-		try
-		{
-			var missing = await HostAsync(home);
-			var unknown = await HostAsync(home, "pause", "--json");
-			var extra = await HostAsync(home, "status", "now");
-			var help = await HostAsync(home, "--help");
-
-			foreach (var rejected in new[] { missing, extra })
-			{
-				await Assert.That(rejected.Exit).IsEqualTo(1);
-				await Assert.That(rejected.Out).IsEmpty();
-				await Assert.That(rejected.Err).IsEqualTo("agent-logbook host: Missing or unknown action. Usage: host <status|stop|restart>\n");
-			}
-
-			await Assert.That(unknown.Exit).IsEqualTo(1);
-			await Assert.That(Json(unknown.Err).GetProperty("error").GetString()).IsEqualTo("Missing or unknown action. Usage: host <status|stop|restart>");
-			await Assert.That(help.Exit).IsEqualTo(0);
-			await Assert.That(help.Out).Contains("agent-logbook host <status|stop|restart>").And.Contains("allowed: status, stop, restart");
-			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
-		}
-		finally
-		{
 			await CliProcess.StopHostAndCleanAsync(home);
 		}
 	}

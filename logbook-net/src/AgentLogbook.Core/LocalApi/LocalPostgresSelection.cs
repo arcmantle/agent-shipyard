@@ -11,7 +11,7 @@ public sealed record LocalPostgresSelection(LocalPostgresConnection Connection, 
 	public const string SettingName = "postgresUrl";
 
 	/// <summary>The connection of the supplied Docker Compose file (<c>docker/compose.yaml</c>).</summary>
-	public const string DefaultUrl = "postgres://agent_logbook:agent_logbook_dev_only@127.0.0.1:5433/agent_logbook";
+	public const string DefaultUrl = "postgres://agent_logbook:agent_logbook_dev_only@127.0.0.1:54329/agent_logbook";
 
 	/// <summary>
 	/// Selects the connection from <see cref="UrlVariable"/>, then <c>local-api.settings.json</c>, then <see cref="DefaultUrl"/>.

@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "Workstream (<uuid#1>)\nScope: initiative <uuid#1> Parity initiative\nStored in database: yes\nSummary: Shared language of the workstream.\nUpdated: <timestamp>\nTerms:\n- Order: A unit of work.\n"
-}

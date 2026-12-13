@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "auth switch\n\nActivate a named saved login or advance to the next saved login.\n\nUsage:\n  agent-logbook auth switch [name]\n\nArguments:\n  name | Saved login to activate. Omit to advance in switching order.\n\nOptions:\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-logbook auth switch work\n  agent-logbook auth switch local\n  agent-logbook auth switch\n\nNotes:\n  Without a name, advances from local through remote saved logins in creation order, then wraps to local.\n  Never prints the raw access token, in either human or --json output.\n\nOutput:\n  Human-readable:\n    Confirmation of the saved login switched to\n  JSON fields:\n    command\n    login\n"
-}

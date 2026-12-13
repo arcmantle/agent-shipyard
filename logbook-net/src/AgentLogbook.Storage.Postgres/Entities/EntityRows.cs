@@ -7,7 +7,7 @@ namespace AgentLogbook.Storage.Postgres.Entities;
 /// <summary>The columns of an entity that every read selects, without the body. Dapper fills it by column name.</summary>
 internal class SummaryRow
 {
-	/// <summary>The author that a row without a stored author reports, as the TypeScript implementation does.</summary>
+	/// <summary>The author that a row without a stored author reports.</summary>
 	private const string SystemAuthor = "system";
 
 	public string Id { get; init; } = "";

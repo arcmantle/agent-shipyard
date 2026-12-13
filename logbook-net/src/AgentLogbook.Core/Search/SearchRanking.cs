@@ -18,16 +18,21 @@ public sealed record SearchDocument(
 	string UpdatedAt,
 	string Body);
 
-/// <summary>A document that matches, with the rank of its match. Rank 0 is an identity match, 2 a whole title, 3 a word of the title, 4 a word of the body.</summary>
+/// <summary>
+/// A document that matches, with the rank of its match. Rank 0 is an identity match, 2 a whole title, 3 a word of the title, 4 a word of the body.
+/// A match that needs a typo correction adds <see cref="SearchRanking.ApproximateRankOffset"/>, so every exact match ranks above every approximate match.
+/// </summary>
 public sealed record RankedSearchDocument(SearchDocument Document, string MatchField, int MatchRank, CodeCompatibility? CodeCompatibility);
 
 /// <summary>
 /// Matching, ordering and result building of search. The database narrows the documents with a full-text query (<see cref="ToIndexedTsQuery"/>);
 /// this class then decides the match on the visible text, so a typo, a negation or a near match works the same for every record kind.
-/// It is the TypeScript <c>search-store.ts</c>, function for function.
 /// </summary>
 public static class SearchRanking
 {
+	/// <summary>The rank that a match adds when it holds only by a typo correction.</summary>
+	public const int ApproximateRankOffset = 10;
+
 	/// <summary>The PostgreSQL <c>to_tsquery</c> text that every match of the expression must satisfy, or null when the expression cannot narrow the database read.</summary>
 	public static string? ToIndexedTsQuery(SearchExpression expression)
 	{
@@ -67,15 +72,16 @@ public static class SearchRanking
 			return null;
 		}
 
+		var offset = Matches(document.Title, document.Body, expression, allowTypos: false) ? 0 : ApproximateRankOffset;
 		var normalizedQuery = string.Join(' ', SearchText.Terms(query));
 		if (string.Join(' ', SearchText.Terms(document.Title)) == normalizedQuery)
 		{
-			return new RankedSearchDocument(document, "title", 2, null);
+			return new RankedSearchDocument(document, "title", 2 + offset, null);
 		}
 
 		return Matches(document.Title, string.Empty, expression)
-			? new RankedSearchDocument(document, "title", 3, null)
-			: new RankedSearchDocument(document, "body", 4, null);
+			? new RankedSearchDocument(document, "title", 3 + offset, null)
+			: new RankedSearchDocument(document, "body", 4 + offset, null);
 	}
 
 	/// <summary>The order of results: match rank, then (when the workspace has no diagnostic) code compatibility, then newest first, then reference.</summary>
@@ -100,8 +106,8 @@ public static class SearchRanking
 		return updateDifference != 0 ? updateDifference : CompareText(left.Document.Reference, right.Document.Reference);
 	}
 
-	/// <summary>The culture-aware order of the invariant culture, as the TypeScript <c>localeCompare</c> sorts.</summary>
-#pragma warning disable CA1309 // The order of results follows the TypeScript localeCompare, with the culture rules.
+	/// <summary>The culture-aware order of the invariant culture.</summary>
+#pragma warning disable CA1309 // The order of results uses the culture rules.
 	private static int CompareText(string left, string right) => string.Compare(left, right, CultureInfo.InvariantCulture, CompareOptions.None);
 #pragma warning restore CA1309
 
@@ -140,22 +146,22 @@ public static class SearchRanking
 	}
 
 	/// <summary>True when the expression matches the words of the title and the body together.</summary>
-	public static bool Matches(string title, string body, SearchExpression expression)
+	public static bool Matches(string title, string body, SearchExpression expression, bool allowTypos = true)
 	{
 		var titleTerms = SearchText.Terms(title);
 		var bodyTerms = SearchText.Terms(body);
 		var documentTerms = titleTerms.Concat(bodyTerms).Distinct(StringComparer.Ordinal).ToList();
-		return Matches(titleTerms, bodyTerms, documentTerms, expression);
+		return Matches(titleTerms, bodyTerms, documentTerms, expression, allowTypos);
 	}
 
-	private static bool Matches(IReadOnlyList<string> titleTerms, IReadOnlyList<string> bodyTerms, IReadOnlyList<string> documentTerms, SearchExpression expression) => expression switch
+	private static bool Matches(IReadOnlyList<string> titleTerms, IReadOnlyList<string> bodyTerms, IReadOnlyList<string> documentTerms, SearchExpression expression, bool allowTypos) => expression switch
 	{
-		SearchTerm term => documentTerms.Contains(term.Value) || (term.Fuzzy && documentTerms.Any(documentTerm => IsPermittedTypo(term.Value, documentTerm))),
+		SearchTerm term => documentTerms.Contains(term.Value) || (allowTypos && term.Fuzzy && documentTerms.Any(documentTerm => IsPermittedTypo(term.Value, documentTerm))),
 		SearchPhrase phrase => MatchesPhrase(titleTerms, phrase.Value) || MatchesPhrase(bodyTerms, phrase.Value),
 		SearchPrefix prefix => documentTerms.Any(term => term.StartsWith(prefix.Value, StringComparison.Ordinal)),
-		SearchAnd and => and.Operands.All(operand => Matches(titleTerms, bodyTerms, documentTerms, operand)),
-		SearchOr or => or.Operands.Any(operand => Matches(titleTerms, bodyTerms, documentTerms, operand)),
-		SearchNot not => !Matches(titleTerms, bodyTerms, documentTerms, not.Operand),
+		SearchAnd and => and.Operands.All(operand => Matches(titleTerms, bodyTerms, documentTerms, operand, allowTypos)),
+		SearchOr or => or.Operands.Any(operand => Matches(titleTerms, bodyTerms, documentTerms, operand, allowTypos)),
+		SearchNot not => !Matches(titleTerms, bodyTerms, documentTerms, not.Operand, allowTypos),
 		SearchNear near => MatchesNear(titleTerms, near) || MatchesNear(bodyTerms, near),
 		_ => false,
 	};

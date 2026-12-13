@@ -9,9 +9,8 @@ namespace AgentLogbook.Cli.Export;
 internal sealed class ArchiveException(string message) : Exception(message);
 
 /// <summary>
-/// The schema of the project archive format version 1: the manifest and the structure file. It is the port of the TypeScript
-/// <c>archive-v1-schema.ts</c>. A strict object refuses a member that the schema does not name. The message of a failure names the member
-/// by its path; the TypeScript schema reports the same failure as a JSON list of issues.
+/// The schema of the project archive format version 1: the manifest and the structure file. A strict object refuses a member that the schema does not name. The message of a failure names the member
+/// by its path.
 /// </summary>
 internal static partial class ArchiveSchema
 {

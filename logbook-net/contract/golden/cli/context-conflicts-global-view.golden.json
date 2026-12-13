@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"`context conflicts` does not support --view global because shared-only context cannot conflict across scopes.\"}\n",
-	"stdout": ""
-}

@@ -3,7 +3,7 @@ using AgentLogbook.Core.Entities;
 
 namespace AgentLogbook.Core.Tests;
 
-/// <summary>The expected values come from <c>computeProposedIssueBreakdownSnapshotDigest</c> of the TypeScript release.</summary>
+/// <summary>The expected values are fixed results of the proposed issue breakdown snapshot digest.</summary>
 public class IssueBreakdownDigestTests
 {
 	[Test]

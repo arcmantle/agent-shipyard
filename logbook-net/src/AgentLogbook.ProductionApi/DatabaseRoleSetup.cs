@@ -12,7 +12,7 @@ internal interface IPrincipalRegistrar
 /// <summary>
 /// Registers a managed identity as a PostgreSQL role with the <c>pgaadauth</c> functions of Azure Database for PostgreSQL. Azure installs the
 /// functions in the <c>postgres</c> database only, so this uses a separate connection to it as the setup identity. Nothing in this repository
-/// runs against Azure: the statement follows the Azure documentation and the TypeScript setup, and a live deployment must confirm it.
+/// runs against Azure: the statement follows the Azure documentation, and a live deployment must confirm it.
 /// </summary>
 internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider tokens, SslMode sslMode) : IPrincipalRegistrar
 {

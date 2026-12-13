@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "site\n\nStart the live site in the background and print its URL.\n\nUsage:\n  agent-logbook site [--port <port>]\n  agent-logbook site --stop [--port <port>]\n  agent-logbook site --json\n\nOptions:\n  --port <port> | Port for the local HTTP server. Defaults to 4173.\n  --json | Print machine-readable JSON. Entity mutations return acknowledgements; list and relation reads return summaries.\n  --pretty | Pretty-print JSON when used with --json.\n  --help, -h | Show help for the whole CLI or the selected command.\n\nExamples:\n  agent-logbook site\n  agent-logbook site --port 4300\n  agent-logbook site --stop\n\nNotes:\n  The command starts a detached site process, then returns immediately.\n  Use agent-logbook site --stop to close the live site.\n\nOutput:\n  Human-readable:\n    Started live site at <url>\n  JSON fields:\n    host\n    port\n    url\n    started\n"
-}

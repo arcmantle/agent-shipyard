@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unknown option '--bogus' for list-tenants. Use agent-logbook list-tenants --help.\n",
-	"stdout": ""
-}

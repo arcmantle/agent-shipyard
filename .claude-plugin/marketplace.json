@@ -1,0 +1,14 @@
+{
+	"name": "agent-logbook",
+	"description": "Agent Logbook plugins for agent integrations.",
+	"owner": {
+		"name": "Agent Logbook contributors"
+	},
+	"plugins": [
+		{
+			"name": "agent-logbook",
+			"source": "./plugins/agent-logbook",
+			"version": "0.1.0"
+		}
+	]
+}

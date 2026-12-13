@@ -23,7 +23,7 @@ public static class SearchRpc
 
 /// <summary>
 /// One search request. <see cref="Query"/> is the text as sent. A request that the host cannot read is not an error of the call: search answers
-/// <c>operational-error</c> for it, as the TypeScript host does, so <see cref="TryRead"/> returns null for it.
+/// <c>operational-error</c> for it, so <see cref="TryRead"/> returns null for it.
 /// </summary>
 public sealed record SearchRequest(
 	string Query,
@@ -73,7 +73,7 @@ public sealed record SearchRequest(
 			return null;
 		}
 
-		// The TypeScript host reads the diagnostics of the context only where it needs them, so a context without a list is a context without diagnostics.
+		// The host reads the diagnostics of the context only where it needs them, so a context without a list is a context without diagnostics.
 		if (context.ValueKind == JsonValueKind.Object && context.TryGetProperty("diagnostics", out var list) && list.ValueKind == JsonValueKind.Array)
 		{
 			diagnostics = (JsonArray)JsonNode.Parse(list.GetRawText())!;

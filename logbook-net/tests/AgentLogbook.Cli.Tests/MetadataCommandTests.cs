@@ -7,7 +7,7 @@ namespace AgentLogbook.Cli.Tests;
 
 public class MetadataCommandTests
 {
-	private static readonly string[] ImplementedCommands = ["project-identity", "init", "create", "show", "list", "status", "edit", "archive", "delete", "move", "link", "unlink", "relations", "next-work", "orphans", "history", "restore", "host", "help", "schema", "capabilities"];
+	private static readonly string[] ImplementedCommands = ["project-identity", "init", "start", "stop", "status", "help", "schema", "capabilities"];
 
 	private static (int Exit, string Out, string Err) Run(params string[] args) => Run(CliApp.Catalog, args);
 
@@ -70,28 +70,7 @@ public class MetadataCommandTests
 	}
 
 	[Test]
-	[Arguments("issue-breakdown")]
-	[Arguments("comment")]
-	public async Task A_family_command_without_a_subcommand_prints_the_help_payload_as_JSON(string family)
-	{
-		// The TypeScript command prints the help payload of the whole CLI with its own command in it. The Parity corpus covers it (cli/comment-json, cli/issue-breakdown-json).
-		var (exit, output, error) = Run(family, "--json");
-		var (_, expected, _) = Run("help", family, "--json");
-
-		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEmpty();
-		await Assert.That(output).IsEqualTo(expected);
-		using var document = Json(output);
-		await Assert.That(document.RootElement.EnumerateObject().Select(property => property.Name))
-			.IsEquivalentTo(["name", "summary", "globalOptions", "commands", "discovery", "command"]);
-		await Assert.That(document.RootElement.GetProperty("command").GetProperty("name").GetString()).IsEqualTo(family);
-	}
-
-	[Test]
 	[Arguments("project-identity")]
-	[Arguments("create")]
-	[Arguments("show")]
-	[Arguments("list")]
 	[Arguments("help")]
 	[Arguments("schema")]
 	[Arguments("capabilities")]

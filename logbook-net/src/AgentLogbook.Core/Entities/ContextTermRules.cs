@@ -14,7 +14,7 @@ public static class ContextTermRules
 		foreach (var candidate in avoid ?? [])
 		{
 			var cleaned = JavaScriptWhiteSpace.Trim(candidate);
-#pragma warning disable CA1862 // The TypeScript code compares the lower-case forms, not the upper-case forms.
+#pragma warning disable CA1862 // The code compares the lower-case forms, not the upper-case forms.
 			if (cleaned.Length == 0 || cleaned.ToLowerInvariant() == term.ToLowerInvariant())
 #pragma warning restore CA1862
 			{

@@ -2,6 +2,7 @@ using System.Net;
 using AgentLogbook.Cli.Kanban;
 using AgentLogbook.Client;
 using AgentLogbook.Kanban.Assets;
+using AgentLogbook.LocalHost;
 
 namespace AgentLogbook.Cli.Tests.Kanban;
 
@@ -54,7 +55,7 @@ public partial class KanbanTests
 	{
 		await using var server = await KanbanServer.StartAsync(0);
 
-		var response = await Client.GetAsync(server.Info.Url + KanbanServer.DiscoveryPath);
+		var response = await Client.GetAsync(server.Info.Url + KanbanEndpoint.DiscoveryPath);
 		var json = System.Text.Json.JsonElement.Parse(await response.Content.ReadAsStringAsync());
 
 		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -68,9 +69,9 @@ public partial class KanbanTests
 	{
 		await using var server = await KanbanServer.StartAsync(0);
 
-		var health = await Client.GetAsync(server.Info.Url + KanbanServer.HealthPath);
-		var postHealth = await Client.PostAsync(server.Info.Url + KanbanServer.HealthPath, null);
-		var getStop = await Client.GetAsync(server.Info.Url + KanbanServer.StopPath);
+		var health = await Client.GetAsync(server.Info.Url + KanbanEndpoint.HealthPath);
+		var postHealth = await Client.PostAsync(server.Info.Url + KanbanEndpoint.HealthPath, null);
+		var getStop = await Client.GetAsync(server.Info.Url + KanbanEndpoint.StopPath);
 		var postRoot = await Client.PostAsync(server.Info.Url, null);
 
 		await Assert.That(await health.Content.ReadAsStringAsync()).IsEqualTo("Kanban server running");
@@ -117,15 +118,17 @@ public partial class KanbanTests
 	public async Task Serve_runs_until_a_stop_request_ends_it()
 	{
 		var port = FreePort();
+		KanbanCommand.StartKanbanServer = async (listenPort, cancellationToken) => await KanbanServer.StartAsync(listenPort, cancellationToken);
 		var serving = Task.Run(() => KanbanCommand.ServeAsync(port));
 		var url = $"http://127.0.0.1:{port}";
 		await WaitUntilHealthyAsync(url);
 
-		var result = await KanbanServer.StopAsync(port);
+		var result = await KanbanEndpoint.StopAsync(port);
 
 		await Assert.That(result.Stopped).IsTrue();
 		await Assert.That(await serving.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
-		await Assert.That((await KanbanServer.StopAsync(port)).Reachable).IsFalse();
+		await Assert.That((await KanbanEndpoint.StopAsync(port)).Reachable).IsFalse();
+		KanbanCommand.StartKanbanServer = null;
 	}
 
 	[Test]
@@ -167,29 +170,30 @@ public partial class KanbanTests
 	public async Task The_default_command_starts_a_background_server_that_a_stop_ends()
 	{
 		var port = FreePort();
-		var cli = typeof(CliApp).Assembly.Location;
+		// The host program runs the server. The native client has none.
+		var cli = typeof(KanbanServer).Assembly.Location;
 		var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
 		var opened = new List<string>();
 
-		var info = await KanbanCommand.StartBackgroundAsync(port, new LocalApiLaunch(dotnet, [cli, "serve"]), opened.Add, TimeSpan.FromSeconds(30), CancellationToken.None);
+		var info = await KanbanCommand.StartBackgroundAsync(port, new LocalApiLaunch(dotnet, [cli]), opened.Add, TimeSpan.FromSeconds(30), CancellationToken.None);
 
 		try
 		{
 			await Assert.That(info.Url).IsEqualTo($"http://127.0.0.1:{port}");
 			await Assert.That(opened).IsEquivalentTo([info.Url]);
-			var response = await Client.GetAsync(info.Url + KanbanServer.DiscoveryPath);
+			var response = await Client.GetAsync(info.Url + KanbanEndpoint.DiscoveryPath);
 			await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
 		}
 		finally
 		{
-			await KanbanServer.StopAsync(port);
+			await KanbanEndpoint.StopAsync(port);
 		}
 	}
 
 	private static async Task WaitUntilHealthyAsync(string url)
 	{
 		var deadline = DateTime.UtcNow.AddSeconds(10);
-		while (!await KanbanServer.IsHealthyAsync(Client, url, CancellationToken.None))
+		while (!await KanbanEndpoint.IsHealthyAsync(Client, url, CancellationToken.None))
 		{
 			if (DateTime.UtcNow > deadline)
 			{

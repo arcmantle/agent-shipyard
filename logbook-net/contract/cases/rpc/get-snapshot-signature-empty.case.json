@@ -1,9 +1,0 @@
-{
-	"id": "rpc/get-snapshot-signature-empty",
-	"surface": "rpc",
-	"steps": [
-		{
-			"method": "getSnapshotSignature"
-		}
-	]
-}

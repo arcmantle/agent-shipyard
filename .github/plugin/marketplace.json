@@ -1,16 +1,16 @@
 {
-	"name": "agent-issues",
+	"name": "agent-logbook",
 	"owner": {
-		"name": "Agent Issues contributors"
+		"name": "Agent Logbook contributors"
 	},
 	"metadata": {
-		"description": "Agent Issues plugins for agent integrations."
+		"description": "Agent Logbook plugins for agent integrations."
 	},
 	"plugins": [
 		{
-			"name": "agent-issues",
-			"source": "./packages/cli",
-			"version": "0.2.0"
+			"name": "agent-logbook",
+			"source": "./plugins/agent-logbook",
+			"version": "0.1.0"
 		}
 	]
 }

@@ -74,7 +74,7 @@ public sealed record VersionCoverage(string CalculatedVersionState, string? Calc
 
 /// <summary>
 /// The result of <see cref="EntityRpc.GetDetailsMethod"/>. <see cref="Comments"/> is only present for an issue. Plan entries and
-/// version coverage are always empty in this release, because no feature that creates them is ported yet.
+/// version coverage are always empty in this release.
 /// </summary>
 public sealed record EntityDetails(
 	EntityRecord Entity,
@@ -174,7 +174,7 @@ public sealed record InitiativeConstrainsLink(EntityRecord Adr, EntityRecord Iss
 
 /// <summary>
 /// Everything that an initiative reaches through relations, with derived statuses: its PRDs, user stories, ADRs and issues and the links
-/// between them. Version coverage is always empty in this release, because no feature that records completions is ported yet.
+/// between them. Version coverage is always empty in this release.
 /// </summary>
 public sealed record InitiativeBundle(
 	EntityRecord Initiative,

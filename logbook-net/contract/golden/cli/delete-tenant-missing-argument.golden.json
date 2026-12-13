@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Missing argument. Usage: delete-tenant <tenantId> --force\"}\n",
-	"stdout": ""
-}

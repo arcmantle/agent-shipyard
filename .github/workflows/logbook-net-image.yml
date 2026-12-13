@@ -1,7 +1,7 @@
 name: Build Logbook .NET API Image
 
 # Builds, tests and publishes the production .NET API image as ghcr.io/arcmantle/logbook-api:dotnet-source-<commit SHA>.
-# It is separate from logbook-release-image.yml, which keeps the TypeScript source-<commit SHA> tags until cutover.
+# It is separate from logbook-release-image.yml, which uses the source-<commit SHA> tags.
 # It never deploys, and it uses no secret except the built-in GITHUB_TOKEN of the run.
 on:
   workflow_dispatch:

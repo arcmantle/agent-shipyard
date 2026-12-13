@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unexpected argument 'bogus' for plan-entry. Use agent-logbook plan-entry --help.\n",
-	"stdout": ""
-}

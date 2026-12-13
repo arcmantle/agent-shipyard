@@ -257,7 +257,7 @@ internal sealed partial class EntitySession
 				records = [.. bundle.Entities.Where(entity => entity.Kind == "debt")];
 				break;
 			case "graph":
-				// Kind, then title, then id, each by UTF-16 code units: the same order as the TypeScript host.
+				// Kind, then title, then id, each by UTF-16 code units.
 				records = [.. bundle.Entities.OrderBy(entity => entity.Kind, StringComparer.Ordinal).ThenBy(entity => entity.Title, StringComparer.Ordinal).ThenBy(entity => entity.Id, StringComparer.Ordinal)];
 				break;
 			default:

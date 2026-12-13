@@ -16,9 +16,8 @@ public class ContentHashVectorTests
 		"plan-entry-content-hash"
 	];
 
-	// The TypeScript hash follows the property order of the object a caller passes. This vector passes a
-	// reordered object. The .NET helper has one fixed order, the order every TypeScript caller uses, so
-	// this input cannot be expressed. The canonical-order result is asserted separately below.
+	// This vector passes an object with a reordered property order. The .NET helper has one fixed
+	// order, so this input cannot be expressed. The canonical-order result is asserted separately below.
 	private const string CallerOrderVector = "key order of input does not matter";
 
 	public static IEnumerable<(int Index, string Behavior, string Name)> LiteralHashVectors()
@@ -57,7 +56,7 @@ public class ContentHashVectorTests
 	}
 
 	[Test]
-	public async Task A_reordered_typescript_object_is_the_only_vector_not_replayed()
+	public async Task A_reordered_object_is_the_only_vector_not_replayed()
 	{
 		var skipped = Vectors.Value
 			.Where(v => LiteralBehaviors.Contains(v.GetProperty("behavior").GetString()!))
@@ -69,7 +68,7 @@ public class ContentHashVectorTests
 		await Assert.That(reordered.GetProperty("expected").GetProperty("value").GetString())
 			.IsNotEqualTo(ContentHash.ForPlanEntry("decision", "o", null, [], [], false));
 
-		// Canonical order for the same values; computed with the TypeScript function.
+		// The hash of the same values in the canonical order.
 		await Assert.That(ContentHash.ForPlanEntry("decision", "o", null, [], [], false))
 			.IsEqualTo("1218d8c6764e52b595db10fb69da2d1bc218094a22293eb51b6b1e4456d96c04");
 	}
@@ -114,9 +113,9 @@ public class ContentHashVectorTests
 	}
 
 	[Test]
-	public async Task Lone_surrogates_and_line_separators_match_TypeScript_for_every_hash()
+	public async Task Lone_surrogates_and_line_separators_have_the_expected_hash_for_every_hash()
 	{
-		// Expected values computed with Node from the same TypeScript hash expressions.
+		// The expected values are fixed hashes.
 		const string text = "a\uD800b\u2028\u2029\uDC00\u0001";
 
 		await Assert.That(ContentHash.ForEntity(text, text)).IsEqualTo("6e58850e74d6e5c921f8593f7a1b2bf0f7bc533805689e43fdef53712728c343");

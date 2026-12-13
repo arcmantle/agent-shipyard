@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Client;
@@ -12,7 +13,7 @@ namespace AgentLogbook.Mcp;
 internal sealed partial class AgentLogbookTools
 {
 	private const string ContextShowFallback = "Resource metadata read failed.";
-	private const string ContextShowOversized = "Resource metadata read failed. Error details exceed the response budget. No metadata was returned. Check the resource identifiers or use the complete CLI detail read.";
+	private const string ContextShowOversized = "Resource metadata read failed. Check the resource identifiers or read the context with the resource_show tool.";
 
 	/// <summary>A glossary with its terms (resource context), or one term (resource contextTerm), without summary text and definitions.</summary>
 	private async Task<CallToolResult> ReadContextAsync(McpServer server, ResourceShowRequest request, CancellationToken cancellationToken)
@@ -22,13 +23,13 @@ internal sealed partial class AgentLogbookTools
 			var isTerm = request.Resource == "contextTerm";
 			if (request.ScopeRef is "" || isTerm && string.IsNullOrEmpty(request.Term) || !isTerm && request.Term is not null
 				|| request.Reference is not null || request.EntryId is not null || request.Action is not null || request.DraftId is not null || request.TargetId is not null
-				|| request.View is not null || request.Revision is not null || request.Offset is not null || request.DocumentHash is not null)
+				|| request.View is not null || request.Revision is not null)
 			{
 				throw new ToolInputException($"Invalid resource_show input: a {request.Resource} takes an optional scopeRef{(isTerm ? " and needs term" : string.Empty)}, and nothing else.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
 			var details = await store.GetContextDetailsAsync(new GetContextDetailsRequest(request.ScopeRef), cancellationToken);
 			var detailRead = ContextDetailRead(request.ScopeRef);
 			var terms = details.Terms.Select(term => ContextTermWithReads(term, request.ScopeRef, detailRead)).ToList();
@@ -49,16 +50,13 @@ internal sealed partial class AgentLogbookTools
 
 				result = new JsonObject
 				{
-					["context"] = JsonSerializer.SerializeToNode(ToContextSummary(details.Context), Json),
+					["context"] = JsonTypes.SerializeToNode(ToContextSummary(details.Context), Json),
 					["terms"] = new JsonArray([.. terms]),
 					["reads"] = ReadsOf(body, detailRead),
 				};
 			}
 
-			var response = Result(result);
-			return Size(response) > ResponseBudgetBytes
-				? Failure($"Context metadata exceeds the 65536-byte response budget. No metadata was returned. Use {CommandText(detailRead)} for complete details.", ContextShowFallback, ContextShowOversized)
-				: response;
+			return Result(result, "resource_show", details.Context.Reference);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -66,52 +64,31 @@ internal sealed partial class AgentLogbookTools
 		}
 	}
 
-	/// <summary>The glossaries as pages of summaries in key order (view list), or the merged directory in pages (view directory).</summary>
+	/// <summary>The glossaries as summaries in key order (view list), or the merged directory (view directory).</summary>
 	private async Task<CallToolResult> ListContextsAsync(McpServer server, ResourceListRequest request, CancellationToken cancellationToken)
 	{
 		const string fallback = "Context collection read failed.";
-		const string oversized = "Context collection read failed. No page was returned. Check the request and restart without continuation.";
+		const string oversized = "Context collection read failed. Check the request.";
 		try
 		{
-			if (request.View is not (null or "list" or "directory") || request.Kind is not null || request.IssueId is not null || request.Before is not null || request.All is not null || request.PlanId is not null || request.Continuation is { Length: 0 or > 2048 })
+			if (request.View is not (null or "list" or "directory") || request.Kind is not null || request.IssueId is not null || request.PlanId is not null || request.Statuses is not null || request.ParentId is not null || request.Limit is not null)
 			{
-				throw new ToolInputException("Invalid resource_list input: a context takes view list or directory, and continuation must have 1 to 2048 characters.");
+				throw new ToolInputException("Invalid resource_list input: a context takes view list or directory.");
 			}
 
 			var view = request.View ?? "list";
-			var operation = view == "directory" ? "context_directory" : "context_list";
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
-			var requestHash = PageContinuations.RequestHash(new JsonObject
-			{
-				["tool"] = "resource_list",
-				["resource"] = "context",
-				["operation"] = operation,
-				["projectIdentity"] = scope.ProjectIdentity,
-				["workspaceRoot"] = scope.WorkspaceRoot,
-				["view"] = view,
-				["order"] = "section-key-asc",
-			});
-			var after = continuations.Read(request.Continuation, requestHash, operation);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
 			if (view == "directory")
 			{
 				var directory = await store.GetContextDirectoryAsync(cancellationToken);
-				return FormatContextDirectoryPage(directory.Shared, directory.Initiatives, directory.Terms, null, after, requestHash);
+				return FormatContextDirectory(directory.Shared, directory.Initiatives, directory.Terms, null);
 			}
 
 			var contexts = (await store.ListContextsAsync(cancellationToken)).Contexts
-				.Where(item => after is null || string.CompareOrdinal(item.Context.Key, after) > 0)
 				.OrderBy(item => item.Context.Key, StringComparer.Ordinal)
 				.ToList();
-			return PageBySize(
-				"contexts",
-				contexts,
-				item => item.Context.Key,
-				item => ContextPageSummary(item.Context, item.TermCount),
-				requestHash,
-				_ => "Context summary exceeds the 65536-byte response budget. No page was returned. Use agent-logbook context list --json for complete details.",
-				fallback,
-				oversized);
+			return ListResult("contexts", contexts.Select(item => ContextPageSummary(item.Context, item.TermCount)));
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -127,13 +104,13 @@ internal sealed partial class AgentLogbookTools
 		{
 			var isTerm = request.Resource == "contextTerm";
 			if (request.Action != "revision" || request.Revision is not > 0 || request.ScopeRef is "" || isTerm && string.IsNullOrEmpty(request.Term) || !isTerm && request.Term is not null
-				|| request.EntityId is not null || request.EntryId is not null || request.Continuation is not null)
+				|| request.EntityId is not null || request.EntryId is not null)
 			{
 				throw new ToolInputException($"Invalid resource_history input: a {request.Resource} revision needs action revision and a positive revision, takes an optional scopeRef{(isTerm ? " and needs term" : string.Empty)}.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
 			var body = new JsonObject { ["resource"] = request.Resource };
 			SetScopeRef(body, request.ScopeRef);
 			if (isTerm)
@@ -146,8 +123,8 @@ internal sealed partial class AgentLogbookTools
 			if (isTerm)
 			{
 				var selected = await store.MaterializeContextTermRevisionAsync(new MaterializeContextTermRevisionRequest(request.ScopeRef, request.Term, request.Revision.Value), cancellationToken);
-				// The key order of the TypeScript text: the term follows the two revisions.
-				var serialized = (JsonObject)JsonSerializer.SerializeToNode(selected, Json)!;
+				// The key order of the text: the term follows the two revisions.
+				var serialized = (JsonObject)JsonTypes.SerializeToNode(selected, Json)!;
 				metadata = new JsonObject();
 				foreach (var key in new[] { "id", "contextKey", "targetRevision", "headRevision", "term", "avoid", "tombstone", "author", "createdAt", "restoredFromRevision" })
 				{
@@ -160,7 +137,7 @@ internal sealed partial class AgentLogbookTools
 			{
 				var context = (await store.GetContextDetailsAsync(new GetContextDetailsRequest(request.ScopeRef), cancellationToken)).Context;
 				var selected = await store.MaterializeContextRevisionAsync(new MaterializeContextRevisionRequest(request.ScopeRef, request.Revision.Value), cancellationToken);
-				metadata = (JsonObject)JsonSerializer.SerializeToNode(selected, Json)!;
+				metadata = (JsonObject)JsonTypes.SerializeToNode(selected, Json)!;
 				metadata.Remove("summary");
 				metadata["reference"] = context.Reference;
 			}
@@ -180,7 +157,7 @@ internal sealed partial class AgentLogbookTools
 
 	private static JsonObject ContextTermWithReads(ContextTermRecord term, string? scopeRef, JsonObject detailRead)
 	{
-		var node = (JsonObject)JsonSerializer.SerializeToNode(
+		var node = (JsonObject)JsonTypes.SerializeToNode(
 			new ContextTermSummary(term.Id, term.Reference, term.ShortReference, term.CreatedBy, term.UpdatedBy, term.Term, term.Avoid, term.Revision, term.ContentHash, term.CreatedAt, term.UpdatedAt),
 			Json)!;
 		var body = new JsonObject { ["resource"] = "contextTerm" };
@@ -207,16 +184,12 @@ internal sealed partial class AgentLogbookTools
 
 	private static JsonObject ContextDetailRead(string? scopeRef)
 	{
-		var arguments = new JsonArray("context", "show");
+		var request = new JsonObject { ["resource"] = "context" };
 		if (scopeRef is not null)
 		{
-			arguments.Add(scopeRef);
+			request["scopeRef"] = scopeRef;
 		}
 
-		arguments.Add("--json");
-		return new JsonObject { ["command"] = "agent-logbook", ["arguments"] = arguments };
+		return ToolCommandNode("resource_show", new JsonObject { ["request"] = request });
 	}
-
-	private static string CommandText(JsonObject detailRead) =>
-		$"{detailRead["command"]} {string.Join(' ', detailRead["arguments"]!.AsArray().Select(argument => (string)argument!))}";
 }

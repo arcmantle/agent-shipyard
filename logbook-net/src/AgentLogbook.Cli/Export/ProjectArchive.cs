@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Json;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,7 +25,7 @@ internal sealed record ProjectArchiveContent(MigrationBundle Bundle, ArchiveMani
 
 /// <summary>
 /// The project archive files, format version 1: a directory with <c>manifest.json</c>, <c>structure.json</c>, the Markdown file of each record,
-/// the <c>history/</c> copies, and the optional <c>instructions/</c> files. It is the port of the TypeScript <c>project-archive*.ts</c>.
+/// the <c>history/</c> copies, and the optional <c>instructions/</c> files.
 /// The structure file holds the bundle without the texts; the texts are the Markdown files.
 /// </summary>
 internal static partial class ProjectArchive
@@ -109,7 +110,7 @@ internal static partial class ProjectArchive
 					WriteFile(file, text);
 					WriteFile(originalFile, text);
 					SetHeadText(head, "");
-					documents.Add(new JsonObject
+					documents.Add((JsonNode)new JsonObject
 					{
 						["section"] = section,
 						["id"] = head["id"]!.GetValue<string>(),
@@ -397,7 +398,7 @@ internal static partial class ProjectArchive
 	/// <summary>The wire form of a bundle: as the host sends it, without the <c>shortReference</c> members that are null.</summary>
 	private static JsonNode Encode(MigrationBundle bundle)
 	{
-		var node = JsonSerializer.SerializeToNode(bundle, RpcWire.JsonOptions)!;
+		var node = JsonTypes.SerializeToNode(bundle, RpcWire.JsonOptions)!;
 		foreach (var section in Sections)
 		{
 			foreach (var chain in node["chains"]![section]!.AsArray())
@@ -414,7 +415,7 @@ internal static partial class ProjectArchive
 	}
 
 	private static MigrationBundle Decode(JsonNode wire) =>
-		wire.Deserialize<MigrationBundle>(RpcWire.JsonOptions) ?? throw new ArchiveException("Invalid project archive: structure.json: expected an object.");
+		JsonTypes.Deserialize<MigrationBundle>(wire, RpcWire.JsonOptions) ?? throw new ArchiveException("Invalid project archive: structure.json: expected an object.");
 
 	// The text of a head: the summary of a context, the definition of a term, else the body.
 	private static string HeadText(JsonObject head) =>

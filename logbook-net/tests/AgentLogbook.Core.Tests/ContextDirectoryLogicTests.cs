@@ -3,7 +3,7 @@ using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Core.Tests;
 
-/// <summary>The expected values come from the TypeScript <c>mergeContextDirectory</c> and <c>filterContextDirectory</c>.</summary>
+/// <summary>The expected values are fixed results of the context directory merge and filter.</summary>
 public class ContextDirectoryLogicTests
 {
 	private static ContextRecord Context(string key, string kind, string label, string summary = "Summary.") =>

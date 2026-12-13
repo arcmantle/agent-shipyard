@@ -9,8 +9,8 @@ using AgentLogbook.Core.Synchronize;
 namespace AgentLogbook.Cli.Tests.Export;
 
 /// <summary>
-/// The project archive files without a host. The fixture is the archive of the parity case <c>cli/import-json</c>: the TypeScript CLI wrote it, so
-/// every test also checks that the .NET reader accepts the TypeScript files.
+/// The project archive files without a host. The fixture is the archive in <c>Export/Fixtures/project-archive.json</c>. Every test checks
+/// that the .NET reader accepts the files of this archive.
 /// </summary>
 public class ProjectArchiveTests
 {
@@ -21,7 +21,7 @@ public class ProjectArchiveTests
 	{
 		var root = Directory.CreateTempSubdirectory("logbook-archive-").FullName;
 		var archive = Path.Combine(root, "archive");
-		var files = JsonNode.Parse(File.ReadAllText(FixtureFile()))!["workspace"]!["files"]!.AsObject();
+		var files = JsonNode.Parse(File.ReadAllText(FixtureFile()))!["files"]!.AsObject();
 		foreach (var (name, text) in files)
 		{
 			var target = Path.Combine(root, name);
@@ -32,26 +32,14 @@ public class ProjectArchiveTests
 		return archive;
 	}
 
-	private static string FixtureFile()
-	{
-		for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-		{
-			var file = Path.Combine(directory.FullName, "contract", "cases", "cli", "import-json.case.json");
-			if (File.Exists(file))
-			{
-				return file;
-			}
-		}
-
-		throw new FileNotFoundException("The parity case cli/import-json was not found above the test output folder.");
-	}
+	private static string FixtureFile() => Path.Combine(AppContext.BaseDirectory, "Export", "Fixtures", "project-archive.json");
 
 	private static string Section(string archive, string folder) => Directory.GetFiles(Path.Combine(archive, folder), "*.md", SearchOption.AllDirectories).Single();
 
 	private static string Json(MigrationBundle bundle) => JsonSerializer.Serialize(bundle, RpcWire.JsonOptions);
 
 	[Test]
-	public async Task Reads_the_archive_that_the_TypeScript_CLI_wrote()
+	public async Task Reads_the_fixture_archive()
 	{
 		var archive = ProjectArchive.Read(UnpackFixture());
 

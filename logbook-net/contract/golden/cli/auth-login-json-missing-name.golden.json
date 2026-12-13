@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"`auth login --json` requires --name <name>.\"}\n",
-	"stdout": ""
-}

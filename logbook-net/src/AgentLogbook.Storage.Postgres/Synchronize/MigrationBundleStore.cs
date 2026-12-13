@@ -8,8 +8,8 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.Synchronize;
 
 /// <summary>
-/// Exports, counts, imports and restores the migration bundle of a tenant in one transaction. It is the port of the migration functions of
-/// the TypeScript <c>canonical-chain-store.ts</c>, with the SQL of the TypeScript Postgres storage. The import takes an empty tenant only; the
+/// Exports, counts, imports and restores the migration bundle of a tenant in one transaction.
+/// The import takes an empty tenant only; the
 /// restore of a project replaces the default project and epic of a new tenant. The calls work on the whole tenant, not on one project.
 /// </summary>
 /// <remarks>

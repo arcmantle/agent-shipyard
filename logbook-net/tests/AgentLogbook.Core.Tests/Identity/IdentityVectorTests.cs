@@ -3,7 +3,7 @@ using AgentLogbook.Core.Identity;
 
 namespace AgentLogbook.Core.Tests.Identity;
 
-/// <summary>Runs the exported TypeScript vectors (<c>stable-ids.json</c>, <c>references.json</c>, <c>namespaces.json</c>) without normalization.</summary>
+/// <summary>Runs the vectors (<c>stable-ids.json</c>, <c>references.json</c>, <c>namespaces.json</c>) without normalization.</summary>
 public class IdentityVectorTests
 {
 	private static readonly IReadOnlyList<JsonElement> StableIds = Load("stable-ids.json");

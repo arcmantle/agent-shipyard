@@ -7,7 +7,7 @@ namespace AgentLogbook.Api.Entities;
 internal static class MigrationRpcHandlers
 {
 	// The four methods work on the whole tenant of the login, so they do not resolve a project. The personal instruction rows belong to the
-	// login: its authentication subject is the instruction owner, as the TypeScript store passes the user ID of the actor. A bundle that an
+	// login: its authentication subject is the instruction owner. A bundle that an
 	// import takes carries the instructions of the importer, and an export or a count shows only the instructions of the caller.
 	public static RpcMethodRegistry AddMigrationMethods(this RpcMethodRegistry registry) => registry
 		.Add(MigrationRpc.ExportMigrationBundleMethod, async call => await call.Stores.Migrations.ExportAsync(call.Identity.TenantId, call.Identity.UserName, call.CancellationToken))

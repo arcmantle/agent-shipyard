@@ -10,7 +10,7 @@ namespace AgentLogbook.Client.SavedLogins;
 /// Shipyard data folder, and the secrets (access token and refresh state) are in the credential store of the operating system, one entry for each login.
 /// A user who never ran <c>auth login</c> has no file, and no command reads the credential store.
 /// </summary>
-public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialStore credentials)
+public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialStore credentials)
 {
 	public const string FileName = "saved-logins.json";
 	public const string CredentialService = "agent-logbook-auth";
@@ -18,12 +18,6 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 
 	private const int FileVersion = 1;
 
-	private static readonly JsonSerializerOptions Json = new()
-	{
-		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-		WriteIndented = true,
-	};
 
 	private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(120);
 
@@ -95,7 +89,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 
 		// The secrets come first: a failure then leaves the choice as it was, and an entry without a file row is only unused.
 		var file = await ReadAsync(cancellationToken);
-		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.EntraRefresh), Json), cancellationToken);
+		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.EntraRefresh), SavedLoginJson.Default.Secrets), cancellationToken);
 
 		var row = new StoredLogin(login.Name, login.ServiceUrl, login.TenantId, login.UserId, login.DisplayName, login.ExpiresAt);
 		var index = file.Logins.FindIndex(existing => existing.Name == login.Name);
@@ -127,7 +121,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 			return;
 		}
 
-		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.EntraRefresh), Json), cancellationToken);
+		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.EntraRefresh), SavedLoginJson.Default.Secrets), cancellationToken);
 		file.Logins[index] = file.Logins[index] with { ExpiresAt = login.ExpiresAt };
 		Write(file);
 	}
@@ -180,7 +174,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 		Secrets? secrets;
 		try
 		{
-			secrets = JsonSerializer.Deserialize<Secrets>(text, Json);
+			secrets = JsonSerializer.Deserialize(text, SavedLoginJson.Default.Secrets);
 		}
 		catch (JsonException)
 		{
@@ -213,7 +207,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 
 		try
 		{
-			var file = JsonSerializer.Deserialize<LoginFile>(text, Json);
+			var file = JsonSerializer.Deserialize(text, SavedLoginJson.Default.LoginFile);
 			if (file is { Version: FileVersion, ActiveName: not null, Logins: not null } && file.Logins.TrueForAll(login => login is not null))
 			{
 				return file;
@@ -233,7 +227,7 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 		var temporary = $"{FilePath}.{Guid.NewGuid():N}.tmp";
 		try
 		{
-			File.WriteAllText(temporary, JsonSerializer.Serialize(file, Json));
+			File.WriteAllText(temporary, JsonSerializer.Serialize(file, SavedLoginJson.Default.LoginFile));
 			File.Move(temporary, FilePath, overwrite: true);
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -256,6 +250,12 @@ public sealed class SavedLoginStore(ShipyardLogbookFolder folder, ICredentialSto
 	}
 
 	private sealed record Secrets(string AccessToken, EntraRefreshState? EntraRefresh);
+
+	/// <summary>The generated JSON metadata of the saved logins file and of the secrets in the credential store.</summary>
+	[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true)]
+	[JsonSerializable(typeof(Secrets))]
+	[JsonSerializable(typeof(LoginFile))]
+	private sealed partial class SavedLoginJson : JsonSerializerContext;
 
 	private sealed class LoginFile
 	{

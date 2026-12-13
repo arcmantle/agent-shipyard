@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook cloud migrate: Synchronization requires an active remote saved login. Run \"agent-logbook auth switch <name>\" or \"agent-logbook auth login\" first.\n",
-	"stdout": ""
-}

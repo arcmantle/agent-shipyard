@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "agent-logbook: unknown option '--bogus' for auth list. Use agent-logbook auth list --help.\n",
-	"stdout": ""
-}

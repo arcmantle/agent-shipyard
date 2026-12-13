@@ -15,8 +15,7 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.Entities;
 
 /// <summary>
-/// The entity operations inside one open tenant transaction, for one resolved project. The SQL is the SQL of the TypeScript
-/// Postgres storage, one statement for one statement.
+/// The entity operations inside one open tenant transaction, for one resolved project.
 /// </summary>
 internal sealed partial class EntitySession(
 	NpgsqlConnection connection,
@@ -164,7 +163,7 @@ internal sealed partial class EntitySession(
 				new { tenantId, fromId = parent.Id, toId = stableId, relationType, now });
 		}
 
-		// The initial links run as the system user, as the TypeScript storage does when it creates them.
+		// The initial links run as the system user.
 		foreach (var link in request.Links ?? [])
 		{
 			await LinkCoreAsync(SystemUserId, new RelationRequest(stableId, link.TargetId, link.RelationType));

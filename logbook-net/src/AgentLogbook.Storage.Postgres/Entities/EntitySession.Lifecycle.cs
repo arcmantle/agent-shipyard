@@ -12,7 +12,7 @@ using AgentLogbook.Storage.Postgres.Workspaces;
 namespace AgentLogbook.Storage.Postgres.Entities;
 
 // The lifecycle of an entity after its creation: edit, status, body, move, archive, delete, and the revision chain that records every
-// one of them. The SQL is the SQL of the TypeScript Postgres storage, one statement for one statement.
+// one of them.
 internal sealed partial class EntitySession
 {
 	private const string ReservedSystemAuthor = "system";
@@ -1004,7 +1004,7 @@ internal sealed partial class EntitySession
 
 	/// <summary>
 	/// Gives every entity of the tenant the project it is structurally reachable from. An entity that no project reaches joins the default
-	/// project, or the only project of the tenant, as the TypeScript storage assigns it.
+	/// project, or the only project of the tenant.
 	/// </summary>
 	private async Task RefreshProjectAssignmentsAsync()
 	{

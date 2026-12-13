@@ -27,7 +27,7 @@ internal static class ProjectReadRpcHandlers
 		.Add(ProjectReadRpc.GetSnapshotSignatureMethod, async call => await call.Stores.Entities.GetSnapshotSignatureAsync(call.Identity.TenantId, call.CancellationToken))
 		.Add(SnapshotRpc.GetDatabaseSnapshotMethod, async call =>
 		{
-			// A project ID selects one project. Without it the snapshot is the current project, as in the TypeScript host.
+			// A project ID selects one project. Without it the snapshot is the current project.
 			var projectId = RelationRpcHandlers.Read<ProjectIdRequest>(call, SnapshotRpc.GetDatabaseSnapshotMethod).ProjectId;
 			return string.IsNullOrEmpty(projectId)
 				? (object)await call.Stores.Entities.GetDatabaseSnapshotAsync(call.Identity.TenantId, call.ProjectIdentity, call.CancellationToken)

@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "<uuid#1> question revision 1\nWhich storage engine?\n\n\n<uuid#1> question revision 2\nUse PostgreSQL.\n\n\n<uuid#1> question revision 3 deleted\nUse PostgreSQL.\n\n"
-}

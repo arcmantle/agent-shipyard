@@ -16,8 +16,7 @@ internal sealed record InitiativeMarkdownExport(
 	IReadOnlyList<UserDirectoryRecord> Users);
 
 /// <summary>
-/// The Markdown text of the export of an initiative: the single-file report and the files of the folder export. It is the port of the TypeScript
-/// <c>export-markdown.ts</c>, with the same headings, the same metadata lines and the same YAML front matter.
+/// The Markdown text of the export of an initiative: the single-file report and the files of the folder export.
 /// </summary>
 internal static class ExportMarkdown
 {

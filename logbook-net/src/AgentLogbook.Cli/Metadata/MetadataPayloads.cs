@@ -23,21 +23,22 @@ public static class MetadataPayloads
 {
 	private static readonly string[] Discovery =
 	[
-		"Use `agent-logbook context --json` to read the current project's shared glossary plus initiative-scoped discovery.",
+		"Use `agent-logbook tool --list` to list the MCP tools that read and write tracker records, and `agent-logbook tool <tool> --schema` for the input of one tool.",
+		"Use `agent-logbook tool resource_list '{\"request\":{\"resource\":\"context\",\"view\":\"directory\"}}'` to read the current project's shared glossary plus initiative-scoped discovery.",
 		"Use `agent-logbook current-tenant --json` to see which workspace-derived tenant the CLI will use by default.",
 		"Use `agent-logbook list-tenants --json` to inspect all tenant namespaces present in the selected database before switching or deleting one.",
 		"Use `agent-logbook rename-tenant <tenantId> <newTenantId> --force --json` to normalize a tenant namespace without deleting and recreating it.",
 		"Use `agent-logbook backfill-bodies --json` to fill missing issue, PRD, and user story bodies from existing tracker metadata.",
-		"Use `agent-logbook context show default --json` to read only the shared glossary.",
-		"Use `agent-logbook context show <entityOrProjectOrInitiativeId> --json` to read project or initiative context for active work.",
-		"Use `agent-logbook context search <query> --view initiatives --json` to find initiative-local terminology without reading the full project directory.",
-		"Use `agent-logbook context conflicts --json` to detect duplicate labels across scopes before you rely on a term.",
-		"Use `agent-logbook context define <term> --scope <entityOrProjectOrInitiativeId> --body-file <path|-> [--avoid <comma-separated>] --json` to update the scoped glossary when a term is resolved.",
-		"Use `agent-logbook create plan --parent <initiativeId> --title <title> --body-file <path|-> --json` to create an initiative-owned Plan, then use `agent-logbook plan-entry add` to record its planning state and `agent-logbook link <planEntryId> informs <issueId>` to connect implementation work.",
+		"Use `agent-logbook tool resource_show '{\"request\":{\"resource\":\"context\"}}'` to read only the shared glossary.",
+		"Use `agent-logbook tool resource_show '{\"request\":{\"resource\":\"context\",\"scopeRef\":\"<entityOrProjectOrInitiativeId>\"}}'` to read project or initiative context for active work.",
+		"Use `agent-logbook tool context_search '{\"query\":\"<query>\",\"view\":\"initiatives\"}'` to find initiative-local terminology without reading the full project directory.",
+		"Use `agent-logbook tool context_conflicts '{}'` to detect duplicate labels across scopes before you rely on a term.",
+		"Use `agent-logbook tool context_term_define '{\"term\":\"<term>\",\"definition\":\"<definition>\",\"scopeRef\":\"<entityOrProjectOrInitiativeId>\"}'` to update the scoped glossary when a term is resolved.",
+		"Use `agent-logbook tool resource_create '{\"request\":{\"resource\":\"entity\",\"kind\":\"plan\",\"parentId\":\"<initiativeId>\",\"title\":\"<title>\"}}'` to create an initiative-owned Plan, then use `agent-logbook tool resource_create` with `resource: \"planEntry\"` to record its planning state and `agent-logbook tool plan_entry_entity_link` to connect implementation work.",
 		"Use `agent-logbook help <command> --json` for command-specific guidance.",
 		"Use `agent-logbook schema --json` for entity kinds, statuses, and relation rules.",
-		"Use `agent-logbook site --json` to launch a detached local server with snapshot and event endpoints.",
-		"Use `agent-logbook site --stop --json` to stop the local server on the default or selected port.",
+		"Use `agent-logbook start` to start the Local API host and the live site in the background. No other command starts it.",
+		"Use `agent-logbook status` to see whether the host runs, and `agent-logbook stop` to stop it.",
 		"Use `agent-logbook capabilities --json` to fetch help and schema data in one call.",
 	];
 

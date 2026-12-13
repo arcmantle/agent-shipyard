@@ -58,7 +58,7 @@ public static partial class CodeCompatibilityRules
 		return observed.Minor == current.Minor ? CodeCompatibility.SameMinorVersion : CodeCompatibility.SameMajorVersion;
 	}
 
-	/// <summary>The wire name of a compatibility, as the TypeScript release writes it.</summary>
+	/// <summary>The wire name of a compatibility.</summary>
 	public static string ToWire(CodeCompatibility compatibility) => compatibility switch
 	{
 		CodeCompatibility.ExactCommit => "exact-commit",

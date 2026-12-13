@@ -4,7 +4,6 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { LOCAL_DAEMON_SPAWN_FLAG } from "./daemon/local-daemon-store.js";
-import ora from "ora";
 
 export type { AgentIssuesContext } from "./cli/shared.js";
 
@@ -66,22 +65,8 @@ if (isEntrypointInvocation(import.meta.url, process.argv[1])) {
 
 async function startCli(): Promise<void> {
 	const args = process.argv.slice(2);
-	const spinner = startAgentInitSpinner(args);
-
-	try {
-		const { main } = await import("./cli/index.js");
-		process.exitCode = await main(args, { agentInitProgressActive: spinner !== undefined });
-	} finally {
-		spinner?.stop();
-	}
-}
-
-function startAgentInitSpinner(args: string[]) {
-	if (args[0] !== "agent" || args[1] !== "init" || args.includes("--json") || process.stderr.isTTY !== true) {
-		return undefined;
-	}
-
-	return ora({ stream: process.stderr, text: "Installing the Agent Issues plugin..." }).start();
+	const { main } = await import("./cli/index.js");
+	process.exitCode = await main(args);
 }
 
 function reportStartupError(prefix: string, error: unknown): void {

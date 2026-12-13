@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { TestProject } from "vitest/node";
@@ -14,12 +15,22 @@ const netRoot = path.resolve(import.meta.dirname, "../../../..");
 const startTimeout = 90_000;
 
 let host: ChildProcess | undefined;
+
+/** An unused loopback port, so the test host never meets a host that the user runs on the default port. */
+const freePort = () => new Promise<number>((resolve, reject) => {
+	const probe = createServer();
+	probe.once("error", reject);
+	probe.listen(0, "127.0.0.1", () => {
+		const { port } = probe.address() as { port: number };
+		probe.close(() => resolve(port));
+	});
+});
 let shipyardHome: string | undefined;
 
 /**
  * Gives the tests the URL of a real Local API host.
  * - `LOGBOOK_WORKFLOW_API_URL` uses a host that already runs (the tests then write to its database).
- * - Otherwise this starts `AgentLogbook.Cli.dll serve` from the build output (`LOGBOOK_WORKFLOW_CLI_DLL` or `src/AgentLogbook.Cli/bin/<configuration>/net11.0`)
+ * - Otherwise this starts `AgentLogbook.LocalHost.dll start --foreground --port <free port>` from the build output (`LOGBOOK_WORKFLOW_CLI_DLL` or `src/AgentLogbook.LocalHost/bin/<configuration>/net11.0`)
  *   on the PostgreSQL database of `AGENT_LOGBOOK_LOCAL_PG_URL`, with a temporary shipyard home. It stops the host after the run.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
@@ -35,13 +46,13 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	}
 
 	const dll = process.env.LOGBOOK_WORKFLOW_CLI_DLL
-		?? ["Debug", "Release"].map((configuration) => path.join(netRoot, "src/AgentLogbook.Cli/bin", configuration, "net11.0/AgentLogbook.Cli.dll")).find(existsSync);
+		?? ["Debug", "Release"].map((configuration) => path.join(netRoot, "src/AgentLogbook.LocalHost/bin", configuration, "net11.0/AgentLogbook.LocalHost.dll")).find(existsSync);
 	if (!dll || !existsSync(dll)) {
-		throw new Error("Build the CLI first: dotnet build -nodeReuse:false logbook-net/src/AgentLogbook.Cli (or set LOGBOOK_WORKFLOW_CLI_DLL).");
+		throw new Error("Build the host program first: dotnet build -nodeReuse:false logbook-net/src/AgentLogbook.LocalHost (or set LOGBOOK_WORKFLOW_CLI_DLL).");
 	}
 
 	shipyardHome = mkdtempSync(path.join(tmpdir(), "workflow-shipyard-"));
-	const child = spawn(process.env.DOTNET_HOST_PATH ?? "dotnet", [dll, "serve"], {
+	const child = spawn(process.env.DOTNET_HOST_PATH ?? "dotnet", [dll, "start", "--foreground", "--port", String(await freePort())], {
 		env: { ...process.env, AGENT_SHIPYARD_HOME: shipyardHome, AGENT_LOGBOOK_LOCAL_PG_URL: postgres },
 		stdio: ["ignore", "pipe", "pipe"]
 	});

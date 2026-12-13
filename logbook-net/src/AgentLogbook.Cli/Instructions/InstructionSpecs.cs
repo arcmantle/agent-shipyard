@@ -2,7 +2,7 @@ using AgentLogbook.Cli.Commands;
 
 namespace AgentLogbook.Cli.Instructions;
 
-/// <summary>The help text of the <c>instruction</c> command family. One text describes every subcommand, as the TypeScript help does.</summary>
+/// <summary>The help text of the <c>instruction</c> command family. One text describes every subcommand.</summary>
 internal static class InstructionSpecs
 {
 	public static CommandSpec Instruction { get; } = new(
@@ -47,7 +47,7 @@ internal static class InstructionSpecs
 			Human: ["Complete stored Markdown."],
 			Json: ["Markdown, stable item key, kind, requesting release, source revision, and content hash."]));
 
-	/// <summary>The options of the subcommands. The TypeScript help does not list them.</summary>
+	/// <summary>The options of the subcommands.</summary>
 	public static IReadOnlyList<OptionSpec> Hidden { get; } =
 	[
 		new OptionSpec("--body-file <path|->", "Read the instruction body from a file, or from stdin when the value is `-`."),

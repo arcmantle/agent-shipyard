@@ -9,8 +9,7 @@ namespace AgentLogbook.Cli.Init;
 /// <summary>
 /// The <c>init</c> command. It routes to the API host like every storage command, then opens the workspace of the current
 /// folder through <see cref="HttpStore"/>: the tenant of the login, the default project and epic, and the project that the
-/// resolved project identity names. The output is the output of the TypeScript command; the <c>dbPath</c> field is the API URL,
-/// as it is in the TypeScript remote mode.
+/// resolved project identity names. The <c>dbPath</c> field of the output is the API URL.
 /// </summary>
 public sealed class InitCommand : ICliCommand
 {
@@ -49,5 +48,5 @@ public sealed class InitCommand : ICliCommand
 		}
 	}
 
-	private sealed record InitOutput(string Command, string DbPath, string Status);
+	internal sealed record InitOutput(string Command, string DbPath, string Status);
 }

@@ -13,7 +13,6 @@ export type CommandFamily =
 	| "kanban"
 	| "meta"
 	| "plan-entries"
-	| "plugin"
 	| "site"
 	| "sql"
 	| "synchronize"
@@ -68,8 +67,6 @@ function resolveCommandFamily(argv: readonly string[]): CommandFamily {
 			return "meta";
 		case "plan-entry":
 			return "plan-entries";
-		case "agent":
-			return "plugin";
 		case "site":
 			return "site";
 		case "sql":

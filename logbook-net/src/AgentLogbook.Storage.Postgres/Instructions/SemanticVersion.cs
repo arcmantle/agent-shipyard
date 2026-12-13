@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace AgentLogbook.Storage.Postgres.Instructions;
 
 /// <summary>
-/// A semantic version as the <c>semver</c> package of the TypeScript host reads it for release comparison: <c>valid</c> accepts one leading <c>v</c>
+/// A semantic version for release comparison: <c>valid</c> accepts one leading <c>v</c>
 /// and surrounding spaces, and rejects a leading zero in a number. The build metadata is read and ignored in the order.
 /// </summary>
 internal sealed partial class SemanticVersion : IComparable<SemanticVersion>

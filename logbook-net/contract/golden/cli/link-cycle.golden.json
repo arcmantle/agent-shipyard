@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"Linking <uuid#1> -> <uuid#2> as blocks would create a cycle.\"}\n",
-	"stdout": ""
-}

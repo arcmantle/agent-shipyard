@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Core.LocalApi;
@@ -10,9 +11,12 @@ namespace AgentLogbook.Core.LocalApi;
 /// While the host drains its active requests after a stop request, the file stays and says <see cref="Stopping"/>.
 /// A client that reads it must still check the host health, because a host that was killed leaves the file.
 /// </summary>
-public sealed record LocalApiDiscovery(string Url, int Port, int ProcessId, string ToolVersion, DateTimeOffset StartedAt, bool Stopping = false)
+public sealed partial record LocalApiDiscovery(string Url, int Port, int ProcessId, string ToolVersion, DateTimeOffset StartedAt, bool Stopping = false)
 {
-	private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+	/// <summary>The generated JSON metadata of the file: web names, indented.</summary>
+	[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
+	[JsonSerializable(typeof(LocalApiDiscovery))]
+	private sealed partial class DiscoveryJson : JsonSerializerContext;
 
 	/// <summary>Writes the file in one step, so a reader never sees a partial file.</summary>
 	public void Write(ShipyardLogbookFolder folder)
@@ -22,7 +26,7 @@ public sealed record LocalApiDiscovery(string Url, int Port, int ProcessId, stri
 		var temporary = Path.Combine(folder.Path, $"{ShipyardLogbookFolder.DiscoveryFileName}.{Guid.NewGuid():N}.tmp");
 		try
 		{
-			File.WriteAllText(temporary, JsonSerializer.Serialize(this, JsonOptions));
+			File.WriteAllText(temporary, JsonSerializer.Serialize(this, DiscoveryJson.Default.LocalApiDiscovery));
 			File.Move(temporary, folder.DiscoveryFile, overwrite: true);
 		}
 		finally
@@ -39,7 +43,7 @@ public sealed record LocalApiDiscovery(string Url, int Port, int ProcessId, stri
 		try
 		{
 			return File.Exists(folder.DiscoveryFile)
-				? JsonSerializer.Deserialize<LocalApiDiscovery>(File.ReadAllText(folder.DiscoveryFile), JsonOptions)
+				? JsonSerializer.Deserialize(File.ReadAllText(folder.DiscoveryFile), DiscoveryJson.Default.LocalApiDiscovery)
 				: null;
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)

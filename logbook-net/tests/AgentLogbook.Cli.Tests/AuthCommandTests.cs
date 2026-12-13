@@ -11,7 +11,7 @@ namespace AgentLogbook.Cli.Tests;
 
 /// <summary>
 /// The auth commands with a fake credential tool and a fake Entra sign-in. A real device-code login needs a person and a real Azure tenant,
-/// so the exchange is faked; the saved login store, the discovery request and the output are real. The parity cases cover the local-only paths.
+/// so the exchange is faked; the saved login store, the discovery request and the output are real.
 /// </summary>
 public class AuthCommandTests
 {

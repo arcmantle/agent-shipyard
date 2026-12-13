@@ -80,27 +80,27 @@ Structural parent rules:
 
 Context:
   storage=database scopes=default, project, initiative default=default
-  list: agent-logbook context list --json
-  read: agent-logbook context show [<entityOrProjectOrInitiativeId>|default] --json
-  search: agent-logbook context search <query> [--view <all|global|initiatives>] --json
-  conflicts: agent-logbook context conflicts [<query>] [--view <all|initiatives>] --json
-  initialize: agent-logbook context set --scope <entityOrProjectOrInitiativeId|default> --title <title> --body-file <path|-> --json
-  define term: agent-logbook context define <term> --scope <entityOrProjectOrInitiativeId|default> --body-file <path|-> [--avoid <comma-separated terms>] --json
-  forget term: agent-logbook context forget <term> --scope <entityOrProjectOrInitiativeId|default> --json
+  list: agent-logbook tool resource_list '{"request":{"resource":"context"}}'
+  read: agent-logbook tool resource_show '{"request":{"resource":"context","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
+  search: agent-logbook tool context_search '{"query":"<query>","view"?:"all|global|initiatives","termsOnly"?:true}'
+  conflicts: agent-logbook tool context_conflicts '{"query"?:"<query>","view"?:"all|initiatives"}'
+  initialize: agent-logbook tool resource_create '{"request":{"resource":"context","title":"<title>","summary":"<summary>","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
+  define term: agent-logbook tool context_term_define '{"term":"<term>","definition":"<definition>","scopeRef"?:"<entityOrProjectOrInitiativeId>","avoid"?:["<term>"]}'
+  forget term: agent-logbook tool resource_delete '{"request":{"resource":"contextTerm","action":"delete","term":"<term>","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
   term fields: term, definition, avoid, createdAt, updatedAt
 
 Issue comments:
   storage=database parent=issue prefix=COM
-  add: agent-logbook comment add <issueId> --body-file <path|-> [--reference <issueId>] --json
-  list: agent-logbook comment list <issueId> [--before <cursor>] [--all] --json
-  edit: agent-logbook comment edit <issueId> <commentId> --body-file <path|-> [--reference <issueId>] --json
-  delete: agent-logbook comment delete <issueId> <commentId> --json
-  history: agent-logbook comment history <commentId> --json
+  add: agent-logbook tool resource_create '{"request":{"resource":"comment","issueId":"<issueId>","body":"<body>","referencedIssueIds"?:["<issueId>"]}}'
+  list: agent-logbook tool resource_list '{"request":{"resource":"comment","issueId":"<issueId>"}}'
+  edit: agent-logbook tool resource_edit '{"request":{"resource":"comment","commentId":"<commentId>","body":"<body>","expectedRevision":<revision>,"expectedContentHash":"<contentHash>"}}'
+  delete: agent-logbook tool resource_delete '{"request":{"resource":"comment","action":"delete","commentId":"<commentId>","expectedRevision":<revision>,"expectedContentHash":"<contentHash>"}}'
+  history: agent-logbook tool resource_history '{"request":{"resource":"comment","action":"list","commentId":"<commentId>"}}'
   fields: id, reference, issueId, body, referencedIssueIds, revision, contentHash, tombstone, createdAt, updatedAt
 
 Plan entries:
   storage=database parent=plan prefix=PLAN_ENTRY
-  add: agent-logbook plan-entry add <planId> --role <role> --body-file <path|-> [--reference <entityId>] --json
-  link: agent-logbook link <planEntryId> informs <targetId> --json
-  unlink: agent-logbook unlink <planEntryId> informs <targetId> --json
+  add: agent-logbook tool resource_create '{"request":{"resource":"planEntry","planId":"<planId>","role":"<role>","body":"<body>","referencedEntityIds"?:["<entityId>"]}}'
+  link: agent-logbook tool plan_entry_entity_link '{"entryId":"<planEntryId>","targetId":"<targetId>"}'
+  unlink: agent-logbook tool plan_entry_entity_unlink '{"entryId":"<planEntryId>","targetId":"<targetId>"}'
   fields: id, reference, planId, role, body, referencedEntityIds, supersededEntryIds, revision, contentHash, tombstone, createdAt, updatedAt

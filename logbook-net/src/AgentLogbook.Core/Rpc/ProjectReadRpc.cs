@@ -16,7 +16,7 @@ public static class ProjectReadRpc
 	public const string ListUsersMethod = "listUsers";
 	public const string UpsertUserMethod = "upsertUser";
 
-	/// <summary>The tabs of an initiative page, as the TypeScript <c>INITIATIVE_TABS</c> lists them.</summary>
+	/// <summary>The tabs of an initiative page.</summary>
 	public static IReadOnlyList<string> InitiativeTabs { get; } =
 		["overview", "issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph"];
 }

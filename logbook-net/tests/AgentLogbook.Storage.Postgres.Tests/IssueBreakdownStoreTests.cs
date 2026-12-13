@@ -18,6 +18,7 @@ public class IssueBreakdownStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		var runtime = database.Runtime();
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, Project);
 		var initiative = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "initiative", Title = "Owner" });
 		return new Fixture(runtime, initiative);
 	}

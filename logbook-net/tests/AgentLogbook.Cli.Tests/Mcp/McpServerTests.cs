@@ -10,7 +10,7 @@ namespace AgentLogbook.Cli.Tests.Mcp;
 
 /// <summary>
 /// The installed <c>agent-logbook --mcp</c> command as an MCP host runs it: a real process on standard input and output, over a host with
-/// fixed store answers. The tests check tool arguments, refusals, paging tokens and output text. The data rules are in the storage tests.
+/// fixed store answers. The tests check tool arguments, refusals and output text. The data rules are in the storage tests.
 /// </summary>
 public class McpServerTests
 {
@@ -19,6 +19,19 @@ public class McpServerTests
 		var root = Path.Combine(Directory.CreateTempSubdirectory("logbook-mcp-").FullName, name);
 		Directory.CreateDirectory(root);
 		return root;
+	}
+
+	/// <summary>A new Shipyard home whose project map has the given projects.</summary>
+	private static string MapHome(params (string Project, string Folder)[] projects)
+	{
+		var home = Directory.CreateTempSubdirectory("logbook-mcp-home-").FullName;
+		var map = AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver.OpenMap(name => name == "AGENT_SHIPYARD_HOME" ? home : null);
+		foreach (var (project, folder) in projects)
+		{
+			map.Add(project, folder);
+		}
+
+		return home;
 	}
 
 	/// <summary>A path without the macOS <c>/private</c> prefix that a process working directory reports for a temporary folder.</summary>
@@ -62,7 +75,8 @@ public class McpServerTests
 	public async Task Project_identity_uses_the_folder_of_the_process_when_the_host_offers_no_root()
 	{
 		var workspace = NewWorkspace("fallback-folder");
-		await using var mcp = McpProcess.Start(workspace, null, []);
+		var home = MapHome(("fallback-folder", workspace));
+		await using var mcp = McpProcess.Start(workspace, home, []);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("project_identity", new JsonObject());
@@ -77,9 +91,10 @@ public class McpServerTests
 	public async Task Project_identity_follows_the_first_file_root_of_the_host()
 	{
 		var other = NewWorkspace("from-the-root");
+		var home = MapHome(("from-the-root", other));
 		await using var mcp = McpProcess.Start(
 			NewWorkspace("process-folder"),
-			null,
+			home,
 			[],
 			method => method == "roots/list"
 				? new JsonObject { ["roots"] = new JsonArray(
@@ -92,6 +107,17 @@ public class McpServerTests
 
 		await Assert.That(identity["projectIdentity"]!.GetValue<string>()).IsEqualTo("from-the-root");
 		await Assert.That(SamePath(identity["workspaceRoot"]!.GetValue<string>())).IsEqualTo(SamePath(other));
+	}
+
+	[Test]
+	public async Task The_project_argument_names_the_project_without_the_map()
+	{
+		await using var mcp = McpProcess.Start(NewWorkspace("not-in-a-map"), null, ["--project", "Chosen Project"]);
+		await mcp.InitializeAsync();
+
+		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
+
+		await Assert.That(identity["projectIdentity"]!.GetValue<string>()).IsEqualTo("Chosen Project");
 	}
 
 	[Test]
@@ -135,10 +161,33 @@ public class McpServerTests
 		await Assert.That(entity["category"] is null).IsTrue();
 		await Assert.That(entity.ContainsKey("body")).IsFalse();
 		await Assert.That(entity.ContainsKey("bodySource")).IsFalse();
-		await Assert.That(shown["reads"]!["details"]!.ToJsonString())
-			.IsEqualTo($$"""{"command":"agent-logbook","arguments":["show","{{record.Reference}}","--json"]}""");
+		var details = shown["reads"]!["details"]!;
+		await Assert.That(details["command"]!.GetValue<string>()).IsEqualTo("agent-logbook");
+		await Assert.That(details["arguments"]!.AsArray().Select(argument => argument!.GetValue<string>()))
+			.IsEquivalentTo(["tool", "resource_show", "{\"request\":{\"resource\":\"entity\",\"reference\":\"" + record.Reference + "\"}}"]);
 		await Assert.That(shown["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
 		await Assert.That(result["structuredContent"]!.ToJsonString()).IsEqualTo(shown.ToJsonString());
+	}
+
+	[Test]
+	public async Task A_workspace_that_is_not_in_the_project_map_fails_with_a_message_that_tells_the_agent_to_ask_the_user()
+	{
+		var known = NewWorkspace("known-folder");
+		var unknown = NewWorkspace("unknown-folder");
+		var home = MapHome(("shipyard", known));
+		await using var host = await FakeLocalHost.StartAsync(StoresWith(), home);
+		await using var mcp = McpProcess.Start(unknown, home, []);
+		await mcp.InitializeAsync();
+
+		var identity = await mcp.CallToolAsync("project_identity", new JsonObject());
+		var shown = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_NOSUCHENTITY")));
+
+		foreach (var result in new[] { identity, shown })
+		{
+			await Assert.That(result["isError"]!.GetValue<bool>()).IsTrue();
+			var message = result["content"]![0]!["text"]!.GetValue<string>();
+			await Assert.That(message).Contains("is not in a project").And.Contains("Ask the user").And.Contains("agent-logbook project add <project>");
+		}
 	}
 
 	[Test]
@@ -155,20 +204,19 @@ public class McpServerTests
 	}
 
 	[Test]
-	public async Task Resource_show_reports_a_host_that_cannot_start_and_a_resource_that_is_not_ported()
+	public async Task Resource_show_reports_that_no_host_runs_and_a_resource_that_is_not_ported()
 	{
 		await using var mcp = McpProcess.Start(
 			NewWorkspace("mcp-no-host"),
 			ServeProcess.NewShipyardHome(),
-			[],
-			environment: (FixedAnswers.StartErrorVariable, "the store is not reachable"));
+			[]);
 		await mcp.InitializeAsync();
 
 		var noHost = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_ANY")));
 		var notPorted = await mcp.CallToolAsync("resource_show", Request(("resource", "comment")));
 
 		await Assert.That(noHost["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(noHost["content"]![0]!["text"]!.GetValue<string>()).StartsWith("The Local API host did not start.");
+		await Assert.That(noHost["content"]![0]!["text"]!.GetValue<string>()).StartsWith("No Local API host is running").And.Contains("agent-logbook start");
 		await Assert.That(notPorted["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
@@ -200,7 +248,7 @@ public class McpServerTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(stdout.ToString()).IsEqualTo(string.Empty);
-		await Assert.That(stderr.ToString()).IsEqualTo("agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]\n".ReplaceLineEndings());
+		await Assert.That(stderr.ToString()).IsEqualTo("agent-logbook: Usage: --mcp [--project <project>]\n".ReplaceLineEndings());
 		await Assert.That(missingValue).IsEqualTo(1);
 	}
 
@@ -248,7 +296,7 @@ public class McpServerTests
 	{
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-stray"), ServeProcess.NewShipyardHome(), []);
 		await mcp.InitializeAsync();
-		(string Name, JsonNode? Value)[] strays = [("scopeRef", "X"), ("term", "X"), ("entryId", "X"), ("view", "summary"), ("revision", 1), ("offset", 0), ("documentHash", new string('a', 64)), ("action", "show"), ("draftId", "X"), ("targetId", "X")];
+		(string Name, JsonNode? Value)[] strays = [("scopeRef", "X"), ("term", "X"), ("entryId", "X"), ("view", "summary"), ("revision", 1), ("action", "show"), ("draftId", "X"), ("targetId", "X")];
 
 		foreach (var stray in strays)
 		{
@@ -257,7 +305,7 @@ public class McpServerTests
 			await Assert.That(show["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid resource_show input: an entity needs reference");
 		}
 
-		foreach (var stray in new (string Name, JsonNode? Value)[] { ("kind", "issue"), ("view", "list"), ("issueId", "X"), ("before", "X"), ("all", true) })
+		foreach (var stray in new (string Name, JsonNode? Value)[] { ("kind", "issue"), ("view", "list"), ("issueId", "X") })
 		{
 			var list = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", "PLAN_ANY"), stray));
 			await Assert.That(list["isError"]!.GetValue<bool>()).IsTrue();
@@ -346,7 +394,6 @@ public class McpServerTests
 		var page = Text(await mcp.CallToolAsync("relation_query", Arguments(("entityId", second.Reference))));
 		var sideways = await mcp.CallToolAsync("relation_query", Arguments(("entityId", second.Reference), ("direction", "sideways")));
 		var emptyId = await mcp.CallToolAsync("relation_link", Arguments(("fromId", ""), ("relationType", "blocks"), ("toId", second.Reference)));
-		var invalid = await mcp.CallToolAsync("relation_query", Arguments(("entityId", second.Reference), ("continuation", "not-a-token")));
 		var unlinked = Text(await mcp.CallToolAsync("relation_unlink", Arguments(("fromId", first.Reference), ("relationType", "blocks"), ("toId", second.Reference))));
 
 		await Assert.That(linked["created"]!.GetValue<bool>()).IsTrue();
@@ -354,13 +401,81 @@ public class McpServerTests
 		await Assert.That(cycle["content"]![0]!["text"]!.GetValue<string>()).Contains("would create a cycle");
 		await Assert.That(page["incoming"]!.AsArray().Count).IsEqualTo(1);
 		await Assert.That(page["outgoing"]!.AsArray().Count).IsEqualTo(0);
-		await Assert.That(page["nextContinuation"]).IsNull();
 		await Assert.That(sideways["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(sideways["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid relation_query input");
 		await Assert.That(emptyId["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(invalid["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(invalid["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Invalid relation_query continuation or changed request. Restart without continuation.");
 		await Assert.That(unlinked["removed"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task Next_work_returns_the_limited_candidates_and_every_blocked_issue_with_its_blockers_and_unblocks()
+	{
+		var initiative = Fixtures.Record("initiative", "Work", "draft", serial: 1);
+		var blocker = Fixtures.Record("issue", "Blocker", serial: 2);
+		var free = Fixtures.Record("issue", "Free", serial: 3);
+		var parent = Fixtures.Record("issue", "Parent", serial: 4);
+		var child = Fixtures.Record("issue", "Child", serial: 5);
+		var stores = new ScriptedStores();
+		stores.EntityScript
+			.Returns(nameof(IEntityStore.QueryRelationsAsync), new EntityRelations(initiative.ToSummary(), [], [], []))
+			.Returns(
+				nameof(IEntityStore.GetInitiativeBundleAsync),
+				new InitiativeBundle(initiative, [blocker, free, parent, child], [], [], [], [blocker, free, parent, child], [], [new InitiativeSubIssueLink(parent, child)], [], [], []))
+			.Returns(
+				nameof(IEntityStore.QueryAsync),
+				new QueryEntitiesResult([], 0) { OpenBlockers = new Dictionary<string, IReadOnlyList<string>> { [parent.Reference] = [blocker.Reference] } });
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var answer = Text(await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", initiative.Reference), ("limit", 1))));
+		// The result is larger than the inline limit, so it is in a result file.
+		var work = answer["file"] is { } file ? JsonNode.Parse(await File.ReadAllTextAsync(file["path"]!.GetValue<string>()))! : answer;
+
+		static string[] References(JsonNode? list) => [.. list!.AsArray().Select(reference => reference!.GetValue<string>())];
+		var available = work["available"]!.AsArray();
+		await Assert.That(available.Count).IsEqualTo(1);
+		await Assert.That(available[0]!["issue"]!["reference"]!.GetValue<string>()).IsEqualTo(blocker.Reference);
+		await Assert.That(References(available[0]!["blockers"])).IsEmpty();
+		await Assert.That(References(available[0]!["unblocks"])).IsEquivalentTo([parent.Reference]);
+		await Assert.That(available[0]!["unfinishedUnblockCount"]!.GetValue<int>()).IsEqualTo(1);
+		var blocked = work["blocked"]!.AsArray();
+		await Assert.That(blocked.Count).IsEqualTo(1);
+		await Assert.That(blocked[0]!["issue"]!["reference"]!.GetValue<string>()).IsEqualTo(parent.Reference);
+		await Assert.That(References(blocked[0]!["blockers"])).IsEquivalentTo([blocker.Reference, child.Reference]);
+		await Assert.That(References(blocked[0]!["unblocks"])).IsEmpty();
+		await Assert.That(work["counts"]!["available"]!.GetValue<int>()).IsEqualTo(3);
+		await Assert.That(work["counts"]!["blocked"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(work["hasMore"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task Context_search_with_terms_only_leaves_out_the_glossary_sections()
+	{
+		static ContextRecord Glossary(string key, string scopeKind, string title) =>
+			new(null, null, null, null, null, key, scopeKind, null, title, title, string.Empty, 0, string.Empty, null, null, false);
+		var shared = new ContextDetails(Glossary("shared", "shared", "Shared"), []);
+		var source = new ContextDirectoryTermSource("shared", "Shared", "shared", null, "Shared", "A purchase request.", [], "2026-01-01T00:00:00Z");
+		var stores = new ScriptedStores();
+		stores.EntityScript.Returns(
+			nameof(IEntityStore.QueryContextDirectoryAsync),
+			new QueryContextDirectoryResult(shared, [], [new ContextDirectoryTerm("Order", [source], true, false, false)], [], "order", "all", false));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		var workspace = NewWorkspace("mcp-context-terms-only");
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var full = Text(await mcp.CallToolAsync("context_search", Arguments(("query", "order"))));
+		var termsOnly = Text(await mcp.CallToolAsync("context_search", Arguments(("query", "order"), ("termsOnly", true))));
+		// The tool command runs the same tool code, so it prints the same text as the MCP server.
+		var stdout = new StringWriter();
+		var exit = await CliApp.RunAsync(["tool", "context_search", """{"query":"order","termsOnly":true}"""], stdout, new StringWriter(), CancellationToken.None, workspace, host.Environment, new StringReader(""));
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(JsonNode.Parse(stdout.ToString())!.ToJsonString()).IsEqualTo(termsOnly.ToJsonString());
+
+		await Assert.That(full.AsObject().Select(property => property.Key).ToArray()).IsEquivalentTo(["query", "view", "conflictsOnly", "shared", "initiatives", "terms", "duplicateTerms"]);
+		await Assert.That(termsOnly.AsObject().Select(property => property.Key).ToArray()).IsEquivalentTo(["query", "view", "conflictsOnly", "terms", "duplicateTerms"]);
+		await Assert.That(termsOnly["terms"]!.ToJsonString()).IsEqualTo(full["terms"]!.ToJsonString());
 	}
 
 	[Test]
@@ -394,7 +509,29 @@ public class McpServerTests
 	}
 
 	[Test]
-	public async Task The_orphan_list_returns_summaries_filters_by_kind_and_refuses_other_resources_and_a_bad_continuation()
+	public async Task A_large_tool_result_is_written_to_a_file_in_the_workspace_and_the_result_names_the_file()
+	{
+		var records = Enumerable.Range(1, 80).Select(serial => Fixtures.Record("issue", $"Loose issue number {serial} with a long title", serial: serial)).ToList();
+		var stores = new ScriptedStores();
+		stores.EntityScript.Returns(nameof(IEntityStore.ListOrphansAsync), (IReadOnlyList<EntityRecord>)records);
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		var workspace = NewWorkspace("mcp-large");
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity")));
+
+		var file = Text(result)["file"]!;
+		var path = file["path"]!.GetValue<string>();
+		await Assert.That(SamePath(path)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
+		await Assert.That(file["format"]!.GetValue<string>()).IsEqualTo("json");
+		await Assert.That(result["structuredContent"]!["file"]!["path"]!.GetValue<string>()).IsEqualTo(path);
+		var stored = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+		await Assert.That(stored["entities"]!.AsArray().Count).IsEqualTo(80);
+	}
+
+	[Test]
+	public async Task The_orphan_list_returns_summaries_filters_by_kind_and_refuses_fields_of_other_resources()
 	{
 		var first = Fixtures.Record("issue", "Loose one", serial: 1);
 		var second = Fixtures.Record("issue", "Loose two", serial: 2);
@@ -408,19 +545,16 @@ public class McpServerTests
 
 		var all = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity")));
 		var onlyAdrs = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity"), ("kind", "adr")));
-		var other = await mcp.CallToolAsync("resource_list", Request(("resource", "tenant")));
-		var badContinuation = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity"), ("continuation", "not-a-token")));
+		var other = await mcp.CallToolAsync("resource_list", Request(("resource", "tenant"), ("kind", "adr")));
 
 		var entities = all["structuredContent"]!["entities"]!.AsArray();
 		await Assert.That(string.Join(",", entities.Select(entity => entity!["id"]!.GetValue<string>()))).IsEqualTo(string.Join(",", new[] { first.Id, second.Id }.Order(StringComparer.Ordinal)));
 		await Assert.That(entities[0]!["reads"]!["details"]!["command"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(entities[0]!.AsObject().ContainsKey("body")).IsFalse();
-		await Assert.That(all["structuredContent"]!["nextContinuation"]).IsNull();
 		await Assert.That(onlyAdrs["structuredContent"]!["entities"]!.AsArray().Count).IsEqualTo(0);
 		await Assert.That((string?)host.Stores.EntityScript.CallsOf(nameof(IEntityStore.ListOrphansAsync))[1][2]).IsEqualTo("adr");
 		await Assert.That(other["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(other["content"]![0]!["text"]!.GetValue<string>()).Contains("orphanEntity");
-		await Assert.That(badContinuation["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(other["content"]![0]!["text"]!.GetValue<string>()).Contains("tenant takes no other field");
 	}
 
 	[Test]
@@ -458,32 +592,39 @@ public class McpServerTests
 	}
 
 	[Test]
-	public async Task A_text_document_is_cut_into_parts_that_fit_the_budget_and_join_to_the_whole_without_splitting_a_surrogate_pair()
+	public async Task A_small_text_document_is_returned_in_a_second_text_block_without_a_file()
 	{
-		var body = string.Concat(Enumerable.Repeat("ab\U0001F600å", 40000));
-		var metadata = new JsonObject { ["reference"] = "R", ["revision"] = 1, ["format"] = "json" };
-		var joined = new System.Text.StringBuilder();
-		var offset = 0;
-		var parts = 0;
-		string? hash = null;
-		while (true)
-		{
-			var part = AgentLogbookTools.FormatMarkdownParts(body, metadata, "h", "resource_show", offset, hash);
-			var meta = JsonNode.Parse(((ModelContextProtocol.Protocol.TextContentBlock)part.Content[0]).Text)!;
-			joined.Append(((ModelContextProtocol.Protocol.TextContentBlock)part.Content[1]).Text);
-			parts++;
-			hash = meta["documentHash"]!.GetValue<string>();
-			if (meta["nextOffset"] is not { } next)
-			{
-				break;
-			}
+		var record = Fixtures.Record("issue", "Small body", body: "A short body.");
+		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
+		var workspace = NewWorkspace("mcp-small-body");
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await mcp.InitializeAsync();
 
-			offset = next.GetValue<int>();
-		}
+		var result = await mcp.CallToolAsync("resource_body", Request(("resource", "entity"), ("entityId", record.Reference)));
 
-		await Assert.That(parts).IsGreaterThan(1);
-		await Assert.That(joined.ToString()).IsEqualTo(body);
-		await Assert.That(() => AgentLogbookTools.FormatMarkdownParts("a\U0001F600", metadata, "h", "resource_show", 2, "h")).Throws<InvalidOperationException>();
-		await Assert.That(() => AgentLogbookTools.FormatMarkdownParts("abc", metadata, "h", "resource_show", 3, "h")).Throws<InvalidOperationException>();
+		await Assert.That(Text(result)["file"]).IsNull();
+		await Assert.That(result["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("A short body.");
+		await Assert.That(Directory.Exists(Path.Combine(workspace, ".agent-logbook"))).IsFalse();
+	}
+
+	[Test]
+	public async Task A_large_text_document_is_written_to_a_file_that_holds_the_whole_text()
+	{
+		var body = string.Concat(Enumerable.Repeat("ab\U0001F600å\n", 40000));
+		var record = Fixtures.Record("issue", "Large body", body: body);
+		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
+		var workspace = NewWorkspace("mcp-large-body");
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("resource_body", Request(("resource", "entity"), ("entityId", record.Reference)));
+
+		await Assert.That(result["content"]!.AsArray().Count).IsEqualTo(1);
+		var metadata = Text(result);
+		await Assert.That(metadata["reference"]!.GetValue<string>()).IsEqualTo(record.Reference);
+		var path = metadata["file"]!["path"]!.GetValue<string>();
+		await Assert.That(SamePath(path)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
+		await Assert.That(path).EndsWith(".md");
+		await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo(body);
 	}
 }

@@ -4,7 +4,7 @@ using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Core.Tests;
 
-/// <summary>The expected values come from the TypeScript <c>projectProposedPlan</c> and <c>computeProposedPlanSnapshotDigest</c>.</summary>
+/// <summary>The expected values are fixed results of the plan projection and of the proposed plan snapshot digest.</summary>
 public class PlanProjectionTests
 {
 	private static EntityRecord Plan(string body, string reference = "PLAN_ABC", string title = "Plan") =>

@@ -8,8 +8,8 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.Entities;
 
 /// <summary>
-/// The entity records of one tenant: create, read with relations, list and query. It is the port of the TypeScript
-/// <c>PgEntityStore</c> and <c>PgStore</c> methods of the same names, with the SQL of the TypeScript Postgres storage. Every call is one
+/// The entity records of one tenant: create, read with relations, list and query.
+/// Every call is one
 /// transaction that is scoped to the tenant for row-level security, and acts in the project that the project identity names.
 /// </summary>
 public static class EntityStore

@@ -5,7 +5,7 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres;
 
 /// <summary>
-/// Tenant administration: list, delete and rename. It is the port of the TypeScript <c>tenant-admin.ts</c>. A call acts only on the tenant of the
+/// Tenant administration: list, delete and rename. A call acts only on the tenant of the
 /// login: row-level security shows one tenant, so another tenant is refused with a message instead of an empty result. Rename briefly points
 /// row-level security at the new tenant, because one statement cannot read the old tenant and write the new one.
 /// </summary>

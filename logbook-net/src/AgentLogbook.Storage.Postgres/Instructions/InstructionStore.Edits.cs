@@ -6,7 +6,7 @@ using Npgsql;
 namespace AgentLogbook.Storage.Postgres.Instructions;
 
 /// <summary>
-/// The edits of the instruction store, with the rules and the order of checks of the TypeScript store. Each edit is one transaction of the
+/// The edits of the instruction store. Each edit is one transaction of the
 /// tenant that first takes an advisory lock on the owner, so two edits of one owner cannot interleave. A text is saved as a whole: the
 /// request holds it in one field, or in the two fields <c>frontmatter</c> and <c>body</c> that the editor uses (the text is their join).
 /// </summary>
@@ -280,7 +280,7 @@ public static partial class InstructionStore
 	private static IReadOnlyList<InstructionItem> ToGraphItems(IEnumerable<SnapshotItem> items) =>
 		[.. items.Select(item => new InstructionItem(item.Key, item.Kind, item.Body))];
 
-	/// <summary>The text that the TypeScript store puts in a revision conflict message: <c>JSON.stringify</c> of the source with its whole text.</summary>
+	/// <summary>The text that a revision conflict message holds: <c>JSON.stringify</c> of the source with its whole text.</summary>
 	private static string SourceJson(SnapshotItem item, string version)
 	{
 		var source = item.Source;

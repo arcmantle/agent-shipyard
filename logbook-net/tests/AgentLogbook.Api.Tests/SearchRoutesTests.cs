@@ -5,7 +5,7 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Api.Tests;
 
 /// <summary>
-/// The search RPC methods and the search routes of the website, through real HTTP requests on fake stores. The parity cases compare their answers with the TypeScript release.
+/// The search RPC methods and the search routes of the website, through real HTTP requests on fake stores.
 /// The tests check the request that the host reads and passes to the store, and the answer of a route. What a search finds is checked in <c>AgentLogbook.Storage.Postgres.Tests</c>.
 /// </summary>
 public class SearchRoutesTests

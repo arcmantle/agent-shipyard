@@ -8,7 +8,10 @@ public static class AgentLogbookMcp
 {
 	public const string ServerName = "agent-logbook";
 
-	/// <summary>The UI resource that the Plan preview tool names. The address keeps the name of the TypeScript release, so hosts that know it keep working.</summary>
+	/// <summary>The end of every description of a tool that can return a large result.</summary>
+	private const string FileNote = " A result above 2048 bytes is written to a file in .agent-logbook/out/ of the workspace, and the tool returns {file:{path,bytes,lines,format}} instead. Read the file with a file tool; search it before you read all of it.";
+
+	/// <summary>The UI resource that the Plan preview tool names. The address is fixed, so hosts that know it keep working.</summary>
 	public const string PlanPreviewResourceUri = UiResources.PlanPreviewUri;
 	public const string IssuePreviewResourceUri = UiResources.IssuePreviewUri;
 
@@ -33,14 +36,14 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "instruction_retrieve",
-						Description = "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included, in parts within 65536 UTF-8 JSON bytes. The first text block is JSON metadata; the second is Markdown. Call again with the same key, documentHash, and nextOffset as offset until nextOffset is null. Copy the returned offset; do not calculate it. Read all parts before use. On failure, stop; on a changed document, discard all parts and restart with key only.",
+						Description = "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included. The first text block is JSON metadata; the second is Markdown. A large document is written to a file: the metadata names it, and there is no second block. Read the whole file before use. On failure, stop." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.InstructionInspectAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "instruction_inspect",
-						Description = "Inspect instruction sources without saving changes. Set request.action to compare, dependencies, or preview. Compare returns complete JSON in parts within 65536 UTF-8 JSON bytes: the first text block is metadata with format json; the second is a JSON text part. Copy nextOffset into request.offset with the same key and documentHash until null, join text parts without separators, then parse JSON. The hash binds the owner, scope, release, and selected source snapshots; changed sources require restart without offset and documentHash. Dependencies returns bounded dependencies, affectedInstructions, and modifiedFragments sections in section/key order. Copy nextContinuation into request.continuation with the same key until null and join each section. Dependency pages are live reads, not snapshots; earlier keys are not revisited. Invalid continuation or oversized summaries returns an error without a page. Preview expands pending changes without activation. Use resource_list for catalog summaries, resource_history for revision summaries, resource_body for unexpanded Markdown, and instruction_retrieve for runtime instructions.",
+						Description = "Inspect instruction sources without saving changes. Set request.action to compare, dependencies, or preview. Compare returns complete JSON: the first text block is metadata with format json; the second is the JSON text, or a file that holds it. Dependencies returns dependencies, affectedInstructions, and modifiedFragments in key order. Preview expands pending changes without activation. Use resource_list for catalog summaries, resource_history for revision summaries, resource_body for unexpanded Markdown, and instruction_retrieve for runtime instructions." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.CreateTool(
@@ -61,21 +64,21 @@ public static class AgentLogbookMcp
 						ReadOnly = false,
 						Destructive = true,
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ProjectIdentityAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "project_identity",
 						Description = "Get the resolved project identity for this MCP server.",
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceCreateAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_create",
 						Description = "Create an entity, issue comment, or Plan entry, or create or update tracker context text. Set request.resource to select the resource and provide its typed fields.",
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceEditAsync,
 					new McpServerToolCreateOptions
 					{
@@ -85,7 +88,7 @@ public static class AgentLogbookMcp
 				McpSchemas.CreateTool(
 					tools.EntityArchiveAsync,
 					new McpServerToolCreateOptions { Name = "entity_archive", Description = "Archive a tracker entity." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceDeleteAsync,
 					new McpServerToolCreateOptions
 					{
@@ -98,39 +101,39 @@ public static class AgentLogbookMcp
 				McpSchemas.CreateTool(
 					tools.EntityStatusAsync,
 					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceListAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_list",
-						Description = "List resources without changes. Set request.resource to orphanEntity (optional kind), planEntry (required planId), context (view list or directory), or comment (required issueId). Keep each request unchanged during traversal. Paged routes return nextContinuation; copy it into request.continuation until null. Comments keep newest-page order: copy nextBefore into request.before and prepend older pages; all cannot disable paging. Pages are live reads, not snapshots. Use returned read references for complete details.",
+						Description = "List resources without changes. Set request.resource to entity (required kind; optional statuses, parentId, limit), orphanEntity (optional kind), planEntry (required planId), context (view list or directory), comment (required issueId), tenant, or instructionSource. Every route returns the complete list in one result. Use returned read references for complete details." + FileNote,
 						ReadOnly = true,
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceBodyReadAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_body",
-						Description = "Read complete current or historical resource text in parts within 65536 UTF-8 JSON bytes. Set request.resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supply its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. The first text block is metadata; the second is Markdown. Copy nextOffset into request.offset with the same resource, revision, and documentHash until null. Read all parts before use. On a changed document, discard all parts and restart without offset and documentHash.",
+						Description = "Read complete current or historical resource text. Set request.resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supply its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. The first text block is metadata; the second is Markdown, or the metadata names the file that holds the Markdown." + FileNote,
 						ReadOnly = true,
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceHistoryAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_history",
-						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId (pages: copy nextContinuation into request.continuation until null). Follow the returned resource_body reference for the text.",
+						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId. Follow the returned resource_body reference for the text." + FileNote,
 						ReadOnly = true,
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.ResourceShowAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_show",
-						Description = "Read resource metadata without authored bodies. Set request.resource to entity with reference, planEntry with entryId, context with optional scopeRef, or contextTerm with term and optional scopeRef. Plan-entry view summary is the default; view details returns complete metadata in bounded JSON parts: copy nextOffset into request.offset with the same entry, revision, view, and documentHash until null, join the second text blocks without separators, then parse JSON. Bodies use resource_body. Follow returned read references.",
+						Description = "Read resource metadata without authored bodies. Set request.resource to entity with reference, planEntry with entryId, context with optional scopeRef, or contextTerm with term and optional scopeRef. Plan-entry view summary is the default; view details returns complete metadata as JSON. Bodies use resource_body. Follow returned read references." + FileNote,
 						ReadOnly = true,
 					}),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.PlanPreviewAsync,
 					new McpServerToolCreateOptions
 					{
@@ -160,7 +163,7 @@ public static class AgentLogbookMcp
 				McpSchemas.CreateTool(
 					tools.IssueBreakdownApproveAsync,
 					new McpServerToolCreateOptions { Name = "issue_breakdown_approve", Description = "Approve the exact proposed issue breakdown and create its issue graph." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.PlanConfirmAsync,
 					new McpServerToolCreateOptions { Name = "plan_confirm", Description = "Confirm the exact Proposed Plan snapshot as ready." }),
 				McpSchemas.CreateTool(
@@ -168,7 +171,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "context_search",
-						Description = "Search context summary sections within 65536 UTF-8 JSON bytes. Copy nextContinuation with the same query and view until null and join all sections. Order is the JSON tuple of section and immutable context key or normalized term, with term spelling as a tie-breaker. Definitions and bodies use returned resource_body references. Continuation is bound to the operation, tenant, workspace/project, trimmed query, view, order, and server process. Pages are live reads: earlier keys are not revisited and later matches use current data. Invalid continuation or oversized summaries return an error with no page.",
+						Description = "Search context summary sections. Returns shared, initiatives, terms, and duplicateTerms. Set termsOnly to true to get only query, view, conflictsOnly, terms, and duplicateTerms. Order is the JSON tuple of section and immutable context key or normalized term, with term spelling as a tie-breaker. Definitions and bodies use returned resource_body references." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.ContextConflictsAsync,
@@ -176,10 +179,10 @@ public static class AgentLogbookMcp
 				McpSchemas.CreateTool(
 					tools.ContextTermDefineAsync,
 					new McpServerToolCreateOptions { Name = "context_term_define", Description = "Create or edit a tracker context term." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.PlanEntryEntityLinkAsync,
 					new McpServerToolCreateOptions { Name = "plan_entry_entity_link", Description = "Link a Plan entry to an entity." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.PlanEntryEntityUnlinkAsync,
 					new McpServerToolCreateOptions { Name = "plan_entry_entity_unlink", Description = "Remove a Plan entry entity link." }),
 				McpSchemas.CreateTool(
@@ -191,10 +194,10 @@ public static class AgentLogbookMcp
 				McpSchemas.CreateTool(
 					tools.EntityRestoreAsync,
 					new McpServerToolCreateOptions { Name = "entity_restore", Description = "Restore an entity revision after inspection confirmation." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.BodyBackfillInspectAsync,
 					new McpServerToolCreateOptions { Name = "body_backfill_inspect", Description = "Inspect body backfill impact and get a confirmation token." }),
-				McpServerTool.Create(
+				McpSchemas.Create(
 					tools.BodyBackfillAsync,
 					new McpServerToolCreateOptions { Name = "body_backfill", Description = "Backfill tracker bodies after inspection confirmation." }),
 				McpSchemas.CreateTool(
@@ -208,21 +211,21 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "relation_query",
-						Description = "Read relation and linked Plan provenance summaries within 65536 serialized UTF-8 JSON bytes. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Copy nextContinuation into continuation with the same request until null; join all sections across pages. Continuation is bound to the entity, tenant, workspace/project, direction, type filters, and server process. Pages are live reads, not a snapshot: later keys use current metadata; removed links disappear; keys at or before the cursor are not revisited. Invalid continuation or oversized metadata returns a bounded error with no page. Bodies use separate detail reads.",
+						Description = "Read relation and linked Plan provenance summaries. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Bodies use separate detail reads." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.InitiativeBundleAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "initiative_bundle",
-						Description = "Explicitly read initiative summary sections within 65536 UTF-8 JSON bytes. Copy nextContinuation into continuation with the same initiative until null and join every section across pages. Keys sort by section and immutable IDs. Bodies use resource_body. Continuation is bound to the initiative, tenant, workspace/project, operation, order, and server process. Pages read current data, not a snapshot: earlier keys are not revisited and later keys use current records. Invalid continuation or oversized metadata returns an error with a complete CLI detail reference.",
+						Description = "Explicitly read initiative summary sections. Keys sort by section and immutable IDs. Bodies use resource_body." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.EntityNextWorkAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "entity_next_work",
-						Description = "Read next-in-line available issue candidates within 65536 UTF-8 JSON bytes. Resolves the scope to its initiative. Returns up to five candidates by default; limit accepts one to 20. Candidates sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation, blocked collection, dependency links, or continuation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes. Oversized responses return a bounded error with a complete CLI detail reference.",
+						Description = "Read next-in-line available issue candidates and the blocked issues. Resolves the scope to its initiative. Returns up to five available candidates by default; limit accepts one to 20 and applies to available only. blocked holds every unfinished issue that has open blockers. Each item has issue, unfinishedUnblockCount, blockers (the references of its open blockers and open sub-issues) and unblocks (the references of the unfinished issues that wait for it). Both lists sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes." + FileNote,
 					}),
 			],
 		});

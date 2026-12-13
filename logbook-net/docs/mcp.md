@@ -9,42 +9,55 @@ The MCP server has no network port of its own. Hosts do not use `dnx` or a proxy
 - The tool is installed. See [installation.md](installation.md).
 - PostgreSQL runs and the Local API host can connect to it. See [database.md](database.md).
 
-## Install the local plugin
+## Install the plugin
+
+The plugin works with Claude Code, GitHub Copilot, Codex, and Antigravity. The MCP tools need a running Local API host: run `agent-logbook start` first.
+
+### From the git repository
+
+The plugin is committed in `plugins/agent-logbook`, and the marketplace files are at the root of the repository. Use the plugin commands of your host:
+
+```sh
+claude plugin marketplace add arcmantle/agent-shipyard
+claude plugin install agent-logbook@agent-logbook --scope user
+
+copilot plugin marketplace add arcmantle/agent-shipyard
+copilot plugin install agent-logbook@agent-logbook
+
+codex plugin marketplace add arcmantle/agent-shipyard   # then install the plugin in the Plugins directory
+
+agy plugin install ./plugins/agent-logbook            # in a clone of the repository
+```
+
+| Host | Marketplace file at the repository root | Manifest in the plugin folder | MCP file |
+| --- | --- | --- | --- |
+| Claude Code | `.claude-plugin/marketplace.json` | `.claude-plugin/plugin.json` | `.mcp.json` |
+| GitHub Copilot | `.github/plugin/marketplace.json` | `.plugin/plugin.json` | `.mcp.json` |
+| Codex | `.agents/plugins/marketplace.json` | `plugin.json` | `mcp.json` |
+| Antigravity | none | `.antigravity-plugin/plugin.json` | `mcp_config.json` |
+
+The plugin starts the installed command `agent-logbook --mcp`, so the tool must be in `PATH`.
+
+### From the installed tool
 
 ```sh
 agent-logbook plugin install
 ```
 
-The command writes the Local plugin folder `logbook/plugin/` in the Shipyard data folder. The files come from the installed tool, so the plugin version is the tool version. The folder holds the skills, the agents, an unpublished local marketplace file, `mcp.json`, and `.mcp.json`. A second run with the same tool version changes nothing.
+The command writes the plugin folder `logbook/plugin/` in the Shipyard data folder. The files come from the installed tool, so the plugin version is the tool version. A second run with the same tool version changes nothing. Run the command again after each tool update. Add `--json` to get a machine-readable result.
 
-Run the command again after each tool update.
+Without `--host`, the command shows the agent hosts that it finds in `PATH` (`claude`, `copilot`, `codex`, `agy`) as a checkbox list. All are selected. Press space to clear a host, and enter to install. The list appears only at a terminal. With `--json`, or when input or output is redirected, the command only writes the folder.
 
-Add `--json` to get a machine-readable result:
-
-```sh
-agent-logbook plugin install --json
-```
-
-### Install in an agent host
-
-`--host` adds the folder as a local marketplace to the host and installs the plugin. It runs the command line of the host, so the host command must be in `PATH`.
+`--host` installs the folder in one agent host and shows no list. It runs the command line of the host, so the host command must be in `PATH`.
 
 ```sh
-agent-logbook plugin install --host copilot
 agent-logbook plugin install --host claude
+agent-logbook plugin install --host copilot
+agent-logbook plugin install --host codex
+agent-logbook plugin install --host antigravity
 ```
 
-The supported hosts are `copilot` and `claude`. For Claude, the command installs the plugin with `--scope user`.
-
-### Install in VS Code
-
-```sh
-agent-logbook plugin install --vscode
-```
-
-The command adds the plugin folder to the VS Code setting `chat.pluginLocations`. To change another settings file, use `--vscode-settings <file>`. If the settings file has comments, the command fails and does not change the file. In that case, add the folder by hand.
-
-You can combine the options, for example `agent-logbook plugin install --host claude --vscode`.
+For Claude, the command installs the plugin with `--scope user`. For Codex, it adds the marketplace (`codex plugin marketplace add`); then you install the plugin from the Plugins directory. For Antigravity, it runs `agy plugin install` with the folder.
 
 ## Configure MCP by hand
 
@@ -64,22 +77,30 @@ For any other host, add an MCP server with the command `agent-logbook` and the a
 
 The host must find `agent-logbook` in its `PATH`. If the host does not use your shell `PATH`, write the full path of the tool in `command`.
 
-## Set the project identity
+## Set the project
 
-The server finds the project identity from the workspace roots of the host. To set it, add the argument:
+The server finds the project of the workspace in the project map of the user. The workspace is the first root that the host lists. The map names the folders of each project. To add the folder of a workspace, run this in a terminal:
 
 ```sh
-agent-logbook --mcp --project-identity <projectIdentity>
+agent-logbook project add <project> [folder]
 ```
 
-The server accepts only this argument. Other arguments cause a usage message and an exit code of 1.
+A folder that is not in the map has no project. The tools then fail with a message that tells the agent to ask you which project the folder belongs to and to run `agent-logbook project add`. The server never guesses a project from a file, the Git remote or the folder name.
+
+To use one project for every workspace of the server, add the argument:
+
+```sh
+agent-logbook --mcp --project <project>
+```
+
+The server accepts only `--project` (or its old name `--project-identity`) with a name. Other arguments cause a usage message and an exit code of 1.
 
 ## Check the server
 
 Send the MCP `initialize` and `tools/list` messages on standard input. The server answers with `serverInfo.name` set to `agent-logbook` and a list of tools. The tools include `resource_create`, `resource_list`, `resource_show`, `relation_link`, `entity_next_work`, `context_search`, and `instruction_retrieve`.
 
-If the server prints a warning on standard error about the plugin version, the installed plugin and the tool have different versions. Run `agent-logbook plugin install` again.
+If the server prints a warning on standard error about the plugin version, the installed plugin and the tool have different versions. Update the plugin from the repository, or run `agent-logbook plugin install` again.
 
-## Old setup
+## Remote service
 
-The VS Code MCP provider, the MCP proxy, and the company registry entry do not exist in this release. Remove them from your host configuration and use `agent-logbook --mcp`. Remote service use after the cutover needs a saved login. See [auth.md](auth.md) (available after cutover).
+The MCP server runs as `agent-logbook --mcp`. Remote service use after the cutover needs a saved login. See [auth.md](auth.md) (available after cutover).

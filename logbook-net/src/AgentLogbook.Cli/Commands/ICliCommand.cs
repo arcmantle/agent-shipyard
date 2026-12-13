@@ -30,7 +30,7 @@ public interface ICliCommand
 	int Run(CliInvocation invocation);
 }
 
-/// <summary>A command whose parser accepts options that its help does not list, because the TypeScript help does not list them.</summary>
+/// <summary>A command whose parser accepts options that its help does not list.</summary>
 public interface IHiddenOptionsCommand : ICliCommand
 {
 	IReadOnlyList<OptionSpec> HiddenOptions { get; }
@@ -44,6 +44,6 @@ public interface ISubcommandCommand : ICliCommand
 {
 	IReadOnlyDictionary<string, IReadOnlyList<string>> Subcommands { get; }
 
-	/// <summary>Options that a subcommand accepts but that the help does not list, because the TypeScript help does not list them.</summary>
+	/// <summary>Options that a subcommand accepts but that the help does not list.</summary>
 	IReadOnlyList<OptionSpec> HiddenOptions => [];
 }

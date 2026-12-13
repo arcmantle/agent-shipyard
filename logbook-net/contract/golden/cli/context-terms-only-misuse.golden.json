@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"`--terms-only` is only supported for `context search`.\"}\n",
-	"stdout": ""
-}

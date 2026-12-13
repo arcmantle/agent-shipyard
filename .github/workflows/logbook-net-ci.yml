@@ -1,20 +1,25 @@
 name: Logbook .NET CI
 
 # Build and test CI of `logbook-net`. It proves the walking skeleton through the build output and through the installed packed tool.
-# It never publishes a package, deploys, or pushes anything. The golden drift check (`logbook-net-drift.yml`) and the coverage
-# check (`logbook-net-coverage.yml`) are separate required checks of the same paths.
+# It never publishes a package, deploys, or pushes anything.
 on:
   push:
     branches:
       - '**'
     paths:
       - 'logbook-net/**'
-      - 'logbook/packages/**'
+      - 'plugins/**'
+      - '.claude-plugin/**'
+      - '.agents/**'
+      - '.github/plugin/**'
       - '.github/workflows/logbook-net-ci.yml'
   pull_request:
     paths:
       - 'logbook-net/**'
-      - 'logbook/packages/**'
+      - 'plugins/**'
+      - '.claude-plugin/**'
+      - '.agents/**'
+      - '.github/plugin/**'
       - '.github/workflows/logbook-net-ci.yml'
 
 permissions:
@@ -47,18 +52,10 @@ jobs:
           node-version: '24'
       - name: Build
         run: dotnet build logbook-net/AgentLogbook.slnx --nologo -v quiet
-      - name: Test the solution (unit, vector, Testcontainers PostgreSQL, API host, CLI, MCP, and AgentLogbook.Contract.Tests)
+      - name: Test the solution (unit, vector, Testcontainers PostgreSQL, API host, CLI, and MCP)
         # Run from logbook-net: its global.json selects Microsoft.Testing.Platform.
-        # AgentLogbook.Contract.Tests runs the Bun parity tools (Bun is set up above): the coverage check and the test-vector files.
-        # Its parity corpus is skipped here (AGENT_LOGBOOK_PARITY_GATE is not set). The job `parity-gate` runs it.
         working-directory: logbook-net
         run: dotnet test --solution AgentLogbook.slnx --no-build --nologo
-      - name: Tool tests, test vectors and workflow schema against the TypeScript source
-        run: |
-          bun test logbook-net/tools/src
-          bun test logbook-net/tools/test-vectors.test.ts logbook-net/tools/export-workflow-schema.test.ts
-          bun logbook-net/tools/test-vectors.ts --check
-          bun logbook-net/tools/export-workflow-schema.ts --check
 
   packed-tool:
     # The installed packed tool in an isolated folder: pack and install guide gate, startup limit, and the skeleton paths.
@@ -70,7 +67,7 @@ jobs:
           POSTGRES_PASSWORD: check
           POSTGRES_DB: postgres
         ports:
-          - 5433:5432
+          - 54329:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -85,7 +82,7 @@ jobs:
         # A superuser skips row-level security, so the host runs as an owner without that right.
         run: >-
           docker run --rm --network host postgres:16-alpine
-          psql postgres://postgres:check@127.0.0.1:5433/postgres --set ON_ERROR_STOP=1
+          psql postgres://postgres:check@127.0.0.1:54329/postgres --set ON_ERROR_STOP=1
           --command "CREATE ROLE logbook_check LOGIN PASSWORD 'check'"
           --command "CREATE DATABASE skeleton OWNER logbook_check"
       - name: Verify the packed tool (any package, install, update, MCP, uninstall)
@@ -94,104 +91,9 @@ jobs:
         # project-identity --json must answer within 1000 ms and start no API host. A failure rejects the build.
         # Only if this gate fails by measurement, change to RID-specific ReadyToRun packages with an `any` fallback.
         env:
-          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:5433/skeleton
+          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:54329/skeleton
           STARTUP_LIMIT_MS: '1000'
         run: bash logbook-net/tests/verify-packed-skeleton.sh
-
-  parity:
-    # Every parity case and the storage-driver groups of the claimed slices, once against the build output and once against the installed packed tool.
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: check
-          POSTGRES_DB: postgres
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: logbook-net/global.json
-      - uses: oven-sh/setup-bun@v2
-      - uses: pnpm/action-setup@v4
-        with:
-          version: '11.10.0'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Build the TypeScript core and install the check tools
-        working-directory: logbook
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @agent-issues/core --filter @agent-issues/api-local --filter @agent-issues/api-pg build
-      - name: Create non-superuser databases
-        run: >-
-          docker run --rm --network host postgres:16-alpine
-          psql postgres://postgres:check@127.0.0.1:5433/postgres --set ON_ERROR_STOP=1
-          --command "CREATE ROLE logbook_check LOGIN PASSWORD 'check'"
-          --command "CREATE DATABASE build_output OWNER logbook_check"
-          --command "CREATE DATABASE packed_tool OWNER logbook_check"
-      - name: Build the .NET CLI
-        run: dotnet build logbook-net/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj --nologo -v quiet
-      - name: Coverage, parity cases and storage-driver groups (build output)
-        env:
-          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:5433/build_output
-        run: bun logbook-net/tools/check-slices.ts
-      - name: Pack and install the tool in an isolated folder
-        run: |
-          dotnet pack logbook-net/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj -c Release -o "$RUNNER_TEMP/feed" --nologo -v quiet
-          version="$(basename "$(ls "$RUNNER_TEMP"/feed/Arcmantle.AgentLogbook.*.nupkg)" .nupkg)"
-          dotnet tool install Arcmantle.AgentLogbook --tool-path "$RUNNER_TEMP/tools" --add-source "$RUNNER_TEMP/feed" --version "${version#Arcmantle.AgentLogbook.}" --ignore-failed-sources
-      - name: Coverage, parity cases and storage-driver groups (installed packed tool)
-        env:
-          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:5433/packed_tool
-        run: bun logbook-net/tools/check-slices.ts --candidate-cli "$RUNNER_TEMP/tools/agent-logbook"
-
-  parity-gate:
-    # The parity corpus of AgentLogbook.Contract.Tests (every case against its golden file, and the unused-rule check) on Testcontainers PostgreSQL.
-    # It is a separate database gate: the plain solution test run in `build-and-test` skips it, because AGENT_LOGBOOK_PARITY_GATE is not set there.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: logbook-net/global.json
-      - uses: oven-sh/setup-bun@v2
-      - name: Build
-        run: dotnet build logbook-net/AgentLogbook.slnx --nologo -v quiet
-      - name: Run the parity gate
-        # The workers share the cases; each has its own host and database on one PostgreSQL container.
-        working-directory: logbook-net
-        env:
-          AGENT_LOGBOOK_PARITY_GATE: '1'
-        run: dotnet test --project tests/AgentLogbook.Contract.Tests --no-build --nologo --treenode-filter "/*/*/ParityTests/*"
-
-  ui-resources:
-    # The two MCP UI bundles in the .NET MCP project must equal the bundles that the TypeScript release builds.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - uses: pnpm/action-setup@v4
-        with:
-          version: '11.10.0'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Build the TypeScript packages
-        working-directory: logbook
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm build:dev
-      - name: Check the copied UI bundles against the TypeScript build
-        run: bun logbook-net/tools/export-ui-resources.ts --check
 
   kanban-assets:
     # The committed Kanban build output in the .NET asset package must equal the build of the web client.
@@ -224,7 +126,7 @@ jobs:
           POSTGRES_PASSWORD: check
           POSTGRES_DB: postgres
         ports:
-          - 5433:5432
+          - 54329:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -245,16 +147,16 @@ jobs:
         # A superuser skips row-level security, so the host runs as an owner without that right.
         run: >-
           docker run --rm --network host postgres:16-alpine
-          psql postgres://postgres:check@127.0.0.1:5433/postgres --set ON_ERROR_STOP=1
+          psql postgres://postgres:check@127.0.0.1:54329/postgres --set ON_ERROR_STOP=1
           --command "CREATE ROLE logbook_check LOGIN PASSWORD 'check'"
           --command "CREATE DATABASE browser_workflows OWNER logbook_check"
-      - name: Build the .NET CLI
-        run: dotnet build logbook-net/src/AgentLogbook.Cli/AgentLogbook.Cli.csproj --nologo -v quiet
+      - name: Build the .NET host program
+        run: dotnet build logbook-net/src/AgentLogbook.LocalHost/AgentLogbook.LocalHost.csproj --nologo -v quiet
       - name: Install the web workspace
         working-directory: logbook-net/web
         run: pnpm install --frozen-lockfile
       - name: Run the browser workflow tests
         working-directory: logbook-net/web/site
         env:
-          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:5433/browser_workflows
+          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:54329/browser_workflows
         run: pnpm test:workflow

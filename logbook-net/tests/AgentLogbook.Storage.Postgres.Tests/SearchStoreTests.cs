@@ -19,6 +19,11 @@ public class SearchStoreTests
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		var runtime = database.Runtime();
+		if (project is not null)
+		{
+			await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, tenant, project);
+		}
+
 		var initiative = await EntityStore.CreateAsync(runtime, tenant, project, "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra programme" });
 		return (runtime, initiative);
 	}
@@ -61,7 +66,9 @@ public class SearchStoreTests
 	{
 		var (runtime, firstInitiative) = await CreateAsync("search-a");
 		await using var _ = runtime;
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "search-b");
 		await EntityStore.CreateAsync(runtime, Tenant, "search-b", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra other project" });
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, "tenant-other", "search-a");
 		await EntityStore.CreateAsync(runtime, "tenant-other", "search-a", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra other tenant" });
 
 		var all = await FindAsync(runtime, Tenant, "zebra");
@@ -80,6 +87,102 @@ public class SearchStoreTests
 		await Assert.That(inNone.Results).IsEmpty();
 		await Assert.That((await FindAsync(runtime, "tenant-other", "zebra")).Select(result => result.Title)).IsEquivalentTo(["Zebra other tenant"]);
 		await Assert.That(await FindAsync(runtime, "tenant-empty", "zebra")).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_typo_finds_the_record_and_an_exact_match_ranks_above_every_typo_match()
+	{
+		var (runtime, initiative) = await CreateAsync();
+		await using var _ = runtime;
+		// More typo matches than the default result count, all newer than the exact match.
+		await EntityStore.CreateAsync(runtime, Tenant, "search-a", "alice", new CreateEntityRequest { Kind = "issue", Title = "Plan the ledger", ParentId = initiative.Id, Body = "Run it interactively every day." });
+		for (var index = 0; index < 25; index++)
+		{
+			await EntityStore.CreateAsync(runtime, Tenant, "search-a", "alice", new CreateEntityRequest { Kind = "issue", Title = $"Interactive tool {index}", ParentId = initiative.Id });
+		}
+
+		var results = await FindAsync(runtime, Tenant, "interactively");
+		var misspelled = await FindAsync(runtime, Tenant, "ledegr");
+
+		await Assert.That(results[0].Title).IsEqualTo("Plan the ledger");
+		await Assert.That(results[0].Match.Field).IsEqualTo("body");
+		await Assert.That(results.Skip(1).Select(result => result.Title)).All().Satisfy(title => title.StartsWith("Interactive tool", StringComparison.Ordinal));
+		await Assert.That(misspelled.Select(result => result.Title)).IsEquivalentTo(["Plan the ledger"]);
+	}
+
+	[Test]
+	public async Task A_query_that_is_the_reference_of_a_record_still_finds_it()
+	{
+		var (runtime, initiative) = await CreateAsync();
+		await using var _ = runtime;
+
+		var byReference = await FindAsync(runtime, Tenant, initiative.Reference);
+		var byShortReference = await FindAsync(runtime, Tenant, initiative.ShortReference.ToLowerInvariant());
+
+		await Assert.That(byReference.Select(result => result.Identity.SourceId)).Contains(initiative.Id);
+		await Assert.That(byShortReference.Select(result => result.Identity.SourceId)).Contains(initiative.Id);
+	}
+
+	[Test]
+	public async Task The_trigram_threshold_keeps_every_word_that_the_host_accepts_as_a_typo()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		await database.InitializeAsync();
+		var random = new Random(20260612);
+		var pairs = new List<(string Query, string Document)>();
+		for (var length = 4; length <= 14; length++)
+		{
+			// The host allows one edit for a word of 4 to 7 characters and two for a word of 8 or more.
+			var edits = length >= 8 ? 2 : 1;
+			for (var sample = 0; sample < 200; sample++)
+			{
+				var word = new string(Enumerable.Range(0, length).Select(_ => (char)('a' + random.Next(26))).ToArray());
+				var typo = word;
+				for (var edit = 0; edit < edits; edit++)
+				{
+					typo = Mutate(typo, random);
+				}
+
+				pairs.Add((word, typo));
+			}
+		}
+
+		await using var admin = database.Admin();
+		var missed = new List<string>();
+		foreach (var group in pairs.GroupBy(pair => SearchNarrowing.SimilarityThreshold(pair.Query)))
+		{
+			await using var connection = await admin.OpenConnectionAsync();
+			await using (var threshold = connection.CreateCommand())
+			{
+				threshold.CommandText = $"SELECT set_config('pg_trgm.word_similarity_threshold', '{group.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)}', false)";
+				await threshold.ExecuteScalarAsync();
+			}
+
+			await using var command = connection.CreateCommand();
+			command.CommandText = $"SELECT string_agg(q || '>' || d, ' ') FROM (VALUES {string.Join(",", group.Select(pair => $"('{pair.Query}', '{pair.Document}')"))}) AS pair(q, d) WHERE NOT (q <% ('some words ' || d || ' and more'))";
+			if (await command.ExecuteScalarAsync() is string found)
+			{
+				missed.Add(found);
+			}
+		}
+
+		await Assert.That(missed).IsEmpty();
+	}
+
+	private static string Mutate(string word, Random random)
+	{
+		var index = random.Next(word.Length);
+		switch (random.Next(4))
+		{
+			case 0:
+				return word[..index] + (char)('a' + random.Next(26)) + word[(index + 1)..];
+			case 1:
+				return word.Remove(index, 1);
+			case 2:
+				return word.Insert(index, ((char)('a' + random.Next(26))).ToString());
+			default:
+				return index + 1 < word.Length ? word[..index] + word[index + 1] + word[index] + word[(index + 2)..] : word;
+		}
 	}
 
 	[Test]

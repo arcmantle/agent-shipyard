@@ -52,7 +52,7 @@ internal sealed partial class AgentLogbookTools
 				Links = request.Links,
 			},
 			cancellationToken);
-		return new { entity };
+		return McpJson.Object(("entity", entity));
 	}
 
 	private static async Task<object> CreateCommentResourceAsync(HttpStore store, ResourceCreateRequest request, CancellationToken cancellationToken)
@@ -63,7 +63,7 @@ internal sealed partial class AgentLogbookTools
 		CheckTextList(request.ReferencedIssueIds, "referencedIssueIds");
 		var referencedIssueIds = request.ReferencedIssueIds is null ? null : await ResolveIssueIdsAsync(store, request.ReferencedIssueIds, cancellationToken);
 		var comment = await store.CreateIssueCommentAsync(new CreateIssueCommentRequest { IssueId = issueId, Body = body, ReferencedIssueIds = referencedIssueIds }, cancellationToken);
-		return new { comment };
+		return McpJson.Object(("comment", comment));
 	}
 
 	private static async Task<object> CreatePlanEntryResourceAsync(HttpStore store, ResourceCreateRequest request, CancellationToken cancellationToken)
@@ -103,7 +103,7 @@ internal sealed partial class AgentLogbookTools
 				SupersededEntryIds = supersededEntryIds,
 			},
 			cancellationToken);
-		return new { entry };
+		return McpJson.Object(("entry", entry));
 	}
 
 	private static async Task<object> CreateContextResourceAsync(HttpStore store, ResourceCreateRequest request, CancellationToken cancellationToken)
@@ -118,7 +118,7 @@ internal sealed partial class AgentLogbookTools
 		return await store.UpsertContextAsync(new UpsertContextRequest(request.ScopeRef, request.Title, request.Summary, null, request.ExpectedRevision, request.ExpectedContentHash), cancellationToken);
 	}
 
-	/// <summary>Refuses a field of another resource, as the strict schema of the TypeScript tool does. The text differs from the schema library text, and no parity case covers it.</summary>
+	/// <summary>Refuses a field of another resource, as the strict schema does. The text differs from the schema library text.</summary>
 	private static void RejectFields(ResourceCreateRequest request, string resource, params object?[] otherFields)
 	{
 		if (otherFields.Any(field => field is not null))

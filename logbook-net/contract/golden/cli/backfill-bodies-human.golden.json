@@ -1,5 +1,0 @@
-{
-	"exitCode": 0,
-	"stderr": "",
-	"stdout": "Backfilled bodies in the current tenant\nDatabase: <data-store>\nKinds: initiative, issue\nDry run: no\nForce overwrite: no\n\nTenant <local-tenant>\n  considered=3 updated=2 skipped=1\n  initiative: considered=1 updated=1 skipped=0\n  issue: considered=2 updated=1 skipped=1\n"
-}

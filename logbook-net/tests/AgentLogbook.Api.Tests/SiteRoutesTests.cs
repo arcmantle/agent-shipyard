@@ -6,8 +6,8 @@ using AgentLogbook.Core.Rpc;
 namespace AgentLogbook.Api.Tests;
 
 /// <summary>
-/// The website read routes under <c>/api</c>, through real HTTP requests on fake stores. The parity cases compare their results with the TypeScript release; these tests cover
-/// what a case cannot hold: the headers, the parameters that reach the store, and the answer for a record that the selected project does not list.
+/// The website read routes under <c>/api</c>, through real HTTP requests on fake stores. The tests cover
+/// the answers, the headers, the parameters that reach the store, and the answer for a record that the selected project does not list.
 /// </summary>
 public class SiteRoutesTests
 {

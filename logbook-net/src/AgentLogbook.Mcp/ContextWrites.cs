@@ -11,9 +11,9 @@ namespace AgentLogbook.Mcp;
 internal sealed partial class AgentLogbookTools
 {
 	private const string ResourceBodyFallback = "Resource body read failed.";
-	private const string ResourceBodyOversized = "Resource body read failed. No body was returned. Check the resource and revision, then restart without offset and documentHash.";
+	private const string ResourceBodyOversized = "Resource body read failed. Check the resource and revision.";
 
-	/// <summary>The summary text of a glossary, or the definition of a term, current or of one revision, in parts within the response budget.</summary>
+	/// <summary>The summary text of a glossary, or the definition of a term, current or of one revision.</summary>
 	public async Task<CallToolResult> ResourceBodyAsync(McpServer server, ResourceBodyRequest request, CancellationToken cancellationToken)
 	{
 		try
@@ -25,13 +25,13 @@ internal sealed partial class AgentLogbookTools
 
 			var isTerm = request.Resource == "contextTerm";
 			if (request.ScopeRef is "" || isTerm && string.IsNullOrEmpty(request.Term) || !isTerm && request.Term is not null
-				|| request.Revision is <= 0 || request.Offset is < 0 || request.DocumentHash is { } hash && !IsDigest(hash))
+				|| request.Revision is <= 0)
 			{
-				throw new ToolInputException($"Invalid resource_body input: a {request.Resource} takes an optional scopeRef{(isTerm ? " and needs term" : string.Empty)}, a positive revision, a non-negative offset and a 64-character documentHash.");
+				throw new ToolInputException($"Invalid resource_body input: a {request.Resource} takes an optional scopeRef{(isTerm ? " and needs term" : string.Empty)}, and a positive revision.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, options.LocalApiLaunch, cancellationToken);
+			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
 			var details = await store.GetContextDetailsAsync(new GetContextDetailsRequest(request.ScopeRef), cancellationToken);
 			string body;
 			string reference;
@@ -69,15 +69,7 @@ internal sealed partial class AgentLogbookTools
 				metadata["term"] = request.Term;
 			}
 
-			var documentHash = Sha256(new JsonObject
-			{
-				["toolName"] = "resource_body",
-				["identity"] = metadata.DeepClone(),
-				["projectIdentity"] = scope.ProjectIdentity,
-				["workspaceRoot"] = scope.WorkspaceRoot,
-				["body"] = body,
-			}.ToJsonString());
-			return FormatMarkdownParts(body, metadata, documentHash, "resource_body", request.Offset ?? 0, request.DocumentHash);
+			return MarkdownResult(body, metadata, "resource_body");
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -88,7 +80,7 @@ internal sealed partial class AgentLogbookTools
 	/// <summary>The removal of a term. The term stays as a tombstone.</summary>
 	private static async Task<object> ForgetContextTermAsync(HttpStore store, ResourceDeleteRequest request, CancellationToken cancellationToken)
 	{
-		if (request.Action != "delete" || string.IsNullOrEmpty(request.Term) || request.ScopeRef is "" || request.EntityId is not null || request.CommentId is not null
+		if (request.Action != "delete" || string.IsNullOrEmpty(request.Term) || request.ScopeRef is "" || request.EntityId is not null || request.CommentId is not null || request.EntryId is not null
 			|| request.ConfirmationToken is not null || request.ExpectedRevision is <= 0 || request.ExpectedContentHash is "")
 		{
 			throw new ToolInputException("Invalid resource_delete input: a contextTerm needs action delete and term, and takes an optional scopeRef, a positive expectedRevision and an expectedContentHash.");
@@ -98,7 +90,7 @@ internal sealed partial class AgentLogbookTools
 	}
 }
 
-/// <summary>The input of <c>resource_body</c>: the text of a glossary or of a term. The other resources of the TypeScript tool are not ported yet.</summary>
+/// <summary>The input of <c>resource_body</c>: the text of a glossary or of a term.</summary>
 public sealed record ResourceBodyRequest
 {
 	[System.ComponentModel.Description("The resource kind: context or contextTerm.")]
@@ -113,10 +105,4 @@ public sealed record ResourceBodyRequest
 
 	[System.ComponentModel.Description("The revision to read, from 1. Default: the current revision.")]
 	public int? Revision { get; init; }
-
-	[System.ComponentModel.Description("The nextOffset of the previous part.")]
-	public int? Offset { get; init; }
-
-	[System.ComponentModel.Description("The documentHash of the previous part. Required with offset.")]
-	public string? DocumentHash { get; init; }
 }

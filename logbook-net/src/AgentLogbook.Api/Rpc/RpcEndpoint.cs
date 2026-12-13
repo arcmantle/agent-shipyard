@@ -8,7 +8,7 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Api.Rpc;
 
 /// <summary>
-/// <c>POST /rpc</c>: one JSON-RPC 2.0 call per request. The wire follows the TypeScript host: a request without a login is
+/// <c>POST /rpc</c>: one JSON-RPC 2.0 call per request. The wire rules are: a request without a login is
 /// HTTP 401, a body that is not a JSON-RPC request is HTTP 400, and every other answer is HTTP 200 with <c>result</c> or
 /// <c>error</c>. The tenant comes from the login, never from the body.
 /// </summary>

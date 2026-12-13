@@ -17,7 +17,7 @@ public sealed record RpcCall(
 
 /// <summary>
 /// The JSON-RPC methods that this release implements, by name. A feature slice adds its methods here. A method that
-/// is not registered answers <c>Method not found</c>, as the TypeScript host does for a method it does not have.
+/// is not registered answers <c>Method not found</c>.
 /// </summary>
 public sealed class RpcMethodRegistry
 {

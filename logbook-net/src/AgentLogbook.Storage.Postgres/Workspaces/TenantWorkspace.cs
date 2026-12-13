@@ -10,8 +10,7 @@ namespace AgentLogbook.Storage.Postgres.Workspaces;
 
 /// <summary>
 /// The workspace of one tenant inside an open tenant transaction: the per-kind counters, the default project and epic, and the
-/// project that a project identity names. It is the port of the TypeScript <c>ensurePgTenant</c>, <c>getOrCreateProjectByIdentity</c>
-/// and <c>resolveCurrentProjectId</c>. Every storage feature that needs the current project goes through it.
+/// project that a project identity names. Every storage feature that needs the current project goes through it.
 /// </summary>
 internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, CancellationToken cancellationToken)
 {
@@ -22,7 +21,7 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 
 	/// <summary>
 	/// The project that the requests of one workspace act in: the project that <paramref name="projectIdentity"/> names, registered on
-	/// first use, or the default project when there is no identity. This is the TypeScript <c>resolveCurrentProjectId</c>: without an
+	/// first use, or the default project when there is no identity. Without an
 	/// identity it does not refuse a tenant that has several projects, it picks the default one.
 	/// </summary>
 	public async Task<string> ResolveCurrentProjectIdAsync(string? projectIdentity)
@@ -30,7 +29,7 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 		var selector = projectIdentity?.Trim();
 		if (!string.IsNullOrEmpty(selector))
 		{
-			return (await OpenByIdentityAsync(selector)).Project.Id;
+			return (await OpenByIdentityAsync(selector, createIfMissing: false)).Project.Id;
 		}
 
 		await EnsureTenantAsync();
@@ -45,7 +44,11 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 		return Describe(project, epic, created: seeded);
 	}
 
-	public async Task<InitializedWorkspace> OpenByIdentityAsync(string identity)
+	/// <summary>
+	/// Opens the project that <paramref name="identity"/> names. A name that matches no project makes a new project only when <paramref name="createIfMissing"/> is true;
+	/// a read or a write never makes one, because a wrong name would then make a wrong project.
+	/// </summary>
+	public async Task<InitializedWorkspace> OpenByIdentityAsync(string identity, bool createIfMissing)
 	{
 		// The lock is held until the transaction ends and is taken before anything is seeded or read, so two first calls
 		// for the same new workspace take turns. Two projects with one title would make the identity ambiguous for good.
@@ -90,6 +93,11 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 		if (CanonicalReference.IsDirectEntitySelector(identity))
 		{
 			throw new WorkspaceException($"Cannot resolve project identity \"{identity}\" in tenant {tenantId}.");
+		}
+
+		if (!createIfMissing)
+		{
+			throw new WorkspaceException($"There is no project \"{identity}\" in tenant {tenantId}. Create it with: agent-logbook project add {identity} [folder]");
 		}
 
 		var project = await InsertProjectWithEpicAsync(identity);

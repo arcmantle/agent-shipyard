@@ -2,12 +2,12 @@ using System.Text.Json;
 
 namespace AgentLogbook.Instructions.Tests;
 
-/// <summary>Runs the vectors that <c>tools/test-vectors.ts</c> exports from the TypeScript plugin build and instruction store.</summary>
+/// <summary>Runs the instruction vectors of the contract test-vector files.</summary>
 public class InstructionVectorTests
 {
 	private static readonly Lazy<IReadOnlyList<JsonElement>> Vectors = new(Load);
 
-	// The agent files of the vector fixtures keep the TypeScript names, so their keys are the TypeScript keys.
+	// The agent files of the vector fixtures keep fixed names, so their keys are fixed keys.
 	private static readonly IReadOnlyList<InstructionAgentSource> FixtureAgents =
 	[
 		new("agents/agent-issues.agent.md", "agent/agent-issues"),

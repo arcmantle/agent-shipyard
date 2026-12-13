@@ -25,6 +25,8 @@ internal static class CliProcess
 			info.Environment.Remove(name);
 		}
 
+		info.Environment["AGENT_SHIPYARD_PROJECT_IDENTITY"] = "test-project";
+
 		info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;
 		foreach (var (name, value) in environment)
 		{
@@ -53,6 +55,14 @@ internal static class CliProcess
 		using var timeout = new CancellationTokenSource(Timeout);
 		await process.WaitForExitAsync(timeout.Token);
 		return (process.ExitCode, await output, await error);
+	}
+
+	/// <summary>A port that no process listens on now. The test passes it as <c>--port</c>.</summary>
+	internal static int FreePort()
+	{
+		using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+		listener.Start();
+		return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
 	}
 
 	internal static ShipyardLogbookFolder Folder(string shipyardHome) =>

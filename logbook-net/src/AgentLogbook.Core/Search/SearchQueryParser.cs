@@ -6,7 +6,6 @@ namespace AgentLogbook.Core.Search;
 /// <summary>
 /// The search grammar: words (fuzzy), <c>"phrases"</c>, <c>word*</c> prefixes, <c>AND</c>, <c>OR</c>, <c>NOT</c> or a leading <c>-</c>,
 /// parentheses, and <c>a NEAR/n b</c>. Words next to each other mean AND. A query that is only filler words has those words removed.
-/// This is the TypeScript <c>parseSearchQuery</c>, rule for rule, with the same error messages and offsets.
 /// </summary>
 public static class SearchQueryParser
 {
@@ -293,7 +292,7 @@ public static class SearchQueryParser
 		return tokens;
 	}
 
-	/// <summary>A UTF-16 unit that is a letter, a digit, an underscore or a hyphen. A surrogate is none of them, so a letter outside the basic plane is skipped, as the TypeScript tokenizer skips it.</summary>
+	/// <summary>A UTF-16 unit that is a letter, a digit, an underscore or a hyphen. A surrogate is none of them, so a letter outside the basic plane is skipped.</summary>
 	private static bool IsWordCharacter(char character) => character is '_' or '-' || char.IsLetter(character) || char.IsNumber(character);
 
 	private static string NormalizeTerm(string value) => SearchText.Fold(value).Replace("_", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);

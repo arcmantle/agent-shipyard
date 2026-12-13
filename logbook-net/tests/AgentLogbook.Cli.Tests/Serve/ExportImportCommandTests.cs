@@ -10,8 +10,8 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Cli.Tests.Serve;
 
 /// <summary>
-/// The commands <c>export</c> and <c>import</c> against a Local API host that serves fixed records: the archive of the parity case
-/// <c>cli/import-json</c>, and the initiative and the project snapshot of <c>Export/Fixtures</c>. The tests check the files that the commands
+/// The commands <c>export</c> and <c>import</c> against a Local API host that serves fixed records: the archive of
+/// <c>Export/Fixtures/project-archive.json</c>, and the initiative and the project snapshot of <c>Export/Fixtures</c>. The tests check the files that the commands
 /// write, the data that they send to the store, and their refusals.
 /// </summary>
 public class ExportImportCommandTests
@@ -43,7 +43,7 @@ public class ExportImportCommandTests
 
 	private static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "Export", "Fixtures", name);
 
-	/// <summary>The bundle of the archive that the TypeScript CLI wrote, and the project that the archive names.</summary>
+	/// <summary>The bundle of the fixture archive, and the project that the archive names.</summary>
 	private static (MigrationBundle Bundle, ArchiveManifest Manifest) FixtureArchive()
 	{
 		var archive = ProjectArchive.Read(ProjectArchiveTests.UnpackFixture());
@@ -60,7 +60,7 @@ public class ExportImportCommandTests
 		return stores;
 	}
 
-	/// <summary>The stores for the initiative export: the fixture input of the TypeScript comparison, served as the store answers it.</summary>
+	/// <summary>The stores for the initiative export: the fixture input of the initiative export, served as the store answers it.</summary>
 	private static ScriptedStores InitiativeStores(out EntityRecord initiative, out EntityRecord issue)
 	{
 		using var input = JsonDocument.Parse(File.ReadAllText(FixturePath("initiative-input.json")));

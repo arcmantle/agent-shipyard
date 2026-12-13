@@ -16,11 +16,11 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Api.Site;
 
 /// <summary>
-/// The instruction routes of the website under <c>/api/instructions</c>, from <c>site-routes.ts</c> of the TypeScript release. Every route works on the
+/// The instruction routes of the website under <c>/api/instructions</c>. Every route works on the
 /// instructions of the login (not of a project) and reads or writes through the instruction RPC methods, so the include rules, the revision rules and
 /// the split of an instruction into <c>frontmatter</c> and <c>body</c> stay in the backend; the routes add no second parser.
 /// A request that the RPC method refuses answers HTTP 422 (HTTP 409 for a Reset All with stale revisions) with the JSON <c>{ "error": message, "data": error data }</c>, where <c>data</c> is the
-/// structured error data of the method. A request that is not valid answers HTTP 400 with a text, as the TypeScript host does.
+/// structured error data of the method. A request that is not valid answers HTTP 400 with a text.
 /// </summary>
 internal static partial class SiteRoutes
 {
@@ -83,7 +83,7 @@ internal static partial class SiteRoutes
 				endpoints.MapMethods(path, [operation.Method], handler).Describe(operation.Operation);
 			}
 
-			// The route without a method answers every other method as text, as the TypeScript host does.
+			// The route without a method answers every other method as text.
 			endpoints.Map(path, handler);
 		}
 
@@ -348,7 +348,7 @@ internal static partial class SiteRoutes
 
 		public static string RequiredFragmentKey(JsonObject body, string invalid) => StringOf(body["key"]) is { } key && key.StartsWith("fragment/", StringComparison.Ordinal) ? key : throw new InvalidInstructionRequestException(invalid);
 
-		/// <summary>A revision that is a whole number from 1 up to the largest safe integer of JSON, as the TypeScript host checks it with <c>Number.isSafeInteger</c>.</summary>
+		/// <summary>A revision that is a whole number from 1 up to the largest safe integer of JSON.</summary>
 		public static long RequiredRevision(JsonObject body, string name, string invalid)
 		{
 			if (body[name] is JsonValue value && value.TryGetValue<double>(out var number) && Math.Floor(number) == number && number >= 1 && number <= MaximumSafeInteger)
@@ -370,7 +370,7 @@ internal static partial class SiteRoutes
 		}
 	}
 
-	/// <summary>The one-time confirmation tokens of Reset All, from <c>confirmation-tokens.ts</c>. A token works once, for five minutes, for the same tool and the same input.</summary>
+	/// <summary>The one-time confirmation tokens of Reset All. A token works once, for five minutes, for the same tool and the same input.</summary>
 	private sealed class SiteConfirmationTokens(Func<DateTimeOffset> now)
 	{
 		private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);

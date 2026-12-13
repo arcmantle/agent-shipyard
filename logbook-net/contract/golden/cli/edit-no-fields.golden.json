@@ -1,5 +1,0 @@
-{
-	"exitCode": 1,
-	"stderr": "{\"error\":\"--title, --body-file, --category, --priority, or --type is required for edit.\"}\n",
-	"stdout": ""
-}
