@@ -158,7 +158,8 @@ jobs:
           $version = $package.BaseName.Substring('Arcmantle.AgentLogbook.'.Length)
           dotnet tool install Arcmantle.AgentLogbook --tool-path $tools --add-source $feed --version $version --ignore-failed-sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "$tools" | Out-File -Append -FilePath $env:GITHUB_PATH
+          Get-ChildItem $tools -Recurse -Filter 'alog*' | Select-Object -ExpandProperty FullName
+          "$tools" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
       - name: Run the installed tool end to end
         env:
           AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:54329/windows_smoke
@@ -166,18 +167,21 @@ jobs:
           $env:AGENT_SHIPYARD_HOME = Join-Path $env:RUNNER_TEMP 'shipyard'
           $workspace = Join-Path $env:RUNNER_TEMP 'workspace'
           New-Item -ItemType Directory -Force -Path $workspace | Out-Null
-          function Run { & alog.exe @args; if ($LASTEXITCODE -ne 0) { throw "alog $args failed with exit code $LASTEXITCODE" } }
+          $tools = Join-Path $env:RUNNER_TEMP 'tools'
+          $alog = (Get-ChildItem $tools -Recurse -Filter 'alog.exe' | Select-Object -First 1).FullName
+          if (-not $alog) { Get-ChildItem $tools -Recurse | Select-Object -ExpandProperty FullName; throw 'alog.exe was not installed.' }
+          function Run { & $alog @args; if ($LASTEXITCODE -ne 0) { throw "alog $args failed with exit code $LASTEXITCODE" } }
           Run --version
           # The background start must outlive this command.
           Run start --json
-          $status = (alog.exe status --json) | ConvertFrom-Json
+          $status = (& $alog status --json) | ConvertFrom-Json
           if ($status.state -ne 'running') { throw "The host is not running: $status" }
           Set-Location $workspace
           Run project add windows-smoke $workspace
-          $created = (alog.exe tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Windows smoke"}}') -join "`n"
+          $created = (& $alog tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Windows smoke"}}') -join "`n"
           if ($LASTEXITCODE -ne 0 -or $created -notmatch 'Windows smoke') { throw "resource_create failed: $created" }
           Run stop --json
-          $status = (alog.exe status --json) | ConvertFrom-Json
+          $status = (& $alog status --json) | ConvertFrom-Json
           if ($status.state -ne 'stopped') { throw "The host did not stop: $status" }
       - name: Show the host log
         if: failure()
