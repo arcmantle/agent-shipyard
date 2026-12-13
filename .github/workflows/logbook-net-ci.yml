@@ -158,7 +158,6 @@ jobs:
           $version = $package.BaseName.Substring('Arcmantle.AgentLogbook.'.Length)
           dotnet tool install Arcmantle.AgentLogbook --tool-path $tools --add-source $feed --version $version --ignore-failed-sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem $tools -Recurse -Filter 'alog*' | Select-Object -ExpandProperty FullName
           "$tools" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8
       - name: Run the installed tool end to end
         env:
@@ -168,8 +167,9 @@ jobs:
           $workspace = Join-Path $env:RUNNER_TEMP 'workspace'
           New-Item -ItemType Directory -Force -Path $workspace | Out-Null
           $tools = Join-Path $env:RUNNER_TEMP 'tools'
-          $alog = (Get-ChildItem $tools -Recurse -Filter 'alog.exe' | Select-Object -First 1).FullName
-          if (-not $alog) { Get-ChildItem $tools -Recurse | Select-Object -ExpandProperty FullName; throw 'alog.exe was not installed.' }
+          # On Windows the tool command is the shim alog.cmd in the tool folder. It starts the native program of the package.
+          $alog = Join-Path $tools 'alog.cmd'
+          if (-not (Test-Path $alog)) { Get-ChildItem $tools | Select-Object -ExpandProperty FullName; throw 'alog.cmd was not installed.' }
           function Run { & $alog @args; if ($LASTEXITCODE -ne 0) { throw "alog $args failed with exit code $LASTEXITCODE" } }
           Run --version
           # The background start must outlive this command.
