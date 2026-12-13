@@ -26,6 +26,8 @@ tests/verify-packed-tool.sh
 
 ## Run the CLI from source
 
+To get an `alog` command that always runs the current code of this checkout, install the developer shim once: `tools/install-dev-shim.sh`. The shim builds a managed (not native AOT) version with the same split of program and host, and builds again only when a source file changed. It shows a spinner while it builds.
+
 ```sh
 dotnet run --project src/AgentLogbook.LocalHost -- --version
 dotnet run --project src/AgentLogbook.LocalHost -- project-identity

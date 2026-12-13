@@ -37,6 +37,14 @@
     </ItemGroup>
     <Copy SourceFiles="@(HostFile)" DestinationFiles="@(HostFile->'$(PublishDir)host/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
+  <!-- Debug symbols are for the developers of the tool, not for its users: the native symbol folder alone is over 100 MB on macOS. The package takes every file of the publish folder, so they are deleted there. -->
+  <Target Name="RemoveDebugSymbols" AfterTargets="Publish;CopyLocalHost">
+    <ItemGroup>
+      <SymbolFile Include="$(PublishDir)*.pdb;$(PublishDir)*.dbg;$(PublishDir)*.dwarf" />
+    </ItemGroup>
+    <Delete Files="@(SymbolFile)" />
+    <RemoveDir Directories="$(PublishDir)$(TargetName).dSYM" />
+  </Target>
   <Target Name="EnsureLocalHost">
     <Exec Condition="!Exists('$(HostPublishFolder)AgentLogbook.LocalHost.dll')" Command="dotnet publish &quot;$(MSBuildThisFileDirectory)../AgentLogbook.LocalHost/AgentLogbook.LocalHost.csproj&quot; --configuration $(Configuration) --output &quot;$(HostPublishFolder)&quot; -p:UseAppHost=false $(HostBuildProperties) --nologo --verbosity quiet" />
   </Target>

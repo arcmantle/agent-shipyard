@@ -35,6 +35,10 @@ if grep -q "tools/any/$rid/AgentLogbook.Cli.dll" <<<"$listing"; then
 	echo "FAIL: package has a managed command line next to the native program" >&2; exit 1
 fi
 
+if grep -qE '\.(pdb|dbg|dwarf)$|\.dSYM/' <<<"$listing"; then
+	echo "FAIL: package has debug symbol files" >&2; exit 1
+fi
+
 dotnet tool install Arcmantle.AgentLogbook --tool-path "$tool_path" \
 	--add-source "$feed" --version "$version" --ignore-failed-sources >/dev/null
 
