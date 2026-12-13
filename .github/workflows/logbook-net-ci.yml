@@ -78,6 +78,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: logbook-net/global.json
+      - name: Install the native compile tools
+        # The command is a native AOT program: the compiler needs clang and the zlib headers.
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
       - name: Create non-superuser databases
         # A superuser skips row-level security, so the host runs as an owner without that right.
         run: >-
@@ -94,6 +97,87 @@ jobs:
           AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:54329/skeleton
           STARTUP_LIMIT_MS: '1000'
         run: bash logbook-net/tests/verify-packed-skeleton.sh
+
+  packed-tool-macos:
+    # The same pack and install gate on macOS: the native program of osx-arm64 starts and runs the managed host program next to it.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: logbook-net/global.json
+      - name: Verify the packed tool (any package, install, update, MCP, uninstall)
+        run: bash logbook-net/tests/verify-packed-tool.sh
+
+  windows:
+    # Windows has no Docker Linux containers, so the tests that need Testcontainers do not run here. The job runs the tests that need no database,
+    # then packs and installs the native tool and runs it end to end: background start, project, record, status, stop.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: logbook-net/global.json
+      - name: Test the projects that need no database
+        working-directory: logbook-net
+        run: |
+          foreach ($project in 'Core', 'Client', 'Instructions') {
+            dotnet test --project "tests/AgentLogbook.$project.Tests" --nologo
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Start PostgreSQL
+        # The runner image has PostgreSQL files. A new cluster with its own folder avoids the settings of the image.
+        run: |
+          $bin = if ($env:PGBIN) { $env:PGBIN } else { (Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin' | Select-Object -Last 1).FullName }
+          $data = Join-Path $env:RUNNER_TEMP 'pgdata'
+          & "$bin\initdb.exe" -D $data -U postgres --auth=trust --encoding=UTF8 | Out-Null
+          & "$bin\pg_ctl.exe" start -D $data -o '-p 54329' -w -l (Join-Path $env:RUNNER_TEMP 'pg.log')
+          if ($LASTEXITCODE -ne 0) { Get-Content (Join-Path $env:RUNNER_TEMP 'pg.log'); exit 1 }
+          # A superuser skips row-level security, so the host runs as an owner without that right.
+          & "$bin\psql.exe" -h 127.0.0.1 -p 54329 -U postgres --set ON_ERROR_STOP=1 `
+            --command "CREATE ROLE logbook_check LOGIN PASSWORD 'check'" `
+            --command "CREATE DATABASE windows_smoke OWNER logbook_check"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Pack and install the native tool
+        run: |
+          $feed = Join-Path $env:RUNNER_TEMP 'feed'
+          $tools = Join-Path $env:RUNNER_TEMP 'tools'
+          dotnet pack logbook-net/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj -c Release -o $feed --nologo -v quiet `
+            -p:ToolPackageRuntimeIdentifiers=win-x64 -p:RuntimeIdentifiers=win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-ChildItem $feed -Filter 'Arcmantle.AgentLogbook.[0-9]*.nupkg' | Select-Object -First 1
+          $version = $package.BaseName.Substring('Arcmantle.AgentLogbook.'.Length)
+          dotnet tool install Arcmantle.AgentLogbook --tool-path $tools --add-source $feed --version $version --ignore-failed-sources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$tools" | Out-File -Append -FilePath $env:GITHUB_PATH
+      - name: Run the installed tool end to end
+        env:
+          AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:54329/windows_smoke
+        run: |
+          $env:AGENT_SHIPYARD_HOME = Join-Path $env:RUNNER_TEMP 'shipyard'
+          $workspace = Join-Path $env:RUNNER_TEMP 'workspace'
+          New-Item -ItemType Directory -Force -Path $workspace | Out-Null
+          function Run { & alog.exe @args; if ($LASTEXITCODE -ne 0) { throw "alog $args failed with exit code $LASTEXITCODE" } }
+          Run --version
+          # The background start must outlive this command.
+          Run start --json
+          $status = (alog.exe status --json) | ConvertFrom-Json
+          if ($status.state -ne 'running') { throw "The host is not running: $status" }
+          Set-Location $workspace
+          Run project add windows-smoke $workspace
+          $created = (alog.exe tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Windows smoke"}}') -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $created -notmatch 'Windows smoke') { throw "resource_create failed: $created" }
+          Run stop --json
+          $status = (alog.exe status --json) | ConvertFrom-Json
+          if ($status.state -ne 'stopped') { throw "The host did not stop: $status" }
+      - name: Show the host log
+        if: failure()
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'shipyard\logbook\local-api.log'
+          if (Test-Path $log) { Get-Content $log }
 
   kanban-assets:
     # The committed Kanban build output in the .NET asset package must equal the build of the web client.

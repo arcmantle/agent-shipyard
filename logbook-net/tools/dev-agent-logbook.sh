@@ -14,6 +14,11 @@ stale() {
   [ -n "$(find "$root/src" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit)" ]
 }
 
+build() {
+  dotnet build "$root/src/AgentLogbook.LocalHost" -o "$out/host" -p:UseAppHost=false --nologo -v q \
+    && dotnet build "$root/src/AgentLogbook.Tool" -o "$out" -p:PublishAot=false --nologo -v q
+}
+
 if stale; then
   mkdir -p "$root/artifacts"
   # One build at a time: several agents can start the command together.
@@ -21,8 +26,20 @@ if stale; then
   trap 'rmdir "$lock"' EXIT
   if stale; then
     log=$(mktemp)
-    if dotnet build "$root/src/AgentLogbook.LocalHost" -o "$out/host" -p:UseAppHost=false --nologo -v q >"$log" 2>&1 \
-      && dotnet build "$root/src/AgentLogbook.Tool" -o "$out" -p:PublishAot=false --nologo -v q >>"$log" 2>&1; then
+    build >"$log" 2>&1 &
+    pid=$!
+    # A spinner shows on stderr when a person watches it. A pipe (for example --mcp) gets no spinner text.
+    if [ -t 2 ]; then
+      i=0
+      while kill -0 "$pid" 2>/dev/null; do
+        case $((i % 4)) in 0) c='|' ;; 1) c='/' ;; 2) c='-' ;; *) c='\' ;; esac
+        printf '\r%s Building alog...' "$c" >&2
+        i=$((i + 1))
+        sleep 0.1
+      done
+      printf '\r\033[K' >&2
+    fi
+    if wait "$pid"; then
       # Both builds share the obj folders of the libraries, so each build removes the library files of the other.
       # The program folder has the libraries after the second build; the host needs them too.
       for lib in "$out"/AgentLogbook.*; do

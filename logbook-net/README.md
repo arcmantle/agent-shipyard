@@ -162,7 +162,7 @@ Only `alog start` starts the host. A command or an MCP tool that opens a store n
 - A host keeps the tool version that started it. After you install another version, run `alog stop` and `alog start`. No request replaces a running host.
 - Stale state: the discovery file of a dead process is ignored and `start` replaces it. A discovery file of a live process whose host does not answer is not used and is not replaced; the command reports that the host does not answer.
 - A failed start is an error, never a success and never an endless wait: the child ended (`The Local API host did not start. The process ended with exit code N. It wrote: <last 4 KiB of this start's output on one line> (log: <path>)`), or the host was not ready in time (the unpublished child is stopped).
-- Windows is not supported yet for the background start: the error says to run `alog start --foreground` in a terminal that stays open.
+- On Windows the background start runs the host through a hidden `cmd.exe` that writes the log file. A path with a double quote or a percent sign is refused. The code was not run on Windows yet: a test checks the command line only.
 
 ### status and stop
 

@@ -34,11 +34,6 @@ public static class LocalApiStarter
 		TimeSpan timeout,
 		CancellationToken cancellationToken)
 	{
-		if (OperatingSystem.IsWindows())
-		{
-			throw new LocalApiUnavailableException("The Local API host cannot start in the background on Windows yet. Run 'alog start --foreground' in a terminal that stays open.");
-		}
-
 		folder.EnsureExists();
 		var logOffset = PrepareLog(folder);
 		using var child = Spawn(folder, launch, getEnvironmentVariable);
@@ -110,16 +105,9 @@ public static class LocalApiStarter
 	/// </summary>
 	private static Process Spawn(ShipyardLogbookFolder folder, LocalApiLaunch launch, Func<string, string?> getEnvironmentVariable)
 	{
-		var info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, WorkingDirectory = folder.Path };
-		info.ArgumentList.Add("-c");
-		info.ArgumentList.Add("log=$1; shift; trap '' INT HUP; exec \"$@\" >>\"$log\" 2>&1 </dev/null");
-		info.ArgumentList.Add("alog-start");
-		info.ArgumentList.Add(folder.LogFile);
-		info.ArgumentList.Add(launch.FileName);
-		foreach (var argument in launch.Arguments)
-		{
-			info.ArgumentList.Add(argument);
-		}
+		var info = OperatingSystem.IsWindows() ? WindowsStartInfo(folder, launch) : UnixStartInfo(folder, launch);
+		info.UseShellExecute = false;
+		info.WorkingDirectory = folder.Path;
 
 		// The settings of the caller decide the host, whether they come from the process environment or from an explicit lookup.
 		info.Environment[ShipyardLogbookFolder.HomeVariable] = Path.GetDirectoryName(folder.Path)!;
@@ -140,6 +128,47 @@ public static class LocalApiStarter
 		{
 			throw new LocalApiUnavailableException($"The Local API host process cannot start: {exception.Message}", exception);
 		}
+	}
+
+	private static ProcessStartInfo UnixStartInfo(ShipyardLogbookFolder folder, LocalApiLaunch launch)
+	{
+		var info = new ProcessStartInfo("/bin/sh");
+		info.ArgumentList.Add("-c");
+		info.ArgumentList.Add("log=$1; shift; trap '' INT HUP; exec \"$@\" >>\"$log\" 2>&1 </dev/null");
+		info.ArgumentList.Add("alog-start");
+		info.ArgumentList.Add(folder.LogFile);
+		info.ArgumentList.Add(launch.FileName);
+		foreach (var argument in launch.Arguments)
+		{
+			info.ArgumentList.Add(argument);
+		}
+
+		return info;
+	}
+
+	/// <summary>
+	/// On Windows the command shell redirects the output into the log file and reads its input from NUL. The host has its own hidden console,
+	/// so a closed terminal or Ctrl+C in it does not reach the host, and it outlives the caller.
+	/// </summary>
+	internal static ProcessStartInfo WindowsStartInfo(ShipyardLogbookFolder folder, LocalApiLaunch launch)
+	{
+		var parts = new List<string> { launch.FileName };
+		parts.AddRange(launch.Arguments);
+		var command = string.Join(' ', parts.Select(QuoteForCommandShell)) + " >> " + QuoteForCommandShell(folder.LogFile) + " 2>&1 < NUL";
+
+		// "/s" removes the outer quotes, so the quotes of the parts stay as they are.
+		return new ProcessStartInfo("cmd.exe") { Arguments = "/d /s /c \"" + command + "\"", CreateNoWindow = true };
+	}
+
+	/// <summary>A value in double quotes. The command shell expands percent signs even inside quotes, and a quote cannot be escaped there, so such a value is refused.</summary>
+	private static string QuoteForCommandShell(string value)
+	{
+		if (value.IndexOfAny(['"', '%', '\r', '\n']) >= 0)
+		{
+			throw new LocalApiUnavailableException($"The value '{value}' cannot be passed to the host: it has a quote, a percent sign, or a line break.");
+		}
+
+		return "\"" + value + "\"";
 	}
 
 	private static void StopUnpublishedChild(ShipyardLogbookFolder folder, Process child)
