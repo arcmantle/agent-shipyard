@@ -115,6 +115,7 @@ public sealed partial class PluginPackage
 		files.Add(Json("plugin.json", Manifest(version)));
 		files.Add(Json("mcp.json", mcp));
 		files.Add(Json(".mcp.json", mcp));
+		files.Add(Json("hooks/hooks.json", HooksConfiguration()));
 		files.Add(Json(".claude-plugin/plugin.json", Manifest(version)));
 		files.Add(Json("mcp_config.json", AntigravityMcpConfiguration()));
 		files.Add(Json(".antigravity-plugin/plugin.json", AntigravityManifest(version)));
@@ -253,6 +254,18 @@ public sealed partial class PluginPackage
 
 	private static JsonArray Plugins(string version, string source) =>
 		new(new JsonObject { ["name"] = PluginName, ["source"] = source, ["version"] = version });
+
+	/// <summary>The <c>Stop</c> hook of the plugin (Claude Code reads <c>hooks/hooks.json</c>). It runs <c>alog hook agent-stop</c>, which asks the agent for one skill review when the setting allows it.</summary>
+	private static JsonObject HooksConfiguration() => new()
+	{
+		["hooks"] = new JsonObject
+		{
+			["Stop"] = new JsonArray(new JsonObject
+			{
+				["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = $"{McpCommand} hook agent-stop", ["timeout"] = 10 }),
+			}),
+		},
+	};
 
 	private static PluginFile Json(string path, JsonObject value) => new(path, value.ToJsonString(JsonOptions) + "\n");
 

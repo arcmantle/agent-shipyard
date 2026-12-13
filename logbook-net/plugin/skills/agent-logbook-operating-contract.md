@@ -385,7 +385,7 @@ The canonical glossary lives in the `agent-logbook` database. Do not treat a raw
 
 ## Skill self-improvement
 
-A skill can get better with use. When you finish a skill, review the run and, if the run showed a real lesson, save a small improvement of that skill. Do the review after the work is done and before your final answer.
+A skill can get better with use. A Stop hook (`alog hook agent-stop`) can start this review: it makes you take one more turn with a prompt that starts with "Skill self-improvement:". Treat that prompt as this section and follow it. If you are not yet at the end of the skill, answer only the word SKILL-NOT-FINISHED; the hook asks again at a later stop. When you finish a skill, review the run and, if the run showed a real lesson, save a small improvement of that skill. Do the review after the work is done and before your final answer.
 
 1. Check the switch: run `alog settings get skillImprovement --json`. The value is `on` or `off`. It is `on` when the user never set it. If the value is `off`, stop here and do not mention the review. If the command fails, stop here. If the error says that the settings file cannot be read, tell the user that in one sentence. The review needs the `alog` command: a host that has only MCP does not run it.
 2. Run the review only for the skill that the user started, and only as the agent that talks with the user. Do not run it for a skill that another skill called, for a skill that you abandoned, or in a sub-agent. Run it at most once for each skill in one session.

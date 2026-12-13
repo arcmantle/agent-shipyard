@@ -99,6 +99,7 @@ public static class CliApp
 		args switch
 		{
 			[McpLaunch.Flag, ..] => RunMcpAsync(args[1..], stderr, workingDirectory, getEnvironmentVariable, shutdown),
+			[Hook.HookCommand.Name, ..] => Hook.HookCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			[Tool.ToolCommand.Name, ..] => Tool.ToolCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			_ => Task.FromResult(Run(args, stdout, stderr, workingDirectory, getEnvironmentVariable)),
 		};
