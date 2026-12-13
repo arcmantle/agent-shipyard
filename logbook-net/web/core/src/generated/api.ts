@@ -2850,6 +2850,7 @@ export interface components {
             contentHash: string;
             createdAt: string;
             updatedAt: string;
+            codeCompatibility?: null | string;
         };
         EpicRollup: {
             epic: components["schemas"]["EntitySummary"];

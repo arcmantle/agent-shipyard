@@ -93,6 +93,8 @@ internal static class DatabaseRoleSetup
 			$"GRANT {owner} TO {migration} WITH ADMIN FALSE, INHERIT FALSE, SET TRUE",
 			$"REVOKE ALL ON DATABASE {database} FROM PUBLIC",
 			$"GRANT CONNECT ON DATABASE {database} TO {runtime}, {migration}",
+			// The search migration installs the trusted extension pg_trgm. A trusted extension needs the CREATE right on the database for the role that installs it, here the owner role.
+			$"GRANT CREATE ON DATABASE {database} TO {owner}",
 			$"ALTER SCHEMA public OWNER TO {owner}",
 			"REVOKE CREATE ON SCHEMA public FROM PUBLIC",
 		})

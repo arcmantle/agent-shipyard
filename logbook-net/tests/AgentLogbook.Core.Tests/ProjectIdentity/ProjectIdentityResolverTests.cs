@@ -183,7 +183,7 @@ public class ProjectIdentityResolverTests
 		using var home = new TempWorkspace("home");
 		var env = Env(home.Root);
 		Directory.CreateDirectory(Path.Combine(home.Root, "logbook"));
-		File.WriteAllText(Path.Combine(home.Root, "logbook", "projects.json"), "{\"projects\":{\"shipyard\":{\"paths\":[\"" + workspace.Root + "/\"]}}}");
+		File.WriteAllText(Path.Combine(home.Root, "logbook", "projects.json"), "{\"projects\":{\"shipyard\":{\"paths\":[" + System.Text.Json.JsonSerializer.Serialize(workspace.Root + "/") + "]}}}");
 
 		await Assert.That(ProjectIdentityResolver.Resolve(workspace.Root, env).Identity).IsEqualTo("shipyard");
 	}

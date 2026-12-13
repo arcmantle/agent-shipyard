@@ -90,6 +90,8 @@ no_host_stderr="$(run init --json 2>&1 >/dev/null)" || no_host_status=$?
 start_port=$((40000 + RANDOM % 20000))
 started="$(run start --port "$start_port" --json)"
 grep -q '"started":true' <<<"$started" || fail "start --json printed: $started"
+# The server has no project yet: project add makes it (the folder is already in the map, which is fine for the same project).
+run project add skeleton "$workspace" --json >/dev/null || fail "project add skeleton failed"
 init="$(run init --json)"
 grep -q '"command":"init"' <<<"$init" && grep -q '"status":"ok"' <<<"$init" || fail "init --json printed: $init"
 [ -f "$discovery" ] || fail "start did not write the discovery file"

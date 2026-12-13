@@ -12,6 +12,10 @@ const generatedTypes = path.resolve(import.meta.dirname, "../../../core/src/gene
 /** One request per route of the generated contract. A route answers the request for its method with a status that is not 404, 405, or 5xx. */
 const routes: Record<string, { method: "GET" | "POST"; path?: string; body?: unknown }> = {
 	"/api/project-summary": { method: "GET" },
+	"/api/project-debt": { method: "GET" },
+	"/api/project-graph": { method: "GET" },
+	"/api/projects": { method: "GET" },
+	"/api/snapshot": { method: "GET" },
 	"/api/project-context": { method: "GET" },
 	"/api/issue-comments": { method: "GET" },
 	"/api/plan-entries": { method: "GET" },

@@ -104,7 +104,14 @@ public class CloudMigrateCommandTests
 		{
 			listener.Stop();
 			loop.GetAwaiter().GetResult();
-			listener.Close();
+			try
+			{
+				listener.Close();
+			}
+			catch (HttpListenerException)
+			{
+				// On Linux, closing the last prefix binds the port again to find the listener, and a parallel test can hold the port by then. The listener is stopped already.
+			}
 		}
 	}
 

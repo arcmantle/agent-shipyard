@@ -45,7 +45,7 @@ public class ProductionDatabaseTests
 
 		await using var host = await deployment.StartAsync();
 
-		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM schema_migrations")).IsEqualTo("1");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM schema_migrations")).IsEqualTo("2");
 	}
 
 	[Test]
