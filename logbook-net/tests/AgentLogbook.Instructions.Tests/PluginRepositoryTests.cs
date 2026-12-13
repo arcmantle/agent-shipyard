@@ -29,7 +29,7 @@ public class PluginRepositoryTests
 		var package = PluginPackage.Create(Version);
 
 		var server = ReadJson(package, "mcp_config.json").GetProperty("mcpServers").EnumerateObject().Single();
-		await Assert.That(server.Name).IsEqualTo("agent-logbook");
+		await Assert.That(server.Name).IsEqualTo(PluginPackage.McpServerName);
 		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("alog");
 		await Assert.That(server.Value.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 		await Assert.That(server.Value.TryGetProperty("type", out _)).IsFalse();

@@ -38,7 +38,7 @@ public class HookCommandTests
 	private static string ToolUse(string name, object input) =>
 		JsonSerializer.Serialize(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", name, input } } } });
 
-	private static string McpRetrieve(string skill) => ToolUse("mcp__agent-logbook__instruction_retrieve", new { key = $"skill/{skill}" });
+	private static string McpRetrieve(string skill) => ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__instruction_retrieve", new { key = $"skill/{skill}" });
 
 	private static string ShellRetrieve(string command) => ToolUse("Bash", new { command });
 

@@ -40,7 +40,7 @@ public partial class PluginPackageTests
 			await Assert.That(frontmatter).IsNotEmpty();
 			await Assert.That(content.StartsWith(frontmatter, StringComparison.Ordinal)).IsTrue();
 			await Assert.That(content).Contains($"This file is the loader for the `{name}` {kind}.");
-			await Assert.That(content).Contains("Call the agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`.");
+			await Assert.That(content).Contains($"Call the {PluginPackage.McpServerName} MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`.");
 			await Assert.That(KeyOf(content)).IsEqualTo(key);
 			await Assert.That(content).Contains("the metadata has `file.path`");
 			await Assert.That(content).Contains("Do not read other local files to retrieve these instructions.");
@@ -139,12 +139,15 @@ public partial class PluginPackageTests
 		await Assert.That(Read(package, ".mcp.json")).IsEqualTo(Read(package, "mcp.json"));
 		var configuration = ReadJson(package, "mcp.json");
 		await Assert.That(configuration.GetProperty("$schema").GetString()).IsEqualTo(PluginPackage.McpSchema);
-		var server = configuration.GetProperty("mcpServers").EnumerateObject().Single();
-		await Assert.That(server.Name).IsEqualTo("agent-logbook");
-		await Assert.That(server.Value.GetProperty("type").GetString()).IsEqualTo("stdio");
-		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("alog");
-		await Assert.That(server.Value.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
+		var server = configuration.GetProperty("mcpServers").GetProperty(PluginPackage.McpServerName);
+		await Assert.That(server.GetProperty("type").GetString()).IsEqualTo("stdio");
+		await Assert.That(server.GetProperty("command").GetString()).IsEqualTo("alog");
+		await Assert.That(server.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 		await Assert.That(Read(package, "mcp.json")).DoesNotContain("dnx");
+
+		var antigravityServer = ReadJson(package, "mcp_config.json").GetProperty("mcpServers").GetProperty(PluginPackage.McpServerName);
+		await Assert.That(antigravityServer.GetProperty("command").GetString()).IsEqualTo("alog");
+		await Assert.That(antigravityServer.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 	}
 
 	[Test]

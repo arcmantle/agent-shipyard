@@ -66,7 +66,7 @@ For any other host, add an MCP server with the command `alog` and the argument `
 ```json
 {
   "mcpServers": {
-    "agent-logbook": {
+    "com.arcmantle.shipyard/agent-logbook": {
       "type": "stdio",
       "command": "alog",
       "args": ["--mcp"]

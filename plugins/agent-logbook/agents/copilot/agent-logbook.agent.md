@@ -7,7 +7,7 @@ user-invocable: true
 
 This file is the loader for the `agent-logbook` agent.
 
-Before you use this agent, retrieve its instructions. Call the agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:
+Before you use this agent, retrieve its instructions. Call the com.arcmantle.shipyard/agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:
 
 ```json
 {

@@ -6,7 +6,7 @@ argument-hint: What will the next session be used for?
 
 This file is the loader for the `handoff` skill.
 
-Before you use this skill, retrieve its instructions. Call the agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:
+Before you use this skill, retrieve its instructions. Call the com.arcmantle.shipyard/agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:
 
 ```json
 {

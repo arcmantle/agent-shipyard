@@ -18,6 +18,7 @@ public sealed record PluginFile(string Path, string Content);
 public sealed partial class PluginPackage
 {
 	public const string PluginName = "agent-logbook";
+	public const string McpServerName = "com.arcmantle.shipyard/agent-logbook";
 	public const string McpCommand = "alog";
 	public const string McpArgument = "--mcp";
 	public const string PluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
@@ -146,7 +147,7 @@ public sealed partial class PluginPackage
 		var text = new StringBuilder()
 			.Append(frontmatter.Value).Append('\n')
 			.Append(CultureInfo.InvariantCulture, $"This file is the loader for the `{name}` {kind}.\n\n")
-			.Append(CultureInfo.InvariantCulture, $"Before you use this {kind}, retrieve its instructions. Call the {PluginName} MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:\n\n")
+			.Append(CultureInfo.InvariantCulture, $"Before you use this {kind}, retrieve its instructions. Call the {McpServerName} MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:\n\n")
 			.Append("```json\n").Append(arguments).Append("\n```\n\n")
 			.Append("The result starts with JSON metadata (the first text block). A small document follows as Markdown (the second block). ")
 			.Append("A large document is a file: the metadata has `file.path`. ")
@@ -180,7 +181,7 @@ public sealed partial class PluginPackage
 	{
 		["mcpServers"] = new JsonObject
 		{
-			[PluginName] = new JsonObject
+			[McpServerName] = new JsonObject
 			{
 				["command"] = McpCommand,
 				["args"] = new JsonArray(McpArgument),
@@ -193,7 +194,7 @@ public sealed partial class PluginPackage
 		["$schema"] = McpSchema,
 		["mcpServers"] = new JsonObject
 		{
-			[PluginName] = new JsonObject
+			[McpServerName] = new JsonObject
 			{
 				["type"] = "stdio",
 				["command"] = McpCommand,
