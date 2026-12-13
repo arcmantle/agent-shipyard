@@ -25,10 +25,6 @@ internal static partial class HookCommand
 	private const string Usage = "Usage: alog hook agent-stop (the hook event as JSON on standard input)";
 	private const int KeepDays = 30;
 
-	/// <summary><c>alog tool instruction_retrieve '{"key":"skill/x"}'</c> or <c>alog instruction retrieve skill/x</c> in a shell command of the agent.</summary>
-	[GeneratedRegex(@"alog\s+(?:tool\s+instruction_retrieve\b[^\n]*?key\\*""\s*:\s*\\*""|instruction\s+retrieve\s+)skill/([a-z0-9][a-z0-9-]*)", RegexOptions.CultureInvariant)]
-	private static partial Regex ShellRetrieve();
-
 	public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, TextReader stdin, Func<string, string?> getEnvironmentVariable, CancellationToken cancellationToken)
 	{
 		if (args is not ["agent-stop"])
@@ -274,10 +270,12 @@ internal static partial class HookCommand
 						{
 							yield return fromKey;
 						}
-						else if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String
-							&& ShellRetrieve().Match(command.GetString() ?? "") is { Success: true } match)
+						else if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String)
 						{
-							yield return match.Groups[1].Value;
+							foreach (var skill in ShellCommands.SkillRetrievals(command.GetString() ?? ""))
+							{
+								yield return skill;
+							}
 						}
 
 						yield break;

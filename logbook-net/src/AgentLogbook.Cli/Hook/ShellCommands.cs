@@ -1,0 +1,643 @@
+using System.Text;
+using System.Text.Json;
+
+namespace AgentLogbook.Cli.Hook;
+
+/// <summary>
+/// Reads the commands that a shell command line runs, and finds the skills that <c>alog</c> retrieves in them.
+/// The lexer follows the shell rules that decide whether text is a command or only data: quotes, escapes, comments,
+/// here-documents and here-strings, redirections, pipes and separators, and command substitutions. Text in <c>echo</c>,
+/// in a quoted argument of another program, in a here-document or in a comment never counts as a call of <c>alog</c>.
+/// A word that the shell expands at run time (a variable, a substitution) keeps a placeholder character, so it never matches a skill key.
+/// </summary>
+internal static class ShellCommands
+{
+	private const char Placeholder = '\u0001';
+	private const int MaxDepth = 8;
+
+	private static readonly HashSet<string> Prefixes = new(StringComparer.Ordinal)
+	{
+		"!", "{", "if", "then", "else", "elif", "do", "while", "until", "time", "command", "exec", "builtin", "nohup", "env", "sudo",
+	};
+
+	/// <summary>One simple command: its words (without redirections), the text that it reads from a here-document or here-string, and the command before it in a pipeline.</summary>
+	internal sealed class Command
+	{
+		public List<string> Words { get; } = [];
+		public List<string> Input { get; } = [];
+		public Command? PipedFrom { get; set; }
+	}
+
+	/// <summary>The skill names that the shell commands of <paramref name="commandLine"/> retrieve with <c>alog instruction retrieve skill/x</c> or <c>alog tool instruction_retrieve</c>.</summary>
+	public static List<string> SkillRetrievals(string commandLine)
+	{
+		var skills = new List<string>();
+		Collect(commandLine, skills, 0);
+		return skills;
+	}
+
+	private static void Collect(string commandLine, List<string> skills, int depth)
+	{
+		foreach (var command in Parse(commandLine))
+		{
+			if (SkillKey(command) is { } skill)
+			{
+				skills.Add(skill);
+			}
+
+			if (depth < 4)
+			{
+				foreach (var inner in WrappedScripts(command))
+				{
+					Collect(inner, skills, depth + 1);
+				}
+			}
+		}
+	}
+
+	/// <summary>The scripts that a command runs in another shell: <c>bash -c '...'</c>, <c>powershell -Command "..."</c>, <c>eval ...</c>, and a script on the standard input of a shell.</summary>
+	private static IEnumerable<string> WrappedScripts(Command command)
+	{
+		var start = SkipPrefixes(command.Words);
+		if (start >= command.Words.Count)
+		{
+			yield break;
+		}
+
+		var name = BaseName(command.Words[start]);
+		var args = command.Words.Skip(start + 1).ToList();
+		if (name == "eval")
+		{
+			yield return string.Join(' ', args);
+		}
+		else if (name is "bash" or "sh" or "zsh" or "dash" or "ksh")
+		{
+			var flag = args.FindIndex(a => a.Length > 1 && a[0] == '-' && a[1] != '-' && a.Contains('c', StringComparison.Ordinal));
+			if (flag >= 0 && flag + 1 < args.Count)
+			{
+				yield return args[flag + 1];
+			}
+			else if (flag < 0 && command.Input.Count > 0)
+			{
+				yield return command.Input[^1];
+			}
+		}
+		else if (name is "powershell" or "pwsh")
+		{
+			var flag = args.FindIndex(a => a.Equals("-c", StringComparison.OrdinalIgnoreCase) || a.Equals("-command", StringComparison.OrdinalIgnoreCase));
+			if (flag >= 0 && flag + 1 < args.Count)
+			{
+				yield return string.Join(' ', args.Skip(flag + 1));
+			}
+		}
+	}
+
+	private static int SkipPrefixes(List<string> words)
+	{
+		var start = 0;
+		while (start < words.Count)
+		{
+			var word = words[start];
+			if (Prefixes.Contains(word) || IsAssignment(word) || (start > 0 && word.StartsWith('-') && Prefixes.Contains(words[start - 1])))
+			{
+				start++;
+			}
+			else if (word is "timeout" or "nice")
+			{
+				start++;
+				while (start < words.Count && (words[start].StartsWith('-') || (words[start].Length > 0 && char.IsAsciiDigit(words[start][0]))))
+				{
+					start++;
+				}
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		return start;
+	}
+
+	internal static List<Command> Parse(string commandLine)
+	{
+		var commands = new List<Command>();
+		new Lexer(commandLine.Replace("\\\r\n", "", StringComparison.Ordinal).Replace("\\\n", "", StringComparison.Ordinal), commands).ParseList('\0', 0);
+		return commands;
+	}
+
+	private static string? SkillKey(Command command)
+	{
+		var words = command.Words;
+		var start = SkipPrefixes(words);
+
+		if (start >= words.Count || !IsAlog(words[start]))
+		{
+			return null;
+		}
+
+		var args = words.Skip(start + 1).ToList();
+		var index = 0;
+		while (index < args.Count && args[index].StartsWith('-'))
+		{
+			index += args[index] == "--project" ? 2 : 1;
+		}
+
+		if (index + 1 >= args.Count)
+		{
+			return null;
+		}
+
+		string? key = null;
+		if (args[index] == "instruction" && args[index + 1] == "retrieve")
+		{
+			var rest = args.Skip(index + 2).ToList();
+			for (var k = 0; k < rest.Count && key is null; k++)
+			{
+				if (rest[k] == "--revision")
+				{
+					k++;
+				}
+				else if (!rest[k].StartsWith('-'))
+				{
+					key = rest[k];
+				}
+			}
+		}
+		else if (args[index] == "tool" && args[index + 1] == "instruction_retrieve")
+		{
+			var payload = args.Skip(index + 2).FirstOrDefault(a => a == "-" || !a.StartsWith('-'));
+			key = payload is not null && payload != "-" ? KeyOf(payload) : StandardInput(command).Select(KeyOf).FirstOrDefault(k => k is not null);
+		}
+
+		return SkillName(key);
+	}
+
+	/// <summary>The texts that the command can read from its standard input: a here-document or here-string, or the words of <c>echo</c> and <c>printf</c> (also through <c>tee</c>) or the here-document of <c>cat</c> before it in a pipeline.</summary>
+	private static List<string> StandardInput(Command command)
+	{
+		var texts = new List<string>(command.Input);
+		var source = command.PipedFrom;
+		while (source is { Words.Count: > 0 } && source.Words[0] == "tee")
+		{
+			source = source.PipedFrom;
+		}
+
+		if (source is { Words.Count: > 0 })
+		{
+			if (source.Words[0] is "echo" or "printf")
+			{
+				texts.AddRange(source.Words.Skip(1).Where(w => !w.StartsWith('-')).Select(w => w.Replace("\\n", "\n", StringComparison.Ordinal).Replace("\\t", "\t", StringComparison.Ordinal)));
+			}
+			else if (source.Words[0] == "cat")
+			{
+				texts.AddRange(source.Input);
+			}
+		}
+
+		return texts;
+	}
+
+	private static string? KeyOf(string? json)
+	{
+		if (string.IsNullOrWhiteSpace(json))
+		{
+			return null;
+		}
+
+		try
+		{
+			using var document = JsonDocument.Parse(json);
+			return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String ? key.GetString() : null;
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
+	private static string? SkillName(string? key)
+	{
+		if (key is null || !key.StartsWith("skill/", StringComparison.Ordinal) || key.Length == 6)
+		{
+			return null;
+		}
+
+		var name = key.AsSpan(6);
+		if (!(char.IsAsciiLetterLower(name[0]) || char.IsAsciiDigit(name[0])))
+		{
+			return null;
+		}
+
+		foreach (var c in name)
+		{
+			if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
+			{
+				return null;
+			}
+		}
+
+		return key[6..];
+	}
+
+	private static bool IsAssignment(string word)
+	{
+		var equals = word.IndexOf('=', StringComparison.Ordinal);
+		if (equals < 1 || !(char.IsAsciiLetter(word[0]) || word[0] == '_'))
+		{
+			return false;
+		}
+
+		foreach (var c in word.AsSpan(0, equals))
+		{
+			if (!(char.IsAsciiLetterOrDigit(c) || c == '_'))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static bool IsAlog(string word) => BaseName(word) == "alog";
+
+	private static string BaseName(string word)
+	{
+		var name = word[(word.LastIndexOfAny(['/', '\\']) + 1)..];
+		foreach (var extension in new[] { ".cmd", ".exe", ".bat" })
+		{
+			if (name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+			{
+				name = name[..^extension.Length];
+			}
+		}
+
+		return name;
+	}
+
+	private sealed class Lexer(string text, List<Command> output)
+	{
+		private readonly List<(Command Command, string Delimiter, bool StripTabs)> _heredocs = [];
+		private int _index;
+		private int _backticks;
+
+		/// <summary>Reads commands until the character <paramref name="end"/> (a closing parenthesis or a backtick), or to the end of the text when <paramref name="end"/> is a null character.</summary>
+		public void ParseList(char end, int depth)
+		{
+			if (depth > MaxDepth)
+			{
+				_index = text.Length;
+				return;
+			}
+
+			var current = new Command();
+			Command? pipeFrom = null;
+			var open = 0;
+			while (_index < text.Length)
+			{
+				var c = text[_index];
+				if (end != '\0' && c == end && !(end == ')' && open > 0))
+				{
+					_index++;
+					Finish(current);
+					return;
+				}
+
+				switch (c)
+				{
+					case ' ' or '\t' or '\r':
+						_index++;
+						break;
+					case '\n':
+						_index++;
+						ReadHeredocs();
+						Finish(current);
+						current = new Command();
+						pipeFrom = null;
+						break;
+					case '#':
+						while (_index < text.Length && text[_index] != '\n')
+						{
+							_index++;
+						}
+
+						break;
+					case ';':
+						_index++;
+						Finish(current);
+						current = new Command();
+						pipeFrom = null;
+						break;
+					case '&' when _index + 1 < text.Length && text[_index + 1] == '>':
+						_index += 2;
+						if (_index < text.Length && text[_index] == '>')
+						{
+							_index++;
+						}
+
+						SkipSpaces();
+						ReadWord(depth);
+						break;
+					case '&':
+						_index += _index + 1 < text.Length && text[_index + 1] == '&' ? 2 : 1;
+						Finish(current);
+						current = new Command();
+						pipeFrom = null;
+						break;
+					case '|':
+						var isPipe = !(_index + 1 < text.Length && text[_index + 1] == '|');
+						_index += isPipe ? 1 : 2;
+						_index += isPipe && _index < text.Length && text[_index] == '&' ? 1 : 0;
+						Finish(current);
+						pipeFrom = isPipe ? current : null;
+						current = new Command { PipedFrom = pipeFrom };
+						break;
+					case '(' when _index + 1 < text.Length && text[_index + 1] == '(':
+						SkipBalanced();
+						break;
+					case '(':
+						_index++;
+						open++;
+						Finish(current);
+						current = new Command();
+						break;
+					case ')':
+						_index++;
+						open = Math.Max(0, open - 1);
+						Finish(current);
+						current = new Command();
+						break;
+					case '<' when _index + 1 < text.Length && text[_index + 1] == '(':
+					case '>' when _index + 1 < text.Length && text[_index + 1] == '(':
+						_index += 2;
+						ParseList(')', depth + 1);
+						break;
+					case '<' or '>':
+						ReadRedirection(current, depth);
+						break;
+					default:
+						var word = ReadWord(depth);
+						var isFileDescriptor = word.Length > 0 && word.All(char.IsAsciiDigit) && _index < text.Length && text[_index] is '<' or '>';
+						if (!isFileDescriptor)
+						{
+							current.Words.Add(word);
+						}
+
+						break;
+				}
+			}
+
+			Finish(current);
+		}
+
+		private void Finish(Command command)
+		{
+			if (command.Words.Count > 0 || command.Input.Count > 0)
+			{
+				output.Add(command);
+			}
+		}
+
+		private void SkipSpaces()
+		{
+			while (_index < text.Length && text[_index] is ' ' or '\t')
+			{
+				_index++;
+			}
+		}
+
+		private void ReadRedirection(Command command, int depth)
+		{
+			var c = text[_index];
+			var here = false;
+			var hereString = false;
+			var strip = false;
+			_index++;
+			if (c == '<' && _index < text.Length && text[_index] == '<')
+			{
+				_index++;
+				if (_index < text.Length && text[_index] == '<')
+				{
+					_index++;
+					hereString = true;
+				}
+				else
+				{
+					here = true;
+					if (_index < text.Length && text[_index] == '-')
+					{
+						_index++;
+						strip = true;
+					}
+				}
+			}
+			else if (_index < text.Length && (text[_index] == c || text[_index] == '&' || text[_index] == '|' || (c == '<' && text[_index] == '>')))
+			{
+				_index++;
+			}
+
+			SkipSpaces();
+			var target = ReadWord(depth);
+			if (hereString)
+			{
+				command.Input.Add(target);
+			}
+			else if (here)
+			{
+				_heredocs.Add((command, target.Replace(Placeholder.ToString(), "", StringComparison.Ordinal), strip));
+			}
+		}
+
+		/// <summary>After a newline: reads the bodies of the here-documents that the last line opened. The body is text, never commands.</summary>
+		private void ReadHeredocs()
+		{
+			foreach (var (command, delimiter, strip) in _heredocs)
+			{
+				var body = new StringBuilder();
+				var first = true;
+				while (_index < text.Length)
+				{
+					var lineEnd = text.IndexOf('\n', _index);
+					var line = lineEnd < 0 ? text[_index..] : text[_index..lineEnd];
+					_index = lineEnd < 0 ? text.Length : lineEnd + 1;
+					var comparable = line.TrimEnd('\r');
+					if (strip)
+					{
+						comparable = comparable.TrimStart('\t');
+					}
+
+					if (comparable == delimiter)
+					{
+						break;
+					}
+
+					if (!first)
+					{
+						body.Append('\n');
+					}
+
+					body.Append(line.TrimEnd('\r'));
+					first = false;
+				}
+
+				command.Input.Add(body.ToString());
+			}
+
+			_heredocs.Clear();
+		}
+
+		private string ReadWord(int depth)
+		{
+			var word = new StringBuilder();
+			while (_index < text.Length)
+			{
+				var c = text[_index];
+				if (c is ' ' or '\t' or '\r' or '\n' or ';' or '&' or '|' or '<' or '>' or '(' or ')' || (c == '`' && _backticks > 0))
+				{
+					break;
+				}
+
+				_index++;
+				switch (c)
+				{
+					case '\'':
+						var close = text.IndexOf('\'', _index);
+						var stop = close < 0 ? text.Length : close;
+						word.Append(text, _index, stop - _index);
+						_index = close < 0 ? text.Length : close + 1;
+						break;
+					case '"':
+						ReadDoubleQuoted(word, depth);
+						break;
+					case '\\' when _index < text.Length && (char.IsAsciiLetterOrDigit(text[_index]) || text[_index] is '_' or '.'):
+						word.Append(c);
+						break;
+					case '\\':
+						if (_index < text.Length)
+						{
+							if (text[_index] != '\n')
+							{
+								word.Append(text[_index]);
+							}
+
+							_index++;
+						}
+
+						break;
+					case '$' when _index + 1 < text.Length && text[_index] == '(' && text[_index + 1] == '(':
+						SkipBalanced();
+						word.Append(Placeholder);
+						break;
+					case '$' when _index < text.Length && text[_index] == '(':
+						_index++;
+						ParseList(')', depth + 1);
+						word.Append(Placeholder);
+						break;
+					case '$' when _index < text.Length && text[_index] == '\'':
+						_index++;
+						ReadAnsiQuoted(word);
+						break;
+					case '$':
+						word.Append(Placeholder);
+						break;
+					case '`':
+						ParseBackticks(depth);
+						word.Append(Placeholder);
+						break;
+					default:
+						word.Append(c);
+						break;
+				}
+			}
+
+			return word.ToString();
+		}
+
+		private void ParseBackticks(int depth)
+		{
+			_backticks++;
+			ParseList('`', depth + 1);
+			_backticks--;
+		}
+
+		/// <summary>Skips an arithmetic expression or a parenthesis group: from an opening parenthesis to its closing one.</summary>
+		private void SkipBalanced()
+		{
+			var level = 0;
+			while (_index < text.Length)
+			{
+				var c = text[_index++];
+				if (c == '(')
+				{
+					level++;
+				}
+				else if (c == ')' && --level <= 0)
+				{
+					return;
+				}
+			}
+		}
+
+		private void ReadDoubleQuoted(StringBuilder word, int depth)
+		{
+			while (_index < text.Length)
+			{
+				var c = text[_index++];
+				switch (c)
+				{
+					case '"':
+						return;
+					case '\\' when _index < text.Length:
+						var next = text[_index++];
+						if (next is '"' or '\\' or '$' or '`')
+						{
+							word.Append(next);
+						}
+						else if (next != '\n')
+						{
+							word.Append('\\').Append(next);
+						}
+
+						break;
+					case '$' when _index < text.Length && text[_index] == '(':
+						_index++;
+						ParseList(')', depth + 1);
+						word.Append(Placeholder);
+						break;
+					case '$':
+						word.Append(Placeholder);
+						break;
+					case '`':
+						ParseBackticks(depth);
+						word.Append(Placeholder);
+						break;
+					default:
+						word.Append(c);
+						break;
+				}
+			}
+		}
+
+		private void ReadAnsiQuoted(StringBuilder word)
+		{
+			while (_index < text.Length)
+			{
+				var c = text[_index++];
+				if (c == '\'')
+				{
+					return;
+				}
+
+				if (c == '\\' && _index < text.Length)
+				{
+					var next = text[_index++];
+					word.Append(next switch { 'n' => '\n', 't' => '\t', 'r' => '\r', _ => next });
+				}
+				else
+				{
+					word.Append(c);
+				}
+			}
+		}
+	}
+}
