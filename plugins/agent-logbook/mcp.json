@@ -3,7 +3,7 @@
 	"mcpServers": {
 		"agent-logbook": {
 			"type": "stdio",
-			"command": "agent-logbook",
+			"command": "alog",
 			"args": [
 				"--mcp"
 			]

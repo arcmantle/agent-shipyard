@@ -9,7 +9,7 @@ using AgentLogbook.Core.LocalApi;
 namespace AgentLogbook.Cli.Tests.Host;
 
 /// <summary>
-/// Only <c>agent-logbook start</c> starts the Local API host. Every test runs the real command as a process. The host that it starts serves
+/// Only <c>alog start</c> starts the Local API host. Every test runs the real command as a process. The host that it starts serves
 /// fixed answers and uses no database. Each test stops only the host of its own data folder.
 /// </summary>
 [NotInParallel]
@@ -47,7 +47,7 @@ public class StartCommandTests
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(run.Out).IsEmpty();
-			await Assert.That(run.Err).StartsWith("agent-logbook list-tenants: No Local API host is running").And.Contains("agent-logbook start");
+			await Assert.That(run.Err).StartsWith("alog list-tenants: No Local API host is running").And.Contains("alog start");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 			await Assert.That(File.Exists(CliProcess.Folder(home).LogFile)).IsFalse();
 		}
@@ -83,7 +83,7 @@ public class StartCommandTests
 			await Assert.That(JsonNode.Parse(again.Out)!["started"]!.GetValue<bool>()).IsFalse();
 			await Assert.That((await RunningHostAsync(home)).ProcessId).IsEqualTo(host.ProcessId);
 			await Assert.That(otherPort.Exit).IsEqualTo(1);
-			await Assert.That(otherPort.Err).Contains("already runs on port").And.Contains("agent-logbook stop");
+			await Assert.That(otherPort.Err).Contains("already runs on port").And.Contains("alog stop");
 			await Assert.That(created.Exit).IsEqualTo(0).Because(created.Err);
 
 			var stopped = await CliProcess.RunAsync(workspace, home, "stop");
@@ -188,7 +188,7 @@ public class StartCommandTests
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(run.Out).IsEmpty();
-			await Assert.That(run.Err).StartsWith("agent-logbook list-tenants: The Local API host at http://127.0.0.1:1");
+			await Assert.That(run.Err).StartsWith("alog list-tenants: The Local API host at http://127.0.0.1:1");
 		}
 		finally
 		{
@@ -209,7 +209,7 @@ public class StartCommandTests
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(run.Out).IsEmpty();
-			await Assert.That(run.Err).StartsWith("agent-logbook start: The Local API host did not start. The process ended with exit code 1. It wrote: agent-logbook start: The Local API host did not start.");
+			await Assert.That(run.Err).StartsWith("alog start: The Local API host did not start. The process ended with exit code 1. It wrote: alog start: The Local API host did not start.");
 			await Assert.That(run.Err.Trim().Split('\n').Length).IsEqualTo(1);
 			await Assert.That(clock.Elapsed).IsLessThan(TimeSpan.FromSeconds(45));
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
@@ -299,7 +299,7 @@ public class StartCommandTests
 			await mcp.InitializeAsync();
 
 			var without = await mcp.CallToolAsync("resource_show", Request());
-			await Assert.That(without["content"]![0]!["text"]!.GetValue<string>()).Contains("agent-logbook start");
+			await Assert.That(without["content"]![0]!["text"]!.GetValue<string>()).Contains("alog start");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 
 			await CliProcess.RunAsync(workspace, home, "start", "--port", NewPort());

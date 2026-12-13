@@ -947,12 +947,12 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	internal sealed record CommandRead(string Command, string[] Arguments);
 
-	/// <summary>The command line that runs <paramref name="tool"/> with <paramref name="arguments"/>: <c>agent-logbook tool &lt;tool&gt; &lt;json&gt;</c>.</summary>
-	private static CommandRead ToolCommandRead(string tool, JsonObject arguments) => new("agent-logbook", ["tool", tool, arguments.ToJsonString()]);
+	/// <summary>The command line that runs <paramref name="tool"/> with <paramref name="arguments"/>: <c>alog tool &lt;tool&gt; &lt;json&gt;</c>.</summary>
+	private static CommandRead ToolCommandRead(string tool, JsonObject arguments) => new("alog", ["tool", tool, arguments.ToJsonString()]);
 
 	/// <summary>The same command line as <see cref="ToolCommandRead"/>, as a JSON object.</summary>
 	private static JsonObject ToolCommandNode(string tool, JsonObject arguments) =>
-		new() { ["command"] = "agent-logbook", ["arguments"] = new JsonArray("tool", tool, arguments.ToJsonString()) };
+		new() { ["command"] = "alog", ["arguments"] = new JsonArray("tool", tool, arguments.ToJsonString()) };
 
 	internal sealed record RevisionReads(ToolRead Body);
 

@@ -98,7 +98,7 @@ public class WorkspaceInitializerTests
 		var created = await WorkspaceInitializer.CreateProjectAsync(runtime, "tenant-a", "wrong-name");
 		var opened = await WorkspaceInitializer.InitializeAsync(runtime, "tenant-a", "wrong-name");
 
-		await Assert.That(error!.Message).Contains("There is no project \"wrong-name\"").And.Contains("agent-logbook project add wrong-name");
+		await Assert.That(error!.Message).Contains("There is no project \"wrong-name\"").And.Contains("alog project add wrong-name");
 		await Assert.That(projectsAfterRefusal).IsEqualTo(0L);
 		await Assert.That(created.Created).IsTrue();
 		await Assert.That(opened.Created).IsFalse();

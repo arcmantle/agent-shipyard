@@ -42,7 +42,7 @@ public class PluginInstallCommandTests
 			var manifest = JsonElement.Parse(File.ReadAllText(Path.Combine(folder, "plugin.json")));
 			await Assert.That(manifest.GetProperty("version").GetString()).IsEqualTo(CliApp.Version);
 			var server = JsonElement.Parse(File.ReadAllText(Path.Combine(folder, ".mcp.json"))).GetProperty("mcpServers").GetProperty("agent-logbook");
-			await Assert.That(server.GetProperty("command").GetString()).IsEqualTo("agent-logbook");
+			await Assert.That(server.GetProperty("command").GetString()).IsEqualTo("alog");
 			await Assert.That(server.GetProperty("args")[0].GetString()).IsEqualTo("--mcp");
 			await Assert.That(File.Exists(Path.Combine(folder, "skills", "tdd", "SKILL.md"))).IsTrue();
 		}

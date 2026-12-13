@@ -6,7 +6,7 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Tests.Mcp;
 
-/// <summary>Runs <c>agent-logbook --mcp</c> as a real process and speaks line-delimited JSON-RPC to it, as an MCP host does.</summary>
+/// <summary>Runs <c>alog --mcp</c> as a real process and speaks line-delimited JSON-RPC to it, as an MCP host does.</summary>
 internal sealed class McpProcess : IAsyncDisposable
 {
 	private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(60);

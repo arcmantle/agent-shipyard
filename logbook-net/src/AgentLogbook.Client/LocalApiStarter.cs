@@ -7,7 +7,7 @@ using AgentLogbook.Core.ShipyardData;
 namespace AgentLogbook.Client;
 
 /// <summary>
-/// Starts the Local API host in the background for <c>agent-logbook start</c>. The child is the same <c>agent-logbook start --foreground</c> command
+/// Starts the Local API host in the background for <c>alog start</c>. The child is the same <c>alog start --foreground</c> command
 /// that a user can run by hand. It outlives the caller and has no idle shutdown. No storage request starts it.
 /// </summary>
 /// <remarks>
@@ -36,7 +36,7 @@ public static class LocalApiStarter
 	{
 		if (OperatingSystem.IsWindows())
 		{
-			throw new LocalApiUnavailableException("The Local API host cannot start in the background on Windows yet. Run 'agent-logbook start --foreground' in a terminal that stays open.");
+			throw new LocalApiUnavailableException("The Local API host cannot start in the background on Windows yet. Run 'alog start --foreground' in a terminal that stays open.");
 		}
 
 		folder.EnsureExists();
@@ -113,7 +113,7 @@ public static class LocalApiStarter
 		var info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, WorkingDirectory = folder.Path };
 		info.ArgumentList.Add("-c");
 		info.ArgumentList.Add("log=$1; shift; trap '' INT HUP; exec \"$@\" >>\"$log\" 2>&1 </dev/null");
-		info.ArgumentList.Add("agent-logbook-start");
+		info.ArgumentList.Add("alog-start");
 		info.ArgumentList.Add(folder.LogFile);
 		info.ArgumentList.Add(launch.FileName);
 		foreach (var argument in launch.Arguments)

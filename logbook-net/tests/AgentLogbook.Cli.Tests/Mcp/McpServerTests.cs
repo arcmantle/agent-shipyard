@@ -9,7 +9,7 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Cli.Tests.Mcp;
 
 /// <summary>
-/// The installed <c>agent-logbook --mcp</c> command as an MCP host runs it: a real process on standard input and output, over a host with
+/// The installed <c>alog --mcp</c> command as an MCP host runs it: a real process on standard input and output, over a host with
 /// fixed store answers. The tests check tool arguments, refusals and output text. The data rules are in the storage tests.
 /// </summary>
 public class McpServerTests
@@ -162,7 +162,7 @@ public class McpServerTests
 		await Assert.That(entity.ContainsKey("body")).IsFalse();
 		await Assert.That(entity.ContainsKey("bodySource")).IsFalse();
 		var details = shown["reads"]!["details"]!;
-		await Assert.That(details["command"]!.GetValue<string>()).IsEqualTo("agent-logbook");
+		await Assert.That(details["command"]!.GetValue<string>()).IsEqualTo("alog");
 		await Assert.That(details["arguments"]!.AsArray().Select(argument => argument!.GetValue<string>()))
 			.IsEquivalentTo(["tool", "resource_show", "{\"request\":{\"resource\":\"entity\",\"reference\":\"" + record.Reference + "\"}}"]);
 		await Assert.That(shown["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
@@ -186,7 +186,7 @@ public class McpServerTests
 		{
 			await Assert.That(result["isError"]!.GetValue<bool>()).IsTrue();
 			var message = result["content"]![0]!["text"]!.GetValue<string>();
-			await Assert.That(message).Contains("is not in a project").And.Contains("Ask the user").And.Contains("agent-logbook project add <project>");
+			await Assert.That(message).Contains("is not in a project").And.Contains("Ask the user").And.Contains("alog project add <project>");
 		}
 	}
 
@@ -216,7 +216,7 @@ public class McpServerTests
 		var notPorted = await mcp.CallToolAsync("resource_show", Request(("resource", "comment")));
 
 		await Assert.That(noHost["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(noHost["content"]![0]!["text"]!.GetValue<string>()).StartsWith("No Local API host is running").And.Contains("agent-logbook start");
+		await Assert.That(noHost["content"]![0]!["text"]!.GetValue<string>()).StartsWith("No Local API host is running").And.Contains("alog start");
 		await Assert.That(notPorted["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
@@ -248,7 +248,7 @@ public class McpServerTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(stdout.ToString()).IsEqualTo(string.Empty);
-		await Assert.That(stderr.ToString()).IsEqualTo("agent-logbook: Usage: --mcp [--project <project>]\n".ReplaceLineEndings());
+		await Assert.That(stderr.ToString()).IsEqualTo("alog: Usage: --mcp [--project <project>]\n".ReplaceLineEndings());
 		await Assert.That(missingValue).IsEqualTo(1);
 	}
 
@@ -262,7 +262,7 @@ public class McpServerTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(stdout.ToString()).IsEqualTo(string.Empty);
-		await Assert.That(stderr.ToString()).IsEqualTo("agent-logbook: unknown option '--mcp' for schema. Use agent-logbook schema --help.\n".ReplaceLineEndings());
+		await Assert.That(stderr.ToString()).IsEqualTo("alog: unknown option '--mcp' for schema. Use alog schema --help.\n".ReplaceLineEndings());
 	}
 
 	[Test]
@@ -549,7 +549,7 @@ public class McpServerTests
 
 		var entities = all["structuredContent"]!["entities"]!.AsArray();
 		await Assert.That(string.Join(",", entities.Select(entity => entity!["id"]!.GetValue<string>()))).IsEqualTo(string.Join(",", new[] { first.Id, second.Id }.Order(StringComparer.Ordinal)));
-		await Assert.That(entities[0]!["reads"]!["details"]!["command"]!.GetValue<string>()).IsEqualTo("agent-logbook");
+		await Assert.That(entities[0]!["reads"]!["details"]!["command"]!.GetValue<string>()).IsEqualTo("alog");
 		await Assert.That(entities[0]!.AsObject().ContainsKey("body")).IsFalse();
 		await Assert.That(onlyAdrs["structuredContent"]!["entities"]!.AsArray().Count).IsEqualTo(0);
 		await Assert.That((string?)host.Stores.EntityScript.CallsOf(nameof(IEntityStore.ListOrphansAsync))[1][2]).IsEqualTo("adr");

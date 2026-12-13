@@ -7,7 +7,7 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Host;
 
-/// <summary><c>agent-logbook stop</c> ends the Local API host, and with it the live site. Active requests finish first.</summary>
+/// <summary><c>alog stop</c> ends the Local API host, and with it the live site. Active requests finish first.</summary>
 public sealed class StopCommand : ICliCommand
 {
 	public const string Name = "stop";
@@ -15,8 +15,8 @@ public sealed class StopCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Stop the Local API host and the live site.",
-		["agent-logbook stop"],
-		Examples: ["agent-logbook stop", "agent-logbook stop --json"],
+		["alog stop"],
+		Examples: ["alog stop", "alog stop --json"],
 		Notes:
 		[
 			"stop lets active requests finish, then ends the host. It succeeds when no host runs. It refuses, and touches nothing, when a live process that is not the host holds the discovery file.",

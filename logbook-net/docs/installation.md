@@ -1,10 +1,10 @@
 # Install and update Agent Logbook
 
-`Arcmantle.AgentLogbook` is one .NET tool package. It gives one command: `agent-logbook`.
+`Arcmantle.AgentLogbook` is one .NET tool package. It gives one command: `alog`.
 
 ## Prerequisite
 
-Install the .NET 11 SDK. The SDK includes the .NET 11 runtime that the Local API host needs. The command `agent-logbook` is a native program, so it starts without the runtime. Only `start` and `kanban` run the managed host program of the tool, and that program needs the runtime.
+Install the .NET 11 SDK. The SDK includes the .NET 11 runtime that the Local API host needs. The command `alog` is a native program, so it starts without the runtime. Only `start` and `kanban` run the managed host program of the tool, and that program needs the runtime.
 
 ## Install
 
@@ -23,12 +23,12 @@ dotnet tool update --global Arcmantle.AgentLogbook
 ## Check the installation
 
 ```sh
-agent-logbook --version
+alog --version
 ```
 
 The command prints the installed tool version.
 
-If your shell prints `command not found`, the global tool folder is not in `PATH`. Add `~/.dotnet/tools` to `PATH`, then open a new shell and run `agent-logbook --version` again.
+If your shell prints `command not found`, the global tool folder is not in `PATH`. Add `~/.dotnet/tools` to `PATH`, then open a new shell and run `alog --version` again.
 
 ```sh
 export PATH="$PATH:$HOME/.dotnet/tools"

@@ -201,7 +201,7 @@ public static class LocalApiHostControl
 			{
 				throw new LocalApiHostControlException(
 					$"The Local API host (process {discovery.ProcessId}) was asked to stop but is still running after {timeout.TotalSeconds:0} seconds. " +
-					"It is finishing active requests. Run 'agent-logbook status' later.");
+					"It is finishing active requests. Run 'alog status' later.");
 			}
 
 			await Task.Delay(PollInterval, cancellationToken);

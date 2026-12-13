@@ -14,7 +14,7 @@ The local login always exists. You cannot remove it. It is the default.
 The Local API host runs in explicit no-auth mode. Every request acts as your OS user in the tenant `local-<OS user name>`. The host listens on loopback addresses only. It refuses to start on another address.
 
 ```sh
-agent-logbook auth status
+alog auth status
 ```
 
 The command prints the active saved login and its destination:
@@ -33,7 +33,7 @@ A remote service needs the production API host. It does not exist before the app
 Sign in after the cutover. The production service uses a new, empty database and new credentials. The sign-in is an Entra ID device-code login.
 
 ```sh
-agent-logbook auth login --name <name> --url <service-url>
+alog auth login --name <name> --url <service-url>
 ```
 
 Without `--name` and `--url`, the command asks for them. With `--json`, the two options are required.
@@ -50,7 +50,7 @@ To refresh a login, run `auth login` again with the same name. The switching ord
 If the service cannot be reached, the command fails. The message names the discovery URL:
 
 ```text
-agent-logbook auth login: Could not reach http://127.0.0.1:9/.well-known/agent-logbook: Connection refused (127.0.0.1:9)
+alog auth login: Could not reach http://127.0.0.1:9/.well-known/agent-logbook: Connection refused (127.0.0.1:9)
 ```
 
 ## Where the login data is stored
@@ -63,11 +63,11 @@ Do not copy these files or the secrets to a repository.
 ## Manage saved logins
 
 ```sh
-agent-logbook auth list
-agent-logbook auth switch <name>
-agent-logbook auth switch
-agent-logbook auth switch local
-agent-logbook auth logout <name>
+alog auth list
+alog auth switch <name>
+alog auth switch
+alog auth switch local
+alog auth logout <name>
 ```
 
 - `auth list` shows the saved logins in switching order. A `*` marks the active login.
@@ -83,8 +83,8 @@ Set `AGENT_LOGBOOK_API_URL` to an `http` or `https` URL. The process then sends 
 ## Move local data to a remote service (available after cutover)
 
 ```sh
-agent-logbook cloud migrate --dry-run
-agent-logbook cloud migrate
+alog cloud migrate --dry-run
+alog cloud migrate
 ```
 
 Make a remote login active first. Without one, the command fails: `Synchronization requires an active remote saved login.` The command moves the whole local tenant to the empty tenant of the remote login, one time. It compares the record counts after the import. Use `--dry-run` first.

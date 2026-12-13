@@ -25,10 +25,10 @@ internal static class LegacyImportSpecs
 	public static CommandSpec Import { get; } = new(
 		"import-legacy",
 		"Import the data of the old SQLite tool into the empty tenant of the active login.",
-		["agent-logbook import-legacy <bundle-file> [--dry-run]"],
+		["alog import-legacy <bundle-file> [--dry-run]"],
 		Positionals: [new PositionalSpec("bundle-file", "A migration bundle file that the export script of the old tool wrote.", Required: true)],
 		Options: [new OptionSpec("--dry-run", "Check the file and print the record counts. Change nothing.")],
-		Examples: ["agent-logbook import-legacy ./legacy-bundle.json --dry-run", "agent-logbook import-legacy ./legacy-bundle.json"],
+		Examples: ["alog import-legacy ./legacy-bundle.json --dry-run", "alog import-legacy ./legacy-bundle.json"],
 		Notes:
 		[
 			"Write the bundle file with the export script of the old tool: node logbook/scripts/export-migration-bundle.mjs <database> <bundle-file>.",

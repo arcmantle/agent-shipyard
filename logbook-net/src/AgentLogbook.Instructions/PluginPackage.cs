@@ -18,7 +18,7 @@ public sealed record PluginFile(string Path, string Content);
 public sealed partial class PluginPackage
 {
 	public const string PluginName = "agent-logbook";
-	public const string McpCommand = "agent-logbook";
+	public const string McpCommand = "alog";
 	public const string McpArgument = "--mcp";
 	public const string PluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
 	public const string McpSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json";

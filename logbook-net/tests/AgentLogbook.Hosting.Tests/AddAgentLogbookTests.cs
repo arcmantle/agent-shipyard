@@ -92,7 +92,7 @@ public class AddAgentLogbookTests
 		var builder = NewBuilder();
 		var logbook = builder.AddAgentLogbook();
 
-		var cli = builder.AddExecutable("cli", "agent-logbook", ".").WithAgentLogbookApi(logbook);
+		var cli = builder.AddExecutable("cli", "alog", ".").WithAgentLogbookApi(logbook);
 		var environment = await EnvironmentOf(cli.Resource);
 
 		await Assert.That(environment[BackendRouter.ApiUrlVariable]).IsEqualTo("{logbook-api.bindings.http.url}");

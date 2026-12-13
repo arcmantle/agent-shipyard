@@ -42,7 +42,7 @@ public static class ServiceDiscovery
 			}
 			catch (JsonException exception)
 			{
-				throw new SavedLoginException("Service returned malformed agent-logbook auth metadata.", exception);
+				throw new SavedLoginException("Service returned malformed alog auth metadata.", exception);
 			}
 
 			var auth = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("auth", out var element) && element.ValueKind == JsonValueKind.Object
@@ -57,7 +57,7 @@ public static class ServiceDiscovery
 			var tenantId = ReadText(auth, "tenantId");
 			var clientId = ReadText(auth, "clientId");
 			return provider is null || !IsSafeId(tenantId) || !IsSafeId(clientId)
-				? throw new SavedLoginException("Service returned malformed agent-logbook auth metadata.")
+				? throw new SavedLoginException("Service returned malformed alog auth metadata.")
 				: new DiscoveredServiceAuth(normalized, tenantId!, clientId!);
 		}
 	}

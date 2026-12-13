@@ -25,7 +25,7 @@ public static class SavedLoginRefresh
 	{
 		var now = (routing.Clock ?? TimeProvider.System).GetUtcNow();
 		var expired = new SavedLoginException(
-			$"Saved login \"{login.Name}\" has expired. Run \"agent-logbook auth login --name {login.Name} --url {login.ServiceUrl}\" to refresh it.");
+			$"Saved login \"{login.Name}\" has expired. Run \"alog auth login --name {login.Name} --url {login.ServiceUrl}\" to refresh it.");
 		var expiresAt = DateTimeOffset.TryParse(login.ExpiresAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : DateTimeOffset.MinValue;
 
 		if (login.EntraRefresh is null)

@@ -9,8 +9,8 @@ internal static class BackfillSpecs
 		"backfill-bodies",
 		"Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.",
 		[
-			"agent-logbook backfill-bodies [--kinds <comma-separated kinds>] [--dry-run] [--force]",
-			"agent-logbook backfill-bodies --all-tenants --json",
+			"alog backfill-bodies [--kinds <comma-separated kinds>] [--dry-run] [--force]",
+			"alog backfill-bodies --all-tenants --json",
 		],
 		Options:
 		[
@@ -21,10 +21,10 @@ internal static class BackfillSpecs
 		],
 		Examples:
 		[
-			"agent-logbook backfill-bodies",
-			"agent-logbook backfill-bodies --kinds initiative,prd,userStory,adr --json",
-			"agent-logbook backfill-bodies --dry-run --json",
-			"agent-logbook backfill-bodies --all-tenants --force",
+			"alog backfill-bodies",
+			"alog backfill-bodies --kinds initiative,prd,userStory,adr --json",
+			"alog backfill-bodies --dry-run --json",
+			"alog backfill-bodies --all-tenants --force",
 		],
 		Notes:
 		[

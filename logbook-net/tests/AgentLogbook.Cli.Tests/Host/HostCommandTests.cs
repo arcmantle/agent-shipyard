@@ -11,7 +11,7 @@ using AgentLogbook.Core.LocalApi;
 namespace AgentLogbook.Cli.Tests.Host;
 
 /// <summary>
-/// <c>agent-logbook status</c> and <c>agent-logbook stop</c> as real processes against a host process that serves fixed answers. Each test owns one
+/// <c>alog status</c> and <c>alog stop</c> as real processes against a host process that serves fixed answers. Each test owns one
 /// Shipyard data folder and touches only the processes that it started itself. A slow request is a query of the fixed answers that waits.
 /// </summary>
 [NotInParallel]
@@ -90,7 +90,7 @@ public class HostCommandTests
 			var human = await HostAsync(home, "status");
 			var json = await HostAsync(home, "status", "--json");
 
-			await Assert.That(human).IsEqualTo((0, "No Local API host is running. Start it with 'agent-logbook start'.\n", string.Empty));
+			await Assert.That(human).IsEqualTo((0, "No Local API host is running. Start it with 'alog start'.\n", string.Empty));
 			await Assert.That(json.Exit).IsEqualTo(0);
 			await Assert.That(json.Out).IsEqualTo("{\"command\":\"status\",\"state\":\"stopped\"}\n");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
@@ -152,7 +152,7 @@ public class HostCommandTests
 
 		await Assert.That(again.Exit).IsEqualTo(0).Because(again.Err);
 		await Assert.That(again.Out).IsEqualTo("{\"command\":\"stop\",\"state\":\"stopped\"}\n");
-		await Assert.That(status.Out).IsEqualTo("No Local API host is running. Start it with 'agent-logbook start'.\n");
+		await Assert.That(status.Out).IsEqualTo("No Local API host is running. Start it with 'alog start'.\n");
 	}
 
 	[Test]
@@ -291,7 +291,7 @@ public class HostCommandTests
 
 			await Assert.That(Json(status.Out).GetProperty("state").GetString()).IsEqualTo("stale");
 			await Assert.That(stop.Exit).IsEqualTo(1);
-			await Assert.That(stop.Err).StartsWith("agent-logbook stop: Process").And.Contains("is not touched");
+			await Assert.That(stop.Err).StartsWith("alog stop: Process").And.Contains("is not touched");
 			await Assert.That(stopRequests).IsEqualTo(0);
 			await Assert.That(unrelated.HasExited).IsFalse();
 		}
@@ -328,7 +328,7 @@ public class HostCommandTests
 				var failed = stop;
 				await Assert.That(failed.Exit).IsEqualTo(1);
 				await Assert.That(failed.Out).IsEmpty();
-				await Assert.That(failed.Err).StartsWith("agent-logbook stop: The Local API host at").And.Contains($"(process {unrelated.Id}) refused the stop request with HTTP 500");
+				await Assert.That(failed.Err).StartsWith("alog stop: The Local API host at").And.Contains($"(process {unrelated.Id}) refused the stop request with HTTP 500");
 			}
 
 			await Assert.That(stopRequests).IsEqualTo(1);

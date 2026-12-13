@@ -48,7 +48,7 @@ package="$(ls "$feed"/Arcmantle.AgentLogbook.[0-9]*.nupkg)"
 version="$(basename "$package" .nupkg)"
 version="${version#Arcmantle.AgentLogbook.}"
 dotnet tool install Arcmantle.AgentLogbook --tool-path "$tool_path" --add-source "$feed" --version "$version" --ignore-failed-sources >/dev/null
-tool="$tool_path/agent-logbook"
+tool="$tool_path/alog"
 
 workspace="$work/workspace/Skeleton Project"
 mkdir -p "$workspace"
@@ -80,10 +80,10 @@ capabilities="$(run capabilities --json)"
 grep -q '"help":' <<<"$capabilities" && grep -q '"schema":' <<<"$capabilities" || fail "capabilities --json lacks help or schema"
 [ ! -e "$discovery" ] || fail "capabilities started a Local API host"
 
-# A store request does not start the host: without a host it fails and names `agent-logbook start`.
+# A store request does not start the host: without a host it fails and names `alog start`.
 no_host_status=0
 no_host_stderr="$(run init --json 2>&1 >/dev/null)" || no_host_status=$?
-[ "$no_host_status" = 1 ] && grep -q "agent-logbook start" <<<"$no_host_stderr" || fail "init without a host did not fail with the start message (exit $no_host_status): $no_host_stderr"
+[ "$no_host_status" = 1 ] && grep -q "alog start" <<<"$no_host_stderr" || fail "init without a host did not fail with the start message (exit $no_host_status): $no_host_stderr"
 [ ! -e "$discovery" ] || fail "init started a Local API host"
 
 # `start` starts the host. The port is a free one, so a host of the user on the default port does not clash.

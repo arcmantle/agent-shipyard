@@ -13,11 +13,11 @@ public sealed class ProjectIdentityCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Show the project of the current folder and where the answer came from.",
-		["agent-logbook project-identity"],
-		Examples: ["agent-logbook project-identity", "agent-logbook project-identity --json"],
+		["alog project-identity"],
+		Examples: ["alog project-identity", "alog project-identity --json"],
 		Notes:
 		[
-			"The order is: the --project option, the AGENT_SHIPYARD_PROJECT_IDENTITY variable, then the project map (see \"agent-logbook project list\").",
+			"The order is: the --project option, the AGENT_SHIPYARD_PROJECT_IDENTITY variable, then the project map (see \"alog project list\").",
 			"A folder that none of these names has no project. The command stops with an error, and never guesses a name.",
 		],
 		Output: new OutputSpec(

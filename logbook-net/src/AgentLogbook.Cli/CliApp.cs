@@ -20,10 +20,10 @@ using AgentLogbook.Mcp;
 
 namespace AgentLogbook.Cli;
 
-/// <summary>Runs the agent-logbook command line against explicit output streams.</summary>
+/// <summary>Runs the alog command line against explicit output streams.</summary>
 public static class CliApp
 {
-	public const string CommandName = "agent-logbook";
+	public const string CommandName = "alog";
 
 	/// <summary>
 	/// The version of this tool. A release build reports its release version. A development build (see <c>LogbookDevelopmentBuild</c> in the project file)

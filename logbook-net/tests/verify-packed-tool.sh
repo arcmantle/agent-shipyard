@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packs Arcmantle.AgentLogbook, installs it into an isolated tool directory,
-# runs agent-logbook --version and project-identity, checks the installed commands, and uninstalls it.
+# runs alog --version and project-identity, checks the installed commands, and uninstalls it.
 # The package is a pointer package plus one native AOT package for each runtime identifier. The pack here builds only the identifier of this machine.
 set -euo pipefail
 
@@ -26,8 +26,8 @@ rid_package="$feed/Arcmantle.AgentLogbook.$rid.$version.nupkg"
 # The package of this machine names the command, holds the native program, and holds the managed host program in a folder next to it. It has no managed command line.
 settings="$(unzip -p "$rid_package" "tools/any/$rid/DotnetToolSettings.xml")" \
 	|| { echo "FAIL: package of $rid has no DotnetToolSettings.xml" >&2; exit 1; }
-grep -q 'Name="agent-logbook"' <<<"$settings" \
-	|| { echo "FAIL: tool command is not agent-logbook" >&2; exit 1; }
+grep -q 'Name="alog"' <<<"$settings" \
+	|| { echo "FAIL: tool command is not alog" >&2; exit 1; }
 listing="$(unzip -l "$rid_package")"
 grep -q "tools/any/$rid/host/AgentLogbook.LocalHost.dll" <<<"$listing" \
 	|| { echo "FAIL: package has no host program" >&2; exit 1; }
@@ -39,17 +39,17 @@ dotnet tool install Arcmantle.AgentLogbook --tool-path "$tool_path" \
 	--add-source "$feed" --version "$version" --ignore-failed-sources >/dev/null
 
 commands="$(ls "$tool_path" | grep -v '^\.store$')"
-[ "$commands" = "agent-logbook" ] || { echo "FAIL: unexpected commands: $commands" >&2; exit 1; }
+[ "$commands" = "alog" ] || { echo "FAIL: unexpected commands: $commands" >&2; exit 1; }
 
-output="$("$tool_path/agent-logbook" --version)"
+output="$("$tool_path/alog" --version)"
 [ "$output" = "$version" ] || { echo "FAIL: --version printed '$output', expected '$version'" >&2; exit 1; }
 
-if "$tool_path/agent-logbook" --bogus >/dev/null 2>&1; then
+if "$tool_path/alog" --bogus >/dev/null 2>&1; then
 	echo "FAIL: unknown argument exited 0" >&2; exit 1
 fi
 
 # The metadata commands run from the packed tool: help, schema, and capabilities need no workspace, database, or API host.
-tool="$tool_path/agent-logbook"
+tool="$tool_path/alog"
 help_output="$("$tool" help project-identity)"
 [ "$(head -n 1 <<<"$help_output")" = "project-identity" ] \
 	|| { echo "FAIL: help project-identity did not print the command help" >&2; exit 1; }
@@ -75,7 +75,7 @@ workspace="$work/workspace/My Project"
 mkdir -p "$workspace/src"
 touch "$workspace/pnpm-workspace.yaml"
 echo '{"projectIdentity":"Old File"}' > "$workspace/.agent-shipyard.json"
-identity() { (cd "${2:-$workspace}" && env -u AGENT_SHIPYARD_PROJECT_IDENTITY -u AGENT_ISSUES_PROJECT_IDENTITY "$tool_path/agent-logbook" project-identity --json); }
+identity() { (cd "${2:-$workspace}" && env -u AGENT_SHIPYARD_PROJECT_IDENTITY -u AGENT_ISSUES_PROJECT_IDENTITY "$tool_path/alog" project-identity --json); }
 if identity >/dev/null 2>&1; then
 	echo "FAIL: project-identity gave a project for a folder that is not in the project map" >&2; exit 1
 fi
@@ -87,7 +87,7 @@ case "$actual" in
 	*'"identity":"My Project"'*'"source":"map"'*) ;;
 	*) echo "FAIL: project-identity printed '$actual', expected My Project from the map" >&2; exit 1 ;;
 esac
-[ "$(cd "$workspace" && AGENT_SHIPYARD_PROJECT_IDENTITY="From Env" "$tool_path/agent-logbook" project-identity --json)" \
+[ "$(cd "$workspace" && AGENT_SHIPYARD_PROJECT_IDENTITY="From Env" "$tool_path/alog" project-identity --json)" \
 	= '{"command":"project-identity","identity":"From Env","source":"environment","path":null}' ] \
 	|| { echo "FAIL: environment variable not applied" >&2; exit 1; }
 
@@ -99,13 +99,13 @@ mcp_output="$(cd "$workspace" && {
 		'{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"project_identity","arguments":{}}}'
 	# A host keeps the input open while it waits for answers. Closing it at once ends the session before the replies.
 	sleep 5
-} | "$tool_path/agent-logbook" --mcp)"
+} | "$tool_path/alog" --mcp)"
 [ "$(wc -l <<<"$mcp_output" | tr -d ' ')" = "3" ] || { echo "FAIL: --mcp printed an unexpected number of lines: $mcp_output" >&2; exit 1; }
 grep -q "\"name\":\"agent-logbook\",\"version\":\"$version\"" <<<"$mcp_output" || { echo "FAIL: --mcp server info lacks the tool name and version" >&2; exit 1; }
 grep -q '"name":"project_identity"' <<<"$mcp_output" && grep -q '"name":"resource_show"' <<<"$mcp_output" \
 	|| { echo "FAIL: --mcp did not list its tools" >&2; exit 1; }
 grep -q '"projectIdentity":"My Project"' <<<"$mcp_output" || { echo "FAIL: --mcp project_identity did not resolve the workspace identity" >&2; exit 1; }
-if "$tool_path/agent-logbook" --mcp --bogus </dev/null >/dev/null 2>&1; then
+if "$tool_path/alog" --mcp --bogus </dev/null >/dev/null 2>&1; then
 	echo "FAIL: --mcp with an unknown argument exited 0" >&2; exit 1
 fi
 
@@ -119,12 +119,12 @@ dotnet pack "$root/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj" -c Release -o
 	-p:Version="$update_version" -p:InformationalVersion="$update_version"
 dotnet tool update Arcmantle.AgentLogbook --tool-path "$tool_path" \
 	--add-source "$update_feed" --version "$update_version" --ignore-failed-sources >/dev/null
-output="$("$tool_path/agent-logbook" --version)"
+output="$("$tool_path/alog" --version)"
 [ "$output" = "$update_version" ] || { echo "FAIL: after update --version printed '$output', expected '$update_version'" >&2; exit 1; }
 
 bash "$root/tests/verify-install-guide.sh"
 
 dotnet tool uninstall Arcmantle.AgentLogbook --tool-path "$tool_path" >/dev/null
-[ ! -e "$tool_path/agent-logbook" ] || { echo "FAIL: uninstall left the command" >&2; exit 1; }
+[ ! -e "$tool_path/alog" ] || { echo "FAIL: uninstall left the command" >&2; exit 1; }
 
 echo "OK: Arcmantle.AgentLogbook $version installed, ran, and uninstalled"

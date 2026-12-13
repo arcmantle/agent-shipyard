@@ -30,7 +30,7 @@ public class PluginRepositoryTests
 
 		var server = ReadJson(package, "mcp_config.json").GetProperty("mcpServers").EnumerateObject().Single();
 		await Assert.That(server.Name).IsEqualTo("agent-logbook");
-		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("agent-logbook");
+		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("alog");
 		await Assert.That(server.Value.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 		await Assert.That(server.Value.TryGetProperty("type", out _)).IsFalse();
 		await Assert.That(ReadJson(package, "mcp_config.json").TryGetProperty("$schema", out _)).IsFalse();
@@ -162,7 +162,7 @@ public class PluginRepositoryTests
 			.Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion.Split('+')[0];
 		var differences = PluginRepository.Differences(PluginPackage.Create(release), root);
 
-		await Assert.That(differences).IsEmpty().Because("Run 'agent-logbook plugin export' and commit the result.");
+		await Assert.That(differences).IsEmpty().Because("Run 'alog plugin export' and commit the result.");
 	}
 
 	private static string? FindRepositoryRoot()

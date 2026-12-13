@@ -142,7 +142,7 @@ public partial class PluginPackageTests
 		var server = configuration.GetProperty("mcpServers").EnumerateObject().Single();
 		await Assert.That(server.Name).IsEqualTo("agent-logbook");
 		await Assert.That(server.Value.GetProperty("type").GetString()).IsEqualTo("stdio");
-		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("agent-logbook");
+		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("alog");
 		await Assert.That(server.Value.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 		await Assert.That(Read(package, "mcp.json")).DoesNotContain("dnx");
 	}

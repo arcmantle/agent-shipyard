@@ -5,7 +5,7 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Tests.Serve;
 
-/// <summary>Runs <c>agent-logbook start --foreground</c> as a real process with its own Shipyard data folder.</summary>
+/// <summary>Runs <c>alog start --foreground</c> as a real process with its own Shipyard data folder.</summary>
 internal sealed class ServeProcess : IAsyncDisposable
 {
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);

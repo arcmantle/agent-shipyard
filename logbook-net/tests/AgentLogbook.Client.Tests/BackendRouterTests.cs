@@ -123,7 +123,7 @@ public class BackendRouterTests
 		var exception = await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, NewFolder()))
 			.Throws<LocalApiUnavailableException>();
 
-		await Assert.That(exception!.Message).Contains("No Local API host is running").And.Contains("agent-logbook start");
+		await Assert.That(exception!.Message).Contains("No Local API host is running").And.Contains("alog start");
 	}
 
 	[Test]

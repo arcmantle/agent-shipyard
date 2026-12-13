@@ -12,9 +12,9 @@ public sealed class HelpCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Show general or command-specific help.",
-		["agent-logbook help [command]", "agent-logbook <command> --help"],
+		["alog help [command]", "alog <command> --help"],
 		Positionals: [new PositionalSpec("command", "Optional command name.")],
-		Examples: ["agent-logbook help", "agent-logbook help schema --json", "agent-logbook schema --help"]);
+		Examples: ["alog help", "alog help schema --json", "alog schema --help"]);
 
 	public int Run(CliInvocation invocation)
 	{
@@ -60,8 +60,8 @@ public sealed class SchemaCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Show machine-discoverable workflow schema and relation rules.",
-		["agent-logbook schema", "agent-logbook schema --json"],
-		Examples: ["agent-logbook schema", "agent-logbook schema --json"],
+		["alog schema", "alog schema --json"],
+		Examples: ["alog schema", "alog schema --json"],
 		Notes: ["Use this command to discover entity kinds, status flows, allowed relations, structural relations, and archive mappings."],
 		Output: new OutputSpec(
 			Human:
@@ -89,8 +89,8 @@ public sealed class CapabilitiesCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Show combined help and schema data in one discovery payload.",
-		["agent-logbook capabilities", "agent-logbook capabilities --json"],
-		Examples: ["agent-logbook capabilities", "agent-logbook capabilities --json"],
+		["alog capabilities", "alog capabilities --json"],
+		Examples: ["alog capabilities", "alog capabilities --json"],
 		Notes: ["Use this command when an agent wants the command catalog and workflow schema in one round trip."],
 		Output: new OutputSpec(
 			Human: ["General help text followed by the workflow schema summary"],

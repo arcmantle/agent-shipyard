@@ -5,7 +5,7 @@ using AgentLogbook.Cli.FakeHost;
 
 namespace AgentLogbook.Cli.Tests.Serve;
 
-/// <summary><c>agent-logbook start --foreground</c> as a process: the real command on a host with fixed answers and no database.</summary>
+/// <summary><c>alog start --foreground</c> as a process: the real command on a host with fixed answers and no database.</summary>
 [NotInParallel]
 public class ForegroundStartTests
 {

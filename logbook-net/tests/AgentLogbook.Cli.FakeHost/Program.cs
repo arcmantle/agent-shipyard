@@ -4,7 +4,7 @@ using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Host;
 using AgentLogbook.Core.LocalApi;
 
-// The agent-logbook tool for the process tests: every command is the real command, but "start --foreground" starts the Local API host on fixed answers
+// The alog tool for the process tests: every command is the real command, but "start --foreground" starts the Local API host on fixed answers
 // (see FixedAnswers) and no database. A command that starts the host in the background finds this program, because it has the tool name.
 using var shutdown = new CancellationTokenSource();
 

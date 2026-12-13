@@ -21,13 +21,13 @@ internal static class ProjectSpecs
 	public static CommandSpec Add { get; } = new(
 		"project add",
 		"Add a folder to a project in the project map. A new name makes a new project entry.",
-		["agent-logbook project add <project> [folder]"],
+		["alog project add <project> [folder]"],
 		Positionals:
 		[
 			new PositionalSpec("project", "The project name.", Required: true),
 			new PositionalSpec("folder", "The folder to add. Defaults to the current folder.", Required: false),
 		],
-		Examples: ["agent-logbook project add agent-issues", "agent-logbook project add agent-issues ~/worktrees/agent-issues-aot"],
+		Examples: ["alog project add agent-issues", "alog project add agent-issues ~/worktrees/agent-issues-aot"],
 		Notes:
 		[
 			"A project can have many folders, such as clones and Git worktrees. A folder is in a project when it is one of these folders or is below one.",
@@ -40,8 +40,8 @@ internal static class ProjectSpecs
 	public static CommandSpec List { get; } = new(
 		"project list",
 		"List the projects of the project map and their folders.",
-		["agent-logbook project list"],
-		Examples: ["agent-logbook project list", "agent-logbook project list --json"],
+		["alog project list"],
+		Examples: ["alog project list", "alog project list --json"],
 		Notes: ["A folder that no longer exists is marked as missing. It stays in the map until you remove it."],
 		Output: new OutputSpec(
 			Human: ["One block for each project, with its folders"],
@@ -50,13 +50,13 @@ internal static class ProjectSpecs
 	public static CommandSpec Remove { get; } = new(
 		"project remove",
 		"Remove a folder from a project, or a whole project, from the project map.",
-		["agent-logbook project remove <project> [folder]"],
+		["alog project remove <project> [folder]"],
 		Positionals:
 		[
 			new PositionalSpec("project", "The project name.", Required: true),
 			new PositionalSpec("folder", "The folder to remove. Omit it to remove the whole project from the map.", Required: false),
 		],
-		Examples: ["agent-logbook project remove agent-issues ~/worktrees/agent-issues-aot", "agent-logbook project remove agent-issues"],
+		Examples: ["alog project remove agent-issues ~/worktrees/agent-issues-aot", "alog project remove agent-issues"],
 		Notes: ["Only the map changes. The records of the project in the tracker stay."],
 		Output: new OutputSpec(
 			Human: ["What was removed"],
@@ -83,7 +83,7 @@ internal sealed class ProjectAddCommand : ProjectMapCommand
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
-		var project = RequirePositional(invocation, "agent-logbook project add <project> [folder]");
+		var project = RequirePositional(invocation, "alog project add <project> [folder]");
 		var folder = invocation.Positionals.Count > 1 && invocation.Positionals[1].Length > 0 ? invocation.Positionals[1] : ".";
 		var full = Path.GetFullPath(folder, invocation.Runtime.WorkingDirectory);
 		if (!Directory.Exists(full))
@@ -119,7 +119,7 @@ internal sealed class ProjectListCommand : ProjectMapCommand
 	{
 		var map = OpenMap(invocation);
 		var views = map.Load().Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name => View(map, name)).ToList();
-		PrintInline(invocation, new ProjectListOutput("project-list", views), views.Count == 0 ? "The project map is empty. Add a folder with: agent-logbook project add <project> [folder]" : string.Join("\n\n", views.Select(Describe)));
+		PrintInline(invocation, new ProjectListOutput("project-list", views), views.Count == 0 ? "The project map is empty. Add a folder with: alog project add <project> [folder]" : string.Join("\n\n", views.Select(Describe)));
 		return Task.FromResult(0);
 	}
 }
@@ -130,7 +130,7 @@ internal sealed class ProjectRemoveCommand : ProjectMapCommand
 
 	protected override Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
-		var project = RequirePositional(invocation, "agent-logbook project remove <project> [folder]");
+		var project = RequirePositional(invocation, "alog project remove <project> [folder]");
 		string? folder = invocation.Positionals.Count > 1 && invocation.Positionals[1].Length > 0
 			? Path.GetFullPath(invocation.Positionals[1], invocation.Runtime.WorkingDirectory)
 			: null;

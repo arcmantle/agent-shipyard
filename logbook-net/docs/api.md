@@ -6,10 +6,10 @@ This guide uses the Local API host. Production examples need the production host
 
 ## Start the host and find the URL
 
-Start the Local API host with `agent-logbook start`. No other command starts it, so a command that needs the host fails while it does not run.
+Start the Local API host with `alog start`. No other command starts it, so a command that needs the host fails while it does not run.
 
 ```sh
-agent-logbook start
+alog start
 ```
 
 The command starts the host in the background, prints the URL, and returns. The host serves the API and the live site at that URL until you stop it. The default port is 48317. Use `--port <port>` for another port. A running host writes `local-api.discovery.json` in the `logbook/` subfolder of the Shipyard data folder. The file holds `url`, `port`, `processId`, `toolVersion`, `startedAt`, and `stopping`.
@@ -17,8 +17,8 @@ The command starts the host in the background, prints the URL, and returns. The 
 Control the background host with:
 
 ```sh
-agent-logbook status
-agent-logbook stop
+alog status
+alog stop
 ```
 
 `status` never starts a host. `stop` lets active requests finish before the host ends. To use a new tool version or a new database setting, run `stop`, then `start`.
@@ -85,8 +85,8 @@ Run it from the `logbook-net` folder. The document describes the `/api` routes, 
 
 Only the Local API host has these endpoints. A deployment does not have them. The routes do not exist there.
 
-- `POST /direct-query` runs one read-only SQL statement. The body is `{"statement":"..."}` and the content type must be `application/json`. Only loopback host names are accepted. The answer is `{"rows":[...]}`. A statement that changes data fails with SQL state `25006`. The command `agent-logbook sql "<statement>"` uses this endpoint.
-- `GET /local/host` and `POST /local/host/stop` control the host. `agent-logbook status` and `agent-logbook stop` use them.
+- `POST /direct-query` runs one read-only SQL statement. The body is `{"statement":"..."}` and the content type must be `application/json`. Only loopback host names are accepted. The answer is `{"rows":[...]}`. A statement that changes data fails with SQL state `25006`. The command `alog sql "<statement>"` uses this endpoint.
+- `GET /local/host` and `POST /local/host/stop` control the host. `alog status` and `alog stop` use them.
 
 ## Production host (available after cutover)
 

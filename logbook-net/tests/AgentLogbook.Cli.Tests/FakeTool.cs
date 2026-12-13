@@ -8,7 +8,7 @@ namespace AgentLogbook.Cli.Tests;
 /// </summary>
 internal static class FakeTool
 {
-	internal static string Path { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "agent-logbook");
+	internal static string Path { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "alog");
 
 	/// <summary>The start info of the tool with its arguments. The caller sets the redirects and the environment.</summary>
 	internal static ProcessStartInfo StartInfo(params string[] arguments)

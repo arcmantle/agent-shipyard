@@ -1,6 +1,6 @@
 # logbook-net
 
-.NET 11 / C# 15 implementation of Logbook, packed as `Arcmantle.AgentLogbook` (command `agent-logbook`).
+.NET 11 / C# 15 implementation of Logbook, packed as `Arcmantle.AgentLogbook` (command `alog`).
 
 ```sh
 dotnet build AgentLogbook.slnx
@@ -15,14 +15,14 @@ tests/verify-packed-tool.sh                # required gate: pack, install in an 
 - `build-and-test`: build, `dotnet test --solution` (TUnit, Verify, and Testcontainers PostgreSQL).
 - `packed-tool`: `tests/verify-packed-tool.sh`, then `tests/verify-packed-skeleton.sh` with PostgreSQL (`AGENT_LOGBOOK_LOCAL_PG_URL`). The second script installs the packed tool in an isolated folder and Shipyard data folder and checks:
   - **Startup limit.** `project-identity --json` must have a median of at most 1000 ms (`STARTUP_LIMIT_MS`) over 7 runs, and it must start no Local API host. The result goes to the job summary. The package stays one framework-dependent `any` package. Only a measured failure of this gate allows the approved RID-specific ReadyToRun fallback.
-  - **Skeleton paths.** `start`, `init`, `tool resource_create`, `tool resource_show`, `tool resource_list`, `capabilities`, `status`, and MCP stdio `resource_show`. A command that does not exist must fail. A storage command must fail with the `agent-logbook start` message while no host runs, and must start no host.
+  - **Skeleton paths.** `start`, `init`, `tool resource_create`, `tool resource_show`, `tool resource_list`, `capabilities`, `status`, and MCP stdio `resource_show`. A command that does not exist must fail. A storage command must fail with the `alog start` message while no host runs, and must start no host.
   - **Cleanup.** After `stop` no host process and no discovery file remain.
 - `kanban-assets`: runs `bun tools/export-kanban-assets.ts --check`.
 - `browser-workflows`: the browser workflow tests of `web/site` (see "Browser workflow tests" below).
 
 Run the skeleton script alone with `AGENT_LOGBOOK_LOCAL_PG_URL=<postgres url of an empty database owner without superuser right> tests/verify-packed-skeleton.sh`.
 
-The package is one framework-dependent `any` tool. It has no RID-specific or Native AOT build and only the `agent-logbook` command.
+The package is one framework-dependent `any` tool. It has no RID-specific or Native AOT build and only the `alog` command.
 
 Guides (install, MCP, auth, API, local development, database): [docs/README.md](docs/README.md). Install, update, and PATH instructions: [docs/installation.md](docs/installation.md). `tests/verify-install-guide.sh` checks that guide against the pack metadata.
 
@@ -52,31 +52,31 @@ The first input that gives a project wins:
 3. `AGENT_ISSUES_PROJECT_IDENTITY`
 4. the project map: the longest folder of the map that is the current folder or a parent of it
 
-A folder that none of these names has no project, and the command stops. In a terminal, the command first asks which project the folder is in and saves the answer. Without a terminal (MCP, scripts, or any run with redirected standard input or output) the error tells the caller to ask the user and to run `agent-logbook project add <project> <folder>`. The old inputs (`.agent-shipyard.json`, `.agent-issues`, the Git remote name, `package.json`, the folder name) are not read.
+A folder that none of these names has no project, and the command stops. In a terminal, the command first asks which project the folder is in and saves the answer. Without a terminal (MCP, scripts, or any run with redirected standard input or output) the error tells the caller to ask the user and to run `alog project add <project> <folder>`. The old inputs (`.agent-shipyard.json`, `.agent-issues`, the Git remote name, `package.json`, the folder name) are not read.
 
-- `agent-logbook project add <project> [folder]` adds a folder to a project. A new name makes a new project entry. A folder that is in another project is refused.
-- `agent-logbook project list` lists the projects and their folders. A folder that does not exist is marked `(missing)`.
-- `agent-logbook project remove <project> [folder]` removes a folder, or the whole project, from the map. The records in the tracker stay.
-- `agent-logbook project-identity [--json]` prints the project of the current folder, the source (`option`, `environment` or `map`) and the folder of the map that matched. It starts no API host and needs no database.
+- `alog project add <project> [folder]` adds a folder to a project. A new name makes a new project entry. A folder that is in another project is refused.
+- `alog project list` lists the projects and their folders. A folder that does not exist is marked `(missing)`.
+- `alog project remove <project> [folder]` removes a folder, or the whole project, from the map. The records in the tracker stay.
+- `alog project-identity [--json]` prints the project of the current folder, the source (`option`, `environment` or `map`) and the folder of the map that matched. It starts no API host and needs no database.
 
 The resolver is `AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver` and the map is `ProjectMap`. Result files still go to `.agent-logbook/out/` in the workspace root (the first folder upward with `.git` or `pnpm-workspace.yaml`); that root does not decide a project.
 
 ## help, schema, capabilities
 
 ```sh
-agent-logbook                                   # general help (same as `help`)
-agent-logbook help [command] [--json] [--pretty]
-agent-logbook <command> --help                  # same text as `help <command>`
-agent-logbook schema [--json] [--pretty]
-agent-logbook capabilities [--json] [--pretty]
-agent-logbook --version
+alog                                            # general help (same as `help`)
+alog help [command] [--json] [--pretty]
+alog <command> --help                  # same text as `help <command>`
+alog schema [--json] [--pretty]
+alog capabilities [--json] [--pretty]
+alog --version
 ```
 
 These commands read the tool only. They start no API host and need no workspace or database.
 
 - `help` lists the commands that this release implements. `schema` prints the workflow schema (entity kinds, status flows, relations, and the context, comment and Plan-entry records). `capabilities` prints both in one payload (`{ "help": ..., "schema": ... }`).
-- An invalid option or argument prints one line to stderr, prints nothing to stdout, and exits 1: `agent-logbook: unknown option '--bogus' for schema. Use schema --help.` An unknown command fails the same way. No placeholder command succeeds.
-- Running `agent-logbook` with no command prints the general help and exits 0.
+- An invalid option or argument prints one line to stderr, prints nothing to stdout, and exits 1: `alog: unknown option '--bogus' for schema. Use schema --help.` An unknown command fails the same way. No placeholder command succeeds.
+- Running `alog` with no command prints the general help and exits 0.
 
 ### Command model
 
@@ -86,7 +86,7 @@ Add a command to `CliApp.Catalog`. Add tests for its help and its output to `tes
 
 ### Native command and host program
 
-`agent-logbook` is a native AOT program, so a call starts in about 25 ms (a managed start takes about 90 ms). Two programs make the tool:
+`alog` is a native AOT program, so a call starts in about 25 ms (a managed start takes about 90 ms). Two programs make the tool:
 
 - `src/AgentLogbook.Tool` is the native program and the tool package. It runs the command line (`src/AgentLogbook.Cli`, a library), the MCP server (`--mcp`, `tool`) and the client of the Local API host. It has no ASP.NET, no PostgreSQL and no Dapper.
 - `src/AgentLogbook.LocalHost` is the managed host program. It is the same command line with the two server commands switched on: `start --foreground` (the Local API host) and `kanban --serve`. The native program starts it in the background as `dotnet host/AgentLogbook.LocalHost.dll start --foreground`. It ships in the folder `host` next to the native program (see `ToolLaunch`). `dotnet run --project src/AgentLogbook.LocalHost` runs the whole command line from source.
@@ -120,7 +120,7 @@ docker compose -f docker/compose.yaml up -d
 
 ## start
 
-`agent-logbook start [--port <port>]` starts the Local API host in the background. The host serves the API and the live site on one port. It runs until `agent-logbook stop`. The default port is 48317. It is an uncommon port, so it does not clash with other local servers. `--port` sets another port. No other command starts the host.
+`alog start [--port <port>]` starts the Local API host in the background. The host serves the API and the live site on one port. It runs until `alog stop`. The default port is 48317. It is an uncommon port, so it does not clash with other local servers. `--port` sets another port. No other command starts the host.
 
 The hidden option `--foreground` runs the host in the current process. The background start runs `start --foreground --port <port>` as a detached child. The host runs the shared `AgentLogbook.Api` host with the PostgreSQL that is selected as described above.
 
@@ -133,7 +133,7 @@ The live site is served at the URL of the host for as long as the host runs. It 
 
 When a host already runs, `start` prints its URL, starts nothing, and exits with 0 (JSON: `started` is `false`). When `--port` names another port than the running host, `start` fails and says to run `stop` first.
 
-A start that fails prints `agent-logbook start: ...` on stderr, exits with 1, and leaves no discovery file. The message holds the last lines that the host wrote to `local-api.log`. The host has no idle time limit. A termination signal (SIGINT, SIGTERM) removes the discovery file, stops the API, and exits with 0. The host ignores SIGHUP, so a closed terminal does not stop it. A host that is killed leaves its file, so a client must check `/health/ready` and the process.
+A start that fails prints `alog start: ...` on stderr, exits with 1, and leaves no discovery file. The message holds the last lines that the host wrote to `local-api.log`. The host has no idle time limit. A termination signal (SIGINT, SIGTERM) removes the discovery file, stops the API, and exits with 0. The host ignores SIGHUP, so a closed terminal does not stop it. A host that is killed leaves its file, so a client must check `/health/ready` and the process.
 
 | Route | Answer |
 | --- | --- |
@@ -150,23 +150,23 @@ No-auth mode is not a setting. `LocalNoAuthProvider.Enable` is the only way to c
 - `HttpStore` sends every call as one JSON-RPC 2.0 `POST /rpc`. `params` is left out when absent, and JSON `null` values stay in `params` and in results. A JSON-RPC error becomes an `RpcException` (`AgentLogbook.Core.Rpc`): its subclass follows the shape of the error `data` (entity, issue comment, Plan entry, context and context term conflicts, entity and context revision errors, completion observation conflict), and every other error is an `RpcServerException`. `ErrorData` always holds the raw `data`.
 - Request headers: `Authorization: Bearer <token>` only when a token exists (the local login has none), `x-agent-logbook-project-identity`, `x-agent-logbook-workspace-root`, and `x-agent-logbook-correlation-id` when set. The client sends no build-hash header and no database-path header.
 - Failures are explicit: `HttpStoreTransportException` (no HTTP answer), `HttpStoreStatusException` (HTTP status that is not a success, even with an RPC body), `HttpStoreProtocolException` (body is not a JSON-RPC response).
-- `BackendRouter.ResolveAsync` chooses the backend of one process and only reads. `AGENT_LOGBOOK_API_URL` (absolute http or https URL) overrides the active backend for that process; it reads neither the discovery file nor saved state, and a bad value is an error, not a fall back to local. Without it, an active remote saved login (see Saved logins) goes to its service URL with its access token, and the permanent default `local login` uses the host of `local-api.discovery.json` when its process is alive and the host answers `/health/live`. No route writes the saved login selection or the discovery file; the only saved login write is the renewed access token of the active remote login. The router never starts a host. When no host runs, `LocalApiUnavailableException` says that no host runs and to run `agent-logbook start`.
+- `BackendRouter.ResolveAsync` chooses the backend of one process and only reads. `AGENT_LOGBOOK_API_URL` (absolute http or https URL) overrides the active backend for that process; it reads neither the discovery file nor saved state, and a bad value is an error, not a fall back to local. Without it, an active remote saved login (see Saved logins) goes to its service URL with its access token, and the permanent default `local login` uses the host of `local-api.discovery.json` when its process is alive and the host answers `/health/live`. No route writes the saved login selection or the discovery file; the only saved login write is the renewed access token of the active remote login. The router never starts a host. When no host runs, `LocalApiUnavailableException` says that no host runs and to run `alog start`.
 
 ### Starting the Local API host
 
-Only `agent-logbook start` starts the host. A command or an MCP tool that opens a store never starts it: it fails with `No Local API host is running ... Start it with 'agent-logbook start'`. Commands that open no store (`project-identity`, `help`, `schema`, `capabilities`, the MCP `project_identity` tool) never need the host.
+Only `alog start` starts the host. A command or an MCP tool that opens a store never starts it: it fails with `No Local API host is running ... Start it with 'alog start'`. Commands that open no store (`project-identity`, `help`, `schema`, `capabilities`, the MCP `project_identity` tool) never need the host.
 
-- `LocalApiStarter` runs `agent-logbook start --foreground --port <port>` through `/bin/sh`, which appends the output of the host to `local-api.log` and detaches its input before it becomes the host. The host outlives the command, and it has no idle shutdown. The child gets `AGENT_SHIPYARD_HOME` and `AGENT_LOGBOOK_LOCAL_PG_URL` from the lookup of the caller (the second is removed from the child when the lookup has none). The shell sets INT and HUP to ignored before it becomes the host, so Ctrl-C or a closed terminal does not stop it; a termination signal (TERM) still does. The log is bounded per start: it is emptied before a start when it is larger than 256 KiB, and a running host appends to it without a further limit (the host writes one line at start).
+- `LocalApiStarter` runs `alog start --foreground --port <port>` through `/bin/sh`, which appends the output of the host to `local-api.log` and detaches its input before it becomes the host. The host outlives the command, and it has no idle shutdown. The child gets `AGENT_SHIPYARD_HOME` and `AGENT_LOGBOOK_LOCAL_PG_URL` from the lookup of the caller (the second is removed from the child when the lookup has none). The shell sets INT and HUP to ignored before it becomes the host, so Ctrl-C or a closed terminal does not stop it; a termination signal (TERM) still does. The log is bounded per start: it is emptied before a start when it is larger than 256 KiB, and a running host appends to it without a further limit (the host writes one line at start).
 - The command waits until the discovery file names a live process and that host answers `/health/live`, for at most 60 seconds.
 - One host only: the host takes `local-api.start.lock` and refuses to start while the discovery file names a live host.
-- A host keeps the tool version that started it. After you install another version, run `agent-logbook stop` and `agent-logbook start`. No request replaces a running host.
+- A host keeps the tool version that started it. After you install another version, run `alog stop` and `alog start`. No request replaces a running host.
 - Stale state: the discovery file of a dead process is ignored and `start` replaces it. A discovery file of a live process whose host does not answer is not used and is not replaced; the command reports that the host does not answer.
 - A failed start is an error, never a success and never an endless wait: the child ended (`The Local API host did not start. The process ended with exit code N. It wrote: <last 4 KiB of this start's output on one line> (log: <path>)`), or the host was not ready in time (the unpublished child is stopped).
-- Windows is not supported yet for the background start: the error says to run `agent-logbook start --foreground` in a terminal that stays open.
+- Windows is not supported yet for the background start: the error says to run `alog start --foreground` in a terminal that stays open.
 
 ### status and stop
 
-`agent-logbook status` and `agent-logbook stop` show and end the Local API host. They take no argument. `--json` and `--pretty` work as in other commands. No daemon command, token or idle setting exists.
+`alog status` and `alog stop` show and end the Local API host. They take no argument. `--json` and `--pretty` work as in other commands. No daemon command, token or idle setting exists.
 
 The state comes from `local-api.discovery.json` and from the host itself. The host answers `GET /local/host` with `{"processId":<id>,"toolVersion":"<version>"}`. It is the host of the file only when that process ID equals the one in the file. Both control routes exist only in the Local API host (no-auth provider with a stop handler); a deployment has no such route.
 
@@ -177,7 +177,7 @@ The state comes from `local-api.discovery.json` and from the host itself. The ho
 | `stopping` | The host was asked to stop and finishes its active requests. Its file stays until the process ends. |
 | `stale` | The file does not describe a running host: its process has ended, or the process runs but nothing at the URL answers as that process, or the file cannot be read. The JSON has a `reason`. |
 
-- `status` never starts a host and never writes a file. Human output: the line `Local API host: running`, then aligned lines for `URL`, `Site`, `Process`, `Version` (a development hash is cut to 12 characters) and `Started` (local time and age); `start` prints `Local API host: started` and the same lines; `No Local API host is running. Start it with 'agent-logbook start'.`, or `The Local API host state is stale. <reason>`. JSON: `command`, `state`, and for a readable file `url`, `port`, `processId`, `toolVersion`, `startedAt`, and for a stale state `reason`. Exit code 0 for `running`, `stopping` and `stopped`, 1 for `stale`.
+- `status` never starts a host and never writes a file. Human output: the line `Local API host: running`, then aligned lines for `URL`, `Site`, `Process`, `Version` (a development hash is cut to 12 characters) and `Started` (local time and age); `start` prints `Local API host: started` and the same lines; `No Local API host is running. Start it with 'alog start'.`, or `The Local API host state is stale. <reason>`. JSON: `command`, `state`, and for a readable file `url`, `port`, `processId`, `toolVersion`, `startedAt`, and for a stale state `reason`. Exit code 0 for `running`, `stopping` and `stopped`, 1 for `stale`.
 - `stop` sends `POST /local/host/stop` (JSON content type, loopback host name) to the host of the file. The host answers 202, stops taking new requests, marks its discovery file `stopping`, lets the active requests finish, removes the file, and ends. The command waits for the process to end, at most 60 seconds, and prints `Stopped the Local API host (process <id>).` JSON adds `stoppedProcessId` and `state` `stopped`. A repeated stop, or a stale file of an ended process, changes nothing, prints `No Local API host is running.` and exits with 0. The file of an ended process stays; the next `start` replaces it.
 - `stop` refuses, with exit code 1 and without a signal, kill or file change, when a live process holds the file but does not answer as the host (another program that reuses the process ID, or a host that hangs). The same holds when the host refuses the stop request. No process is stopped by its process ID, so an unrelated process is never killed and never adopted.
 - While a stopped host drains, its discovery file stays and says `stopping`: `status` reports `stopping`, and a repeated `stop` waits for the same drain without a second request.
@@ -188,15 +188,15 @@ The override carries no token, so it serves the unauthenticated development and 
 
 ## init
 
-`agent-logbook init [--json] [--pretty]` opens the workspace of the current folder on the API host that the routing above selects. It prints `Initialized data store at <dbPath>`, or `{"command":"init","dbPath":"<dbPath>","status":"ok"}`. `dbPath` is the API URL. A repeat run prints the same and changes nothing.
+`alog init [--json] [--pretty]` opens the workspace of the current folder on the API host that the routing above selects. It prints `Initialized data store at <dbPath>`, or `{"command":"init","dbPath":"<dbPath>","status":"ok"}`. `dbPath` is the API URL. A repeat run prints the same and changes nothing.
 
 The command sends one RPC call, `initializeWorkspace`, with the resolved project identity in `x-agent-logbook-project-identity`. The tenant comes from the login (the Local API host: `local-<OS user name>`), never from the body. `WorkspaceInitializer` (`AgentLogbook.Storage.Postgres/Workspaces`) runs the call in one transaction that is scoped to the tenant for row-level security:
 
 1. It seeds the per-kind counters and the default project and epic. Their IDs derive from the aliases `PROJ0` and `EPIC0` with the entity namespace, and they have the titles `Default Project` and `Default Epic`, the literal content hashes of those titles, an empty generated body, and null authors.
 2. Without an identity it stops there. The default project is the workspace.
-3. With an identity, it takes a transaction-scoped advisory lock for tenant and identity, then picks the project by stable ID or reference, then by normalized title (`PathSegment.Sanitize`). Two matches are an error (`Ambiguous project identity ...`). A stable ID or reference that matches nothing is an error (`Cannot resolve project identity ...`) and rolls the whole call back. A name that matches no project is also an error (`There is no project "<name>" in tenant <tenant>. Create it with: agent-logbook project add <name> [folder]`). `initializeWorkspace` and every other call make no project, so a wrong name never makes a wrong project.
+3. With an identity, it takes a transaction-scoped advisory lock for tenant and identity, then picks the project by stable ID or reference, then by normalized title (`PathSegment.Sanitize`). Two matches are an error (`Ambiguous project identity ...`). A stable ID or reference that matches nothing is an error (`Cannot resolve project identity ...`) and rolls the whole call back. A name that matches no project is also an error (`There is no project "<name>" in tenant <tenant>. Create it with: alog project add <name> [folder]`). `initializeWorkspace` and every other call make no project, so a wrong name never makes a wrong project.
 
-The RPC method `createProject` is the only call that makes a project. It takes the name from the same header, registers a project with that title, a random stable ID, and its own `Default Epic` joined by a `contains` relation, and opens the project when it exists. It is safe to repeat and safe to run at the same time. Only `agent-logbook project add` and the prompt for an unknown folder call it. `project add` calls it before it writes the project map, so the map never names a project that failed to be made. The method needs the write level.
+The RPC method `createProject` is the only call that makes a project. It takes the name from the same header, registers a project with that title, a random stable ID, and its own `Default Epic` joined by a `contains` relation, and opens the project when it exists. It is safe to repeat and safe to run at the same time. Only `alog project add` and the prompt for an unknown folder call it. `project add` calls it before it writes the project map, so the map never names a project that failed to be made. The method needs the write level.
 
 The result is `InitializedWorkspace`: the tenant, the project and its epic (`id`, `reference`, `shortReference`, `title`), `created`, and the default project and epic. `created` is true when the call adds the project it returns: the new project for `createProject`, the default project when there is no identity (so also for the first call on a new tenant).
 
@@ -204,7 +204,7 @@ The command has these properties:
 
 - `init` calls `initializeWorkspace`. This is the only open step of the client. It makes no project: use `project add` for a new project.
 - There is no `--db` option and no `--project-identity` option. The project comes from the project map described under Projects.
-- An error prints one line (`agent-logbook init: <message>`, or `{"error":"<message>"}` with `--json`) on stderr and exits 1.
+- An error prints one line (`alog init: <message>`, or `{"error":"<message>"}` with `--json`) on stderr and exits 1.
 - `/rpc` has no `daemonHealth` method and no build-hash version check. A request that the auth provider denies always gets `Invalid or expired bearer token.`.
 - `/rpc` answers a failure of a database or program with the fixed message `Internal error.`. Only the messages of workspace errors reach the caller.
 
@@ -212,7 +212,7 @@ The command has these properties:
 
 ## Entity records
 
-The basic entity records. Five RPC methods, all through `HttpStore`. The CLI has no command for each record operation: use the MCP tool, or run it with `agent-logbook tool <name> '<json>'` (see "Tool command" below).
+The basic entity records. Five RPC methods, all through `HttpStore`. The CLI has no command for each record operation: use the MCP tool, or run it with `alog tool <name> '<json>'` (see "Tool command" below).
 
 | RPC method | MCP tool | What it does |
 | --- | --- | --- |
@@ -267,8 +267,8 @@ More properties of the lifecycle:
 - `resource_list` lists the `orphanEntity`, `planEntry`, `context` and `comment` resources.
 - The issue comment resource (`resource: "comment"`) is available in `resource_list` (`issueId`; every comment, oldest first, in one result), `resource_history` (`action: "list"`, `commentId`), `resource_edit` (`commentId`, `body`, optional `referencedIssueIds`, `expectedRevision`, `expectedContentHash`) and `resource_delete` (`action: "delete"` with the expected revision and content hash; no inspection and no token). A comment summary and a revision entry never hold a body. Their `reads` name `resource_body`.
 - `resource_show` and `resource_history` read the Plan entry resource too (`resource: "planEntry"`). The summary and the revision list never hold a body. The details view returns the metadata as JSON (a result file when it is large). The `reads` name `resource_body`. An error text that is too long for the response names the `resource_show` tool. `resource_history` checks `entityId` and a positive `revision` itself and reports a bad request with an "Invalid resource_history input" message.
-- `resource_show`, `resource_list` and `resource_history` read the glossary resources too. `resource: "context"` with an optional `scopeRef` shows a glossary with its terms (no summary text, no definitions). `resource: "contextTerm"` with `term` shows one term. `resource_list` with `resource: "context"` and `view` `list` (default) or `directory` lists the glossaries, or the merged directory, in key order, in one result. `resource_history` with `action: "revision"` and a positive `revision` reads the metadata of one revision of a glossary or a term. The `reads` name `resource_body`, and a `details` read that runs `resource_show` through `agent-logbook tool`. `resource_body` with `resource: "context"` (optional `scopeRef`) or `"contextTerm"` (`term`) reads the summary text or the definition, current or of one `revision`, as a metadata text block and a Markdown text block (a result file when the text is large). Its metadata block names `resource`, `reference`, `revision`, `contextKey` and `term` (no tenant ID and no workspace scope). `resource_create` with `resource: "context"` saves the title and the summary of a glossary (`expectedRevision` and `expectedContentHash` update an existing one). `resource_delete` with `resource: "contextTerm"` and `action: "delete"` removes a term (it stays as a tombstone; an existing term needs `expectedRevision` and `expectedContentHash`). `resource_create` also creates an entity (`kind`, `title`, optional `body`, `parentId`, `status`, `category`, `priority`, `type`, `links`), an issue comment (`issueId`, `body`, optional `referencedIssueIds`) and a Plan entry (`planId`, `role`, `body`, optional `scopeDirection`, `referencedEntityIds`, `supersededEntryIds`). A field of another resource, an empty text and an unknown role are errors with the validation text of the schema library. `resource_delete` has no inspect step for a term.
-- `resource_show` reads the issue-breakdown drafts too: `resource: "issueBreakdown"` with `action: "show"` and `draftId`, or `action: "latest"` and `targetId` (the active draft of an initiative or user story). The result is `{draft, reads}`: the draft without its `issues` list, and a `details` read that runs `issue_breakdown_preview` with the draft ID through `agent-logbook tool` (the preview holds the issues). A request with a field of the other action, or with an unknown draft, is an error result.
+- `resource_show`, `resource_list` and `resource_history` read the glossary resources too. `resource: "context"` with an optional `scopeRef` shows a glossary with its terms (no summary text, no definitions). `resource: "contextTerm"` with `term` shows one term. `resource_list` with `resource: "context"` and `view` `list` (default) or `directory` lists the glossaries, or the merged directory, in key order, in one result. `resource_history` with `action: "revision"` and a positive `revision` reads the metadata of one revision of a glossary or a term. The `reads` name `resource_body`, and a `details` read that runs `resource_show` through `alog tool`. `resource_body` with `resource: "context"` (optional `scopeRef`) or `"contextTerm"` (`term`) reads the summary text or the definition, current or of one `revision`, as a metadata text block and a Markdown text block (a result file when the text is large). Its metadata block names `resource`, `reference`, `revision`, `contextKey` and `term` (no tenant ID and no workspace scope). `resource_create` with `resource: "context"` saves the title and the summary of a glossary (`expectedRevision` and `expectedContentHash` update an existing one). `resource_delete` with `resource: "contextTerm"` and `action: "delete"` removes a term (it stays as a tombstone; an existing term needs `expectedRevision` and `expectedContentHash`). `resource_create` also creates an entity (`kind`, `title`, optional `body`, `parentId`, `status`, `category`, `priority`, `type`, `links`), an issue comment (`issueId`, `body`, optional `referencedIssueIds`) and a Plan entry (`planId`, `role`, `body`, optional `scopeDirection`, `referencedEntityIds`, `supersededEntryIds`). A field of another resource, an empty text and an unknown role are errors with the validation text of the schema library. `resource_delete` has no inspect step for a term.
+- `resource_show` reads the issue-breakdown drafts too: `resource: "issueBreakdown"` with `action: "show"` and `draftId`, or `action: "latest"` and `targetId` (the active draft of an initiative or user story). The result is `{draft, reads}`: the draft without its `issues` list, and a `details` read that runs `issue_breakdown_preview` with the draft ID through `alog tool` (the preview holds the issues). A request with a field of the other action, or with an unknown draft, is an error result.
 
 ## Search
 
@@ -292,7 +292,7 @@ The RPC methods `listTenants`, `renameTenant` and `deleteTenant`, the commands `
 
 ## Local SQL access
 
-The command `agent-logbook sql <statement>` is in `SqlCommand.cs` and calls `HttpStore.DirectQueryAsync`, which posts to `/direct-query` of the Local API host.
+The command `alog sql <statement>` is in `SqlCommand.cs` and calls `HttpStore.DirectQueryAsync`, which posts to `/direct-query` of the Local API host.
 
 - The access check is the host mode. Only the explicitly enabled local no-auth provider maps `/direct-query` (`DirectQueryTests` in the API tests); a deployment host answers 404, and the command then fails with `Direct SQL is available only on the Local API host in local no-auth mode.` A remote saved login routes to a deployment host, which has no direct query endpoint, so the command stops with the same message.
 - The host runs the statement in a read-only transaction with a 30 second limit and 10 000 rows at most. The command prints `{ "rows": [...] }` with `--json`, and an indented array without it.
@@ -344,19 +344,19 @@ A result is returned inline when its text has at most 2048 UTF-8 bytes (`ResultF
 
 ## Tool command
 
-`agent-logbook tool` runs an MCP tool from the command line, with the same name, the same JSON input and the same result as the MCP server. An agent that cannot reach the MCP server uses it instead.
+`alog tool` runs an MCP tool from the command line, with the same name, the same JSON input and the same result as the MCP server. An agent that cannot reach the MCP server uses it instead.
 
-- `agent-logbook tool --list` lists the tools. `agent-logbook tool <name> --schema` shows the input schema of one tool.
-- `agent-logbook tool <name> '<json>'` runs a tool. `-` reads the JSON from the standard input, and no input means `{}`. The names are the MCP names with underscores, for example `resource_show`.
+- `alog tool --list` lists the tools. `alog tool <name> --schema` shows the input schema of one tool.
+- `alog tool <name> '<json>'` runs a tool. `-` reads the JSON from the standard input, and no input means `{}`. The names are the MCP names with underscores, for example `resource_show`.
 - The output is the text blocks of the MCP result. A large result goes to a result file, and the output is the description of the file (see "Result files"). A tool error gives exit code 1 and the message on the standard error.
 - One code path: the command starts the server of `AgentLogbookMcp` in the process and calls it as an MCP client over an in-memory pipe. The client sends no workspace roots, so the workspace is the working directory.
 - The command is handled before the command parser, so it is not in `help`, `schema` or `capabilities`.
 
 ## MCP server
 
-`agent-logbook --mcp [--project-identity <identity>]` runs the MCP server on standard input and output. Hosts start this installed command through plugin configuration or by hand; there is no `dnx` launch path, no `mcp` subcommand and no proxy. `--mcp` is special only as the first argument: the entry point starts the server before the command parser is built, and `agent-logbook schema --mcp` is an unknown option like any other. Another argument after `--mcp` prints `agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]` on stderr and exits 1.
+`alog --mcp [--project-identity <identity>]` runs the MCP server on standard input and output. Hosts start this installed command through plugin configuration or by hand; there is no `dnx` launch path, no `mcp` subcommand and no proxy. `--mcp` is special only as the first argument: the entry point starts the server before the command parser is built, and `alog schema --mcp` is an unknown option like any other. Another argument after `--mcp` prints `agent-logbook: Usage: --mcp [--project-identity <projectIdentity>]` on stderr and exits 1.
 
-`AgentLogbook.Mcp` uses ModelContextProtocol 2.x over the stdio transport. The server reports `agent-logbook` and the tool version as its server info, and lists its tools. Run `agent-logbook tool --list` to see them.
+`AgentLogbook.Mcp` uses ModelContextProtocol 2.x over the stdio transport. The server reports `agent-logbook` and the tool version as its server info, and lists its tools. Run `alog tool --list` to see them.
 
 Two examples:
 
@@ -365,14 +365,14 @@ Two examples:
 | `project_identity` | `{projectIdentity, workspaceRoot}` of the session |
 | `resource_show` | `{entity, reads}` for `request: {resource: "entity", reference}`: the entity metadata without `body` and `bodySource`, and the follow-up reads |
 
-- **Session workspace.** The first `file:` root that the host lists is the workspace. Without the roots capability, a failed roots request or no file root, the folder of the process is the workspace. The project is `--project` (or `--project-identity`) when given, else the project of the workspace from the project map (Projects above). A workspace that is not in the map gives an error that tells the agent to ask the user and run `agent-logbook project add`.
+- **Session workspace.** The first `file:` root that the host lists is the workspace. Without the roots capability, a failed roots request or no file root, the folder of the process is the workspace. The project is `--project` (or `--project-identity`) when given, else the project of the workspace from the project map (Projects above). A workspace that is not in the map gives an error that tells the agent to ask the user and run `alog project add`.
 - **Store.** `resource_show` opens the store through `WorkspaceStore` (`AgentLogbook.Client`), the same routing, identity and `HttpStore` as the CLI. It reads the entity with `getEntityDetails`.
 - **Errors.** A failure that the user can fix (a Local API host that cannot start, an unknown entity, an API error) is a tool result with `isError` and one line of text. A result over 65536 bytes is replaced by the fixed oversize text. A defect is not hidden.
 - **Protocol output.** Standard output holds protocol messages only. The server writes no logs, and no CLI rendering runs. A host that closes the input ends the session with exit code 0.
 
 More properties of the MCP server:
 
-- The `reads` of an entity name `resource_body` and `relation_query`. The `details` read is the command line `agent-logbook tool resource_show <json>` for the same entity: `{ "command": "agent-logbook", "arguments": ["tool", "resource_show", "<json input>"] }`.
+- The `reads` of an entity name `resource_body` and `relation_query`. The `details` read is the command line `alog tool resource_show <json>` for the same entity: `{ "command": "alog", "arguments": ["tool", "resource_show", "<json input>"] }`.
 - `entity_next_work` returns `initiative`, `available` (at most `limit` candidates), `blocked` (every unfinished issue with open blockers), `counts` and `hasMore`. Each item has `issue`, `unfinishedUnblockCount`, `blockers` and `unblocks`, the same data that the removed `next-work` command printed. `NextWork` (`AgentLogbook.Client`) derives it. `McpServerTests` covers it.
 - `context_search` with `termsOnly: true` returns only `query`, `view`, `conflictsOnly`, `terms` and `duplicateTerms`. It does not return the `shared` and `initiatives` sections. This is the filter of the removed `context search --terms-only` command.
 - The tool list has no `execution` field and no `$schema` in the tool schemas.
@@ -465,9 +465,9 @@ The commands `auth list`, `auth login`, `auth logout`, `auth status` and `auth s
 
 ## Cloud migrate
 
-The command `agent-logbook cloud migrate [--dry-run]` is in `src/AgentLogbook.Cli/Cloud`.
+The command `alog cloud migrate [--dry-run]` is in `src/AgentLogbook.Cli/Cloud`.
 
-- It is a one-time, push-only move of the whole local tenant into the empty tenant of the active remote saved login. It needs an active remote saved login. Without one it fails before it calls any host: `Synchronization requires an active remote saved login. Run "agent-logbook auth switch <name>" or "agent-logbook auth login" first.`
+- It is a one-time, push-only move of the whole local tenant into the empty tenant of the active remote saved login. It needs an active remote saved login. Without one it fails before it calls any host: `Synchronization requires an active remote saved login. Run "alog auth switch <name>" or "alog auth login" first.`
 - The source is the local login (the Local API host, started when none runs) or the process override `AGENT_LOGBOOK_API_URL`. The router gets no saved logins for the source, so the destination login never routes the read. The destination is the service URL, the tenant and the access token of the saved login (renewed first when it is near its end).
 - The command reads `exportMigrationBundle` and `countMigrationRecords` of the source and refuses a bundle of more than 49 MB. With `--dry-run` it stops there and prints the local counts. Otherwise it calls `importMigrationBundle` on the destination and compares the counts of both sides (`MigrationRecordCounts.Differences`). It exits with 1 when a count differs.
 - The output has the fields `command`, `dryRun`, `cloudApiUrl`, `tenantId`, `bytes`, `local`, `cloud` (not with `--dry-run`) and `mismatched`. The human output has one line for each feature.
@@ -503,7 +503,7 @@ The plugin works with Claude Code, GitHub Copilot, Codex and Antigravity. `Plugi
 - The tool version, the plugin version in the manifests, and the release instruction version (`PluginPackage.Bundle.Version`) are one value.
 - Files of the plugin folder: `README.md`; a loader `skills/<name>/SKILL.md` for each skill; the agent loaders `agents/agent-logbook.md` (Claude and Antigravity), `agents/copilot/agent-logbook.agent.md` and `com.github.copilot/agents/agent-logbook.agent.md`; the manifests `plugin.json` (portable, read by Codex), `.claude-plugin/plugin.json`, `.plugin/plugin.json` (Copilot) and `.antigravity-plugin/plugin.json` (Antigravity; its schema allows no other top-level key than the documented ones); the MCP files `mcp.json`, `.mcp.json` and `mcp_config.json` (Antigravity; no `type`); the local marketplaces `.claude-plugin/marketplace.json`, `.github/plugin/marketplace.json` and `.agents/plugins/marketplace.json` (Codex), all with source `./`. Antigravity has no marketplace file. There is no `instruction-defaults.json`: the tool embeds the instructions.
 - A loader is the frontmatter of its source and the procedure to call the MCP tool `instruction_retrieve` with its key. It is smaller than 2000 characters; the generation fails if one is not, or if a source has no frontmatter.
-- MCP starts the installed command `agent-logbook` with the arguments `["--mcp"]`, not a proxy and not `dnx`.
+- MCP starts the installed command `alog` with the arguments `["--mcp"]`, not a proxy and not `dnx`.
 
 ### plugin install
 
@@ -514,7 +514,7 @@ The plugin works with Claude Code, GitHub Copilot, Codex and Antigravity. `Plugi
 - Output: human `Installed the Agent Logbook plugin <version> in <folder>.` or `... is up to date.`; JSON `command`, `folder`, `version`, `changed`, `written`, `removed`.
 - Host options: `--host copilot|claude` runs `<host> plugin marketplace list --json`, then `plugin marketplace add <plugin folder>` (or `plugin marketplace update agent-logbook` when the host already lists that marketplace), then `plugin install agent-logbook@agent-logbook` (Claude adds `--scope user`). `--host codex` runs `codex plugin marketplace add <plugin folder>` and prints the next step: install the plugin from the Plugins directory in Codex. `--host antigravity` runs `agy plugin install <plugin folder>`. A host command with a non-zero exit code fails the install. The folder is written first, so a host failure leaves a valid folder. JSON output adds `hosts` (the hosts that got the plugin), `hostCommands` and `nextSteps`. Tests use a fake host runner (`IPluginHostRunner`) and temporary folders; they never start a real host (`PluginHostOptionTests`). VS Code is not supported.
 - Without `--host`, a terminal shows a checkbox list (Spectre.Console `MultiSelectionPrompt`) of the hosts whose command (`claude`, `copilot`, `codex`, `agy`) is a file in `PATH`. All are selected; space toggles, enter installs in the selected hosts. With no host in `PATH` it prints that and installs in none. With `--json`, or when input or output is redirected, nothing is asked and no host is installed, so a script never waits. `IPluginHostSelector` is the seam; tests use a fake selector, so no test waits for a key. Each selected host is tried. When one fails, the others still run and the command exits with 1 and names the failed hosts and the hosts that worked.
-- Version warning: when `agent-logbook --mcp` starts and `logbook/plugin/plugin.json` (name `agent-logbook`) has a version other than the tool version, the server prints `agent-logbook: warning: ...` on stderr. It never rewrites the folder (`PluginVersionCheck`). A missing folder or a foreign manifest gives no warning.
+- Version warning: when `alog --mcp` starts and `logbook/plugin/plugin.json` (name `agent-logbook`) has a version other than the tool version, the server prints `alog: warning: ...` on stderr. It never rewrites the folder (`PluginVersionCheck`). A missing folder or a foreign manifest gives no warning.
 
 ### plugin export
 
@@ -523,7 +523,7 @@ The plugin works with Claude Code, GitHub Copilot, Codex and Antigravity. `Plugi
 - It uses `CliApp.ReleaseVersion`, so a development build writes the same files as a release build. It writes only the marketplace files and `plugins/agent-logbook/`, and it removes only files in that folder that the package does not have.
 - `--check` writes nothing. It prints the files that differ and exits with 1. A test (`PluginRepositoryTests`) and CI run the same check, so a change to a skill, an agent or the version must come with the regenerated files in the same commit.
 - Users install from the repository: `claude plugin marketplace add <owner>/<repo>`, `copilot plugin marketplace add <owner>/<repo>`, `codex plugin marketplace add <owner>/<repo>`, or `agy plugin install <folder>` in a clone. See `plugin/README.md`.
-- Other hosts: add an MCP server with the command `agent-logbook` and the argument `--mcp` by hand, or copy it from `mcp.json` in the plugin folder.
+- Other hosts: add an MCP server with the command `alog` and the argument `--mcp` by hand, or copy it from `mcp.json` in the plugin folder.
 - Manual release step: a person installs the plugin in each host (`claude`, `copilot`, `codex`, `agy`) from the repository before release, on a machine with those hosts. No automated test does this. The Codex stdio entry (`type: stdio`) and the Antigravity install from a git URL are not checked against the hosts.
 
 Vectors: `contract/test-vectors/instructions.json` is static data. It runs in `tests/AgentLogbook.Instructions.Tests`.
@@ -549,7 +549,7 @@ The edit methods are `saveInstructionSource`, `compareInstructionSource`, `inspe
 - `commitInstructionChanges` checks all changes as one set (a fragment removal is refused while a saved or committed instruction still includes it), then writes them in the order of the request. Nothing is written when one change fails.
 - Every source in a result, and `currentSource` and `defaultSource` in results and error data, has `frontmatter` and `body` apart.
 - The client has `SaveInstructionSourceAsync`, `CompareInstructionSourceAsync`, `InspectInstructionDependenciesAsync`, `CreateInstructionFragmentAsync`, `RemoveInstructionFragmentAsync` and `CommitInstructionChangesAsync`. A refused write throws `InstructionWriteRpcException`, a refused fragment request throws `InstructionFragmentRpcException` (both read from the shape of the error data in `RpcErrorMapper`). Tests: `InstructionEditRpcTests` (real API and PostgreSQL) and `InstructionMethodTests` (client wire).
-- Development release: the Development API host (the Aspire host of development runs) installs `EmbeddedInstructions.CreateBundle(version, development: true)` and reports that `<version>-dev.<sha256>` as its version. A changed embedded text in a persistent database then gets a new release and does not fail the start with `Instruction bundle is immutable`. The tool has a build marker: `AgentLogbook.Cli.csproj` sets the assembly metadata `AgentLogbook.DevelopmentBuild` from the MSBuild property `LogbookDevelopmentBuild`, which is `true` for every configuration except `Release` (a release pack that must count as development sets `-p:LogbookDevelopmentBuild=true`). A development build reports `CliApp.Version` as `<version>-dev.<sha256>` too, so the Local API host (`agent-logbook start`), the discovery file, the host check of the client and the instruction commands all use that one version, and a source-built tool with changed plugin text on a persistent database does not fail with `Instruction bundle is immutable`. A release build keeps its plain version, and a changed text under a release version still fails. Clean-up: when a Local API host starts with a development version, `InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync` removes every other `-dev.<sha256>` release that no override and no history row (of any owner) names as its default. Release rows are never removed. The clean-up needs a login that bypasses row-level security (a superuser, as in `docker/compose.yaml`, or a role with `BYPASSRLS`); with another login it does nothing and old development releases stay. One database must not be shared by development hosts of different builds that run at the same time: a start removes the unused development release of the other build. Test: `LocalApiHostDevelopmentInstructionTests`.
+- Development release: the Development API host (the Aspire host of development runs) installs `EmbeddedInstructions.CreateBundle(version, development: true)` and reports that `<version>-dev.<sha256>` as its version. A changed embedded text in a persistent database then gets a new release and does not fail the start with `Instruction bundle is immutable`. The tool has a build marker: `AgentLogbook.Cli.csproj` sets the assembly metadata `AgentLogbook.DevelopmentBuild` from the MSBuild property `LogbookDevelopmentBuild`, which is `true` for every configuration except `Release` (a release pack that must count as development sets `-p:LogbookDevelopmentBuild=true`). A development build reports `CliApp.Version` as `<version>-dev.<sha256>` too, so the Local API host (`alog start`), the discovery file, the host check of the client and the instruction commands all use that one version, and a source-built tool with changed plugin text on a persistent database does not fail with `Instruction bundle is immutable`. A release build keeps its plain version, and a changed text under a release version still fails. Clean-up: when a Local API host starts with a development version, `InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync` removes every other `-dev.<sha256>` release that no override and no history row (of any owner) names as its default. Release rows are never removed. The clean-up needs a login that bypasses row-level security (a superuser, as in `docker/compose.yaml`, or a role with `BYPASSRLS`); with another login it does nothing and old development releases stay. One database must not be shared by development hosts of different builds that run at the same time: a start removes the unused development release of the other build. Test: `LocalApiHostDevelopmentInstructionTests`.
 
 ### Instruction history and reset
 
@@ -594,7 +594,7 @@ The tools `instruction_retrieve`, `instruction_inspect`, `instruction_update` an
 
 ## Kanban (`kanban` command and `AgentLogbook.Kanban.Assets`)
 
-`agent-logbook kanban [--port <port>] [--serve] [--stop]` is in `src/AgentLogbook.Cli/Kanban`. The default starts `kanban --serve` as a detached process, waits up to three seconds for its health path, opens the URL in the browser, and prints `Opened Kanban at <url>` (JSON: `host`, `port`, `url`). `--serve` runs the server in the foreground until a stop request or a termination signal. `--stop` posts to the stop path and prints `Stopped Kanban at <url>`, `No Kanban server was running at <url>` or a note that the server has no stop endpoint (JSON: `host`, `port`, `reachable`, `stopped`, `url`). The default port is 4174; the server listens on 127.0.0.1 only and holds no data store.
+`alog kanban [--port <port>] [--serve] [--stop]` is in `src/AgentLogbook.Cli/Kanban`. The default starts `kanban --serve` as a detached process, waits up to three seconds for its health path, opens the URL in the browser, and prints `Opened Kanban at <url>` (JSON: `host`, `port`, `url`). `--serve` runs the server in the foreground until a stop request or a termination signal. `--stop` posts to the stop path and prints `Stopped Kanban at <url>`, `No Kanban server was running at <url>` or a note that the server has no stop endpoint (JSON: `host`, `port`, `reachable`, `stopped`, `url`). The default port is 4174; the server listens on 127.0.0.1 only and holds no data store.
 
 - The server serves the embedded Kanban client (an unknown path gets `index.html`; `index.html` is `no-store`, other files are immutable), `GET /__agent_logbook/kanban/discovery` (the projects and boards), `GET /__agent_logbook/kanban/health` and `POST /__agent_logbook/kanban/stop`. The discovery names the project `agent-logbook`.
 - The Kanban build output is embedded in the separate project `src/AgentLogbook.Kanban.Assets` (package `Arcmantle.AgentLogbook.Kanban.Assets`). It holds a committed copy in `Assets/` of `web/kanban/dist`, so `dotnet build` and `dotnet pack` need no Bun or pnpm. Refresh it with `pnpm --filter @agent-logbook/kanban build` in `web`, then `bun tools/export-kanban-assets.ts`; the CI job `kanban-assets` runs it with `--check`. Only the CLI references the package. `AgentLogbook.Api` and the API image do not.

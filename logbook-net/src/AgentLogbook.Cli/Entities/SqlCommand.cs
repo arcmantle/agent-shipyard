@@ -13,9 +13,9 @@ internal static class SqlSpecs
 	public static CommandSpec Sql { get; } = new(
 		"sql",
 		"Run a read-only SQL query against the active local PostgreSQL database.",
-		["agent-logbook sql <statement>"],
+		["alog sql <statement>"],
 		Positionals: [new PositionalSpec("statement", "The SQL statement to run. Quote the statement in the shell.", Required: true)],
-		Examples: ["agent-logbook sql \"SELECT id, title FROM entities\" --json"],
+		Examples: ["alog sql \"SELECT id, title FROM entities\" --json"],
 		Notes:
 		[
 			"This command is available only when the active saved login is local and the Local API host runs in local no-auth mode.",

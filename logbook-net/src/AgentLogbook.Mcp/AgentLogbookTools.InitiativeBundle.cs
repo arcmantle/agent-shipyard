@@ -13,7 +13,7 @@ internal sealed partial class AgentLogbookTools
 {
 	private const string InitiativeBundleFallback = "Initiative bundle failed.";
 
-	private const string InitiativeBundleOversized = "Initiative bundle failed. Use agent-logbook show <initiative> --json for complete details.";
+	private const string InitiativeBundleOversized = "Initiative bundle failed. Use alog show <initiative> --json for complete details.";
 
 	/// <summary>The summary sections of an initiative (its entities, links and version coverage), in key order. Keys sort by section and immutable IDs.</summary>
 	public async Task<CallToolResult> InitiativeBundleAsync(McpServer server, [NonEmpty] string initiativeId, CancellationToken cancellationToken)

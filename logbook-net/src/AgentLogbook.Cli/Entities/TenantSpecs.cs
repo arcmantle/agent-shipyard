@@ -8,8 +8,8 @@ internal static class TenantSpecs
 	public static CommandSpec CurrentTenant { get; } = new(
 		"current-tenant",
 		"Show which tenant the CLI would use from the current workspace.",
-		["agent-logbook current-tenant"],
-		Examples: ["agent-logbook current-tenant", "agent-logbook current-tenant --json"],
+		["alog current-tenant"],
+		Examples: ["alog current-tenant", "alog current-tenant --json"],
 		Notes:
 		[
 			"The CLI always derives the tenant automatically - there is exactly one tenant per OS user.",
@@ -22,8 +22,8 @@ internal static class TenantSpecs
 	public static CommandSpec ListTenants { get; } = new(
 		"list-tenants",
 		"List the tenants currently present in the selected database.",
-		["agent-logbook list-tenants"],
-		Examples: ["agent-logbook list-tenants", "agent-logbook list-tenants --json"],
+		["alog list-tenants"],
+		Examples: ["alog list-tenants", "alog list-tenants --json"],
 		Notes:
 		[
 			"The command lists tenants with any stored entities, relations, context, terms, or handoffs.",
@@ -36,10 +36,10 @@ internal static class TenantSpecs
 	public static CommandSpec DeleteTenant { get; } = new(
 		"delete-tenant",
 		"Delete one tenant and all of its rows from the selected database.",
-		["agent-logbook delete-tenant <tenantId> --force"],
+		["alog delete-tenant <tenantId> --force"],
 		Positionals: [new PositionalSpec("tenantId", "Tenant ID to delete.", Required: true)],
 		Options: [new OptionSpec("--force", "Required safety flag for whole-tenant deletion.")],
-		Examples: ["agent-logbook delete-tenant payments --force", "agent-logbook delete-tenant agent-issues-de3fbe614e21 --force --json"],
+		Examples: ["alog delete-tenant payments --force", "alog delete-tenant agent-issues-de3fbe614e21 --force --json"],
 		Notes:
 		[
 			"This removes the tenant's counters, entities, relations, context, context terms, and handoffs.",
@@ -53,14 +53,14 @@ internal static class TenantSpecs
 	public static CommandSpec RenameTenant { get; } = new(
 		"rename-tenant",
 		"Rename one tenant namespace across the selected database.",
-		["agent-logbook rename-tenant <tenantId> <newTenantId> --force"],
+		["alog rename-tenant <tenantId> <newTenantId> --force"],
 		Positionals:
 		[
 			new PositionalSpec("tenantId", "Existing tenant ID to rename.", Required: true),
 			new PositionalSpec("newTenantId", "New tenant ID to assign.", Required: true),
 		],
 		Options: [new OptionSpec("--force", "Required safety flag for whole-tenant renaming.")],
-		Examples: ["agent-logbook rename-tenant smoke-handoff handoff-sandbox --force", "agent-logbook rename-tenant payments-sandbox payments --force --json"],
+		Examples: ["alog rename-tenant smoke-handoff handoff-sandbox --force", "alog rename-tenant payments-sandbox payments --force --json"],
 		Notes:
 		[
 			"Tenant IDs are sanitized the same way (display-style input like `Payments Sandbox` resolves to `payments-sandbox`).",

@@ -152,9 +152,9 @@ public partial class KanbanTests
 		var (portExit, _, portError) = Run("kanban", "--stop", "--port", "70000");
 
 		await Assert.That(bothExit).IsEqualTo(1);
-		await Assert.That(bothError).IsEqualTo($"agent-logbook kanban: --serve and --stop cannot be used together.{Environment.NewLine}");
+		await Assert.That(bothError).IsEqualTo($"alog kanban: --serve and --stop cannot be used together.{Environment.NewLine}");
 		await Assert.That(portExit).IsEqualTo(1);
-		await Assert.That(portError).IsEqualTo($"agent-logbook kanban: Invalid port: 70000{Environment.NewLine}");
+		await Assert.That(portError).IsEqualTo($"alog kanban: Invalid port: 70000{Environment.NewLine}");
 	}
 
 	[Test]

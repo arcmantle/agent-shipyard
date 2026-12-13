@@ -97,7 +97,7 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 
 		if (!createIfMissing)
 		{
-			throw new WorkspaceException($"There is no project \"{identity}\" in tenant {tenantId}. Create it with: agent-logbook project add {identity} [folder]");
+			throw new WorkspaceException($"There is no project \"{identity}\" in tenant {tenantId}. Create it with: alog project add {identity} [folder]");
 		}
 
 		var project = await InsertProjectWithEpicAsync(identity);

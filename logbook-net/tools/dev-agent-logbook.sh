@@ -1,5 +1,5 @@
 #!/bin/sh
-# Development entry point of the agent-logbook command.
+# Development entry point of the alog command.
 # It has the same split as the package: a program (AgentLogbook.Tool) and a host/ folder next to it (AgentLogbook.LocalHost).
 # It is a normal managed (JIT) build, not native AOT. It builds again only when a source file is newer than the last build,
 # so the command always runs the current code. Build text goes to stderr, so stdout stays clean for --mcp and --json.

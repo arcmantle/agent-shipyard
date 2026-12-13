@@ -213,7 +213,7 @@ public class AuthCommandTests
 			await Assert.That(list).IsEqualTo(0);
 			await Assert.That(logout).IsEqualTo(1);
 			await Assert.That(stdout.ToString()).IsEqualTo("* local (local)\n");
-			await Assert.That(stderr.ToString()).IsEqualTo("agent-logbook auth logout: The local saved login cannot be removed.\n");
+			await Assert.That(stderr.ToString()).IsEqualTo("alog auth logout: The local saved login cannot be removed.\n");
 		}
 		finally
 		{
@@ -230,6 +230,6 @@ public class AuthCommandTests
 		var exit = CliApp.Run(["auth"], stdout, stderr, Directory.GetCurrentDirectory(), _ => null);
 
 		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(stderr.ToString()).IsEqualTo("agent-logbook: auth needs a subcommand. Use agent-logbook help.\n");
+		await Assert.That(stderr.ToString()).IsEqualTo("alog: auth needs a subcommand. Use alog help.\n");
 	}
 }

@@ -12,7 +12,7 @@ public static class WorkspaceStore
 {
 	/// <summary>
 	/// Opens the store of <paramref name="workspaceRoot"/>. <paramref name="projectIdentity"/> replaces the resolved identity when it is set.
-	/// It never starts a host. Without a running host the route fails and says to run <c>agent-logbook start</c>.
+	/// It never starts a host. Without a running host the route fails and says to run <c>alog start</c>.
 	/// The caller disposes the store.
 	/// </summary>
 	public static async Task<HttpStore> OpenAsync(

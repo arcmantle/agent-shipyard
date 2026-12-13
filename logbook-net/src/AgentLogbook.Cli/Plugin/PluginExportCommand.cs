@@ -17,13 +17,13 @@ internal sealed class PluginExportCommand : EntityCommand
 	public override CommandSpec Spec { get; } = new(
 		Name,
 		"Write the Agent Logbook plugin into a git repository, or check that the files there are current.",
-		["agent-logbook plugin export [--repo <folder>] [--check]"],
+		["alog plugin export [--repo <folder>] [--check]"],
 		Options:
 		[
 			new OptionSpec("--repo <folder>", "The root of the git repository. Defaults to the nearest folder above the current folder that holds .git."),
 			new OptionSpec("--check", "Write nothing. Fail with exit code 1 and list the files that differ from the generated ones."),
 		],
-		Examples: ["agent-logbook plugin export", "agent-logbook plugin export --repo ~/src/agent-issues", "agent-logbook plugin export --check --json"],
+		Examples: ["alog plugin export", "alog plugin export --repo ~/src/agent-issues", "alog plugin export --check --json"],
 		Notes:
 		[
 			"Writes plugins/agent-logbook and the marketplace files .claude-plugin/marketplace.json, .github/plugin/marketplace.json and .agents/plugins/marketplace.json.",
@@ -56,7 +56,7 @@ internal sealed class PluginExportCommand : EntityCommand
 					return Task.FromResult(CliStore.Fail(
 						invocation,
 						Name,
-						$"The plugin files in {root} are not current: {string.Join(", ", differences)}. Run 'agent-logbook plugin export' and commit the result."));
+						$"The plugin files in {root} are not current: {string.Join(", ", differences)}. Run 'alog plugin export' and commit the result."));
 				}
 
 				PrintInline(invocation, new ExportOutput("plugin-export", root, package.Version, false, 0, 0, []), $"The plugin files {package.Version} in {root} are current.");

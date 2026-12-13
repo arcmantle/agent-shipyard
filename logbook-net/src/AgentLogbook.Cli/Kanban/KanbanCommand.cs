@@ -17,14 +17,14 @@ internal static class KanbanSpecs
 	public static CommandSpec Kanban { get; } = new(
 		"kanban",
 		"Open the Kanban board in the browser, or run or stop its local server.",
-		["agent-logbook kanban [--port <port>] [--serve] [--stop]"],
+		["alog kanban [--port <port>] [--serve] [--stop]"],
 		Options:
 		[
 			new OptionSpec("--port <port>", $"Port of the Kanban server (default {KanbanEndpoint.DefaultPort})."),
 			new OptionSpec("--serve", "Run the Kanban server in the foreground until it gets a stop request or a termination signal."),
 			new OptionSpec("--stop", "Stop the Kanban server at the port."),
 		],
-		Examples: ["agent-logbook kanban", "agent-logbook kanban --serve --port 4174", "agent-logbook kanban --stop"],
+		Examples: ["alog kanban", "alog kanban --serve --port 4174", "alog kanban --stop"],
 		Notes:
 		[
 			"Without --serve or --stop, the command starts the server in the background, waits until it answers, and opens the Kanban board in the browser.",

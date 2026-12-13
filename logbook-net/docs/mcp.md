@@ -1,6 +1,6 @@
 # MCP guide
 
-`agent-logbook --mcp` starts the MCP server on standard input and output. Agent hosts start it as a child process. The server uses the active saved login to find its backend. With the default `local` login, it uses the Local API host.
+`alog --mcp` starts the MCP server on standard input and output. Agent hosts start it as a child process. The server uses the active saved login to find its backend. With the default `local` login, it uses the Local API host.
 
 The MCP server has no network port of its own. Hosts do not use `dnx` or a proxy.
 
@@ -11,7 +11,7 @@ The MCP server has no network port of its own. Hosts do not use `dnx` or a proxy
 
 ## Install the plugin
 
-The plugin works with Claude Code, GitHub Copilot, Codex, and Antigravity. The MCP tools need a running Local API host: run `agent-logbook start` first.
+The plugin works with Claude Code, GitHub Copilot, Codex, and Antigravity. The MCP tools need a running Local API host: run `alog start` first.
 
 ### From the git repository
 
@@ -36,12 +36,12 @@ agy plugin install ./plugins/agent-logbook            # in a clone of the reposi
 | Codex | `.agents/plugins/marketplace.json` | `plugin.json` | `mcp.json` |
 | Antigravity | none | `.antigravity-plugin/plugin.json` | `mcp_config.json` |
 
-The plugin starts the installed command `agent-logbook --mcp`, so the tool must be in `PATH`.
+The plugin starts the installed command `alog --mcp`, so the tool must be in `PATH`.
 
 ### From the installed tool
 
 ```sh
-agent-logbook plugin install
+alog plugin install
 ```
 
 The command writes the plugin folder `logbook/plugin/` in the Shipyard data folder. The files come from the installed tool, so the plugin version is the tool version. A second run with the same tool version changes nothing. Run the command again after each tool update. Add `--json` to get a machine-readable result.
@@ -51,46 +51,46 @@ Without `--host`, the command shows the agent hosts that it finds in `PATH` (`cl
 `--host` installs the folder in one agent host and shows no list. It runs the command line of the host, so the host command must be in `PATH`.
 
 ```sh
-agent-logbook plugin install --host claude
-agent-logbook plugin install --host copilot
-agent-logbook plugin install --host codex
-agent-logbook plugin install --host antigravity
+alog plugin install --host claude
+alog plugin install --host copilot
+alog plugin install --host codex
+alog plugin install --host antigravity
 ```
 
 For Claude, the command installs the plugin with `--scope user`. For Codex, it adds the marketplace (`codex plugin marketplace add`); then you install the plugin from the Plugins directory. For Antigravity, it runs `agy plugin install` with the folder.
 
 ## Configure MCP by hand
 
-For any other host, add an MCP server with the command `agent-logbook` and the argument `--mcp`. The generated `mcp.json` in the plugin folder shows the format:
+For any other host, add an MCP server with the command `alog` and the argument `--mcp`. The generated `mcp.json` in the plugin folder shows the format:
 
 ```json
 {
   "mcpServers": {
     "agent-logbook": {
       "type": "stdio",
-      "command": "agent-logbook",
+      "command": "alog",
       "args": ["--mcp"]
     }
   }
 }
 ```
 
-The host must find `agent-logbook` in its `PATH`. If the host does not use your shell `PATH`, write the full path of the tool in `command`.
+The host must find `alog` in its `PATH`. If the host does not use your shell `PATH`, write the full path of the tool in `command`.
 
 ## Set the project
 
 The server finds the project of the workspace in the project map of the user. The workspace is the first root that the host lists. The map names the folders of each project. To add the folder of a workspace, run this in a terminal:
 
 ```sh
-agent-logbook project add <project> [folder]
+alog project add <project> [folder]
 ```
 
-A folder that is not in the map has no project. The tools then fail with a message that tells the agent to ask you which project the folder belongs to and to run `agent-logbook project add`. The server never guesses a project from a file, the Git remote or the folder name.
+A folder that is not in the map has no project. The tools then fail with a message that tells the agent to ask you which project the folder belongs to and to run `alog project add`. The server never guesses a project from a file, the Git remote or the folder name.
 
 To use one project for every workspace of the server, add the argument:
 
 ```sh
-agent-logbook --mcp --project <project>
+alog --mcp --project <project>
 ```
 
 The server accepts only `--project` (or its old name `--project-identity`) with a name. Other arguments cause a usage message and an exit code of 1.
@@ -99,8 +99,8 @@ The server accepts only `--project` (or its old name `--project-identity`) with 
 
 Send the MCP `initialize` and `tools/list` messages on standard input. The server answers with `serverInfo.name` set to `agent-logbook` and a list of tools. The tools include `resource_create`, `resource_list`, `resource_show`, `relation_link`, `entity_next_work`, `context_search`, and `instruction_retrieve`.
 
-If the server prints a warning on standard error about the plugin version, the installed plugin and the tool have different versions. Update the plugin from the repository, or run `agent-logbook plugin install` again.
+If the server prints a warning on standard error about the plugin version, the installed plugin and the tool have different versions. Update the plugin from the repository, or run `alog plugin install` again.
 
 ## Remote service
 
-The MCP server runs as `agent-logbook --mcp`. Remote service use after the cutover needs a saved login. See [auth.md](auth.md) (available after cutover).
+The MCP server runs as `alog --mcp`. Remote service use after the cutover needs a saved login. See [auth.md](auth.md) (available after cutover).

@@ -10,7 +10,7 @@ using ModelContextProtocol.Protocol;
 namespace AgentLogbook.Cli.Tool;
 
 /// <summary>
-/// <c>agent-logbook tool</c> runs an MCP tool of agent-logbook from the command line, with the same name, the same JSON input and the same result as the MCP server.
+/// <c>alog tool</c> runs an MCP tool of agent-logbook from the command line, with the same name, the same JSON input and the same result as the MCP server.
 /// It runs the server of <see cref="AgentLogbookMcp"/> in this process and calls it as an MCP client, so the command and the server share one code path.
 /// The client offers no workspace roots, so the server uses the working directory as the workspace.
 /// </summary>
@@ -21,9 +21,9 @@ internal static class ToolCommand
 	private const string Usage =
 		"""
 		Usage:
-		  agent-logbook tool --list                    List the tools with their descriptions.
-		  agent-logbook tool <name> --schema           Show the input schema of a tool.
-		  agent-logbook tool <name> [<json> | -]       Run a tool. The input is a JSON object, or - for the standard input. No input is {}.
+		  alog tool --list                    List the tools with their descriptions.
+		  alog tool <name> --schema           Show the input schema of a tool.
+		  alog tool <name> [<json> | -]       Run a tool. The input is a JSON object, or - for the standard input. No input is {}.
 
 		The names and the input are the same as in the MCP server. A large result is written to a file in .agent-logbook/out/, and the output is the description of the file.
 		""";

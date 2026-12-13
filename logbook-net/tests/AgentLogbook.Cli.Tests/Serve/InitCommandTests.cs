@@ -130,7 +130,7 @@ public class InitCommandTests
 
 		await Assert.That(human.Exit).IsEqualTo(1);
 		await Assert.That(human.Out).IsEmpty();
-		await Assert.That(human.Err).StartsWith("agent-logbook init: No Local API host is running").And.Contains("agent-logbook start");
+		await Assert.That(human.Err).StartsWith("alog init: No Local API host is running").And.Contains("alog start");
 		await Assert.That(json.Exit).IsEqualTo(1);
 		await Assert.That(json.Out).IsEmpty();
 		using var error = JsonDocument.Parse(json.Err);
@@ -163,7 +163,7 @@ public class InitCommandTests
 		var option = Run(workspace, Environment(home), "init", "--bogus");
 		var argument = Run(workspace, Environment(home), "init", "extra");
 
-		await Assert.That(option).IsEqualTo((1, string.Empty, "agent-logbook: unknown option '--bogus' for init. Use agent-logbook init --help.\n"));
+		await Assert.That(option).IsEqualTo((1, string.Empty, "alog: unknown option '--bogus' for init. Use alog init --help.\n"));
 		await Assert.That(argument.Exit).IsEqualTo(1);
 		await Assert.That(argument.Out).IsEmpty();
 	}

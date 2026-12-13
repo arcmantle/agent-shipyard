@@ -26,7 +26,7 @@
     <ProjectReference Include="../AgentLogbook.Mcp/AgentLogbook.Mcp.csproj" />
     <ProjectReference Include="../AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
     <InternalsVisibleTo Include="AgentLogbook.Cli.Tests" />
-    <InternalsVisibleTo Include="agent-logbook" />
+    <InternalsVisibleTo Include="alog" />
     <InternalsVisibleTo Include="AgentLogbook.LocalHost" />
   </ItemGroup>
 </Project>

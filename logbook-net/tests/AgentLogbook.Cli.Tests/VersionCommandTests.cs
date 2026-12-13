@@ -53,7 +53,7 @@ public class VersionCommandTests
 		var (exit, output, error) = Run();
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(output).StartsWith("agent-logbook\n\n");
+		await Assert.That(output).StartsWith("alog\n\n");
 		await Assert.That(output).Contains("Commands:");
 		await Assert.That(error).IsEmpty();
 	}

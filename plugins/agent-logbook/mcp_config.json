@@ -1,7 +1,7 @@
 {
 	"mcpServers": {
 		"agent-logbook": {
-			"command": "agent-logbook",
+			"command": "alog",
 			"args": [
 				"--mcp"
 			]

@@ -187,7 +187,7 @@ public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICrede
 	}
 
 	private static SavedLoginException MissingSecrets(StoredLogin login) => new(
-		$"Saved login \"{login.Name}\" has no usable credential in the operating-system credential store. Run \"agent-logbook auth login --name {login.Name} --url {login.ServiceUrl}\" to create it again.");
+		$"Saved login \"{login.Name}\" has no usable credential in the operating-system credential store. Run \"alog auth login --name {login.Name} --url {login.ServiceUrl}\" to create it again.");
 
 	private async Task<LoginFile> ReadAsync(CancellationToken cancellationToken)
 	{

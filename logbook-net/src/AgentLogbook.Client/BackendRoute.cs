@@ -35,7 +35,7 @@ public static class BackendRouter
 	/// The override when <see cref="ApiUrlVariable"/> is set. The override reads neither the discovery file nor any saved state.
 	/// Otherwise, with <paramref name="savedLogins"/>, an active remote saved login routes to its service URL with its access token (renewed first when it is near its end).
 	/// Otherwise the permanent default <c>local login</c>: the discovery file must name a live process, and the host must answer
-	/// its live check. The local login has no token. A request never starts a host: the user starts it with <c>agent-logbook start</c>.
+	/// its live check. The local login has no token. A request never starts a host: the user starts it with <c>alog start</c>.
 	/// </summary>
 	/// <exception cref="InvalidBackendRouteException">The override is not an absolute http or https URL.</exception>
 	/// <exception cref="LocalApiUnavailableException">There is no answering Local API host.</exception>
@@ -73,7 +73,7 @@ public static class BackendRouter
 		if (discovery is null || !discovery.IsProcessAlive())
 		{
 			throw new LocalApiUnavailableException(
-				$"No Local API host is running (looked in {folder.DiscoveryFile}). Start it with 'agent-logbook start', or set {ApiUrlVariable}.");
+				$"No Local API host is running (looked in {folder.DiscoveryFile}). Start it with 'alog start', or set {ApiUrlVariable}.");
 		}
 
 		if (!Uri.TryCreate(discovery.Url, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttp)
@@ -116,7 +116,7 @@ public static class BackendRouter
 		catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
 		{
 			return new LocalApiUnavailableException(
-				$"The Local API host at {hostUrl} does not answer. Stop it with 'agent-logbook stop' and start it again with 'agent-logbook start'.", exception);
+				$"The Local API host at {hostUrl} does not answer. Stop it with 'alog stop' and start it again with 'alog start'.", exception);
 		}
 		finally
 		{

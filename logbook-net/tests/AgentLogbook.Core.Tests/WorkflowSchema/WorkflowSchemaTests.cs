@@ -56,6 +56,6 @@ public class WorkflowSchemaTests
 			Schema.Context.ListCommand, Schema.Context.ReadCommand, Schema.IssueComments.AddCommand, Schema.PlanEntries.AddCommand,
 		};
 
-		await Assert.That(commands).All().Satisfy(command => command.StartsWith("agent-logbook ", StringComparison.Ordinal));
+		await Assert.That(commands).All().Satisfy(command => command.StartsWith("alog ", StringComparison.Ordinal));
 	}
 }

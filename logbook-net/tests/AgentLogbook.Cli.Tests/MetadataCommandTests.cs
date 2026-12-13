@@ -26,7 +26,7 @@ public class MetadataCommandTests
 		public CommandSpec Spec { get; } = new(
 			"extra-path",
 			"A path that a test adds.",
-			["agent-logbook extra-path"],
+			["alog extra-path"],
 			Options: [new OptionSpec("--limit <count>", "Return at most this many.")]);
 
 		public int Run(CliInvocation invocation) => 0;
@@ -39,7 +39,7 @@ public class MetadataCommandTests
 
 		await Assert.That(exit).IsEqualTo(0);
 		await Assert.That(error).IsEmpty();
-		await Assert.That(output).StartsWith("agent-logbook\n\nStructured workflow CLI");
+		await Assert.That(output).StartsWith("alog\n\nStructured workflow CLI");
 		foreach (var name in ImplementedCommands)
 		{
 			await Assert.That(output).Contains($"\n  {name}");
@@ -182,7 +182,7 @@ public class MetadataCommandTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).IsEmpty();
-		await Assert.That(error).IsEqualTo($"agent-logbook: {message}. Use agent-logbook {usage}.\n".ReplaceLineEndings());
+		await Assert.That(error).IsEqualTo($"alog: {message}. Use alog {usage}.\n".ReplaceLineEndings());
 	}
 
 	[Test]
@@ -210,7 +210,7 @@ public class MetadataCommandTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).IsEmpty();
-		await Assert.That(error).Contains("unexpected argument").And.Contains("agent-logbook help --help");
+		await Assert.That(error).Contains("unexpected argument").And.Contains("alog help --help");
 	}
 
 	[Test]
@@ -220,6 +220,6 @@ public class MetadataCommandTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).IsEmpty();
-		await Assert.That(error).Contains("unknown option '--db'").And.Contains("agent-logbook help");
+		await Assert.That(error).Contains("unknown option '--db'").And.Contains("alog help");
 	}
 }

@@ -23,30 +23,30 @@ internal sealed class PluginInstallCommand(IPluginHostRunner? hostRunner = null,
 	public override CommandSpec Spec { get; } = new(
 		Name,
 		"Write the local Agent Logbook plugin that the installed tool generates.",
-		["agent-logbook plugin install [--host <host>]"],
+		["alog plugin install [--host <host>]"],
 		Options:
 		[
 			new OptionSpec("--host <host>", "Install the plugin folder in this host. Runs the host command line. Without it, a terminal shows the hosts in PATH to choose from.", AllowedValues: PluginHosts.Names),
 		],
 		Examples:
 		[
-			"agent-logbook plugin install",
-			"agent-logbook plugin install --json",
-			"agent-logbook plugin install --host copilot",
-			"agent-logbook plugin install --host codex",
+			"alog plugin install",
+			"alog plugin install --json",
+			"alog plugin install --host copilot",
+			"alog plugin install --host codex",
 		],
 		Notes:
 		[
 			"Writes skill and agent loaders, the manifest of each host, the local marketplaces, mcp.json, .mcp.json and mcp_config.json to logbook/plugin in the Shipyard data folder.",
 			"Without --host, a terminal lists the agent hosts whose command is in PATH (claude, copilot, codex, agy) as a checkbox list. All are selected. Enter installs in the selected hosts. With --json, or when input or output is redirected, no host is installed.",
 			"The same plugin is committed in the git repository of the tool under plugins/agent-logbook. Install it from there with the plugin commands of your host.",
-			"MCP starts the installed command agent-logbook with the argument --mcp.",
+			"MCP starts the installed command alog with the argument --mcp.",
 			"The tool version, the plugin version and the release instruction version are equal. Run the command again after you update the tool.",
 			"A second run with the same tool version changes nothing.",
 			"--host copilot or --host claude runs the host command line: plugin marketplace add (or update when the host knows the marketplace agent-logbook) with the plugin folder, then plugin install agent-logbook@agent-logbook. Claude installs with --scope user.",
 			"--host codex runs codex plugin marketplace add with the plugin folder. Then install the plugin from the Plugins directory in Codex.",
 			"--host antigravity runs agy plugin install with the plugin folder.",
-			"For any other host, add an MCP server with the command agent-logbook and the argument --mcp, or use the generated mcp.json in the plugin folder.",
+			"For any other host, add an MCP server with the command alog and the argument --mcp, or use the generated mcp.json in the plugin folder.",
 			"The MCP server prints a warning on stderr when the version of the installed plugin differs from the tool version. It does not change the plugin folder.",
 		],
 		Output: new OutputSpec(

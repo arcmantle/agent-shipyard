@@ -80,27 +80,27 @@ Structural parent rules:
 
 Context:
   storage=database scopes=default, project, initiative default=default
-  list: agent-logbook tool resource_list '{"request":{"resource":"context"}}'
-  read: agent-logbook tool resource_show '{"request":{"resource":"context","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
-  search: agent-logbook tool context_search '{"query":"<query>","view"?:"all|global|initiatives","termsOnly"?:true}'
-  conflicts: agent-logbook tool context_conflicts '{"query"?:"<query>","view"?:"all|initiatives"}'
-  initialize: agent-logbook tool resource_create '{"request":{"resource":"context","title":"<title>","summary":"<summary>","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
-  define term: agent-logbook tool context_term_define '{"term":"<term>","definition":"<definition>","scopeRef"?:"<entityOrProjectOrInitiativeId>","avoid"?:["<term>"]}'
-  forget term: agent-logbook tool resource_delete '{"request":{"resource":"contextTerm","action":"delete","term":"<term>","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
+  list: alog tool resource_list '{"request":{"resource":"context"}}'
+  read: alog tool resource_show '{"request":{"resource":"context","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
+  search: alog tool context_search '{"query":"<query>","view"?:"all|global|initiatives","termsOnly"?:true}'
+  conflicts: alog tool context_conflicts '{"query"?:"<query>","view"?:"all|initiatives"}'
+  initialize: alog tool resource_create '{"request":{"resource":"context","title":"<title>","summary":"<summary>","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
+  define term: alog tool context_term_define '{"term":"<term>","definition":"<definition>","scopeRef"?:"<entityOrProjectOrInitiativeId>","avoid"?:["<term>"]}'
+  forget term: alog tool resource_delete '{"request":{"resource":"contextTerm","action":"delete","term":"<term>","scopeRef"?:"<entityOrProjectOrInitiativeId>"}}'
   term fields: term, definition, avoid, createdAt, updatedAt
 
 Issue comments:
   storage=database parent=issue prefix=COM
-  add: agent-logbook tool resource_create '{"request":{"resource":"comment","issueId":"<issueId>","body":"<body>","referencedIssueIds"?:["<issueId>"]}}'
-  list: agent-logbook tool resource_list '{"request":{"resource":"comment","issueId":"<issueId>"}}'
-  edit: agent-logbook tool resource_edit '{"request":{"resource":"comment","commentId":"<commentId>","body":"<body>","expectedRevision":<revision>,"expectedContentHash":"<contentHash>"}}'
-  delete: agent-logbook tool resource_delete '{"request":{"resource":"comment","action":"delete","commentId":"<commentId>","expectedRevision":<revision>,"expectedContentHash":"<contentHash>"}}'
-  history: agent-logbook tool resource_history '{"request":{"resource":"comment","action":"list","commentId":"<commentId>"}}'
+  add: alog tool resource_create '{"request":{"resource":"comment","issueId":"<issueId>","body":"<body>","referencedIssueIds"?:["<issueId>"]}}'
+  list: alog tool resource_list '{"request":{"resource":"comment","issueId":"<issueId>"}}'
+  edit: alog tool resource_edit '{"request":{"resource":"comment","commentId":"<commentId>","body":"<body>","expectedRevision":<revision>,"expectedContentHash":"<contentHash>"}}'
+  delete: alog tool resource_delete '{"request":{"resource":"comment","action":"delete","commentId":"<commentId>","expectedRevision":<revision>,"expectedContentHash":"<contentHash>"}}'
+  history: alog tool resource_history '{"request":{"resource":"comment","action":"list","commentId":"<commentId>"}}'
   fields: id, reference, issueId, body, referencedIssueIds, revision, contentHash, tombstone, createdAt, updatedAt
 
 Plan entries:
   storage=database parent=plan prefix=PLAN_ENTRY
-  add: agent-logbook tool resource_create '{"request":{"resource":"planEntry","planId":"<planId>","role":"<role>","body":"<body>","referencedEntityIds"?:["<entityId>"]}}'
-  link: agent-logbook tool plan_entry_entity_link '{"entryId":"<planEntryId>","targetId":"<targetId>"}'
-  unlink: agent-logbook tool plan_entry_entity_unlink '{"entryId":"<planEntryId>","targetId":"<targetId>"}'
+  add: alog tool resource_create '{"request":{"resource":"planEntry","planId":"<planId>","role":"<role>","body":"<body>","referencedEntityIds"?:["<entityId>"]}}'
+  link: alog tool plan_entry_entity_link '{"entryId":"<planEntryId>","targetId":"<targetId>"}'
+  unlink: alog tool plan_entry_entity_unlink '{"entryId":"<planEntryId>","targetId":"<targetId>"}'
   fields: id, reference, planId, role, body, referencedEntityIds, supersededEntryIds, revision, contentHash, tombstone, createdAt, updatedAt

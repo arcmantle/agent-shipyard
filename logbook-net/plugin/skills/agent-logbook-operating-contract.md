@@ -20,7 +20,7 @@ Issue comments use complete `COM_` references. They are issue discussion, not tr
 
 Every tracker operation uses one of these recipes.
 
-The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>'`. It takes the same JSON input as the MCP tool and prints the same result. Use `-` in place of the JSON to read the input from standard input, for example for a body. `agent-logbook tool --list` lists the tools, and `agent-logbook tool <tool_name> --schema` shows the input schema of one tool. The instruction CLI fallbacks use `--json`.
+The CLI fallback of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes the same JSON input as the MCP tool and prints the same result. Use `-` in place of the JSON to read the input from standard input, for example for a body. `alog tool --list` lists the tools, and `alog tool <tool_name> --schema` shows the input schema of one tool. The instruction CLI fallbacks use `--json`.
 
 **Kind** is `Read`, `Write`, `Destructive write`, or `Host`. A `Read` recipe does not change tracker data. A `Write` recipe changes tracker data. A `Destructive write` recipe requires the stated inspection or confirmation flow. A `Host` recipe changes the local environment and has no MCP equivalent.
 
@@ -38,7 +38,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Read.
 
 - MCP: `resource_show({ request: { resource: "entity", reference } })`.
-- CLI fallback: `agent-logbook tool resource_show '{"request":{"resource":"entity","reference":"<reference>"}}'`.
+- CLI fallback: `alog tool resource_show '{"request":{"resource":"entity","reference":"<reference>"}}'`.
 - MCP returns `entity` metadata and `reads` references for every entity kind. It does not return the body, relations, comments, or an initiative graph.
 - Use `reads.body.tool` and `reads.body.arguments` for the **Entity Body Read** recipe. Use `reads.relations` for the **Relation Query** recipe.
 - For complete Markdown through MCP, use the **Entity Body Read** recipe. Use an explicit **Initiative Read** for initiative-wide scope.
@@ -63,7 +63,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Read.
 
 - MCP: `resource_body({ request: { resource: "entity", entityId, revision? } })`.
-- CLI fallback: `agent-logbook tool resource_body '{"request":{"resource":"entity","entityId":"<reference>"}}'`. Add `"revision":<revision>` to `request` for a historical body.
+- CLI fallback: `alog tool resource_body '{"request":{"resource":"entity","entityId":"<reference>"}}'`. Add `"revision":<revision>` to `request` for a historical body.
 - Omit `revision` for the current body. Set it for a historical body.
 - The first text block contains JSON metadata: `reference` and `revision`. A small body is the second text block, as Markdown. A large body is a result file: the metadata has `file`. See **Result Files**. Responses do not duplicate the body in `structuredContent`.
 - Read the whole body before use. An empty body is complete.
@@ -85,7 +85,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - Read the whole body before use. An empty body is complete.
 - Invalid resource combinations and unavailable revisions return errors without partial text.
 - Instruction source reads do not expand fragments. Continue to use `instruction_retrieve` for complete assembled skill and agent instructions. Runtime loaders must not use `resource_body`.
-- CLI fallback: `agent-logbook tool resource_body '{"request":{...}}'` with the same request. Keep the same project, tenant, and database selection.
+- CLI fallback: `alog tool resource_body '{"request":{...}}'` with the same request. Keep the same project, tenant, and database selection.
 
 ### Resource Collection Read
 
@@ -96,14 +96,14 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - Every collection returns the complete list in one result. A large list is a result file. See **Result Files**.
 - Instruction catalogs return `version` and `items`. Items use ascending stable-key order and exclude source bodies. For the complete source of an item, use `resource_body` with `resource: "instructionSource"` and the `key` of the item.
 - Complete bodies and metadata remain available through returned read references. Lists are live reads, not snapshots.
-- CLI fallback: `agent-logbook tool resource_list '{"request":{...}}'` with the same request, for example `agent-logbook tool resource_list '{"request":{"resource":"orphanEntity"}}'`. Keep the same scope and database selection.
+- CLI fallback: `alog tool resource_list '{"request":{...}}'` with the same request, for example `alog tool resource_list '{"request":{"resource":"orphanEntity"}}'`. Keep the same scope and database selection.
 
 ### Entity List
 
 **Kind:** Read.
 
 - MCP: `resource_list({ request: { resource: "entity", kind, statuses?, parentId?, limit? } })`.
-- CLI fallback: `agent-logbook tool resource_list '{"request":{"resource":"entity","kind":"<kind>"}}'`. Add `statuses`, `parentId`, and `limit` to `request` as in the MCP input.
+- CLI fallback: `alog tool resource_list '{"request":{"resource":"entity","kind":"<kind>"}}'`. Add `statuses`, `parentId`, and `limit` to `request` as in the MCP input.
 - MCP returns `entities` summaries. A large result is a result file. See **Result Files**. `limit` is a maximum item count.
 - Summaries use ascending immutable entity ID order. Use each summary's `reads.body` for complete Markdown. Large bodies are not part of the list.
 - Keep the same project, tenant, and database selection when you use the CLI fallback.
@@ -113,7 +113,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Read.
 
 - MCP: `relation_query({ entityId, direction?, types? })`.
-- CLI fallback: `agent-logbook tool relation_query '{"entityId":"<entityId>"}'`. Add `direction` and `types` as in the MCP input.
+- CLI fallback: `alog tool relation_query '{"entityId":"<entityId>"}'`. Add `direction` and `types` as in the MCP input.
 - MCP returns entity identity, `incoming` and `outgoing` relation summaries, and linked `planEntries` summaries, in one result. A large result is a result file. See **Result Files**. Bodies are not part of this result. Plan provenance retains the storage contract: it is included independently of entity-relation direction and type filters.
 - Summary keys use ascending JSON-encoded tuples of section, relation type, and immutable related-item ID. Sections are `incoming`, `outgoing`, and `planEntries`; Plan provenance uses `informs` as its key type.
 - Use **Resource Metadata Read** with `resource: "entity"` for related entity metadata and **Resource Body Read** for complete Markdown. Plan-entry summaries provide body and complete detail read references.
@@ -124,7 +124,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Read.
 
 - MCP: `initiative_bundle({ initiativeId })`.
-- CLI fallback: `agent-logbook tool initiative_bundle '{"initiativeId":"<initiativeId>"}'`.
+- CLI fallback: `alog tool initiative_bundle '{"initiativeId":"<initiativeId>"}'`.
 - Use this operation explicitly for the initiative graph. `resource_show` does not load or return the bundle.
 - The result contains initiative metadata and every summary section: `entities`, `prds`, `userStories`, `adrs`, `issues`, `fixLinks`, `subIssueLinks`, `blockerLinks`, `constrainsLinks`, and `versionCoverage`. A large result is a result file. See **Result Files**.
 - Entity and relation endpoints are summaries, not authored bodies. Follow their `reads.body` references through **Resource Body Read** for complete Markdown.
@@ -135,7 +135,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Read.
 
 - MCP: `entity_next_work({ scopeId, limit? })`.
-- CLI fallback: `agent-logbook tool entity_next_work '{"scopeId":"<initiativeOrDescendantId>"}'`.
+- CLI fallback: `alog tool entity_next_work '{"scopeId":"<initiativeOrDescendantId>"}'`.
 - The operation resolves the requested scope to its owning initiative. It returns up to five next-in-line candidates by default. Set `limit` from one to 20 only when a different candidate count is needed. The limit applies to `available` only.
 - Each response contains `initiative`, `available`, `blocked`, `counts`, and `hasMore`. `blocked` contains every unfinished issue that has open blockers. `counts.available` and `counts.blocked` are initiative-wide totals. `hasMore` means that other available issues exist outside the returned list. There is no server recommendation.
 - Candidates use descending `unfinishedUnblockCount`, then ascending immutable issue ID. Blocked issues use the same order. Each item contains issue summary metadata, body-read references, its unfinished-unblock count, `blockers` (the references of its open blockers and unfinished decomposed children), and `unblocks` (the references of the unfinished issues that wait for it). Availability and parent-child blocker rules remain unchanged.
@@ -153,14 +153,14 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - A list contains context metadata and term counts. A directory or search result contains context metadata and term-source summaries, not context bodies or definitions. Follow each `reads.body` reference through **Resource Body Read** for complete text. Keep the selected revision and scope from the reference.
 - Lists use ascending immutable context-key order. Directory and search use ascending JSON tuples of section and context key or normalized term, with term spelling as a tie-breaker.
 - These are live reads, not a snapshot.
-- CLI fallback: run the same MCP read through `agent-logbook tool`, for example `agent-logbook tool context_search '{"query":"<query>"}'` or `agent-logbook tool resource_show '{"request":{"resource":"context","scopeRef":"<scope>"}}'`.
+- CLI fallback: run the same MCP read through `alog tool`, for example `alog tool context_search '{"query":"<query>"}'` or `alog tool resource_show '{"request":{"resource":"context","scopeRef":"<scope>"}}'`.
 
 ### Context Write
 
 **Kind:** Write.
 
 - MCP: `resource_create({ request: { resource: "context", scopeRef?, title, summary, expectedRevision?, expectedContentHash? } })`, `context_term_define({ scopeRef?, term, definition, avoid?, expectedRevision?, expectedContentHash? })`, or `resource_delete({ request: { resource: "contextTerm", action: "delete", scopeRef?, term, expectedRevision?, expectedContentHash? } })`.
-- CLI fallback: run the same MCP call through `agent-logbook tool`, for example `agent-logbook tool context_term_define -` with `{ "term": "<term>", "definition": "<definition>", "scopeRef": "<scope>" }` on standard input.
+- CLI fallback: run the same MCP call through `alog tool`, for example `alog tool context_term_define -` with `{ "term": "<term>", "definition": "<definition>", "scopeRef": "<scope>" }` on standard input.
 
 ### Entity Create And Edit
 
@@ -168,21 +168,21 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 
 - MCP create: `resource_create({ request: { resource: "entity", kind, title, body?, parentId?, status?, category?, priority?, type?, links? } })`.
 - MCP edit: first use the **Entity Read** recipe, then call `resource_edit({ request: { resource: "entity", entityId, title?, body?, category?, priority?, type?, expectedRevision, expectedContentHash } })`.
-- CLI fallback: `agent-logbook tool resource_create -` or `agent-logbook tool resource_edit -` with the same JSON input on standard input.
+- CLI fallback: `alog tool resource_create -` or `alog tool resource_edit -` with the same JSON input on standard input.
 
 ### Entity State And Structure
 
 **Kind:** Write.
 
 - MCP: `entity_status({ entityId, status })`, `entity_move({ entityId, newParentId })`, or `entity_archive({ entityId })`.
-- CLI fallback: `agent-logbook tool entity_status '{"entityId":"<entityId>","status":"<status>"}'`, `agent-logbook tool entity_move '{"entityId":"<entityId>","newParentId":"<newParentId>"}'`, or `agent-logbook tool entity_archive '{"entityId":"<entityId>"}'`.
+- CLI fallback: `alog tool entity_status '{"entityId":"<entityId>","status":"<status>"}'`, `alog tool entity_move '{"entityId":"<entityId>","newParentId":"<newParentId>"}'`, or `alog tool entity_archive '{"entityId":"<entityId>"}'`.
 
 ### Entity Relations
 
 **Kind:** Write.
 
 - MCP: `relation_link({ fromId, relationType, toId })` or `relation_unlink({ fromId, relationType, toId })`.
-- CLI fallback: `agent-logbook tool relation_link '{"fromId":"<fromId>","relationType":"<relationType>","toId":"<toId>"}'`, or `agent-logbook tool relation_unlink` with the same input.
+- CLI fallback: `alog tool relation_link '{"fromId":"<fromId>","relationType":"<relationType>","toId":"<toId>"}'`, or `alog tool relation_unlink` with the same input.
 - For dependencies, `A blocks B` means B cannot start until A is done. The blocker is the source and the blocked issue is the target. If B is blocked by A, link A with `blocks` to B.
 
 ### Plan Entry Read
@@ -193,7 +193,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - Both operations return the complete list of summaries in one result. A large result is a result file. See **Result Files**.
 - Lists use ascending immutable entry ID order. History uses ascending revision order. Summaries retain identity, role, lifecycle state, revision, and linked-record references. Bodies are separate. Use each summary's `reads.body` and `reads.details` for complete body and metadata reads.
 - These reads are current data, not a snapshot. They do not change Plan confirmation or issue-breakdown approval snapshots.
-- CLI fallback: `agent-logbook tool resource_list '{"request":{"resource":"planEntry","planId":"<planId>"}}'` or `agent-logbook tool resource_history '{"request":{"resource":"planEntry","action":"list","entryId":"<entryId>"}}'`.
+- CLI fallback: `alog tool resource_list '{"request":{"resource":"planEntry","planId":"<planId>"}}'` or `alog tool resource_history '{"request":{"resource":"planEntry","action":"list","entryId":"<entryId>"}}'`.
 
 ### Plan Entry Detail Read
 
@@ -203,21 +203,21 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - The first text block is metadata. A small document is the second text block. A large document is a result file, and the metadata has `file`. See **Result Files**. Content is not duplicated in `structuredContent`. Omit revision for current content, or retain the selected revision from a summary on every call.
 - Read the whole document before use. Metadata (`view: "details"`) is JSON: parse it after you read all of it.
 - Unavailable revisions return errors without partial content.
-- CLI fallback: `agent-logbook tool resource_body` or `agent-logbook tool resource_show` with the same request. Keep the same project, tenant, and database selection.
+- CLI fallback: `alog tool resource_body` or `alog tool resource_show` with the same request. Keep the same project, tenant, and database selection.
 
 ### Plan Entry Write
 
 **Kind:** Write.
 
 - MCP: `resource_create({ request: { resource: "planEntry", planId, role, body, scopeDirection?, referencedEntityIds?, supersededEntryIds? } })`, `resource_edit({ request: { resource: "planEntry", entryId, body, expectedRevision, expectedContentHash } })`, or `resource_delete({ request: { resource: "planEntry", action: "delete", entryId, expectedRevision, expectedContentHash } })`.
-- CLI fallback: `agent-logbook tool resource_create -`, `agent-logbook tool resource_edit -`, or `agent-logbook tool resource_delete -` with the same JSON input on standard input.
+- CLI fallback: `alog tool resource_create -`, `alog tool resource_edit -`, or `alog tool resource_delete -` with the same JSON input on standard input.
 
 ### Plan Entry Issue Link
 
 **Kind:** Write.
 
 - MCP: `plan_entry_entity_link({ entryId, targetId })` or `plan_entry_entity_unlink({ entryId, targetId })`.
-- CLI fallback: `agent-logbook tool relation_link '{"fromId":"<planEntryId>","relationType":"informs","toId":"<targetId>"}'`, or `agent-logbook tool relation_unlink` with the same input.
+- CLI fallback: `alog tool relation_link '{"fromId":"<planEntryId>","relationType":"informs","toId":"<targetId>"}'`, or `alog tool relation_unlink` with the same input.
 - The target must be an active entity in the current project.
 
 ### Issue Breakdown
@@ -228,7 +228,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - MCP read: `resource_show({ request: { resource: "issueBreakdown", action: "show", draftId } })` or `resource_show({ request: { resource: "issueBreakdown", action: "latest", targetId } })`. These return metadata, not issue specifications. The preview returns the issue specifications.
 - MCP preview: `issue_breakdown_preview({ draftId })`.
 - MCP approve: `issue_breakdown_approve({ draftId, snapshotDigest })`.
-- CLI fallback: run the same MCP calls through `agent-logbook tool`, for example `agent-logbook tool issue_breakdown_create -` with `{ "targetId": "<targetId>", "issues": [...] }` on standard input, or `agent-logbook tool issue_breakdown_approve '{"draftId":"<draftId>","snapshotDigest":"<digest>"}'`.
+- CLI fallback: run the same MCP calls through `alog tool`, for example `alog tool issue_breakdown_create -` with `{ "targetId": "<targetId>", "issues": [...] }` on standard input, or `alog tool issue_breakdown_approve '{"draftId":"<draftId>","snapshotDigest":"<digest>"}'`.
 - Each proposed issue requires `key`, `title`, `outcome`, `workMode`, `scope`, `acceptanceCriteria`, and `relationReferences`. `parentKey` is optional.
 - Use optional `planEntryIds` to identify the active Plan entries that inform each proposed issue. Approval creates these `informs` links with the issue graph in one transaction.
 - For a proposed `blocks` relation, place the relation reference on the blocker and set its target to the blocked issue. Before draft creation, express every dependency as `blocker -> blocked` and verify that each dependent has the required incoming blockers.
@@ -250,7 +250,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - MCP history: `resource_history({ request: { resource: "comment", action: "list", commentId } })`. The result has every revision in ascending revision order.
 - Both operations return summaries. Bodies are separate.
 - These are live reads, not a snapshot. Edits use current metadata, and `headRevision` can change.
-- CLI fallback: `agent-logbook tool resource_list '{"request":{"resource":"comment","issueId":"<issueId>"}}'` or `agent-logbook tool resource_history '{"request":{"resource":"comment","action":"list","commentId":"<commentId>"}}'`.
+- CLI fallback: `alog tool resource_list '{"request":{"resource":"comment","issueId":"<issueId>"}}'` or `alog tool resource_history '{"request":{"resource":"comment","action":"list","commentId":"<commentId>"}}'`.
 
 ### Issue Comment Body Read
 
@@ -259,14 +259,14 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - MCP: `resource_body({ request: { resource: "comment", commentId, revision? } })`. Use the body-read reference from a summary to retain its selected revision. Omit `revision` to read the current body.
 - The first text block is JSON metadata. A small body is the second text block, as Markdown. A large body is a result file, and the metadata has `file`. See **Result Files**. Read the whole body before use.
 - Unavailable revisions return an error with no body.
-- CLI fallback: `agent-logbook tool resource_body` with the same request.
+- CLI fallback: `alog tool resource_body` with the same request.
 
 ### Issue Comment Write
 
 **Kind:** Write.
 
 - MCP: `resource_create({ request: { resource: "comment", issueId, body, referencedIssueIds? } })`, `resource_edit({ request: { resource: "comment", commentId, body, referencedIssueIds?, expectedRevision, expectedContentHash } })`, or `resource_delete({ request: { resource: "comment", action: "delete", commentId, expectedRevision, expectedContentHash } })`.
-- CLI fallback: `agent-logbook tool resource_create -`, `agent-logbook tool resource_edit -`, or `agent-logbook tool resource_delete -` with the same JSON input on standard input.
+- CLI fallback: `alog tool resource_create -`, `alog tool resource_edit -`, or `alog tool resource_delete -` with the same JSON input on standard input.
 
 ### Revision Read
 
@@ -281,8 +281,8 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - Comment and Plan-entry revision lists use the **Issue Comment Read** and **Plan Entry Read** recipes. Other resource kinds do not provide revision lists. Unsupported requests fail before storage opens.
 - Selected revisions return metadata and `reads.body` references, not historical text. Follow the registered `resource_body` reference with its selected revision. Retain target and head revision meanings, canonical references, and lifecycle state. Instruction source remains unexpanded; runtime loaders continue to use `instruction_retrieve`.
 - Histories are live reads, not snapshots. Later revisions can appear. A large history is a result file. See **Result Files**. Invalid requests return errors.
-- CLI fallback: `agent-logbook tool resource_history` with the same request, for example `agent-logbook tool resource_history '{"request":{"resource":"entity","action":"revision","entityId":"<entityId>","revision":<revision>}}'`.
-- Instruction CLI fallback: `agent-logbook instruction history <key> --json` or `agent-logbook instruction revision <key> --revision <revision> --json`. Keep the same tenant, workspace, database, and owner selection.
+- CLI fallback: `alog tool resource_history` with the same request, for example `alog tool resource_history '{"request":{"resource":"entity","action":"revision","entityId":"<entityId>","revision":<revision>}}'`.
+- Instruction CLI fallback: `alog instruction history <key> --json` or `alog instruction revision <key> --revision <revision> --json`. Keep the same tenant, workspace, database, and owner selection.
 - Use **Resource Body Read** for complete historical Markdown. Keep the selected revision. Restore operations and writes remain separate.
 
 ### Instruction Inspect
@@ -293,7 +293,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 - Comparison includes complete current and default sources, differences, and release information. Do not use incomplete JSON.
 - MCP dependencies: `instruction_inspect({ request: { action: "dependencies", key } })`. The result has `dependencies`, `affectedInstructions`, and `modifiedFragments`, each in stable key order. A large result is a result file.
 - Dependencies are a live read, not a snapshot.
-- CLI fallback: `agent-logbook instruction compare <key> --json` or `agent-logbook instruction dependencies <key> --json`. Keep the same tenant, workspace, database, and owner selection. These complete CLI reads are unchanged.
+- CLI fallback: `alog instruction compare <key> --json` or `alog instruction dependencies <key> --json`. Keep the same tenant, workspace, database, and owner selection. These complete CLI reads are unchanged.
 - Pending preview remains `instruction_inspect({ request: { action: "preview", key, changes } })`. Runtime instruction loaders continue to use `instruction_retrieve`.
 
 ### Entity Restore
@@ -301,7 +301,7 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Destructive write.
 
 - MCP: first call `entity_restore_inspect({ entityId, revision })`, then call `entity_restore({ entityId, revision, confirmationToken })` with its token.
-- CLI fallback: `agent-logbook tool entity_restore_inspect '{"entityId":"<entityId>","revision":<revision>}'`, then `agent-logbook tool entity_restore '{"entityId":"<entityId>","revision":<revision>,"confirmationToken":"<token>"}'`.
+- CLI fallback: `alog tool entity_restore_inspect '{"entityId":"<entityId>","revision":<revision>}'`, then `alog tool entity_restore '{"entityId":"<entityId>","revision":<revision>,"confirmationToken":"<token>"}'`.
 
 ### Context Restore
 
@@ -315,20 +315,20 @@ The CLI fallback of an MCP tool is `agent-logbook tool <tool_name> '<json input>
 **Kind:** Read.
 
 - MCP: `resource_list({ request: { resource: "entity", kind: "handoff" } })`, `relation_query({ entityId: handoffId, direction: "outgoing", types: ["handsOff"] })`, then `resource_show({ request: { resource: "entity", reference: handoffId } })` and its body read.
-- CLI fallback: run the same three reads through `agent-logbook tool`: `resource_list`, `relation_query`, then `resource_show`.
+- CLI fallback: run the same three reads through `alog tool`: `resource_list`, `relation_query`, then `resource_show`.
 
 ### Handoff Write
 
 **Kind:** Write.
 
 - MCP: `resource_create({ request: { resource: "entity", kind: "handoff", title, body, links: [{ relationType: "handsOff", targetId: focusId }] } })`.
-- CLI fallback: `agent-logbook tool resource_create -` with the same JSON input on standard input.
+- CLI fallback: `alog tool resource_create -` with the same JSON input on standard input.
 
 ### Host Operations
 
 **Kind:** Host.
 
-These operations have no MCP equivalent. Use the plugin manager of the agent host (Claude Code, GitHub Copilot, Codex or Antigravity) for plugin lifecycle operations. Use `agent-logbook start`, `agent-logbook status` and `agent-logbook stop` for the Local API host and the live site. A tool call fails when the host does not run. Tell the user to run `agent-logbook start`; do not start it yourself.
+These operations have no MCP equivalent. Use the plugin manager of the agent host (Claude Code, GitHub Copilot, Codex or Antigravity) for plugin lifecycle operations. Use `alog start`, `alog status` and `alog stop` for the Local API host and the live site. A tool call fails when the host does not run. Tell the user to run `alog start`; do not start it yourself.
 
 ## Record body recipes
 

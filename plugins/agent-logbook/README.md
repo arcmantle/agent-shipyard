@@ -4,13 +4,13 @@ Agent Logbook gives coding agents a durable work model for planning and delivery
 
 ## Install
 
-Install the tool with the .NET tool command. The plugin starts the installed command `agent-logbook --mcp`.
+Install the tool with the .NET tool command. The plugin starts the installed command `alog --mcp`.
 
 ```bash
 dotnet tool install --global Arcmantle.AgentLogbook
 ```
 
-The plugin works with Claude Code, GitHub Copilot, Codex, and Antigravity. The agent hosts start `agent-logbook --mcp` as a child process, and the MCP tools need a running Local API host. Start it once with `agent-logbook start`.
+The plugin works with Claude Code, GitHub Copilot, Codex, and Antigravity. The agent hosts start `alog --mcp` as a child process, and the MCP tools need a running Local API host. Start it once with `alog start`.
 
 ### Install from the git repository
 
@@ -34,20 +34,20 @@ agy plugin install ./plugins/agent-logbook
 
 ### Install from the installed tool
 
-`agent-logbook plugin install` writes the same plugin to `logbook/plugin` in the Shipyard data folder (`AGENT_SHIPYARD_HOME`, or `.agent-shipyard` in your home folder). A second run changes nothing. The tool version, the plugin version, and the release instruction version are equal. Run the command again after you update the tool. The folder is a local plugin and a local marketplace. Add it to a host with one command:
+`alog plugin install` writes the same plugin to `logbook/plugin` in the Shipyard data folder (`AGENT_SHIPYARD_HOME`, or `.agent-shipyard` in your home folder). A second run changes nothing. The tool version, the plugin version, and the release instruction version are equal. Run the command again after you update the tool. The folder is a local plugin and a local marketplace. Add it to a host with one command:
 
 ```bash
-agent-logbook plugin install --host claude
-agent-logbook plugin install --host copilot
-agent-logbook plugin install --host codex
-agent-logbook plugin install --host antigravity
+alog plugin install --host claude
+alog plugin install --host copilot
+alog plugin install --host codex
+alog plugin install --host antigravity
 ```
 
 Without `--host`, the command lists the hosts that it finds in `PATH`, all selected, and installs in the ones that you keep. `--host` installs in one host and asks nothing. For Codex, the command adds the marketplace, and you install the plugin from the Plugins directory in Codex.
 
-For any other host, configure an MCP server by hand with the command `agent-logbook` and the argument `--mcp`. The generated `mcp.json` in the plugin folder shows the entry.
+For any other host, configure an MCP server by hand with the command `alog` and the argument `--mcp`. The generated `mcp.json` in the plugin folder shows the entry.
 
-If the version of the installed plugin differs from the tool version, the MCP server prints a warning on standard error. It does not change the plugin folder. Install the plugin again from the repository, or run `agent-logbook plugin install`.
+If the version of the installed plugin differs from the tool version, the MCP server prints a warning on standard error. It does not change the plugin folder. Install the plugin again from the repository, or run `alog plugin install`.
 
 ## Included
 
@@ -121,13 +121,13 @@ Changed defaults must ship under a new CLI release version. Do not replace defau
 
 ## Start work
 
-Start the Local API host once. It runs until you run `agent-logbook stop`, and it serves the live site at its URL. Then open a workspace and initialize its local tracker data:
+Start the Local API host once. It runs until you run `alog stop`, and it serves the live site at its URL. Then open a workspace and initialize its local tracker data:
 
 ```bash
-agent-logbook start
+alog start
 cd /path/to/workspace
-agent-logbook init
-agent-logbook tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Platform cleanup"}}'
+alog init
+alog tool resource_create '{"request":{"resource":"entity","kind":"initiative","title":"Platform cleanup"}}'
 ```
 
 Use the Agent Logbook agent when work should follow an existing issue. The agent reads the issue context, keeps changes within its scope, and validates the changed behavior before it finishes.
@@ -144,6 +144,6 @@ copilot plugin update agent-logbook
 
 ## Help
 
-Run `agent-logbook help --json` for the CLI command catalog, or `agent-logbook capabilities --json` for the combined command and workflow schema.
+Run `alog help --json` for the CLI command catalog, or `alog capabilities --json` for the combined command and workflow schema.
 
 For complete documentation, source code, and issue reporting, see the [Agent Logbook repository](https://github.com/arcmantle/agent-logbook).

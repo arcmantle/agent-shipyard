@@ -18,8 +18,8 @@ public sealed class InitCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Initialize the local data store.",
-		["agent-logbook init"],
-		Examples: ["agent-logbook init"],
+		["alog init"],
+		Examples: ["alog init"],
 		Output: new OutputSpec(
 			Human: ["Initialized data store at <dbPath>"],
 			Json: ["command", "dbPath", "status"]));

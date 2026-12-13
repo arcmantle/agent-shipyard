@@ -4,7 +4,7 @@
     <AssemblyName>AgentLogbook.Tool</AssemblyName>
     <RootNamespace>AgentLogbook.Tool</RootNamespace>
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>agent-logbook</ToolCommandName>
+    <ToolCommandName>alog</ToolCommandName>
     <PackageId>Arcmantle.AgentLogbook</PackageId>
     <Authors>Arcmantle</Authors>
     <Description>Agent Logbook command line tool.</Description>

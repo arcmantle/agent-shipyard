@@ -262,7 +262,7 @@ public class CloudMigrateCommandTests
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).IsEmpty();
 		await Assert.That(error).IsEqualTo(
-			"agent-logbook cloud migrate: Synchronization requires an active remote saved login. Run \"agent-logbook auth switch <name>\" or \"agent-logbook auth login\" first.\n");
+			"alog cloud migrate: Synchronization requires an active remote saved login. Run \"alog auth switch <name>\" or \"alog auth login\" first.\n");
 		await Assert.That(local.Calls).IsEmpty();
 	}
 }

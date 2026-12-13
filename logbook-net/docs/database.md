@@ -17,8 +17,8 @@ The variable `DATABASE_URL` is never read by the Local API host.
 
 ```sh
 docker compose -f docker/compose.yaml up -d
-agent-logbook start
-agent-logbook init
+alog start
+alog init
 ```
 
 Run the first command from the `logbook-net` folder. The service uses PostgreSQL 16, port `54329` on `127.0.0.1`, and a Docker volume that keeps the data.
@@ -29,7 +29,7 @@ Set the URL in the environment:
 
 ```sh
 export AGENT_LOGBOOK_LOCAL_PG_URL=postgres://<user>:<password>@127.0.0.1:<port>/<database>
-agent-logbook init
+alog init
 ```
 
 Or write it to the settings file:
@@ -40,14 +40,14 @@ Or write it to the settings file:
 
 The server must be PostgreSQL 16. The database must be empty or hold the Logbook schema. A non-empty database with another schema makes the host fail to start.
 
-A background host keeps the connection that it had at its start. After you change the setting, run `agent-logbook stop` and `agent-logbook start`.
+A background host keeps the connection that it had at its start. After you change the setting, run `alog stop` and `alog start`.
 
 ### If the host does not start
 
-`agent-logbook start` prints the reason and the path of the log. For example:
+`alog start` prints the reason and the path of the log. For example:
 
 ```text
-agent-logbook start: The Local API host did not start. The process ended with exit code 1. It wrote: agent-logbook start: The Local API host did not start. Failed to connect to 127.0.0.1:1 (log: <Shipyard data folder>/logbook/local-api.log)
+alog start: The Local API host did not start. The process ended with exit code 1. It wrote: alog start: The Local API host did not start. Failed to connect to 127.0.0.1:1 (log: <Shipyard data folder>/logbook/local-api.log)
 ```
 
 Read `local-api.log` in the `logbook/` subfolder for the full text. A setting that is not valid, for example a blank `AGENT_LOGBOOK_LOCAL_PG_URL`, gives an error that names the place of the setting.
@@ -65,7 +65,7 @@ The schema has row-level security for tenants. Each login acts in one tenant. Th
 Use the CLI. It runs one read-only statement in a read-only transaction:
 
 ```sh
-agent-logbook sql "SELECT count(*) FROM entities" --json
+alog sql "SELECT count(*) FROM entities" --json
 ```
 
 The result is `{"rows":[{"count":5}]}`. A statement that changes data fails:
@@ -79,8 +79,8 @@ The command works only when the active saved login is `local`. Use `psql` or you
 List the tenants and the current tenant:
 
 ```sh
-agent-logbook list-tenants
-agent-logbook current-tenant
+alog list-tenants
+alog current-tenant
 ```
 
 ## Back up and restore
@@ -88,8 +88,8 @@ agent-logbook current-tenant
 Export one project to a folder of Markdown and JSON files, then import it into an empty destination:
 
 ```sh
-agent-logbook export project --output ./project-export
-agent-logbook import ./project-export
+alog export project --output ./project-export
+alog import ./project-export
 ```
 
 The import prints the ID of the restored project and the option `--project-identity <ID>` that selects it. The destination must be empty.
@@ -102,8 +102,8 @@ The .NET tool has no SQLite driver. Use the export script of the old tool to wri
 
 ```sh
 node logbook/scripts/export-migration-bundle.mjs ~/.agent-issues/agent-issues.db ./legacy-bundle.json
-agent-logbook import-legacy ./legacy-bundle.json --dry-run
-agent-logbook import-legacy ./legacy-bundle.json
+alog import-legacy ./legacy-bundle.json --dry-run
+alog import-legacy ./legacy-bundle.json
 ```
 
 - The export script needs Node 24 and a built old tool (`pnpm build`). It works on a temporary copy, so your database file does not change. Stop the old tool before the export, so that the copy holds all of your work.

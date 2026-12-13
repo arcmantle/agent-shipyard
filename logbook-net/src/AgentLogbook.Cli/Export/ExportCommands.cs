@@ -24,9 +24,9 @@ internal static class ExportSpecs
 		"export",
 		"Export a project archive, or an initiative Markdown report.",
 		[
-			"agent-logbook export <initiativeId> [--output <path>] [--force]",
-			"agent-logbook export project [--output <path>] [--include-instructions] [--force]",
-			"agent-logbook export <initiativeId|project> --single-file [--output <file>]",
+			"alog export <initiativeId> [--output <path>] [--force]",
+			"alog export project [--output <path>] [--include-instructions] [--force]",
+			"alog export <initiativeId|project> --single-file [--output <file>]",
 		],
 		Positionals: [new PositionalSpec("initiativeId|project", "One initiative ID, or `project` for the current project.", Required: true)],
 		Options:
@@ -38,11 +38,11 @@ internal static class ExportSpecs
 		],
 		Examples:
 		[
-			"agent-logbook export INIT1",
-			"agent-logbook export project --output ./tmp/export --force",
-			"agent-logbook export INIT1 --single-file",
-			"agent-logbook export INIT1 --single-file --output ./tmp/init1.md",
-			"agent-logbook export INIT1 --json",
+			"alog export INIT1",
+			"alog export project --output ./tmp/export --force",
+			"alog export INIT1 --single-file",
+			"alog export INIT1 --single-file --output ./tmp/init1.md",
+			"alog export INIT1 --json",
 		],
 		Notes:
 		[
@@ -62,10 +62,10 @@ internal static class ExportSpecs
 	public static CommandSpec Import { get; } = new(
 		"import",
 		"Restore a project archive to an empty destination.",
-		["agent-logbook import <archive-directory> [--include-instructions]"],
+		["alog import <archive-directory> [--include-instructions]"],
 		Positionals: [new PositionalSpec("archive-directory", "A directory created by export project.", Required: true)],
 		Options: [new OptionSpec("--include-instructions", "Accept personal instructions from the archive.")],
-		Examples: ["agent-logbook import ./project-export"],
+		Examples: ["alog import ./project-export"],
 		Notes:
 		[
 			"Import preserves IDs, references, and history. Edited Markdown creates new revisions.",

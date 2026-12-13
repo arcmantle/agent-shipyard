@@ -13,8 +13,8 @@ using AgentLogbook.Core.ShipyardData;
 namespace AgentLogbook.Cli.Host;
 
 /// <summary>
-/// <c>agent-logbook start</c> starts the Local API host in the background, or runs it in the foreground (<c>--foreground</c>).
-/// The host serves the API and the live site on one fixed port, and it runs until <c>agent-logbook stop</c>. No other command starts it.
+/// <c>alog start</c> starts the Local API host in the background, or runs it in the foreground (<c>--foreground</c>).
+/// The host serves the API and the live site on one fixed port, and it runs until <c>alog stop</c>. No other command starts it.
 /// </summary>
 internal sealed class StartCommand : IHiddenOptionsCommand
 {
@@ -26,12 +26,12 @@ internal sealed class StartCommand : IHiddenOptionsCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Start the Local API host and the live site in the background.",
-		["agent-logbook start [--port <port>]"],
+		["alog start [--port <port>]"],
 		Options: [new OptionSpec("--port <port>", $"Port for the host and the live site. Defaults to {DefaultPort}.")],
-		Examples: ["agent-logbook start", "agent-logbook start --port 48400", "agent-logbook start --json"],
+		Examples: ["alog start", "alog start --port 48400", "alog start --json"],
 		Notes:
 		[
-			"The command starts a detached host process, then returns when the host answers. The host runs until 'agent-logbook stop'.",
+			"The command starts a detached host process, then returns when the host answers. The host runs until 'alog stop'.",
 			"The live site is served at the URL of the host for as long as the host runs.",
 			"No other command starts the host. A command that needs it fails when it does not run.",
 			"When a host already runs, the command prints its URL and changes nothing.",
@@ -72,12 +72,12 @@ internal sealed class StartCommand : IHiddenOptionsCommand
 		{
 			if (status.State != LocalApiHostState.Running)
 			{
-				return CliStore.Fail(invocation, Name, $"The Local API host is {HostOutput.StateName(status.State)}. {status.Reason} Run 'agent-logbook status'. If no Local API host process exists, remove {folder.DiscoveryFile}.");
+				return CliStore.Fail(invocation, Name, $"The Local API host is {HostOutput.StateName(status.State)}. {status.Reason} Run 'alog status'. If no Local API host process exists, remove {folder.DiscoveryFile}.");
 			}
 
 			if (requestedPort is { } wanted && wanted != status.Discovery!.Port)
 			{
-				return CliStore.Fail(invocation, Name, $"The Local API host already runs on port {status.Discovery.Port}. Run 'agent-logbook stop' before you start it on port {wanted}.");
+				return CliStore.Fail(invocation, Name, $"The Local API host already runs on port {status.Discovery.Port}. Run 'alog stop' before you start it on port {wanted}.");
 			}
 
 			HostOutput.Print(invocation, HostOutput.From(Name, status.State, status.Discovery, started: false), HostOutput.Running(status.Discovery!));
@@ -95,7 +95,7 @@ internal sealed class StartCommand : IHiddenOptionsCommand
 		// A start that lost a race to a concurrent start finds the host of the winner. It reports that host and not a start.
 		if (requestedPort is { } wantedPort && wantedPort != started.Port)
 		{
-			return CliStore.Fail(invocation, Name, $"The Local API host already runs on port {started.Port}. Run 'agent-logbook stop' before you start it on port {wantedPort}.");
+			return CliStore.Fail(invocation, Name, $"The Local API host already runs on port {started.Port}. Run 'alog stop' before you start it on port {wantedPort}.");
 		}
 
 		HostOutput.Print(invocation, HostOutput.From(Name, LocalApiHostState.Running, started, started: true), HostOutput.Running(started, "Local API host: started"));

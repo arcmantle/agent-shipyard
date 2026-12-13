@@ -4,7 +4,7 @@ namespace AgentLogbook.Instructions;
 
 /// <summary>
 /// Compares the version of an installed Local plugin folder with the tool version. The check only reads. It never rewrites the folder:
-/// the person runs <c>agent-logbook plugin install</c> again to update it.
+/// the person runs <c>alog plugin install</c> again to update it.
 /// </summary>
 public static class PluginVersionCheck
 {
@@ -20,7 +20,7 @@ public static class PluginVersionCheck
 		var installed = InstalledVersion(pluginFolder);
 		return installed is null || installed == toolVersion
 			? null
-			: $"The Agent Logbook plugin in '{pluginFolder}' has version {installed}, but the tool has version {toolVersion}. Run 'agent-logbook plugin install' to update the plugin.";
+			: $"The Agent Logbook plugin in '{pluginFolder}' has version {installed}, but the tool has version {toolVersion}. Run 'alog plugin install' to update the plugin.";
 	}
 
 	private static string? InstalledVersion(string pluginFolder)

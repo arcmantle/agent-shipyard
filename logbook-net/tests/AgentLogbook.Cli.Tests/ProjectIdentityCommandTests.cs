@@ -85,7 +85,7 @@ public class ProjectIdentityCommandTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).IsEmpty();
-		await Assert.That(error).Contains("is not in a project").And.Contains("agent-logbook project add <project>");
+		await Assert.That(error).Contains("is not in a project").And.Contains("alog project add <project>");
 	}
 
 	[Test]
@@ -168,7 +168,7 @@ public class ProjectIdentityCommandTests
 		await Assert.That(exit).IsEqualTo(0);
 		await Assert.That(error).IsEmpty();
 		await Assert.That(output).StartsWith("project-identity\n\nShow the project of the current folder and where the answer came from.");
-		await Assert.That(output).Contains("agent-logbook project-identity --json").And.Contains("project map");
+		await Assert.That(output).Contains("alog project-identity --json").And.Contains("project map");
 		await Assert.That(output).DoesNotContain(".agent-shipyard.json");
 	}
 

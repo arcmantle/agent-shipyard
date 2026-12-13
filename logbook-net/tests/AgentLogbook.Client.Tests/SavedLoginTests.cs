@@ -159,7 +159,7 @@ public class SavedLoginTests
 
 		var exception = await Assert.That(async () => await store.LoadActiveRemoteAsync()).Throws<SavedLoginException>();
 
-		await Assert.That(exception!.Message).Contains("agent-logbook auth login --name work --url https://logbook.example.test");
+		await Assert.That(exception!.Message).Contains("alog auth login --name work --url https://logbook.example.test");
 	}
 
 	[Test]
@@ -233,7 +233,7 @@ public class SavedLoginTests
 		var first = await Assert.That(async () => await SavedLoginRefresh.EnsureFreshAsync(withRefresh, failing)).Throws<SavedLoginException>();
 		var second = await Assert.That(async () => await SavedLoginRefresh.EnsureFreshAsync(without, failing)).Throws<SavedLoginException>();
 
-		const string expected = "Saved login \"work\" has expired. Run \"agent-logbook auth login --name work --url https://logbook.example.test\" to refresh it.";
+		const string expected = "Saved login \"work\" has expired. Run \"alog auth login --name work --url https://logbook.example.test\" to refresh it.";
 		await Assert.That(first!.Message).IsEqualTo(expected);
 		await Assert.That(second!.Message).IsEqualTo(expected);
 	}
@@ -280,9 +280,9 @@ public class SavedLoginTests
 
 	[Test]
 	[Arguments("""{"auth":{"provider":"local-no-auth","tenant":"x"}}""", "Unsupported service authentication provider: \"local-no-auth\".")]
-	[Arguments("""{"auth":{"provider":"entra","tenantId":"t"}}""", "Service returned malformed agent-logbook auth metadata.")]
-	[Arguments("""{"version":"1"}""", "Service returned malformed agent-logbook auth metadata.")]
-	[Arguments("not json", "Service returned malformed agent-logbook auth metadata.")]
+	[Arguments("""{"auth":{"provider":"entra","tenantId":"t"}}""", "Service returned malformed alog auth metadata.")]
+	[Arguments("""{"version":"1"}""", "Service returned malformed alog auth metadata.")]
+	[Arguments("not json", "Service returned malformed alog auth metadata.")]
 	public async Task Discovery_refuses_an_answer_that_is_not_entra_metadata(string body, string message)
 	{
 		using var client = new HttpClient(new StubHandler(_ => Json(body)));

@@ -6,7 +6,7 @@ using AgentLogbook.Storage;
 namespace AgentLogbook.Cli.Tests.Serve;
 
 /// <summary>
-/// <c>agent-logbook tool</c>: an MCP tool run from the command line. The command calls the same server code as the MCP server,
+/// <c>alog tool</c>: an MCP tool run from the command line. The command calls the same server code as the MCP server,
 /// so these tests check the input forms, the discovery options, and one tool against a Local API host that serves fixed answers.
 /// </summary>
 public class ToolCommandTests

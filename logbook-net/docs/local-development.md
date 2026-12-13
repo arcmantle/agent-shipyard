@@ -35,7 +35,7 @@ Put `--` before the CLI arguments. A source build prints a development version i
 
 Two limits apply to `dotnet run`:
 
-- `agent-logbook start` (the background host) fails under `dotnet run`. Use an installed or packed tool, or run `start --foreground`.
+- `alog start` (the background host) fails under `dotnet run`. Use an installed or packed tool, or run `start --foreground`.
 - The Local API host needs PostgreSQL. See below.
 
 ### Run an isolated copy of the installed tool
@@ -46,7 +46,7 @@ Use a separate Shipyard data folder, so you do not change your own state:
 export AGENT_SHIPYARD_HOME=/tmp/logbook-dev-home
 dotnet pack src/AgentLogbook.Tool/AgentLogbook.Tool.csproj -c Release -o /tmp/logbook-feed
 dotnet tool install Arcmantle.AgentLogbook --tool-path /tmp/logbook-tools --add-source /tmp/logbook-feed --version <version>
-/tmp/logbook-tools/agent-logbook --version
+/tmp/logbook-tools/alog --version
 ```
 
 Replace `<version>` with the version in the name of the file in `/tmp/logbook-feed`. Remove the folders when you finish.
@@ -64,12 +64,12 @@ The service listens on `127.0.0.1:54329`. The database, user, and password are `
 Then start the Local API host, and initialize the data store:
 
 ```sh
-agent-logbook start
-agent-logbook init
-agent-logbook status
+alog start
+alog init
+alog status
 ```
 
-`agent-logbook start` prints the URL of the host. The live site is at the same URL. The host runs until you stop it with `agent-logbook stop`. A command that needs the host fails with a message when it does not run.
+`alog start` prints the URL of the host. The live site is at the same URL. The host runs until you stop it with `alog stop`. A command that needs the host fails with a message when it does not run.
 
 ## Development with Aspire
 
@@ -109,7 +109,7 @@ Use `--write` (or run the export without `--check`) to update the committed file
 
 ## Plugin sources
 
-The skill and agent sources are in `plugin/`. `AgentLogbook.Instructions` embeds them. After a change, run the tests, then run `agent-logbook plugin export` and commit the changed files in `plugins/agent-logbook` and the marketplace files. A test and CI fail when the committed files differ (`agent-logbook plugin export --check`).
+The skill and agent sources are in `plugin/`. `AgentLogbook.Instructions` embeds them. After a change, run the tests, then run `alog plugin export` and commit the changed files in `plugins/agent-logbook` and the marketplace files. A test and CI fail when the committed files differ (`alog plugin export --check`).
 
 ## Do not
 

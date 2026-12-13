@@ -29,9 +29,9 @@ internal static class CloudSpecs
 	public static CommandSpec Migrate { get; } = new(
 		"cloud migrate",
 		"Move the whole local tenant into the empty tenant of the active remote saved login.",
-		["agent-logbook cloud migrate [--dry-run]"],
+		["alog cloud migrate [--dry-run]"],
 		Options: [new OptionSpec("--dry-run", "Report what would move without changing the cloud.")],
-		Examples: ["agent-logbook cloud migrate --dry-run", "agent-logbook cloud migrate"],
+		Examples: ["alog cloud migrate --dry-run", "alog cloud migrate"],
 		Notes:
 		[
 			"The command is one time and push only. It needs an active remote saved login; run auth login or auth switch first.",

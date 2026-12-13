@@ -1,5 +1,5 @@
 {
-  "name": "agent-logbook",
+  "name": "alog",
   "summary": "Structured workflow CLI for shared context, initiatives, PRDs, user stories, ADRs, and issues.",
   "globalOptions": [
     {
@@ -20,265 +20,265 @@
       "name": "instruction",
       "summary": "Read and save personal instruction Markdown for the running CLI release.",
       "usage": [
-        "agent-logbook instruction retrieve \u003Ckey\u003E [--json]",
-        "agent-logbook instruction preview \u003Ckey\u003E --input-file \u003Cpath|-\u003E [--json]",
-        "agent-logbook instruction list [--json]",
-        "agent-logbook instruction read \u003Ckey\u003E [--json]",
-        "agent-logbook instruction compare \u003Ckey\u003E [--json]",
-        "agent-logbook instruction dependencies \u003Ckey\u003E [--json]",
-        "agent-logbook instruction save \u003Ckey\u003E --body-file \u003Cpath|-\u003E --expected-revision \u003Crevision\u003E [--json]",
-        "agent-logbook instruction history \u003Ckey\u003E [--json]",
-        "agent-logbook instruction revision \u003Ckey\u003E --revision \u003Crevision\u003E [--json]",
-        "agent-logbook instruction restore \u003Ckey\u003E --revision \u003Crevision\u003E --expected-revision \u003Crevision\u003E [--json]",
-        "agent-logbook instruction reset-inspect \u003Ckey\u003E [--json]",
-        "agent-logbook instruction reset \u003Ckey\u003E --expected-revision \u003Crevision\u003E --yes [--json]",
-        "agent-logbook instruction reset-all-inspect [--json]",
-        "agent-logbook instruction reset-all --input-file \u003Cpath|-\u003E --yes [--json]",
-        "agent-logbook instruction commit --input-file \u003Cpath|-\u003E [--json]",
-        "agent-logbook instruction fragment create \u003Ckey\u003E --body-file \u003Cpath|-\u003E [--json]",
-        "agent-logbook instruction fragment remove \u003Ckey\u003E --expected-revision \u003Crevision\u003E [--json]"
+        "alog instruction retrieve \u003Ckey\u003E [--json]",
+        "alog instruction preview \u003Ckey\u003E --input-file \u003Cpath|-\u003E [--json]",
+        "alog instruction list [--json]",
+        "alog instruction read \u003Ckey\u003E [--json]",
+        "alog instruction compare \u003Ckey\u003E [--json]",
+        "alog instruction dependencies \u003Ckey\u003E [--json]",
+        "alog instruction save \u003Ckey\u003E --body-file \u003Cpath|-\u003E --expected-revision \u003Crevision\u003E [--json]",
+        "alog instruction history \u003Ckey\u003E [--json]",
+        "alog instruction revision \u003Ckey\u003E --revision \u003Crevision\u003E [--json]",
+        "alog instruction restore \u003Ckey\u003E --revision \u003Crevision\u003E --expected-revision \u003Crevision\u003E [--json]",
+        "alog instruction reset-inspect \u003Ckey\u003E [--json]",
+        "alog instruction reset \u003Ckey\u003E --expected-revision \u003Crevision\u003E --yes [--json]",
+        "alog instruction reset-all-inspect [--json]",
+        "alog instruction reset-all --input-file \u003Cpath|-\u003E --yes [--json]",
+        "alog instruction commit --input-file \u003Cpath|-\u003E [--json]",
+        "alog instruction fragment create \u003Ckey\u003E --body-file \u003Cpath|-\u003E [--json]",
+        "alog instruction fragment remove \u003Ckey\u003E --expected-revision \u003Crevision\u003E [--json]"
       ]
     },
     {
       "name": "sql",
       "summary": "Run a read-only SQL query against the active local PostgreSQL database.",
       "usage": [
-        "agent-logbook sql \u003Cstatement\u003E"
+        "alog sql \u003Cstatement\u003E"
       ]
     },
     {
       "name": "init",
       "summary": "Initialize the local data store.",
       "usage": [
-        "agent-logbook init"
+        "alog init"
       ]
     },
     {
       "name": "current-tenant",
       "summary": "Show which tenant the CLI would use from the current workspace.",
       "usage": [
-        "agent-logbook current-tenant"
+        "alog current-tenant"
       ]
     },
     {
       "name": "project-identity",
       "summary": "Show the project of the current folder and where the answer came from.",
       "usage": [
-        "agent-logbook project-identity"
+        "alog project-identity"
       ]
     },
     {
       "name": "project add",
       "summary": "Add a folder to a project in the project map. A new name makes a new project entry.",
       "usage": [
-        "agent-logbook project add \u003Cproject\u003E [folder]"
+        "alog project add \u003Cproject\u003E [folder]"
       ]
     },
     {
       "name": "project list",
       "summary": "List the projects of the project map and their folders.",
       "usage": [
-        "agent-logbook project list"
+        "alog project list"
       ]
     },
     {
       "name": "project remove",
       "summary": "Remove a folder from a project, or a whole project, from the project map.",
       "usage": [
-        "agent-logbook project remove \u003Cproject\u003E [folder]"
+        "alog project remove \u003Cproject\u003E [folder]"
       ]
     },
     {
       "name": "list-tenants",
       "summary": "List the tenants currently present in the selected database.",
       "usage": [
-        "agent-logbook list-tenants"
+        "alog list-tenants"
       ]
     },
     {
       "name": "delete-tenant",
       "summary": "Delete one tenant and all of its rows from the selected database.",
       "usage": [
-        "agent-logbook delete-tenant \u003CtenantId\u003E --force"
+        "alog delete-tenant \u003CtenantId\u003E --force"
       ]
     },
     {
       "name": "rename-tenant",
       "summary": "Rename one tenant namespace across the selected database.",
       "usage": [
-        "agent-logbook rename-tenant \u003CtenantId\u003E \u003CnewTenantId\u003E --force"
+        "alog rename-tenant \u003CtenantId\u003E \u003CnewTenantId\u003E --force"
       ]
     },
     {
       "name": "auth list",
       "summary": "List saved logins in switching order and mark the active saved login.",
       "usage": [
-        "agent-logbook auth list"
+        "alog auth list"
       ]
     },
     {
       "name": "auth login",
       "summary": "Discover a remote service\u0027s Entra configuration and create or refresh a named saved login.",
       "usage": [
-        "agent-logbook auth login",
-        "agent-logbook auth login --name \u003Cname\u003E --url \u003Curl\u003E"
+        "alog auth login",
+        "alog auth login --name \u003Cname\u003E --url \u003Curl\u003E"
       ]
     },
     {
       "name": "auth logout",
       "summary": "Remove a remote saved login.",
       "usage": [
-        "agent-logbook auth logout [name]"
+        "alog auth logout [name]"
       ]
     },
     {
       "name": "auth status",
       "summary": "Show the active saved login and its destination and identity details.",
       "usage": [
-        "agent-logbook auth status"
+        "alog auth status"
       ]
     },
     {
       "name": "auth switch",
       "summary": "Activate a named saved login or advance to the next saved login.",
       "usage": [
-        "agent-logbook auth switch [name]"
+        "alog auth switch [name]"
       ]
     },
     {
       "name": "cloud migrate",
       "summary": "Move the whole local tenant into the empty tenant of the active remote saved login.",
       "usage": [
-        "agent-logbook cloud migrate [--dry-run]"
+        "alog cloud migrate [--dry-run]"
       ]
     },
     {
       "name": "import-legacy",
       "summary": "Import the data of the old SQLite tool into the empty tenant of the active login.",
       "usage": [
-        "agent-logbook import-legacy \u003Cbundle-file\u003E [--dry-run]"
+        "alog import-legacy \u003Cbundle-file\u003E [--dry-run]"
       ]
     },
     {
       "name": "backfill-bodies",
       "summary": "Generate metadata-derived bodies for initiatives, issues, PRDs, user stories, and ADRs when authored bodies are missing.",
       "usage": [
-        "agent-logbook backfill-bodies [--kinds \u003Ccomma-separated kinds\u003E] [--dry-run] [--force]",
-        "agent-logbook backfill-bodies --all-tenants --json"
+        "alog backfill-bodies [--kinds \u003Ccomma-separated kinds\u003E] [--dry-run] [--force]",
+        "alog backfill-bodies --all-tenants --json"
       ]
     },
     {
       "name": "export",
       "summary": "Export a project archive, or an initiative Markdown report.",
       "usage": [
-        "agent-logbook export \u003CinitiativeId\u003E [--output \u003Cpath\u003E] [--force]",
-        "agent-logbook export project [--output \u003Cpath\u003E] [--include-instructions] [--force]",
-        "agent-logbook export \u003CinitiativeId|project\u003E --single-file [--output \u003Cfile\u003E]"
+        "alog export \u003CinitiativeId\u003E [--output \u003Cpath\u003E] [--force]",
+        "alog export project [--output \u003Cpath\u003E] [--include-instructions] [--force]",
+        "alog export \u003CinitiativeId|project\u003E --single-file [--output \u003Cfile\u003E]"
       ]
     },
     {
       "name": "import",
       "summary": "Restore a project archive to an empty destination.",
       "usage": [
-        "agent-logbook import \u003Carchive-directory\u003E [--include-instructions]"
+        "alog import \u003Carchive-directory\u003E [--include-instructions]"
       ]
     },
     {
       "name": "start",
       "summary": "Start the Local API host and the live site in the background.",
       "usage": [
-        "agent-logbook start [--port \u003Cport\u003E]"
+        "alog start [--port \u003Cport\u003E]"
       ]
     },
     {
       "name": "stop",
       "summary": "Stop the Local API host and the live site.",
       "usage": [
-        "agent-logbook stop"
+        "alog stop"
       ]
     },
     {
       "name": "status",
       "summary": "Show whether the Local API host and the live site run.",
       "usage": [
-        "agent-logbook status"
+        "alog status"
       ]
     },
     {
       "name": "kanban",
       "summary": "Open the Kanban board in the browser, or run or stop its local server.",
       "usage": [
-        "agent-logbook kanban [--port \u003Cport\u003E] [--serve] [--stop]"
+        "alog kanban [--port \u003Cport\u003E] [--serve] [--stop]"
       ]
     },
     {
       "name": "plugin install",
       "summary": "Write the local Agent Logbook plugin that the installed tool generates.",
       "usage": [
-        "agent-logbook plugin install [--host \u003Chost\u003E]"
+        "alog plugin install [--host \u003Chost\u003E]"
       ]
     },
     {
       "name": "plugin export",
       "summary": "Write the Agent Logbook plugin into a git repository, or check that the files there are current.",
       "usage": [
-        "agent-logbook plugin export [--repo \u003Cfolder\u003E] [--check]"
+        "alog plugin export [--repo \u003Cfolder\u003E] [--check]"
       ]
     },
     {
       "name": "help",
       "summary": "Show general or command-specific help.",
       "usage": [
-        "agent-logbook help [command]",
-        "agent-logbook \u003Ccommand\u003E --help"
+        "alog help [command]",
+        "alog \u003Ccommand\u003E --help"
       ]
     },
     {
       "name": "schema",
       "summary": "Show machine-discoverable workflow schema and relation rules.",
       "usage": [
-        "agent-logbook schema",
-        "agent-logbook schema --json"
+        "alog schema",
+        "alog schema --json"
       ]
     },
     {
       "name": "capabilities",
       "summary": "Show combined help and schema data in one discovery payload.",
       "usage": [
-        "agent-logbook capabilities",
-        "agent-logbook capabilities --json"
+        "alog capabilities",
+        "alog capabilities --json"
       ]
     }
   ],
   "discovery": [
-    "Use \u0060agent-logbook tool --list\u0060 to list the MCP tools that read and write tracker records, and \u0060agent-logbook tool \u003Ctool\u003E --schema\u0060 for the input of one tool.",
-    "Use \u0060agent-logbook tool resource_list \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022,\u0022view\u0022:\u0022directory\u0022}}\u0027\u0060 to read the current project\u0027s shared glossary plus initiative-scoped discovery.",
-    "Use \u0060agent-logbook current-tenant --json\u0060 to see which workspace-derived tenant the CLI will use by default.",
-    "Use \u0060agent-logbook list-tenants --json\u0060 to inspect all tenant namespaces present in the selected database before switching or deleting one.",
-    "Use \u0060agent-logbook rename-tenant \u003CtenantId\u003E \u003CnewTenantId\u003E --force --json\u0060 to normalize a tenant namespace without deleting and recreating it.",
-    "Use \u0060agent-logbook backfill-bodies --json\u0060 to fill missing issue, PRD, and user story bodies from existing tracker metadata.",
-    "Use \u0060agent-logbook tool resource_show \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022}}\u0027\u0060 to read only the shared glossary.",
-    "Use \u0060agent-logbook tool resource_show \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022,\u0022scopeRef\u0022:\u0022\u003CentityOrProjectOrInitiativeId\u003E\u0022}}\u0027\u0060 to read project or initiative context for active work.",
-    "Use \u0060agent-logbook tool context_search \u0027{\u0022query\u0022:\u0022\u003Cquery\u003E\u0022,\u0022view\u0022:\u0022initiatives\u0022}\u0027\u0060 to find initiative-local terminology without reading the full project directory.",
-    "Use \u0060agent-logbook tool context_conflicts \u0027{}\u0027\u0060 to detect duplicate labels across scopes before you rely on a term.",
-    "Use \u0060agent-logbook tool context_term_define \u0027{\u0022term\u0022:\u0022\u003Cterm\u003E\u0022,\u0022definition\u0022:\u0022\u003Cdefinition\u003E\u0022,\u0022scopeRef\u0022:\u0022\u003CentityOrProjectOrInitiativeId\u003E\u0022}\u0027\u0060 to update the scoped glossary when a term is resolved.",
-    "Use \u0060agent-logbook tool resource_create \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022entity\u0022,\u0022kind\u0022:\u0022plan\u0022,\u0022parentId\u0022:\u0022\u003CinitiativeId\u003E\u0022,\u0022title\u0022:\u0022\u003Ctitle\u003E\u0022}}\u0027\u0060 to create an initiative-owned Plan, then use \u0060agent-logbook tool resource_create\u0060 with \u0060resource: \u0022planEntry\u0022\u0060 to record its planning state and \u0060agent-logbook tool plan_entry_entity_link\u0060 to connect implementation work.",
-    "Use \u0060agent-logbook help \u003Ccommand\u003E --json\u0060 for command-specific guidance.",
-    "Use \u0060agent-logbook schema --json\u0060 for entity kinds, statuses, and relation rules.",
-    "Use \u0060agent-logbook start\u0060 to start the Local API host and the live site in the background. No other command starts it.",
-    "Use \u0060agent-logbook status\u0060 to see whether the host runs, and \u0060agent-logbook stop\u0060 to stop it.",
-    "Use \u0060agent-logbook capabilities --json\u0060 to fetch help and schema data in one call."
+    "Use \u0060alog tool --list\u0060 to list the MCP tools that read and write tracker records, and \u0060alog tool \u003Ctool\u003E --schema\u0060 for the input of one tool.",
+    "Use \u0060alog tool resource_list \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022,\u0022view\u0022:\u0022directory\u0022}}\u0027\u0060 to read the current project\u0027s shared glossary plus initiative-scoped discovery.",
+    "Use \u0060alog current-tenant --json\u0060 to see which workspace-derived tenant the CLI will use by default.",
+    "Use \u0060alog list-tenants --json\u0060 to inspect all tenant namespaces present in the selected database before switching or deleting one.",
+    "Use \u0060alog rename-tenant \u003CtenantId\u003E \u003CnewTenantId\u003E --force --json\u0060 to normalize a tenant namespace without deleting and recreating it.",
+    "Use \u0060alog backfill-bodies --json\u0060 to fill missing issue, PRD, and user story bodies from existing tracker metadata.",
+    "Use \u0060alog tool resource_show \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022}}\u0027\u0060 to read only the shared glossary.",
+    "Use \u0060alog tool resource_show \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022context\u0022,\u0022scopeRef\u0022:\u0022\u003CentityOrProjectOrInitiativeId\u003E\u0022}}\u0027\u0060 to read project or initiative context for active work.",
+    "Use \u0060alog tool context_search \u0027{\u0022query\u0022:\u0022\u003Cquery\u003E\u0022,\u0022view\u0022:\u0022initiatives\u0022}\u0027\u0060 to find initiative-local terminology without reading the full project directory.",
+    "Use \u0060alog tool context_conflicts \u0027{}\u0027\u0060 to detect duplicate labels across scopes before you rely on a term.",
+    "Use \u0060alog tool context_term_define \u0027{\u0022term\u0022:\u0022\u003Cterm\u003E\u0022,\u0022definition\u0022:\u0022\u003Cdefinition\u003E\u0022,\u0022scopeRef\u0022:\u0022\u003CentityOrProjectOrInitiativeId\u003E\u0022}\u0027\u0060 to update the scoped glossary when a term is resolved.",
+    "Use \u0060alog tool resource_create \u0027{\u0022request\u0022:{\u0022resource\u0022:\u0022entity\u0022,\u0022kind\u0022:\u0022plan\u0022,\u0022parentId\u0022:\u0022\u003CinitiativeId\u003E\u0022,\u0022title\u0022:\u0022\u003Ctitle\u003E\u0022}}\u0027\u0060 to create an initiative-owned Plan, then use \u0060alog tool resource_create\u0060 with \u0060resource: \u0022planEntry\u0022\u0060 to record its planning state and \u0060alog tool plan_entry_entity_link\u0060 to connect implementation work.",
+    "Use \u0060alog help \u003Ccommand\u003E --json\u0060 for command-specific guidance.",
+    "Use \u0060alog schema --json\u0060 for entity kinds, statuses, and relation rules.",
+    "Use \u0060alog start\u0060 to start the Local API host and the live site in the background. No other command starts it.",
+    "Use \u0060alog status\u0060 to see whether the host runs, and \u0060alog stop\u0060 to stop it.",
+    "Use \u0060alog capabilities --json\u0060 to fetch help and schema data in one call."
   ],
   "command": {
     "name": "schema",
     "summary": "Show machine-discoverable workflow schema and relation rules.",
     "usage": [
-      "agent-logbook schema",
-      "agent-logbook schema --json"
+      "alog schema",
+      "alog schema --json"
     ],
     "examples": [
-      "agent-logbook schema",
-      "agent-logbook schema --json"
+      "alog schema",
+      "alog schema --json"
     ],
     "notes": [
       "Use this command to discover entity kinds, status flows, allowed relations, structural relations, and archive mappings."

@@ -7,7 +7,7 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Host;
 
-/// <summary><c>agent-logbook status</c> shows whether the Local API host runs. It never starts a host.</summary>
+/// <summary><c>alog status</c> shows whether the Local API host runs. It never starts a host.</summary>
 public sealed class StatusCommand : ICliCommand
 {
 	public const string Name = "status";
@@ -15,8 +15,8 @@ public sealed class StatusCommand : ICliCommand
 	public CommandSpec Spec { get; } = new(
 		Name,
 		"Show whether the Local API host and the live site run.",
-		["agent-logbook status"],
-		Examples: ["agent-logbook status", "agent-logbook status --json"],
+		["alog status"],
+		Examples: ["alog status", "alog status --json"],
 		Notes:
 		[
 			"status reads the discovery file and asks the host who it is. It never starts a host. It exits with 0 for a running, stopping or stopped host and with 1 for a stale state.",
@@ -47,6 +47,6 @@ public sealed class StatusCommand : ICliCommand
 		LocalApiHostState.Running => HostOutput.Running(status.Discovery!),
 		LocalApiHostState.Stopping => $"The Local API host is stopping. {status.Reason}",
 		LocalApiHostState.Stale => $"The Local API host state is stale. {status.Reason}",
-		_ => "No Local API host is running. Start it with 'agent-logbook start'.",
+		_ => "No Local API host is running. Start it with 'alog start'.",
 	};
 }
