@@ -5,19 +5,9 @@ namespace AgentLogbook.Mcp;
 /// <summary>Picks the workspace of an MCP session from the roots that the client lists.</summary>
 internal static class WorkspaceRoots
 {
-	/// <summary>The path of the first root that is a <c>file:</c> URI, or null when there is none.</summary>
-	public static string? Select(IEnumerable<string> rootUris)
-	{
-		foreach (var uri in rootUris)
-		{
-			if (TryFilePath(uri, out var path))
-			{
-				return path;
-			}
-		}
-
-		return null;
-	}
+	/// <summary>The paths of the roots that are <c>file:</c> URIs, in the order of the host.</summary>
+	public static IReadOnlyList<string> SelectAll(IEnumerable<string> rootUris) =>
+		[.. rootUris.Select(uri => TryFilePath(uri, out var path) ? path : null).OfType<string>()];
 
 	private static bool TryFilePath(string uri, [NotNullWhen(true)] out string? path)
 	{

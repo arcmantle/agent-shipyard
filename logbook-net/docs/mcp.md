@@ -79,13 +79,13 @@ The host must find `alog` in its `PATH`. If the host does not use your shell `PA
 
 ## Set the project
 
-The server finds the project of the workspace in the project map of the user. The workspace is the first root that the host lists. A host that lists no root can name its folder in the environment: the server reads `CLAUDE_PROJECT_DIR` (Claude Code) and `COPILOT_SESSION_CWD` (Copilot CLI). Without these, the workspace is the folder of the server process, which a host can set to any folder. The map names the folders of each project. To add the folder of a workspace, run this in a terminal:
+The server finds the project of the workspace in the project map of the user. The workspace is the first root that the host lists and that has a project: a host can list a folder without a project first (Antigravity started from the home folder lists the home folder, then the folders that you added with `--add-dir`), and the server skips it. A host that lists no root can name its folder in the environment: the server reads `CLAUDE_PROJECT_DIR` (Claude Code) and `COPILOT_SESSION_CWD` (Copilot CLI). Without these, the workspace is the folder of the server process, which a host can set to any folder. The map names the folders of each project. To add the folder of a workspace, run this in a terminal:
 
 ```sh
 alog project add <project> [folder]
 ```
 
-A folder that is not in the map has no project. The tools then fail with a message that tells the agent to ask you which project the folder belongs to and to run `alog project add`. The server never guesses a project from a file, the Git remote or the folder name.
+A folder that is not in the map has no project. When a host session has several folders and none has a project, the error lists all of them, marks the blocked ones, and tells the agent to ask you which folder belongs to which project. The server does not choose a folder for you. The tools then fail with a message that tells the agent to ask you which project the folder belongs to and to run `alog project add`. The server never guesses a project from a file, the Git remote or the folder name.
 
 A folder that holds projects, such as your home folder, must never be a project. Block it once:
 

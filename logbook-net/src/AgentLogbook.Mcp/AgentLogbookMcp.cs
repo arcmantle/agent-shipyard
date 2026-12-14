@@ -122,7 +122,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_history",
-						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId. Follow the returned resource_body reference for the text." + FileNote,
+						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId, or action list or revision with instructionSource and key (revision also needs a positive revision). Follow the returned resource_body reference for the text." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.Create(

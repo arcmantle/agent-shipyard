@@ -42,7 +42,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_server_reports_its_info_and_lists_only_the_implemented_tools()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("info"), null, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("info"), ServeProcess.NewShipyardHome(), []);
 
 		var initialized = await mcp.InitializeAsync();
 		var tools = (await mcp.RequestAsync("tools/list", new JsonObject()))["result"]!["tools"]!.AsArray();
@@ -124,6 +124,74 @@ public class McpServerTests
 
 		await Assert.That(identity["projectIdentity"]!.GetValue<string>()).IsEqualTo("from-the-host");
 		await Assert.That(SamePath(identity["workspaceRoot"]!.GetValue<string>())).IsEqualTo(SamePath(sessionFolder));
+	}
+
+	[Test]
+	public async Task The_first_root_that_has_a_project_decides_when_an_earlier_root_has_none()
+	{
+		// Antigravity started from the home folder lists the home folder first and the added folders after it.
+		var home = NewWorkspace("home-like-folder");
+		var added = NewWorkspace("added-folder");
+		var mapHome = MapHome(("added-project", added));
+		await using var mcp = McpProcess.Start(
+			home,
+			mapHome,
+			[],
+			method => method == "roots/list"
+				? new JsonObject { ["roots"] = new JsonArray(
+					new JsonObject { ["uri"] = new Uri(home).AbsoluteUri },
+					new JsonObject { ["uri"] = new Uri(added).AbsoluteUri }) }
+				: null);
+		await mcp.InitializeAsync(withRoots: true);
+
+		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
+
+		await Assert.That(identity["projectIdentity"]!.GetValue<string>()).IsEqualTo("added-project");
+		await Assert.That(SamePath(identity["workspaceRoot"]!.GetValue<string>())).IsEqualTo(SamePath(added));
+	}
+
+	[Test]
+	public async Task When_no_root_has_a_project_the_error_lists_every_folder_so_the_user_can_choose()
+	{
+		var first = NewWorkspace("first-without-project");
+		var second = NewWorkspace("second-without-project");
+		var third = NewWorkspace("blocked-root");
+		var home = MapHome(("elsewhere", NewWorkspace("elsewhere-folder")));
+		AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver.OpenMap(name => name == "AGENT_SHIPYARD_HOME" ? home : null).Block(third);
+		await using var mcp = McpProcess.Start(
+			NewWorkspace("process-folder"),
+			home,
+			[],
+			method => method == "roots/list"
+				? new JsonObject { ["roots"] = new JsonArray(
+					new JsonObject { ["uri"] = new Uri(first).AbsoluteUri },
+					new JsonObject { ["uri"] = new Uri(second).AbsoluteUri },
+					new JsonObject { ["uri"] = new Uri(third).AbsoluteUri }) }
+				: null);
+		await mcp.InitializeAsync(withRoots: true);
+
+		var identity = await mcp.CallToolAsync("project_identity", new JsonObject());
+
+		await Assert.That(identity["isError"]!.GetValue<bool>()).IsTrue();
+		var message = identity["content"]![0]!["text"]!.GetValue<string>().Replace("/private/var/", "/var/", StringComparison.Ordinal);
+		await Assert.That(message).Contains(SamePath(first)).And.Contains(SamePath(second)).And.Contains(SamePath(third) + " (blocked")
+			.And.Contains("Ask the user which of these folders belongs to which project").And.DoesNotContain("process-folder");
+	}
+
+	[Test]
+	public async Task The_tool_command_uses_the_working_folder_and_not_the_session_folder_of_the_host()
+	{
+		var working = NewWorkspace("working-folder");
+		var session = NewWorkspace("session-folder-of-the-host");
+		var home = MapHome(("from-working-folder", working), ("from-session-folder", session));
+		var stdout = new StringWriter();
+
+		var exit = await CliApp.RunAsync(
+			["tool", "project_identity", "{}"], stdout, new StringWriter(), CancellationToken.None, working,
+			name => name switch { "AGENT_SHIPYARD_HOME" => home, "CLAUDE_PROJECT_DIR" => session, _ => null }, new StringReader(""));
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(stdout.ToString()).Contains("from-working-folder").And.DoesNotContain("from-session-folder");
 	}
 
 	[Test]
@@ -638,7 +706,7 @@ public class McpServerTests
 		await mcp.InitializeAsync();
 
 		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "tenant"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
-		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
+		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "tenant"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
 
 		await Assert.That(edit["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(history["isError"]!.GetValue<bool>()).IsTrue();

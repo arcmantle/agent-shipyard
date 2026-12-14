@@ -51,6 +51,34 @@ public class McpInstructionToolTests
 		InstructionFixtures.Document(Key, body ?? "\n# Mine\n", "---\nname: tdd\ndescription: Mine.\n---\n", CliApp.Version, InstructionFixtures.OverrideSource(revision));
 
 	[Test]
+	public async Task The_history_tool_lists_the_revisions_of_an_instruction_source_and_reads_one_without_its_text()
+	{
+		var stores = new ScriptedStores();
+		stores.InstructionScript
+			.Returns(nameof(IInstructionStore.ListHistoryAsync), new InstructionHistory(CliApp.Version, Key, [Mine(2, "\n# Two\n"), Mine(1, "\n# One\n")]))
+			.Returns(nameof(IInstructionStore.ReadRevisionAsync), Mine(1, "\n# One\n"));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-history"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var listed = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "list"), ("key", Key)));
+		var revision = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "revision"), ("key", Key), ("revision", 1)));
+		var noKey = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "list")));
+		var noRevision = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "revision"), ("key", Key)));
+
+		await Assert.That(IsError(listed)).IsFalse();
+		var revisions = Text(listed)["revisions"]!.AsArray();
+		await Assert.That(revisions.Select(item => item!["source"]!["revision"]!.GetValue<int>()).ToArray()).IsEquivalentTo([1, 2]);
+		await Assert.That(Text(listed).ToJsonString()).DoesNotContain("# One").And.DoesNotContain("# Two");
+		await Assert.That(IsError(revision)).IsFalse();
+		await Assert.That(Text(revision)["source"]!["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(Text(revision)["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
+		await Assert.That(Text(revision).ToJsonString()).DoesNotContain("# One");
+		await Assert.That(IsError(noKey)).IsTrue();
+		await Assert.That(IsError(noRevision)).IsTrue();
+	}
+
+	[Test]
 	public async Task The_read_tools_retrieve_compare_list_the_dependencies_and_preview_pending_changes()
 	{
 		var stores = new ScriptedStores();

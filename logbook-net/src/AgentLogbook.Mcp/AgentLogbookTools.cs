@@ -188,6 +188,28 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return await store.DeleteEntityAsync(request.EntityId, cancellationToken);
 		}, cancellationToken);
 
+	/// <summary>The saved revisions of an instruction source: metadata only. The text of a revision is read with <c>resource_body</c> and its revision.</summary>
+	private Task<CallToolResult> ReadInstructionSourceHistoryAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
+		RunEntityToolAsync(server, "Resource history read failed.", async store =>
+		{
+			if (string.IsNullOrEmpty(request.Key) || request.Action is not ("list" or "revision") || (request.Action == "revision") != (request.Revision is > 0)
+				|| request.EntityId is not null || request.EntryId is not null || request.ScopeRef is not null || request.Term is not null || request.CommentId is not null)
+			{
+				throw new ToolInputException("Invalid resource_history input: an instructionSource needs key and action list, or key, action revision and a positive revision.");
+			}
+
+			if (request.Action == "list")
+			{
+				var history = await store.ListInstructionHistoryAsync(options.ToolVersion, request.Key, cancellationToken);
+				return new InstructionSourceHistoryRead(history.Version, history.Key, [.. history.Revisions.OrderBy(revision => revision.Source.Revision).Select(revision => new InstructionSourceRevisionMeta(revision.Key, revision.Kind, revision.Source))]);
+			}
+
+			var selected = await store.ReadInstructionRevisionAsync(options.ToolVersion, request.Key, request.Revision!.Value, cancellationToken);
+			return new InstructionSourceRevisionRead(
+				selected.Version, selected.Key, selected.Kind, selected.Source,
+				new RevisionReads(new ToolRead("resource_body", McpJson.Object(("request", McpJson.Object(("resource", "instructionSource"), ("key", selected.Key), ("revision", request.Revision)))))));
+		}, cancellationToken);
+
 	public Task<CallToolResult> ResourceHistoryAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
 		request.Resource == "planEntry"
 			? ListPlanEntryHistoryAsync(server, request, cancellationToken)
@@ -195,11 +217,13 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			? ReadContextRevisionAsync(server, request, cancellationToken)
 			: request.Resource == "comment"
 			? ListCommentHistoryAsync(server, request, cancellationToken)
+			: request.Resource == "instructionSource"
+			? ReadInstructionSourceHistoryAsync(server, request, cancellationToken)
 			: RunEntityToolAsync(server, "Resource history read failed.", async store =>
 		{
 			if (request.Resource != "entity" || request.Action != "revision")
 			{
-				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity, context and contextTerm revisions and Plan entry and comment histories only.");
+				throw new ToolInputException($"Unsupported history request: {request.Resource} {request.Action}. This release reads entity, context, contextTerm and instructionSource revisions and Plan entry and comment histories only.");
 			}
 
 			if (string.IsNullOrEmpty(request.EntityId) || request.Revision is not > 0 || request.EntryId is not null || request.ScopeRef is not null || request.Term is not null)
@@ -870,7 +894,28 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	private async Task<Scope> ResolveScopeAsync(McpServer server, CancellationToken cancellationToken)
 	{
-		var workspaceRoot = await ClientWorkspaceRootAsync(server, cancellationToken) ?? HostWorkspaceFolder() ?? options.WorkspaceRoot;
+		// The host lists its roots in its own order. Antigravity started from the home folder lists the home folder first and the added folders after it,
+		// so the first root that has a project decides, not the first root. The folder of the host environment follows the roots.
+		// The folder of the process is used only when the host names no folder at all: a host can start the process in any folder.
+		var candidates = (await ClientWorkspaceRootsAsync(server, cancellationToken))
+			.Concat([HostWorkspaceFolder()])
+			.OfType<string>()
+			.DistinctBy(ProjectMap.Normalize)
+			.ToList();
+		if (candidates.Count == 0)
+		{
+			candidates.Add(options.WorkspaceRoot);
+		}
+
+		var workspaceRoot = options.ProjectIdentity is not null
+			? candidates[0]
+			: candidates.FirstOrDefault(candidate => ProjectIdentityResolver.TryResolve(candidate, options.GetEnvironmentVariable) is not null) ?? candidates[0];
+		if (options.ProjectIdentity is null && candidates.Count > 1 && ProjectIdentityResolver.TryResolve(workspaceRoot, options.GetEnvironmentVariable) is null)
+		{
+			var map = ProjectIdentityResolver.OpenMap(options.GetEnvironmentVariable);
+			throw new ProjectChoiceNeededException([.. candidates.Select(candidate => new SessionFolder(ProjectMap.Normalize(candidate), map.IsBlocked(candidate)))]);
+		}
+
 		var identity = options.ProjectIdentity ?? ResolveIdentity(workspaceRoot);
 		resultRoot = ProjectIdentityResolver.FindWorkspaceRoot(workspaceRoot);
 		return new Scope(identity, workspaceRoot);
@@ -881,7 +926,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	/// <summary>The folder that the host names in its environment, when the host sent no root. It is used before the folder of the process, which a host can set to any folder.</summary>
 	private string? HostWorkspaceFolder() =>
-		HostWorkspaceVariables.Select(options.GetEnvironmentVariable).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && Directory.Exists(value));
+		!options.ReadHostFolder ? null : HostWorkspaceVariables.Select(options.GetEnvironmentVariable).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && Directory.Exists(value));
 
 	private const string NoCommandLineFallback =
 		" Stop and tell the user that this folder has no project. Do not switch to the alog command line for this task: it does not find the project by another way.";
@@ -904,22 +949,22 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	// MCP clients still send workspace roots, and the server reads them. The SDK marks roots as deprecated.
 #pragma warning disable MCP9005
-	/// <summary>The first file root of the client. A client without the roots capability, and a failed roots request, give the fallback.</summary>
-	private static async Task<string?> ClientWorkspaceRootAsync(McpServer server, CancellationToken cancellationToken)
+	/// <summary>The file roots of the client. A client without the roots capability, and a failed roots request, have none.</summary>
+	private static async Task<IReadOnlyList<string>> ClientWorkspaceRootsAsync(McpServer server, CancellationToken cancellationToken)
 	{
 		if (server.ClientCapabilities?.Roots is null)
 		{
-			return null;
+			return [];
 		}
 
 		try
 		{
 			var roots = await server.RequestRootsAsync(new ListRootsRequestParams(), cancellationToken);
-			return WorkspaceRoots.Select(roots.Roots.Select(root => root.Uri));
+			return WorkspaceRoots.SelectAll(roots.Roots.Select(root => root.Uri));
 		}
 		catch (Exception exception) when (exception is McpException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
 		{
-			return null;
+			return [];
 		}
 	}
 #pragma warning restore MCP9005
@@ -980,6 +1025,12 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		new() { ["command"] = "alog", ["arguments"] = new JsonArray("tool", tool, arguments.ToJsonString()) };
 
 	internal sealed record RevisionReads(ToolRead Body);
+
+	internal sealed record InstructionSourceRevisionMeta(string Key, string Kind, InstructionSource Source);
+
+	internal sealed record InstructionSourceHistoryRead(string Version, string Key, IReadOnlyList<InstructionSourceRevisionMeta> Revisions);
+
+	internal sealed record InstructionSourceRevisionRead(string Version, string Key, string Kind, InstructionSource Source, RevisionReads Reads);
 
 	internal sealed record EntityRevisionRead(
 		string EntityId,
@@ -1146,8 +1197,8 @@ public sealed record ResourceDeleteRequest
 /// <summary>The input of <c>resource_history</c>: one revision of an entity, a glossary or a term, and the revision list of a Plan entry or a comment.</summary>
 public sealed record ResourceHistoryRequest
 {
-	[System.ComponentModel.Description("The resource kind: entity, planEntry, comment, context or contextTerm.")]
-	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "comment", "context", "contextTerm")]
+	[System.ComponentModel.Description("The resource kind: entity, planEntry, comment, context, contextTerm or instructionSource.")]
+	[System.ComponentModel.DataAnnotations.AllowedValues("entity", "planEntry", "comment", "context", "contextTerm", "instructionSource")]
 	public required string Resource { get; init; }
 
 	[System.ComponentModel.Description("context and contextTerm only: the ID, reference, or short reference of the scope entity. Default: the shared glossary.")]
@@ -1159,15 +1210,18 @@ public sealed record ResourceHistoryRequest
 	[System.ComponentModel.Description("comment only: the ID or reference of the comment. Required for comment.")]
 	public string? CommentId { get; init; }
 
-	[System.ComponentModel.Description("revision for entity, context and contextTerm; list for planEntry and comment.")]
+	[System.ComponentModel.Description("revision for entity, context and contextTerm; list for planEntry and comment; list or revision for instructionSource.")]
 	[System.ComponentModel.DataAnnotations.AllowedValues("revision", "list")]
 	public required string Action { get; init; }
 
 	[System.ComponentModel.Description("entity only: the ID, reference, or short reference of the entity.")]
 	public string? EntityId { get; init; }
 
-	[System.ComponentModel.Description("entity, context and contextTerm only: the revision to read, from 1.")]
+	[System.ComponentModel.Description("entity, context, contextTerm and instructionSource only: the revision to read, from 1.")]
 	public int? Revision { get; init; }
+
+	[System.ComponentModel.Description("instructionSource only: the instruction key, for example skill/plan.")]
+	public string? Key { get; init; }
 
 	[System.ComponentModel.Description("planEntry only: the ID, reference, or short reference of the Plan entry.")]
 	public string? EntryId { get; init; }

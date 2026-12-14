@@ -79,7 +79,7 @@ internal static class ToolCommand
 		var serverToClient = new Pipe();
 		using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		var server = AgentLogbookMcp.RunAsync(
-			new AgentLogbookMcpOptions(workingDirectory, getEnvironmentVariable, CliApp.Version, ProjectIdentity: null, PersistConfirmations: true),
+			new AgentLogbookMcpOptions(workingDirectory, getEnvironmentVariable, CliApp.Version, ProjectIdentity: null, PersistConfirmations: true, ReadHostFolder: false),
 			new ModelContextProtocol.Server.StreamServerTransport(clientToServer.Reader.AsStream(), serverToClient.Writer.AsStream()),
 			stop.Token);
 		try

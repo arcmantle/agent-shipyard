@@ -283,7 +283,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 - Selected revisions return metadata and `reads.body` references, not historical text. Follow the registered `resource_body` reference with its selected revision. Retain target and head revision meanings, canonical references, and lifecycle state. Instruction source remains unexpanded; runtime loaders continue to use `instruction_retrieve`.
 - Histories are live reads, not snapshots. Later revisions can appear. A large history is a result file. See **Result Files**. Invalid requests return errors.
 - CLI: `alog tool resource_history` with the same request, for example `alog tool resource_history '{"request":{"resource":"entity","action":"revision","entityId":"<entityId>","revision":<revision>}}'`.
-- Instruction CLI: `alog instruction history <key> --json` or `alog instruction revision <key> --revision <revision> --json`. Keep the same tenant, workspace, database, and owner selection.
+- CLI: `alog tool resource_history '{"request":{"resource":"instructionSource","action":"list","key":"<key>"}}'`, or with `"action":"revision"` and `"revision":<revision>` for one revision. Read the text of a revision with `alog tool resource_body '{"request":{"resource":"instructionSource","key":"<key>","revision":<revision>}}'`.
 - Use **Resource Body Read** for complete historical Markdown. Keep the selected revision. Restore operations and writes remain separate.
 
 ### Instruction Inspect
@@ -294,7 +294,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 - Comparison includes complete current and default sources, differences, and release information. Do not use incomplete JSON.
 - MCP dependencies: `instruction_inspect({ request: { action: "dependencies", key } })`. The result has `dependencies`, `affectedInstructions`, and `modifiedFragments`, each in stable key order. A large result is a result file.
 - Dependencies are a live read, not a snapshot.
-- CLI: `alog instruction compare <key> --json` or `alog instruction dependencies <key> --json`. Keep the same tenant, workspace, database, and owner selection. These complete CLI reads are unchanged.
+- CLI: `alog tool instruction_inspect '{"request":{"action":"compare","key":"<key>"}}'` or the same with `"action":"dependencies"`. Keep the same tenant, workspace, database, and owner selection.
 - Pending preview remains `instruction_inspect({ request: { action: "preview", key, changes } })`. Runtime instruction loaders continue to use `instruction_retrieve`.
 
 ### Instruction Save
@@ -302,16 +302,16 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 **Kind:** Write.
 
 - Read the source first. It is unexpanded Markdown with include markers: HTML comments that start with the word include and a colon. Keep them as they are.
-  - MCP: `resource_body({ request: { resource: "instructionSource", key } })` for the text, and `resource_show({ request: { resource: "instructionSource", key } })` for the `revision`.
-  - CLI: `alog instruction read <key> --json`. It returns the source and its revision.
+  - MCP: `resource_body({ request: { resource: "instructionSource", key } })` for the text. The metadata of the result has the `revision`.
+  - CLI: `alog tool resource_body '{"request":{"resource":"instructionSource","key":"<key>"}}'`. The metadata has the revision.
 - Preview the new source before you save it. A preview change has only `key` and `body`: no `operation` and no `expectedRevision`.
   - MCP: `instruction_inspect({ request: { action: "preview", key, changes: [{ key, body }] } })`.
-  - CLI: `alog instruction preview <key> --input-file - --json` with `{ "changes": [{ "key": "<key>", "body": "<complete source>" }] }` on standard input.
+  - CLI: `alog tool instruction_inspect -` with `{ "request": { "action": "preview", "key": "<key>", "changes": [{ "key": "<key>", "body": "<complete source>" }] } }` on standard input.
 - Save the source. `body` is the complete new source. `expectedRevision` is the revision that you read.
   - MCP: `instruction_update({ request: { action: "save", key, body, expectedRevision } })`.
-  - CLI: `alog instruction save <key> --body-file - --expected-revision <revision> --json` with the complete source on standard input, or `alog tool instruction_update -` with `{ "request": { "action": "save", "key": "<key>", "body": "<complete source>", "expectedRevision": <revision> } }`.
+  - CLI: `alog tool instruction_update -` with `{ "request": { "action": "save", "key": "<key>", "body": "<complete source>", "expectedRevision": <revision> } }` on standard input.
 - The save makes a personal override. It does not change the official default. A stale `expectedRevision` fails and changes nothing: read again.
-- Undo: `alog instruction restore <key> --revision <old revision> --expected-revision <current revision> --json` makes the old text the current text again. `alog instruction reset <key> --expected-revision <current revision> --yes` removes the override. Report both revision numbers of a save, so the user can run these.
+- Undo: `instruction_update({ request: { action: "restore", key, revision: <old revision>, expectedRevision: <current revision> } })` makes the old text the current text again. `instruction_reset` with `scope: "one"` removes the override: first `phase: "inspect"` with `key`, then `phase: "apply"` with `key`, `expectedRevision` and the `confirmationToken` of the inspection. Report both revision numbers of a save, so the user can run these.
 
 ### Entity Restore
 
@@ -398,7 +398,7 @@ A skill can get better with use. A Stop hook (`alog hook agent-stop`) can start 
    - Prefer a better wording of an existing rule to a new rule. The new source must not be more than 1000 characters longer than the old source.
    - Do not delete a rule unless the user corrected it or the run showed it to be wrong.
 6. Preview the new source. Stop without a save if the preview shows an error, a lost or changed include marker, or a changed frontmatter. Compare the new source with the old source: only the lines of your change may differ. Then save it with the **Instruction Save** recipe and the revision that you read. If the save fails because the revision is stale, read once more and try once more. Then stop.
-7. Tell the user in two or three sentences: which skill changed, what the change says, the revision before and the revision after the save, how to undo it (`alog instruction restore <key> --revision <before> --expected-revision <after>`), and how to turn the review off (`alog settings set skillImprovement off`). Every save keeps its revision history.
+7. Tell the user in two or three sentences: which skill changed, what the change says, the revision before and the revision after the save, how to undo it (`instruction_update` with `action: "restore"`, `revision: <before>` and `expectedRevision: <after>`), and how to turn the review off (`alog settings set skillImprovement off`). Every save keeps its revision history.
 
 ## Referenced instruction documents
 
