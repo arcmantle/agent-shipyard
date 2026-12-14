@@ -29,6 +29,13 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 		var selector = projectIdentity?.Trim();
 		if (!string.IsNullOrEmpty(selector))
 		{
+			// A project that exists is found without the lock of OpenByIdentityAsync. That lock lasts until the transaction ends,
+			// so with it every call of a project, a read too, would wait for the longest running transaction of that project.
+			if (await FindProjectAsync(selector) is { } found)
+			{
+				return found.Id;
+			}
+
 			return (await OpenByIdentityAsync(selector, createIfMissing: false)).Project.Id;
 		}
 
@@ -55,6 +62,28 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 		await Execute("SELECT pg_advisory_xact_lock(hashtext(@tenantId), hashtext(@identity))", new { tenantId, identity });
 		await EnsureTenantAsync();
 
+		if (await FindProjectAsync(identity) is { } existing)
+		{
+			return Describe(existing, await FindEpicAsync(existing.Id), created: false);
+		}
+
+		if (CanonicalReference.IsDirectEntitySelector(identity))
+		{
+			throw new WorkspaceException($"Cannot resolve project identity \"{identity}\" in tenant {tenantId}.");
+		}
+
+		if (!createIfMissing)
+		{
+			throw new WorkspaceException($"There is no project \"{identity}\" in tenant {tenantId}. Create it with: alog project add {identity} [folder]");
+		}
+
+		var project = await InsertProjectWithEpicAsync(identity);
+		return Describe(project.Project, project.Epic, created: true);
+	}
+
+	/// <summary>The project that <paramref name="identity"/> names, or null when none does. Takes no lock: a project that exists is read like any row.</summary>
+	private async Task<WorkspaceRow?> FindProjectAsync(string identity)
+	{
 		var direct = await Query<WorkspaceRow>(
 			"""
 			SELECT id::text AS Id, reference AS Reference, short_reference AS ShortReference, title AS Title
@@ -66,8 +95,7 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 			new { tenantId, identity });
 		if (direct.Count > 0)
 		{
-			var directProject = direct[0];
-			return Describe(directProject, await FindEpicAsync(directProject.Id), created: false);
+			return direct[0];
 		}
 
 		var wanted = PathSegment.Sanitize(identity);
@@ -87,21 +115,10 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 
 		if (matching.Count == 1)
 		{
-			return Describe(matching[0], await FindEpicAsync(matching[0].Id), created: false);
+			return matching[0];
 		}
 
-		if (CanonicalReference.IsDirectEntitySelector(identity))
-		{
-			throw new WorkspaceException($"Cannot resolve project identity \"{identity}\" in tenant {tenantId}.");
-		}
-
-		if (!createIfMissing)
-		{
-			throw new WorkspaceException($"There is no project \"{identity}\" in tenant {tenantId}. Create it with: alog project add {identity} [folder]");
-		}
-
-		var project = await InsertProjectWithEpicAsync(identity);
-		return Describe(project.Project, project.Epic, created: true);
+		return null;
 	}
 
 	/// <summary>Seeds the counters and the default project and epic. Returns true when it added the default project.</summary>
