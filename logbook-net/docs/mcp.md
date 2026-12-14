@@ -79,7 +79,7 @@ The host must find `alog` in its `PATH`. If the host does not use your shell `PA
 
 ## Set the project
 
-The server finds the project of the workspace in the project map of the user. The workspace is the first root that the host lists. The map names the folders of each project. To add the folder of a workspace, run this in a terminal:
+The server finds the project of the workspace in the project map of the user. The workspace is the first root that the host lists. A host that lists no root can name its folder in the environment: the server reads `CLAUDE_PROJECT_DIR` (Claude Code) and `COPILOT_SESSION_CWD` (Copilot CLI). Without these, the workspace is the folder of the server process, which a host can set to any folder. The map names the folders of each project. To add the folder of a workspace, run this in a terminal:
 
 ```sh
 alog project add <project> [folder]

@@ -110,6 +110,23 @@ public class McpServerTests
 	}
 
 	[Test]
+	[Arguments("CLAUDE_PROJECT_DIR")]
+	[Arguments("COPILOT_SESSION_CWD")]
+	public async Task A_host_that_sends_no_root_but_names_its_folder_in_the_environment_decides_before_the_process_folder(string variable)
+	{
+		var sessionFolder = NewWorkspace("session-folder");
+		var processFolder = NewWorkspace("plugin-like-folder");
+		var home = MapHome(("from-the-host", sessionFolder));
+		await using var mcp = McpProcess.Start(processFolder, home, [], null, null, (variable, sessionFolder));
+		await mcp.InitializeAsync();
+
+		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
+
+		await Assert.That(identity["projectIdentity"]!.GetValue<string>()).IsEqualTo("from-the-host");
+		await Assert.That(SamePath(identity["workspaceRoot"]!.GetValue<string>())).IsEqualTo(SamePath(sessionFolder));
+	}
+
+	[Test]
 	public async Task The_project_argument_names_the_project_without_the_map()
 	{
 		await using var mcp = McpProcess.Start(NewWorkspace("not-in-a-map"), null, ["--project", "Chosen Project"]);

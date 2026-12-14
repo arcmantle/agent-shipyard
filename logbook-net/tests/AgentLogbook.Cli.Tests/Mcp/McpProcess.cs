@@ -56,7 +56,7 @@ internal sealed class McpProcess : IAsyncDisposable
 		info.RedirectStandardError = true;
 		info.WorkingDirectory = workspace;
 
-		foreach (var name in new[] { "AGENT_LOGBOOK_API_URL", "AGENT_SHIPYARD_PROJECT_IDENTITY", "AGENT_ISSUES_PROJECT_IDENTITY" })
+		foreach (var name in new[] { "AGENT_LOGBOOK_API_URL", "AGENT_SHIPYARD_PROJECT_IDENTITY", "AGENT_ISSUES_PROJECT_IDENTITY", "CLAUDE_PROJECT_DIR", "COPILOT_SESSION_CWD" })
 		{
 			info.Environment.Remove(name);
 		}

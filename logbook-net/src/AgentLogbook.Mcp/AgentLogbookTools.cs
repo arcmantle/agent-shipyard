@@ -870,11 +870,18 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	private async Task<Scope> ResolveScopeAsync(McpServer server, CancellationToken cancellationToken)
 	{
-		var workspaceRoot = await ClientWorkspaceRootAsync(server, cancellationToken) ?? options.WorkspaceRoot;
+		var workspaceRoot = await ClientWorkspaceRootAsync(server, cancellationToken) ?? HostWorkspaceFolder() ?? options.WorkspaceRoot;
 		var identity = options.ProjectIdentity ?? ResolveIdentity(workspaceRoot);
 		resultRoot = ProjectIdentityResolver.FindWorkspaceRoot(workspaceRoot);
 		return new Scope(identity, workspaceRoot);
 	}
+
+	/// <summary>The variables in which a host names the folder of its session. Claude Code sets the first; the Copilot CLI starts the server in the plugin folder and sets the second.</summary>
+	private static readonly string[] HostWorkspaceVariables = ["CLAUDE_PROJECT_DIR", "COPILOT_SESSION_CWD"];
+
+	/// <summary>The folder that the host names in its environment, when the host sent no root. It is used before the folder of the process, which a host can set to any folder.</summary>
+	private string? HostWorkspaceFolder() =>
+		HostWorkspaceVariables.Select(options.GetEnvironmentVariable).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && Directory.Exists(value));
 
 	private const string NoCommandLineFallback =
 		" Stop and tell the user that this folder has no project. Do not switch to the alog command line for this task: it does not find the project by another way.";
