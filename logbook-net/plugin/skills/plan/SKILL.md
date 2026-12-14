@@ -31,7 +31,7 @@ Before you ask the user to confirm shared understanding, the Plan skill must coo
 
 The gate is complete only after `domain-modeling` reports the context and ADR records it wrote, and the Plan skill reports the classification list to the user as the shared-understanding summary. First confirm that the planning frontier is empty. Then complete and report the gate. Then ask the user to confirm shared understanding. Only after confirmation, run the **Entity State And Structure** recipe to set the Plan to `ready`. A ready Plan can retain only explicit implementation-discovery questions.
 
-Ask questions until you and the user have the same understanding. Make a **design tree**. Each decision has related decisions below it.
+Ask questions until you and the user have the same understanding. Write each question as Markdown text in your reply, and do not use a question tool (see **Ask questions in the chat**). Make a **design tree**. Each decision has related decisions below it.
 
 Work on the tree in **rounds**. The **frontier** contains all decisions with settled prerequisites. These are the questions that you can ask now. Do not assume an answer that the user has not given. Ask all frontier questions in one round. Number each question and give your recommended answer. Then wait for the user's answers before the next round.
 

@@ -265,10 +265,15 @@ internal static partial class HookCommand
 					if (element.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "tool_use" && element.TryGetProperty("input", out var input))
 					{
 						var name = element.TryGetProperty("name", out var toolName) && toolName.ValueKind == JsonValueKind.String ? toolName.GetString() ?? "" : "";
-						if (name.EndsWith("instruction_retrieve", StringComparison.Ordinal) && input.ValueKind == JsonValueKind.Object
-							&& input.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String && SkillName(key.GetString()) is { } fromKey)
+						if (name.EndsWith("instruction_retrieve", StringComparison.Ordinal) && input.ValueKind == JsonValueKind.Object)
 						{
-							yield return fromKey;
+							foreach (var key in ShellCommands.KeysOf(input))
+							{
+								if (SkillName(key) is { } fromKey)
+								{
+									yield return fromKey;
+								}
+							}
 						}
 						else if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String)
 						{

@@ -13,9 +13,9 @@ namespace AgentLogbook.Mcp;
 internal sealed partial class AgentLogbookTools
 {
 	/// <summary>The instruction with its includes expanded.</summary>
-	public Task<CallToolResult> InstructionRetrieveAsync(
+	private Task<CallToolResult> InstructionRetrieveOneAsync(
 		McpServer server,
-		[NonEmpty] string key,
+		string key,
 		CancellationToken cancellationToken) =>
 		RunInstructionToolAsync(server, "Instruction retrieve failed.", async (store, _) =>
 		{
@@ -25,7 +25,7 @@ internal sealed partial class AgentLogbookTools
 		}, cancellationToken);
 
 	/// <summary>Reads the source of an instruction without a write: the comparison with the default, the dependencies, or a preview of pending changes.</summary>
-	public async Task<CallToolResult> InstructionInspectAsync(McpServer server, InstructionInspectRequest request, CancellationToken cancellationToken)
+	private async Task<CallToolResult> InstructionInspectOneAsync(McpServer server, InstructionInspectRequest request, CancellationToken cancellationToken)
 	{
 		switch (request.Action)
 		{
@@ -250,7 +250,8 @@ internal sealed partial class AgentLogbookTools
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			return await operation(store, scope);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)

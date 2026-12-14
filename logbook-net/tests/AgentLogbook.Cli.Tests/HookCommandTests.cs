@@ -38,7 +38,7 @@ public class HookCommandTests
 	private static string ToolUse(string name, object input) =>
 		JsonSerializer.Serialize(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", name, input } } } });
 
-	private static string McpRetrieve(string skill) => ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__instruction_retrieve", new { key = $"skill/{skill}" });
+	private static string McpRetrieve(string skill) => ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__instruction_retrieve", new { request = new { requests = new[] { new { key = $"skill/{skill}" } } } });
 
 	private static string ShellRetrieve(string command) => ToolUse("Bash", new { command });
 
@@ -90,11 +90,32 @@ public class HookCommandTests
 	}
 
 	[Test]
+	public async Task One_call_that_retrieves_several_skills_counts_every_skill()
+	{
+		using var sandbox = new Sandbox();
+		var mcp = sandbox.Transcript(ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__instruction_retrieve", new { request = new { requests = new[] { new { key = "skill/plan" }, new { key = "fragment/recipes/issue" }, new { key = "skill/tdd" } } } }));
+		var shell = sandbox.Transcript(ShellRetrieve("alog tool instruction_retrieve '{\"request\":{\"requests\":[{\"key\":\"skill/prepare\"},{\"key\":\"skill/handoff\"}]}}'"));
+
+		// The hook asks for one skill at each stop, in the order of the call. A fragment key is not a skill.
+		var first = sandbox.Stop(new { session_id = "a", transcript_path = mcp });
+		var second = sandbox.Stop(new { session_id = "a", transcript_path = mcp });
+		var third = sandbox.Stop(new { session_id = "a", transcript_path = mcp });
+		var fromShell = sandbox.Stop(new { session_id = "b", transcript_path = shell });
+		var secondFromShell = sandbox.Stop(new { session_id = "b", transcript_path = shell });
+
+		await Assert.That(first.Out["reason"]!.GetValue<string>()).Contains("skill/plan");
+		await Assert.That(second.Out["reason"]!.GetValue<string>()).Contains("skill/tdd");
+		await Assert.That(third.Out.Count).IsEqualTo(0);
+		await Assert.That(fromShell.Out["reason"]!.GetValue<string>()).Contains("skill/prepare");
+		await Assert.That(secondFromShell.Out["reason"]!.GetValue<string>()).Contains("skill/handoff");
+	}
+
+	[Test]
 	public async Task The_switch_the_tool_call_shapes_and_the_camel_case_fields_decide_whether_the_agent_is_asked()
 	{
 		using var sandbox = new Sandbox();
-		var escaped = sandbox.Transcript(ShellRetrieve("alog tool instruction_retrieve '{\"key\":\"skill/plan\"}'"));
-		var plain = sandbox.Transcript(ShellRetrieve("cd repo && AGENT_SHIPYARD_PROJECT_IDENTITY=x alog tool instruction_retrieve '{\"key\":\"skill/prepare\"}'"));
+		var escaped = sandbox.Transcript(ShellRetrieve("alog tool instruction_retrieve '{\"request\":{\"requests\":[{\"key\":\"skill/plan\"}]}}'"));
+		var plain = sandbox.Transcript(ShellRetrieve("cd repo && AGENT_SHIPYARD_PROJECT_IDENTITY=x alog tool instruction_retrieve '{\"request\":{\"requests\":[{\"key\":\"skill/prepare\"}]}}'"));
 		var none = sandbox.Transcript(JsonSerializer.Serialize(new { type = "user", message = new { content = "no skill here" } }));
 
 		var fromEscaped = sandbox.Stop(new { sessionId = "a", transcriptPath = escaped });
@@ -115,10 +136,10 @@ public class HookCommandTests
 	public async Task Text_that_only_quotes_a_skill_key_does_not_count_as_a_loaded_skill()
 	{
 		using var sandbox = new Sandbox();
-		var quoted = JsonSerializer.Serialize(new { type = "user", message = new { content = new object[] { new { type = "tool_result", content = "Use {\"key\":\"skill/evil\"} or alog tool instruction_retrieve skill/evil" } } } });
+		var quoted = JsonSerializer.Serialize(new { type = "user", message = new { content = new object[] { new { type = "tool_result", content = "Use {\"request\":{\"requests\":[{\"key\":\"skill/evil\"}]}} or alog tool instruction_retrieve skill/evil" } } } });
 		var userText = JsonSerializer.Serialize(new { type = "user", message = new { content = "please run alog tool instruction_retrieve skill/evil" } });
 		var badKey = McpRetrieve("tdd").Replace("skill/tdd", "skill/Evil Name\\n\\\"x");
-		var transcript = sandbox.Transcript(quoted, userText, badKey, ShellRetrieve("echo skill/evil"), ShellRetrieve("cat > t.cs <<'EOF'\nx(\"alog tool instruction_retrieve '{\\\"key\\\":\\\"skill/evil\\\"}'\")\nEOF"), ShellRetrieve("grep -r 'alog tool instruction_retrieve skill/evil' ."), ShellRetrieve("echo \"alog tool instruction_retrieve '{\\\"key\\\":\\\"skill/evil\\\"}'\""));
+		var transcript = sandbox.Transcript(quoted, userText, badKey, ShellRetrieve("echo skill/evil"), ShellRetrieve("cat > t.cs <<'EOF'\nx(\"alog tool instruction_retrieve '{\\\"request\\\":{\\\"requests\\\":[{\\\"key\\\":\\\"skill/evil\\\"}]}}'\")\nEOF"), ShellRetrieve("grep -r 'alog tool instruction_retrieve skill/evil' ."), ShellRetrieve("echo \"alog tool instruction_retrieve '{\\\"request\\\":{\\\"requests\\\":[{\\\"key\\\":\\\"skill/evil\\\"}]}}'\""));
 
 		var result = sandbox.Stop(new { session_id = "s", transcript_path = transcript });
 

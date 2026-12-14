@@ -143,14 +143,14 @@ public sealed partial class PluginPackage
 		var slash = key.IndexOf('/', StringComparison.Ordinal);
 		var kind = key[..slash];
 		var name = key[(slash + 1)..];
-		var arguments = new JsonObject { ["key"] = key }.ToJsonString(LoaderArgumentsOptions);
+		var arguments = new JsonObject { ["request"] = new JsonObject { ["requests"] = new JsonArray(new JsonObject { ["key"] = key }) } }.ToJsonString(LoaderArgumentsOptions);
 		var text = new StringBuilder()
 			.Append(frontmatter.Value).Append('\n')
 			.Append(CultureInfo.InvariantCulture, $"This file is the loader for the `{name}` {kind}.\n\n")
 			.Append(CultureInfo.InvariantCulture, $"Before you use this {kind}, retrieve its instructions. Call the {McpServerName} MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:\n\n")
 			.Append("```json\n").Append(arguments).Append("\n```\n\n")
-			.Append("The result starts with JSON metadata (the first text block). A small document follows as Markdown (the second block). ")
-			.Append("A large document is a file: the metadata has `file.path`. ")
+			.Append("The result is JSON with `results`: one item for each key. The item has `ok`, and `result` with the `version`. A small document is in `text` as Markdown. ")
+			.Append("A large document is a file: `result.file.path` names it. If `ok` is false, `error` tells why. ")
 			.Append(CultureInfo.InvariantCulture, $"Read the whole Markdown, or the whole file, before you use this {kind}.\n\n")
 			.Append(CultureInfo.InvariantCulture, $"Follow the complete returned document as this {kind}'s instructions. Required fragments are already included. ")
 			.Append("Do not read separate fragment files. Use a file tool only for the file that `instruction_retrieve` names. Do not read other local files to retrieve these instructions.\n\n")

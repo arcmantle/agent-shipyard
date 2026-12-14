@@ -31,7 +31,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var entry = await store.GetPlanEntryAsync(request.EntryId, cancellationToken);
 			if (!details)
 			{
@@ -82,7 +83,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var plan = (await store.GetEntityDetailsAsync(request.PlanId, cancellationToken)).Entity;
 			var entries = (await store.ListPlanEntriesAsync(plan.Id, cancellationToken))
 				.OrderBy(entry => entry.Id, StringComparer.Ordinal)
@@ -113,7 +115,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var entry = await store.GetPlanEntryAsync(request.EntryId, cancellationToken);
 			var history = (await store.ListPlanEntryHistoryAsync(entry.Id, cancellationToken))
 				.OrderBy(revision => revision.TargetRevision)
@@ -138,12 +141,12 @@ internal sealed partial class AgentLogbookTools
 		["body"] = new JsonObject
 		{
 			["tool"] = "resource_body",
-			["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "planEntry", ["entryId"] = entryReference, ["revision"] = revision } },
+			["arguments"] = BodyReadArguments(new JsonObject { ["resource"] = "planEntry", ["entryId"] = entryReference, ["revision"] = revision }),
 		},
 		["details"] = new JsonObject
 		{
 			["tool"] = "resource_show",
-			["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "planEntry", ["view"] = "details", ["entryId"] = entryReference, ["revision"] = revision } },
+			["arguments"] = ShowReadArguments(new JsonObject { ["resource"] = "planEntry", ["view"] = "details", ["entryId"] = entryReference, ["revision"] = revision }),
 		},
 	};
 

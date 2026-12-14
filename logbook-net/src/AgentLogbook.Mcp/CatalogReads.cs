@@ -20,7 +20,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			if (request.Resource == "tenant")
 			{
 				var workspace = await store.InitializeWorkspaceAsync(cancellationToken);

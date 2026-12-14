@@ -40,10 +40,7 @@ internal static class ShellCommands
 	{
 		foreach (var command in Parse(commandLine))
 		{
-			if (SkillKey(command) is { } skill)
-			{
-				skills.Add(skill);
-			}
+			skills.AddRange(SkillKeys(command));
 
 			if (depth < 4)
 			{
@@ -126,14 +123,14 @@ internal static class ShellCommands
 		return commands;
 	}
 
-	private static string? SkillKey(Command command)
+	private static List<string> SkillKeys(Command command)
 	{
 		var words = command.Words;
 		var start = SkipPrefixes(words);
 
 		if (start >= words.Count || !IsAlog(words[start]))
 		{
-			return null;
+			return [];
 		}
 
 		var args = words.Skip(start + 1).ToList();
@@ -145,17 +142,17 @@ internal static class ShellCommands
 
 		if (index + 1 >= args.Count)
 		{
-			return null;
+			return [];
 		}
 
-		string? key = null;
+		var keys = new List<string>();
 		if (args[index] == "tool" && args[index + 1] == "instruction_retrieve")
 		{
 			var payload = args.Skip(index + 2).FirstOrDefault(a => a == "-" || !a.StartsWith('-'));
-			key = payload is not null && payload != "-" ? KeyOf(payload) : StandardInput(command).Select(KeyOf).FirstOrDefault(k => k is not null);
+			keys = payload is not null && payload != "-" ? KeysOf(payload) : StandardInput(command).Select(KeysOf).FirstOrDefault(found => found.Count > 0) ?? [];
 		}
 
-		return SkillName(key);
+		return [.. keys.Select(SkillName).OfType<string>()];
 	}
 
 	/// <summary>The texts that the command can read from its standard input: a here-document or here-string, or the words of <c>echo</c> and <c>printf</c> (also through <c>tee</c>) or the here-document of <c>cat</c> before it in a pipeline.</summary>
@@ -183,23 +180,33 @@ internal static class ShellCommands
 		return texts;
 	}
 
-	private static string? KeyOf(string? json)
+	/// <summary>The keys of the items in <c>request.requests</c> of the input of <c>instruction_retrieve</c>.</summary>
+	public static List<string> KeysOf(string? json)
 	{
 		if (string.IsNullOrWhiteSpace(json))
 		{
-			return null;
+			return [];
 		}
 
 		try
 		{
 			using var document = JsonDocument.Parse(json);
-			return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String ? key.GetString() : null;
+			return KeysOf(document.RootElement);
 		}
 		catch (JsonException)
 		{
-			return null;
+			return [];
 		}
 	}
+
+	/// <inheritdoc cref="KeysOf(string?)"/>
+	public static List<string> KeysOf(JsonElement input) =>
+		input.ValueKind == JsonValueKind.Object && input.TryGetProperty("request", out var request) && request.ValueKind == JsonValueKind.Object
+			&& request.TryGetProperty("requests", out var requests) && requests.ValueKind == JsonValueKind.Array
+			? [.. requests.EnumerateArray()
+				.Where(item => item.ValueKind == JsonValueKind.Object && item.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String)
+				.Select(item => item.GetProperty("key").GetString()!)]
+			: [];
 
 	private static string? SkillName(string? key)
 	{

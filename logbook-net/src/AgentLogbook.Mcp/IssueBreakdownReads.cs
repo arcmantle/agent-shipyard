@@ -29,7 +29,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var draft = isShow
 				? await store.GetIssueBreakdownDraftAsync(request.DraftId!, cancellationToken)
 				: await store.GetLatestIssueBreakdownDraftAsync((await store.GetEntityDetailsAsync(request.TargetId!, cancellationToken)).Entity.Id, cancellationToken);

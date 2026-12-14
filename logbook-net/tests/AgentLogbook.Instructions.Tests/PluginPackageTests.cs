@@ -12,7 +12,7 @@ public partial class PluginPackageTests
 	private static JsonElement ReadJson(PluginPackage package, string path) => JsonElement.Parse(Read(package, path));
 
 	private static string KeyOf(string loader) =>
-		JsonElement.Parse(JsonBlock().Match(loader).Groups[1].Value).GetProperty("key").GetString()!;
+		JsonElement.Parse(JsonBlock().Match(loader).Groups[1].Value).GetProperty("request").GetProperty("requests")[0].GetProperty("key").GetString()!;
 
 	[Test]
 	public async Task Every_skill_and_agent_has_a_loader_with_the_frontmatter_of_its_source_and_its_key()
@@ -42,7 +42,7 @@ public partial class PluginPackageTests
 			await Assert.That(content).Contains($"This file is the loader for the `{name}` {kind}.");
 			await Assert.That(content).Contains($"Call the {PluginPackage.McpServerName} MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`.");
 			await Assert.That(KeyOf(content)).IsEqualTo(key);
-			await Assert.That(content).Contains("the metadata has `file.path`");
+			await Assert.That(content).Contains("`result.file.path` names it");
 			await Assert.That(content).Contains("Do not read other local files to retrieve these instructions.");
 			await Assert.That(content).DoesNotContain("nextOffset");
 			await Assert.That(content).DoesNotContain("documentHash");

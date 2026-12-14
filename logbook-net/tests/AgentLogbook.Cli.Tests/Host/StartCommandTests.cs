@@ -284,7 +284,9 @@ public class StartCommandTests
 		}
 	}
 
-	private static JsonObject Request() => new() { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = "ISS_NOSUCHENTITY" } };
+	private static JsonObject Request() => new() { ["request"] = new JsonObject { ["requests"] = new JsonArray((JsonNode)new JsonObject { ["resource"] = "entity", ["reference"] = "ISS_NOSUCHENTITY" }) } };
+
+	private static string ShowError(JsonNode result) => JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!["results"]![0]!["error"]!.GetValue<string>();
 
 	[Test]
 	public async Task The_mcp_server_never_starts_the_host_and_shares_the_host_that_start_runs()
@@ -297,14 +299,14 @@ public class StartCommandTests
 			await mcp.InitializeAsync();
 
 			var without = await mcp.CallToolAsync("resource_show", Request());
-			await Assert.That(without["content"]![0]!["text"]!.GetValue<string>()).Contains("alog start");
+			await Assert.That(ShowError(without)).Contains("alog start");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 
 			await CliProcess.RunAsync(workspace, home, "start", "--port", NewPort());
 			var host = await RunningHostAsync(home);
 			var missing = await mcp.CallToolAsync("resource_show", Request());
 
-			await Assert.That(missing["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Entity not found: ISS_NOSUCHENTITY");
+			await Assert.That(ShowError(missing)).IsEqualTo("Entity not found: ISS_NOSUCHENTITY");
 			await Assert.That((await RunningHostAsync(home)).ProcessId).IsEqualTo(host.ProcessId);
 		}
 		finally

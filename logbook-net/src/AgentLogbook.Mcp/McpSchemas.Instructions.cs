@@ -15,6 +15,18 @@ internal static partial class McpSchemas
 		{"anyOf":[{"properties":{"key":{"minLength":1,"type":"string"},"phase":{"const":"inspect","type":"string"},"scope":{"const":"one","type":"string"}},"required":["scope","phase","key"],"type":"object"},{"properties":{"phase":{"const":"inspect","type":"string"},"scope":{"const":"all","type":"string"}},"required":["scope","phase"],"type":"object"},{"properties":{"confirmationToken":{"format":"uuid","pattern":"__UUID__","type":"string"},"expectedRevision":{"exclusiveMinimum":0,"maximum":9007199254740991,"type":"integer"},"key":{"minLength":1,"type":"string"},"phase":{"const":"apply","type":"string"},"scope":{"const":"one","type":"string"}},"required":["scope","phase","key","expectedRevision","confirmationToken"],"type":"object"},{"properties":{"confirmationToken":{"format":"uuid","pattern":"__UUID__","type":"string"},"expectedRevisions":{"items":{"properties":{"expectedRevision":{"exclusiveMinimum":0,"maximum":9007199254740991,"type":"integer"},"key":{"minLength":1,"type":"string"},"sourceType":{"enum":["override","personal"],"type":"string"}},"required":["key","sourceType","expectedRevision"],"type":"object"},"type":"array"},"phase":{"const":"apply","type":"string"},"scope":{"const":"all","type":"string"}},"required":["scope","phase","expectedRevisions","confirmationToken"],"type":"object"}]}
 		""";
 
+	/// <summary>Sets the schema of one item of <c>request.requests</c>, for a tool that takes a batch of the union.</summary>
+	private static void SetRequestsSchema(System.Text.Json.Nodes.JsonObject schema, string itemSchema)
+	{
+		var items = System.Text.Json.Nodes.JsonNode.Parse(itemSchema.Replace("__UUID__", UuidPattern));
+		schema["properties"]!["request"] = new System.Text.Json.Nodes.JsonObject
+		{
+			["type"] = "object",
+			["properties"] = new System.Text.Json.Nodes.JsonObject { ["requests"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "array", ["minItems"] = 1, ["maxItems"] = 20, ["items"] = items } },
+			["required"] = new System.Text.Json.Nodes.JsonArray("requests"),
+		};
+	}
+
 	private static void SetRequestSchema(System.Text.Json.Nodes.JsonObject schema, string requestSchema) =>
 		schema["properties"]!["request"] = System.Text.Json.Nodes.JsonNode.Parse(requestSchema.Replace("__UUID__", UuidPattern));
 }

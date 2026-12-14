@@ -36,6 +36,13 @@ public class McpInstructionToolTests
 
 	private static bool IsError(JsonNode result) => result["isError"]?.GetValue<bool>() == true;
 
+	/// <summary>A call of a batch read tool with one read.</summary>
+	private static JsonObject OneRead(params (string Name, JsonNode? Value)[] fields) => new() { ["request"] = new JsonObject { ["requests"] = new JsonArray((JsonNode)Request(fields)["request"]!.DeepClone()) } };
+
+	private static JsonNode ReadResult(JsonNode result) => Text(result)["results"]![0]!["result"]!;
+
+	private static JsonObject OneKey(string key) => new() { ["request"] = new JsonObject { ["requests"] = new JsonArray(new JsonObject { ["key"] = key }) } };
+
 	private static JsonObject Request(params (string Name, JsonNode? Value)[] fields)
 	{
 		var request = new JsonObject();
@@ -61,21 +68,44 @@ public class McpInstructionToolTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-history"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var listed = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "list"), ("key", Key)));
-		var revision = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "revision"), ("key", Key), ("revision", 1)));
-		var noKey = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "list")));
-		var noRevision = await mcp.CallToolAsync("resource_history", Request(("resource", "instructionSource"), ("action", "revision"), ("key", Key)));
+		var listed = await mcp.CallToolAsync("resource_history", OneRead(("resource", "instructionSource"), ("action", "list"), ("key", Key)));
+		var revision = await mcp.CallToolAsync("resource_history", OneRead(("resource", "instructionSource"), ("action", "revision"), ("key", Key), ("revision", 1)));
+		var noKey = await mcp.CallToolAsync("resource_history", OneRead(("resource", "instructionSource"), ("action", "list")));
+		var noRevision = await mcp.CallToolAsync("resource_history", OneRead(("resource", "instructionSource"), ("action", "revision"), ("key", Key)));
 
 		await Assert.That(IsError(listed)).IsFalse();
-		var revisions = Text(listed)["revisions"]!.AsArray();
+		var revisions = ReadResult(listed)["revisions"]!.AsArray();
 		await Assert.That(revisions.Select(item => item!["source"]!["revision"]!.GetValue<int>()).ToArray()).IsEquivalentTo([1, 2]);
-		await Assert.That(Text(listed).ToJsonString()).DoesNotContain("# One").And.DoesNotContain("# Two");
+		await Assert.That(ReadResult(listed).ToJsonString()).DoesNotContain("# One").And.DoesNotContain("# Two");
 		await Assert.That(IsError(revision)).IsFalse();
-		await Assert.That(Text(revision)["source"]!["revision"]!.GetValue<int>()).IsEqualTo(1);
-		await Assert.That(Text(revision)["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
-		await Assert.That(Text(revision).ToJsonString()).DoesNotContain("# One");
+		await Assert.That(ReadResult(revision)["source"]!["revision"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(ReadResult(revision)["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
+		await Assert.That(ReadResult(revision).ToJsonString()).DoesNotContain("# One");
 		await Assert.That(IsError(noKey)).IsTrue();
 		await Assert.That(IsError(noRevision)).IsTrue();
+	}
+
+	[Test]
+	public async Task Several_keys_in_one_call_give_one_item_each_and_an_unknown_key_does_not_fail_the_others()
+	{
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), arguments => (string)arguments[3]! == Key
+			? InstructionFixtures.Retrieved(Key, "# Test-Driven Development\nExpanded.\n", CliApp.Version, Fragment)
+			: throw new InstructionRpcException($"Instruction not found: {arguments[3]}"));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-batch"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("instruction_retrieve", new JsonObject
+		{
+			["request"] = new JsonObject { ["requests"] = new JsonArray(new JsonObject { ["key"] = Key }, new JsonObject { ["key"] = "skill/no-such-skill" }, new JsonObject { ["key"] = Key }) },
+		});
+
+		await Assert.That(IsError(result)).IsFalse();
+		var items = Text(result)["results"]!.AsArray();
+		await Assert.That(items.Select(item => item!["ok"]!.GetValue<bool>()).ToArray()).IsEquivalentTo([true, false, true]);
+		await Assert.That(items[0]!["text"]!.GetValue<string>()).Contains("Expanded.");
+		await Assert.That(items[1]!["error"]!.GetValue<string>()).Contains("not found");
 	}
 
 	[Test]
@@ -99,33 +129,33 @@ public class McpInstructionToolTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-reads"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var retrieved = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = Key });
-		var metadata = Text(retrieved);
+		var retrieved = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+		var metadata = ReadResult(retrieved);
 		await Assert.That(metadata["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(retrieved["content"]![1]!["text"]!.GetValue<string>()).Contains("# Test-Driven Development").And.DoesNotContain("<!-- include:");
+		await Assert.That(Text(retrieved)["results"]![0]!["text"]!.GetValue<string>()).Contains("# Test-Driven Development").And.DoesNotContain("<!-- include:");
 
-		var missing = await mcp.CallToolAsync("instruction_retrieve", new JsonObject { ["key"] = "skill/no-such-skill" });
+		var missing = await mcp.CallToolAsync("instruction_retrieve", OneKey("skill/no-such-skill"));
 		await Assert.That(IsError(missing)).IsTrue();
 
-		var compared = await mcp.CallToolAsync("instruction_inspect", Request(("action", "compare"), ("key", Key)));
-		var comparedMetadata = Text(compared);
+		var compared = await mcp.CallToolAsync("instruction_inspect", OneRead(("action", "compare"), ("key", Key)));
+		var comparedMetadata = ReadResult(compared);
 		await Assert.That(comparedMetadata["format"]!.GetValue<string>()).IsEqualTo("json");
-		var comparison = JsonNode.Parse(compared["content"]![1]!["text"]!.GetValue<string>())!;
+		var comparison = JsonNode.Parse(Text(compared)["results"]![0]!["text"]!.GetValue<string>())!;
 		await Assert.That(comparison["key"]!.GetValue<string>()).IsEqualTo(Key);
 		await Assert.That(comparison["currentSource"]!["source"]!["type"]!.GetValue<string>()).IsEqualTo("default");
 
-		var dependencies = await mcp.CallToolAsync("instruction_inspect", Request(("action", "dependencies"), ("key", Key)));
-		var page = Text(dependencies);
+		var dependencies = await mcp.CallToolAsync("instruction_inspect", OneRead(("action", "dependencies"), ("key", Key)));
+		var page = ReadResult(dependencies);
 		await Assert.That(page["dependencies"]!.AsArray().Select(item => item!["key"]!.GetValue<string>()).ToArray()).Contains(Fragment);
 		await Assert.That(page["affectedInstructions"]!.AsArray().Count).IsEqualTo(0);
 
-		var preview = Text(await mcp.CallToolAsync("instruction_inspect", Request(
+		var preview = ReadResult(await mcp.CallToolAsync("instruction_inspect", OneRead(
 			("action", "preview"),
 			("key", Key),
 			("changes", new JsonArray(new JsonObject { ["key"] = Key, ["body"] = "---\nname: tdd\ndescription: Pending.\n---\nPending text.\n" })))));
 		await Assert.That(preview["pending"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(preview["body"]!.GetValue<string>()).IsEqualTo("Pending text.\n");
-		var unknownAction = await mcp.CallToolAsync("instruction_inspect", Request(("action", "sideways"), ("key", Key)));
+		var unknownAction = await mcp.CallToolAsync("instruction_inspect", OneRead(("action", "sideways"), ("key", Key)));
 		await Assert.That(IsError(unknownAction)).IsTrue();
 		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
 	}

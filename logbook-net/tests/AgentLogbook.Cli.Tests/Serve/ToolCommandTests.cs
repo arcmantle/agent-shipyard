@@ -38,7 +38,7 @@ public class ToolCommandTests
 		await Assert.That(list.Exit).IsEqualTo(0);
 		await Assert.That(list.Out.Split('\n').Select(line => line.Split('\t')[0])).Contains("resource_show").And.Contains("relation_query");
 		await Assert.That(schema.Exit).IsEqualTo(0);
-		await Assert.That(JsonElement.Parse(schema.Out).GetProperty("required").EnumerateArray().Select(item => item.GetString())).Contains("entityId");
+		await Assert.That(JsonElement.Parse(schema.Out).GetProperty("required").EnumerateArray().Select(item => item.GetString())).Contains("request");
 	}
 
 	[Test]
@@ -60,7 +60,7 @@ public class ToolCommandTests
 		stores.InstructionScript.Returns(nameof(IInstructionStore.RetrieveAsync), InstructionFixtures.Retrieved(InstructionFixtures.SkillKey, "Expanded text.\n", version, InstructionFixtures.FragmentKey));
 		await using var host = await FakeLocalHost.StartAsync(stores);
 		var workspace = NewWorkspace();
-		var input = $$"""{"key":"{{InstructionFixtures.SkillKey}}"}""";
+		var input = $$$"""{"request":{"requests":[{"key":"{{{InstructionFixtures.SkillKey}}}"}]}}""";
 
 		var argument = await RunAsync(workspace, host.Environment, "", "tool", "instruction_retrieve", input);
 		var standardInput = await RunAsync(workspace, host.Environment, input, "tool", "instruction_retrieve", "-");
@@ -74,7 +74,7 @@ public class ToolCommandTests
 	[Arguments("nope", "{}", "Unknown tool: nope")]
 	[Arguments("project_identity", "{", "not valid JSON")]
 	[Arguments("project_identity", "[]", "must be a JSON object")]
-	[Arguments("instruction_retrieve", "{}", "key")]
+	[Arguments("instruction_retrieve", "{}", "request")]
 	public async Task A_wrong_name_or_input_fails_with_a_message_and_exit_code_1(string name, string input, string message)
 	{
 		var result = await RunAsync(NewWorkspace(), _ => null, "", "tool", name, input);

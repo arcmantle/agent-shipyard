@@ -29,12 +29,16 @@ public static class ResultFile
 	/// </summary>
 	public static ResultFileInfo? WriteIfLarge(string workspaceRoot, string command, string text, string format, string? subject = null)
 	{
-		var bytes = Encoding.UTF8.GetByteCount(text);
-		if (bytes <= InlineThresholdBytes)
-		{
-			return null;
-		}
+		return Encoding.UTF8.GetByteCount(text) <= InlineThresholdBytes ? null : Write(workspaceRoot, command, text, format, subject);
+	}
 
+	/// <summary>
+	/// Writes the text to a result file whatever its size. Returns null only when the file cannot be written (a read-only workspace).
+	/// The naming rule is the same as for <see cref="WriteIfLarge"/>.
+	/// </summary>
+	public static ResultFileInfo? Write(string workspaceRoot, string command, string text, string format, string? subject = null)
+	{
+		var bytes = Encoding.UTF8.GetByteCount(text);
 		try
 		{
 			var folder = OutFolder(workspaceRoot);

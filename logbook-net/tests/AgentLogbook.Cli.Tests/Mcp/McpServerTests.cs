@@ -235,10 +235,10 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-shown"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var result = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", record.Reference)));
+		var result = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", record.Reference)));
 
 		await Assert.That(result["isError"]?.GetValue<bool>() ?? false).IsFalse();
-		var shown = Text(result);
+		var shown = Text(result)["results"]![0]!["result"]!;
 		var entity = shown["entity"]!.AsObject();
 		await Assert.That(entity["reference"]!.GetValue<string>()).IsEqualTo(record.Reference);
 		await Assert.That(entity["title"]!.GetValue<string>()).IsEqualTo("Shown over MCP");
@@ -249,9 +249,9 @@ public class McpServerTests
 		var details = shown["reads"]!["details"]!;
 		await Assert.That(details["command"]!.GetValue<string>()).IsEqualTo("alog");
 		await Assert.That(details["arguments"]!.AsArray().Select(argument => argument!.GetValue<string>()))
-			.IsEquivalentTo(["tool", "resource_show", "{\"request\":{\"resource\":\"entity\",\"reference\":\"" + record.Reference + "\"}}"]);
+			.IsEquivalentTo(["tool", "resource_show", "{\"request\":{\"requests\":[{\"resource\":\"entity\",\"reference\":\"" + record.Reference + "\"}]}}"]);
 		await Assert.That(shown["reads"]!["body"]!["tool"]!.GetValue<string>()).IsEqualTo("resource_body");
-		await Assert.That(result["structuredContent"]!.ToJsonString()).IsEqualTo(shown.ToJsonString());
+		await Assert.That(result["structuredContent"]!["results"]![0]!["result"]!.ToJsonString()).IsEqualTo(shown.ToJsonString());
 	}
 
 	[Test]
@@ -265,12 +265,12 @@ public class McpServerTests
 		await mcp.InitializeAsync();
 
 		var identity = await mcp.CallToolAsync("project_identity", new JsonObject());
-		var shown = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_NOSUCHENTITY")));
+		var shown = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_NOSUCHENTITY")));
 
 		foreach (var result in new[] { identity, shown })
 		{
 			await Assert.That(result["isError"]!.GetValue<bool>()).IsTrue();
-			var message = result["content"]![0]!["text"]!.GetValue<string>();
+			var message = result == shown ? ReadError(result) : result["content"]![0]!["text"]!.GetValue<string>();
 			await Assert.That(message).Contains("is not in a project").And.Contains("Ask the user").And.Contains("alog project add <project>").And.Contains("Do not switch to the alog command line");
 		}
 	}
@@ -318,10 +318,10 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-missing"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var result = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_NOSUCHENTITY")));
+		var result = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_NOSUCHENTITY")));
 
 		await Assert.That(result["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(result["content"]![0]!["text"]!.GetValue<string>()).IsEqualTo("Entity not found: ISS_NOSUCHENTITY");
+		await Assert.That(ReadError(result)).IsEqualTo("Entity not found: ISS_NOSUCHENTITY");
 	}
 
 	[Test]
@@ -333,11 +333,11 @@ public class McpServerTests
 			[]);
 		await mcp.InitializeAsync();
 
-		var noHost = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_ANY")));
-		var notPorted = await mcp.CallToolAsync("resource_show", Request(("resource", "comment")));
+		var noHost = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_ANY")));
+		var notPorted = await mcp.CallToolAsync("resource_show", OneRead(("resource", "comment")));
 
 		await Assert.That(noHost["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(noHost["content"]![0]!["text"]!.GetValue<string>()).StartsWith("No Local API host is running").And.Contains("alog start");
+		await Assert.That(ReadError(noHost)).StartsWith("No Local API host is running").And.Contains("alog start");
 		await Assert.That(notPorted["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
@@ -348,7 +348,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(NewWorkspace("clean-stdout"), ServeProcess.NewShipyardHome(), []);
 		await mcp.InitializeAsync();
 		await mcp.CallToolAsync("project_identity", new JsonObject());
-		await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = "ISS_ANY" } });
+		await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_ANY")));
 
 		var exitCode = await mcp.CloseInputAndWaitAsync();
 		var rest = await mcp.DrainOutputAsync();
@@ -412,6 +412,15 @@ public class McpServerTests
 
 	private static JsonObject Request(params (string Name, JsonNode? Value)[] fields) => new() { ["request"] = Arguments(fields) };
 
+	/// <summary>A call of a batch read tool with one read.</summary>
+	private static JsonObject OneRead(params (string Name, JsonNode? Value)[] fields) => new() { ["request"] = new JsonObject { ["requests"] = new JsonArray((JsonNode)Arguments(fields)) } };
+
+	/// <summary>The result of the first item of a batch read result.</summary>
+	private static JsonNode ReadResult(JsonNode result) => Text(result)["results"]![0]!["result"]!;
+
+	/// <summary>The error of the first item of a batch read result.</summary>
+	private static string ReadError(JsonNode result) => Text(result)["results"]![0]!["error"]!.GetValue<string>();
+
 	[Test]
 	public async Task Resource_show_of_an_entity_and_resource_list_of_a_Plan_reject_fields_that_the_resource_does_not_take()
 	{
@@ -421,16 +430,16 @@ public class McpServerTests
 
 		foreach (var stray in strays)
 		{
-			var show = await mcp.CallToolAsync("resource_show", Request(("resource", "entity"), ("reference", "ISS_ANY"), stray));
+			var show = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_ANY"), stray));
 			await Assert.That(show["isError"]!.GetValue<bool>()).IsTrue();
-			await Assert.That(show["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid resource_show input: an entity needs reference");
+			await Assert.That(ReadError(show)).StartsWith("Invalid resource_show input: an entity needs reference");
 		}
 
 		foreach (var stray in new (string Name, JsonNode? Value)[] { ("kind", "issue"), ("view", "list"), ("issueId", "X") })
 		{
-			var list = await mcp.CallToolAsync("resource_list", Request(("resource", "planEntry"), ("planId", "PLAN_ANY"), stray));
+			var list = await mcp.CallToolAsync("resource_list", OneRead(("resource", "planEntry"), ("planId", "PLAN_ANY"), stray));
 			await Assert.That(list["isError"]!.GetValue<bool>()).IsTrue();
-			await Assert.That(list["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid resource_list input: a planEntry needs planId");
+			await Assert.That(ReadError(list)).StartsWith("Invalid resource_list input: a planEntry needs planId");
 		}
 	}
 
@@ -512,8 +521,8 @@ public class McpServerTests
 
 		var linked = Text(await mcp.CallToolAsync("relation_link", Arguments(("fromId", first.Reference), ("relationType", "blocks"), ("toId", second.Reference))));
 		var cycle = await mcp.CallToolAsync("relation_link", Arguments(("fromId", second.Reference), ("relationType", "blocks"), ("toId", first.Reference)));
-		var page = Text(await mcp.CallToolAsync("relation_query", Arguments(("entityId", second.Reference))));
-		var sideways = await mcp.CallToolAsync("relation_query", Arguments(("entityId", second.Reference), ("direction", "sideways")));
+		var page = ReadResult(await mcp.CallToolAsync("relation_query", OneRead(("entityId", second.Reference))));
+		var sideways = await mcp.CallToolAsync("relation_query", OneRead(("entityId", second.Reference), ("direction", "sideways")));
 		var emptyId = await mcp.CallToolAsync("relation_link", Arguments(("fromId", ""), ("relationType", "blocks"), ("toId", second.Reference)));
 		var unlinked = Text(await mcp.CallToolAsync("relation_unlink", Arguments(("fromId", first.Reference), ("relationType", "blocks"), ("toId", second.Reference))));
 
@@ -523,7 +532,7 @@ public class McpServerTests
 		await Assert.That(page["incoming"]!.AsArray().Count).IsEqualTo(1);
 		await Assert.That(page["outgoing"]!.AsArray().Count).IsEqualTo(0);
 		await Assert.That(sideways["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(sideways["content"]![0]!["text"]!.GetValue<string>()).StartsWith("Invalid relation_query input");
+		await Assert.That(ReadError(sideways)).StartsWith("Invalid relation_query input");
 		await Assert.That(emptyId["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(unlinked["removed"]!.GetValue<bool>()).IsTrue();
 	}
@@ -549,7 +558,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var answer = Text(await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", initiative.Reference), ("limit", 1))));
+		var answer = ReadResult(await mcp.CallToolAsync("entity_next_work", OneRead(("scopeId", initiative.Reference), ("limit", 1))));
 		// The result is larger than the inline limit, so it is in a result file.
 		var work = answer["file"] is { } file ? JsonNode.Parse(await File.ReadAllTextAsync(file["path"]!.GetValue<string>()))! : answer;
 
@@ -586,13 +595,13 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var full = Text(await mcp.CallToolAsync("context_search", Arguments(("query", "order"))));
-		var termsOnly = Text(await mcp.CallToolAsync("context_search", Arguments(("query", "order"), ("termsOnly", true))));
+		var full = ReadResult(await mcp.CallToolAsync("context_search", OneRead(("query", "order"))));
+		var termsOnly = ReadResult(await mcp.CallToolAsync("context_search", OneRead(("query", "order"), ("termsOnly", true))));
 		// The tool command runs the same tool code, so it prints the same text as the MCP server.
 		var stdout = new StringWriter();
-		var exit = await CliApp.RunAsync(["tool", "context_search", """{"query":"order","termsOnly":true}"""], stdout, new StringWriter(), CancellationToken.None, workspace, host.Environment, new StringReader(""));
+		var exit = await CliApp.RunAsync(["tool", "context_search", """{"request":{"requests":[{"query":"order","termsOnly":true}]}}"""], stdout, new StringWriter(), CancellationToken.None, workspace, host.Environment, new StringReader(""));
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(JsonNode.Parse(stdout.ToString())!.ToJsonString()).IsEqualTo(termsOnly.ToJsonString());
+		await Assert.That(JsonNode.Parse(stdout.ToString())!["results"]![0]!["result"]!.ToJsonString()).IsEqualTo(termsOnly.ToJsonString());
 
 		await Assert.That(full.AsObject().Select(property => property.Key).ToArray()).IsEquivalentTo(["query", "view", "conflictsOnly", "shared", "initiatives", "terms", "duplicateTerms"]);
 		await Assert.That(termsOnly.AsObject().Select(property => property.Key).ToArray()).IsEquivalentTo(["query", "view", "conflictsOnly", "terms", "duplicateTerms"]);
@@ -640,13 +649,13 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var result = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity")));
+		var result = await mcp.CallToolAsync("resource_list", OneRead(("resource", "orphanEntity")));
 
-		var file = Text(result)["file"]!;
+		var file = ReadResult(result)["file"]!;
 		var path = file["path"]!.GetValue<string>();
 		await Assert.That(SamePath(path)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
 		await Assert.That(file["format"]!.GetValue<string>()).IsEqualTo("json");
-		await Assert.That(result["structuredContent"]!["file"]!["path"]!.GetValue<string>()).IsEqualTo(path);
+		await Assert.That(result["structuredContent"]!["results"]![0]!["result"]!["file"]!["path"]!.GetValue<string>()).IsEqualTo(path);
 		var stored = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
 		await Assert.That(stored["entities"]!.AsArray().Count).IsEqualTo(80);
 	}
@@ -664,18 +673,18 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orphans"), host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var all = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity")));
-		var onlyAdrs = await mcp.CallToolAsync("resource_list", Request(("resource", "orphanEntity"), ("kind", "adr")));
-		var other = await mcp.CallToolAsync("resource_list", Request(("resource", "tenant"), ("kind", "adr")));
+		var all = await mcp.CallToolAsync("resource_list", OneRead(("resource", "orphanEntity")));
+		var onlyAdrs = await mcp.CallToolAsync("resource_list", OneRead(("resource", "orphanEntity"), ("kind", "adr")));
+		var other = await mcp.CallToolAsync("resource_list", OneRead(("resource", "tenant"), ("kind", "adr")));
 
-		var entities = all["structuredContent"]!["entities"]!.AsArray();
+		var entities = all["structuredContent"]!["results"]![0]!["result"]!["entities"]!.AsArray();
 		await Assert.That(string.Join(",", entities.Select(entity => entity!["id"]!.GetValue<string>()))).IsEqualTo(string.Join(",", new[] { first.Id, second.Id }.Order(StringComparer.Ordinal)));
 		await Assert.That(entities[0]!["reads"]!["details"]!["command"]!.GetValue<string>()).IsEqualTo("alog");
 		await Assert.That(entities[0]!.AsObject().ContainsKey("body")).IsFalse();
-		await Assert.That(onlyAdrs["structuredContent"]!["entities"]!.AsArray().Count).IsEqualTo(0);
+		await Assert.That(onlyAdrs["structuredContent"]!["results"]![0]!["result"]!["entities"]!.AsArray().Count).IsEqualTo(0);
 		await Assert.That((string?)host.Stores.EntityScript.CallsOf(nameof(IEntityStore.ListOrphansAsync))[1][2]).IsEqualTo("adr");
 		await Assert.That(other["isError"]!.GetValue<bool>()).IsTrue();
-		await Assert.That(other["content"]![0]!["text"]!.GetValue<string>()).Contains("tenant takes no other field");
+		await Assert.That(ReadError(other)).Contains("tenant takes no other field");
 	}
 
 	[Test]
@@ -688,9 +697,9 @@ public class McpServerTests
 		var badPlanDigest = await mcp.CallToolAsync("plan_confirm", Arguments(("planId", "PLAN_ANY"), ("snapshotDigest", "NOT-A-DIGEST")));
 		var badDraftDigest = await mcp.CallToolAsync("issue_breakdown_approve", Arguments(("draftId", "DRAFT_ANY"), ("snapshotDigest", "NOT-A-DIGEST")));
 		var invalidDraft = await mcp.CallToolAsync("issue_breakdown_create", Arguments(("targetId", "INIT_ANY"), ("issues", new JsonArray(new JsonObject { ["key"] = "x" }))));
-		var tooMany = await mcp.CallToolAsync("entity_next_work", Arguments(("scopeId", "INIT_ANY"), ("limit", 21)));
-		var emptyBundle = await mcp.CallToolAsync("initiative_bundle", Arguments(("initiativeId", "")));
-		var badContextView = await mcp.CallToolAsync("context_search", Arguments(("view", "sideways")));
+		var tooMany = await mcp.CallToolAsync("entity_next_work", OneRead(("scopeId", "INIT_ANY"), ("limit", 21)));
+		var emptyBundle = await mcp.CallToolAsync("initiative_bundle", OneRead(("initiativeId", "")));
+		var badContextView = await mcp.CallToolAsync("context_search", OneRead(("view", "sideways")));
 
 		foreach (var refused in new[] { badPlanDigest, badDraftDigest, invalidDraft, tooMany, emptyBundle, badContextView })
 		{
@@ -706,14 +715,18 @@ public class McpServerTests
 		await mcp.InitializeAsync();
 
 		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "tenant"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
-		var history = await mcp.CallToolAsync("resource_history", Request(("resource", "tenant"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
+		var history = await mcp.CallToolAsync("resource_history", OneRead(("resource", "tenant"), ("action", "revision"), ("entityId", "x"), ("revision", 1)));
 
 		await Assert.That(edit["isError"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(history["isError"]!.GetValue<bool>()).IsTrue();
 	}
 
+	private static JsonObject BodyRequest(params JsonObject[] items) => new() { ["request"] = new JsonObject { ["requests"] = new JsonArray([.. items.Select(item => (JsonNode)item)]) } };
+
+	private static JsonObject BodyItem(string resource, string name, string value) => new() { ["resource"] = resource, [name] = value };
+
 	[Test]
-	public async Task A_small_text_document_is_returned_in_a_second_text_block_without_a_file()
+	public async Task A_small_text_document_is_written_to_its_own_file()
 	{
 		var record = Fixtures.Record("issue", "Small body", body: "A short body.");
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
@@ -721,11 +734,15 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var result = await mcp.CallToolAsync("resource_body", Request(("resource", "entity"), ("entityId", record.Reference)));
+		var result = await mcp.CallToolAsync("resource_body", BodyRequest(BodyItem("entity", "entityId", record.Reference)));
 
-		await Assert.That(Text(result)["file"]).IsNull();
-		await Assert.That(result["content"]![1]!["text"]!.GetValue<string>()).IsEqualTo("A short body.");
-		await Assert.That(Directory.Exists(Path.Combine(workspace, ".agent-logbook"))).IsFalse();
+		await Assert.That(result["content"]!.AsArray().Count).IsEqualTo(1);
+		var item = Text(result)["results"]![0]!;
+		await Assert.That(item["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(item["reference"]!.GetValue<string>()).IsEqualTo(record.Reference);
+		var path = item["file"]!["path"]!.GetValue<string>();
+		await Assert.That(SamePath(path)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
+		await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("A short body.");
 	}
 
 	[Test]
@@ -738,14 +755,72 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
 		await mcp.InitializeAsync();
 
-		var result = await mcp.CallToolAsync("resource_body", Request(("resource", "entity"), ("entityId", record.Reference)));
+		var result = await mcp.CallToolAsync("resource_body", BodyRequest(BodyItem("entity", "entityId", record.Reference)));
 
 		await Assert.That(result["content"]!.AsArray().Count).IsEqualTo(1);
-		var metadata = Text(result);
-		await Assert.That(metadata["reference"]!.GetValue<string>()).IsEqualTo(record.Reference);
-		var path = metadata["file"]!["path"]!.GetValue<string>();
-		await Assert.That(SamePath(path)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
+		var item = Text(result)["results"]![0]!;
+		await Assert.That(item["reference"]!.GetValue<string>()).IsEqualTo(record.Reference);
+		var path = item["file"]!["path"]!.GetValue<string>();
 		await Assert.That(path).EndsWith(".md");
 		await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo(body);
+	}
+
+	[Test]
+	public async Task Several_reads_give_one_file_each_and_a_failed_read_does_not_fail_the_others()
+	{
+		var first = Fixtures.Record("issue", "First", body: "First body.");
+		var second = Fixtures.Record("issue", "Second", body: "Second body.", serial: 2);
+		await using var host = await FakeLocalHost.StartAsync(StoresWith(first, second));
+		var workspace = NewWorkspace("mcp-batch-body");
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("resource_body", BodyRequest(
+			BodyItem("entity", "entityId", first.Reference),
+			BodyItem("entity", "entityId", "ISS-9999999"),
+			BodyItem("entity", "entityId", second.Reference)));
+
+		await Assert.That(result["isError"]).IsNull();
+		var items = Text(result)["results"]!.AsArray();
+		await Assert.That(items.Count).IsEqualTo(3);
+		await Assert.That(items[1]!["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(items[1]!["error"]!.GetValue<string>()).IsNotEmpty();
+		var firstPath = items[0]!["file"]!["path"]!.GetValue<string>();
+		var secondPath = items[2]!["file"]!["path"]!.GetValue<string>();
+		await Assert.That(firstPath).IsNotEqualTo(secondPath);
+		await Assert.That(await File.ReadAllTextAsync(firstPath)).IsEqualTo("First body.");
+		await Assert.That(await File.ReadAllTextAsync(secondPath)).IsEqualTo("Second body.");
+	}
+
+	[Test]
+	public async Task An_empty_list_of_reads_is_an_input_error()
+	{
+		await using var host = await FakeLocalHost.StartAsync(StoresWith());
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-empty-body"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("resource_body", BodyRequest());
+
+		await Assert.That(result["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task Resource_show_answers_several_reads_in_order_and_a_failed_read_does_not_fail_the_others()
+	{
+		var first = Fixtures.Record("issue", "First", serial: 1);
+		var second = Fixtures.Record("issue", "Second", serial: 2);
+		await using var host = await FakeLocalHost.StartAsync(StoresWith(first, second));
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-show-batch"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+		JsonObject Item(string reference) => new() { ["resource"] = "entity", ["reference"] = reference };
+
+		var result = await mcp.CallToolAsync("resource_show", new JsonObject { ["request"] = new JsonObject { ["requests"] = new JsonArray(Item(second.Reference), Item("ISS_NOSUCHENTITY"), Item(first.Reference)) } });
+
+		await Assert.That(result["isError"]).IsNull();
+		var items = Text(result)["results"]!.AsArray();
+		await Assert.That(items.Count).IsEqualTo(3);
+		await Assert.That(items[0]!["result"]!["entity"]!["reference"]!.GetValue<string>()).IsEqualTo(second.Reference);
+		await Assert.That(items[1]!["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(items[2]!["result"]!["entity"]!["reference"]!.GetValue<string>()).IsEqualTo(first.Reference);
 	}
 }

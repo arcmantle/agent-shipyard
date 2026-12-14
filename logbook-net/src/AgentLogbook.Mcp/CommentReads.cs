@@ -27,7 +27,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var issue = (await store.GetEntityDetailsAsync(request.IssueId, cancellationToken)).Entity;
 			var page = await store.ListIssueCommentsAsync(new ListIssueCommentsRequest { IssueId = issue.Id, All = true }, cancellationToken);
 			var summaries = page.Comments.Select(comment =>
@@ -64,7 +65,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var history = await store.ListIssueCommentHistoryAsync(request.CommentId, cancellationToken);
 			return ListResult("history", history.OrderBy(entry => entry.TargetRevision).Select(entry =>
 			{
@@ -133,7 +135,7 @@ internal sealed partial class AgentLogbookTools
 		["body"] = new JsonObject
 		{
 			["tool"] = "resource_body",
-			["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "comment", ["commentId"] = commentReference, ["revision"] = revision } },
+			["arguments"] = BodyReadArguments(new JsonObject { ["resource"] = "comment", ["commentId"] = commentReference, ["revision"] = revision }),
 		},
 	};
 }

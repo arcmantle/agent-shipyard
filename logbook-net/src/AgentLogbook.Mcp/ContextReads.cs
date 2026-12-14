@@ -29,7 +29,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var details = await store.GetContextDetailsAsync(new GetContextDetailsRequest(request.ScopeRef), cancellationToken);
 			var detailRead = ContextDetailRead(request.ScopeRef);
 			var terms = details.Terms.Select(term => ContextTermWithReads(term, request.ScopeRef, detailRead)).ToList();
@@ -78,7 +79,8 @@ internal sealed partial class AgentLogbookTools
 
 			var view = request.View ?? "list";
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			if (view == "directory")
 			{
 				var directory = await store.GetContextDirectoryAsync(cancellationToken);
@@ -110,7 +112,8 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var body = new JsonObject { ["resource"] = request.Resource };
 			SetScopeRef(body, request.ScopeRef);
 			if (isTerm)
@@ -142,7 +145,7 @@ internal sealed partial class AgentLogbookTools
 				metadata["reference"] = context.Reference;
 			}
 
-			metadata["reads"] = new JsonObject { ["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = new JsonObject { ["request"] = body } } };
+			metadata["reads"] = new JsonObject { ["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = BodyReadArguments(body) } };
 			return Result(metadata);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -178,7 +181,7 @@ internal sealed partial class AgentLogbookTools
 
 	private static JsonObject ReadsOf(JsonObject bodyRequest, JsonObject detailRead) => new()
 	{
-		["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = new JsonObject { ["request"] = bodyRequest } },
+		["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = BodyReadArguments(bodyRequest) },
 		["details"] = detailRead.DeepClone(),
 	};
 
@@ -190,6 +193,6 @@ internal sealed partial class AgentLogbookTools
 			request["scopeRef"] = scopeRef;
 		}
 
-		return ToolCommandNode("resource_show", new JsonObject { ["request"] = request });
+		return ToolCommandNode("resource_show", ShowReadArguments(request));
 	}
 }

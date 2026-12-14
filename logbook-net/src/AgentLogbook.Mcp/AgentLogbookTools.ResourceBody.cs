@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Output;
 using AgentLogbook.Core.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -11,120 +12,172 @@ namespace AgentLogbook.Mcp;
 /// <summary>The tool <c>resource_body</c> for all six resources. The context and contextTerm variants stay in <c>ContextWrites.cs</c>; this part reads the others.</summary>
 internal sealed partial class AgentLogbookTools
 {
-	/// <summary>The complete text of an entity, a Plan entry, a comment, a glossary, a term or an instruction source, current or of one revision.</summary>
-	public async Task<CallToolResult> ResourceBodyReadAsync(McpServer server, ResourceBodyReadRequest request, CancellationToken cancellationToken)
+	private const string ResourceBodyFallback = "Resource body read failed.";
+	private const string ResourceBodyOversized = "Resource body read failed. Check the resource and revision.";
+	private const int MaxBodyReads = 20;
+
+	/// <summary>A text and the metadata that describes it.</summary>
+	private sealed record BodyRead(string Body, JsonObject Metadata);
+
+	/// <summary>
+	/// The complete text of one or more entities, Plan entries, comments, glossaries, terms or instruction sources, current or of one revision.
+	/// Every text is written to its own file. The result is an inline array that has one item for each request, in the order of the requests.
+	/// </summary>
+	public async Task<CallToolResult> ResourceBodyReadAsync(McpServer server, ResourceBodyBatchRequest request, CancellationToken cancellationToken)
 	{
-		if (request.Resource is "context" or "contextTerm")
-		{
-			if (request.EntityId is not null || request.CommentId is not null || request.EntryId is not null || request.Key is not null)
-			{
-				return Failure(
-					$"Invalid resource_body input: a {request.Resource} takes an optional scopeRef{(request.Resource == "contextTerm" ? " and needs term" : string.Empty)}, and a positive revision.",
-					ResourceBodyFallback,
-					ResourceBodyOversized);
-			}
-
-			return await ResourceBodyAsync(
-				server,
-				new ResourceBodyRequest
-				{
-					Resource = request.Resource,
-					ScopeRef = request.ScopeRef,
-					Term = request.Term,
-					Revision = request.Revision,
-				},
-				cancellationToken);
-		}
-
 		try
 		{
-			var (identifier, identifierName) = request.Resource switch
+			if (request.Requests is not { Count: > 0 and <= MaxBodyReads } requests)
 			{
-				"entity" => (request.EntityId, "entityId"),
-				"comment" => (request.CommentId, "commentId"),
-				"planEntry" => (request.EntryId, "entryId"),
-				"instructionSource" => (request.Key, "key"),
-				_ => throw new ToolInputException($"Invalid resource_body input: resource must be entity, planEntry, context, contextTerm, comment or instructionSource, not {request.Resource}."),
-			};
-			var identifiers = new[] { request.EntityId, request.CommentId, request.EntryId, request.Key }.Count(value => value is not null);
-			if (string.IsNullOrEmpty(identifier) || identifiers != 1 || request.ScopeRef is not null || request.Term is not null
-				|| request.Revision is <= 0)
-			{
-				throw new ToolInputException($"Invalid resource_body input: a {request.Resource} needs {identifierName} only, and takes a positive revision.");
+				throw new ToolInputException($"Invalid resource_body input: requests must hold from 1 to {MaxBodyReads} items.");
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
-			string body;
-			string reference;
-			int revision;
-			var metadata = new JsonObject { ["resource"] = request.Resource };
-			switch (request.Resource)
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
+			var items = new JsonArray();
+			foreach (var item in requests)
 			{
-				case "entity":
-				{
-					var entity = (await store.GetEntityDetailsAsync(identifier, cancellationToken)).Entity;
-					body = request.Revision is { } entityRevision
-						? (await store.MaterializeEntityRevisionAsync(entity.Id, entityRevision, cancellationToken)).Body
-						: entity.Body;
-					reference = entity.Reference;
-					revision = request.Revision ?? entity.Revision;
-					break;
-				}
-
-				case "comment":
-				{
-					var history = await store.ListIssueCommentHistoryAsync(identifier, cancellationToken);
-					revision = request.Revision ?? (history.Count == 0 ? 0 : history.Max(entry => entry.TargetRevision));
-					var selected = history.FirstOrDefault(entry => entry.TargetRevision == revision)
-						?? throw new InvalidOperationException("Issue comment or revision not found.");
-					body = selected.Body;
-					reference = CanonicalReference.Encode(ReferenceKind.IssueComment, selected.CommentId);
-					break;
-				}
-
-				case "planEntry":
-				{
-					var entry = await store.GetPlanEntryAsync(identifier, cancellationToken);
-					revision = request.Revision ?? entry.Revision;
-					var text = request.Revision is null
-						? entry.Body
-						: (await store.ListPlanEntryHistoryAsync(entry.Id, cancellationToken)).FirstOrDefault(item => item.TargetRevision == revision) is { } target
-							? target.Body
-							: throw new InvalidOperationException($"Plan-entry revision {revision} is unavailable.");
-					body = text ?? throw new InvalidOperationException("Plan-entry body is unavailable.");
-					reference = entry.Reference;
-					break;
-				}
-
-				default:
-				{
-					var source = request.Revision is { } sourceRevision
-						? await store.ReadInstructionRevisionAsync(options.ToolVersion, identifier, sourceRevision, cancellationToken)
-						: await store.ReadInstructionSourceAsync(options.ToolVersion, identifier, cancellationToken);
-					var owner = (await store.InspectInstructionResetAllAsync(options.ToolVersion, cancellationToken)).Owner;
-					body = source.Body;
-					reference = source.Key;
-					revision = source.Source.Revision;
-					metadata["owner"] = JsonTypes.SerializeToNode(owner, Json);
-					metadata["version"] = options.ToolVersion;
-					metadata["source"] = JsonTypes.SerializeToNode(source.Source, Json);
-					break;
-				}
+				items.Add((JsonNode)await ReadBodyToFileAsync(store, item, cancellationToken));
 			}
 
-			metadata["reference"] = reference;
-			metadata["revision"] = revision;
-			return MarkdownResult(body, metadata, "resource_body");
+			var allFailed = items.All(node => node!["ok"]!.GetValue<bool>() is false);
+			var result = ToResult(new JsonObject { ["results"] = items });
+			result.IsError = allFailed ? true : null;
+			return result;
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			return Failure(exception.Message, ResourceBodyFallback, ResourceBodyOversized);
 		}
 	}
+
+	/// <summary>One item of the batch. A failure of the item is data of the item: the other items still return.</summary>
+	private async Task<JsonObject> ReadBodyToFileAsync(HttpStore store, ResourceBodyReadRequest item, CancellationToken cancellationToken)
+	{
+		try
+		{
+			var read = await ReadBodyAsync(store, item, cancellationToken);
+			var node = new JsonObject { ["ok"] = true };
+			foreach (var (key, value) in read.Metadata)
+			{
+				node[key] = value?.DeepClone();
+			}
+
+			var reference = read.Metadata["reference"]?.GetValue<string>();
+			if (ResultFile.Write(resultRoot, "resource_body", read.Body, "md", reference) is { } file)
+			{
+				node["file"] = new JsonObject { ["path"] = file.Path, ["bytes"] = file.Bytes, ["lines"] = file.Lines, ["format"] = file.Format };
+			}
+			else
+			{
+				// The workspace is read-only: the text returns inline, so a read is never lost.
+				node["body"] = read.Body;
+			}
+
+			return node;
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			var message = string.IsNullOrEmpty(exception.Message) ? ResourceBodyFallback : exception.Message;
+			return new JsonObject { ["ok"] = false, ["resource"] = item.Resource, ["error"] = message.Length > 500 ? ResourceBodyOversized : message };
+		}
+	}
+
+	private async Task<BodyRead> ReadBodyAsync(HttpStore store, ResourceBodyReadRequest request, CancellationToken cancellationToken)
+	{
+		if (request.Resource is "context" or "contextTerm")
+		{
+			return await ReadContextBodyAsync(store, request, cancellationToken);
+		}
+
+		var (identifier, identifierName) = request.Resource switch
+		{
+			"entity" => (request.EntityId, "entityId"),
+			"comment" => (request.CommentId, "commentId"),
+			"planEntry" => (request.EntryId, "entryId"),
+			"instructionSource" => (request.Key, "key"),
+			_ => throw new ToolInputException($"Invalid resource_body input: resource must be entity, planEntry, context, contextTerm, comment or instructionSource, not {request.Resource}."),
+		};
+		var identifiers = new[] { request.EntityId, request.CommentId, request.EntryId, request.Key }.Count(value => value is not null);
+		if (string.IsNullOrEmpty(identifier) || identifiers != 1 || request.ScopeRef is not null || request.Term is not null
+			|| request.Revision is <= 0)
+		{
+			throw new ToolInputException($"Invalid resource_body input: a {request.Resource} needs {identifierName} only, and takes a positive revision.");
+		}
+
+		string body;
+		string reference;
+		int revision;
+		var metadata = new JsonObject { ["resource"] = request.Resource };
+		switch (request.Resource)
+		{
+			case "entity":
+			{
+				var entity = (await store.GetEntityDetailsAsync(identifier, cancellationToken)).Entity;
+				body = request.Revision is { } entityRevision
+					? (await store.MaterializeEntityRevisionAsync(entity.Id, entityRevision, cancellationToken)).Body
+					: entity.Body;
+				reference = entity.Reference;
+				revision = request.Revision ?? entity.Revision;
+				break;
+			}
+
+			case "comment":
+			{
+				var history = await store.ListIssueCommentHistoryAsync(identifier, cancellationToken);
+				revision = request.Revision ?? (history.Count == 0 ? 0 : history.Max(entry => entry.TargetRevision));
+				var selected = history.FirstOrDefault(entry => entry.TargetRevision == revision)
+					?? throw new InvalidOperationException("Issue comment or revision not found.");
+				body = selected.Body;
+				reference = CanonicalReference.Encode(ReferenceKind.IssueComment, selected.CommentId);
+				break;
+			}
+
+			case "planEntry":
+			{
+				var entry = await store.GetPlanEntryAsync(identifier, cancellationToken);
+				revision = request.Revision ?? entry.Revision;
+				var text = request.Revision is null
+					? entry.Body
+					: (await store.ListPlanEntryHistoryAsync(entry.Id, cancellationToken)).FirstOrDefault(item => item.TargetRevision == revision) is { } target
+						? target.Body
+						: throw new InvalidOperationException($"Plan-entry revision {revision} is unavailable.");
+				body = text ?? throw new InvalidOperationException("Plan-entry body is unavailable.");
+				reference = entry.Reference;
+				break;
+			}
+
+			default:
+			{
+				var source = request.Revision is { } sourceRevision
+					? await store.ReadInstructionRevisionAsync(options.ToolVersion, identifier, sourceRevision, cancellationToken)
+					: await store.ReadInstructionSourceAsync(options.ToolVersion, identifier, cancellationToken);
+				var owner = (await store.InspectInstructionResetAllAsync(options.ToolVersion, cancellationToken)).Owner;
+				body = source.Body;
+				reference = source.Key;
+				revision = source.Source.Revision;
+				metadata["owner"] = JsonTypes.SerializeToNode(owner, Json);
+				metadata["version"] = options.ToolVersion;
+				metadata["source"] = JsonTypes.SerializeToNode(source.Source, Json);
+				break;
+			}
+		}
+
+		metadata["reference"] = reference;
+		metadata["revision"] = revision;
+		return new BodyRead(body, metadata);
+	}
 }
 
-/// <summary>The input of <c>resource_body</c>: the text of an entity, a Plan entry, a comment, a glossary, a term or an instruction source.</summary>
+/// <summary>The input of <c>resource_body</c>: the reads to make, each one an entity, a Plan entry, a comment, a glossary, a term or an instruction source.</summary>
+public sealed record ResourceBodyBatchRequest
+{
+	[System.ComponentModel.Description("The reads to make, from 1 to 20. Each item names one resource and its identifier. The result has one item for each, in the same order, and each text is in its own file.")]
+	public required List<ResourceBodyReadRequest> Requests { get; init; }
+}
+
+/// <summary>One read of <c>resource_body</c>: the text of an entity, a Plan entry, a comment, a glossary, a term or an instruction source.</summary>
 public sealed record ResourceBodyReadRequest
 {
 	[System.ComponentModel.Description("The resource kind: entity, planEntry, context, contextTerm, comment or instructionSource.")]

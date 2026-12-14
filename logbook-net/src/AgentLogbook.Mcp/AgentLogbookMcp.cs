@@ -10,6 +10,7 @@ public static class AgentLogbookMcp
 
 	/// <summary>The end of every description of a tool that can return a large result.</summary>
 	private const string FileNote = " A result above 2048 bytes is written to a file in .agent-logbook/out/ of the workspace, and the tool returns {file:{path,bytes,lines,format}} instead. Read the file with a file tool; search it before you read all of it.";
+	private const string BatchNote = "Set request.requests to an array of 1 to 20 items; each item has the fields that this description names. The result is {results:[...]} with one item for each request in the same order: ok and result (a large result is a file), or ok false and error. A failed item does not fail the others. ";
 
 	/// <summary>The UI resource that the Plan preview tool names. The address is fixed, so hosts that know it keep working.</summary>
 	public const string PlanPreviewResourceUri = UiResources.PlanPreviewUri;
@@ -36,14 +37,14 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "instruction_retrieve",
-						Description = "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included. The first text block is JSON metadata; the second is Markdown. A large document is written to a file: the metadata names it, and there is no second block. Read the whole file before use. On failure, stop." + FileNote,
+						Description = BatchNote + "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included. The first text block is JSON metadata; the second is Markdown. A large document is written to a file: the metadata names it, and there is no second block. Read the whole file before use. On failure, stop." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.InstructionInspectAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "instruction_inspect",
-						Description = "Inspect instruction sources without saving changes. Set request.action to compare, dependencies, or preview. Compare returns complete JSON: the first text block is metadata with format json; the second is the JSON text, or a file that holds it. Dependencies returns dependencies, affectedInstructions, and modifiedFragments in key order. Preview expands pending changes without activation. Use resource_list for catalog summaries, resource_history for revision summaries, resource_body for unexpanded Markdown, and instruction_retrieve for runtime instructions." + FileNote,
+						Description = BatchNote + "Inspect instruction sources without saving changes. Set request.action to compare, dependencies, or preview. Compare returns complete JSON: the first text block is metadata with format json; the second is the JSON text, or a file that holds it. Dependencies returns dependencies, affectedInstructions, and modifiedFragments in key order. Preview expands pending changes without activation. Use resource_list for catalog summaries, resource_history for revision summaries, resource_body for unexpanded Markdown, and instruction_retrieve for runtime instructions." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.CreateTool(
@@ -106,7 +107,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_list",
-						Description = "List resources without changes. Set request.resource to entity (required kind; optional statuses, parentId, limit), orphanEntity (optional kind), planEntry (required planId), context (view list or directory), comment (required issueId), tenant, or instructionSource. Every route returns the complete list in one result. Use returned read references for complete details." + FileNote,
+						Description = BatchNote + "List resources without changes. Set request.resource to entity (required kind; optional statuses, parentId, limit), orphanEntity (optional kind), planEntry (required planId), context (view list or directory), comment (required issueId), tenant, or instructionSource. Every route returns the complete list in one result. Use returned read references for complete details." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.Create(
@@ -114,7 +115,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_body",
-						Description = "Read complete current or historical resource text. Set request.resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supply its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. The first text block is metadata; the second is Markdown, or the metadata names the file that holds the Markdown." + FileNote,
+						Description = "Read complete current or historical resource text of one or more resources. Set request.requests to an array of 1 to 20 items; each item sets resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supplies its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. Every text is written to its own file. The result is {results:[...]}, one item for each request in the same order: ok, resource, reference, revision and file (path, bytes, lines, format), or ok false and error. A failed item does not fail the others. Open each file to read the text." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.Create(
@@ -122,7 +123,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_history",
-						Description = "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId, or action list or revision with instructionSource and key (revision also needs a positive revision). Follow the returned resource_body reference for the text." + FileNote,
+						Description = BatchNote + "Read resource revision metadata without historical text. Use action revision with entity, context (optional scopeRef), or contextTerm (term and optional scopeRef) and a positive revision, or action list with comment and commentId, or with planEntry and entryId, or action list or revision with instructionSource and key (revision also needs a positive revision). Follow the returned resource_body reference for the text." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.Create(
@@ -130,7 +131,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_show",
-						Description = "Read resource metadata without authored bodies. Set request.resource to entity with reference, planEntry with entryId, context with optional scopeRef, or contextTerm with term and optional scopeRef. Plan-entry view summary is the default; view details returns complete metadata as JSON. Bodies use resource_body. Follow returned read references." + FileNote,
+						Description = "Read resource metadata without authored bodies. Set request.requests to an array of 1 to 20 items; the result is {results:[...]}, one item for each request in the same order: ok, resource and result (the metadata; a large one is a file), or ok false and error. A failed item does not fail the others. In each item set resource to entity with reference, planEntry with entryId, context with optional scopeRef, or contextTerm with term and optional scopeRef. Plan-entry view summary is the default; view details returns complete metadata as JSON. Bodies use resource_body. Follow returned read references." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.Create(
@@ -171,11 +172,11 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "context_search",
-						Description = "Search context summary sections. Returns shared, initiatives, terms, and duplicateTerms. Set termsOnly to true to get only query, view, conflictsOnly, terms, and duplicateTerms. Order is the JSON tuple of section and immutable context key or normalized term, with term spelling as a tie-breaker. Definitions and bodies use returned resource_body references." + FileNote,
+						Description = BatchNote + "Search context summary sections. Returns shared, initiatives, terms, and duplicateTerms. Set termsOnly to true to get only query, view, conflictsOnly, terms, and duplicateTerms. Order is the JSON tuple of section and immutable context key or normalized term, with term spelling as a tie-breaker. Definitions and bodies use returned resource_body references." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.ContextConflictsAsync,
-					new McpServerToolCreateOptions { Name = "context_conflicts", Description = "Find conflicting tracker context terms." }),
+					new McpServerToolCreateOptions { Name = "context_conflicts", Description = BatchNote + "Find conflicting tracker context terms." }),
 				McpSchemas.CreateTool(
 					tools.ContextTermDefineAsync,
 					new McpServerToolCreateOptions { Name = "context_term_define", Description = "Create or edit a tracker context term." }),
@@ -211,21 +212,21 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "relation_query",
-						Description = "Read relation and linked Plan provenance summaries. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Bodies use separate detail reads." + FileNote,
+						Description = BatchNote + "Read relation and linked Plan provenance summaries. Keys sort by JSON tuples of section, relation type, and immutable item ID. Plan provenance is independent of entity-relation filters. Bodies use separate detail reads." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.InitiativeBundleAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "initiative_bundle",
-						Description = "Explicitly read initiative summary sections. Keys sort by section and immutable IDs. Bodies use resource_body." + FileNote,
+						Description = BatchNote + "Explicitly read initiative summary sections. Keys sort by section and immutable IDs. Bodies use resource_body." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.EntityNextWorkAsync,
 					new McpServerToolCreateOptions
 					{
 						Name = "entity_next_work",
-						Description = "Read next-in-line available issue candidates and the blocked issues. Resolves the scope to its initiative. Returns up to five available candidates by default; limit accepts one to 20 and applies to available only. blocked holds every unfinished issue that has open blockers. Each item has issue, unfinishedUnblockCount, blockers (the references of its open blockers and open sub-issues) and unblocks (the references of the unfinished issues that wait for it). Both lists sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes." + FileNote,
+						Description = BatchNote + "Read next-in-line available issue candidates and the blocked issues. Resolves the scope to its initiative. Returns up to five available candidates by default; limit accepts one to 20 and applies to available only. blocked holds every unfinished issue that has open blockers. Each item has issue, unfinishedUnblockCount, blockers (the references of its open blockers and open sub-issues) and unblocks (the references of the unfinished issues that wait for it). Both lists sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes." + FileNote,
 					}),
 			],
 		});

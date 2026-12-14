@@ -58,7 +58,7 @@ If the version of the installed plugin differs from the tool version, the MCP se
 
 ## Instruction loading
 
-Plugin skill and agent files contain discovery metadata and the reading procedure for `instruction_retrieve`. The tool returns the database Markdown, or a result file that holds it, for the running CLI release and current owner. Required fragments are already included.
+Plugin skill and agent files contain discovery metadata and the reading procedure for `instruction_retrieve`. The tool takes `request.requests` (one item for each key) and returns the database Markdown of each, or a result file that holds it, for the running CLI release and current owner. Required fragments are already included.
 
 Each instruction source with local Markdown links has a generated **Referenced Instruction Keys** section. Use its exact keys to retrieve required documents. The build resolves each link from its source file, not from the assembled skill. It rejects missing instruction targets. For example, the context format uses `fragment/domain-modeling/context-format`, not `fragment/context-format`. Reference links do not include document bodies.
 
@@ -82,13 +82,13 @@ Every collection returns the complete list in one result. A result above 2048 by
 
 ## Resource Metadata
 
-Use `resource_show` for one entity, current Plan entry, context, context term, instruction source, or issue-breakdown draft. Put the resource kind and its required identifiers inside `request`. Context scope is optional. Draft lookup uses `action: "show"` with `draftId`, or `action: "latest"` with `targetId`.
+Use `resource_show` for one entity, current Plan entry, context, context term, instruction source, or issue-breakdown draft. Put one item for each read in `request.requests` (1 to 20), each with the resource kind and its required identifiers. The result lists the items in the same order, and a failed item does not fail the others. Context scope is optional. Draft lookup uses `action: "show"` with `draftId`, or `action: "latest"` with `targetId`.
 
 The tool returns metadata and complete body or detail read references, not authored text or an initiative graph. Follow these references under the same tenant, workspace, and owner selection. Use `relation_query` and `initiative_bundle` explicitly for graph reads. Draft lookup does not change approval state. Instruction source reads do not replace runtime instruction retrieval.
 
 ## Resource Text
 
-Use `resource_body` to read entity bodies, Plan-entry bodies, context summaries, term definitions, comment bodies, or unexpanded instruction sources. Follow the shared Resource Body Read recipe and the returned read references. Put resource identifiers and the selected revision inside `request`. A large body is a result file that the metadata names.
+Use `resource_body` to read entity bodies, Plan-entry bodies, context summaries, term definitions, comment bodies, or unexpanded instruction sources. Follow the shared Resource Body Read recipe and the returned read references. Put one item for each read in `request.requests` (1 to 20), with its resource identifiers and selected revision. Every body is written to its own file, and the result lists the files in the order of the items.
 
 This tool does not assemble instruction fragments. Skill and agent loaders must continue to use `instruction_retrieve`.
 

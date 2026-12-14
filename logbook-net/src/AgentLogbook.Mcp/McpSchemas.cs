@@ -42,9 +42,8 @@ internal static partial class McpSchemas
 	private static readonly Dictionary<string, Action<JsonObject>> Refinements = new()
 	{
 		["entity_restore"] = schema => Property(schema, "confirmationToken")["format"] = "uuid",
-		["relation_query"] = schema => NonEmptyStringItems(schema, "types"),
 		["context_term_define"] = schema => NonEmptyStringItems(schema, "avoid"),
-		["instruction_inspect"] = schema => SetRequestSchema(schema, InstructionInspectRequestSchema),
+		["instruction_inspect"] = schema => SetRequestsSchema(schema, InstructionInspectRequestSchema),
 		["instruction_update"] = schema => SetRequestSchema(schema, InstructionUpdateRequestSchema),
 		["instruction_reset"] = schema => SetRequestSchema(schema, InstructionResetRequestSchema),
 		["issue_breakdown_create"] = schema => schema["properties"]!["issues"] = JsonNode.Parse(IssueListSchema),

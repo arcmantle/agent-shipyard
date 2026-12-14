@@ -42,7 +42,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		}
 	}
 
-	public async Task<CallToolResult> ResourceShowAsync(McpServer server, ResourceShowRequest request, CancellationToken cancellationToken)
+	private async Task<CallToolResult> ShowOneAsync(McpServer server, ResourceShowRequest request, CancellationToken cancellationToken)
 	{
 		if (request.Resource == "planEntry")
 		{
@@ -72,14 +72,15 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var details = await store.GetEntityDetailsAsync(request.Reference, cancellationToken);
 			var entity = details.Entity;
 			var reference = entity.Reference;
 			var reads = new EntityReads(
-				new ToolRead("resource_body", McpJson.Object(("request", McpJson.Object(("resource", "entity"), ("entityId", reference))))),
-				new ToolRead("relation_query", McpJson.Object(("entityId", reference))),
-				ToolCommandRead("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = reference } }));
+				new ToolRead("resource_body", BodyReadArguments(McpJson.Object(("resource", "entity"), ("entityId", reference)))),
+				new ToolRead("relation_query", BatchArguments(McpJson.Object(("entityId", reference)))),
+				ToolCommandRead("resource_show", ShowReadArguments(new JsonObject { ["resource"] = "entity", ["reference"] = reference })));
 			return Result(new EntityShown(entity.ToSummary(), reads), "resource_show", reference);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -207,10 +208,10 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			var selected = await store.ReadInstructionRevisionAsync(options.ToolVersion, request.Key, request.Revision!.Value, cancellationToken);
 			return new InstructionSourceRevisionRead(
 				selected.Version, selected.Key, selected.Kind, selected.Source,
-				new RevisionReads(new ToolRead("resource_body", McpJson.Object(("request", McpJson.Object(("resource", "instructionSource"), ("key", selected.Key), ("revision", request.Revision)))))));
+				new RevisionReads(new ToolRead("resource_body", BodyReadArguments(McpJson.Object(("resource", "instructionSource"), ("key", selected.Key), ("revision", request.Revision))))));
 		}, cancellationToken);
 
-	public Task<CallToolResult> ResourceHistoryAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
+	private Task<CallToolResult> ResourceHistoryOneAsync(McpServer server, ResourceHistoryRequest request, CancellationToken cancellationToken) =>
 		request.Resource == "planEntry"
 			? ListPlanEntryHistoryAsync(server, request, cancellationToken)
 			: request.Resource is "context" or "contextTerm"
@@ -236,7 +237,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			return new EntityRevisionRead(
 				selected.EntityId, selected.TargetRevision, selected.HeadRevision, selected.Title, selected.BodySource, selected.Category, selected.Priority, selected.Type,
 				selected.Status, selected.ParentId, selected.Tombstone, selected.Author, selected.CreatedAt, selected.RestoredFromRevision, entity.Reference,
-				new RevisionReads(new ToolRead("resource_body", McpJson.Object(("request", McpJson.Object(("resource", "entity"), ("entityId", entity.Reference), ("revision", request.Revision)))))));
+				new RevisionReads(new ToolRead("resource_body", BodyReadArguments(McpJson.Object(("resource", "entity"), ("entityId", entity.Reference), ("revision", request.Revision))))));
 		}, cancellationToken);
 
 	public Task<CallToolResult> EntityRestoreInspectAsync(McpServer server, [NonEmpty] string entityId, [Range(1, McpSchemas.MaxSafeInteger)] int revision, CancellationToken cancellationToken) =>
@@ -261,7 +262,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	// ---- resource list ----
 
 	/// <summary>The entities without a structural owner, in entity ID order.</summary>
-	public async Task<CallToolResult> ResourceListAsync(McpServer server, ResourceListRequest request, CancellationToken cancellationToken)
+	private async Task<CallToolResult> ResourceListOneAsync(McpServer server, ResourceListRequest request, CancellationToken cancellationToken)
 	{
 		const string fallback = "Orphan list failed.";
 		const string oversized = "Orphan list failed. Check authorization.";
@@ -303,7 +304,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var orphans = (await store.ListOrphansAsync(request.Kind, cancellationToken))
 				.OrderBy(entity => entity.Id, StringComparer.Ordinal)
 				.ToList();
@@ -324,7 +326,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	/// The next-in-line available issues of the initiative that contains the scope (at most <paramref name="limit"/>), and every blocked issue with its open blockers.
 	/// Both lists sort the most unblocking first, then by issue ID. Each item names the issues that it unblocks.
 	/// </summary>
-	public async Task<CallToolResult> EntityNextWorkAsync(McpServer server, [NonEmpty] string scopeId, CancellationToken cancellationToken, [Range(1, 20)] int limit = 5)
+	private async Task<CallToolResult> EntityNextWorkOneAsync(McpServer server, [NonEmpty] string scopeId, CancellationToken cancellationToken, [Range(1, 20)] int limit = 5)
 	{
 		if (string.IsNullOrEmpty(scopeId) || limit is < 1 or > 20)
 		{
@@ -334,7 +336,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var work = await NextWork.ReadAsync(store, scopeId, cancellationToken);
 			static IEnumerable<NextWorkItem> Sorted(IEnumerable<NextWorkItem> items) => items
 				.OrderByDescending(item => item.Unblocks.Count)
@@ -366,9 +369,9 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			["body"] = new JsonObject
 			{
 				["tool"] = "resource_body",
-				["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["entityId"] = entity.Reference } },
+				["arguments"] = BodyReadArguments(new JsonObject { ["resource"] = "entity", ["entityId"] = entity.Reference }),
 			},
-			["details"] = ToolCommandNode("resource_show", new JsonObject { ["request"] = new JsonObject { ["resource"] = "entity", ["reference"] = entity.Reference } }),
+			["details"] = ToolCommandNode("resource_show", ShowReadArguments(new JsonObject { ["resource"] = "entity", ["reference"] = entity.Reference })),
 		};
 		return node;
 	}
@@ -389,7 +392,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var details = await store.GetEntityDetailsAsync(planId, cancellationToken);
 			if (details.Entity.Kind != "plan")
 			{
@@ -493,7 +497,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			}
 
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var draft = await store.GetIssueBreakdownDraftAsync(draftId, cancellationToken);
 			return new CallToolResult
 			{
@@ -639,7 +644,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				: throw new ToolInputException("Invalid context_term_define input: term and definition must not be empty, scopeRef, avoid items and expectedContentHash must not be empty, and expectedRevision must be positive."),
 			cancellationToken);
 
-	public Task<CallToolResult> ContextConflictsAsync(McpServer server, CancellationToken cancellationToken, [NonEmpty] string? query = null, [AllowedValues("all", "initiatives", null)] string? view = null) =>
+	private Task<CallToolResult> ContextConflictsOneAsync(McpServer server, CancellationToken cancellationToken, [NonEmpty] string? query = null, [AllowedValues("all", "initiatives", null)] string? view = null) =>
 		RunEntityToolAsync(
 			server,
 			"Context conflict read failed.",
@@ -648,7 +653,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				: throw new ToolInputException("Invalid context_conflicts input: query must not be empty and view must be all or initiatives."),
 			cancellationToken);
 
-	public async Task<CallToolResult> ContextSearchAsync(
+	private async Task<CallToolResult> ContextSearchOneAsync(
 		McpServer server, CancellationToken cancellationToken, [NonEmpty] string? query = null, [AllowedValues("all", "global", "initiatives", null)] string? view = null, bool termsOnly = false)
 	{
 		const string fallback = "Context collection read failed.";
@@ -661,7 +666,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var trimmed = JavaScriptWhiteSpace.Trim(query ?? string.Empty);
 			var selectedView = view ?? "all";
 			var directory = await store.QueryContextDirectoryAsync(new QueryContextDirectoryRequest(null, trimmed, selectedView), cancellationToken);
@@ -747,8 +753,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			["termCount"] = termCount,
 			["reads"] = new JsonObject
 			{
-				["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = new JsonObject { ["request"] = request } },
-				["details"] = ToolCommandNode("resource_show", new JsonObject { ["request"] = showRequest }),
+				["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = BodyReadArguments(request) },
+				["details"] = ToolCommandNode("resource_show", ShowReadArguments(showRequest)),
 			},
 		};
 	}
@@ -782,7 +788,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				["scopeLabel"] = source.ScopeLabel,
 				["avoid"] = new JsonArray([.. source.Avoid.Select(item => (JsonNode)item)]),
 				["updatedAt"] = source.UpdatedAt,
-				["reads"] = new JsonObject { ["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = new JsonObject { ["request"] = request } } },
+				["reads"] = new JsonObject { ["body"] = new JsonObject { ["tool"] = "resource_body", ["arguments"] = BodyReadArguments(request) } },
 			});
 		}
 
@@ -808,7 +814,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	private static bool RequireText(params string[] values) => values.All(value => !string.IsNullOrEmpty(value));
 
-	public async Task<CallToolResult> RelationQueryAsync(
+	private async Task<CallToolResult> RelationQueryOneAsync(
 		McpServer server, [NonEmpty] string entityId, CancellationToken cancellationToken, [AllowedValues("incoming", "outgoing", "both", null)] string? direction = null, string[]? types = null)
 	{
 		const string fallback = "Relation page read failed.";
@@ -822,7 +828,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var result = await store.QueryEntityRelationsAsync(new QueryEntityRelationsRequest { EntityId = entityId, Direction = direction, Types = types }, cancellationToken);
 			return FormatRelations(result);
 		}
@@ -863,12 +870,12 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			["body"] = new JsonObject
 			{
 				["tool"] = "resource_body",
-				["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "planEntry", ["entryId"] = entry.Reference, ["revision"] = entry.Revision } },
+				["arguments"] = BodyReadArguments(new JsonObject { ["resource"] = "planEntry", ["entryId"] = entry.Reference, ["revision"] = entry.Revision }),
 			},
 			["details"] = new JsonObject
 			{
 				["tool"] = "resource_show",
-				["arguments"] = new JsonObject { ["request"] = new JsonObject { ["resource"] = "planEntry", ["view"] = "details", ["entryId"] = entry.Reference, ["revision"] = entry.Revision } },
+				["arguments"] = ShowReadArguments(new JsonObject { ["resource"] = "planEntry", ["view"] = "details", ["entryId"] = entry.Reference, ["revision"] = entry.Revision }),
 			},
 		};
 		return node;
@@ -880,7 +887,8 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			return Result((await operation(store)) ?? throw new InvalidOperationException("A tool result cannot be null."));
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -893,6 +901,17 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		RunEntityToolAsync(server, fallback, async store => (object?)await operation(store), cancellationToken);
 
 	private async Task<Scope> ResolveScopeAsync(McpServer server, CancellationToken cancellationToken)
+	{
+		// The reads of one batch share the scope: the host is asked for its roots once.
+		if (batch.Value is { } shared)
+		{
+			return shared.Scope ??= await ResolveNewScopeAsync(server, cancellationToken);
+		}
+
+		return await ResolveNewScopeAsync(server, cancellationToken);
+	}
+
+	private async Task<Scope> ResolveNewScopeAsync(McpServer server, CancellationToken cancellationToken)
 	{
 		// The host lists its roots in its own order. Antigravity started from the home folder lists the home folder first and the added folders after it,
 		// so the first root that has a project decides, not the first root. The folder of the host environment follows the roots.
@@ -984,6 +1003,9 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 		return ToResult(node);
 	}
 
+	/// <summary>The arguments of a <c>resource_body</c> read of one resource: the batch form with one item.</summary>
+	private static JsonObject BodyReadArguments(JsonObject item) => new() { ["request"] = new JsonObject { ["requests"] = new JsonArray((JsonNode)item) } };
+
 	private static CallToolResult ToResult(JsonNode node) => new()
 	{
 		Content = [new TextContentBlock { Text = node.ToJsonString(Json) }],
@@ -1054,7 +1076,14 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private sealed class ToolInputException(string message) : Exception(message);
 }
 
-/// <summary>The input of <c>resource_show</c>: the entity, planEntry, context, contextTerm and issueBreakdown resources.</summary>
+/// <summary>The input of <c>resource_show</c>: the reads to make.</summary>
+public sealed record ResourceShowBatchRequest
+{
+	[System.ComponentModel.Description("The reads to make, from 1 to 20. Each item names one resource and its identifiers. The result has one item for each, in the same order.")]
+	public required List<ResourceShowRequest> Requests { get; init; }
+}
+
+/// <summary>One read of <c>resource_show</c>: the entity, planEntry, context, contextTerm and issueBreakdown resources.</summary>
 public sealed record ResourceShowRequest
 {
 	[System.ComponentModel.Description("The resource kind: entity, planEntry, context, contextTerm or issueBreakdown.")]

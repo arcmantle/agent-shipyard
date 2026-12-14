@@ -32,7 +32,7 @@ The gate is complete only after `domain-modeling` reports the context and ADR re
 
 Interview the user closely about the plan until you reach a shared understanding. Walk down each branch of the design tree. Resolve the dependencies between decisions one by one. For each question, give your recommended answer.
 
-Ask one question at a time. Wait for the user's answer before you ask the next question. Do not ask more than one question at a time. This confuses the user.
+Ask one question at a time, as Markdown text in your reply. Do not use a question tool (see **Ask questions in the chat**). Wait for the user's answer before you ask the next question. Do not ask more than one question at a time. This confuses the user.
 
 If you can answer a question by exploring the codebase, explore the codebase instead.
 

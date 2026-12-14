@@ -17,6 +17,19 @@ All bundled `ai-*` skills follow this contract. They also follow the shared [lan
 
 Issue comments use complete `COM_` references. They are issue discussion, not tracker state: use tracker records for scope, decisions, blockers, handoffs, and status.
 
+## Batch reads
+
+Every read tool takes `request.requests`, an array of 1 to 20 items: `instruction_retrieve`, `instruction_inspect`, `resource_show`, `resource_list`, `resource_history`, `resource_body`, `relation_query`, `entity_next_work`, `initiative_bundle`, `context_search` and `context_conflicts`. Each item has the fields of the single read. When you need several reads of the same tool, send them in one call and not in many calls. The result is `{ "results": [...] }` with one item for each request in the same order. A good item has `ok: true` and `result`. A failed item has `ok: false` and `error`, and it does not fail the other items. `resource_body` writes every text to its own file. For the other tools, a large item result is a result file. The examples in this document show one item.
+
+## Ask questions in the chat
+
+Write every question to the user as plain Markdown text in your reply. Do not use a question tool, form, picker, or option list that your host offers, such as `askQuestions`, `vscode_askQuestions`, `AskUserQuestion`, or `request_user_input`. These tools change the layout of a question and break the flow of an interview.
+
+- Use the wording and the order that the skill gives. When a skill asks more than one question in a round, use a numbered list. Write your recommended answer in the text of the question.
+- After you ask, end your reply and wait for the free-form answer of the user. Do not take an answer from a default or a preselected option.
+- The rule applies to every question: a routing question, a design question, and the request to confirm a snapshot digest.
+- If the user asks you to use the question tool, use it.
+
 ## Operation Recipes
 
 Every tracker operation uses one of these recipes.
@@ -38,8 +51,8 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_show({ request: { resource: "entity", reference } })`.
-- CLI: `alog tool resource_show '{"request":{"resource":"entity","reference":"<reference>"}}'`.
+- MCP: `resource_show({ request: { requests: [{ resource: "entity", reference }] } })`.
+- CLI: `alog tool resource_show '{"request":{"requests":[{"resource":"entity","reference":"<reference>"}]}}'`.
 - MCP returns `entity` metadata and `reads` references for every entity kind. It does not return the body, relations, comments, or an initiative graph.
 - Use `reads.body.tool` and `reads.body.arguments` for the **Entity Body Read** recipe. Use `reads.relations` for the **Relation Query** recipe.
 - For complete Markdown through MCP, use the **Entity Body Read** recipe. Use an explicit **Initiative Read** for initiative-wide scope.
@@ -48,7 +61,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_show({ request })`. Select one supported resource variant:
+- MCP: `resource_show({ request: { requests } })`. `requests` is an array of 1 to 20 items. The result is `{ "results": [...] }` with one item for each request in the same order: `ok`, `resource` and `result` (a large result is a file), or `ok: false` and `error`. A failed item does not fail the other items. Select one supported resource variant in each item:
 	- `resource: "entity"` with `reference` for entity metadata.
 	- `resource: "planEntry"` with `entryId` and optional `view: "summary"` for current Plan-entry metadata. Use `view: "details"` with optional `revision` for complete metadata as JSON.
 	- `resource: "context"` with optional `scopeRef` for context metadata and term summaries. Omit scope for global context.
@@ -63,8 +76,8 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_body({ request: { resource: "entity", entityId, revision? } })`.
-- CLI: `alog tool resource_body '{"request":{"resource":"entity","entityId":"<reference>"}}'`. Add `"revision":<revision>` to `request` for a historical body.
+- MCP: `resource_body({ request: { requests: [{ resource: "entity", entityId, revision? }] } })`. Put several reads in `requests` (1 to 20) instead of calling the tool again and again.
+- CLI: `alog tool resource_body '{"request":{"requests":[{"resource":"entity","entityId":"<reference>"}]}}'`. Add `"revision":<revision>` to the item for a historical body.
 - Omit `revision` for the current body. Set it for a historical body.
 - The first text block contains JSON metadata: `reference` and `revision`. A small body is the second text block, as Markdown. A large body is a result file: the metadata has `file`. See **Result Files**. Responses do not duplicate the body in `structuredContent`.
 - Read the whole body before use. An empty body is complete.
@@ -74,7 +87,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_body({ request })`. This is the shared read-only tool for complete resource text. Use the resource variant and its identifiers:
+- MCP: `resource_body({ request: { requests } })`. This is the shared read-only tool for complete resource text. `requests` is always an array of 1 to 20 items. Every text is written to its own file. The result is `{ "results": [...] }` with one item for each request, in the same order: `ok`, `resource`, `reference`, `revision` and `file` (`path`, `bytes`, `lines`, `format`), or `ok: false` and `error`. A failed item does not fail the other items. Open each file to read its text. Use the resource variant and its identifiers in each item:
 	- `resource: "entity"` with `entityId` for an entity body.
 	- `resource: "planEntry"` with `entryId` for a Plan-entry body.
 	- `resource: "context"` with optional `scopeRef` for a context summary.
@@ -86,25 +99,25 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 - Read the whole body before use. An empty body is complete.
 - Invalid resource combinations and unavailable revisions return errors without partial text.
 - Instruction source reads do not expand fragments. Continue to use `instruction_retrieve` for complete assembled skill and agent instructions. Runtime loaders must not use `resource_body`.
-- CLI: `alog tool resource_body '{"request":{...}}'` with the same request. Keep the same project, tenant, and database selection.
+- CLI: `alog tool resource_body '{"request":{"requests":[{...}]}}'` with the same items. Keep the same project, tenant, and database selection.
 
 ### Resource Collection Read
 
 **Kind:** Read.
 
-- MCP: `resource_list({ request })`. Put the resource kind and its required identifiers inside `request`.
+- MCP: `resource_list({ request })`. Put one item for each read in `request.requests` (1 to 20), each with the resource kind and its required identifiers. The result lists the items in the same order, and a failed item does not fail the others.
 - Supported requests: `resource: "entity"` with required `kind` and optional `statuses`, `parentId`, and `limit`; `resource: "orphanEntity"` with optional `kind`; `resource: "planEntry"` with required `planId`; `resource: "context"` with `view: "list"` or `view: "directory"`; `resource: "comment"` with required `issueId`; `resource: "instructionSource"`; and `resource: "tenant"`.
 - Every collection returns the complete list in one result. A large list is a result file. See **Result Files**.
 - Instruction catalogs return `version` and `items`. Items use ascending stable-key order and exclude source bodies. For the complete source of an item, use `resource_body` with `resource: "instructionSource"` and the `key` of the item.
 - Complete bodies and metadata remain available through returned read references. Lists are live reads, not snapshots.
-- CLI: `alog tool resource_list '{"request":{...}}'` with the same request, for example `alog tool resource_list '{"request":{"resource":"orphanEntity"}}'`. Keep the same scope and database selection.
+- CLI: `alog tool resource_list '{"request":{"requests":[{...}]}}'` with the same request, for example `alog tool resource_list '{"request":{"requests":[{"resource":"orphanEntity"}]}}'`. Keep the same scope and database selection.
 
 ### Entity List
 
 **Kind:** Read.
 
-- MCP: `resource_list({ request: { resource: "entity", kind, statuses?, parentId?, limit? } })`.
-- CLI: `alog tool resource_list '{"request":{"resource":"entity","kind":"<kind>"}}'`. Add `statuses`, `parentId`, and `limit` to `request` as in the MCP input.
+- MCP: `resource_list({ request: { requests: [{ resource: "entity", kind, statuses?, parentId?, limit? }] } })`.
+- CLI: `alog tool resource_list '{"request":{"requests":[{"resource":"entity","kind":"<kind>"}]}}'`. Add `statuses`, `parentId`, and `limit` to `request` as in the MCP input.
 - MCP returns `entities` summaries. A large result is a result file. See **Result Files**. `limit` is a maximum item count.
 - Summaries use ascending immutable entity ID order. Use each summary's `reads.body` for complete Markdown. Large bodies are not part of the list.
 - Keep the same project, tenant, and database selection when you use the CLI.
@@ -113,8 +126,8 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `relation_query({ entityId, direction?, types? })`.
-- CLI: `alog tool relation_query '{"entityId":"<entityId>"}'`. Add `direction` and `types` as in the MCP input.
+- MCP: `relation_query({ request: { requests: [{ entityId, direction?, types? }] } })`.
+- CLI: `alog tool relation_query '{"request":{"requests":[{"entityId":"<entityId>"}]}}'`. Add `direction` and `types` as in the MCP input.
 - MCP returns entity identity, `incoming` and `outgoing` relation summaries, and linked `planEntries` summaries, in one result. A large result is a result file. See **Result Files**. Bodies are not part of this result. Plan provenance retains the storage contract: it is included independently of entity-relation direction and type filters.
 - Summary keys use ascending JSON-encoded tuples of section, relation type, and immutable related-item ID. Sections are `incoming`, `outgoing`, and `planEntries`; Plan provenance uses `informs` as its key type.
 - Use **Resource Metadata Read** with `resource: "entity"` for related entity metadata and **Resource Body Read** for complete Markdown. Plan-entry summaries provide body and complete detail read references.
@@ -124,8 +137,8 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `initiative_bundle({ initiativeId })`.
-- CLI: `alog tool initiative_bundle '{"initiativeId":"<initiativeId>"}'`.
+- MCP: `initiative_bundle({ request: { requests: [{ initiativeId }] } })`.
+- CLI: `alog tool initiative_bundle '{"request":{"requests":[{"initiativeId":"<initiativeId>"}]}}'`.
 - Use this operation explicitly for the initiative graph. `resource_show` does not load or return the bundle.
 - The result contains initiative metadata and every summary section: `entities`, `prds`, `userStories`, `adrs`, `issues`, `fixLinks`, `subIssueLinks`, `blockerLinks`, `constrainsLinks`, and `versionCoverage`. A large result is a result file. See **Result Files**.
 - Entity and relation endpoints are summaries, not authored bodies. Follow their `reads.body` references through **Resource Body Read** for complete Markdown.
@@ -135,8 +148,8 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `entity_next_work({ scopeId, limit? })`.
-- CLI: `alog tool entity_next_work '{"scopeId":"<initiativeOrDescendantId>"}'`.
+- MCP: `entity_next_work({ request: { requests: [{ scopeId, limit? }] } })`.
+- CLI: `alog tool entity_next_work '{"request":{"requests":[{"scopeId":"<initiativeOrDescendantId>"}]}}'`.
 - The operation resolves the requested scope to its owning initiative. It returns up to five next-in-line candidates by default. Set `limit` from one to 20 only when a different candidate count is needed. The limit applies to `available` only.
 - Each response contains `initiative`, `available`, `blocked`, `counts`, and `hasMore`. `blocked` contains every unfinished issue that has open blockers. `counts.available` and `counts.blocked` are initiative-wide totals. `hasMore` means that other available issues exist outside the returned list. There is no server recommendation.
 - Candidates use descending `unfinishedUnblockCount`, then ascending immutable issue ID. Blocked issues use the same order. Each item contains issue summary metadata, body-read references, its unfinished-unblock count, `blockers` (the references of its open blockers and unfinished decomposed children), and `unblocks` (the references of the unfinished issues that wait for it). Availability and parent-child blocker rules remain unchanged.
@@ -148,13 +161,13 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_show({ request: { resource: "context", scopeRef? } })`, `resource_list({ request: { resource: "context", view: "directory" } })`, `context_search({ query?, view?, termsOnly? })`, or `context_conflicts({ query?, view? })`.
+- MCP: `resource_show({ request: { requests: [{ resource: "context", scopeRef? }] } })`, `resource_list({ request: { requests: [{ resource: "context", view: "directory" }] } })`, `context_search({ request: { requests: [{ query?, view?, termsOnly? }] } })`, or `context_conflicts({ request: { requests: [{ query?, view? }] } })`.
 - Use **Resource Metadata Read** with `resource: "contextTerm"`, `term`, and optional `scopeRef` for one term. Follow returned body references to read context summaries and term definitions in full before use.
-- Collection MCP reads: `resource_list({ request: { resource: "context", view: "list" | "directory" } })` and `context_search({ query?, view?, termsOnly? })`. Each returns the complete result. A large result is a result file. See **Result Files**. In directory and search results, `shared` is the shared section; `initiatives`, `terms`, and `duplicateTerms` follow it. Set `termsOnly: true` in `context_search` to get only `query`, `view`, `conflictsOnly`, `terms`, and `duplicateTerms`.
+- Collection MCP reads: `resource_list({ request: { requests: [{ resource: "context", view: "list" | "directory" }] } })` and `context_search({ request: { requests: [{ query?, view?, termsOnly? }] } })`. Each returns the complete result. A large result is a result file. See **Result Files**. In directory and search results, `shared` is the shared section; `initiatives`, `terms`, and `duplicateTerms` follow it. Set `termsOnly: true` in `context_search` to get only `query`, `view`, `conflictsOnly`, `terms`, and `duplicateTerms`.
 - A list contains context metadata and term counts. A directory or search result contains context metadata and term-source summaries, not context bodies or definitions. Follow each `reads.body` reference through **Resource Body Read** for complete text. Keep the selected revision and scope from the reference.
 - Lists use ascending immutable context-key order. Directory and search use ascending JSON tuples of section and context key or normalized term, with term spelling as a tie-breaker.
 - These are live reads, not a snapshot.
-- CLI: run the same MCP read through `alog tool`, for example `alog tool context_search '{"query":"<query>"}'` or `alog tool resource_show '{"request":{"resource":"context","scopeRef":"<scope>"}}'`.
+- CLI: run the same MCP read through `alog tool`, for example `alog tool context_search '{"request":{"requests":[{"query":"<query>"}]}}'` or `alog tool resource_show '{"request":{"requests":[{"resource":"context","scopeRef":"<scope>"}]}}'`.
 
 ### Context Write
 
@@ -190,17 +203,17 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_list({ request: { resource: "planEntry", planId } })` or `resource_history({ request: { resource: "planEntry", action: "list", entryId } })`.
+- MCP: `resource_list({ request: { requests: [{ resource: "planEntry", planId }] } })` or `resource_history({ request: { requests: [{ resource: "planEntry", action: "list", entryId }] } })`.
 - Both operations return the complete list of summaries in one result. A large result is a result file. See **Result Files**.
 - Lists use ascending immutable entry ID order. History uses ascending revision order. Summaries retain identity, role, lifecycle state, revision, and linked-record references. Bodies are separate. Use each summary's `reads.body` and `reads.details` for complete body and metadata reads.
 - These reads are current data, not a snapshot. They do not change Plan confirmation or issue-breakdown approval snapshots.
-- CLI: `alog tool resource_list '{"request":{"resource":"planEntry","planId":"<planId>"}}'` or `alog tool resource_history '{"request":{"resource":"planEntry","action":"list","entryId":"<entryId>"}}'`.
+- CLI: `alog tool resource_list '{"request":{"requests":[{"resource":"planEntry","planId":"<planId>"}]}}'` or `alog tool resource_history '{"request":{"requests":[{"resource":"planEntry","action":"list","entryId":"<entryId>"}]}}'`.
 
 ### Plan Entry Detail Read
 
 **Kind:** Read.
 
-- MCP: `resource_body({ request: { resource: "planEntry", entryId, revision? } })` for Markdown, or `resource_show({ request: { resource: "planEntry", view: "details", entryId, revision? } })` for complete metadata, including link and supersession collections. Omit `view`, or set `view: "summary"`, for current summary metadata and read references.
+- MCP: `resource_body({ request: { requests: [{ resource: "planEntry", entryId, revision? }] } })` for Markdown, or `resource_show({ request: { requests: [{ resource: "planEntry", view: "details", entryId, revision? }] } })` for complete metadata, including link and supersession collections. Omit `view`, or set `view: "summary"`, for current summary metadata and read references.
 - The first text block is metadata. A small document is the second text block. A large document is a result file, and the metadata has `file`. See **Result Files**. Content is not duplicated in `structuredContent`. Omit revision for current content, or retain the selected revision from a summary on every call.
 - Read the whole document before use. Metadata (`view: "details"`) is JSON: parse it after you read all of it.
 - Unavailable revisions return errors without partial content.
@@ -226,7 +239,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 **Kind:** Write.
 
 - MCP create: `issue_breakdown_create({ targetId, issues })`.
-- MCP read: `resource_show({ request: { resource: "issueBreakdown", action: "show", draftId } })` or `resource_show({ request: { resource: "issueBreakdown", action: "latest", targetId } })`. These return metadata, not issue specifications. The preview returns the issue specifications.
+- MCP read: `resource_show({ request: { requests: [{ resource: "issueBreakdown", action: "show", draftId }] } })` or `resource_show({ request: { requests: [{ resource: "issueBreakdown", action: "latest", targetId }] } })`. These return metadata, not issue specifications. The preview returns the issue specifications.
 - MCP preview: `issue_breakdown_preview({ draftId })`.
 - MCP approve: `issue_breakdown_approve({ draftId, snapshotDigest })`.
 - CLI: run the same MCP calls through `alog tool`, for example `alog tool issue_breakdown_create -` with `{ "targetId": "<targetId>", "issues": [...] }` on standard input, or `alog tool issue_breakdown_approve '{"draftId":"<draftId>","snapshotDigest":"<digest>"}'`.
@@ -247,17 +260,17 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP list: `resource_list({ request: { resource: "comment", issueId } })`. The result has every comment in ascending creation-time and reference order, `users`, and `total`. A large result is a result file. See **Result Files**.
-- MCP history: `resource_history({ request: { resource: "comment", action: "list", commentId } })`. The result has every revision in ascending revision order.
+- MCP list: `resource_list({ request: { requests: [{ resource: "comment", issueId }] } })`. The result has every comment in ascending creation-time and reference order, `users`, and `total`. A large result is a result file. See **Result Files**.
+- MCP history: `resource_history({ request: { requests: [{ resource: "comment", action: "list", commentId }] } })`. The result has every revision in ascending revision order.
 - Both operations return summaries. Bodies are separate.
 - These are live reads, not a snapshot. Edits use current metadata, and `headRevision` can change.
-- CLI: `alog tool resource_list '{"request":{"resource":"comment","issueId":"<issueId>"}}'` or `alog tool resource_history '{"request":{"resource":"comment","action":"list","commentId":"<commentId>"}}'`.
+- CLI: `alog tool resource_list '{"request":{"requests":[{"resource":"comment","issueId":"<issueId>"}]}}'` or `alog tool resource_history '{"request":{"requests":[{"resource":"comment","action":"list","commentId":"<commentId>"}]}}'`.
 
 ### Issue Comment Body Read
 
 **Kind:** Read.
 
-- MCP: `resource_body({ request: { resource: "comment", commentId, revision? } })`. Use the body-read reference from a summary to retain its selected revision. Omit `revision` to read the current body.
+- MCP: `resource_body({ request: { requests: [{ resource: "comment", commentId, revision? }] } })`. Use the body-read reference from a summary to retain its selected revision. Omit `revision` to read the current body.
 - The first text block is JSON metadata. A small body is the second text block, as Markdown. A large body is a result file, and the metadata has `file`. See **Result Files**. Read the whole body before use.
 - Unavailable revisions return an error with no body.
 - CLI: `alog tool resource_body` with the same request.
@@ -273,7 +286,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_history({ request })`. Select one supported revision operation:
+- MCP: `resource_history({ request: { requests } })`. `requests` is an array of 1 to 20 items; each item selects one supported revision operation:
 	- `resource: "entity"`, `action: "revision"`, `entityId`, and `revision` for selected entity metadata.
 	- `resource: "context"`, `action: "revision"`, optional `scopeRef`, and `revision` for selected context metadata.
 	- `resource: "contextTerm"`, `action: "revision"`, optional `scopeRef`, `term`, and `revision` for selected term metadata.
@@ -282,31 +295,31 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 - Comment and Plan-entry revision lists use the **Issue Comment Read** and **Plan Entry Read** recipes. Other resource kinds do not provide revision lists. Unsupported requests fail before storage opens.
 - Selected revisions return metadata and `reads.body` references, not historical text. Follow the registered `resource_body` reference with its selected revision. Retain target and head revision meanings, canonical references, and lifecycle state. Instruction source remains unexpanded; runtime loaders continue to use `instruction_retrieve`.
 - Histories are live reads, not snapshots. Later revisions can appear. A large history is a result file. See **Result Files**. Invalid requests return errors.
-- CLI: `alog tool resource_history` with the same request, for example `alog tool resource_history '{"request":{"resource":"entity","action":"revision","entityId":"<entityId>","revision":<revision>}}'`.
-- CLI: `alog tool resource_history '{"request":{"resource":"instructionSource","action":"list","key":"<key>"}}'`, or with `"action":"revision"` and `"revision":<revision>` for one revision. Read the text of a revision with `alog tool resource_body '{"request":{"resource":"instructionSource","key":"<key>","revision":<revision>}}'`.
+- CLI: `alog tool resource_history` with the same request, for example `alog tool resource_history '{"request":{"requests":[{"resource":"entity","action":"revision","entityId":"<entityId>","revision":<revision>}]}}'`.
+- CLI: `alog tool resource_history '{"request":{"requests":[{"resource":"instructionSource","action":"list","key":"<key>"}]}}'`, or with `"action":"revision"` and `"revision":<revision>` for one revision. Read the text of a revision with `alog tool resource_body '{"request":{"requests":[{"resource":"instructionSource","key":"<key>","revision":<revision>}]}}'`.
 - Use **Resource Body Read** for complete historical Markdown. Keep the selected revision. Restore operations and writes remain separate.
 
 ### Instruction Inspect
 
 **Kind:** Read.
 
-- MCP comparison: `instruction_inspect({ request: { action: "compare", key } })`. The first text block contains metadata with `format: "json"`. A small comparison is the second text block, as JSON text. A large comparison is a result file, and the metadata has `file`. See **Result Files**. Parse the complete JSON.
+- MCP comparison: `instruction_inspect({ request: { requests: [{ action: "compare", key }] } })`. Each item of `results` has `result` with the metadata (`format: "json"`). A small comparison is in `text`, as JSON text. A large comparison is a result file, and `result.file` names it. See **Result Files**. Parse the complete JSON.
 - Comparison includes complete current and default sources, differences, and release information. Do not use incomplete JSON.
-- MCP dependencies: `instruction_inspect({ request: { action: "dependencies", key } })`. The result has `dependencies`, `affectedInstructions`, and `modifiedFragments`, each in stable key order. A large result is a result file.
+- MCP dependencies: `instruction_inspect({ request: { requests: [{ action: "dependencies", key }] } })`. The item result has `dependencies`, `affectedInstructions`, and `modifiedFragments`, each in stable key order. A large result is a result file.
 - Dependencies are a live read, not a snapshot.
-- CLI: `alog tool instruction_inspect '{"request":{"action":"compare","key":"<key>"}}'` or the same with `"action":"dependencies"`. Keep the same tenant, workspace, database, and owner selection.
-- Pending preview remains `instruction_inspect({ request: { action: "preview", key, changes } })`. Runtime instruction loaders continue to use `instruction_retrieve`.
+- CLI: `alog tool instruction_inspect '{"request":{"requests":[{"action":"compare","key":"<key>"}]}}'` or the same with `"action":"dependencies"`. Keep the same tenant, workspace, database, and owner selection.
+- Pending preview remains `instruction_inspect({ request: { requests: [{ action: "preview", key, changes }] } })`. Runtime instruction loaders continue to use `instruction_retrieve`.
 
 ### Instruction Save
 
 **Kind:** Write.
 
 - Read the source first. It is unexpanded Markdown with include markers: HTML comments that start with the word include and a colon. Keep them as they are.
-  - MCP: `resource_body({ request: { resource: "instructionSource", key } })` for the text. The metadata of the result has the `revision`.
-  - CLI: `alog tool resource_body '{"request":{"resource":"instructionSource","key":"<key>"}}'`. The metadata has the revision.
+  - MCP: `resource_body({ request: { requests: [{ resource: "instructionSource", key }] } })` for the text. The item of the result has the `revision` and the `file` of the text.
+  - CLI: `alog tool resource_body '{"request":{"requests":[{"resource":"instructionSource","key":"<key>"}]}}'`. The item has the revision and the file.
 - Preview the new source before you save it. A preview change has only `key` and `body`: no `operation` and no `expectedRevision`.
-  - MCP: `instruction_inspect({ request: { action: "preview", key, changes: [{ key, body }] } })`.
-  - CLI: `alog tool instruction_inspect -` with `{ "request": { "action": "preview", "key": "<key>", "changes": [{ "key": "<key>", "body": "<complete source>" }] } }` on standard input.
+  - MCP: `instruction_inspect({ request: { requests: [{ action: "preview", key, changes: [{ key, body }] }] } })`.
+  - CLI: `alog tool instruction_inspect -` with `{ "request": { "requests": [{ "action": "preview", "key": "<key>", "changes": [{ "key": "<key>", "body": "<complete source>" }] }] } }` on standard input.
 - Save the source. `body` is the complete new source. `expectedRevision` is the revision that you read.
   - MCP: `instruction_update({ request: { action: "save", key, body, expectedRevision } })`.
   - CLI: `alog tool instruction_update -` with `{ "request": { "action": "save", "key": "<key>", "body": "<complete source>", "expectedRevision": <revision> } }` on standard input.
@@ -331,7 +344,7 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `resource_list({ request: { resource: "entity", kind: "handoff" } })`, `relation_query({ entityId: handoffId, direction: "outgoing", types: ["handsOff"] })`, then `resource_show({ request: { resource: "entity", reference: handoffId } })` and its body read.
+- MCP: `resource_list({ request: { requests: [{ resource: "entity", kind: "handoff" }] } })`, `relation_query({ request: { requests: [{ entityId: handoffId, direction: "outgoing", types: ["handsOff"] }] } })`, then `resource_show({ request: { requests: [{ resource: "entity", reference: handoffId }] } })` and its body read.
 - CLI: run the same three reads through `alog tool`: `resource_list`, `relation_query`, then `resource_show`.
 
 ### Handoff Write
@@ -404,11 +417,11 @@ A skill can get better with use. A Stop hook (`alog hook agent-stop`) can start 
 
 Local Markdown links are references, not includes. When a linked document is required, use `instruction_retrieve` to read it from the database. Do not assume that the installed plugin contains its source file.
 
-Instruction retrieval returns a document, not a structured tracker result. The first text block contains JSON metadata. A small document is the second text block, as Markdown. A large document is a result file: the metadata has `file.path`, and you read the whole file with a file tool before use. Required fragments are already included. Retrieve through the MCP tool `instruction_retrieve`, or through `alog tool instruction_retrieve '{"key":"<key>"}'`. Both give the same result. Use a file tool only for the file that the result names; do not use other local files to retrieve instructions. On a failure, stop and report it. Do not use cached, bundled, or older-default instructions as a fallback.
+Instruction retrieval returns documents, not a structured tracker result. The result is `{ "results": [...] }` with one item for each key. Each item has `ok` and `result` (with the `version`), or `ok: false` and `error`. A small document is in the item `text`, as Markdown. A large document is a result file: `result.file.path` names it, and you read the whole file with a file tool before use. Send all the keys that you need in one call. Required fragments are already included. Retrieve through the MCP tool `instruction_retrieve`, or through `alog tool instruction_retrieve '{"request":{"requests":[{"key":"<key>"}]}}'`. Both give the same result. Use a file tool only for the file that the result names; do not use other local files to retrieve instructions. On a failure, stop and report it. Do not use cached, bundled, or older-default instructions as a fallback.
 
 Use the exact key from the linked document's **Referenced Instruction Keys** section. Each section names its source instruction. Do not resolve a relative link from the skill that included that source. Do not remove a directory or change its spelling. For example, `./CONTEXT-FORMAT.md` in `skill/domain-modeling` uses `fragment/domain-modeling/context-format`, not `fragment/context-format` or `fragment/domain-modelling/context-format`.
 
-Use a fragment key for a supporting document. The key is its path relative to the canonical `skills` directory, without `.md`, in lowercase. For example, read the issue recipe with `instruction_retrieve({ "key": "fragment/recipes/issue" })` and TDD test guidance with `instruction_retrieve({ "key": "fragment/tdd/tests" })`. Use `skill/<name>` for another skill. If no key table is present, use **Resource Collection Read** with `resource: "instructionSource"` to find the exact key before retrieval. Do not guess a key from a filename.
+Use a fragment key for a supporting document. The key is its path relative to the canonical `skills` directory, without `.md`, in lowercase. For example, read the issue recipe with `instruction_retrieve({ request: { requests: [{ key: "fragment/recipes/issue" }] } })` and TDD test guidance with the key `fragment/tdd/tests` in the same call. Use `skill/<name>` for another skill. If no key table is present, use **Resource Collection Read** with `resource: "instructionSource"` to find the exact key before retrieval. Do not guess a key from a filename.
 
 ## Preserve continuity
 

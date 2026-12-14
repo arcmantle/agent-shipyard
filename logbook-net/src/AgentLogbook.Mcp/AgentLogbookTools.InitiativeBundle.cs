@@ -16,7 +16,7 @@ internal sealed partial class AgentLogbookTools
 	private const string InitiativeBundleOversized = "Initiative bundle failed. Use alog show <initiative> --json for complete details.";
 
 	/// <summary>The summary sections of an initiative (its entities, links and version coverage), in key order. Keys sort by section and immutable IDs.</summary>
-	public async Task<CallToolResult> InitiativeBundleAsync(McpServer server, [NonEmpty] string initiativeId, CancellationToken cancellationToken)
+	private async Task<CallToolResult> InitiativeBundleOneAsync(McpServer server, [NonEmpty] string initiativeId, CancellationToken cancellationToken)
 	{
 		if (string.IsNullOrEmpty(initiativeId))
 		{
@@ -26,7 +26,8 @@ internal sealed partial class AgentLogbookTools
 		try
 		{
 			var scope = await ResolveScopeAsync(server, cancellationToken);
-			using var store = await WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+			using var lease = await OpenStoreAsync(scope, cancellationToken);
+			var store = lease.Store;
 			var bundle = await store.GetInitiativeBundleAsync(initiativeId, cancellationToken);
 			var sections = new (string Name, IEnumerable<(string Key, JsonNode Value)> Items)[]
 			{
