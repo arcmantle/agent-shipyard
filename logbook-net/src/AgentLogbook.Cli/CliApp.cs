@@ -57,6 +57,8 @@ public static class CliApp
 		new ProjectAddCommand(),
 		new ProjectListCommand(),
 		new ProjectRemoveCommand(),
+		new ProjectBlockCommand(),
+		new ProjectUnblockCommand(),
 		new SettingsGetCommand(),
 		new SettingsSetCommand(),
 		new ListTenantsCommand(),

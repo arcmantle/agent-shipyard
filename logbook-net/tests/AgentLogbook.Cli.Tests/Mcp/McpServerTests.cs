@@ -186,8 +186,44 @@ public class McpServerTests
 		{
 			await Assert.That(result["isError"]!.GetValue<bool>()).IsTrue();
 			var message = result["content"]![0]!["text"]!.GetValue<string>();
-			await Assert.That(message).Contains("is not in a project").And.Contains("Ask the user").And.Contains("alog project add <project>");
+			await Assert.That(message).Contains("is not in a project").And.Contains("Ask the user").And.Contains("alog project add <project>").And.Contains("Do not switch to the alog command line");
 		}
+	}
+
+	[Test]
+	public async Task A_blocked_workspace_fails_and_tells_the_agent_not_to_switch_to_the_command_line()
+	{
+		var blocked = NewWorkspace("blocked-folder");
+		var home = MapHome(("shipyard", NewWorkspace("known-folder")));
+		AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver.OpenMap(name => name == "AGENT_SHIPYARD_HOME" ? home : null).Block(blocked);
+		await using var mcp = McpProcess.Start(blocked, home, []);
+		await mcp.InitializeAsync();
+
+		var identity = await mcp.CallToolAsync("project_identity", new JsonObject());
+
+		await Assert.That(identity["isError"]!.GetValue<bool>()).IsTrue();
+		var message = identity["content"]![0]!["text"]!.GetValue<string>();
+		await Assert.That(message).Contains("is blocked").And.Contains("Do not switch to the alog command line").And.DoesNotContain("alog project add");
+	}
+
+	[Test]
+	public async Task A_host_that_does_not_declare_roots_is_not_asked_for_them_and_the_process_folder_decides()
+	{
+		var other = NewWorkspace("answered-root");
+		var processFolder = NewWorkspace("process-folder");
+		var home = MapHome(("answered-root", other), ("process-folder", processFolder));
+		await using var mcp = McpProcess.Start(
+			processFolder,
+			home,
+			[],
+			method => method == "roots/list"
+				? new JsonObject { ["roots"] = new JsonArray(new JsonObject { ["uri"] = new Uri(other).AbsoluteUri }) }
+				: null);
+		await mcp.InitializeAsync(withRoots: false);
+
+		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
+
+		await Assert.That(identity["projectIdentity"]!.GetValue<string>()).IsEqualTo("process-folder");
 	}
 
 	[Test]

@@ -9,7 +9,9 @@ internal sealed record ProjectFolderView(string Path, bool Exists);
 
 internal sealed record ProjectView(string Name, IReadOnlyList<ProjectFolderView> Folders);
 
-internal sealed record ProjectListOutput(string Command, IReadOnlyList<ProjectView> Projects);
+internal sealed record ProjectListOutput(string Command, IReadOnlyList<ProjectView> Projects, IReadOnlyList<string> Blocked);
+
+internal sealed record ProjectBlockOutput(string Command, string Path, bool Changed);
 
 internal sealed record ProjectAddOutput(string Command, ProjectView Project, bool Created);
 
@@ -42,10 +44,36 @@ internal static class ProjectSpecs
 		"List the projects of the project map and their folders.",
 		["alog project list"],
 		Examples: ["alog project list", "alog project list --json"],
-		Notes: ["A folder that no longer exists is marked as missing. It stays in the map until you remove it."],
+		Notes: ["A folder that no longer exists is marked as missing. It stays in the map until you remove it.", "Blocked folders are listed after the projects."],
 		Output: new OutputSpec(
-			Human: ["One block for each project, with its folders"],
-			Json: ["command", "projects"]));
+			Human: ["One block for each project, with its folders, then the blocked folders"],
+			Json: ["command", "projects", "blocked"]));
+
+	public static CommandSpec Block { get; } = new(
+		"project block",
+		"Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.",
+		["alog project block [folder]"],
+		Positionals: [new PositionalSpec("folder", "The folder to block. Defaults to the current folder.", Required: false)],
+		Examples: ["alog project block ~"],
+		Notes:
+		[
+			"Only the folder itself is blocked. The folders below it can still be in a project.",
+			"A blocked folder cannot be added to a project. A command that runs in a blocked folder has no project, unless --project names one.",
+			"The command stops when the folder is in a project.",
+		],
+		Output: new OutputSpec(
+			Human: ["What was blocked"],
+			Json: ["command", "path", "changed"]));
+
+	public static CommandSpec Unblock { get; } = new(
+		"project unblock",
+		"Remove a folder from the block list.",
+		["alog project unblock [folder]"],
+		Positionals: [new PositionalSpec("folder", "The folder to unblock. Defaults to the current folder.", Required: false)],
+		Examples: ["alog project unblock ~"],
+		Output: new OutputSpec(
+			Human: ["What was unblocked"],
+			Json: ["command", "path", "changed"]));
 
 	public static CommandSpec Remove { get; } = new(
 		"project remove",
@@ -119,7 +147,14 @@ internal sealed class ProjectListCommand : ProjectMapCommand
 	{
 		var map = OpenMap(invocation);
 		var views = map.Load().Keys.Order(StringComparer.OrdinalIgnoreCase).Select(name => View(map, name)).ToList();
-		PrintInline(invocation, new ProjectListOutput("project-list", views), views.Count == 0 ? "The project map is empty. Add a folder with: alog project add <project> [folder]" : string.Join("\n\n", views.Select(Describe)));
+		var blocked = map.LoadBlocked();
+		var text = views.Count == 0 ? "The project map is empty. Add a folder with: alog project add <project> [folder]" : string.Join("\n\n", views.Select(Describe));
+		if (blocked.Count > 0)
+		{
+			text += "\n\nBlocked (never a project):\n" + string.Join('\n', blocked.Select(path => $"  {path}"));
+		}
+
+		PrintInline(invocation, new ProjectListOutput("project-list", views, blocked), text);
 		return Task.FromResult(0);
 	}
 }
@@ -140,6 +175,41 @@ internal sealed class ProjectRemoveCommand : ProjectMapCommand
 		}
 
 		PrintInline(invocation, new ProjectRemoveOutput("project-remove", project, folder), folder is null ? $"Removed the project \"{project}\" from the project map." : $"Removed {folder} from the project \"{project}\".");
+		return Task.FromResult(0);
+	}
+}
+
+internal sealed class ProjectBlockCommand : ProjectMapCommand
+{
+	public override CommandSpec Spec => ProjectSpecs.Block;
+
+	protected override Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var full = Path.GetFullPath(invocation.Positionals.Count > 0 && invocation.Positionals[0].Length > 0 ? invocation.Positionals[0] : ".", invocation.Runtime.WorkingDirectory);
+		if (!Directory.Exists(full))
+		{
+			throw new CommandInputException($"The folder {full} does not exist.");
+		}
+
+		var map = OpenMap(invocation);
+		var changed = !map.IsBlocked(full);
+		map.Block(full);
+		var normalized = ProjectMap.Normalize(full);
+		PrintInline(invocation, new ProjectBlockOutput("project-block", normalized, changed), changed ? $"Blocked {normalized}. It is never a project." : $"{normalized} was already blocked.");
+		return Task.FromResult(0);
+	}
+}
+
+internal sealed class ProjectUnblockCommand : ProjectMapCommand
+{
+	public override CommandSpec Spec => ProjectSpecs.Unblock;
+
+	protected override Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var full = Path.GetFullPath(invocation.Positionals.Count > 0 && invocation.Positionals[0].Length > 0 ? invocation.Positionals[0] : ".", invocation.Runtime.WorkingDirectory);
+		var changed = OpenMap(invocation).Unblock(full);
+		var normalized = ProjectMap.Normalize(full);
+		PrintInline(invocation, new ProjectBlockOutput("project-unblock", normalized, changed), changed ? $"Unblocked {normalized}." : $"{normalized} was not blocked.");
 		return Task.FromResult(0);
 	}
 }

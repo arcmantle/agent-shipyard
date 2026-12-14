@@ -11,6 +11,8 @@ Commands:
   project add       Add a folder to a project in the project map. A new name makes a new project entry.
   project list      List the projects of the project map and their folders.
   project remove    Remove a folder from a project, or a whole project, from the project map.
+  project block     Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.
+  project unblock   Remove a folder from the block list.
   settings get      Show one user setting, or all of them.
   settings set      Change one user setting.
   list-tenants      List the tenants currently present in the selected database.

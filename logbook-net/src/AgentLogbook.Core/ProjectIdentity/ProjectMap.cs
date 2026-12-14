@@ -7,14 +7,17 @@ namespace AgentLogbook.Core.ProjectIdentity;
 /// <summary>The paths of one project in the map file.</summary>
 public sealed record ProjectMapEntry(List<string> Paths);
 
-/// <summary>The content of the map file: each project name has the folders of that project.</summary>
-public sealed record ProjectMapDocument(Dictionary<string, ProjectMapEntry> Projects);
+/// <summary>The content of the map file: each project name has the folders of that project. <c>Blocked</c> lists folders that are never a project.</summary>
+public sealed record ProjectMapDocument(Dictionary<string, ProjectMapEntry> Projects, List<string>? Blocked = null);
 
 /// <summary>A folder of the map that holds the folder that a command runs in.</summary>
 public readonly record struct ProjectMapMatch(string Project, string Path);
 
 /// <summary>The map file of the user is not usable, or a change to it is not allowed.</summary>
-public sealed class ProjectMapException(string message, Exception? inner = null) : Exception(message, inner);
+public class ProjectMapException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>The folder of a command is on the block list, so it is never a project.</summary>
+public sealed class ProjectBlockedException(string message) : ProjectMapException(message);
 
 /// <summary>
 /// The local map from project names to folders. A project can have many folders (clones, worktrees); a folder belongs to one project.
@@ -69,9 +72,63 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		return result;
 	}
 
+	/// <summary>The blocked folders, in the order of the file.</summary>
+	public IReadOnlyList<string> LoadBlocked() => Read().Blocked ?? [];
+
+	/// <summary>True when <paramref name="directory"/> is exactly a blocked folder. A folder below a blocked folder is not blocked, so a blocked home folder does not block the projects in it.</summary>
+	public bool IsBlocked(string directory)
+	{
+		var target = Normalize(directory);
+		return (Read().Blocked ?? []).Any(blocked => string.Equals(blocked, target, PathComparison));
+	}
+
+	/// <summary>Blocks one folder: it is never a project, and no project can add it. A folder that is in a project is refused.</summary>
+	public void Block(string path)
+	{
+		var normalized = Normalize(path);
+		using var _ = Lock();
+		var document = Read();
+		if (OwnerOf(document, normalized) is { } owner)
+		{
+			throw new ProjectMapException($"The folder {normalized} belongs to the project \"{owner}\". Remove it from the project first.");
+		}
+
+		var blocked = document.Blocked ?? [];
+		if (!blocked.Any(existing => string.Equals(existing, normalized, PathComparison)))
+		{
+			blocked.Add(normalized);
+		}
+
+		Write(document with { Blocked = blocked });
+	}
+
+	/// <summary>Removes a folder from the block list. Gives false when it was not blocked.</summary>
+	public bool Unblock(string path)
+	{
+		var normalized = Normalize(path);
+		using var _ = Lock();
+		var document = Read();
+		var blocked = document.Blocked ?? [];
+		if (blocked.RemoveAll(existing => string.Equals(existing, normalized, PathComparison)) == 0)
+		{
+			return false;
+		}
+
+		Write(document with { Blocked = blocked });
+		return true;
+	}
+
+	private static string? OwnerOf(ProjectMapDocument document, string normalized) =>
+		document.Projects.FirstOrDefault(project => project.Value.Paths.Any(existing => string.Equals(existing, normalized, PathComparison))).Key;
+
 	/// <summary>The project of <paramref name="directory"/>, or null when no folder of the map holds it.</summary>
 	public ProjectMapMatch? Find(string directory)
 	{
+		if (IsBlocked(directory))
+		{
+			return null;
+		}
+
 		var target = Normalize(directory);
 		ProjectMapMatch? best = null;
 		foreach (var (name, entry) in Read().Projects)
@@ -107,6 +164,11 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		var normalized = Normalize(path);
 		using var _ = Lock();
 		var document = Read();
+		if ((document.Blocked ?? []).Any(blocked => string.Equals(blocked, normalized, PathComparison)))
+		{
+			throw new ProjectMapException($"The folder {normalized} is blocked: it is never a project. Run: alog project unblock \"{normalized}\"");
+		}
+
 		foreach (var (name, entry) in document.Projects)
 		{
 			if (!string.Equals(name, project, StringComparison.OrdinalIgnoreCase) && entry.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
@@ -221,7 +283,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 				projects.Add(name, new ProjectMapEntry(entry.Paths.Select(stored => Normalize(stored)).Distinct().ToList()));
 			}
 
-			return new ProjectMapDocument(projects);
+			return new ProjectMapDocument(projects, (document?.Blocked ?? []).Where(stored => !string.IsNullOrWhiteSpace(stored)).Select(stored => Normalize(stored)).Distinct().ToList());
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
 		{

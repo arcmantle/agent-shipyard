@@ -89,6 +89,20 @@
       ]
     },
     {
+      "name": "project block",
+      "summary": "Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.",
+      "usage": [
+        "alog project block [folder]"
+      ]
+    },
+    {
+      "name": "project unblock",
+      "summary": "Remove a folder from the block list.",
+      "usage": [
+        "alog project unblock [folder]"
+      ]
+    },
+    {
       "name": "settings get",
       "summary": "Show one user setting, or all of them.",
       "usage": [

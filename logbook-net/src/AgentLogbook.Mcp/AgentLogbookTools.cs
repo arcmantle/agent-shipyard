@@ -871,10 +871,28 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private async Task<Scope> ResolveScopeAsync(McpServer server, CancellationToken cancellationToken)
 	{
 		var workspaceRoot = await ClientWorkspaceRootAsync(server, cancellationToken) ?? options.WorkspaceRoot;
-		var identity = options.ProjectIdentity
-			?? ProjectIdentityResolver.Resolve(workspaceRoot, options.GetEnvironmentVariable).Identity;
+		var identity = options.ProjectIdentity ?? ResolveIdentity(workspaceRoot);
 		resultRoot = ProjectIdentityResolver.FindWorkspaceRoot(workspaceRoot);
 		return new Scope(identity, workspaceRoot);
+	}
+
+	private const string NoCommandLineFallback =
+		" Stop and tell the user that this folder has no project. Do not switch to the alog command line for this task: it does not find the project by another way.";
+
+	private string ResolveIdentity(string workspaceRoot)
+	{
+		try
+		{
+			return ProjectIdentityResolver.Resolve(workspaceRoot, options.GetEnvironmentVariable).Identity;
+		}
+		catch (ProjectNotRegisteredException exception)
+		{
+			throw new ProjectMapException(exception.Message + NoCommandLineFallback, exception);
+		}
+		catch (ProjectBlockedException exception)
+		{
+			throw new ProjectMapException(exception.Message + NoCommandLineFallback, exception);
+		}
 	}
 
 	// MCP clients still send workspace roots, and the server reads them. The SDK marks roots as deprecated.

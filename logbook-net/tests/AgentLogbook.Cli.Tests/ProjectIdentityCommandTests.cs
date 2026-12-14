@@ -157,6 +157,37 @@ public class ProjectIdentityCommandTests
 	}
 
 	[Test]
+	public async Task A_blocked_folder_is_never_a_project_but_the_folders_below_it_can_be()
+	{
+		await using var sandbox = await Sandbox.CreateAsync();
+		var parent = Path.GetDirectoryName(sandbox.Workspace)!;
+
+		var block = sandbox.Run(parent, null, "project", "block");
+		var addBlocked = sandbox.Run(parent, null, "project", "add", "home");
+		var identityBlocked = sandbox.Run(parent, null, "project-identity");
+		var addBelow = sandbox.Run(null, null, "project", "add", "shipyard");
+		var identityBelow = sandbox.Run(null, null, "project-identity");
+		var list = sandbox.Run(null, null, "project", "list", "--json");
+		var blockOwned = sandbox.Run(null, null, "project", "block");
+		var unblock = sandbox.Run(parent, null, "project", "unblock");
+		var addAfter = sandbox.Run(parent, null, "project", "add", "home");
+
+		await Assert.That(block.Exit).IsEqualTo(0);
+		await Assert.That(addBlocked.Exit).IsEqualTo(1);
+		await Assert.That(addBlocked.Err).Contains("is blocked");
+		await Assert.That(identityBlocked.Exit).IsEqualTo(1);
+		await Assert.That(identityBlocked.Err).Contains("is blocked").And.DoesNotContain("alog project add");
+		await Assert.That(addBelow.Exit).IsEqualTo(0);
+		await Assert.That(identityBelow.Out).Contains("Project: shipyard");
+		using var document = JsonDocument.Parse(list.Out);
+		await Assert.That(document.RootElement.GetProperty("blocked").GetArrayLength()).IsEqualTo(1);
+		await Assert.That(blockOwned.Exit).IsEqualTo(1);
+		await Assert.That(blockOwned.Err).Contains("belongs to the project");
+		await Assert.That(unblock.Exit).IsEqualTo(0);
+		await Assert.That(addAfter.Exit).IsEqualTo(0);
+	}
+
+	[Test]
 	[Arguments("--help")]
 	[Arguments("-h")]
 	public async Task Help_documents_the_command_and_the_order(string flag)

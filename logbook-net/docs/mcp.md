@@ -87,6 +87,14 @@ alog project add <project> [folder]
 
 A folder that is not in the map has no project. The tools then fail with a message that tells the agent to ask you which project the folder belongs to and to run `alog project add`. The server never guesses a project from a file, the Git remote or the folder name.
 
+A folder that holds projects, such as your home folder, must never be a project. Block it once:
+
+```sh
+alog project block ~
+```
+
+Only the blocked folder is blocked. The folders below it can still be in a project. A blocked folder cannot be added to a project, and a tool call from it fails with a message that says the host gave no project folder. To remove the block, run `alog project unblock <folder>`.
+
 To use one project for every workspace of the server, add the argument:
 
 ```sh

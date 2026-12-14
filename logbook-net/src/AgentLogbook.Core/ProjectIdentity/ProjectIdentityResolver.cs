@@ -34,9 +34,14 @@ public static class ProjectIdentityResolver
 
 	/// <summary>Like <see cref="TryResolve"/>, but a folder with no project is an error.</summary>
 	/// <exception cref="ProjectNotRegisteredException">No option, variable or folder of the map names a project.</exception>
+	/// <exception cref="ProjectBlockedException">The folder is on the block list of the map.</exception>
 	public static ProjectIdentityResolution Resolve(string workingDirectory, Func<string, string?> getEnvironmentVariable, string? projectOption = null) =>
 		TryResolve(workingDirectory, getEnvironmentVariable, projectOption)
-			?? throw new ProjectNotRegisteredException(ProjectMap.Normalize(FindWorkspaceRoot(workingDirectory)));
+			?? throw (OpenMap(getEnvironmentVariable).IsBlocked(workingDirectory)
+				? new ProjectBlockedException(
+					$"The folder \"{ProjectMap.Normalize(workingDirectory)}\" is blocked: it is never a project. The host did not give a project folder. " +
+					"Open the host in the folder of a project. To use a project for one command only, set --project <project>.")
+				: new ProjectNotRegisteredException(ProjectMap.Normalize(FindWorkspaceRoot(workingDirectory))));
 
 	public static ProjectMap OpenMap(Func<string, string?> getEnvironmentVariable) =>
 		new(ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
