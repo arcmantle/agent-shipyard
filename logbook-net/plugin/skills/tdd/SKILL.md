@@ -16,7 +16,9 @@ Examples of good and bad tests:
 
 <!-- include:fragment/tdd/tests -->
 
-See [mocking.md](mocking.md) for mocking rules.
+Mocking rules:
+
+<!-- include:fragment/tdd/mocking -->
 
 Keep one public-interface test per observable behavior. A driving test is a tool that makes the missing behavior exist. A keeper test is a contract that must stay after the issue is done. Do not keep a driving test only because it completed a red-green cycle. Git already keeps that history.
 
@@ -44,7 +46,7 @@ Use vertical tracer bullets. Do not write all the tests first and all the implem
 
 ### 1. Planning
 
-Run the **Entity Read** recipe, the **Relation Query** recipe, and the **Context Read** recipe for the active issue and its scope. Read every linked `planEntries` item returned by the issue; its current body can contain implementation decisions and constraints. Confirm the public interface, the priority behaviors, and the approach. Resolve any hard-to-reverse question before you code. See [deep modules](deep-modules.md) and [interface design](interface-design.md) when these concerns matter.
+Run the **Entity Read** recipe, the **Relation Query** recipe, and the **Context Read** recipe for the active issue and its scope. Read every linked `planEntries` item returned by the issue; its current body can contain implementation decisions and constraints. Confirm the public interface, the priority behaviors, and the approach. Resolve any hard-to-reverse question before you code. See the sections **Deep modules** and **Interface design** at the end of this skill when these concerns matter.
 
 Treat the issue's `planEntries` as planning inputs. Do not create or change Plan-entry links. Report missing Plan-entry provenance to the issue creator.
 
@@ -75,7 +77,7 @@ Run one failing test at a time. Write only enough code to pass it. Then move to 
 
 ### 4. Refactor workflow
 
-Refactoring occurs at two points: after each green slice during the loop, and as a mandatory final gate before review. Refactoring is required work, even when the result is that no change is needed. After every green slice, pause before the next red and use the [refactoring guidance](refactoring.md). Inspect the changed production code and tests for one small, behavior-preserving improvement. Record either the improvement or why no refactor is justified.
+Refactoring occurs at two points: after each green slice during the loop, and as a mandatory final gate before review. Refactoring is required work, even when the result is that no change is needed. After every green slice, pause before the next red and use the section **Refactoring guidance** at the end of this skill. Inspect the changed production code and tests for one small, behavior-preserving improvement. Record either the improvement or why no refactor is justified.
 
 Do not combine a refactor with a behavior change. If the code needs a new test to define behavior, return to `RED`. If a refactor is useful, make one small change at a time and run the focused tests after each change. Stop when the next change would add risk without improving clarity, duplication, ownership, or test-contract quality.
 
@@ -132,3 +134,11 @@ If you need a paragraph-long comment to justify a workaround, the code is wrong.
 ## Refactoring guidance
 
 <!-- include:fragment/tdd/refactoring -->
+
+## Deep modules
+
+<!-- include:fragment/tdd/deep-modules -->
+
+## Interface design
+
+<!-- include:fragment/tdd/interface-design -->

@@ -60,10 +60,10 @@ public partial class EmbeddedInstructionTests
 	public async Task A_linked_document_gets_a_reference_key_section()
 	{
 		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
-		var tdd = bundle.Items.Single(item => item.Key == "skill/tdd").Body;
+		var prototype = bundle.Items.Single(item => item.Key == "skill/prototype").Body;
 
-		await Assert.That(tdd).Contains("## Referenced Instruction Keys For `skill/tdd`");
-		await Assert.That(tdd).Contains("- `deep-modules.md`: `fragment/tdd/deep-modules`.");
+		await Assert.That(prototype).Contains("## Referenced Instruction Keys For `skill/prototype`");
+		await Assert.That(prototype).Contains("- `LOGIC.md`: `fragment/prototype/logic`.");
 		await Assert.That(bundle.Items.Single(item => item.Key == "fragment/agent-logbook-language").Body).DoesNotContain("Referenced Instruction Keys");
 	}
 
