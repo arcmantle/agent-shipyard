@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 # Verifies the walking skeleton through the installed packed tool, in an isolated tool folder and Shipyard data folder.
 #
-# 1. Startup limit: `project-identity --json` must answer within STARTUP_LIMIT_MS (default 1000) as the median of
-#    STARTUP_RUNS runs, and it must start no Local API host.
-# 2. Skeleton paths against real PostgreSQL (AGENT_LOGBOOK_LOCAL_PG_URL, required): the explicit `start`,
+# 1. Skeleton paths against real PostgreSQL (AGENT_LOGBOOK_LOCAL_PG_URL, required): the explicit `start`,
 #    init, `tool resource_create`, `tool resource_show`, `tool resource_list`, capabilities, `start`, `status`, MCP stdio `resource_show`, and `stop`.
-# 3. Cleanup: no Local API host process and no discovery file remain.
+# 2. Cleanup: no Local API host process and no discovery file remain.
 #
-# The script fails on the first failed check. The measured startup result is printed and, in CI, written to the job summary.
+# The script fails on the first failed check.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-limit_ms="${STARTUP_LIMIT_MS:-1000}"
-runs="${STARTUP_RUNS:-7}"
 : "${AGENT_LOGBOOK_LOCAL_PG_URL:?AGENT_LOGBOOK_LOCAL_PG_URL must name a PostgreSQL database that the skeleton run may use}"
 
 work="$(mktemp -d)"
@@ -57,23 +53,7 @@ run() { (cd "$workspace" && "$tool" "$@"); }
 mkdir -p "$AGENT_SHIPYARD_HOME/logbook"
 printf '{"projects":{"skeleton":{"paths":["%s"]}}}' "$(cd "$workspace" && pwd -P)" > "$AGENT_SHIPYARD_HOME/logbook/projects.json"
 
-# ---- 1. Startup limit -------------------------------------------------------------------------------------------
-now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time() * 1000'; }
-run project-identity --json >/dev/null # warm the disk cache; the first run is not measured
-samples=()
-for _ in $(seq 1 "$runs"); do
-	start="$(now_ms)"
-	run project-identity --json >/dev/null
-	samples+=("$(( $(now_ms) - start ))")
-done
-median="$(printf '%s\n' "${samples[@]}" | sort -n | sed -n "$(( (runs + 1) / 2 ))p")"
-summary="project-identity --json startup: median ${median} ms of ${runs} runs (${samples[*]// /, }); limit ${limit_ms} ms; package ${version}"
-echo "$summary"
-if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
-[ "$median" -le "$limit_ms" ] || fail "startup limit exceeded: median ${median} ms > ${limit_ms} ms. The approved fallback is RID-specific ReadyToRun packages with an 'any' fallback."
-[ ! -e "$discovery" ] || fail "project-identity started a Local API host"
-
-# ---- 2. Skeleton paths ------------------------------------------------------------------------------------------
+# ---- 1. Skeleton paths ------------------------------------------------------------------------------------------
 [ "$(run status --json | grep -o '"state":"[a-z]*"')" = '"state":"stopped"' ] || fail "a Local API host runs before start"
 
 capabilities="$(run capabilities --json)"

@@ -7,7 +7,7 @@ using AgentLogbook.Cli.Storage;
 namespace AgentLogbook.Cli.Entities;
 
 /// <summary>
-/// The base of the commands that call the API host: sql, the tenant commands and backfill-bodies. Each one checks its arguments, then sends
+/// The base of the commands that call the API host: sql and the tenant commands. Each one checks its arguments, then sends
 /// RPC calls through <see cref="Client.HttpStore"/> and prints the result. A failure prints one line on stderr and exits with 1.
 /// </summary>
 internal abstract class EntityCommand : ICliCommand

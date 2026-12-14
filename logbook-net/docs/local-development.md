@@ -30,7 +30,7 @@ To get an `alog` command that always runs the current code of this checkout, ins
 
 ```sh
 dotnet run --project src/AgentLogbook.LocalHost -- --version
-dotnet run --project src/AgentLogbook.LocalHost -- project-identity
+dotnet run --project src/AgentLogbook.LocalHost -- tool project_identity '{}'
 ```
 
 Put `--` before the CLI arguments. A source build prints a development version in the form `<version>-dev.<hash>`.

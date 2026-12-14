@@ -4,7 +4,7 @@ using AgentLogbook.Cli.FakeHost;
 
 namespace AgentLogbook.Cli.Tests;
 
-public class ProjectIdentityCommandTests
+public class ProjectCommandTests
 {
 	/// <summary>A Shipyard home with a running fake host (project add makes the project on the server) and one workspace folder.</summary>
 	private sealed class Sandbox : IAsyncDisposable
@@ -45,73 +45,6 @@ public class ProjectIdentityCommandTests
 			await host.DisposeAsync();
 			Directory.Delete(parent, recursive: true);
 		}
-	}
-
-	[Test]
-	public async Task A_folder_in_the_map_gives_its_project_and_the_matching_folder()
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-		sandbox.Run(null, null, "project", "add", "shipyard");
-
-		var (exit, output, error) = sandbox.Run(Path.Combine(sandbox.Workspace, "src"), null, "project-identity");
-
-		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(output).IsEqualTo($"Project: shipyard\nSource: map\nMatched folder: {AgentLogbook.Core.ProjectIdentity.ProjectMap.Normalize(sandbox.Workspace)}\n");
-		await Assert.That(error).IsEmpty();
-	}
-
-	[Test]
-	public async Task Json_output_has_command_identity_source_and_path()
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-		sandbox.Run(null, null, "project", "add", "shipyard");
-
-		var (exit, output, _) = sandbox.Run(null, null, "project-identity", "--json");
-		using var document = JsonDocument.Parse(output);
-
-		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(document.RootElement.GetProperty("command").GetString()).IsEqualTo("project-identity");
-		await Assert.That(document.RootElement.GetProperty("identity").GetString()).IsEqualTo("shipyard");
-		await Assert.That(document.RootElement.GetProperty("source").GetString()).IsEqualTo("map");
-		await Assert.That(document.RootElement.GetProperty("path").GetString()).IsEqualTo(AgentLogbook.Core.ProjectIdentity.ProjectMap.Normalize(sandbox.Workspace));
-	}
-
-	[Test]
-	public async Task A_folder_that_is_not_in_the_map_stops_and_names_the_next_step()
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-
-		var (exit, output, error) = sandbox.Run(null, null, "project-identity");
-
-		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(output).IsEmpty();
-		await Assert.That(error).Contains("is not in a project").And.Contains("alog project add <project>");
-	}
-
-	[Test]
-	public async Task The_option_and_the_environment_name_the_project_without_the_map()
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-
-		var (_, fromOption, _) = sandbox.Run(null, null, "project-identity", "--project", "from-option", "--json");
-		var (_, fromAlias, _) = sandbox.Run(null, null, "project-identity", "--project-identity", "from-alias", "--json");
-		var (_, fromEnvironment, _) = sandbox.Run(null, sandbox.Environment(("AGENT_SHIPYARD_PROJECT_IDENTITY", "from-env")), "project-identity", "--json");
-
-		await Assert.That(fromOption).Contains("\"identity\":\"from-option\"").And.Contains("\"source\":\"option\"");
-		await Assert.That(fromAlias).Contains("\"identity\":\"from-alias\"");
-		await Assert.That(fromEnvironment).Contains("\"identity\":\"from-env\"").And.Contains("\"source\":\"environment\"");
-	}
-
-	[Test]
-	public async Task The_old_marker_files_do_not_decide_a_project()
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-		File.WriteAllText(Path.Combine(sandbox.Workspace, ".agent-shipyard.json"), """{"projectIdentity":"old-marker"}""");
-
-		var (exit, _, error) = sandbox.Run(null, null, "project-identity");
-
-		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(error).Contains("is not in a project");
 	}
 
 	[Test]
@@ -164,9 +97,7 @@ public class ProjectIdentityCommandTests
 
 		var block = sandbox.Run(parent, null, "project", "block");
 		var addBlocked = sandbox.Run(parent, null, "project", "add", "home");
-		var identityBlocked = sandbox.Run(parent, null, "project-identity");
 		var addBelow = sandbox.Run(null, null, "project", "add", "shipyard");
-		var identityBelow = sandbox.Run(null, null, "project-identity");
 		var list = sandbox.Run(null, null, "project", "list", "--json");
 		var blockOwned = sandbox.Run(null, null, "project", "block");
 		var unblock = sandbox.Run(parent, null, "project", "unblock");
@@ -175,46 +106,13 @@ public class ProjectIdentityCommandTests
 		await Assert.That(block.Exit).IsEqualTo(0);
 		await Assert.That(addBlocked.Exit).IsEqualTo(1);
 		await Assert.That(addBlocked.Err).Contains("is blocked");
-		await Assert.That(identityBlocked.Exit).IsEqualTo(1);
-		await Assert.That(identityBlocked.Err).Contains("is blocked").And.DoesNotContain("alog project add");
 		await Assert.That(addBelow.Exit).IsEqualTo(0);
-		await Assert.That(identityBelow.Out).Contains("Project: shipyard");
 		using var document = JsonDocument.Parse(list.Out);
 		await Assert.That(document.RootElement.GetProperty("blocked").GetArrayLength()).IsEqualTo(1);
 		await Assert.That(blockOwned.Exit).IsEqualTo(1);
 		await Assert.That(blockOwned.Err).Contains("belongs to the project");
 		await Assert.That(unblock.Exit).IsEqualTo(0);
 		await Assert.That(addAfter.Exit).IsEqualTo(0);
-	}
-
-	[Test]
-	[Arguments("--help")]
-	[Arguments("-h")]
-	public async Task Help_documents_the_command_and_the_order(string flag)
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-
-		var (exit, output, error) = sandbox.Run(null, null, "project-identity", flag);
-
-		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEmpty();
-		await Assert.That(output).StartsWith("project-identity\n\nShow the project of the current folder and where the answer came from.");
-		await Assert.That(output).Contains("alog project-identity --json").And.Contains("project map");
-		await Assert.That(output).DoesNotContain(".agent-shipyard.json");
-	}
-
-	[Test]
-	[Arguments("--bogus", "unknown option '--bogus'")]
-	[Arguments("extra", "unexpected argument 'extra'")]
-	public async Task An_unknown_option_or_argument_fails_on_stderr_without_output(string argument, string message)
-	{
-		await using var sandbox = await Sandbox.CreateAsync();
-
-		var (exit, output, error) = sandbox.Run(null, null, "project-identity", "--json", argument);
-
-		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(output).IsEmpty();
-		await Assert.That(error).Contains(message).And.Contains("project-identity --help");
 	}
 
 	[Test]

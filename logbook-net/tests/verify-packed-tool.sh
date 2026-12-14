@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packs Arcmantle.AgentLogbook, installs it into an isolated tool directory,
-# runs alog --version and project-identity, checks the installed commands, and uninstalls it.
+# runs alog --version and tool project_identity, checks the installed commands, and uninstalls it.
 # The package is a pointer package plus one native AOT package for each runtime identifier. The pack here builds only the identifier of this machine.
 set -euo pipefail
 
@@ -54,10 +54,10 @@ fi
 
 # The metadata commands run from the packed tool: help, schema, and capabilities need no workspace, database, or API host.
 tool="$tool_path/alog"
-help_output="$("$tool" help project-identity)"
-[ "$(head -n 1 <<<"$help_output")" = "project-identity" ] \
-	|| { echo "FAIL: help project-identity did not print the command help" >&2; exit 1; }
-[ "$help_output" = "$("$tool" project-identity --help)" ] \
+help_output="$("$tool" help status)"
+[ "$(head -n 1 <<<"$help_output")" = "status" ] \
+	|| { echo "FAIL: help status did not print the command help" >&2; exit 1; }
+[ "$help_output" = "$("$tool" status --help)" ] \
 	|| { echo "FAIL: help <command> differs from <command> --help" >&2; exit 1; }
 "$tool" schema --json | grep -q '"entityKinds"' || { echo "FAIL: schema --json has no entityKinds" >&2; exit 1; }
 capabilities="$("$tool" capabilities --json)"
@@ -73,27 +73,28 @@ if "$tool" help nosuch >/dev/null 2>&1; then
 	echo "FAIL: help for an unknown command exited 0" >&2; exit 1
 fi
 
-# project-identity reads the project map only: no PostgreSQL and no Local API host run here. The map is in a folder of this run, not in the home of the user.
+# The project_identity tool reads the project map only: no PostgreSQL and no Local API host run here. The map is in a folder of this run, not in the home of the user.
 export AGENT_SHIPYARD_HOME="$work/shipyard"
 workspace="$work/workspace/My Project"
 mkdir -p "$workspace/src"
 touch "$workspace/pnpm-workspace.yaml"
 echo '{"projectIdentity":"Old File"}' > "$workspace/.agent-shipyard.json"
-identity() { (cd "${2:-$workspace}" && env -u AGENT_SHIPYARD_PROJECT_IDENTITY -u AGENT_ISSUES_PROJECT_IDENTITY "$tool_path/alog" project-identity --json); }
+identity() { (cd "${2:-$workspace}" && env -u AGENT_SHIPYARD_PROJECT_IDENTITY -u AGENT_ISSUES_PROJECT_IDENTITY "$tool_path/alog" tool project_identity '{}'); }
 if identity >/dev/null 2>&1; then
-	echo "FAIL: project-identity gave a project for a folder that is not in the project map" >&2; exit 1
+	echo "FAIL: project_identity gave a project for a folder that is not in the project map" >&2; exit 1
 fi
 # project add makes the project on the server, and no host runs here, so the map file is written as the command writes it.
 mkdir -p "$AGENT_SHIPYARD_HOME/logbook"
 printf '{"projects":{"My Project":{"paths":["%s"]}}}' "$(cd "$workspace" && pwd -P)" > "$AGENT_SHIPYARD_HOME/logbook/projects.json"
 actual="$(identity x "$workspace/src")"
 case "$actual" in
-	*'"identity":"My Project"'*'"source":"map"'*) ;;
-	*) echo "FAIL: project-identity printed '$actual', expected My Project from the map" >&2; exit 1 ;;
+	*'"projectIdentity":"My Project"'*) ;;
+	*) echo "FAIL: project_identity printed '$actual', expected My Project from the map" >&2; exit 1 ;;
 esac
-[ "$(cd "$workspace" && AGENT_SHIPYARD_PROJECT_IDENTITY="From Env" "$tool_path/alog" project-identity --json)" \
-	= '{"command":"project-identity","identity":"From Env","source":"environment","path":null}' ] \
-	|| { echo "FAIL: environment variable not applied" >&2; exit 1; }
+case "$(cd "$workspace" && AGENT_SHIPYARD_PROJECT_IDENTITY="From Env" "$tool_path/alog" tool project_identity '{}')" in
+	*'"projectIdentity":"From Env"'*) ;;
+	*) echo "FAIL: environment variable not applied" >&2; exit 1 ;;
+esac
 
 # The installed command serves MCP over standard input and output. Standard output holds protocol messages only; no API host runs here.
 mcp_output="$(cd "$workspace" && {

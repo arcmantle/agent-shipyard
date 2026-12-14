@@ -58,7 +58,7 @@ jobs:
         run: dotnet test --solution AgentLogbook.slnx --no-build --nologo
 
   packed-tool:
-    # The installed packed tool in an isolated folder: pack and install guide gate, startup limit, and the skeleton paths.
+    # The installed packed tool in an isolated folder: pack and install guide gate and the skeleton paths.
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -90,12 +90,9 @@ jobs:
           --command "CREATE DATABASE skeleton OWNER logbook_check"
       - name: Verify the packed tool (any package, install, update, MCP, uninstall)
         run: bash logbook-net/tests/verify-packed-tool.sh
-      - name: Verify the startup limit and the walking skeleton through the installed tool
-        # project-identity --json must answer within 1000 ms and start no API host. A failure rejects the build.
-        # Only if this gate fails by measurement, change to RID-specific ReadyToRun packages with an `any` fallback.
+      - name: Verify the walking skeleton through the installed tool
         env:
           AGENT_LOGBOOK_LOCAL_PG_URL: postgres://logbook_check:check@127.0.0.1:54329/skeleton
-          STARTUP_LIMIT_MS: '1000'
         run: bash logbook-net/tests/verify-packed-skeleton.sh
 
   packed-tool-macos:

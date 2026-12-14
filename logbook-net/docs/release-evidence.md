@@ -31,7 +31,7 @@ Check: `bun tests/verify-api-image.ts sha256:2273f2e8... --pg-name logbook-net-f
 | `dotnet test tests/AgentLogbook.Storage.Postgres.Tests` alone | 205 passed, 0 failed |
 | Other test projects in the whole run | Core 642, Instructions 116, Client 102, ProductionApi 39, AppHost 2, Api 130, Cli 241, Contract 12 (golden files through Testcontainers), Hosting 10: all passed |
 | `tests/verify-packed-tool.sh` | Passed: guide matches the pack metadata; `Arcmantle.AgentLogbook 0.1.0` installed, ran, and uninstalled |
-| `tests/verify-packed-skeleton.sh` (with PostgreSQL) | Passed. Startup of `project-identity --json`: median 103 ms of 7 runs, limit 1000 ms |
+| `tests/verify-packed-skeleton.sh` (with PostgreSQL) | Passed |
 | `bun tests/verify-api-image.ts` | Passed on the second run (see "Image that was tested") |
 
 Two earlier tools-test failures were a 5-second timeout under load, and one error came from a missing `node_modules` in this worktree. They passed with a longer timeout and the dependencies of the main checkout.

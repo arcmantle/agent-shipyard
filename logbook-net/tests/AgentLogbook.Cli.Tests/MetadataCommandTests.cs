@@ -7,7 +7,7 @@ namespace AgentLogbook.Cli.Tests;
 
 public class MetadataCommandTests
 {
-	private static readonly string[] ImplementedCommands = ["project-identity", "init", "start", "stop", "status", "help", "schema", "capabilities"];
+	private static readonly string[] ImplementedCommands = ["init", "start", "stop", "status", "help", "schema", "capabilities"];
 
 	private static (int Exit, string Out, string Err) Run(params string[] args) => Run(CliApp.Catalog, args);
 
@@ -70,7 +70,7 @@ public class MetadataCommandTests
 	}
 
 	[Test]
-	[Arguments("project-identity")]
+	[Arguments("status")]
 	[Arguments("help")]
 	[Arguments("schema")]
 	[Arguments("capabilities")]

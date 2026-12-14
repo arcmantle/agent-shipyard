@@ -242,17 +242,15 @@ public class StartCommandTests
 	}
 
 	[Test]
-	public async Task Metadata_and_project_identity_commands_need_no_host()
+	public async Task Metadata_commands_need_no_host()
 	{
 		var home = NewHome();
 		try
 		{
 			var workspace = NewWorkspace("pure");
-			var identity = await CliProcess.RunAsync(workspace, home, "project-identity", "--json");
 			var capabilities = await CliProcess.RunAsync(workspace, home, "capabilities", "--json");
 			var schema = await CliProcess.RunAsync(workspace, home, "schema", "--json");
 
-			await Assert.That(identity.Exit).IsEqualTo(0).Because(identity.Err);
 			await Assert.That(capabilities.Exit).IsEqualTo(0).Because(capabilities.Err);
 			await Assert.That(schema.Exit).IsEqualTo(0).Because(schema.Err);
 			await Assert.That(Directory.GetFileSystemEntries(home)).IsEmpty();

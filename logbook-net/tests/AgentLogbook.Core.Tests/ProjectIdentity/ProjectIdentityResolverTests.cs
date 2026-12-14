@@ -78,6 +78,19 @@ public class ProjectIdentityResolverTests
 	}
 
 	[Test]
+	public async Task A_blocked_folder_has_no_project_and_Resolve_names_the_block()
+	{
+		using var workspace = new TempWorkspace("home-like");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		ProjectIdentityResolver.OpenMap(env).Block(workspace.Root);
+
+		await Assert.That(ProjectIdentityResolver.TryResolve(workspace.Root, env)).IsNull();
+		await Assert.That(() => ProjectIdentityResolver.Resolve(workspace.Root, env)).Throws<ProjectBlockedException>();
+		await Assert.That(ProjectIdentityResolver.TryResolve(workspace.Root, env, "chosen")?.Identity).IsEqualTo("chosen");
+	}
+
+	[Test]
 	public async Task The_option_wins_over_the_environment_and_the_map()
 	{
 		using var workspace = new TempWorkspace("repo");

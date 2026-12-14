@@ -2,7 +2,7 @@ using AgentLogbook.Cli.Commands;
 
 namespace AgentLogbook.Cli.Entities;
 
-/// <summary>The help text of the tenant commands: current-tenant, list-tenants, delete-tenant and rename-tenant.</summary>
+/// <summary>The help text of the tenant commands: current-tenant, list-tenants and delete-tenant.</summary>
 internal static class TenantSpecs
 {
 	public static CommandSpec CurrentTenant { get; } = new(
@@ -50,24 +50,4 @@ internal static class TenantSpecs
 			Human: ["Deleted tenant summary with per-table removal counts, or a not-found message"],
 			Json: ["command", "dbPath", "tenantId", "displayName", "removed", "counts", "counters"]));
 
-	public static CommandSpec RenameTenant { get; } = new(
-		"rename-tenant",
-		"Rename one tenant namespace across the selected database.",
-		["alog rename-tenant <tenantId> <newTenantId> --force"],
-		Positionals:
-		[
-			new PositionalSpec("tenantId", "Existing tenant ID to rename.", Required: true),
-			new PositionalSpec("newTenantId", "New tenant ID to assign.", Required: true),
-		],
-		Options: [new OptionSpec("--force", "Required safety flag for whole-tenant renaming.")],
-		Examples: ["alog rename-tenant smoke-handoff handoff-sandbox --force", "alog rename-tenant payments-sandbox payments --force --json"],
-		Notes:
-		[
-			"Tenant IDs are sanitized the same way (display-style input like `Payments Sandbox` resolves to `payments-sandbox`).",
-			"Renaming updates counters, entities, relations, contexts, context terms, and handoffs.",
-			"The target tenant must not already exist. Run `list-tenants` first if you are not sure.",
-		],
-		Output: new OutputSpec(
-			Human: ["Renamed tenant summary with per-table moved counts, or a not-found message"],
-			Json: ["command", "dbPath", "previousTenantId", "previousDisplayName", "newTenantId", "newDisplayName", "renamed", "counts", "counters"]));
 }

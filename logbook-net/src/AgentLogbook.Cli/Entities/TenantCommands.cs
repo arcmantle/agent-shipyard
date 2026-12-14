@@ -11,13 +11,9 @@ internal sealed record ListTenantsOutput(string Command, string CurrentTenantId,
 
 internal sealed record DeleteTenantOutput(string Command, string DbPath, int Counters, TenantRecordCounts Counts, string DisplayName, bool Removed, string TenantId);
 
-internal sealed record RenameTenantOutput(
-	string Command, string DbPath, int Counters, TenantRecordCounts Counts, string NewDisplayName, string NewTenantId,
-	string PreviousDisplayName, string PreviousTenantId, bool Renamed);
-
 /// <summary>
-/// The tenant commands. The API host serves one tenant for each login, so <c>current-tenant</c> asks the host for it, and the delete and rename
-/// commands act on that tenant only. The <c>dbPath</c> field is the API URL, as it is for <c>init</c>.
+/// The tenant commands. The API host serves one tenant for each login, so <c>current-tenant</c> asks the host for it, and the delete
+/// command acts on that tenant only. The <c>dbPath</c> field is the API URL, as it is for <c>init</c>.
 /// </summary>
 internal abstract class TenantCommand : EntityCommand
 {
@@ -87,35 +83,6 @@ internal sealed class DeleteTenantCommand : TenantCommand
 			result.Removed
 				? $"Deleted tenant {result.TenantId} ({result.DisplayName})\nDatabase: {output.DbPath}\nRemoved rows: {DescribeCounts(result.Counts)} counters={result.Counters}"
 				: $"Tenant not found: {result.TenantId}");
-		return 0;
-	}
-}
-
-internal sealed class RenameTenantCommand : TenantCommand
-{
-	public override CommandSpec Spec => TenantSpecs.RenameTenant;
-
-	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
-	{
-		if (!invocation.Parse.GetValue<bool>("--force"))
-		{
-			throw new CommandInputException("`rename-tenant` requires `--force`.");
-		}
-
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
-		const string usage = "rename-tenant <tenantId> <newTenantId> --force";
-		var previousTenantId = ResolveTenantSlug(RequirePositional(invocation, usage));
-		var newTenantId = ResolveTenantSlug(RequirePositional(invocation, usage, 1));
-		var result = await store.RenameTenantAsync(previousTenantId, newTenantId, cancellationToken);
-		var output = new RenameTenantOutput(
-			"rename-tenant", store.BaseUrl.OriginalString, result.Counters, result.Counts, result.NewDisplayName, result.NewTenantId,
-			result.PreviousDisplayName, result.PreviousTenantId, result.Renamed);
-		Print(
-			invocation,
-			output,
-			result.Renamed
-				? $"Renamed tenant {result.PreviousTenantId} ({result.PreviousDisplayName}) to {result.NewTenantId} ({result.NewDisplayName})\nDatabase: {output.DbPath}\nMoved rows: {DescribeCounts(result.Counts)} counters={result.Counters}"
-				: $"Tenant not found: {result.PreviousTenantId}");
 		return 0;
 	}
 }

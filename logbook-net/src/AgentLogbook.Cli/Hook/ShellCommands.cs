@@ -28,7 +28,7 @@ internal static class ShellCommands
 		public Command? PipedFrom { get; set; }
 	}
 
-	/// <summary>The skill names that the shell commands of <paramref name="commandLine"/> retrieve with <c>alog instruction retrieve skill/x</c> or <c>alog tool instruction_retrieve</c>.</summary>
+	/// <summary>The skill names that the shell commands of <paramref name="commandLine"/> retrieve with <c>alog tool instruction_retrieve</c>.</summary>
 	public static List<string> SkillRetrievals(string commandLine)
 	{
 		var skills = new List<string>();
@@ -149,22 +149,7 @@ internal static class ShellCommands
 		}
 
 		string? key = null;
-		if (args[index] == "instruction" && args[index + 1] == "retrieve")
-		{
-			var rest = args.Skip(index + 2).ToList();
-			for (var k = 0; k < rest.Count && key is null; k++)
-			{
-				if (rest[k] == "--revision")
-				{
-					k++;
-				}
-				else if (!rest[k].StartsWith('-'))
-				{
-					key = rest[k];
-				}
-			}
-		}
-		else if (args[index] == "tool" && args[index + 1] == "instruction_retrieve")
+		if (args[index] == "tool" && args[index + 1] == "instruction_retrieve")
 		{
 			var payload = args.Skip(index + 2).FirstOrDefault(a => a == "-" || !a.StartsWith('-'));
 			key = payload is not null && payload != "-" ? KeyOf(payload) : StandardInput(command).Select(KeyOf).FirstOrDefault(k => k is not null);

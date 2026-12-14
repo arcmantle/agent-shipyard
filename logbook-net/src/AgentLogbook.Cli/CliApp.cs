@@ -8,7 +8,6 @@ using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.Host;
 using AgentLogbook.Cli.Init;
-using AgentLogbook.Cli.Instructions;
 using AgentLogbook.Cli.Kanban;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Migrate;
@@ -49,11 +48,9 @@ public static class CliApp
 	public static CommandCatalog Catalog { get; } = new(
 	[
 		// The order of the general help.
-		new InstructionCommand(),
 		new SqlCommand(),
 		new InitCommand(),
 		new CurrentTenantCommand(),
-		new ProjectIdentityCommand(),
 		new ProjectAddCommand(),
 		new ProjectListCommand(),
 		new ProjectRemoveCommand(),
@@ -63,7 +60,6 @@ public static class CliApp
 		new SettingsSetCommand(),
 		new ListTenantsCommand(),
 		new DeleteTenantCommand(),
-		new RenameTenantCommand(),
 		new AuthListCommand(),
 		new AuthLoginCommand(),
 		new AuthLogoutCommand(),
@@ -71,7 +67,6 @@ public static class CliApp
 		new AuthSwitchCommand(),
 		new CloudMigrateCommand(),
 		new LegacyImportCommand(),
-		new BackfillBodiesCommand(),
 		new ExportCommand(),
 		new ImportCommand(),
 		new StartCommand(),

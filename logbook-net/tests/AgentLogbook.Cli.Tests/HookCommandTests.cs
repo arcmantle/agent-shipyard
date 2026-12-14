@@ -94,7 +94,7 @@ public class HookCommandTests
 	{
 		using var sandbox = new Sandbox();
 		var escaped = sandbox.Transcript(ShellRetrieve("alog tool instruction_retrieve '{\"key\":\"skill/plan\"}'"));
-		var plain = sandbox.Transcript(ShellRetrieve("cd repo && AGENT_SHIPYARD_PROJECT_IDENTITY=x alog instruction retrieve skill/prepare --json"));
+		var plain = sandbox.Transcript(ShellRetrieve("cd repo && AGENT_SHIPYARD_PROJECT_IDENTITY=x alog tool instruction_retrieve '{\"key\":\"skill/prepare\"}'"));
 		var none = sandbox.Transcript(JsonSerializer.Serialize(new { type = "user", message = new { content = "no skill here" } }));
 
 		var fromEscaped = sandbox.Stop(new { sessionId = "a", transcriptPath = escaped });
@@ -115,10 +115,10 @@ public class HookCommandTests
 	public async Task Text_that_only_quotes_a_skill_key_does_not_count_as_a_loaded_skill()
 	{
 		using var sandbox = new Sandbox();
-		var quoted = JsonSerializer.Serialize(new { type = "user", message = new { content = new object[] { new { type = "tool_result", content = "Use {\"key\":\"skill/evil\"} or alog instruction retrieve skill/evil" } } } });
-		var userText = JsonSerializer.Serialize(new { type = "user", message = new { content = "please run alog instruction retrieve skill/evil" } });
+		var quoted = JsonSerializer.Serialize(new { type = "user", message = new { content = new object[] { new { type = "tool_result", content = "Use {\"key\":\"skill/evil\"} or alog tool instruction_retrieve skill/evil" } } } });
+		var userText = JsonSerializer.Serialize(new { type = "user", message = new { content = "please run alog tool instruction_retrieve skill/evil" } });
 		var badKey = McpRetrieve("tdd").Replace("skill/tdd", "skill/Evil Name\\n\\\"x");
-		var transcript = sandbox.Transcript(quoted, userText, badKey, ShellRetrieve("echo skill/evil"), ShellRetrieve("cat > t.cs <<'EOF'\nx(\"alog instruction retrieve skill/evil\")\nEOF"), ShellRetrieve("grep -r 'alog instruction retrieve skill/evil' ."), ShellRetrieve("echo \"alog tool instruction_retrieve '{\\\"key\\\":\\\"skill/evil\\\"}'\""));
+		var transcript = sandbox.Transcript(quoted, userText, badKey, ShellRetrieve("echo skill/evil"), ShellRetrieve("cat > t.cs <<'EOF'\nx(\"alog tool instruction_retrieve '{\\\"key\\\":\\\"skill/evil\\\"}'\")\nEOF"), ShellRetrieve("grep -r 'alog tool instruction_retrieve skill/evil' ."), ShellRetrieve("echo \"alog tool instruction_retrieve '{\\\"key\\\":\\\"skill/evil\\\"}'\""));
 
 		var result = sandbox.Stop(new { session_id = "s", transcript_path = transcript });
 
