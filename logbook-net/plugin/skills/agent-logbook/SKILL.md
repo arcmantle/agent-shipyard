@@ -46,7 +46,7 @@ Debt records are reference-only records for accepted cost or risk. They do not r
 - A debt record has one project, epic, initiative, or issue owner. PRDs and user stories cannot own debt records.
 - Debt lifecycle states are open, resolved, and archived. Lifecycle changes are manual and reversible.
 - An epic, initiative, or issue can resolve debt. Resolver state does not change debt lifecycle state.
-- Use the [Debt Recipe](../recipes/debt.md) before an authored debt body write. Keep category, priority, lifecycle, ownership, and graph relations outside the body.
+- Use the **Debt Recipe** before an authored debt body write. Keep category, priority, lifecycle, ownership, and graph relations outside the body.
 
 Run the **Entity List** recipe to find records by kind and narrow by status, parent, or limit. Run the **Relation Query** recipe with direction and type filters. Run the **Entity Read** recipe only when you need authored content or a full record. Run the **Initiative Read** recipe only for a planned initiative-wide view.
 

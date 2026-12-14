@@ -68,6 +68,27 @@ public partial class EmbeddedInstructionTests
 	}
 
 	[Test]
+	public async Task The_documents_that_a_skill_always_needs_are_in_its_text_and_not_behind_a_reference_key()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+		InstructionKeys.Normalize(bundle);
+
+		var modeling = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/domain-modeling").Body;
+		var handoff = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/handoff").Body;
+
+		// The format documents and every record body recipe are in the text, so an agent needs no second read for them.
+		await Assert.That(modeling).Contains("# ADR Recipe").And.Contains("# Issue Recipe").And.Contains("# Context Term Recipe");
+		await Assert.That(modeling).Contains("## Status").And.Contains("## Context");
+		await Assert.That(handoff).Contains("# Handoff Recipe");
+		foreach (var skill in bundle.Items.Where(item => item.Kind == InstructionKind.Skill))
+		{
+			var body = InstructionGraph.Assemble(bundle.Version, bundle.Items, skill.Key).Body;
+			// A generated reference line looks like: - `./issue.md`: `fragment/recipes/issue`.
+			await Assert.That(body).DoesNotContain("`: `fragment/recipes/").And.DoesNotContain("`: `fragment/domain-modeling/");
+		}
+	}
+
+	[Test]
 	public async Task A_release_version_is_the_given_version()
 	{
 		await Assert.That(EmbeddedInstructions.CreateBundle("3.4.5").Version).IsEqualTo("3.4.5");

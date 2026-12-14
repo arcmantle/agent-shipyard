@@ -12,18 +12,32 @@ Use the recipe for the record that you create or edit.
 
 ## Recipes
 
-- [Context Summary](./context-summary.md)
-- [Context Term](./context-term.md)
-- [Project](./project.md)
-- [Epic](./epic.md)
-- [Version](./version.md)
-- [Initiative](./initiative.md)
-- [PRD](./prd.md)
-- [User Story](./user-story.md)
-- [Issue](./issue.md)
-- [Debt](./debt.md)
-- [ADR](./adr.md)
-- [Handoff](./handoff.md)
-- [Issue Comment](./issue-comment.md)
-- [Pioneer Map](./pioneer-map.md)
-- [Pioneer Ticket](./pioneer-ticket.md)
+<!-- include:fragment/recipes/context-summary -->
+
+<!-- include:fragment/recipes/context-term -->
+
+<!-- include:fragment/recipes/project -->
+
+<!-- include:fragment/recipes/epic -->
+
+<!-- include:fragment/recipes/version -->
+
+<!-- include:fragment/recipes/initiative -->
+
+<!-- include:fragment/recipes/prd -->
+
+<!-- include:fragment/recipes/user-story -->
+
+<!-- include:fragment/recipes/issue -->
+
+<!-- include:fragment/recipes/debt -->
+
+<!-- include:fragment/recipes/adr -->
+
+<!-- include:fragment/recipes/handoff -->
+
+<!-- include:fragment/recipes/issue-comment -->
+
+<!-- include:fragment/recipes/pioneer-map -->
+
+<!-- include:fragment/recipes/pioneer-ticket -->

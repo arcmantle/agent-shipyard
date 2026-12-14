@@ -20,7 +20,7 @@ A PRD is not created until the `prd` entity exists and its user stories exist as
 
 4. If you have not explored the repo yet, do so now to understand the current state of the code. Choose seams where you will test the feature. Use the established vocabulary throughout the PRD and respect applicable ADRs.
 
-5. Write the PRD from the [PRD recipe](../recipes/prd.md). Write each user story from the [User Story recipe](../recipes/user-story.md). Map active entry roles into the relevant product requirements, decisions, scope, constraints, preferences, considerations, and unresolved implementation questions. The child `userStory` entities are authoritative. Do not duplicate their story text in the PRD body.
+5. Write the PRD from the **PRD recipe**. Write each user story from the **User Story recipe**. Map active entry roles into the relevant product requirements, decisions, scope, constraints, preferences, considerations, and unresolved implementation questions. The child `userStory` entities are authoritative. Do not duplicate their story text in the PRD body.
 
 6. Save the full PRD markdown from the template in the tracked record body. Run the **Entity Create And Edit** recipe to create the `prd` with its initiative parent and direct body text. This preserves initiative ownership of the PRD.
 

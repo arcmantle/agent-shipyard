@@ -8,7 +8,7 @@ argument-hint: What will the next session be used for?
 <!-- include:fragment/agent-logbook-operating-contract -->
 
 Write a handoff that lets a new agent continue the work without rebuilding the state from scratch. Do not create a file, including a temp file or a workspace artifact.
-Use the [Handoff recipe](../recipes/handoff.md) for the tracked handoff body.
+Use the **Handoff recipe** for the tracked handoff body.
 
 The handoff must include:
 

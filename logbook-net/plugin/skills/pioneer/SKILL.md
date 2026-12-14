@@ -32,12 +32,12 @@ Use `agent-logbook` as the source of truth. Run the **Entity Create And Edit** r
 ### The map body
 
 The whole map at low resolution, loaded once per session. Open tickets are **not** listed — run the **Entity List** recipe for child issues under the map when needed.
-Use the [Pioneer Map recipe](../recipes/pioneer-map.md). It preserves the current map format.
+Use the **Pioneer Map recipe**. It preserves the current map format.
 
 ### Tickets
 
 Each ticket is a **child issue** of the map. Its body contains one question, sized to one 100K token agent session:
-Use the [Pioneer Ticket recipe](../recipes/pioneer-ticket.md). It preserves the current ticket format.
+Use the **Pioneer Ticket recipe**. It preserves the current ticket format.
 
 The `## Ticket type` value is one of `research`, `prototype`, `grilling`, or `task`; see Ticket Types below.
 

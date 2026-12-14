@@ -1,6 +1,6 @@
 # Shared Skill Operating Contract
 
-All bundled `ai-*` skills follow this contract. They also follow the shared [language standard](./agent-logbook-language.md).
+All bundled `ai-*` skills follow this contract. They also follow the shared language standard.
 
 ## Tracker is canonical
 
@@ -421,7 +421,7 @@ Instruction retrieval returns documents, not a structured tracker result. The re
 
 Use the exact key from the linked document's **Referenced Instruction Keys** section. Each section names its source instruction. Do not resolve a relative link from the skill that included that source. Do not remove a directory or change its spelling. For example, `./CONTEXT-FORMAT.md` in `skill/domain-modeling` uses `fragment/domain-modeling/context-format`, not `fragment/context-format` or `fragment/domain-modelling/context-format`.
 
-Use a fragment key for a supporting document. The key is its path relative to the canonical `skills` directory, without `.md`, in lowercase. For example, read the issue recipe with `instruction_retrieve({ request: { requests: [{ key: "fragment/recipes/issue" }] } })` and TDD test guidance with the key `fragment/tdd/tests` in the same call. Use `skill/<name>` for another skill. If no key table is present, use **Resource Collection Read** with `resource: "instructionSource"` to find the exact key before retrieval. Do not guess a key from a filename.
+Use a fragment key for a supporting document. The key is its path relative to the canonical `skills` directory, without `.md`, in lowercase. For example, read the test examples and the mocking rules of the TDD skill with `instruction_retrieve({ request: { requests: [{ key: "fragment/tdd/tests" }, { key: "fragment/tdd/mocking" }] } })`: send every key that you need in one call. The skill text already holds the record body recipes and the domain-modeling format documents, so do not retrieve them again. Use `skill/<name>` for another skill. If no key table is present, use **Resource Collection Read** with `resource: "instructionSource"` to find the exact key before retrieval. Do not guess a key from a filename.
 
 ## Preserve continuity
 

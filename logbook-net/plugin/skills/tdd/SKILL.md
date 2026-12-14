@@ -12,7 +12,11 @@ description: Test-driven development with a red-green-refactor loop, anchored to
 
 Test observable behavior through public interfaces. Prefer integration-style tests that survive internal refactors.
 
-See [tests.md](tests.md) for examples. See [mocking.md](mocking.md) for mocking rules.
+Examples of good and bad tests:
+
+<!-- include:fragment/tdd/tests -->
+
+See [mocking.md](mocking.md) for mocking rules.
 
 Keep one public-interface test per observable behavior. A driving test is a tool that makes the missing behavior exist. A keeper test is a contract that must stay after the issue is done. Do not keep a driving test only because it completed a red-green cycle. Git already keeps that history.
 
@@ -64,7 +68,7 @@ For each remaining behavior:
 ```
 RED:   Write next test, or reuse the existing failing test -> fails
 GREEN: Minimal code to pass -> passes
-REFACTOR CHECKPOINT: Use the [refactoring guidance](refactoring.md) to inspect and improve the slice if useful, then rerun focused tests -> passes
+REFACTOR CHECKPOINT: Use the refactoring guidance in the section **Refactoring guidance** to inspect and improve the slice if useful, then rerun focused tests -> passes
 ```
 
 Run one failing test at a time. Write only enough code to pass it. Then move to the next behavior. Do not add a new test when the current suite already fails for the correct reason.
@@ -124,3 +128,7 @@ If you need a paragraph-long comment to justify a workaround, the code is wrong.
 [ ] Final code and test-contract refactors were completed before review
 [ ] No speculative features added
 ```
+
+## Refactoring guidance
+
+<!-- include:fragment/tdd/refactoring -->

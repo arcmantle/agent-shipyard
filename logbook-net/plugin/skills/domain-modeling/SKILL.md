@@ -36,7 +36,9 @@ When the Plan or Grill skill runs the architecture-capture gate, use its classif
 
 ### Update context inline
 
-When you resolve a term, run the **Context Write** recipe to update the database-backed context right away. Do not batch glossary updates. Use the rules in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md).
+When you resolve a term, run the **Context Write** recipe to update the database-backed context right away. Do not batch glossary updates. Use the rules below.
+
+<!-- include:fragment/domain-modeling/context-format -->
 
 ### Capture ADRs when needed
 
@@ -46,6 +48,8 @@ During the architecture-capture gate, classify each settled decision. Create an 
 2. The decision is surprising without context.
 3. The decision came from a real trade-off.
 
-If any of the three is not true, keep it as a Plan decision. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+If any of the three is not true, keep it as a Plan decision. Use the format below.
+
+<!-- include:fragment/domain-modeling/adr-format -->
 
 When an ADR is needed, run the **Entity Create And Edit** recipe to create or update the `adr` entity under the relevant initiative. Do not create a markdown ADR file unless the user asks for one directly. If the ADR limits implementation work, run the **Entity Relations** recipe to link it to the affected issues with `constrains`.

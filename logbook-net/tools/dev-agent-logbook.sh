@@ -7,6 +7,8 @@
 # A build goes to a staging folder and replaces artifacts/dev only when it succeeds. So artifacts/dev is always a complete build.
 # The lock names its owner. A lock whose owner is gone is taken over, so a killed build never blocks the command.
 # An MCP server start (--mcp) does not wait for a build that another process runs: it starts from the last complete build.
+# After a build, a running Local API host of this folder that has an older build is restarted on its port. The host serves
+# instruction defaults only for its own version, so an old host makes every instruction read fail. A host of another source is not touched.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 out="$root/artifacts/dev"
@@ -18,7 +20,25 @@ build_pid=""
 
 stale() {
   [ -f "$stamp" ] || return 0
-  [ -n "$(find "$root/src" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit)" ]
+  [ -n "$(find "$root/src" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit)" ] \
+    || [ -n "$(find "$root/plugin" -type f -name '*.md' -newer "$stamp" -print -quit 2>/dev/null)" ]
+}
+
+# Restarts the running Local API host when it was started from this folder and has another version than the new build.
+restart_stale_host() {
+  tool="$out/AgentLogbook.Tool"
+  status=$("$tool" status --json 2>/dev/null) || return 0
+  case "$status" in *'"state":"running"'*) ;; *) return 0 ;; esac
+  running=$(printf '%s' "$status" | sed -n 's/.*"toolVersion":"\([^"]*\)".*/\1/p')
+  current=$("$tool" --version 2>/dev/null) || return 0
+  [ -n "$running" ] && [ "$running" != "$current" ] || return 0
+  pid=$(printf '%s' "$status" | sed -n 's/.*"processId":\([0-9][0-9]*\).*/\1/p')
+  port=$(printf '%s' "$status" | sed -n 's/.*"port":\([0-9][0-9]*\).*/\1/p')
+  [ -n "$pid" ] && [ -n "$port" ] || return 0
+  case "$(ps -o command= -p "$pid" 2>/dev/null)" in *"$root/artifacts/dev/host/"*) ;; *) return 0 ;; esac
+  echo "Restarting the Local API host ($running -> $current)..." >&2
+  "$tool" stop >/dev/null 2>&1 || return 0
+  "$tool" start --port "$port" >/dev/null 2>&1 || echo "The Local API host did not start again. Run: alog start --port $port" >&2
 }
 
 build() {
@@ -103,6 +123,13 @@ if stale; then
       exit 1
     fi
     rm -f "$log"
+    # An MCP server must answer the host of the agent fast, so its restart runs in the background. Other commands wait for it,
+    # because they can need the host at once.
+    if [ "${1:-}" = "--mcp" ]; then
+      restart_stale_host </dev/null >/dev/null 2>&1 &
+    else
+      restart_stale_host
+    fi
   fi
   cleanup
   trap - EXIT INT TERM HUP

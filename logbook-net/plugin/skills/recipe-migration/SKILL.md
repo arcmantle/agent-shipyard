@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 # Recipe Migration
 
-Recipe migration is a user-invoked process that restructures existing authored bodies to use their applicable [record body recipes](../recipes/README.md). It preserves the source meaning, keeps typed facts and graph relations outside body prose, and writes through normal tracker revisions.
+Recipe migration is a user-invoked process that restructures existing authored bodies to use their applicable record body recipes. It preserves the source meaning, keeps typed facts and graph relations outside body prose, and writes through normal tracker revisions.
 
 ## Scope
 
