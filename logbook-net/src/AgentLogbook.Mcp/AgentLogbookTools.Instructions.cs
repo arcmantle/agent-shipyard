@@ -12,15 +12,25 @@ namespace AgentLogbook.Mcp;
 /// <summary>The tools <c>instruction_retrieve</c>, <c>instruction_inspect</c>, <c>instruction_update</c> and <c>instruction_reset</c>. The release is the tool version of the server.</summary>
 internal sealed partial class AgentLogbookTools
 {
-	/// <summary>The instruction with its includes expanded.</summary>
+	/// <summary>The instruction with its includes expanded. Shared fragments already returned earlier in the same batch are omitted.</summary>
 	private Task<CallToolResult> InstructionRetrieveOneAsync(
 		McpServer server,
 		string key,
+		HashSet<string>? seenFragments,
 		CancellationToken cancellationToken) =>
 		RunInstructionToolAsync(server, "Instruction retrieve failed.", async (store, _) =>
 		{
 			RequireInstructionText(key);
-			var instruction = await store.RetrieveInstructionAsync(options.ToolVersion, key, cancellationToken);
+			var omit = seenFragments is { Count: > 0 } ? seenFragments.ToArray() : null;
+			var instruction = await store.RetrieveInstructionAsync(options.ToolVersion, key, omit, cancellationToken);
+			if (seenFragments is not null)
+			{
+				foreach (var fragment in instruction.Fragments)
+				{
+					seenFragments.Add(fragment.Key);
+				}
+			}
+
 			return MarkdownResult(instruction.Body, new JsonObject { ["version"] = instruction.Version }, "instruction_retrieve", key);
 		}, cancellationToken);
 

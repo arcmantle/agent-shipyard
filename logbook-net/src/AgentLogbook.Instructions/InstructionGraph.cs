@@ -75,9 +75,9 @@ public static partial class InstructionGraph
 		}
 	}
 
-	/// <summary>Validates all items, then expands the includes of one item.</summary>
+	/// <summary>Validates all items, then expands the includes of one item. Fragments listed in <paramref name="omitFragments"/> are replaced with a short note instead of expanding again.</summary>
 	/// <exception cref="InstructionException">The item does not exist or the includes are not valid.</exception>
-	public static AssembledInstruction Assemble(string version, IReadOnlyList<InstructionItem> items, string key)
+	public static AssembledInstruction Assemble(string version, IReadOnlyList<InstructionItem> items, string key, IReadOnlySet<string>? omitFragments = null)
 	{
 		var catalog = ToCatalog(items);
 		if (!catalog.TryGetValue(key, out var item))
@@ -88,11 +88,11 @@ public static partial class InstructionGraph
 		Validate(items);
 		var fragments = new List<string>();
 		var body = new StringBuilder();
-		Expand(item, catalog, fragments, body);
+		Expand(item, catalog, fragments, body, omitFragments);
 		return new AssembledInstruction(version, item.Key, item.Kind, body.ToString(), fragments);
 	}
 
-	private static void Expand(InstructionItem item, Dictionary<string, InstructionItem> catalog, List<string> fragments, StringBuilder body)
+	private static void Expand(InstructionItem item, Dictionary<string, InstructionItem> catalog, List<string> fragments, StringBuilder body, IReadOnlySet<string>? omitFragments)
 	{
 		var offset = 0;
 		foreach (var marker in IncludeMarker().Matches(item.Body).Cast<Match>())
@@ -105,7 +105,14 @@ public static partial class InstructionGraph
 				fragments.Add(fragment.Key);
 			}
 
-			Expand(fragment, catalog, fragments, body);
+			if (omitFragments is not null && omitFragments.Contains(fragment.Key))
+			{
+				body.Append("_(Shared fragment `").Append(fragment.Key).Append("` is already included earlier in this batch.)_");
+			}
+			else
+			{
+				Expand(fragment, catalog, fragments, body, omitFragments);
+			}
 		}
 
 		body.Append(item.Body, offset, item.Body.Length - offset);

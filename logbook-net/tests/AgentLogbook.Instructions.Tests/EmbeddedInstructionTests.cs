@@ -57,6 +57,21 @@ public partial class EmbeddedInstructionTests
 	}
 
 	[Test]
+	public async Task Omitted_shared_fragments_are_replaced_with_a_short_reference_note()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+		InstructionKeys.Normalize(bundle);
+
+		var first = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/start-work");
+		var omitted = new HashSet<string>(first.Fragments, StringComparer.Ordinal);
+		var second = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/tdd", omitted);
+
+		await Assert.That(second.Body).DoesNotContain("<!-- include:");
+		await Assert.That(second.Body).Contains("Shared fragment `fragment/agent-logbook-operating-contract` is already included earlier in this batch.");
+		await Assert.That(second.Body.Length).IsLessThan(first.Body.Length / 2);
+	}
+
+	[Test]
 	public async Task A_linked_document_gets_a_reference_key_section()
 	{
 		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");

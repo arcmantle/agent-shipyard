@@ -21,7 +21,7 @@ internal sealed partial class AgentLogbookTools
 
 	/// <summary>
 	/// The complete text of one or more entities, Plan entries, comments, glossaries, terms or instruction sources, current or of one revision.
-	/// Every text is written to its own file. The result is an inline array that has one item for each request, in the order of the requests.
+	/// Small texts (up to 2048 bytes) return inline in <c>body</c>; larger texts are written to files in <c>.agent-logbook/out/</c>. The result is an inline array that has one item for each request, in the order of the requests.
 	/// </summary>
 	public async Task<CallToolResult> ResourceBodyReadAsync(McpServer server, ResourceBodyBatchRequest request, CancellationToken cancellationToken)
 	{
@@ -65,13 +65,13 @@ internal sealed partial class AgentLogbookTools
 			}
 
 			var reference = read.Metadata["reference"]?.GetValue<string>();
-			if (ResultFile.Write(resultRoot, "resource_body", read.Body, "md", reference) is { } file)
+			if (ResultFile.WriteIfLarge(resultRoot, "resource_body", read.Body, "md", reference) is { } file)
 			{
 				node["file"] = new JsonObject { ["path"] = file.Path, ["bytes"] = file.Bytes, ["lines"] = file.Lines, ["format"] = file.Format };
 			}
 			else
 			{
-				// The workspace is read-only: the text returns inline, so a read is never lost.
+				// Small bodies (<= 2048 bytes) and read-only workspaces return the text inline.
 				node["body"] = read.Body;
 			}
 
@@ -173,7 +173,7 @@ internal sealed partial class AgentLogbookTools
 /// <summary>The input of <c>resource_body</c>: the reads to make, each one an entity, a Plan entry, a comment, a glossary, a term or an instruction source.</summary>
 public sealed record ResourceBodyBatchRequest
 {
-	[System.ComponentModel.Description("The reads to make, from 1 to 20. Each item names one resource and its identifier. The result has one item for each, in the same order, and each text is in its own file.")]
+	[System.ComponentModel.Description("The reads to make, from 1 to 20. Each item names one resource and its identifier. The result has one item for each, in the same order: small texts return inline in body, and texts above 2048 bytes are written to their own file.")]
 	public required List<ResourceBodyReadRequest> Requests { get; init; }
 }
 

@@ -50,6 +50,9 @@ public sealed class PostgresInstructionStore(NpgsqlDataSource dataSource) : IIns
 	public Task<RetrievedInstruction> RetrieveAsync(string tenantId, string owner, string version, string key, CancellationToken cancellationToken) =>
 		InstructionStore.RetrieveAsync(dataSource, tenantId, owner, version, key, cancellationToken);
 
+	public Task<RetrievedInstruction> RetrieveAsync(string tenantId, string owner, string version, string key, IReadOnlyList<string>? omitFragments, CancellationToken cancellationToken) =>
+		InstructionStore.RetrieveAsync(dataSource, tenantId, owner, version, key, omitFragments, cancellationToken);
+
 	public Task<InstructionPreview> PreviewAsync(string tenantId, string owner, string version, string key, IReadOnlyList<PreviewInstructionChange?>? changes, CancellationToken cancellationToken) =>
 		InstructionStore.PreviewAsync(dataSource, tenantId, owner, version, key, changes, cancellationToken);
 

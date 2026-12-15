@@ -15,10 +15,16 @@ public static partial class InstructionStore
 	/// <summary>One instruction with its includes expanded.</summary>
 	public static Task<RetrievedInstruction> RetrieveAsync(
 		NpgsqlDataSource dataSource, string tenantId, string owner, string version, string key, CancellationToken cancellationToken = default) =>
+		RetrieveAsync(dataSource, tenantId, owner, version, key, omitFragments: null, cancellationToken);
+
+	/// <summary>One instruction with its includes expanded, omitting fragments already returned earlier in a batch.</summary>
+	public static Task<RetrievedInstruction> RetrieveAsync(
+		NpgsqlDataSource dataSource, string tenantId, string owner, string version, string key, IReadOnlyList<string>? omitFragments, CancellationToken cancellationToken = default) =>
 		RunAsync(dataSource, tenantId, owner, async session =>
 		{
 			var items = await session.ReadItemsAsync(version);
-			return Assemble(version, key, items);
+			var omitted = omitFragments is { Count: > 0 } ? new HashSet<string>(omitFragments, StringComparer.Ordinal) : null;
+			return Assemble(version, key, items, omitFragments: omitted);
 		}, cancellationToken);
 
 	/// <summary>An instruction with pending changes in place of the saved text, with its includes expanded.</summary>
@@ -89,13 +95,13 @@ public static partial class InstructionStore
 	private static SnapshotItem RequireItem(IReadOnlyList<SnapshotItem> items, string version, string key) =>
 		items.FirstOrDefault(item => item.Key == key) ?? throw new InstructionRpcException(NotFound(version, key));
 
-	private static RetrievedInstruction Assemble(string version, string key, IReadOnlyList<SnapshotItem> items, bool structuredErrors = false)
+	private static RetrievedInstruction Assemble(string version, string key, IReadOnlyList<SnapshotItem> items, bool structuredErrors = false, IReadOnlySet<string>? omitFragments = null)
 	{
 		var item = RequireItem(items, version, key);
 		AssembledInstruction assembled;
 		try
 		{
-			assembled = InstructionGraph.Assemble(version, [.. items.Select(candidate => new InstructionItem(candidate.Key, candidate.Kind, candidate.Body))], key);
+			assembled = InstructionGraph.Assemble(version, [.. items.Select(candidate => new InstructionItem(candidate.Key, candidate.Kind, candidate.Body))], key, omitFragments);
 		}
 		catch (InstructionException exception)
 		{

@@ -12,7 +12,11 @@ internal static class InstructionRpcHandlers
 		.Add(InstructionRpc.RetrieveMethod, async call =>
 		{
 			var request = RelationRpcHandlers.Read<RetrieveInstructionRequest>(call, InstructionRpc.RetrieveMethod);
-			return await call.Stores.Instructions.RetrieveAsync(call.Identity.TenantId, call.Identity.UserName, Required(request.Version, "version"), Required(request.Key, "key"), call.CancellationToken);
+			var version = Required(request.Version, "version");
+			var key = Required(request.Key, "key");
+			return request.OmitFragments is { Count: > 0 }
+				? await call.Stores.Instructions.RetrieveAsync(call.Identity.TenantId, call.Identity.UserName, version, key, request.OmitFragments, call.CancellationToken)
+				: await call.Stores.Instructions.RetrieveAsync(call.Identity.TenantId, call.Identity.UserName, version, key, call.CancellationToken);
 		})
 		.Add(InstructionRpc.PreviewMethod, async call =>
 		{

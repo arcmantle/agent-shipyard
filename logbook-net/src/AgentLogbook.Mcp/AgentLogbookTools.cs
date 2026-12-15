@@ -138,7 +138,14 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	public Task<CallToolResult> EntityMoveAsync(McpServer server, [NonEmpty] string entityId, [NonEmpty] string newParentId, CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity move failed.", store => store.MoveEntityAsync(entityId, newParentId, cancellationToken), cancellationToken);
 
-	public Task<CallToolResult> EntityStatusAsync(McpServer server, [NonEmpty] string entityId, [NonEmpty] string status, CancellationToken cancellationToken) =>
+	public Task<CallToolResult> EntityStatusAsync(
+		McpServer server,
+		[NonEmpty] string entityId,
+		[NonEmpty]
+		[AllowedValues("todo", "in-progress", "blocked", "deferred", "done", "draft", "active", "paused", "ready", "approved", "superseded", "current", "archived", "open", "resolved")]
+		[System.ComponentModel.Description("Target status. Valid values by kind: issue (todo, in-progress, blocked, deferred, done); project/epic/version/initiative (draft, active, paused, done); prd (draft, in-progress, approved, superseded); userStory (draft, ready, in-progress, done, superseded); adr (current, superseded, archived); debt (open, resolved, archived); handoff (active, done); plan (draft, in-progress, ready, superseded).")]
+		string status,
+		CancellationToken cancellationToken) =>
 		RunEntityToolAsync(server, "Entity status update failed.", async store =>
 		{
 			await store.GetEntityDetailsAsync(entityId, cancellationToken);

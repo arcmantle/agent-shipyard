@@ -347,8 +347,12 @@ public sealed class HttpStore : IDisposable
 		?? throw new HttpStoreProtocolException(IssueCommentRpc.ListHistoryMethod, "the result is empty.");
 
 	/// <summary>One instruction of a release with its includes expanded. The release is the version of the instruction defaults.</summary>
-	public async Task<RetrievedInstruction> RetrieveInstructionAsync(string version, string key, CancellationToken cancellationToken = default) =>
-		await CallAsync<RetrievedInstruction>(InstructionRpc.RetrieveMethod, new RetrieveInstructionRequest { Version = version, Key = key }, cancellationToken)
+	public Task<RetrievedInstruction> RetrieveInstructionAsync(string version, string key, CancellationToken cancellationToken = default) =>
+		RetrieveInstructionAsync(version, key, omitFragments: null, cancellationToken);
+
+	/// <summary>One instruction of a release with its includes expanded, optionally omitting shared fragments already included earlier in a batch.</summary>
+	public async Task<RetrievedInstruction> RetrieveInstructionAsync(string version, string key, IReadOnlyList<string>? omitFragments, CancellationToken cancellationToken = default) =>
+		await CallAsync<RetrievedInstruction>(InstructionRpc.RetrieveMethod, new RetrieveInstructionRequest { Version = version, Key = key, OmitFragments = omitFragments is { Count: > 0 } ? omitFragments : null }, cancellationToken)
 		?? throw new HttpStoreProtocolException(InstructionRpc.RetrieveMethod, "the result is empty.");
 
 	/// <summary>

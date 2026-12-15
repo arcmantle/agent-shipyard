@@ -37,7 +37,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "instruction_retrieve",
-						Description = BatchNote + "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included. The first text block is JSON metadata; the second is Markdown. A large document is written to a file: the metadata names it, and there is no second block. Read the whole file before use. On failure, stop." + FileNote,
+						Description = BatchNote + "Retrieve the complete instructions for a skill or agent by key. Use this tool when a loader requires instruction_retrieve, such as key skill/start-work. Returns database Markdown with all required fragments included; when several keys are retrieved in one batch, shared fragments are expanded once and referenced in later items. The first text block is JSON metadata; the second is Markdown. A large document is written to a file: the metadata names it, and there is no second block. Read the whole file before use. On failure, stop." + FileNote,
 					}),
 				McpSchemas.CreateTool(
 					tools.InstructionInspectAsync,
@@ -101,7 +101,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions { Name = "entity_move", Description = "Move a tracker entity to a new parent." }),
 				McpSchemas.CreateTool(
 					tools.EntityStatusAsync,
-					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status." }),
+					new McpServerToolCreateOptions { Name = "entity_status", Description = "Update a tracker entity status. Valid values by kind: issue (todo, in-progress, blocked, deferred, done); project/epic/version/initiative (draft, active, paused, done); prd (draft, in-progress, approved, superseded); userStory (draft, ready, in-progress, done, superseded); adr (current, superseded, archived); debt (open, resolved, archived); handoff (active, done); plan (draft, in-progress, ready, superseded)." }),
 				McpSchemas.Create(
 					tools.ResourceListAsync,
 					new McpServerToolCreateOptions
@@ -115,7 +115,7 @@ public static class AgentLogbookMcp
 					new McpServerToolCreateOptions
 					{
 						Name = "resource_body",
-						Description = "Read complete current or historical resource text of one or more resources. Set request.requests to an array of 1 to 20 items; each item sets resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supplies its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. Every text is written to its own file. The result is {results:[...]}, one item for each request in the same order: ok, resource, reference, revision and file (path, bytes, lines, format), or ok false and error. A failed item does not fail the others. Open each file to read the text." + FileNote,
+						Description = "Read complete current or historical resource text of one or more resources. Set request.requests to an array of 1 to 20 items; each item sets resource to entity, planEntry, context, contextTerm, comment, or instructionSource and supplies its identifiers. Instruction source is unexpanded Markdown; use instruction_retrieve for runtime instructions. Small texts (up to 2048 bytes) return inline in body; larger texts are written to their own file. The result is {results:[...]}, one item for each request in the same order: ok, resource, reference, revision, and body or file (path, bytes, lines, format), or ok false and error. A failed item does not fail the others." + FileNote,
 						ReadOnly = true,
 					}),
 				McpSchemas.Create(

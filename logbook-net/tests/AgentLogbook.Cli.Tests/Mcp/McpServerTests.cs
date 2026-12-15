@@ -52,6 +52,8 @@ public class McpServerTests
 		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["instruction_retrieve", "instruction_inspect", "instruction_update", "instruction_reset", "project_identity", "resource_show", "resource_list", "resource_create", "resource_body", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "initiative_bundle", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename", "body_backfill_inspect", "body_backfill"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
+		var statusEnum = tools.Single(tool => tool!["name"]!.GetValue<string>() == "entity_status")!["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
+		await Assert.That(statusEnum).Contains("in-progress").And.Contains("done").And.Contains("todo");
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
 	}
 
@@ -771,7 +773,7 @@ public class McpServerTests
 	private static JsonObject BodyItem(string resource, string name, string value) => new() { ["resource"] = resource, [name] = value };
 
 	[Test]
-	public async Task A_small_text_document_is_written_to_its_own_file()
+	public async Task A_small_text_document_returns_inline_in_body()
 	{
 		var record = Fixtures.Record("issue", "Small body", body: "A short body.");
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
@@ -785,9 +787,8 @@ public class McpServerTests
 		var item = Text(result)["results"]![0]!;
 		await Assert.That(item["ok"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(item["reference"]!.GetValue<string>()).IsEqualTo(record.Reference);
-		var path = item["file"]!["path"]!.GetValue<string>();
-		await Assert.That(SamePath(path)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
-		await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("A short body.");
+		await Assert.That(item["file"]).IsNull();
+		await Assert.That(item["body"]!.GetValue<string>()).IsEqualTo("A short body.");
 	}
 
 	[Test]
@@ -811,10 +812,11 @@ public class McpServerTests
 	}
 
 	[Test]
-	public async Task Several_reads_give_one_file_each_and_a_failed_read_does_not_fail_the_others()
+	public async Task Several_reads_return_small_bodies_inline_and_large_bodies_as_files_and_a_failed_read_does_not_fail_the_others()
 	{
 		var first = Fixtures.Record("issue", "First", body: "First body.");
-		var second = Fixtures.Record("issue", "Second", body: "Second body.", serial: 2);
+		var largeBody = new string('x', 3000);
+		var second = Fixtures.Record("issue", "Second", body: largeBody, serial: 2);
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(first, second));
 		var workspace = NewWorkspace("mcp-batch-body");
 		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
@@ -828,13 +830,13 @@ public class McpServerTests
 		await Assert.That(result["isError"]).IsNull();
 		var items = Text(result)["results"]!.AsArray();
 		await Assert.That(items.Count).IsEqualTo(3);
+		await Assert.That(items[0]!["body"]!.GetValue<string>()).IsEqualTo("First body.");
+		await Assert.That(items[0]!["file"]).IsNull();
 		await Assert.That(items[1]!["ok"]!.GetValue<bool>()).IsFalse();
 		await Assert.That(items[1]!["error"]!.GetValue<string>()).IsNotEmpty();
-		var firstPath = items[0]!["file"]!["path"]!.GetValue<string>();
 		var secondPath = items[2]!["file"]!["path"]!.GetValue<string>();
-		await Assert.That(firstPath).IsNotEqualTo(secondPath);
-		await Assert.That(await File.ReadAllTextAsync(firstPath)).IsEqualTo("First body.");
-		await Assert.That(await File.ReadAllTextAsync(secondPath)).IsEqualTo("Second body.");
+		await Assert.That(SamePath(secondPath)).StartsWith(SamePath(Path.Combine(workspace, ".agent-logbook", "out")));
+		await Assert.That(await File.ReadAllTextAsync(secondPath)).IsEqualTo(largeBody);
 	}
 
 	[Test]

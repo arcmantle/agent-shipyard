@@ -19,6 +19,8 @@ public interface IInstructionStore
 	Task<InstructionResetAllInspection> InspectResetAllAsync(string tenantId, string owner, string version, CancellationToken cancellationToken = default);
 	Task<InstructionResetAllInspection> ResetAllAsync(string tenantId, string owner, ResetInstructionAllRequest request, CancellationToken cancellationToken = default);
 	Task<RetrievedInstruction> RetrieveAsync(string tenantId, string owner, string version, string key, CancellationToken cancellationToken = default);
+	Task<RetrievedInstruction> RetrieveAsync(string tenantId, string owner, string version, string key, IReadOnlyList<string>? omitFragments, CancellationToken cancellationToken = default) =>
+		RetrieveAsync(tenantId, owner, version, key, cancellationToken);
 	Task<InstructionPreview> PreviewAsync(string tenantId, string owner, string version, string key, IReadOnlyList<PreviewInstructionChange?>? changes, CancellationToken cancellationToken = default);
 	Task<InstructionCatalog> ListAsync(string tenantId, string owner, string version, CancellationToken cancellationToken = default);
 	Task<InstructionSourceDocument> ReadSourceAsync(string tenantId, string owner, string version, string key, CancellationToken cancellationToken = default);

@@ -117,8 +117,11 @@ internal sealed partial class AgentLogbookTools
 	public Task<CallToolResult> ResourceShowAsync(McpServer server, ResourceShowBatchRequest request, CancellationToken cancellationToken) =>
 		BatchAsync("resource_show", request.Requests, item => ShowOneAsync(server, item, cancellationToken), item => item.Resource);
 
-	public Task<CallToolResult> InstructionRetrieveAsync(McpServer server, InstructionRetrieveBatchRequest request, CancellationToken cancellationToken) =>
-		BatchAsync("instruction_retrieve", request.Requests, item => InstructionRetrieveOneAsync(server, item.Key, cancellationToken));
+	public Task<CallToolResult> InstructionRetrieveAsync(McpServer server, InstructionRetrieveBatchRequest request, CancellationToken cancellationToken)
+	{
+		var seenFragments = request.Requests is { Count: > 1 } ? new HashSet<string>(StringComparer.Ordinal) : null;
+		return BatchAsync("instruction_retrieve", request.Requests, item => InstructionRetrieveOneAsync(server, item.Key, seenFragments, cancellationToken));
+	}
 
 	public Task<CallToolResult> InstructionInspectAsync(McpServer server, InstructionInspectBatchRequest request, CancellationToken cancellationToken) =>
 		BatchAsync("instruction_inspect", request.Requests, item => InstructionInspectOneAsync(server, item, cancellationToken));

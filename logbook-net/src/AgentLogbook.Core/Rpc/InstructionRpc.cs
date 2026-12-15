@@ -97,6 +97,9 @@ public sealed record RetrieveInstructionRequest
 	public string? Version { get; init; }
 
 	public string? Key { get; init; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public IReadOnlyList<string>? OmitFragments { get; init; }
 }
 
 public sealed record ListInstructionSourcesRequest
