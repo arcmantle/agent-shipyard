@@ -100,6 +100,17 @@ public partial class EmbeddedInstructionTests
 	}
 
 	[Test]
+	public async Task The_retro_skill_reviews_a_session_and_only_the_user_can_start_it()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+
+		var retro = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/retro").Body;
+
+		await Assert.That(retro).Contains("disable-model-invocation: true").And.Contains("retrospective").And.Contains("**Tool economy**");
+		await Assert.That(retro).Contains("Present these candidates to the user, in order of severity.");
+	}
+
+	[Test]
 	public async Task The_orchestrate_skill_sends_each_issue_to_a_subagent_that_uses_start_work_and_does_not_ship_the_loop_to_the_user()
 	{
 		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
