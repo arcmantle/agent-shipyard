@@ -75,6 +75,7 @@ public static class CliApp
 		new KanbanCommand(),
 		new PluginInstallCommand(),
 		new PluginExportCommand(),
+		new Instruction.InstructionProposeCommand(),
 		new HelpCommand(),
 		new SchemaCommand(),
 		new CapabilitiesCommand(),

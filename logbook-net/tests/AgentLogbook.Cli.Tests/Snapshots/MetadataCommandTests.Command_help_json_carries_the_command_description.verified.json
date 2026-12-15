@@ -209,6 +209,13 @@
       ]
     },
     {
+      "name": "instruction propose",
+      "summary": "Propose your local skill, agent and fragment changes to the upstream repository as a pull request.",
+      "usage": [
+        "alog instruction propose [--repo \u003Cowner/name\u003E] [--key \u003Ckey\u003E] [--reason \u003Ctext\u003E] [--yes]"
+      ]
+    },
+    {
       "name": "help",
       "summary": "Show general or command-specific help.",
       "usage": [

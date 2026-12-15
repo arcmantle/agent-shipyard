@@ -52,7 +52,7 @@ If the version of the installed plugin differs from the tool version, the MCP se
 ## Included
 
 - An issue-first Agent Logbook custom agent for scoped implementation work.
-- Skills for planning, issue breakdown, test-driven development, implementation, handoff, next-work selection, and orchestration of a whole initiative with subagents.
+- Skills for planning, issue breakdown, test-driven development, implementation, handoff, next-work selection, orchestration of a whole initiative with subagents, and sending your local skill improvements upstream as a pull request (`alog instruction propose`).
 - MCP tools for initiatives, PRDs, user stories, issues, ADRs, project context, relations, and comments.
 - A shared language standard and operating contract for consistent agent behavior.
 

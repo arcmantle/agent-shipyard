@@ -122,6 +122,23 @@ public static partial class InstructionBuilder
 		return json.ToString();
 	}
 
+	/// <summary>The path below the plugin folder of the source file of each key, for example <c>skill/tdd</c> to <c>skills/tdd/SKILL.md</c>. Agents are included.</summary>
+	public static IReadOnlyDictionary<string, string> SourcePaths(IEnumerable<InstructionSourceFile> files)
+	{
+		ArgumentNullException.ThrowIfNull(files);
+		var byPath = files.ToDictionary(file => file.Path, file => file.Content, StringComparer.Ordinal);
+		var paths = DeriveSkillDocuments(byPath).ToDictionary(document => document.Key, document => document.Path, StringComparer.Ordinal);
+		foreach (var agent in Agents)
+		{
+			paths[agent.Key] = agent.Path;
+		}
+
+		return paths;
+	}
+
+	/// <summary>The path of a new fragment below the plugin folder: <c>fragment/tdd/notes</c> gives <c>skills/tdd/notes.md</c>.</summary>
+	public static string FragmentPath(string key) => SkillsFolder + key["fragment/".Length..] + ".md";
+
 	private sealed record Document(string Path, string Key, InstructionKind Kind, string Content);
 
 	private static List<Document> DeriveSkillDocuments(Dictionary<string, string> byPath)

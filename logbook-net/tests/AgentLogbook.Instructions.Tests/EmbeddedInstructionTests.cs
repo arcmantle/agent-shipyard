@@ -89,6 +89,17 @@ public partial class EmbeddedInstructionTests
 	}
 
 	[Test]
+	public async Task The_propose_improvements_skill_asks_the_user_before_it_opens_a_pull_request()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+
+		var skill = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/propose-improvements").Body;
+
+		await Assert.That(skill).Contains("alog instruction propose").And.Contains("--yes").And.Contains("no local change");
+		await Assert.That(skill).Contains("Do not run the command with `--yes` on your own judgment");
+	}
+
+	[Test]
 	public async Task The_orchestrate_skill_sends_each_issue_to_a_subagent_that_uses_start_work_and_does_not_ship_the_loop_to_the_user()
 	{
 		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");

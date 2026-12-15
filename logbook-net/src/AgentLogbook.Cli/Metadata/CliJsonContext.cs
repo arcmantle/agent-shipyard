@@ -27,6 +27,7 @@ namespace AgentLogbook.Cli.Metadata;
 [JsonSerializable(typeof(AgentLogbook.Cli.Export.SingleFileExportToFile))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Host.HostOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Init.InitCommand.InitOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Instruction.InstructionProposeCommand.InstructionProposeOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Kanban.KanbanServerInfo))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Kanban.StopKanbanServerResult))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Metadata.CapabilitiesPayload))]

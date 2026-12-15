@@ -536,6 +536,15 @@ The plugin works with Claude Code, GitHub Copilot, Codex and Antigravity. `Plugi
 
 Vectors: `contract/test-vectors/instructions.json` is static data. It runs in `tests/AgentLogbook.Instructions.Tests`.
 
+### instruction propose
+
+`instruction propose [--repo <owner/name>] [--key <key>] [--reason <text>] [--yes]` (`Instruction/InstructionProposeCommand.cs`) sends the local changes of skills, agents and fragments to the upstream repository (default `arcmantle/agent-shipyard`) as a pull request. It works only when a local change exists: it lists the instructions whose source type is `override` or `personal`, and keeps an override only when its text differs from the default (`instruction compare`).
+
+- Without `--yes` it sends nothing. It prints the selected instructions, the skipped ones with the reason, and the diff (`git diff --no-index` of the default against the local text).
+- With `--yes` (and the required `--reason`) it clones the upstream repository to a temporary folder with `gh`, and writes each changed file to `logbook-net/plugin/<path>`. `InstructionBuilder.SourcePaths` maps a key to its file, and a new personal fragment becomes a new file. It regenerates `plugins/agent-logbook` with the plugin export, at the version that the clone already has. It commits, pushes (to `origin` with push access, else to a fork of the login), and opens the pull request with `gh pr create`. The clone is deleted at the end.
+- It skips an instruction whose upstream file no longer equals the default that the edit started from, so it never overwrites an upstream change. It skips a new fragment whose path exists upstream.
+- Tests (`InstructionProposeCommandTests`) replace git and gh with a fake runner. The skill `propose-improvements` (`plugin/skills/propose-improvements`) guides an agent: judge the diff, ask the user, then run the command.
+
 ## Instruction defaults and reads
 
 The Local API host installs the embedded defaults of its tool version, and the Development API host installs the development release of them (`<version>-dev.<sha256>`, see below), when they start (`InstructionDefaultsStore.ImportAsync` in `AgentLogbook.Storage.Postgres`, after the schema set-up). A release never changes: the same version with other items fails the start with `Instruction bundle is immutable: <version>`. A deployment with a schema owner role passes it as `role`. The read methods are `retrieveInstruction`, `previewInstruction`, `listInstructionSources` and `readInstructionSource`. The editing methods are in the next section. History, restore and reset follow after it.

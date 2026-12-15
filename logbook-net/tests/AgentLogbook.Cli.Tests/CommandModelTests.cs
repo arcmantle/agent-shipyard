@@ -10,7 +10,7 @@ public class CommandModelTests
 		var model = CommandModel.Walk(CliApp.Catalog.Root);
 
 		await Assert.That(model.Select(command => command.Id)).IsEquivalentTo(
-			["cli:(default)", "cli:project", "cli:project add", "cli:project list", "cli:project remove", "cli:project block", "cli:project unblock", "cli:settings", "cli:settings get", "cli:settings set", "cli:init", "cli:current-tenant", "cli:list-tenants", "cli:delete-tenant", "cli:auth", "cli:auth list", "cli:auth login", "cli:auth logout", "cli:auth status", "cli:auth switch", "cli:cloud", "cli:cloud migrate", "cli:import-legacy", "cli:export", "cli:import", "cli:sql", "cli:start", "cli:stop", "cli:status", "cli:kanban", "cli:plugin", "cli:plugin install", "cli:plugin export", "cli:help", "cli:schema", "cli:capabilities"]);
+			["cli:(default)", "cli:project", "cli:project add", "cli:project list", "cli:project remove", "cli:project block", "cli:project unblock", "cli:settings", "cli:settings get", "cli:settings set", "cli:init", "cli:current-tenant", "cli:list-tenants", "cli:delete-tenant", "cli:auth", "cli:auth list", "cli:auth login", "cli:auth logout", "cli:auth status", "cli:auth switch", "cli:cloud", "cli:cloud migrate", "cli:import-legacy", "cli:export", "cli:import", "cli:sql", "cli:start", "cli:stop", "cli:status", "cli:kanban", "cli:plugin", "cli:plugin install", "cli:plugin export", "cli:instruction", "cli:instruction propose", "cli:help", "cli:schema", "cli:capabilities"]);
 		await Assert.That(model.Where(command => command.Path.Count == 1).Select(command => command.Id))
 			.IsEquivalentTo(CliApp.Catalog.Specs.Select(spec => $"cli:{spec.Name.Split(' ')[0]}").Distinct());
 	}
