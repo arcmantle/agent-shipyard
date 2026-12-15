@@ -326,7 +326,7 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	/// The next-in-line available issues of the initiative that contains the scope (at most <paramref name="limit"/>), and every blocked issue with its open blockers.
 	/// Both lists sort the most unblocking first, then by issue ID. Each item names the issues that it unblocks.
 	/// </summary>
-	private async Task<CallToolResult> EntityNextWorkOneAsync(McpServer server, [NonEmpty] string scopeId, CancellationToken cancellationToken, [Range(1, 20)] int limit = 5)
+	private async Task<CallToolResult> EntityNextWorkOneAsync(McpServer server, [NonEmpty] string scopeId, CancellationToken cancellationToken, [Range(1, 20)] int limit = 5, bool waves = false)
 	{
 		if (string.IsNullOrEmpty(scopeId) || limit is < 1 or > 20)
 		{
@@ -344,12 +344,20 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 				.ThenBy(item => item.Issue.Id, StringComparer.Ordinal);
 			static JsonObject Item(NextWorkItem item) => McpJson.Object(("issue", WithReads(item.Issue)), ("unfinishedUnblockCount", item.Unblocks.Count), ("blockers", item.Blockers), ("unblocks", item.Unblocks));
 			var candidates = Sorted(work.Available).Take(limit).ToList();
-			return Result(McpJson.Object(
+			var answer = McpJson.Object(
 				("initiative", WithReads(work.Initiative)),
 				("available", McpJson.List(candidates.Select(Item))),
 				("blocked", McpJson.List(Sorted(work.Blocked).Select(Item))),
 				("counts", McpJson.Object(("available", work.Available.Count), ("blocked", work.Blocked.Count))),
-				("hasMore", work.Available.Count > candidates.Count)), "entity_next_work", scopeId);
+				("hasMore", work.Available.Count > candidates.Count));
+			if (waves)
+			{
+				var plan = work.PlanWaves();
+				answer["waves"] = McpJson.List(plan.Waves.Select(wave => (JsonNode?)McpJson.List(wave.Select(reference => (JsonNode?)JsonValue.Create(reference)))));
+				answer["unplaced"] = McpJson.List(plan.Unplaced.Select(reference => (JsonNode?)JsonValue.Create(reference)));
+			}
+
+			return Result(answer, "entity_next_work", scopeId);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{

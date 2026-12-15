@@ -121,6 +121,8 @@ public partial class EmbeddedInstructionTests
 		await Assert.That(bundle.Items.Single(item => item.Key == "skill/orchestrate").Kind).IsEqualTo(InstructionKind.Skill);
 		await Assert.That(orchestrate).Contains("`start-work`").And.Contains("skill/start-work").And.Contains("Check every finished issue for gaps");
 		await Assert.That(orchestrate).Contains("Do not ask the user to confirm");
+		await Assert.That(orchestrate).Contains("`waves`").And.Contains("unplaced");
+		await Assert.That(orchestrate).Contains("**gap checker**").And.Contains("**completeness checker**").And.Contains("read-only subagent");
 	}
 
 	[Test]

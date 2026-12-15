@@ -133,7 +133,7 @@ internal sealed partial class AgentLogbookTools
 		BatchAsync("relation_query", request.Requests, item => RelationQueryOneAsync(server, item.EntityId, cancellationToken, item.Direction, item.Types));
 
 	public Task<CallToolResult> EntityNextWorkAsync(McpServer server, EntityNextWorkBatchRequest request, CancellationToken cancellationToken) =>
-		BatchAsync("entity_next_work", request.Requests, item => EntityNextWorkOneAsync(server, item.ScopeId, cancellationToken, item.Limit ?? 5));
+		BatchAsync("entity_next_work", request.Requests, item => EntityNextWorkOneAsync(server, item.ScopeId, cancellationToken, item.Limit ?? 5, item.Waves ?? false));
 
 	public Task<CallToolResult> ContextSearchAsync(McpServer server, ContextSearchBatchRequest request, CancellationToken cancellationToken) =>
 		BatchAsync("context_search", request.Requests, item => ContextSearchOneAsync(server, cancellationToken, item.Query, item.View, item.TermsOnly ?? false));
@@ -220,6 +220,9 @@ public sealed record EntityNextWorkItem
 	[System.ComponentModel.Description("The most available candidates to return, 1 to 20. Default: 5.")]
 	[System.ComponentModel.DataAnnotations.Range(1, 20)]
 	public int? Limit { get; init; }
+
+	[System.ComponentModel.Description("Also return the order of work: waves (lists of issue references; wave 1 is every available issue, a later wave holds the issues whose blockers are all in earlier waves) and unplaced (issues that wait for a blocker outside the initiative or in a cycle). Default: false.")]
+	public bool? Waves { get; init; }
 }
 
 /// <summary>The input of <c>context_search</c>: the reads to make.</summary>

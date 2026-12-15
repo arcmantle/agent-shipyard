@@ -381,7 +381,7 @@ Two examples:
 More properties of the MCP server:
 
 - The `reads` of an entity name `resource_body` and `relation_query`. The `details` read is the command line `alog tool resource_show <json>` for the same entity: `{ "command": "alog", "arguments": ["tool", "resource_show", "<json input>"] }`.
-- `entity_next_work` returns `initiative`, `available` (at most `limit` candidates), `blocked` (every unfinished issue with open blockers), `counts` and `hasMore`. Each item has `issue`, `unfinishedUnblockCount`, `blockers` and `unblocks`, the same data that the removed `next-work` command printed. `NextWork` (`AgentLogbook.Client`) derives it. `McpServerTests` covers it.
+- `entity_next_work` returns `initiative`, `available` (at most `limit` candidates), `blocked` (every unfinished issue with open blockers), `counts` and `hasMore`. With `waves: true` it also returns `waves` and `unplaced` (`NextWork.PlanWaves`: layers of the unfinished issues by their open blockers, and the issues that no layer can reach). Each item has `issue`, `unfinishedUnblockCount`, `blockers` and `unblocks`, the same data that the removed `next-work` command printed. `NextWork` (`AgentLogbook.Client`) derives it. `McpServerTests` covers it.
 - `context_search` with `termsOnly: true` returns only `query`, `view`, `conflictsOnly`, `terms` and `duplicateTerms`. It does not return the `shared` and `initiatives` sections. This is the filter of the removed `context search --terms-only` command.
 - The tool list has no `execution` field and no `$schema` in the tool schemas.
 - The text of a tool result escapes quotes as `\u0022`. It is the same JSON. `structuredContent` is equal.

@@ -8,6 +8,9 @@ public sealed class NextWorkException(string message) : Exception(message);
 /// <summary>An unfinished issue of an initiative, its open blockers, and the unfinished issues that wait for it.</summary>
 public sealed record NextWorkItem(EntityRecord Issue, IReadOnlyList<string> Blockers, IReadOnlyList<string> Unblocks);
 
+/// <summary>The unfinished issues of an initiative in order of work: the references of each wave, and the references that no wave can reach.</summary>
+public sealed record NextWorkWaves(IReadOnlyList<IReadOnlyList<string>> Waves, IReadOnlyList<string> Unplaced);
+
 /// <summary>The unfinished issues of an initiative, split into available and blocked work. The store has no method for it: the client derives it.</summary>
 public sealed record NextWork(EntityRecord Initiative, IReadOnlyList<NextWorkItem> Available, IReadOnlyList<NextWorkItem> Blocked)
 {
@@ -21,6 +24,32 @@ public sealed record NextWork(EntityRecord Initiative, IReadOnlyList<NextWorkIte
 		var bundle = await store.GetInitiativeBundleAsync(initiative.Id, cancellationToken);
 		var issues = await store.QueryEntitiesAsync(new QueryEntitiesRequest { Kind = "issue" }, cancellationToken);
 		return Derive(bundle, issues.OpenBlockers ?? new Dictionary<string, IReadOnlyList<string>>());
+	}
+
+	/// <summary>
+	/// Layers the unfinished issues into waves. Wave 1 is every available issue. Wave N holds the issues whose open blockers are all in earlier waves.
+	/// An issue that waits for a blocker that is not an unfinished issue of this initiative, or that is part of a blocker cycle, is listed as unplaced.
+	/// </summary>
+	public NextWorkWaves PlanWaves()
+	{
+		var items = Available.Concat(Blocked).ToDictionary(item => item.Issue.Reference, StringComparer.Ordinal);
+		var placed = new HashSet<string>(StringComparer.Ordinal);
+		var waves = new List<IReadOnlyList<string>>();
+		var remaining = items.Values.Select(item => item.Issue.Reference).Order(StringComparer.Ordinal).ToList();
+		while (remaining.Count > 0)
+		{
+			var wave = remaining.Where(reference => items[reference].Blockers.All(placed.Contains)).ToList();
+			if (wave.Count == 0)
+			{
+				break;
+			}
+
+			waves.Add(wave);
+			placed.UnionWith(wave);
+			remaining = [.. remaining.Where(reference => !placed.Contains(reference))];
+		}
+
+		return new NextWorkWaves(waves, remaining);
 	}
 
 	/// <summary>Walks up the structural parents of the scope until it reaches an initiative.</summary>

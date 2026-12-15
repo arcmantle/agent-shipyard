@@ -580,6 +580,51 @@ public class McpServerTests
 	}
 
 	[Test]
+	public async Task Next_work_with_waves_orders_every_unfinished_issue_and_lists_the_issues_that_no_wave_can_reach()
+	{
+		var initiative = Fixtures.Record("initiative", "Work", "draft", serial: 1);
+		var blocker = Fixtures.Record("issue", "Blocker", serial: 2);
+		var free = Fixtures.Record("issue", "Free", serial: 3);
+		var parent = Fixtures.Record("issue", "Parent", serial: 4);
+		var child = Fixtures.Record("issue", "Child", serial: 5);
+		var stray = Fixtures.Record("issue", "Stray", serial: 6);
+		var stores = new ScriptedStores();
+		stores.EntityScript
+			.Returns(nameof(IEntityStore.QueryRelationsAsync), new EntityRelations(initiative.ToSummary(), [], [], []))
+			.Returns(
+				nameof(IEntityStore.GetInitiativeBundleAsync),
+				new InitiativeBundle(initiative, [blocker, free, parent, child, stray], [], [], [], [blocker, free, parent, child, stray], [], [new InitiativeSubIssueLink(parent, child)], [], [], []))
+			.Returns(
+				nameof(IEntityStore.QueryAsync),
+				new QueryEntitiesResult([], 0)
+				{
+					OpenBlockers = new Dictionary<string, IReadOnlyList<string>>
+					{
+						[parent.Reference] = [blocker.Reference],
+						[stray.Reference] = ["ISS_OUTSIDE"],
+					},
+				});
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work-waves"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var answer = ReadResult(await mcp.CallToolAsync("entity_next_work", OneRead(("scopeId", initiative.Reference), ("limit", 1), ("waves", true))));
+		var work = answer["file"] is { } file ? JsonNode.Parse(await File.ReadAllTextAsync(file["path"]!.GetValue<string>()))! : answer;
+		var without = ReadResult(await mcp.CallToolAsync("entity_next_work", OneRead(("scopeId", initiative.Reference))));
+		var withoutWork = without["file"] is { } withoutFile ? JsonNode.Parse(await File.ReadAllTextAsync(withoutFile["path"]!.GetValue<string>()))! : without;
+
+		static string[] References(JsonNode? list) => [.. list!.AsArray().Select(reference => reference!.GetValue<string>())];
+		var waves = work["waves"]!.AsArray();
+		await Assert.That(waves.Count).IsEqualTo(2);
+		// The limit of 1 does not shorten the waves.
+		await Assert.That(References(waves[0])).IsEquivalentTo([blocker.Reference, free.Reference, child.Reference]);
+		await Assert.That(References(waves[1])).IsEquivalentTo([parent.Reference]);
+		await Assert.That(References(work["unplaced"])).IsEquivalentTo([stray.Reference]);
+		await Assert.That(withoutWork["waves"]).IsNull();
+		await Assert.That(withoutWork["unplaced"]).IsNull();
+	}
+
+	[Test]
 	public async Task Context_search_with_terms_only_leaves_out_the_glossary_sections()
 	{
 		static ContextRecord Glossary(string key, string scopeKind, string title) =>

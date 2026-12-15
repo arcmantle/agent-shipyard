@@ -148,12 +148,13 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 **Kind:** Read.
 
-- MCP: `entity_next_work({ request: { requests: [{ scopeId, limit? }] } })`.
+- MCP: `entity_next_work({ request: { requests: [{ scopeId, limit?, waves? }] } })`.
 - CLI: `alog tool entity_next_work '{"request":{"requests":[{"scopeId":"<initiativeOrDescendantId>"}]}}'`.
 - The operation resolves the requested scope to its owning initiative. It returns up to five next-in-line candidates by default. Set `limit` from one to 20 only when a different candidate count is needed. The limit applies to `available` only.
 - Each response contains `initiative`, `available`, `blocked`, `counts`, and `hasMore`. `blocked` contains every unfinished issue that has open blockers. `counts.available` and `counts.blocked` are initiative-wide totals. `hasMore` means that other available issues exist outside the returned list. There is no server recommendation.
 - Candidates use descending `unfinishedUnblockCount`, then ascending immutable issue ID. Blocked issues use the same order. Each item contains issue summary metadata, body-read references, its unfinished-unblock count, `blockers` (the references of its open blockers and unfinished decomposed children), and `unblocks` (the references of the unfinished issues that wait for it). Availability and parent-child blocker rules remain unchanged.
 - The calling skill chooses the recommendation from these candidates. Follow finalist body-read references only when authored outcomes are needed for comparison. Do not read every available issue or increase the limit only because `hasMore` is true.
+- Set `waves` to `true` to get the order of work. The response then also has `waves` (lists of issue references: wave 1 is every available issue, and a later wave holds the issues whose open blockers are all in earlier waves) and `unplaced` (the references of the issues that wait for a blocker outside the initiative or in a blocker cycle). `limit` does not shorten `waves`. Use it to plan parallel and sequential work. A wave says only that the blocker links allow the issues to run together. It does not say that their code areas are independent.
 - Zero available issues with a positive blocked count means blocked work. Both counts at zero mean that no unfinished, non-deferred issues remain. Use the `blockers` of each `blocked` item for blocker diagnostics.
 - Reads use current work state, not a snapshot. Read again after work-state changes. Invalid limits return errors without partial candidates. Keep the same project, tenant, and database selection for the CLI.
 
