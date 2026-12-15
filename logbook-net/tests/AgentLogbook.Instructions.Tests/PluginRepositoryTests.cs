@@ -29,7 +29,10 @@ public class PluginRepositoryTests
 		var package = PluginPackage.Create(Version);
 
 		var server = ReadJson(package, "mcp_config.json").GetProperty("mcpServers").EnumerateObject().Single();
-		await Assert.That(server.Name).IsEqualTo(PluginPackage.McpServerName);
+		await Assert.That(server.Name).IsEqualTo(PluginPackage.AntigravityMcpServerName);
+		// Antigravity rejects every tool when the plugin, the server and the longest tool name make a name outside this pattern.
+		var longestTool = "plan_entry_entity_unlink";
+		await Assert.That($"mcp_{PluginPackage.PluginName}_{server.Name}_{longestTool}").Matches("^[a-zA-Z0-9_-]{1,64}$");
 		await Assert.That(server.Value.GetProperty("command").GetString()).IsEqualTo("alog");
 		await Assert.That(server.Value.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 		await Assert.That(server.Value.TryGetProperty("type", out _)).IsFalse();

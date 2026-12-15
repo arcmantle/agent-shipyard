@@ -145,7 +145,7 @@ public partial class PluginPackageTests
 		await Assert.That(server.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 		await Assert.That(Read(package, "mcp.json")).DoesNotContain("dnx");
 
-		var antigravityServer = ReadJson(package, "mcp_config.json").GetProperty("mcpServers").GetProperty(PluginPackage.McpServerName);
+		var antigravityServer = ReadJson(package, "mcp_config.json").GetProperty("mcpServers").GetProperty(PluginPackage.AntigravityMcpServerName);
 		await Assert.That(antigravityServer.GetProperty("command").GetString()).IsEqualTo("alog");
 		await Assert.That(antigravityServer.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()!).ToArray()).IsEquivalentTo(["--mcp"]);
 	}

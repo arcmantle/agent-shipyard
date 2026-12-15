@@ -19,6 +19,11 @@ public sealed partial class PluginPackage
 {
 	public const string PluginName = "agent-logbook";
 	public const string McpServerName = "com.arcmantle.shipyard/agent-logbook";
+	/// <summary>
+	/// The server name in <c>mcp_config.json</c>. Antigravity makes a tool name from the plugin, the server and the tool (<c>mcp_&lt;plugin&gt;_&lt;server&gt;_&lt;tool&gt;</c>) and rejects a name outside <c>^[a-zA-Z0-9_-]{1,64}$</c>.
+	/// <see cref="McpServerName"/> has a dot and a slash, so with it Antigravity drops every tool of the server. This name has only allowed characters.
+	/// </summary>
+	public const string AntigravityMcpServerName = "agent-logbook";
 	public const string McpCommand = "alog";
 	public const string McpArgument = "--mcp";
 	public const string PluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
@@ -181,7 +186,7 @@ public sealed partial class PluginPackage
 	{
 		["mcpServers"] = new JsonObject
 		{
-			[McpServerName] = new JsonObject
+			[AntigravityMcpServerName] = new JsonObject
 			{
 				["command"] = McpCommand,
 				["args"] = new JsonArray(McpArgument),

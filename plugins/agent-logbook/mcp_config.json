@@ -1,6 +1,6 @@
 {
 	"mcpServers": {
-		"com.arcmantle.shipyard/agent-logbook": {
+		"agent-logbook": {
 			"command": "alog",
 			"args": [
 				"--mcp"
