@@ -25,7 +25,7 @@ internal static class ToolCommand
 		  alog tool <name> --schema           Show the input schema of a tool.
 		  alog tool <name> [<json> | -]       Run a tool. The input is a JSON object, or - for the standard input. No input is {}.
 
-		The names and the input are the same as in the MCP server. A large result is written to a file in .agent-logbook/out/, and the output is the description of the file.
+		The names and the input are the same as in the MCP server. A read tool takes {"request":{"requests":[{...}, ...]}}: from 1 to 20 reads in one call, and the result has one item for each. A large result is written to a file in .agent-logbook/out/, and the output is the description of the file.
 		""";
 
 	public static async Task<int> RunAsync(

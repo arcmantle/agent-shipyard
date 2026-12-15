@@ -89,6 +89,19 @@ public partial class EmbeddedInstructionTests
 	}
 
 	[Test]
+	public async Task The_orchestrate_skill_sends_each_issue_to_a_subagent_that_uses_start_work_and_does_not_ship_the_loop_to_the_user()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+		InstructionKeys.Normalize(bundle);
+
+		var orchestrate = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/orchestrate").Body;
+
+		await Assert.That(bundle.Items.Single(item => item.Key == "skill/orchestrate").Kind).IsEqualTo(InstructionKind.Skill);
+		await Assert.That(orchestrate).Contains("`start-work`").And.Contains("skill/start-work").And.Contains("Check every finished issue for gaps");
+		await Assert.That(orchestrate).Contains("Do not ask the user to confirm");
+	}
+
+	[Test]
 	public async Task A_release_version_is_the_given_version()
 	{
 		await Assert.That(EmbeddedInstructions.CreateBundle("3.4.5").Version).IsEqualTo("3.4.5");
