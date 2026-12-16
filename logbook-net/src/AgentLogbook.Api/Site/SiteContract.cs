@@ -26,7 +26,8 @@ internal sealed record SiteOperation(
 	Type? Body = null,
 	string Method = "GET",
 	Type? Failure = null,
-	string ContentType = "application/json");
+	string ContentType = "application/json",
+	bool IncludeCommonQuery = true);
 
 /// <summary>Adds the contract of a site route to its endpoint, where the OpenAPI document of the API reads it.</summary>
 internal static class SiteOperationExtensions
@@ -114,7 +115,16 @@ internal sealed record ProjectChangeEvent(
 internal sealed record ProjectMutationResponse(ProjectChangeEvent Event, JsonElement? Result);
 
 /// <summary>The body of <c>GET /site-config.json</c>. <paramref name="DbPath"/> is empty: this host has no database file, and the website does not use the value.</summary>
-internal sealed record SiteConfig(IReadOnlyList<AgentLogbook.Core.Rpc.TenantSummary> AvailableTenants, string CurrentTenant, string DbPath);
+internal sealed record SiteConfig(IReadOnlyList<AgentLogbook.Core.Rpc.TenantSummary> AvailableTenants, string CurrentTenant, string DbPath, bool LocalEditor);
+
+/// <summary>An event of <c>GET /events</c> that says an external editor saved a canvas script. The website then loads the script again.</summary>
+internal sealed record CanvasScriptChangedEvent(string Type, string Category, string ScriptId, string UpdatedAt, string At);
+
+/// <summary>The body of <c>POST /api/themes/scripts/{id}/open-editor</c>: <paramref name="Editor"/> is <c>zed</c> or <c>vscode</c>.</summary>
+internal sealed record OpenCanvasEditorRequest(string Editor);
+
+/// <summary>The answer of <c>POST /api/themes/scripts/{id}/open-editor</c>.</summary>
+internal sealed record OpenCanvasEditorResponse(string Folder, string File);
 
 /// <summary>The first event of <c>GET /events</c>. The data of every later event is a <see cref="ProjectChangeEvent"/>.</summary>
 internal sealed record SiteConnectedEvent(string Type, string At);

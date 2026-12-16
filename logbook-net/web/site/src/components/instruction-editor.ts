@@ -265,7 +265,7 @@ export class InstructionEditor extends LitElement {
 		border: 1px solid var(--border);
 		border-radius: 6px;
 		background: var(--surface);
-		box-shadow: 0 4px 16px #0002;
+		box-shadow: 0 4px 16px var(--shadow);
 	}
 	.picker input {
 		width: 100%;
@@ -298,6 +298,21 @@ export class InstructionEditor extends LitElement {
 		--bn-colors-editor-text: var(--text);
 		--bn-colors-menu-background: var(--surface);
 		--bn-colors-menu-text: var(--text);
+		--bn-colors-tooltip-background: var(--surface-strong);
+		--bn-colors-tooltip-text: var(--text);
+		--bn-colors-hovered-background: var(--surface-muted);
+		--bn-colors-hovered-text: var(--text);
+		--bn-colors-selected-background: var(--accent-soft);
+		--bn-colors-selected-text: var(--text);
+		--bn-colors-disabled-background: var(--surface-muted);
+		--bn-colors-disabled-text: var(--muted);
+		--bn-colors-border: var(--border);
+		--bn-colors-side-menu: var(--muted);
+		--bn-colors-highlights-blue-background: var(--accent-soft);
+		--bn-colors-highlights-blue-text: var(--accent);
+		--bn-color-shadow: var(--shadow);
+		--bn-shadow-medium: 0 4px 16px var(--shadow);
+		--bn-shadow-light: 0 2px 8px var(--shadow);
 		font-family: inherit;
 	}
 	.bn-editor {

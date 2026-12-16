@@ -1,5 +1,6 @@
 import { computed, signal } from "@lit-labs/signals";
 import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
+import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayout } from "./shell-layout.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
 import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type ViewMode } from "../models.js";
@@ -22,6 +23,8 @@ const PLAN_CURRENT_GROUPS = [
 
 type PlanCurrentGroupKey = (typeof PLAN_CURRENT_GROUPS)[number]["key"];
 export type SiteInstructionResetAllInspection = InstructionResetAllInspection & { confirmationToken: string; expiresAt: string };
+export type LiveSyncStatus = "connected" | "reconnecting" | "offline";
+
 export class InstructionResetRefreshError extends Error {}
 
 /** The message of a failed instruction request. A refusal with structured error data also names its reason (and the key of an include failure). */
@@ -286,6 +289,16 @@ export class AgentLogbookStore {
 		this.stopLiveUpdates();
 		this.writeRoute(this.currentRoute());
 		await this.loadInstructionCatalog();
+	}
+
+	public openThemes() {
+		if (!this.allowInstructionNavigation(() => { this.openThemes(); })) return;
+		this.activePage.set("themes");
+		this.selectedId.set(null);
+		this.selectedInitiativeId.set(null);
+		this.selectedNestedTarget.set(null);
+		this.stopLiveUpdates();
+		this.writeRoute(this.currentRoute());
 	}
 
 	public selectInstructionCategory(category: InstructionKind, options: { writeRoute?: boolean } = {}) {
@@ -647,10 +660,14 @@ export class AgentLogbookStore {
 	public cascadeAvailableWidth = signal<number>(0);
 	public cascadeWindowStart = signal<number | null>(null);
 	public reRootTrail = signal<string[][]>([]);
-	public railCollapsed = signal<boolean>(false);
-	public masterCollapsedOverride = signal<boolean | null>(null);
+	protected readonly persistedShellLayout = readShellLayout();
+	public railCollapsed = signal<boolean>(this.persistedShellLayout.railCollapsed);
+	public masterCollapsedOverride = signal<boolean | null>(this.persistedShellLayout.masterCollapsed);
+	public masterWidth = signal<number>(this.persistedShellLayout.masterWidth);
 	public collapsedEpicIdsByProject = signal<Map<string, Set<string>>>(new Map());
 	public syncLabel = signal("loading");
+	/** State of the live /events connection, shown in the rail footer. */
+	public liveSyncStatus = signal<LiveSyncStatus>("offline");
 	public errorMessage = signal<string | null>(null);
 	public activeView = signal<ViewMode>("overview");
 	public activePage = signal<PageMode>("list");
@@ -1566,6 +1583,7 @@ export class AgentLogbookStore {
 		}
 
 		this.connected = false;
+		this.liveSyncStatus.set("offline");
 		this.cancelInitiativeTabPrefetch();
 		window.removeEventListener("hashchange", this.onBrowserNavigation);
 		window.removeEventListener("popstate", this.onPopState);
@@ -1753,6 +1771,7 @@ export class AgentLogbookStore {
 		this.contextTab.set("all");
 		this.selectedContextInitiativeId.set(null);
 		this.activePage.set("list");
+		this.ensureLiveUpdates();
 		this.writeRoute(this.currentRoute());
 		if (section === "adrs") {
 			void this.loadProjectAdrs();
@@ -1871,6 +1890,7 @@ export class AgentLogbookStore {
 			this.selectedInitiativeId.set(null);
 			this.selectedId.set(null);
 			this.activePage.set("list");
+			this.ensureLiveUpdates();
 			this.contextTab.set(target.scopeRef ? "initiatives" : "global");
 			this.selectedContextInitiativeId.set(target.scopeRef ?? null);
 			this.selectedNestedTarget.set(target.type === "context"
@@ -1934,6 +1954,7 @@ export class AgentLogbookStore {
 		this.selectedId.set(entityId);
 		this.selectedNestedTarget.set(target);
 		this.activePage.set("entity");
+		this.ensureLiveUpdates();
 		this.writeRoute(this.currentRoute());
 		void this.loadEntityDetail(entityId);
 		if (this.entityForId(entityId)?.kind === "issue") {
@@ -1972,11 +1993,25 @@ export class AgentLogbookStore {
 	}
 
 	public toggleRail() {
-		this.railCollapsed.set(!this.railCollapsed.get());
+		const railCollapsed = !this.railCollapsed.get();
+		this.railCollapsed.set(railCollapsed);
+		writeShellLayout({ railCollapsed });
 	}
 
 	public toggleMaster() {
-		this.masterCollapsedOverride.set(!this.masterCollapsed.get());
+		const masterCollapsed = !this.masterCollapsed.get();
+		this.masterCollapsedOverride.set(masterCollapsed);
+		writeShellLayout({ masterCollapsed });
+	}
+
+	public setMasterWidth(width: number) {
+		const masterWidth = clampMasterWidth(width);
+		this.masterWidth.set(masterWidth);
+		writeShellLayout({ masterWidth });
+	}
+
+	public resetMasterWidth() {
+		this.setMasterWidth(MASTER_WIDTH_DEFAULT);
 	}
 
 	public isEpicExpanded(epicId: string): boolean {
@@ -2005,6 +2040,7 @@ export class AgentLogbookStore {
 	protected clearMasterOverrideIfShallow() {
 		if (this.cascadePath.get().length < 2) {
 			this.masterCollapsedOverride.set(null);
+			writeShellLayout({ masterCollapsed: null });
 		}
 	}
 
@@ -2088,6 +2124,7 @@ export class AgentLogbookStore {
 		this.selectedInitiativeId.set(initiativeId);
 		this.selectedNestedTarget.set(null);
 		this.activePage.set("initiative");
+		this.ensureLiveUpdates();
 		this.activeSection.set("initiatives");
 		this.activeView.set("overview");
 		this.initTab.set("overview");
@@ -2108,6 +2145,7 @@ export class AgentLogbookStore {
 		this.entityBackStack.set([]);
 		this.selectedNestedTarget.set(null);
 		this.activePage.set("list");
+		this.ensureLiveUpdates();
 		this.activeView.set("overview");
 		this.writeRoute(this.currentRoute());
 	}
@@ -2998,6 +3036,7 @@ export class AgentLogbookStore {
 		}
 
 		this.activePage.set("list");
+		this.ensureLiveUpdates();
 		this.writeRoute(this.currentRoute());
 	}
 
@@ -3449,6 +3488,12 @@ export class AgentLogbookStore {
 			if (generation === this.browserNavigationGeneration) this.writeRestoredBrowserRoute(route);
 			return;
 		}
+		if (route.page === "themes") {
+			this.stopLiveUpdates();
+			this.applyRoute(route, false);
+			if (generation === this.browserNavigationGeneration) this.writeRestoredBrowserRoute(route);
+			return;
+		}
 		if (!route.projectId) {
 			this.snapshot.set(null);
 			this.projectSummary.set(null);
@@ -3465,8 +3510,8 @@ export class AgentLogbookStore {
 		try {
 			await this.reloadProjectSummary();
 			if (!this.completeBrowserNavigation(route, generation)) return;
-			this.connectEvents();
 			this.applyRoute(route);
+			this.connectEvents();
 			this.writeRestoredBrowserRoute(route);
 		} catch (error) {
 			if (generation !== this.browserNavigationGeneration) return;
@@ -3534,17 +3579,54 @@ export class AgentLogbookStore {
 		this.clearMasterOverrideIfShallow();
 	}
 
+	/** Starts the live stream again when a console page is shown and no stream or poll timer runs. */
+	protected ensureLiveUpdates() {
+		if (!this.connected || !this.selectedProjectId.get() || this.events !== null || this.pollTimer !== null) {
+			return;
+		}
+		const page = this.activePage.get();
+		if (page === "instructions" || page === "themes") {
+			return;
+		}
+		this.connectEvents();
+	}
+
 	protected connectEvents() {
+		if (this.events !== null) {
+			return;
+		}
+		// Instructions and Themes hold drafts, so no stream may run on those pages.
+		const page = this.activePage.get();
+		if (page === "instructions" || page === "themes") {
+			return;
+		}
 		if (typeof EventSource !== "function") {
+			this.liveSyncStatus.set("offline");
 			this.startPolling();
 			return;
 		}
 
-		this.events = new EventSource(this.buildTenantScopedPath("/events"));
+		const source = new EventSource(this.buildTenantScopedPath("/events"));
+		this.events = source;
+		let dropped = false;
+		source.onopen = () => {
+			this.liveSyncStatus.set("connected");
+			if (this.pollTimer !== null) {
+				window.clearInterval(this.pollTimer);
+				this.pollTimer = null;
+			}
+			if (dropped) {
+				// Events can be lost while the stream is down, so load the summary again.
+				dropped = false;
+				this.refreshProjectSummaryInBackground();
+			}
+		};
 		this.events.onmessage = (message) => {
 			this.handleProjectChangeEvent(message);
 		};
 		this.events.onerror = () => {
+			dropped = true;
+			this.liveSyncStatus.set(source.readyState === 2 ? "offline" : "reconnecting");
 			this.syncLabel.set("reconnecting");
 			this.startPolling();
 		};
@@ -3556,6 +3638,10 @@ export class AgentLogbookStore {
 			event = JSON.parse(message.data) as ProjectChangeEvent;
 		} catch {
 			this.refreshProjectSummaryInBackground();
+			return;
+		}
+		// Canvas editor bridge events are for the canvas live-reload service, not for tracker data.
+		if ((event as { type?: string }).type === "canvas-script-changed") {
 			return;
 		}
 
@@ -3867,7 +3953,11 @@ export class AgentLogbookStore {
 		const entityId = params.get("entity");
 		const initiativeId = params.get("initiative");
 		const pageParam = params.get("page");
-		const page: PageMode = pageParam === "instructions" ? "instructions" : pageParam === "entity"
+		const page: PageMode = pageParam === "instructions"
+			? "instructions"
+			: pageParam === "themes"
+				? "themes"
+				: pageParam === "entity"
 			? "entity"
 			: pageParam === "initiative"
 				? "initiative"
@@ -3903,7 +3993,7 @@ export class AgentLogbookStore {
 	}
 
 	protected normalizeRoute(route: ViewerRoute): ViewerRoute {
-		if (route.page === "instructions") return { ...route, entityId: null, initiativeId: null, target: null };
+		if (route.page === "instructions" || route.page === "themes") return { ...route, entityId: null, initiativeId: null, target: null };
 		const entityById = this.entityById.get();
 		if (entityById.size === 0) {
 			return route;
@@ -3969,10 +4059,14 @@ export class AgentLogbookStore {
 		this.entityBackStack.set([]);
 		this.clearMasterOverrideIfShallow();
 		this.activePage.set(normalizedRoute.page);
+		this.ensureLiveUpdates();
 		if (normalizedRoute.page === "instructions") {
 			this.selectedInstructionKey.set(normalizedRoute.instructionKey ?? null);
 			this.instructionCategory.set(normalizedRoute.instructionCategory ?? "agent");
 			if (loadData) void this.loadInstructionCatalog();
+			return normalizedRoute;
+		}
+		if (normalizedRoute.page === "themes") {
 			return normalizedRoute;
 		}
 		this.activeView.set("overview");
@@ -4011,7 +4105,7 @@ export class AgentLogbookStore {
 		};
 		add("tenant", route.tenantId);
 		add("project", route.projectId);
-		add("page", route.page === "instructions" ? "instructions" : route.projectId ? route.page === "list" ? "project" : route.page : null);
+		add("page", route.page === "instructions" ? "instructions" : route.page === "themes" ? "themes" : route.projectId ? route.page === "list" ? "project" : route.page : null);
 		add("category", route.page === "instructions" ? route.instructionCategory ?? "agent" : null);
 		add("instruction", route.page === "instructions" ? route.instructionKey ?? null : null);
 		add("section", route.section === "initiatives" ? null : route.section);
@@ -4046,6 +4140,7 @@ export class AgentLogbookStore {
 	}
 
 	protected stopLiveUpdates() {
+		this.liveSyncStatus.set("offline");
 		this.events?.close();
 		this.events = null;
 		if (this.pollTimer !== null) {

@@ -10,6 +10,7 @@
     <ProjectReference Include="../AgentLogbook.Storage/AgentLogbook.Storage.csproj" />
     <ProjectReference Include="../AgentLogbook.Storage.Postgres/AgentLogbook.Storage.Postgres.csproj" />
     <ProjectReference Include="../AgentLogbook.SiteAssets/AgentLogbook.SiteAssets.csproj" />
+    <ProjectReference Include="../../libs/ThemeStudio/ThemeStudio.csproj" />
     <InternalsVisibleTo Include="AgentLogbook.Api.Tests" />
     <InternalsVisibleTo Include="alog" />
     <InternalsVisibleTo Include="AgentLogbook.OpenApi" />

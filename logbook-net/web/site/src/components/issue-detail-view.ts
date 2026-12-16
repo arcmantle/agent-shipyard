@@ -1,11 +1,14 @@
 import { SignalWatcher } from "@lit-labs/signals";
+import { renderIcon } from "./icons.js";
 import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import { createEntityDetailRenderer, type EntityDetailTab, type DetailIssueTreeNode as IssueTreeNode, type DetailRecordSection, type RecordView } from "./entity-detail-renderers.js";
+import "./markdown-view.js";
 import "./record-browser-elements.js";
+import "./reference-copy-button.js";
 import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
 import { PROJECT_GRAPH_KINDS, type ContextDetails, type Entity, type InitiativeBundle, type IssueComment, type PlanEntry, type ProjectGraphKind, type RelationshipGraph } from "../models.js";
@@ -465,7 +468,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 				() => html`
 				<div class="ai-context-summary">
 					<h2>${context.context.title}</h2>
-					<p>${context.context.summary}</p>
+					<agent-logbook-markdown .markdown=${context.context.summary ?? ""}></agent-logbook-markdown>
 				</div>
 				<div class="ai-record-list">
 					${when(
@@ -589,6 +592,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			id=${this.getTabButtonId(entityId, tab)}
 			@click=${this.onSetIssueTab}
 			role="tab"
+			tabindex=${active ? "0" : "-1"}
 		>
 			<span class="ai-subtab-label">${label}</span>
 			${when(recordCount !== undefined, () => html`<span aria-hidden="true" class="ai-subtab-count">${recordCount}</span>`, () => nothing)}
@@ -611,7 +615,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			${when(
 				comment.tombstone,
 				() => html`<div class="ai-comment-deleted">Deleted ${comment.updatedAt}</div>`,
-				() => html`<div class="ai-comment-body">${comment.body ?? ""}</div>`
+				() => html`<agent-logbook-markdown class="ai-comment-body" .markdown=${comment.body ?? ""}></agent-logbook-markdown>`
 			)}
 			<div class="ai-comment-provenance">
 				Created by ${this.displayUser(comment.createdBy)}
@@ -658,7 +662,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			${when(
 				entry.tombstone,
 				() => html`<div class="ai-plan-entry-deleted">Deleted entry</div>`,
-				() => html`<div class="ai-plan-entry-body">${entry.body ?? ""}</div>`
+				() => html`<agent-logbook-markdown class="ai-plan-entry-body" .markdown=${entry.body ?? ""}></agent-logbook-markdown>`
 			)}
 			${when(
 				referencedEntities.length > 0 || supersededEntries.length > 0,
@@ -796,10 +800,12 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 				!this.cascade,
 				() => html`
 				<button
+					aria-label=${`Back to ${backLabel}`}
 					class="ai-back"
 					@click=${this.onBackClick}
 				>
-					← Back to ${backLabel}
+					${renderIcon("back", { size: 14 })}
+					<span>Back to ${backLabel}</span>
 				</button>
 				`
 			)}
@@ -808,7 +814,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			<h1 class="ai-d-title">
 				${entity.title}
 				<span class=${`badge ${store.badgeTone(entity.status)}`}>${entity.status}</span>
-				<span class="ai-id">${store.shortRef(entity)}</span>
+				<agent-logbook-reference-copy class="ai-id" .reference=${entity.reference} .displayReference=${store.shortRef(entity)}></agent-logbook-reference-copy>
 			</h1>
 			<div class="ai-meta">
 				${repeat(
@@ -1057,7 +1063,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			border: 1px solid var(--border);
 			border-radius: 10px;
 			background:
-				radial-gradient(circle, rgba(208, 215, 222, 0.5) 1px, transparent 1px) 0 0 / 22px 22px,
+				radial-gradient(circle, var(--graph-canvas-grid) 1px, transparent 1px) 0 0 / 22px 22px,
 				var(--surface);
 			overflow: auto;
 		}
@@ -1117,8 +1123,8 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			gap: 2px;
 		}
 		.ai-comment-body {
+			display: block;
 			margin: 8px 0;
-			white-space: pre-wrap;
 		}
 		.ai-plan-current,
 		.ai-plan-history {
@@ -1189,7 +1195,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			border: 1px solid var(--border-muted);
 			border-radius: 6px;
 			background: var(--surface);
-			box-shadow: 0 1px 2px rgba(31, 35, 40, 0.05);
+			box-shadow: 0 1px 2px var(--shadow);
 		}
 		.ai-plan-decision-question {
 			background: var(--surface-muted);
@@ -1282,7 +1288,6 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 		.ai-plan-entry-body {
 			line-height: 1.55;
 			overflow-wrap: anywhere;
-			white-space: pre-wrap;
 		}
 		@keyframes plan-entry-target {
 			0% {
@@ -1306,12 +1311,12 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			padding: 10px 12px;
 			border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
 			border-radius: 10px;
-			background: color-mix(in srgb, var(--surface-muted) 76%, white 24%);
+			background: color-mix(in srgb, var(--surface-muted) 76%, var(--surface) 24%);
 		}
 		.ai-body-source-badge {
 			padding: 4px 8px;
 			border-radius: 999px;
-			background: color-mix(in srgb, var(--accent) 16%, white 84%);
+			background: color-mix(in srgb, var(--accent) 16%, var(--surface) 84%);
 			color: var(--accent-strong, var(--accent));
 			font-size: 11px;
 			font-weight: 700;
@@ -1322,65 +1327,6 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			color: var(--muted);
 			font-size: 12px;
 			font-weight: 600;
-		}
-		.ai-body > :first-child {
-			margin-top: 0;
-		}
-		.ai-body > :last-child {
-			margin-bottom: 0;
-		}
-		.ai-body h1,
-		.ai-body h2,
-		.ai-body h3 {
-			margin: 22px 0 10px;
-			line-height: 1.3;
-		}
-		.ai-body h1 {
-			font-size: 19px;
-		}
-		.ai-body h2 {
-			font-size: 16px;
-		}
-		.ai-body h3 {
-			font-size: 14px;
-		}
-		.ai-body p {
-			margin: 0 0 12px;
-			color: var(--text);
-		}
-		.ai-body ul,
-		.ai-body ol {
-			margin: 0 0 12px;
-			padding-left: 18px;
-			line-height: 1.7;
-		}
-		.ai-body a {
-			color: var(--accent);
-		}
-		.ai-body code {
-			padding: 2px 5px;
-			border-radius: 5px;
-			background: var(--surface-muted);
-			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-			font-size: 0.9em;
-		}
-		.ai-body pre {
-			overflow: auto;
-			margin: 0 0 12px;
-			padding: 12px 14px;
-			border: 1px solid var(--border-muted);
-			border-radius: 8px;
-			background: var(--surface-muted);
-		}
-		.ai-body pre code {
-			padding: 0;
-			background: none;
-		}
-		.ai-body blockquote {
-			margin: 0 0 12px;
-			padding: 2px 0 2px 14px;
-			border-left: 3px solid var(--border);
-			color: var(--muted);
 		}
 		.ai-refs {
 			display: grid;
@@ -1441,7 +1387,8 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			display: flex;
 			gap: 12px;
 			align-items: center;
-			width: stretch;
+			box-sizing: border-box;
+			width: 100%;
 			padding: 10px 12px;
 			border: 1px solid var(--border);
 			border-radius: 8px;

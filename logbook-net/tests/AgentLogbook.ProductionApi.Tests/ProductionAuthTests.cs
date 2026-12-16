@@ -133,4 +133,57 @@ public class ProductionAuthTests
 		using var identity = await client.GetAsync(new Uri(host.Url, "/local/host"));
 		await Assert.That(identity.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
 	}
+
+	[Test]
+	public async Task Theme_routes_require_a_valid_Entra_token_and_isolate_themes_per_user()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+
+		using var anonymous = await client.GetAsync(new Uri(host.Url, "/api/themes/active"));
+		await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+
+		var aliceToken = deployment.Signing.Token(user: "11111111-1111-4111-8111-111111111111");
+		var bobToken = deployment.Signing.Token(user: "22222222-2222-4222-8222-222222222222");
+
+		using var createAlice = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, "/api/themes"))
+		{
+			Content = new StringContent("""{"name":"Alice Entra Theme","baseMode":"dark","tokens":{},"backgroundMode":"none","backgroundOpacity":0.85,"backgroundBlurPx":0,"surfaceOpacity":0.88,"surfaceBlurPx":14}""", System.Text.Encoding.UTF8, "application/json"),
+		};
+		createAlice.Headers.TryAddWithoutValidation("Authorization", $"Bearer {aliceToken}");
+		using var created = await client.SendAsync(createAlice);
+		await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
+
+		using var bobThemes = new HttpRequestMessage(HttpMethod.Get, new Uri(host.Url, "/api/themes"));
+		bobThemes.Headers.TryAddWithoutValidation("Authorization", $"Bearer {bobToken}");
+		using var bobResponse = await client.SendAsync(bobThemes);
+		await Assert.That(bobResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(await bobResponse.Content.ReadAsStringAsync()).DoesNotContain("Alice Entra Theme");
+	}
+
+	[Test]
+	public async Task A_deployment_has_no_canvas_script_editor_bridge_route()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+		var token = deployment.Signing.Token(user: "11111111-1111-4111-8111-111111111111");
+
+		using var create = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, "/api/themes/scripts"))
+		{
+			Content = new StringContent("""{"name":"Prod Script","sourceTs":"export function render() {}"}""", System.Text.Encoding.UTF8, "application/json"),
+		};
+		create.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+		using var created = await client.SendAsync(create);
+		var scriptId = System.Text.Json.JsonElement.Parse(await created.Content.ReadAsStringAsync()).GetProperty("id").GetString();
+
+		using var open = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, $"/api/themes/scripts/{scriptId}/open-editor"))
+		{
+			Content = new StringContent("""{"editor":"zed"}""", System.Text.Encoding.UTF8, "application/json"),
+		};
+		open.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+		using var openResponse = await client.SendAsync(open);
+		await Assert.That(openResponse.StatusCode).IsIn(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+	}
 }

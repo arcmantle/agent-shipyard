@@ -46,6 +46,7 @@ public class SiteHostingTests
 			await Assert.That(string.Join(",", response.Headers.GetValues("Cache-Control"))).IsEqualTo(asset.Path.StartsWith("assets/", StringComparison.Ordinal) ? "public, max-age=31536000, immutable" : "no-store");
 			await Assert.That(response.Headers.GetValues("X-Content-Type-Options").Single()).IsEqualTo("nosniff");
 			await Assert.That(response.Headers.GetValues("Content-Security-Policy").Single()).Contains("frame-ancestors 'none'");
+			await Assert.That(response.Headers.GetValues("Content-Security-Policy").Single()).Contains("worker-src 'self' blob:");
 			await Assert.That((await response.Content.ReadAsByteArrayAsync()).AsSpan().SequenceEqual(asset.Content)).IsTrue();
 		}
 

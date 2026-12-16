@@ -8,6 +8,7 @@
     <ProjectReference Include="../AgentLogbook.Core/AgentLogbook.Core.csproj" />
     <ProjectReference Include="../AgentLogbook.Storage/AgentLogbook.Storage.csproj" />
     <ProjectReference Include="../AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
+    <ProjectReference Include="../../libs/ThemeStudio/ThemeStudio.csproj" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Npgsql" />
     <EmbeddedResource Include="Schema/baseline.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.baseline.sql" />

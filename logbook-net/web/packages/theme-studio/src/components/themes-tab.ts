@@ -1,0 +1,517 @@
+import "./canvas-params-form.js";
+
+import { LitElement, css, html, type TemplateResult } from "lit";
+import { choose } from "lit/directives/choose.js";
+import { classMap } from "lit/directives/class-map.js";
+import { live } from "lit/directives/live.js";
+import { map } from "lit/directives/map.js";
+import { when } from "lit/directives/when.js";
+import type { CanvasParameterEntry } from "../canvas-parameters.js";
+import { themeStudioBaseStyles, themeStudioLayoutStyles } from "../styles/studio-styles.js";
+import { DESIGN_TOKENS, normalizeColorInput } from "../theme-engine.js";
+import type {
+	BackgroundAssetItem,
+	CanvasParamValues,
+	CanvasScriptItem,
+	ThemeBackgroundMode,
+	ThemeBaseMode,
+	ThemeItem
+} from "../types.js";
+import type { CanvasParamsChangeDetail } from "./canvas-params-form.js";
+
+export interface ThemeDraftState {
+	editingThemeId: string | null;
+	name: string;
+	baseMode: ThemeBaseMode;
+	tokens: Record<string, string>;
+	backgroundMode: ThemeBackgroundMode;
+	backgroundImageId: string | null;
+	canvasScriptId: string | null;
+	canvasScriptParams: CanvasParamValues;
+	backgroundOpacity: number;
+	backgroundBlurPx: number;
+	surfaceOpacity: number;
+	surfaceBlurPx: number;
+	isSystem: boolean;
+}
+
+export class ThemeStudioThemesTab extends LitElement {
+	static properties = {
+		themes: { attribute: false },
+		backgrounds: { attribute: false },
+		scripts: { attribute: false },
+		draft: { attribute: false },
+		selectedScriptParams: { attribute: false },
+		hasDraftPreview: { type: Boolean },
+		busy: { type: Boolean }
+	};
+
+	public themes: readonly ThemeItem[] = [];
+	public backgrounds: readonly BackgroundAssetItem[] = [];
+	public scripts: readonly CanvasScriptItem[] = [];
+	public draft: ThemeDraftState | null = null;
+	public selectedScriptParams: readonly CanvasParameterEntry[] = [];
+	public hasDraftPreview = false;
+	public busy = false;
+
+	protected emit<T>(name: string, detail?: T): void {
+		this.dispatchEvent(
+			new CustomEvent<T>(name, {
+				detail,
+				bubbles: true,
+				composed: true
+			})
+		);
+	}
+
+	protected formatCanvasScriptSuffix(theme: ThemeItem): string {
+		const scriptName = theme.canvasScriptName ?? this.scripts.find((s) => s.id === theme.canvasScriptId)?.name;
+		return scriptName ? ` (${scriptName})` : "";
+	}
+
+	protected handleSelectThemeClick(event: Event): void {
+		const id = (event.currentTarget as HTMLElement).dataset.themeId;
+		if (id) {
+			this.emit("theme-select", { id });
+		}
+	}
+
+	protected handleUseThemeClick(event: Event): void {
+		event.stopPropagation();
+		const id = (event.currentTarget as HTMLElement).dataset.themeId;
+		if (id) {
+			this.emit("theme-activate", { id });
+		}
+	}
+
+	protected handleFieldChange(field: keyof ThemeDraftState, value: unknown): void {
+		this.emit("theme-draft-change", { field, value });
+	}
+
+	protected handleTokenInput(event: Event): void {
+		const input = event.target as HTMLInputElement;
+		const key = input.dataset.tokenKey;
+		if (key) {
+			this.emit("theme-token-change", { key, value: input.value });
+		}
+	}
+
+	protected handleCanvasParamsChange(event: CustomEvent<CanvasParamsChangeDetail>): void {
+		this.emit("theme-canvas-params-change", event.detail);
+	}
+
+	override render(): TemplateResult {
+		const draft = this.draft;
+		if (!draft) {
+			return html``;
+		}
+
+		const selectedScript = this.scripts.find((s) => s.id === draft.canvasScriptId);
+
+		return html`
+			<div class="split">
+				<aside class="card">
+					<div class="item-head list-header">
+						<h2>Themes</h2>
+						<button
+							type="button"
+							class="button primary compact-btn"
+							data-action="clone-theme"
+							@click=${() => this.emit("theme-clone")}
+						>
+							+ Clone New
+						</button>
+					</div>
+					<p class="sub">Dark and Light presets are built in. Edit tokens or clone to create a custom theme.</p>
+					${map(
+						this.themes,
+						(theme) => html`
+							<div
+								class=${classMap({ "list-item": true, selected: draft.editingThemeId === theme.id })}
+								data-theme-id=${theme.id}
+								@click=${this.handleSelectThemeClick}
+							>
+								<div class="item-head">
+									<strong class="item-title">${theme.name}</strong>
+									${when(
+										theme.isActive,
+										() => html`<span class="pill active-pill">Active</span>`,
+										() => html`
+											<button
+												type="button"
+												class="button tiny-btn"
+												data-action="use-theme"
+												data-theme-id=${theme.id}
+												?disabled=${this.busy}
+												@click=${this.handleUseThemeClick}
+											>
+												Use
+											</button>
+										`
+									)}
+								</div>
+								<div class="item-meta">
+									${theme.baseMode} · bg: ${theme.backgroundMode}${when(
+										theme.backgroundMode === "canvas" && Boolean(theme.canvasScriptId),
+										() => this.formatCanvasScriptSuffix(theme)
+									)}
+								</div>
+								<div class="swatch-bar">
+									<span class="swatch" style=${`background:${theme.tokens["--bg-canvas"] || "var(--bg-canvas)"}`}></span>
+									<span class="swatch" style=${`background:${theme.tokens["--bg-surface"] || "var(--bg-surface)"}`}></span>
+									<span class="swatch" style=${`background:${theme.tokens["--accent"] || "var(--accent)"}`}></span>
+									<span class="swatch" style=${`background:${theme.tokens["--text-primary"] || "var(--text-primary)"}`}></span>
+								</div>
+							</div>
+						`
+					)}
+				</aside>
+
+				<section class="card">
+					<h2>${draft.editingThemeId ? `Edit Theme: ${draft.name}` : "New Custom Theme"}</h2>
+					<p class="sub">Changes preview live across the workspace as you edit tokens or backdrop settings.</p>
+
+					<div class="grid">
+						<div>
+							<label class="field-label" for="theme-name">Theme Name</label>
+							<input
+								id="theme-name"
+								type="text"
+								class="text-input"
+								.value=${live(draft.name)}
+								@input=${(e: Event) => this.handleFieldChange("name", (e.target as HTMLInputElement).value)}
+							/>
+						</div>
+						<div>
+							<label class="field-label" for="theme-base-mode">Base Color Scheme</label>
+							<select
+								id="theme-base-mode"
+								class="select-input"
+								aria-label="Base Color Scheme"
+								.value=${live(draft.baseMode)}
+								@change=${(e: Event) => {
+									const val = (e.target as HTMLSelectElement).value;
+									this.handleFieldChange("baseMode", val === "light" ? "light" : "dark");
+								}}
+							>
+								<option value="dark" ?selected=${draft.baseMode === "dark"}>Dark Mode</option>
+								<option value="light" ?selected=${draft.baseMode === "light"}>Light Mode</option>
+							</select>
+						</div>
+						<div>
+							<label class="field-label" for="theme-bg-mode">Site-Wide Background Layer</label>
+							<select
+								id="theme-bg-mode"
+								class="select-input"
+								aria-label="Site-Wide Background Layer"
+								.value=${live(draft.backgroundMode)}
+								@change=${(e: Event) => {
+									const val = (e.target as HTMLSelectElement).value;
+									const nextMode: ThemeBackgroundMode = val === "image" || val === "canvas" ? val : "none";
+									this.handleFieldChange("backgroundMode", nextMode);
+								}}
+							>
+								<option value="none" ?selected=${draft.backgroundMode === "none"}>Solid Color (No Backdrop)</option>
+								<option value="image" ?selected=${draft.backgroundMode === "image"}>Uploaded Background Image</option>
+								<option value="canvas" ?selected=${draft.backgroundMode === "canvas"}>Animated TypeScript Canvas</option>
+							</select>
+						</div>
+						${choose(draft.backgroundMode, [
+							[
+								"image",
+								() => html`
+									<div>
+										<label class="field-label" for="theme-bg-image">Background Image</label>
+										<select
+											id="theme-bg-image"
+											class="select-input"
+											aria-label="Background Image"
+											.value=${live(draft.backgroundImageId ?? "")}
+											@change=${(e: Event) =>
+												this.handleFieldChange("backgroundImageId", (e.target as HTMLSelectElement).value || null)}
+										>
+											<option value="">(Choose an uploaded image)</option>
+											${map(
+												this.backgrounds,
+												(b) => html`
+													<option value=${b.id} ?selected=${b.id === draft.backgroundImageId}>${b.fileName}</option>
+												`
+											)}
+										</select>
+									</div>
+								`
+							],
+							[
+								"canvas",
+								() => html`
+									<div>
+										<label class="field-label" for="theme-canvas-script">Canvas Animation Script</label>
+										<select
+											id="theme-canvas-script"
+											class="select-input"
+											aria-label="Canvas Animation Script"
+											.value=${live(draft.canvasScriptId ?? "")}
+											@change=${(e: Event) =>
+												this.handleFieldChange("canvasScriptId", (e.target as HTMLSelectElement).value || null)}
+										>
+											<option value="">(Choose a TypeScript script)</option>
+											${map(
+												this.scripts,
+												(s) => html`
+													<option value=${s.id} ?selected=${s.id === draft.canvasScriptId}>${s.name}</option>
+												`
+											)}
+										</select>
+									</div>
+								`
+							]
+						])}
+					</div>
+
+					${when(
+						draft.backgroundMode !== "none",
+						() => html`
+							<div class="section-sep">Backdrop &amp; Glass Surface Controls</div>
+							<div class="grid">
+								<div>
+									<label class="field-label" for="bg-opacity">
+										Background Opacity (${Math.round(draft.backgroundOpacity * 100)}%)
+									</label>
+									<input
+										id="bg-opacity"
+										type="range"
+										min="0.1"
+										max="1"
+										step="0.05"
+										.value=${live(String(draft.backgroundOpacity))}
+										@input=${(e: Event) =>
+											this.handleFieldChange("backgroundOpacity", Number((e.target as HTMLInputElement).value))}
+									/>
+								</div>
+								${when(
+									draft.backgroundMode === "image",
+									() => html`
+										<div>
+											<label class="field-label" for="bg-blur">Background Image Blur (${draft.backgroundBlurPx}px)</label>
+											<input
+												id="bg-blur"
+												type="range"
+												min="0"
+												max="24"
+												step="1"
+												.value=${live(String(draft.backgroundBlurPx))}
+												@input=${(e: Event) =>
+													this.handleFieldChange("backgroundBlurPx", Number((e.target as HTMLInputElement).value))}
+											/>
+										</div>
+									`
+								)}
+								<div>
+									<label class="field-label" for="surface-opacity">
+										UI Surface Opacity (${Math.round(draft.surfaceOpacity * 100)}%)
+									</label>
+									<input
+										id="surface-opacity"
+										type="range"
+										min="0.4"
+										max="1"
+										step="0.02"
+										.value=${live(String(draft.surfaceOpacity))}
+										@input=${(e: Event) =>
+											this.handleFieldChange("surfaceOpacity", Number((e.target as HTMLInputElement).value))}
+									/>
+								</div>
+								<div>
+									<label class="field-label" for="surface-blur">Surface Frosted Blur (${draft.surfaceBlurPx}px)</label>
+									<input
+										id="surface-blur"
+										type="range"
+										min="0"
+										max="28"
+										step="1"
+										.value=${live(String(draft.surfaceBlurPx))}
+										@input=${(e: Event) =>
+											this.handleFieldChange("surfaceBlurPx", Number((e.target as HTMLInputElement).value))}
+									/>
+								</div>
+							</div>
+							${when(
+								draft.backgroundMode === "canvas" && Boolean(selectedScript),
+								() => html`
+									<theme-canvas-params-form
+										.heading=${`Animation Parameters: ${selectedScript!.name}`}
+										.parameters=${this.selectedScriptParams}
+										.values=${draft.canvasScriptParams}
+										?disabled=${this.busy}
+										@params-change=${this.handleCanvasParamsChange}
+									></theme-canvas-params-form>
+								`
+							)}
+						`
+					)}
+
+					<div class="section-sep">Design Tokens (CSS Custom Properties)</div>
+					<div class="token-grid">
+						${map(DESIGN_TOKENS, (meta) => {
+							const val = draft.tokens[meta.key] ?? "";
+							return html`
+								<div class="token-item">
+									<label class="token-label">
+										<strong>${meta.label}</strong>
+										<span class="token-key">${meta.key}</span>
+									</label>
+									<div class="token-row">
+										${when(
+											meta.isColor,
+											() => html`
+												<input
+													type="color"
+													aria-label=${`${meta.label} color`}
+													data-token-key=${meta.key}
+													.value=${normalizeColorInput(val)}
+													@input=${this.handleTokenInput}
+												/>
+											`
+										)}
+										<input
+											type="text"
+											class="text-input"
+											aria-label=${meta.label}
+											data-token-key=${meta.key}
+											.value=${live(val)}
+											@input=${this.handleTokenInput}
+										/>
+									</div>
+								</div>
+							`;
+						})}
+					</div>
+
+					${when(
+						this.hasDraftPreview,
+						() => html`
+							<div class="draft-notice" role="status">
+								Previewing unsaved changes. Select Save &amp; Activate to apply them permanently.
+							</div>
+						`
+					)}
+
+					<div class="btn-row">
+						<button
+							type="button"
+							class="button primary"
+							data-action="save-activate-theme"
+							?disabled=${this.busy}
+							@click=${() => this.emit("theme-save", { activate: true })}
+						>
+							Save &amp; Activate
+						</button>
+						<button
+							type="button"
+							class="button"
+							data-action="save-theme"
+							?disabled=${this.busy}
+							@click=${() => this.emit("theme-save", { activate: false })}
+						>
+							Save Only
+						</button>
+						${when(
+							Boolean(draft.editingThemeId) && !draft.isSystem,
+							() => html`
+								<button
+									type="button"
+									class="button danger"
+									data-action="delete-theme"
+									?disabled=${this.busy}
+									@click=${() => this.emit("theme-delete")}
+								>
+									Delete Theme
+								</button>
+							`
+						)}
+					</div>
+				</section>
+			</div>
+		`;
+	}
+
+	static override styles = [
+		themeStudioBaseStyles,
+		themeStudioLayoutStyles,
+		css`
+			:host {
+				display: block;
+			}
+			.swatch-bar {
+				display: flex;
+				gap: 4px;
+				margin-top: 4px;
+			}
+			.swatch {
+				width: 14px;
+				height: 14px;
+				border-radius: 4px;
+				border: 1px solid var(--border-strong);
+			}
+			.section-sep {
+				margin: 18px 0 10px;
+				padding-top: 12px;
+				border-top: 1px solid var(--border-subtle);
+				font-size: 11px;
+				font-weight: 700;
+				color: var(--text-secondary);
+				text-transform: uppercase;
+				letter-spacing: 0.05em;
+			}
+			.token-grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+				gap: 10px;
+			}
+			.token-item {
+				padding: 8px 10px;
+				border-radius: var(--radius-md, 8px);
+				border: 1px solid var(--border-subtle);
+				background: var(--bg-canvas);
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+			.token-label {
+				display: block;
+				font-size: 12px;
+				color: var(--text-secondary);
+			}
+			.token-key {
+				color: var(--text-muted);
+				font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+				font-size: 10px;
+				display: block;
+			}
+			.token-row {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.draft-notice {
+				margin-top: 14px;
+				padding: 8px 12px;
+				border-radius: var(--radius-sm, 6px);
+				font-size: 12px;
+				background: color-mix(in srgb, var(--warning) 14%, transparent);
+				border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+				color: var(--warning);
+			}
+		`
+	];
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("theme-studio-themes-tab")) {
+	customElements.define("theme-studio-themes-tab", ThemeStudioThemesTab);
+}
+
+declare global {
+	interface HTMLElementTagNameMap {
+		"theme-studio-themes-tab": ThemeStudioThemesTab;
+	}
+}

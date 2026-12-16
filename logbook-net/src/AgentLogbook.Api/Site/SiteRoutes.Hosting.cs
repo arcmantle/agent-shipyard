@@ -28,6 +28,7 @@ internal static partial class SiteRoutes
 		("Content-Security-Policy", string.Join("; ",
 			"default-src 'self'",
 			"script-src 'self'",
+			"worker-src 'self' blob:",
 			"style-src 'self' 'unsafe-inline'",
 			"img-src 'self' data: blob:",
 			"font-src 'self' data:",
@@ -74,6 +75,7 @@ internal static partial class SiteRoutes
 				return;
 			}
 
+			var localEditor = authProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<ThemeStudio.CanvasScriptEditorBridge>() is not null;
 			IResult result;
 			try
 			{
@@ -81,7 +83,7 @@ internal static partial class SiteRoutes
 				var currentTenant = tenants.Any(tenant => tenant!["id"]!.GetValue<string>() == identity.TenantId)
 					? identity.TenantId
 					: tenants.FirstOrDefault()?["id"]?.GetValue<string>() ?? identity.TenantId;
-				result = Json(new JsonObject { ["availableTenants"] = tenants, ["currentTenant"] = currentTenant, ["dbPath"] = "" });
+				result = Json(new JsonObject { ["availableTenants"] = tenants, ["currentTenant"] = currentTenant, ["dbPath"] = "", ["localEditor"] = localEditor });
 			}
 			catch (Exception exception) when (exception is not OperationCanceledException)
 			{
@@ -131,7 +133,7 @@ internal static partial class SiteRoutes
 		endpoints.MapGet("/events", events).Describe(new SiteOperation(
 			"Opens a stream of server-sent events: one connected event, then the change events of the tenant of the login.",
 			typeof(SiteConnectedEvent),
-			[typeof(ProjectChangeEvent)],
+			[typeof(ProjectChangeEvent), typeof(CanvasScriptChangedEvent)],
 			[],
 			ContentType: "text/event-stream"));
 	}

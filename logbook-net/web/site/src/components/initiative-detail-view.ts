@@ -4,22 +4,17 @@ import type { TemplateResult } from "lit";
 import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { when } from "lit/directives/when.js";
-import DOMPurify from "dompurify";
-import { marked } from "marked";
 import "./context-view.js";
+import "./markdown-view.js";
+import { onTablistKeyDown } from "./tablist-keyboard.js";
+import "./reference-copy-button.js";
 import "./record-browser-elements.js";
 import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
 import type { Entity, InitiativeBundle, InitiativeTab, ProjectGraphKind } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
-
-function renderMarkdownBody(markdown: string): string {
-	const rawHtml = marked.parse(markdown, { async: false });
-	return DOMPurify.sanitize(rawHtml);
-}
 
 type IssueTreeNode = {
 	issue: Entity;
@@ -583,7 +578,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				() => html`
 				<div class="context-tab-summary">
 					<h2>${context.context.title}</h2>
-					<p>${context.context.summary}</p>
+					<agent-logbook-markdown .markdown=${context.context.summary ?? ""}></agent-logbook-markdown>
 				</div>
 				<div class="record-tab-list">
 					${when(
@@ -682,6 +677,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			<h1 class="d-title">
 				${bundle.initiative.title}
 				<span class=${`badge ${store.badgeTone(bundle.initiative.status)}`}>${bundle.initiative.status}</span>
+				<agent-logbook-reference-copy .reference=${bundle.initiative.reference} .displayReference=${store.shortRef(bundle.initiative)}></agent-logbook-reference-copy>
 			</h1>
 
 			<div class="kpis">
@@ -712,6 +708,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				aria-label="Initiative details"
 				class="subtabs"
 				role="tablist"
+				@keydown=${onTablistKeyDown}
 			>
 				${repeat(initiativeTabs, ({ tab: candidate }) => candidate, ({ label, recordCount, tab: candidate }) => html`
 				<button
@@ -725,6 +722,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 					id=${this.getTabButtonId(candidate)}
 					@click=${this.onSetTab}
 					role="tab"
+					tabindex=${tab === candidate ? "0" : "-1"}
 				>
 					<span class="subtab-label">
 						<span class="subtab-label-text">${label}</span>
@@ -784,7 +782,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 						() => html`
 						<div class="initiative-body overview-body">
 							${when(bodySource === "generated", () => this.renderBodySourceNotice(), () => nothing)}
-							<div class="ai-body">${unsafeHTML(renderMarkdownBody(body))}</div>
+							<agent-logbook-markdown class="ai-body" .markdown=${body}></agent-logbook-markdown>
 						</div>
 						`,
 						() => nothing
@@ -902,7 +900,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			height: 8px;
 			margin-top: 16px;
 			border-radius: 999px;
-			background: #eaeef2;
+			background: var(--surface-strong);
 		}
 		.b-done {
 			background: var(--done);
@@ -956,7 +954,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			}
 		}
 		.subtab.active {
-			border-bottom-color: #fd8c73;
+			border-bottom-color: var(--accent);
 			color: var(--text);
 		}
 		.subtab.active .subtab-label-text {
@@ -1072,7 +1070,8 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			gap: 12px;
 			align-items: center;
 			justify-content: space-between;
-			width: stretch;
+			box-sizing: border-box;
+			width: 100%;
 			padding: 12px 16px;
 			border: 0;
 			border-bottom: 1px solid var(--border-muted);
@@ -1197,7 +1196,8 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			display: flex;
 			gap: 12px;
 			align-items: center;
-			width: stretch;
+			box-sizing: border-box;
+			width: 100%;
 			padding: 10px 12px;
 			border: 1px solid var(--border);
 			border-radius: 8px;
@@ -1285,12 +1285,12 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			padding: 10px 12px;
 			border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
 			border-radius: 10px;
-			background: color-mix(in srgb, var(--surface-muted) 76%, white 24%);
+			background: color-mix(in srgb, var(--surface-muted) 76%, var(--surface) 24%);
 		}
 		.ai-body-source-badge {
 			padding: 4px 8px;
 			border-radius: 999px;
-			background: color-mix(in srgb, var(--accent) 16%, white 84%);
+			background: color-mix(in srgb, var(--accent) 16%, var(--surface) 84%);
 			color: var(--accent-strong, var(--accent));
 			font-size: 11px;
 			font-weight: 700;
@@ -1308,58 +1308,12 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			font-size: 14px;
 			line-height: 1.6;
 		}
-		.ai-body > :first-child {
-			margin-top: 0;
-		}
-		.ai-body > :last-child {
-			margin-bottom: 0;
-		}
-		.ai-body h1,
-		.ai-body h2,
-		.ai-body h3 {
-			margin: 16px 0 8px;
-			line-height: 1.3;
-		}
-		.ai-body p {
-			margin: 8px 0;
-		}
-		.ai-body ul,
-		.ai-body ol {
-			margin: 8px 0;
-			padding-left: 22px;
-		}
-		.ai-body code {
-			padding: 1px 5px;
-			border-radius: 4px;
-			background: var(--border-muted);
-			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-			font-size: 12px;
-		}
-		.ai-body pre {
-			padding: 12px;
-			border-radius: 8px;
-			background: #f6f8fa;
-			overflow: auto;
-		}
-		.ai-body pre code {
-			padding: 0;
-			background: transparent;
-		}
-		.ai-body blockquote {
-			margin: 8px 0;
-			padding-left: 12px;
-			border-left: 3px solid var(--border);
-			color: var(--muted);
-		}
-		.ai-body a {
-			color: var(--accent, #0969da);
-		}
 		.ai-graph-wrap {
 			margin-top: 18px;
 			border: 1px solid var(--border);
 			border-radius: 10px;
 			background:
-				radial-gradient(circle, rgba(208, 215, 222, 0.5) 1px, transparent 1px) 0 0 / 22px 22px,
+				radial-gradient(circle, var(--graph-canvas-grid) 1px, transparent 1px) 0 0 / 22px 22px,
 				var(--surface);
 			overflow: auto;
 		}

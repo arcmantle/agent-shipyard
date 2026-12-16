@@ -1,4 +1,3 @@
-import type { Core } from "cytoscape";
 
 import type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, PlanEntry, PlanEntryPage, Relation, UserDirectoryEntry } from "./contract.js";
 
@@ -125,6 +124,7 @@ export type SiteConfig = {
 	}>;
 	currentTenant: string;
 	dbPath: string;
+	localEditor?: boolean;
 };
 
 export type ProjectRollup = {
@@ -165,7 +165,7 @@ export type ProjectSummary =
 
 export type ViewMode = "overview" | "graph" | "raw";
 
-export type PageMode = "list" | "initiative" | "entity" | "instructions";
+export type PageMode = "list" | "initiative" | "entity" | "instructions" | "themes";
 
 export type RootTab = "initiatives" | "adrs";
 
@@ -190,10 +190,6 @@ export type InitiativeTabData = {
 	rollup?: InitiativeRollup;
 	context?: ContextDetails;
 };
-
-export type GraphStatus = "idle" | "loading" | "ready" | "error";
-
-export type CytoscapeFactory = (options: Record<string, unknown>) => Core;
 
 export const PROJECT_GRAPH_KINDS = ["project", "epic", "initiative", "plan", "prd", "adr", "story", "issue", "debt"] as const;
 

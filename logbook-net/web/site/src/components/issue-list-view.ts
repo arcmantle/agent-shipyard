@@ -294,8 +294,8 @@ class IssueListView extends SignalWatcher(LitElement) {
 		}
 
 		.root-tab-button.active .badge {
-			border-color: rgba(9, 105, 218, 0.18);
-			background: #ddf4ff;
+			border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+			background: var(--accent-soft);
 			color: var(--accent);
 		}
 
@@ -310,8 +310,8 @@ class IssueListView extends SignalWatcher(LitElement) {
 
 		.initiative-card:hover,
 		.entity-row-button:hover {
-			border-color: rgba(9, 105, 218, 0.4);
-			background: #f0f7ff;
+			border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+			background: var(--accent-soft);
 		}
 
 		.initiative-card h3,

@@ -1,7 +1,11 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Api.Site;
 using AgentLogbook.Core.Rpc;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using AgentLogbook.Storage;
 
@@ -18,11 +22,14 @@ internal static partial class RpcEndpoint
 
 	private const string MalformedRequest = "Malformed JSON-RPC request: expected { jsonrpc: \"2.0\", method, id }.";
 
+	private static readonly TimeSpan PostWriteEventTimeout = TimeSpan.FromSeconds(5);
+
 	public static async Task<IResult> HandleAsync(
 		HttpContext context,
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
+		ChangeEventBroadcaster changeEvents,
 		ILogger logger)
 	{
 		var identity = await authProvider.AuthenticateAsync(context);
@@ -58,10 +65,12 @@ internal static partial class RpcEndpoint
 				return Error(id, RpcWire.MethodNotFoundCode, $"Method not found: {method}");
 			}
 
+			var projectIdentity = context.Request.Headers[RpcWire.ProjectIdentityHeader].FirstOrDefault();
+			JsonElement? rawParams = root.TryGetProperty("params", out var parameters) ? parameters.Clone() : null;
 			var call = new RpcCall(
 				identity,
-				context.Request.Headers[RpcWire.ProjectIdentityHeader].FirstOrDefault(),
-				root.TryGetProperty("params", out var parameters) ? parameters.Clone() : null,
+				projectIdentity,
+				rawParams,
 				stores,
 				context.RequestAborted);
 			try
@@ -71,7 +80,30 @@ internal static partial class RpcEndpoint
 					await stores.Entities.UpsertUserAsync(identity.TenantId, null, identity.UserName, identity.DisplayName, context.RequestAborted);
 				}
 
-				return Result(id, await handler(call));
+				var shouldBroadcast = ProjectChangeEvents.IsRpcBroadcastMethod(method)
+					&& ProjectChangeEvents.CanAuthorize(identity, method)
+					&& changeEvents.HasSubscribers(identity.TenantId);
+				ProjectChangeEvents.RpcScope? scope = null;
+				JsonNode? parametersNode = null;
+				string? correlationId = null;
+				JsonObject? before = null;
+				if (shouldBroadcast)
+				{
+					scope = new ProjectChangeEvents.RpcScope(identity, projectIdentity, stores, registry, context.RequestAborted);
+					parametersNode = rawParams is { ValueKind: JsonValueKind.Object } provided ? JsonObject.Create(provided) : null;
+					correlationId = $"rpc-{Guid.NewGuid():N}";
+					before = await TryCaptureBeforeAsync(scope, method, parametersNode, correlationId, logger);
+				}
+
+				var result = await handler(call);
+
+				if (shouldBroadcast && scope is not null && correlationId is not null)
+				{
+					var stopping = context.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
+					await TryPublishAfterAsync(scope, changeEvents, identity.TenantId, method, parametersNode, result, correlationId, before, logger, stopping);
+				}
+
+				return Result(id, result);
 			}
 			catch (RpcDomainException exception)
 			{
@@ -86,8 +118,71 @@ internal static partial class RpcEndpoint
 		}
 	}
 
+	private static async Task<JsonObject?> TryCaptureBeforeAsync(
+		ProjectChangeEvents.RpcScope scope,
+		string method,
+		JsonNode? parametersNode,
+		string correlationId,
+		ILogger logger)
+	{
+		try
+		{
+			return await ProjectChangeEvents.CaptureAsync(scope, method, parametersNode, null, correlationId, null);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException || !scope.CancellationToken.IsCancellationRequested)
+		{
+			LogChangeEventFailed(logger, exception, method);
+			return null;
+		}
+	}
+
+	private static async Task TryPublishAfterAsync(
+		ProjectChangeEvents.RpcScope requestScope,
+		ChangeEventBroadcaster changeEvents,
+		string tenantId,
+		string method,
+		JsonNode? parametersNode,
+		object? handlerResult,
+		string correlationId,
+		JsonObject? before,
+		ILogger logger,
+		CancellationToken applicationStopping)
+	{
+		try
+		{
+			var written = JsonSerializer.SerializeToNode(handlerResult, RpcWire.JsonOptions);
+			if (!ProjectChangeEvents.ShouldPublish(method, written))
+			{
+				return;
+			}
+
+			// Do not tie post-write SSE publication to context.RequestAborted: once handler(call) committed,
+			// subscribers still need the event even if the RPC client disconnects immediately.
+			using var postWriteTimeout = CancellationTokenSource.CreateLinkedTokenSource(applicationStopping);
+			postWriteTimeout.CancelAfter(PostWriteEventTimeout);
+			var postWriteScope = requestScope with { CancellationToken = postWriteTimeout.Token };
+
+			var projectId = await ProjectChangeEvents.ResolveProjectIdAsync(postWriteScope, method);
+			var after = await ProjectChangeEvents.CaptureAsync(postWriteScope, method, parametersNode, written, correlationId, projectId);
+			var changeEvent = ProjectChangeEvents.Merge(before ?? ProjectChangeEvents.EmptyDetails(correlationId, projectId), after);
+			if (ProjectChangeEvents.AffectsProjectEntity(changeEvent))
+			{
+				changeEvent.Remove("projectId");
+			}
+
+			changeEvents.Publish(tenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
+		}
+		catch (Exception exception)
+		{
+			LogChangeEventFailed(logger, exception, method);
+		}
+	}
+
 	[LoggerMessage(Level = LogLevel.Error, Message = "RPC method {Method} failed.")]
 	private static partial void LogMethodFailed(ILogger logger, Exception exception, string method);
+
+	[LoggerMessage(Level = LogLevel.Warning, Message = "Change event computation for RPC method {Method} failed.")]
+	private static partial void LogChangeEventFailed(ILogger logger, Exception exception, string method);
 
 	private static IResult Malformed() => Results.Json(new { error = MalformedRequest }, statusCode: StatusCodes.Status400BadRequest);
 

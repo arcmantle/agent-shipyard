@@ -110,34 +110,34 @@ select:focus,
 }
 
 .badge.success {
-	border-color: rgba(26, 127, 55, 0.18);
+	border-color: color-mix(in srgb, var(--success) 22%, transparent);
 	background: var(--success-bg);
 	color: var(--success);
 }
 
 .badge.warn {
-	border-color: rgba(154, 103, 0, 0.18);
+	border-color: color-mix(in srgb, var(--warn) 22%, transparent);
 	background: var(--warn-bg);
 	color: var(--warn);
 }
 
 .badge.danger {
-	border-color: rgba(207, 34, 46, 0.18);
+	border-color: color-mix(in srgb, var(--danger) 22%, transparent);
 	background: var(--danger-bg);
 	color: var(--danger);
 }
 
 .badge.info,
 .graph-action {
-	border-color: rgba(9, 105, 218, 0.18);
+	border-color: color-mix(in srgb, var(--accent) 22%, transparent);
 	background: var(--accent-soft);
-	color: var(--accent);
+	color: var(--accent-text);
 }
 
 .badge.done {
-	border-color: rgba(130, 80, 223, 0.18);
+	border-color: color-mix(in srgb, var(--done) 22%, transparent);
 	background: var(--done-bg);
-	color: var(--done);
+	color: var(--done-text);
 }
 
 .badge.neutral,
@@ -196,7 +196,7 @@ select:focus,
 
 .error-panel {
 	padding: 12px;
-	border: 1px solid rgba(207, 34, 46, 0.18);
+	border: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
 	border-radius: 6px;
 	background: var(--danger-bg);
 	color: var(--danger);

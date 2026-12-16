@@ -166,6 +166,9 @@ public sealed class LocalApiHost : IForegroundHost
 					DataSource = dataSource,
 					Stores = backend?.Stores,
 					DirectQueryStore = backend?.DirectQueryStore,
+					ThemeStore = backend?.ThemeStore,
+					CanvasScriptsFolder = folder.CanvasScriptsFolder,
+					CanvasEditorLauncher = backend?.CanvasEditorLauncher,
 					ToolVersion = toolVersion,
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = listenPort,
@@ -244,4 +247,6 @@ public sealed class LocalApiHost : IForegroundHost
 internal sealed record StoreBackend(
 	AgentLogbook.Storage.ILogbookStores Stores,
 	AgentLogbook.Storage.IDirectQueryStore? DirectQueryStore = null,
-	Func<CancellationToken, Task>? Prepare = null);
+	Func<CancellationToken, Task>? Prepare = null,
+	ThemeStudio.IThemeStore? ThemeStore = null,
+	ThemeStudio.ICanvasEditorLauncher? CanvasEditorLauncher = null);

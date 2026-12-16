@@ -2,10 +2,9 @@ import { html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { choose } from "lit/directives/choose.js";
 import { repeat } from "lit/directives/repeat.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { when } from "lit/directives/when.js";
-import DOMPurify from "dompurify";
-import { marked } from "marked";
+import "./markdown-view.js";
+import { onTablistKeyDown } from "./tablist-keyboard.js";
 
 import { PROJECT_GRAPH_KINDS, type ContextDetails, type Entity, type GraphEdge, type GraphNode, type InitiativeBundle, type IssueComment, type PlanEntry, type ProjectGraphKind, type RelationshipGraph } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
@@ -209,6 +208,7 @@ export abstract class EntityDetailRenderer {
 			aria-label=${`${this.label} details`}
 			class="ai-subtabs"
 			role="tablist"
+			@keydown=${onTablistKeyDown}
 		>
 			${repeat(data.tabs, ({ tab }) => tab, ({ label, recordCount, tab }) => this.host.renderTabButton(tab, label, activeTab === tab, recordCount))}
 		</div>
@@ -431,7 +431,7 @@ export abstract class EntityDetailRenderer {
 			() => html`
 			<section class="ai-sec ai-body">
 				${when(bodySource === "generated", () => this.host.renderBodySourceNotice(), () => nothing)}
-				${unsafeHtml(renderAuthoredBody(body))}
+				<agent-logbook-markdown .markdown=${body}></agent-logbook-markdown>
 			</section>
 			`,
 			() => nothing
@@ -655,13 +655,4 @@ function supersededQuestionsFor(entry: PlanEntry, entriesById: ReadonlyMap<strin
 
 	for (const supersededEntryId of entry.supersededEntryIds) visit(supersededEntryId);
 	return [...questions.values()].sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
-}
-
-function unsafeHtml(value: string): TemplateResult {
-	return html`${unsafeHTML(value)}`;
-}
-
-function renderAuthoredBody(markdown: string): string {
-	const rawHtml = marked.parse(markdown, { async: false });
-	return DOMPurify.sanitize(rawHtml);
 }

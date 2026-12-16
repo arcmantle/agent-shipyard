@@ -41,6 +41,15 @@ public static class ApiHost
 		});
 		builder.Services.AddRoutingCore();
 		builder.Services.AddSingleton<Site.ChangeEventBroadcaster>();
+		builder.Services.AddSingleton(options.ResolveThemeStore());
+		if (options.AuthProvider is LocalNoAuthProvider && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
+		{
+			builder.Services.AddSingleton(services => new ThemeStudio.CanvasScriptEditorBridge(
+				services.GetRequiredService<ThemeStudio.IThemeStore>(),
+				options.CanvasEditorLauncher ?? new ThemeStudio.ProcessCanvasEditorLauncher(),
+				options.CanvasScriptsFolder,
+				Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>())));
+		}
 		builder.Logging.AddConsole();
 		builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
@@ -68,10 +77,17 @@ public static class ApiHost
 
 		var registry = options.Rpc ?? RpcMethodRegistry.CreateDefault();
 		var stores = options.ResolveStores();
+		var changeEvents = Site.ChangeEventBroadcaster.From(endpoints);
 		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
-			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
+			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
 
 		Site.SiteRoutes.Map(endpoints, options.AuthProvider, stores, registry, options.ToolVersion);
+		Site.SiteRoutes.MapThemes(endpoints, options.AuthProvider, endpoints.ServiceProvider.GetService<ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
+		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
+		{
+			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, options.AuthProvider, editorBridge);
+		}
+
 		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, stores, registry);
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,

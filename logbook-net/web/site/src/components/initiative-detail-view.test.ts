@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import "./initiative-detail-view.js";
+import { graphNodeButtons, graphNodeById } from "./relationship-graph.test-support.js";
 import type { Entity, InitiativeBundle, Snapshot } from "../models.js";
+import { deepText, settleNested } from "./deep-text.test-support.js";
 import { AgentLogbookStore } from "../services/agent-logbook-store.js";
 
 function makeEntity(overrides: Partial<Entity> & Pick<Entity, "id">): Entity {
@@ -149,7 +151,8 @@ describe("initiative detail overview tab", () => {
 		const view = await mountView(store);
 
 		expect(view.shadowRoot?.querySelector(".d-title")?.textContent).toContain("Console Viewer");
-		expect(view.shadowRoot?.querySelector(".initiative-body")?.textContent).toContain("Loaded on selection.");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".initiative-body"))).toContain("Loaded on selection.");
 	});
 
 	it("shows local loading feedback while initiative detail loads", async () => {
@@ -306,7 +309,8 @@ describe("initiative detail overview tab", () => {
 		const view = await mountView(store);
 		await view.updateComplete;
 
-		const body = view.shadowRoot?.querySelector(".initiative-body .ai-body");
+		await settleNested(view.shadowRoot);
+		const body = view.shadowRoot?.querySelector(".initiative-body .ai-body")?.shadowRoot;
 		expect(body?.querySelector("h2")?.textContent?.trim()).toBe("Plan");
 		expect(body?.querySelector("strong")?.textContent?.trim()).toBe("initiative");
 		expect(view.shadowRoot?.querySelector(".initiative-body .ai-body-source")).toBeNull();
@@ -345,7 +349,8 @@ describe("initiative detail overview tab", () => {
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="context"]')?.click();
 		await view.updateComplete;
 		expect(view.shadowRoot?.querySelector(".context-tab-summary")?.textContent).toContain("Console Viewer Context");
-		expect(view.shadowRoot?.querySelector(".context-tab-summary")?.textContent).toContain("Build the **viewer**");
+		await settleNested(view.shadowRoot);
+		expect(view.shadowRoot?.querySelector(".context-tab-summary agent-logbook-markdown")?.shadowRoot?.querySelector("strong")?.textContent).toBe("viewer");
 	});
 
 	it("renders the overview body flat, without a boxed collapsible section", async () => {
@@ -386,6 +391,27 @@ describe("initiative detail overview tab", () => {
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="prds"]')?.click();
 		await view.updateComplete;
 		expect(view.shadowRoot?.querySelector<HTMLButtonElement>('.record-tab-list .line[data-id="PRD1"]')).not.toBeNull();
+	});
+
+	it("makes initiative tabs reachable by roving tabindex and arrow keys", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
+		const plan = makeEntity({ id: "PLAN1", kind: "plan", status: "ready", title: "Viewer implementation" });
+		const bundle = makeBundle(initiative, { entities: [initiative, plan] });
+		const store = new AgentLogbookStore();
+		store.connected = true;
+		store.snapshot.set(makeSnapshot({ entities: [initiative, plan], initiatives: [bundle] }));
+		store.selectInitiative(initiative.id);
+		const view = await mountView(store);
+
+		const tabs = () => [...(view.shadowRoot?.querySelectorAll<HTMLButtonElement>(".subtab") ?? [])];
+		expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+		tabs()[0]!.focus();
+		tabs()[0]!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }));
+		await view.updateComplete;
+
+		expect(tabs()[1]!.getAttribute("aria-selected")).toBe("true");
+		expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+		expect(view.shadowRoot?.activeElement).toBe(tabs()[1]);
 	});
 
 	it("shows initiative-owned Plans and restores the initiative after closing a plan", async () => {
@@ -669,11 +695,11 @@ describe("initiative detail graph tab", () => {
 
 		const nodes = view.shadowRoot?.querySelectorAll("agent-logbook-relationship-graph") ?? [];
 		expect(nodes.length).toBe(1);
-		const svgNodes = nodes[0]?.shadowRoot?.querySelectorAll(".ai-node") ?? [];
+		const svgNodes = graphNodeButtons(nodes[0]);
 		expect(svgNodes.length).toBe(3);
 	});
 
-	it("uses the shared graph filter controls to hide an initiative graph column", async () => {
+	it("uses the shared graph filter controls to hide the nodes of a kind", async () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
 		const story = makeEntity({ id: "US1", kind: "userStory", title: "Explore the graph" });
 		const issue = makeEntity({ id: "ISS1", kind: "issue", status: "done", title: "Render nodes" });
@@ -703,8 +729,7 @@ describe("initiative detail graph tab", () => {
 		await view.updateComplete;
 
 		const graph = view.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		expect(graph?.shadowRoot?.querySelector('.ai-node[data-id="ISS1"]')).toBeNull();
-		expect([...graph?.shadowRoot?.querySelectorAll<SVGTextElement>(".ai-colhead") ?? []].map((node) => node.textContent?.trim())).not.toContain("Issues");
+		expect(graphNodeById(graph, "ISS1")).toBeNull();
 
 		for (const chip of filters?.shadowRoot?.querySelectorAll<HTMLButtonElement>('.graph-kind-chip[aria-pressed="true"]') ?? []) {
 			chip.click();
@@ -714,7 +739,7 @@ describe("initiative detail graph tab", () => {
 		expect(view.shadowRoot?.textContent).toContain("No graph records match the selected filters.");
 	});
 
-	it("renders sub-issues in their own graph column", async () => {
+	it("links a sub-issue to its parent issue in the graph data", async () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
 		const parentIssue = makeEntity({ id: "ISS1", kind: "issue", status: "todo", title: "Parent issue" });
 		const subIssue = makeEntity({ id: "ISS2", kind: "issue", status: "done", title: "Sub-issue" });
@@ -729,9 +754,11 @@ describe("initiative detail graph tab", () => {
 		await view.updateComplete;
 
 		const graph = view.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		const labels = [...(graph?.shadowRoot?.querySelectorAll<SVGTextElement>(".ai-colhead") ?? [])].map((node) => node.textContent?.trim());
-
-		expect(labels).toContain("Sub-issues");
+		expect(graphNodeButtons(graph).map((node) => node.dataset.id).sort()).toEqual(["INIT1", "ISS1", "ISS2"]);
+		const links = graph?.graphData.links.map((link) => [link.source, link.target, link.label, link.style]);
+		expect(links).toContainEqual(["ISS1", "ISS2", "contains", "contains"]);
+		expect(links).toContainEqual(["INIT1", "ISS1", "contains", "contains"]);
+		expect(links).not.toContainEqual(["INIT1", "ISS2", "contains", "contains"]);
 	});
 
 	it("opens a record when its graph node is clicked", async () => {
@@ -745,7 +772,7 @@ describe("initiative detail graph tab", () => {
 		await view.updateComplete;
 
 		const graph = view.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		const issueNode = graph?.shadowRoot?.querySelector<SVGGElement>('.ai-node[data-id="ISS1"]');
+		const issueNode = graphNodeById(graph, "ISS1");
 		issueNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 
 		expect(store.selectedId.get()).toBe("ISS1");
@@ -788,7 +815,8 @@ describe("initiative detail context tab", () => {
 		const view = await mountView(store);
 		await view.updateComplete;
 
-		const text = view.shadowRoot?.querySelector(".record-tab")?.textContent ?? "";
+		await settleNested(view.shadowRoot);
+		const text = deepText(view.shadowRoot?.querySelector(".record-tab"));
 		expect(text).toContain("How the console viewer is structured.");
 		expect(text).toContain("Console");
 		expect(text).toContain("The three-pane browser.");

@@ -67,9 +67,19 @@ function stubEventSource(): void {
 		"EventSource",
 		class {
 			public onerror: (() => void) | null = null;
+			public onopen: (() => void) | null = null;
+			public readyState = 0;
 			public onmessage: ((event: MessageEvent<string>) => void) | null = null;
+			public closed = false;
+			public static created = 0;
 
-			public close() {}
+			public constructor() {
+				(this.constructor as { created: number }).created += 1;
+			}
+
+			public close() {
+				this.closed = true;
+			}
 		}
 	);
 }
@@ -82,6 +92,187 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+});
+
+describe("live sync status and draft protection", () => {
+	function connect(store: AgentLogbookStore) {
+		(store as unknown as { connectEvents(): void }).connectEvents();
+		return store.events as unknown as { onopen: () => void; onerror: () => void; onmessage: (event: MessageEvent<string>) => void; readyState: number };
+	}
+
+	it("reports connected, reconnecting and offline states of the events stream", () => {
+		vi.useFakeTimers();
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({})));
+		const store = new AgentLogbookStore();
+		expect(store.liveSyncStatus.get()).toBe("offline");
+		const source = connect(store);
+		source.onopen();
+		expect(store.liveSyncStatus.get()).toBe("connected");
+		source.onerror();
+		expect(store.liveSyncStatus.get()).toBe("reconnecting");
+		source.onopen();
+		expect(store.liveSyncStatus.get()).toBe("connected");
+		expect(store.pollTimer).toBeNull();
+		source.readyState = 2;
+		source.onerror();
+		expect(store.liveSyncStatus.get()).toBe("offline");
+		store.disconnect();
+	});
+
+	it("ignores canvas script events", () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({})));
+		const store = new AgentLogbookStore();
+		store.selectedProjectId.set("PROJ1");
+		const source = connect(store);
+		source.onmessage(new MessageEvent("message", { data: JSON.stringify({ type: "canvas-script-changed", scriptId: "s1" }) }));
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("closes the stream when Instructions opens and leaves instruction state alone on later tracker events", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ items: [] })));
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		const source = connect(store) as unknown as { closed: boolean; onmessage: (event: MessageEvent<string>) => void; onopen: () => void };
+		source.onopen();
+		expect(store.liveSyncStatus.get()).toBe("connected");
+		await store.openInstructions();
+		expect(source.closed).toBe(true);
+		expect(store.events).toBeNull();
+		expect(store.liveSyncStatus.get()).toBe("offline");
+		store.selectedInstructionKey.set("skill/prepare");
+		const before = fetchMock.mock.calls.length;
+		source.onmessage(new MessageEvent("message", { data: JSON.stringify({ type: "snapshot-changed", category: "entity", projectId: "PROJ1", affectedEntityIds: ["E1"], affectedInitiativeIds: [] }) }));
+		expect(store.selectedInstructionKey.get()).toBe("skill/prepare");
+		expect(store.activePage.get()).toBe("instructions");
+		expect(fetchMock.mock.calls.slice(before).every(([url]) => !String(url).includes("/api/instructions"))).toBe(true);
+	});
+
+	it("restarts one stream when a console page shows again after Instructions", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ items: [] })));
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.connected = true;
+		connect(store);
+		await store.openInstructions();
+		expect(store.events).toBeNull();
+		const created = (globalThis.EventSource as unknown as { created: number }).created;
+		store.selectSection("adrs");
+		expect(store.events).not.toBeNull();
+		store.selectSection("debt");
+		expect((globalThis.EventSource as unknown as { created: number }).created).toBe(created + 1);
+		store.connected = false;
+	});
+
+	it("starts no stream when Instructions opens during a slow project load", async () => {
+		let resolveSummary!: (response: Response) => void;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).startsWith("/api/project-summary")) return new Promise<Response>((resolve) => { resolveSummary = resolve; });
+			return new Response(JSON.stringify({ items: [] }));
+		});
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		const created = () => (globalThis.EventSource as unknown as { created: number }).created;
+		const before = created();
+		const selecting = store.selectProject("PROJ2");
+		await vi.waitFor(() => expect(resolveSummary).toBeDefined());
+		await store.openInstructions();
+		resolveSummary(new Response(JSON.stringify({})));
+		await selecting;
+		expect(created()).toBe(before);
+		expect(store.events).toBeNull();
+		expect(store.liveSyncStatus.get()).toBe("offline");
+	});
+
+	it("restarts the stream once when browser navigation returns from Instructions", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({})));
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.connected = true;
+		connect(store);
+		await store.openInstructions();
+		expect(store.events).toBeNull();
+		const created = () => (globalThis.EventSource as unknown as { created: number }).created;
+		const before = created();
+		vi.spyOn(store as unknown as { readRoute(): unknown }, "readRoute").mockReturnValue({
+			tenantId: "demo", projectId: "PROJ1", page: "list", section: "initiatives", entityId: null, initiativeId: null, initiativeTab: "overview", target: null
+		});
+		await store.onPopState();
+		expect(created()).toBe(before + 1);
+		const first = store.events as unknown as { closed: boolean };
+		await store.onBrowserNavigation();
+		// A real browser fires both events. The second one replaces the first stream, so one stream stays open.
+		expect(created()).toBe(before + 2);
+		expect(first.closed).toBe(true);
+		expect((store.events as unknown as { closed: boolean }).closed).toBe(false);
+		store.connected = false;
+		store.disconnect();
+	});
+
+	it("restarts one stream when a context search target opens after Instructions", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ items: [] })));
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.connected = true;
+		connect(store);
+		await store.openInstructions();
+		const created = () => (globalThis.EventSource as unknown as { created: number }).created;
+		const before = created();
+		await store.openSearchTarget({ type: "context", scopeRef: null } as never);
+		expect(created()).toBe(before + 1);
+		expect(store.events).not.toBeNull();
+		store.connected = false;
+		store.disconnect();
+	});
+
+	it("keeps the selected entity and page when a live event refreshes it", async () => {
+		const entity = makeEntity({ id: "ADR1", kind: "adr", title: "Decision" });
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ entity, incoming: [], outgoing: [], planEntries: [] })));
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.selectedId.set("ADR1");
+		store.activePage.set("entity");
+		store.activeSection.set("adrs");
+		const source = connect(store);
+		source.onmessage(new MessageEvent("message", { data: JSON.stringify({ type: "snapshot-changed", category: "entity", projectId: "PROJ1", affectedEntityIds: ["ADR1"], affectedInitiativeIds: [] }) }));
+		await vi.waitFor(() => expect(store.entityDetails.get().get("ADR1")?.loading).toBe(false));
+		expect(store.selectedId.get()).toBe("ADR1");
+		expect(store.activePage.get()).toBe("entity");
+		expect(store.activeSection.get()).toBe("adrs");
+	});
+
+	it("reports offline and polls when EventSource does not exist", () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("EventSource", undefined);
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({})));
+		const store = new AgentLogbookStore();
+		(store as unknown as { connectEvents(): void }).connectEvents();
+		expect(store.liveSyncStatus.get()).toBe("offline");
+		expect(store.events).toBeNull();
+		expect(store.pollTimer).not.toBeNull();
+		store.disconnect();
+	});
+
+	it("keeps one poll timer and no timer after the stream opens again", () => {
+		vi.useFakeTimers();
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({})));
+		const store = new AgentLogbookStore();
+		const source = connect(store);
+		for (let index = 0; index < 3; index += 1) {
+			source.onerror();
+			const timer = store.pollTimer;
+			source.onerror();
+			expect(store.pollTimer).toBe(timer);
+			source.onopen();
+			expect(store.pollTimer).toBeNull();
+		}
+		expect(vi.getTimerCount()).toBe(0);
+		store.disconnect();
+	});
 });
 
 describe("personal instruction routing", () => {

@@ -35,6 +35,14 @@ internal sealed class ChangeEventBroadcaster
 		return new Subscription(this, tenantId, channel);
 	}
 
+	public bool HasSubscribers(string tenantId)
+	{
+		lock (gate)
+		{
+			return subscribersByTenant.TryGetValue(tenantId, out var subscribers) && subscribers.Count > 0;
+		}
+	}
+
 	/// <summary>Sends the JSON of one event to every stream of the tenant.</summary>
 	public void Publish(string tenantId, string eventJson)
 	{

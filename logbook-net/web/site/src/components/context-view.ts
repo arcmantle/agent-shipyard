@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import type { ContextDetails, ContextTermRecord } from "../models.js";
+import "./markdown-view.js";
 import { issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
 
 class ContextView extends LitElement {
@@ -48,7 +49,7 @@ class ContextView extends LitElement {
 			tabindex="-1"
 		>
 			<div class="term-name">${term.term}</div>
-			<p class="term-def">${term.definition}</p>
+			<agent-logbook-markdown class="term-def" .markdown=${term.definition}></agent-logbook-markdown>
 			${when(
 				term.avoid.length > 0,
 				() => html`
@@ -73,7 +74,7 @@ class ContextView extends LitElement {
 			${when(
 				hasContent,
 				() => html`
-				<p class="summary">${details?.context.summary}</p>
+				<agent-logbook-markdown class="summary" .markdown=${details?.context.summary ?? ""}></agent-logbook-markdown>
 				<div class="glossary-head">
 					<span class="glossary-title">Glossary</span>
 					<span class="glossary-count">${terms.length} ${when(terms.length === 1, () => html`term`, () => html`terms`)}</span>
@@ -153,6 +154,7 @@ class ContextView extends LitElement {
 			font-weight: 600;
 		}
 		.term-def {
+			display: block;
 			max-width: 75ch;
 			margin: 6px 0 0;
 			color: var(--text);

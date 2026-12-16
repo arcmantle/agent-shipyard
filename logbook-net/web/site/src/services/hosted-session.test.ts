@@ -1,5 +1,5 @@
 import { InteractionRequiredAuthError, type Configuration, type IPublicClientApplication } from "@azure/msal-browser";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startHostedSession } from "./hosted-session.js";
 
@@ -43,6 +43,10 @@ function fakeWindow(routes: Record<string, (init?: RequestInit) => Response>) {
 }
 
 const discovery = () => Response.json({ auth: { provider: "entra", tenantId: TENANT, clientId: CLIENT } });
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 describe("startHostedSession", () => {
 	it("leaves the local CLI site unauthenticated when no discovery document exists", async () => {
@@ -127,5 +131,103 @@ describe("startHostedSession", () => {
 		expect(JSON.parse(message)).toMatchObject({ correlationId: "c1" });
 		expect(ada.calls.filter((call) => call.authorization).map((call) => call.authorization)).toEqual(["Bearer token-ada", "Bearer token-ada"]);
 		expect(bob.calls.filter((call) => call.authorization).map((call) => call.authorization)).toEqual(["Bearer token-bob"]);
+	});
+
+	it("opens the change stream again with backoff after an error", async () => {
+		vi.useFakeTimers();
+		let attempts = 0;
+		const ada = fakeWindow({
+			"/.well-known/agent-logbook": discovery,
+			"/site-config.json": () => Response.json({}),
+			"/events": () => {
+				attempts += 1;
+				return attempts === 1 ? new Response("no", { status: 503 }) : new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
+			}
+		});
+		await startHostedSession({ win: ada.win, createClient: () => fakeClient({ account: "ada@example.com", token: "token-ada" }) });
+		const events = new ada.win.EventSource("/events");
+		const seen: string[] = [];
+		events.onerror = () => seen.push("error");
+		events.onopen = () => seen.push("open");
+		await vi.advanceTimersByTimeAsync(0);
+		expect(seen).toContain("error");
+		expect(seen).not.toContain("open");
+		expect(events.readyState).toBe(0);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(seen).toContain("open");
+		expect(attempts).toBe(2);
+		expect(events.readyState).toBe(1);
+		events.close();
+	});
+
+	async function openFailingStream(responses: (attempt: number) => Response) {
+		vi.useFakeTimers();
+		let attempts = 0;
+		const ada = fakeWindow({
+			"/.well-known/agent-logbook": discovery,
+			"/site-config.json": () => Response.json({}),
+			"/events": () => { attempts += 1; return responses(attempts); }
+		});
+		await startHostedSession({ win: ada.win, createClient: () => fakeClient({ account: "ada@example.com", token: "token-ada" }) });
+		const events = new ada.win.EventSource("/events");
+		return { events, attempts: () => attempts };
+	}
+	const fail = () => new Response("no", { status: 503 });
+	const live = () => new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
+
+	it("doubles the retry delay up to the 30 s cap and stops after 8 tries", async () => {
+		const { events, attempts } = await openFailingStream(fail);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(attempts()).toBe(1);
+		// Delays after failures 1 to 7: 1, 2, 4, 8, 16, 30, 30 s (32 s is capped).
+		let expected = 1;
+		for (const delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+			await vi.advanceTimersByTimeAsync(delay - 1);
+			expect(attempts()).toBe(expected);
+			await vi.advanceTimersByTimeAsync(1);
+			expected += 1;
+			expect(attempts()).toBe(expected);
+		}
+		await vi.advanceTimersByTimeAsync(0);
+		expect(expected).toBe(8);
+		expect(events.readyState).toBe(0);
+		// The 8th failure schedules the last retry; the 9th failure closes the stream.
+		await vi.advanceTimersByTimeAsync(30000);
+		expect(attempts()).toBe(9);
+		expect(events.readyState).toBe(2);
+		await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+		expect(attempts()).toBe(9);
+	});
+
+	it("resets the failure counter when the stream opens", async () => {
+		let release!: () => void;
+		const { events, attempts } = await openFailingStream((attempt) => {
+			if (attempt === 4) {
+				return new Response(new ReadableStream({ start(controller) { release = () => controller.error(new Error("drop")); } }), { headers: { "content-type": "text/event-stream" } });
+			}
+			return fail();
+		});
+		await vi.advanceTimersByTimeAsync(0 + 1000 + 2000 + 4000);
+		expect(attempts()).toBe(4);
+		expect(events.readyState).toBe(1);
+		release();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(events.readyState).toBe(0);
+		// The counter was reset, so the next retry waits 1 s, not 8 s.
+		await vi.advanceTimersByTimeAsync(999);
+		expect(attempts()).toBe(4);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(attempts()).toBe(5);
+		events.close();
+	});
+
+	it("clears a pending retry timer when the stream closes", async () => {
+		const { events, attempts } = await openFailingStream(fail);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(attempts()).toBe(1);
+		events.close();
+		await vi.advanceTimersByTimeAsync(60000);
+		expect(attempts()).toBe(1);
+		expect(events.readyState).toBe(2);
 	});
 });

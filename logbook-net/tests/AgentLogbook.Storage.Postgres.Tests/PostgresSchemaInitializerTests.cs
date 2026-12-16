@@ -11,7 +11,7 @@ public class PostgresSchemaInitializerTests
 		"instruction_defaults", "instruction_history", "instruction_overrides", "instruction_personal_fragments",
 		"issue_breakdown_drafts", "issue_comment_references", "issue_comments", "plan_entries",
 		"plan_entry_references", "plan_entry_supersessions", "project_settings", "relations", "revision_entries",
-		"schema_migrations", "users",
+		"schema_migrations", "theme_studio_backgrounds", "theme_studio_canvas_scripts", "theme_studio_themes", "users",
 	];
 
 	private const string TableList = "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname";

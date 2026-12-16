@@ -42,8 +42,12 @@ internal sealed class SiteOperationTransformer : IOpenApiOperationTransformer
 
 		operation.Summary = site.Summary;
 		operation.Tags = null;
-		operation.Parameters = [];
-		foreach (var parameter in CommonQuery.Where(common => site.Query.All(own => own.Name != common.Name)).Concat(site.Query))
+		var pathParameters = operation.Parameters?.Where(parameter => parameter.In == ParameterLocation.Path).ToList() ?? [];
+		operation.Parameters = pathParameters;
+		var queryParameters = site.IncludeCommonQuery
+			? CommonQuery.Where(common => site.Query.All(own => own.Name != common.Name)).Concat(site.Query)
+			: site.Query;
+		foreach (var parameter in queryParameters)
 		{
 			operation.Parameters.Add(new OpenApiParameter
 			{

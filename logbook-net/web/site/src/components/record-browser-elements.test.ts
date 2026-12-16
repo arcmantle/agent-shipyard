@@ -33,4 +33,11 @@ describe("record list item", () => {
 		expect(styles).toContain("min-height: 28px");
 		expect(styles).toContain("padding: 0 10px");
 	});
+
+	it("avoids non-portable stretch widths", async () => {
+		const item = document.createElement("agent-logbook-record-list-item");
+		const styleResults = (item.constructor as typeof item.constructor & { styles: Array<{ cssText: string }> }).styles;
+		const styles = styleResults.map((style) => style.cssText).join("\n");
+		expect(styles).not.toContain("width: stretch");
+	});
 });

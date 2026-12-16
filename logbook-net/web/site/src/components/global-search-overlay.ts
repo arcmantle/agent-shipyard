@@ -374,7 +374,7 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 		place-items: start center;
 		padding: 12vh 16px 16px;
 		overflow: hidden;
-		background: rgba(31, 35, 40, 0.45);
+		background: var(--overlay-backdrop);
 	}
 	.dialog {
 		box-sizing: border-box;

@@ -42,14 +42,38 @@ const routes: Record<string, { method: "GET" | "POST"; path?: string; body?: unk
 	"/api/instructions/reset-all": { method: "POST", body: {} },
 	"/api/search/capability": { method: "GET" },
 	"/api/search": { method: "GET" },
+	"/api/themes/active": { method: "GET" },
+	"/api/themes": { method: "GET" },
+	"/api/themes/backgrounds": { method: "GET" },
+	"/api/themes/scripts": { method: "GET" },
 	"/site-config.json": { method: "GET" }
 };
+
+/** Parameterized Theme Studio contract routes covered end-to-end with created resources below. */
+const parameterizedThemeRoutes = [
+	"/api/themes/{id}",
+	"/api/themes/{id}/activate",
+	"/api/themes/backgrounds/{id}",
+	"/api/themes/scripts/{id}"
+] as const;
+
+const tinyPng = new Uint8Array([
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+	0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+	0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+	0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+	0x42, 0x60, 0x82
+]);
 
 describe("website routes against the real API", () => {
 	it("covers every route of the generated contract, and the host answers each of them", async () => {
 		const contract = [...readFileSync(generatedTypes, "utf8").matchAll(/^ {4}"(\/[^"]+)": \{$/gm)].map((match) => match[1]!);
 		// /events is a stream: the next test reads its head.
-		expect([...contract].filter((route) => route !== "/events").sort()).toEqual(Object.keys(routes).sort());
+		expect([...contract].filter((route) => route !== "/events").sort()).toEqual([...Object.keys(routes), ...parameterizedThemeRoutes].sort());
 		expect(contract).toContain("/events");
 
 		for (const [route, request] of Object.entries(routes)) {
@@ -84,6 +108,103 @@ describe("website routes against the real API", () => {
 		expect(store.instructionError.get()).toBeNull();
 		expect(catalog?.items.length).toBeGreaterThan(0);
 		expect(catalog?.owner).toMatchObject({ type: "cloud" });
+	});
+
+	it("exercises all Theme Studio CRUD, upload, and activation routes against the real API", async () => {
+		const initialActive = await getJson<{ id: string }>("/api/themes/active");
+		expect(initialActive.id).toBeTruthy();
+
+		const createdThemeResponse = await postJson("/api/themes", {
+			name: `Workflow Theme ${run}`,
+			baseMode: "dark",
+			tokens: { "--accent": "#2e70e5" },
+			backgroundMode: "none",
+			backgroundImageId: null,
+			canvasScriptId: null,
+			canvasScriptParams: {},
+			backgroundOpacity: 0.85,
+			backgroundBlurPx: 0,
+			surfaceOpacity: 0.86,
+			surfaceBlurPx: 14
+		});
+		expect(createdThemeResponse.status).toBe(201);
+		const createdTheme = (await createdThemeResponse.json()) as { id: string; name: string };
+
+		const updatedThemeResponse = await fetch(`/api/themes/${encodeURIComponent(createdTheme.id)}`, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				name: `Workflow Theme Updated ${run}`,
+				baseMode: "light",
+				tokens: { "--accent": "#1d58c4" },
+				backgroundMode: "none",
+				backgroundImageId: null,
+				canvasScriptId: null,
+				canvasScriptParams: {},
+				backgroundOpacity: 0.8,
+				backgroundBlurPx: 2,
+				surfaceOpacity: 0.9,
+				surfaceBlurPx: 10
+			})
+		});
+		expect(updatedThemeResponse.status).toBe(200);
+
+		const activateResponse = await fetch(`/api/themes/${encodeURIComponent(createdTheme.id)}/activate`, { method: "POST" });
+		expect(activateResponse.status).toBe(200);
+
+		const restoreResponse = await fetch(`/api/themes/${encodeURIComponent(initialActive.id)}/activate`, { method: "POST" });
+		expect(restoreResponse.status).toBe(200);
+
+		const deleteThemeResponse = await fetch(`/api/themes/${encodeURIComponent(createdTheme.id)}`, { method: "DELETE" });
+		expect(deleteThemeResponse.status).toBe(204);
+
+		const boundary = `----logbookWorkflow${run}`;
+		const encoder = new TextEncoder();
+		const multipartBody = Buffer.concat([
+			encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="workflow-${run}.png"\r\nContent-Type: image/png\r\n\r\n`),
+			tinyPng,
+			encoder.encode(`\r\n--${boundary}--\r\n`)
+		]);
+		const uploadResponse = await fetch("/api/themes/backgrounds", {
+			method: "POST",
+			headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+			body: multipartBody
+		});
+		expect(uploadResponse.status).toBe(201);
+		const uploaded = (await uploadResponse.json()) as { id: string; url: string };
+
+		const streamResponse = await fetch(uploaded.url);
+		expect(streamResponse.status).toBe(200);
+		expect(streamResponse.headers.get("content-type")).toContain("image/png");
+		await streamResponse.body?.cancel();
+
+		const deleteBgResponse = await fetch(`/api/themes/backgrounds/${encodeURIComponent(uploaded.id)}`, { method: "DELETE" });
+		expect(deleteBgResponse.status).toBe(204);
+
+		const createdScriptResponse = await postJson("/api/themes/scripts", {
+			name: `Workflow Script ${run}`,
+			description: "Workflow test script",
+			sourceTs: "export function render() {}"
+		});
+		expect(createdScriptResponse.status).toBe(201);
+		const createdScript = (await createdScriptResponse.json()) as { id: string };
+
+		const fetchedScript = await getJson<{ id: string }>(`/api/themes/scripts/${encodeURIComponent(createdScript.id)}`);
+		expect(fetchedScript.id).toBe(createdScript.id);
+
+		const updatedScriptResponse = await fetch(`/api/themes/scripts/${encodeURIComponent(createdScript.id)}`, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				name: `Workflow Script Updated ${run}`,
+				description: "Updated",
+				sourceTs: "export function render() { return; }"
+			})
+		});
+		expect(updatedScriptResponse.status).toBe(200);
+
+		const deleteScriptResponse = await fetch(`/api/themes/scripts/${encodeURIComponent(createdScript.id)}`, { method: "DELETE" });
+		expect(deleteScriptResponse.status).toBe(204);
 	});
 });
 

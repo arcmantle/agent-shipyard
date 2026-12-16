@@ -31,6 +31,9 @@ internal sealed class ProductionHostDependencies
 	/// <summary>The stores that the handlers use. Null builds the PostgreSQL stores on the runtime database. Only a test sets it.</summary>
 	public AgentLogbook.Storage.ILogbookStores? Stores { get; init; }
 
+	/// <summary>The Theme Studio store. Null builds the PostgreSQL store when <see cref="Stores"/> is null, or an in-memory store for fake-store tests.</summary>
+	public ThemeStudio.IThemeStore? ThemeStore { get; init; }
+
 	/// <summary>The readiness check. Null checks that the database role of the API is restricted. Only a test sets it.</summary>
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
 }
@@ -83,6 +86,7 @@ internal sealed class ProductionHost : IAsyncDisposable
 					AuthProvider = new EntraAuthProvider(settings.EntraTenantId, settings.EntraClientId, dependencies.SigningKeys),
 					DataSource = dataSource,
 					Stores = dependencies.Stores,
+					ThemeStore = dependencies.ThemeStore,
 					ToolVersion = dependencies.ToolVersion,
 					ListenAddress = settings.Host,
 					ListenPort = settings.Port,

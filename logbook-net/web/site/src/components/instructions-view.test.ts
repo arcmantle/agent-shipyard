@@ -171,6 +171,7 @@ describe("instruction editor", () => {
 		view.shadowRoot!.querySelector<HTMLButtonElement>(`[data-${choice === "failed-save" ? "save" : choice}-navigation]`)!.click();
 		if (choice === "save" || choice === "discard") {
 			await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+			await view.updateComplete;
 			expect(view.shadowRoot!.querySelector("[data-edit-together]")).toBeTruthy();
 			expect(view.shadowRoot!.querySelector("[data-pending-changes]")).toBeNull();
 		} else {
@@ -999,6 +1000,28 @@ describe("instruction editor", () => {
 		expect(view.shadowRoot!.textContent).not.toContain("Old owner source");
 		if (change === "new comparison") expect(view.shadowRoot!.querySelector("[data-instruction-comparison]")?.textContent).toContain("Latest comparison");
 		else expect(view.shadowRoot!.querySelector("[data-instruction-comparison]")).toBeNull();
+	});
+
+	it("moves between the view tabs and the category tabs with the keyboard and keeps one tab in the tab order", async () => {
+		const { store, view, fetch } = await mountPendingInstructions();
+		const source = store.instructionSource.get();
+		fetch.mockResolvedValueOnce(Response.json({ ...source, body: "# Keyboard preview", pending: true, pendingKeys: [source!.key], fragments: [] }));
+		const tab = (id: string) => view.shadowRoot!.querySelector<HTMLButtonElement>(`[data-instruction-view="${id}"]`)!;
+		const press = (target: HTMLElement, key: string) => target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
+		expect(tab("edit").tabIndex).toBe(0);
+		expect(tab("preview").tabIndex).toBe(-1);
+		tab("edit").focus();
+		press(tab("edit"), "ArrowRight");
+		await vi.waitFor(() => expect(tab("preview").getAttribute("aria-selected")).toBe("true"));
+		await view.updateComplete;
+		expect(tab("preview").tabIndex).toBe(0);
+		expect(tab("edit").tabIndex).toBe(-1);
+		const categories = [...view.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-category]")];
+		expect(categories.filter((category) => category.tabIndex === 0)).toHaveLength(1);
+		const selected = categories.findIndex((category) => category.getAttribute("aria-selected") === "true");
+		categories[selected]!.focus();
+		press(categories[selected]!, "ArrowRight");
+		expect(view.shadowRoot!.activeElement).toBe(categories[(selected + 1) % categories.length]);
 	});
 
 	it("previews unsaved source as safe assembled Markdown and text without saving it", async () => {

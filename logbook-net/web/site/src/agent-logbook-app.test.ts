@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resetThemeEngineForTest, type ThemeApiClient, type ThemeItem } from "theme-studio";
 
 import "./agent-logbook-app.js";
+import { graphNodeButtons, graphNodeById } from "./components/relationship-graph.test-support.js";
 import type { ContextDetails, Entity, InitiativeBundle, ProjectDiscovery, ProjectRollup, ProjectSummary, SiteConfig, Snapshot } from "./models.js";
+import { deepText, settleNested } from "./components/deep-text.test-support.js";
 import { AgentLogbookStore } from "./services/agent-logbook-store.js";
+import { getHostedSession } from "./services/hosted-session.js";
+import { MASTER_WIDTH_DEFAULT, MASTER_WIDTH_MAX, MASTER_WIDTH_MIN, SHELL_LAYOUT_STORAGE_KEY } from "./services/shell-layout.js";
+import { THEME_CACHE_STORAGE_KEY, THEME_MODE_STORAGE_KEY } from "./services/theme-bootstrap.js";
 
 function makeEntity(overrides: Partial<Entity> & Pick<Entity, "id">): Entity {
 	return {
@@ -136,6 +143,11 @@ function makeStore(config: SiteConfig, snapshot: Snapshot): AgentLogbookStore {
 	return store;
 }
 
+vi.mock("./services/hosted-session.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./services/hosted-session.js")>()),
+	getHostedSession: vi.fn(() => undefined)
+}));
+
 async function mountApp(store: AgentLogbookStore) {
 	const app = document.createElement("agent-logbook-app");
 	app.store = store;
@@ -150,8 +162,12 @@ beforeEach(() => {
 
 afterEach(() => {
 	document.body.replaceChildren();
+	resetThemeEngineForTest();
 	document.documentElement.removeAttribute("data-theme");
 	window.localStorage.removeItem("agent-logbook-theme");
+	window.localStorage.removeItem(SHELL_LAYOUT_STORAGE_KEY);
+	window.localStorage.removeItem(THEME_MODE_STORAGE_KEY);
+	window.localStorage.removeItem(THEME_CACHE_STORAGE_KEY);
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -648,7 +664,7 @@ describe("three-pane console shell", () => {
 		railToggle?.click();
 		await app.updateComplete;
 		expect(document.documentElement.dataset.theme).toBe("dark");
-		expect(window.localStorage.getItem("agent-logbook-theme")).toBe("dark");
+		expect(window.localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe("dark");
 
 		document.body.replaceChildren();
 		const remountedApp = await mountApp(makeStore(makeConfig(), makeSnapshot()));
@@ -685,7 +701,12 @@ describe("three-pane console shell", () => {
 		const app = await mountApp(store);
 
 		expect(app.shadowRoot?.querySelector('[data-view="project-chooser"]')).not.toBeNull();
-		expect(app.shadowRoot?.querySelector('[data-pane="rail"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector(".console")?.getAttribute("data-page")).toBe("chooser");
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-open-instructions]')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-open-themes]')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-global-search-trigger]')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] .switcher-tenant-button')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-section]')).toBeNull();
 	});
 
 	it("shows each discovered project with its epic, initiative, and completion rollups", async () => {
@@ -1073,6 +1094,19 @@ describe("three-pane console shell", () => {
 		expect(sections).toEqual(["initiatives", "adrs", "debt", "context", "graph"]);
 	});
 
+	it("names debt records in the empty Debt detail pane", async () => {
+		const debt = makeEntity({ category: "technical", id: "DEBT1", kind: "debt", priority: "high", status: "open", title: "Replace legacy storage" });
+		const store = makeStore(makeConfig(), makeSnapshot({ entities: [debt] }));
+		const app = await mountApp(store);
+
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-section="debt"]')?.click();
+		await app.updateComplete;
+
+		const emptyText = app.shadowRoot?.querySelector(".detail .empty")?.textContent ?? "";
+		expect(emptyText).toContain("Select a debt record from the list");
+		expect(emptyText).not.toContain("initiative");
+	});
+
 	it("lists open debt by default and combines its metadata filters", async () => {
 		const matchingDebt = makeEntity({ category: "technical", id: "DEBT1", kind: "debt", priority: "high", status: "open", title: "Replace legacy storage" });
 		const categoryMismatch = makeEntity({ category: "process", id: "DEBT2", kind: "debt", priority: "high", status: "open", title: "Automate the release checklist" });
@@ -1314,6 +1348,7 @@ describe("three-pane console shell", () => {
 
 describe("collapse toggles", () => {
 	it("collapses the rail when its collapse toggle is clicked", async () => {
+		vi.stubGlobal("innerWidth", 1280);
 		const store = makeStore(makeConfig(), makeSnapshot());
 		const app = await mountApp(store);
 
@@ -1326,6 +1361,7 @@ describe("collapse toggles", () => {
 	});
 
 	it("collapses the master list when its collapse toggle is clicked", async () => {
+		vi.stubGlobal("innerWidth", 1280);
 		const store = makeStore(makeConfig(), makeSnapshot());
 		const app = await mountApp(store);
 
@@ -1367,8 +1403,8 @@ describe("project relationship graph section", () => {
 
 		const graph = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
 		expect(graph).not.toBeNull();
-		const nodes = graph?.shadowRoot?.querySelectorAll(".ai-node") ?? [];
-		expect([...nodes].map((node) => node.getAttribute("data-id")).sort()).toEqual(["", "ADR1", "ADR2", "EPIC1", "INIT1", "ISS1", "PRD1", "US1"]);
+		const nodes = graphNodeButtons(graph);
+		expect(nodes.map((node) => node.getAttribute("data-id")).sort()).toEqual(["", "ADR1", "ADR2", "EPIC1", "INIT1", "ISS1", "PRD1", "US1"]);
 		const filters = app.shadowRoot?.querySelector("agent-logbook-relationship-graph-filters");
 		expect([...filters?.shadowRoot?.querySelectorAll<HTMLButtonElement>(".graph-kind-chip") ?? []].map((chip) => chip.textContent?.trim())).toEqual([
 			"Project",
@@ -1386,8 +1422,7 @@ describe("project relationship graph section", () => {
 		await app.updateComplete;
 
 		const graphWithoutIssues = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		expect(graphWithoutIssues?.shadowRoot?.querySelector('.ai-node[data-id="ISS1"]')).toBeNull();
-		expect([...graphWithoutIssues?.shadowRoot?.querySelectorAll<SVGTextElement>(".ai-colhead") ?? []].map((node) => node.textContent?.trim())).not.toContain("Issues");
+		expect(graphNodeById(graphWithoutIssues, "ISS1")).toBeNull();
 	});
 
 	it("opens graph nodes while preserving the selected tenant and project route", async () => {
@@ -1410,7 +1445,7 @@ describe("project relationship graph section", () => {
 		await app.updateComplete;
 
 		const graph = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		const initiativeNode = graph?.shadowRoot?.querySelector<SVGGElement>('.ai-node[data-id="INIT1"]');
+		const initiativeNode = graphNodeById(graph, "INIT1");
 		initiativeNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 		expect(store.selectedInitiativeId.get()).toBe("INIT1");
 		expect(window.location.hash).toContain("tenant=demo");
@@ -1420,7 +1455,7 @@ describe("project relationship graph section", () => {
 		store.selectSection("graph");
 		await app.updateComplete;
 		const graphAgain = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		const prdNode = graphAgain?.shadowRoot?.querySelector<SVGGElement>('.ai-node[data-id="PRD1"]');
+		const prdNode = graphNodeById(graphAgain, "PRD1");
 		prdNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 		await app.updateComplete;
 		expect(store.selectedId.get()).toBe("PRD1");
@@ -1432,7 +1467,7 @@ describe("project relationship graph section", () => {
 		store.selectSection("graph");
 		await app.updateComplete;
 		const graphWithProjectAdr = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		const projectAdrNode = graphWithProjectAdr?.shadowRoot?.querySelector<SVGGElement>('.ai-node[data-id="ADR2"]');
+		const projectAdrNode = graphNodeById(graphWithProjectAdr, "ADR2");
 		projectAdrNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 		await app.updateComplete;
 		expect(store.selectedId.get()).toBe("ADR2");
@@ -1444,7 +1479,7 @@ describe("project relationship graph section", () => {
 		store.selectSection("graph");
 		await app.updateComplete;
 		const graphWithEpic = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		const epicNode = graphWithEpic?.shadowRoot?.querySelector<SVGGElement>('.ai-node[data-id="EPIC1"]');
+		const epicNode = graphNodeById(graphWithEpic, "EPIC1");
 		epicNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 		expect(store.selectedId.get()).toBe("EPIC1");
 		expect(window.location.hash).toContain("tenant=demo");
@@ -1471,7 +1506,7 @@ describe("project relationship graph section", () => {
 			store.selectSection("graph");
 			await app.updateComplete;
 			const graph = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-			const node = graph?.shadowRoot?.querySelector<SVGGElement>(`.ai-node[data-id="${entityId}"]`);
+			const node = graphNodeById(graph, entityId);
 			node?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 			await app.updateComplete;
 
@@ -1530,7 +1565,8 @@ describe("project context section", () => {
 
 		const contextView = app.shadowRoot?.querySelector("agent-logbook-context-view");
 		expect(contextView).not.toBeNull();
-		const text = contextView?.shadowRoot?.textContent ?? "";
+		await settleNested(contextView?.shadowRoot);
+		const text = deepText(contextView?.shadowRoot);
 		expect(text).toContain("Shared language for the whole project.");
 		expect(text).toContain("Administration");
 		expect(text).toContain("Privileged product area.");
@@ -1739,6 +1775,76 @@ describe("project context section", () => {
 		expect(filteredText).not.toContain("Settlement");
 	});
 
+	it("moves initiative context filter tabs with arrow keys and roving tabindex", async () => {
+		const shared = makeSharedContext();
+		const analytics = makeEntity({ id: "INIT_ANALYTICS", kind: "initiative", status: "draft", title: "Analytics" });
+		const payments = makeEntity({ id: "INIT_PAYMENTS", kind: "initiative", status: "active", title: "Payments" });
+		const shipping = makeEntity({ id: "INIT_SHIPPING", kind: "initiative", status: "active", title: "Shipping" });
+		const store = makeStore(
+			makeConfig(),
+			makeSnapshot({
+				contexts: {
+					shared,
+					initiatives: [
+						{
+							context: {
+								createdAt: null,
+								exists: true,
+								key: "INIT_PAYMENTS",
+								scopeEntityId: "INIT_PAYMENTS",
+								scopeKind: "initiative",
+								scopeLabel: "Payments",
+								summary: "Payments terms.",
+								title: "Payments Context",
+								updatedAt: null
+							},
+							terms: [{ avoid: [], createdAt: "", definition: "Captured funds.", term: "Settlement", updatedAt: "" }]
+						},
+						{
+							context: {
+								createdAt: null,
+								exists: true,
+								key: "INIT_SHIPPING",
+								scopeEntityId: "INIT_SHIPPING",
+								scopeKind: "initiative",
+								scopeLabel: "Shipping",
+								summary: "Shipping terms.",
+								title: "Shipping Context",
+								updatedAt: null
+							},
+							terms: [{ avoid: [], createdAt: "", definition: "A grouped dispatch.", term: "Shipment batch", updatedAt: "" }]
+						}
+					]
+				},
+				initiatives: [makeBundle(analytics), makeBundle(payments), makeBundle(shipping)]
+			})
+		);
+		const app = await mountApp(store);
+
+		store.selectSection("context");
+		await app.updateComplete;
+		app.shadowRoot?.querySelector<HTMLElement>('[data-context-tab="initiatives"]')?.click();
+		await app.updateComplete;
+
+		const initiativeTabs = [...(app.shadowRoot?.querySelectorAll<HTMLButtonElement>(".ctx-initiative-tab") ?? [])];
+		expect(initiativeTabs.map((tab) => tab.textContent?.trim())).toEqual([
+			"All initiatives",
+			"Analytics",
+			"Payments",
+			"Shipping"
+		]);
+
+		expect(initiativeTabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1, -1]);
+		initiativeTabs[0]!.focus();
+		initiativeTabs[0]!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }));
+		await app.updateComplete;
+
+		const updatedTabs = [...(app.shadowRoot?.querySelectorAll<HTMLButtonElement>(".ctx-initiative-tab") ?? [])];
+		expect(updatedTabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1, -1]);
+		expect(updatedTabs[1]!.getAttribute("aria-selected")).toBe("true");
+		expect(app.shadowRoot?.activeElement).toBe(updatedTabs[1]);
+	});
+
 	it("focuses and highlights a deep-linked scoped context term", async () => {
 		const shared = makeSharedContext();
 		const initiative = makeEntity({ id: "INIT_PAYMENTS", kind: "initiative", status: "active", title: "Payments" });
@@ -1814,5 +1920,333 @@ describe("project context section", () => {
 		expect(target?.classList.contains("is-context-target")).toBe(true);
 		expect(app.shadowRoot?.activeElement).toBe(target);
 	});
+
+	it("renders the initiative context summary as formatted Markdown", async () => {
+		const shared = makeSharedContext();
+		const initiative = makeEntity({ id: "INIT_PAYMENTS", kind: "initiative", status: "active", title: "Payments" });
+		const store = makeStore(
+			makeConfig(),
+			makeSnapshot({
+				contexts: {
+					shared,
+					initiatives: [{
+						context: {
+							createdAt: null,
+							exists: true,
+							key: initiative.id,
+							scopeEntityId: initiative.id,
+							scopeKind: "initiative",
+							scopeLabel: initiative.title,
+							summary: "Payments **search** language.",
+							title: "Payments Context",
+							updatedAt: null
+						},
+						terms: []
+					}]
+				},
+				initiatives: [makeBundle(initiative)]
+			})
+		);
+		store.openSearchTarget({ type: "context", scopeRef: initiative.id });
+
+		const app = await mountApp(store);
+
+		const target = app.shadowRoot?.querySelector<HTMLElement>(`[data-context-scope="${initiative.id}"] agent-logbook-markdown`);
+		await settleNested(target?.shadowRoot ? app.shadowRoot : app.shadowRoot);
+		expect(target?.shadowRoot?.querySelector("strong")?.textContent).toBe("search");
+	});
+
+	it("mounts backdrop, navigates to Themes Studio, and forwards canvas preview events", async () => {
+		const sampleTheme: ThemeItem = {
+			id: "theme-dark",
+			name: "Quartermaster Dark",
+			slug: "dark",
+			baseMode: "dark",
+			isSystem: true,
+			isActive: true,
+			tokens: {},
+			backgroundMode: "none",
+			backgroundImageId: null,
+			backgroundImageUrl: null,
+			canvasScriptId: null,
+			canvasScriptName: null,
+			canvasScriptSource: null,
+			canvasScriptParams: {},
+			backgroundOpacity: 0.85,
+			backgroundBlurPx: 0,
+			surfaceOpacity: 0.86,
+			surfaceBlurPx: 14
+		};
+		const themeApiClient: ThemeApiClient = {
+			getActiveTheme: vi.fn(async () => sampleTheme),
+			getThemes: vi.fn(async () => [sampleTheme]),
+			createTheme: vi.fn(async () => sampleTheme),
+			updateTheme: vi.fn(async () => sampleTheme),
+			activateTheme: vi.fn(async () => sampleTheme),
+			deleteTheme: vi.fn(async () => {}),
+			getBackgrounds: vi.fn(async () => []),
+			uploadBackground: vi.fn(async () => { throw new Error("unused"); }),
+			deleteBackground: vi.fn(async () => {}),
+			getCanvasScripts: vi.fn(async () => []),
+			getCanvasScript: vi.fn(async () => { throw new Error("unused"); }),
+			createCanvasScript: vi.fn(async () => { throw new Error("unused"); }),
+			uploadCanvasScriptFile: vi.fn(async () => { throw new Error("unused"); }),
+			updateCanvasScript: vi.fn(async () => { throw new Error("unused"); }),
+			deleteCanvasScript: vi.fn(async () => {})
+		};
+
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const app = document.createElement("agent-logbook-app") as HTMLElement & { store: AgentLogbookStore; themeApiClient?: ThemeApiClient; updateComplete: Promise<boolean> };
+		app.store = store;
+		app.themeApiClient = themeApiClient;
+		document.body.appendChild(app);
+		await app.updateComplete;
+
+		const backdrop = app.shadowRoot?.querySelector("theme-canvas-backdrop") as (HTMLElement & { previewScriptSource: string | null }) | null;
+		expect(backdrop).not.toBeNull();
+
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-open-themes]")?.click();
+		await app.updateComplete;
+
+		expect(store.activePage.get()).toBe("themes");
+		expect(window.location.hash).toContain("page=themes");
+		const studio = app.shadowRoot?.querySelector("theme-studio");
+		expect(studio).not.toBeNull();
+
+		studio?.dispatchEvent(
+			new CustomEvent("preview-canvas-script", {
+				detail: { source: "export function render() {}", params: { speed: 2 } },
+				bubbles: true,
+				composed: true
+			})
+		);
+		await app.updateComplete;
+		expect(backdrop?.previewScriptSource).toBe("export function render() {}");
+	});
+
+	it("hides the UI shell with Screen Hide and restores via Escape or the restore button", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const app = await mountApp(store);
+
+		const hideButton = app.shadowRoot?.querySelector<HTMLButtonElement>('[data-screen-hide="rail"]');
+		expect(hideButton).not.toBeNull();
+		hideButton?.click();
+		await app.updateComplete;
+
+		expect(app.shadowRoot?.querySelector(".app-shell")?.classList.contains("screen-hidden")).toBe(true);
+		expect(document.body.classList.contains("screen-hidden")).toBe(true);
+		const restoreEl = app.shadowRoot?.querySelector("theme-screen-hide-restore");
+		expect(restoreEl).not.toBeNull();
+
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector(".app-shell")?.classList.contains("screen-hidden")).toBe(false);
+		expect(app.shadowRoot?.querySelector("theme-screen-hide-restore")).toBeNull();
+
+		hideButton?.click();
+		await app.updateComplete;
+		app.shadowRoot?.querySelector("theme-screen-hide-restore")?.dispatchEvent(
+			new CustomEvent("restore-screen", { detail: { keyboard: false }, bubbles: true, composed: true })
+		);
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector(".app-shell")?.classList.contains("screen-hidden")).toBe(false);
+	});
 });
 
+
+async function settle(app: HTMLElement & { updateComplete: Promise<boolean> }) {
+	await app.updateComplete;
+	const rail = app.shadowRoot?.querySelector("agent-logbook-nav-rail") as (HTMLElement & { updateComplete: Promise<boolean> }) | null;
+	await rail?.updateComplete;
+}
+
+describe("Unified console shell", () => {
+	it("shows the live sync state in the rail footer", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const app = await mountApp(store);
+		store.liveSyncStatus.set("connected");
+		await settle(app);
+		const indicator = () => app.shadowRoot?.querySelector(".rail-foot [data-live-sync]");
+		expect(indicator()?.getAttribute("data-live-sync")).toBe("connected");
+		store.liveSyncStatus.set("reconnecting");
+		await settle(app);
+		expect(indicator()?.getAttribute("data-live-sync")).toBe("reconnecting");
+		expect(indicator()?.getAttribute("aria-label")).toBe("Live sync reconnecting");
+	});
+
+	it.each(["chooser", "console", "themes", "instructions"] as const)("renders the %s page inside one shell with the shared controls", async (page) => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		if (page === "chooser") {
+			store.selectedProjectId.set(null);
+		} else if (page === "themes") {
+			store.openThemes();
+		} else if (page === "instructions") {
+			store.activePage.set("instructions");
+		}
+		const app = await mountApp(store);
+		await settle(app);
+
+		const shell = app.shadowRoot?.querySelectorAll(".console");
+		expect(shell?.length).toBe(1);
+		expect(shell?.[0]?.getAttribute("data-page")).toBe(page);
+		expect(app.shadowRoot?.querySelectorAll('agent-logbook-nav-rail').length).toBe(1);
+		for (const selector of [
+			'[data-pane="rail"] [data-theme-toggle="rail"]',
+			'[data-pane="rail"] [data-screen-hide="rail"]',
+			'[data-pane="rail"] .switcher-tenant-button',
+			'[data-pane="rail"] [data-global-search-trigger]',
+			'[data-pane="rail"] [data-open-instructions]',
+			'[data-pane="rail"] [data-open-themes]'
+		]) {
+			expect(app.shadowRoot?.querySelector(selector), selector).not.toBeNull();
+		}
+	});
+
+	it("renders Sign out only for a hosted session and signs out on click", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const plain = await mountApp(makeStore(makeConfig(), makeSnapshot()));
+		await settle(plain);
+		expect(plain.shadowRoot!.querySelector("[data-sign-out]")).toBeNull();
+		document.body.replaceChildren();
+
+		const signOut = vi.fn(async () => {});
+		vi.mocked(getHostedSession).mockReturnValue({ account: { username: "ada@example.com" }, signOut });
+		try {
+			const app = await mountApp(makeStore(makeConfig(), makeSnapshot()));
+			await settle(app);
+			const button = app.shadowRoot!.querySelector<HTMLButtonElement>("[data-sign-out]");
+			expect(button).not.toBeNull();
+			expect(button!.querySelector("svg")).not.toBeNull();
+			expect(button!.title).toContain("ada@example.com");
+			button!.click();
+			expect(signOut).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.mocked(getHostedSession).mockReturnValue(undefined);
+		}
+	});
+
+	it("labels tenants as current tenant and switch tenant and uses no glyph characters in the rail", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const config = makeConfig({
+			availableTenants: [
+				{ displayName: "Demo", id: "demo" },
+				{ displayName: "Content Hub", id: "content-hub" }
+			],
+			currentTenant: "demo"
+		});
+		const app = await mountApp(makeStore(config, makeSnapshot()));
+		await settle(app);
+
+		const subs = [...app.shadowRoot!.querySelectorAll('[data-pane="rail"] .menu-item .sw-sub')].map((element) => element.textContent?.trim());
+		expect(subs).toContain("current tenant");
+		expect(subs).toContain("switch tenant");
+		expect(subs.join(" ")).not.toContain("project");
+
+		const rail = app.shadowRoot!.querySelector('[data-pane="rail"]')!;
+		expect(rail.textContent).not.toMatch(/[←-⏿■-➿\u{1F300}-\u{1FAFF}]/u);
+		expect(rail.querySelectorAll("svg.logbook-icon").length).toBeGreaterThan(8);
+	});
+
+	it("shows a compact icon rail with every control when collapsed", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const app = await mountApp(store);
+		await settle(app);
+
+		app.shadowRoot!.querySelector<HTMLButtonElement>('[data-collapse="rail"]')!.click();
+		await settle(app);
+
+		const rail = app.shadowRoot!.querySelector('[data-pane="rail"]')!;
+		const shell = app.shadowRoot!.querySelector<HTMLElement>(".console")!;
+		expect(rail.classList.contains("rail-compact")).toBe(true);
+		expect(shell.style.getPropertyValue("--rail-width")).toBe("56px");
+		expect(rail.querySelector(".global-search-trigger")).toBeNull();
+		expect(rail.querySelector(".switcher-button .avatar")).not.toBeNull();
+		expect(rail.querySelector("[data-global-search-trigger] svg")).not.toBeNull();
+		expect(rail.querySelectorAll("[data-section] svg").length).toBe(5);
+		expect(rail.querySelector('[data-theme-toggle="rail"] svg')).not.toBeNull();
+		const expand = rail.querySelector<HTMLButtonElement>('[data-collapse="rail"]')!;
+		expect(expand.getAttribute("aria-label")).toBe("Expand rail");
+		expect(JSON.parse(window.localStorage.getItem(SHELL_LAYOUT_STORAGE_KEY)!).railCollapsed).toBe(true);
+
+		expand.click();
+		await settle(app);
+		expect(rail.classList.contains("rail-compact")).toBe(false);
+		expect(shell.style.getPropertyValue("--rail-width")).toBe("256px");
+	});
+
+	it("resizes the master pane within bounds, resets on double-click, and persists the layout", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const app = await mountApp(store);
+		const shell = () => app.shadowRoot!.querySelector<HTMLElement>(".console")!;
+		const resizer = () => app.shadowRoot!.querySelector('[data-pane="master"] agent-logbook-pane-resizer')!;
+		const resize = async (width: number) => {
+			resizer().dispatchEvent(new CustomEvent("pane-resize", { bubbles: true, composed: true, detail: { width } }));
+			await app.updateComplete;
+		};
+
+		expect(shell().style.getPropertyValue("--master-width")).toBe(`${MASTER_WIDTH_DEFAULT}px`);
+		await resize(450);
+		expect(store.masterWidth.get()).toBe(450);
+		expect(shell().style.getPropertyValue("--master-column")).toBe("450px");
+		await resize(10);
+		expect(store.masterWidth.get()).toBe(MASTER_WIDTH_MIN);
+		await resize(10_000);
+		expect(store.masterWidth.get()).toBe(MASTER_WIDTH_MAX);
+
+		await resize(500);
+		store.toggleMaster();
+		await app.updateComplete;
+		resizer();
+		expect(app.shadowRoot!.querySelector('[data-pane="master"] agent-logbook-pane-resizer')).toBeNull();
+		store.toggleMaster();
+		await app.updateComplete;
+
+		resizer().dispatchEvent(new CustomEvent("pane-reset", { bubbles: true, composed: true }));
+		await app.updateComplete;
+		expect(store.masterWidth.get()).toBe(MASTER_WIDTH_DEFAULT);
+
+		await resize(520);
+		store.toggleRail();
+		store.toggleMaster();
+		const restored = new AgentLogbookStore();
+		expect(restored.masterWidth.get()).toBe(520);
+		expect(restored.railCollapsed.get()).toBe(true);
+		expect(restored.masterCollapsed.get()).toBe(true);
+	});
+
+	it.each([["medium", 1000], ["narrow", 700]] as const)("keeps tenant switching, search, theme and navigation reachable in the %s layout", async (layout, width) => {
+		vi.stubGlobal("innerWidth", width);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const app = await mountApp(store);
+		await settle(app);
+
+		const rail = app.shadowRoot!.querySelector('[data-pane="rail"]')!;
+		expect(rail.getAttribute("data-layout")).toBe(layout);
+		expect(rail.querySelector(".switcher-tenant-button")).not.toBeNull();
+		expect(rail.querySelectorAll("[data-tenant]").length).toBeGreaterThan(0);
+		expect(rail.querySelector("[data-global-search-trigger]")).not.toBeNull();
+		expect(rail.querySelector('[data-theme-toggle="header"]')).not.toBeNull();
+		expect(rail.querySelector('[data-screen-hide="header"]')).not.toBeNull();
+		expect(rail.querySelectorAll("[data-section]").length).toBe(5);
+		expect(rail.querySelector("[data-open-instructions]")).not.toBeNull();
+		expect(rail.querySelector("[data-open-themes]")).not.toBeNull();
+		expect(rail.querySelector('[data-collapse="rail"]')).toBeNull();
+		expect(Boolean(rail.querySelector(".mobile-master-toggle"))).toBe(layout === "narrow");
+		expect(app.shadowRoot!.querySelector(".console > agent-logbook-nav-rail > .rail")).toBe(rail);
+	});
+
+	it("keeps the shell sources free of hardcoded colors and non-standard stretch sizing", () => {
+		for (const file of ["agent-logbook-app.ts", "components/console-shell.ts", "components/nav-rail.ts", "components/pane-resizer.ts", "components/issue-detail-view.ts", "styles/issue-browser-shared-styles.ts"]) {
+			const source = readFileSync(`${process.cwd()}/src/${file}`, "utf8");
+			expect(source, file).not.toMatch(/(?:width|height):\s*stretch/);
+			if (file !== "components/issue-detail-view.ts") {
+				expect(source.match(/#[0-9a-fA-F]{3,8}\b(?![\w-])|rgba?\(|hsla?\(/g), file).toBeNull();
+			}
+		}
+	});
+});

@@ -3,6 +3,7 @@ import { InteractionRequiredAuthError, PublicClientApplication, type AccountInfo
 export type HostedSession = {
 	account: { name?: string; username: string };
 	signOut: () => Promise<void>;
+	getAuthHeaders?: () => Promise<Record<string, string>>;
 };
 
 type HostedWindow = Pick<Window, "fetch" | "location"> & { EventSource: typeof EventSource };
@@ -86,10 +87,13 @@ export async function startHostedSession(options: HostedSessionOptions = {}): Pr
 
 	current = {
 		account: { name: account.name, username: account.username },
-		signOut: () => client.logoutRedirect({ account })
+		signOut: () => client.logoutRedirect({ account }),
+		getAuthHeaders: async () => ({ authorization: `Bearer ${await accessToken()}` })
 	};
 	return current;
 }
+
+const MAX_STREAM_RETRIES = 8;
 
 /** EventSource cannot send an Authorization header, so hosted change events use a streamed fetch. */
 function createAuthorizedEventSource(fetchEvents: typeof fetch): typeof EventSource {
@@ -106,6 +110,8 @@ function createAuthorizedEventSource(fetchEvents: typeof fetch): typeof EventSou
 		public onmessage: ((event: MessageEvent<string>) => void) | null = null;
 		public onerror: ((event: Event) => void) | null = null;
 		private readonly controller = new AbortController();
+		private failures = 0;
+		private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
 		public constructor(public readonly url: string) {
 			super();
@@ -114,6 +120,7 @@ function createAuthorizedEventSource(fetchEvents: typeof fetch): typeof EventSou
 
 		public close() {
 			this.readyState = 2;
+			clearTimeout(this.retryTimer);
 			this.controller.abort();
 		}
 
@@ -129,6 +136,7 @@ function createAuthorizedEventSource(fetchEvents: typeof fetch): typeof EventSou
 				const response = await fetchEvents(this.url, { cache: "no-store", headers: { accept: "text/event-stream" }, signal: this.controller.signal });
 				if (!response.ok || !response.body) throw new Error("Change events are unavailable.");
 				this.readyState = 1;
+				this.failures = 0;
 				this.emit(new Event("open"));
 				const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
 				let buffer = "";
@@ -145,8 +153,14 @@ function createAuthorizedEventSource(fetchEvents: typeof fetch): typeof EventSou
 				throw new Error("Change events ended.");
 			} catch {
 				if (this.readyState === 2) return;
-				this.readyState = 2;
+				this.failures += 1;
+				// Retry with backoff (1 s up to 30 s). After the last try the stream stays closed.
+				const retry = this.failures <= MAX_STREAM_RETRIES;
+				this.readyState = retry ? 0 : 2;
 				this.emit(new Event("error"));
+				if (retry) {
+					this.retryTimer = setTimeout(() => { void this.read(); }, Math.min(1000 * 2 ** (this.failures - 1), 30000));
+				}
 			}
 		}
 	}

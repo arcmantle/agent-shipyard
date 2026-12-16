@@ -17,16 +17,19 @@
 		"@blocknote/mantine": "^0.55.0",
 		"@blocknote/react": "^0.55.0",
 		"@lit-labs/signals": "catalog:",
-		"cytoscape": "catalog:",
+		"d3-force": "^3.0.0",
 		"diff": "^9.0.0",
 		"dompurify": "catalog:",
+		"force-graph": "^1.52.0",
 		"lit": "catalog:",
 		"lucide": "^1.49.0",
 		"marked": "catalog:",
 		"react": "^19.3.0",
-		"react-dom": "^19.3.0"
+		"react-dom": "^19.3.0",
+		"theme-studio": "workspace:*"
 	},
 	"devDependencies": {
+		"@types/d3-force": "^3.0.10",
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
 		"happy-dom": "catalog:",

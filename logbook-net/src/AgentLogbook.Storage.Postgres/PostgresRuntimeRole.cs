@@ -24,6 +24,7 @@ public static class PostgresRuntimeRole
 					OR has_any_column_privilege(relation.oid, 'REFERENCES')
 					OR CASE
 						WHEN relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND relrowsecurity AND relforcerowsecurity THEN false
+						WHEN relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND relname IN ('theme_studio_themes', 'theme_studio_backgrounds', 'theme_studio_canvas_scripts') THEN false
 						WHEN relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND relname IN ('instruction_bundles', 'instruction_defaults') THEN
 							has_table_privilege(relation.oid, 'INSERT, UPDATE, DELETE') OR has_any_column_privilege(relation.oid, 'INSERT, UPDATE')
 						ELSE has_table_privilege(relation.oid, 'SELECT, INSERT, UPDATE, DELETE') OR has_any_column_privilege(relation.oid, 'SELECT, INSERT, UPDATE') END)))) AS restricted

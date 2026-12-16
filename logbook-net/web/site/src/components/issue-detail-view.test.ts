@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "./issue-detail-view.js";
+import { graphNodeButtons, graphNodeById } from "./relationship-graph.test-support.js";
 import type { ContextDetails, Entity, InitiativeBundle, Relation, Snapshot } from "../models.js";
+import { deepText, settleNested } from "./deep-text.test-support.js";
 import { AgentLogbookStore } from "../services/agent-logbook-store.js";
 
 function makeEntity(overrides: Partial<Entity> & Pick<Entity, "id">): Entity {
@@ -137,7 +139,8 @@ describe("entity detail pane", () => {
 		const view = await mountDetail(store);
 
 		expect(tabLabels(view)).toEqual(["Overview", "Issues"]);
-		expect(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body')?.textContent).toContain("User story overview content.");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body'))).toContain("User story overview content.");
 
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="issues"]')?.click();
 		await view.updateComplete;
@@ -163,7 +166,8 @@ describe("entity detail pane", () => {
 		const view = await mountDetail(store);
 
 		expect(tabLabels(view)).toEqual(["Overview", "Issues", "User stories"]);
-		expect(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body')?.textContent).toContain("ADR overview content.");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body'))).toContain("ADR overview content.");
 
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="issues"]')?.click();
 		await view.updateComplete;
@@ -359,12 +363,12 @@ describe("entity detail pane", () => {
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[role="tab"][data-tab="graph"]')?.click();
 		await view.updateComplete;
 		const graph = view.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		expect(graph?.shadowRoot?.querySelectorAll(".ai-node").length).toBe(2);
+		expect(graphNodeButtons(graph).length).toBe(2);
 
 		const filters = view.shadowRoot?.querySelector("agent-logbook-relationship-graph-filters");
 		filters?.shadowRoot?.querySelector<HTMLButtonElement>('[data-graph-kind="issue"]')?.click();
 		await view.updateComplete;
-		expect(view.shadowRoot?.querySelector("agent-logbook-relationship-graph")?.shadowRoot?.querySelector('.ai-node[data-id="ISS1"]') ?? null).toBeNull();
+		expect(graphNodeById(view.shadowRoot?.querySelector("agent-logbook-relationship-graph"), "ISS1")).toBeNull();
 		filters?.shadowRoot?.querySelector<HTMLButtonElement>('[data-graph-kind="story"]')?.click();
 		await view.updateComplete;
 		expect(view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="graph"]')?.getAttribute("aria-selected")).toBe("true");
@@ -373,7 +377,7 @@ describe("entity detail pane", () => {
 		filters?.shadowRoot?.querySelector<HTMLButtonElement>('[data-graph-kind="story"]')?.click();
 		filters?.shadowRoot?.querySelector<HTMLButtonElement>('[data-graph-kind="issue"]')?.click();
 		await view.updateComplete;
-		view.shadowRoot?.querySelector("agent-logbook-relationship-graph")?.shadowRoot?.querySelector<SVGGElement>('.ai-node[data-id="US1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+		graphNodeById(view.shadowRoot?.querySelector("agent-logbook-relationship-graph"), "US1")?.click();
 		expect(store.selectedId.get()).toBe(story.id);
 	});
 
@@ -403,10 +407,10 @@ describe("entity detail pane", () => {
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="graph"]')?.click();
 		await view.updateComplete;
 		const graph = view.shadowRoot?.querySelector("agent-logbook-relationship-graph");
-		expect(graph?.shadowRoot?.querySelectorAll(".ai-node").length).toBe(2);
-		expect(graph?.shadowRoot?.querySelectorAll(".ai-edge").length).toBe(1);
-		expect(graph?.shadowRoot?.querySelector('[data-id="ISS1"]')).not.toBeNull();
-		expect(graph?.shadowRoot?.querySelector('[data-id="US1"]')).not.toBeNull();
+		expect(graphNodeButtons(graph).length).toBe(2);
+		expect(graph?.graphData.links.length).toBe(1);
+		expect(graphNodeById(graph, "ISS1")).not.toBeNull();
+		expect(graphNodeById(graph, "US1")).not.toBeNull();
 
 		const replacementStory = makeEntity({ id: "US2", kind: "userStory", status: "draft", title: "Refresh graph records" });
 		const { body: _replacementBody, bodySource: _replacementBodySource, ...replacementStorySummary } = replacementStory;
@@ -489,9 +493,12 @@ describe("entity detail pane", () => {
 		expect(view.shadowRoot?.querySelector(".ai-plan-group .ai-plan-count")?.textContent).toBe("1");
 		expect(view.shadowRoot?.querySelector<HTMLDetailsElement>(".ai-plan-history")?.open).toBe(false);
 		expect(view.shadowRoot?.querySelector(".ai-plan-history .ai-plan-count")?.textContent).toBe("3");
-		expect(view.shadowRoot?.querySelector(".ai-plan-current")?.textContent).toContain("Decisions");
-		expect(view.shadowRoot?.querySelector(".ai-plan-current")?.textContent).toContain(decision.body);
-		expect(view.shadowRoot?.querySelector(".ai-plan-current")?.textContent).toContain(question.body);
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-current"))).toContain("Decisions");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-current"))).toContain(decision.body);
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-current"))).toContain(question.body);
 		expect([...view.shadowRoot?.querySelectorAll(".ai-plan-decision-pair-label") ?? []].map((label) => label.textContent?.trim())).toEqual(["Question", "Decision"]);
 		expect(view.shadowRoot?.querySelector('.ai-plan-decision-question .ai-plan-entry[data-plan-entry-id="ENTRY1"]')).not.toBeNull();
 		const currentEntry = view.shadowRoot?.querySelector('.ai-plan-decision-answer .ai-plan-entry[data-plan-entry-id="ENTRY2"]');
@@ -507,9 +514,12 @@ describe("entity detail pane", () => {
 		expect(history?.open).toBe(true);
 		expect(supersededEntry?.classList.contains("is-plan-entry-target")).toBe(true);
 		expect(view.shadowRoot?.activeElement).toBe(supersededEntry);
-		expect(view.shadowRoot?.querySelector(".ai-plan-history")?.textContent).toContain(question.shortReference);
-		expect(view.shadowRoot?.querySelector(".ai-plan-history")?.textContent).toContain(deleted.reference);
-		expect(view.shadowRoot?.querySelector(".ai-plan-history")?.textContent).toContain("Deleted");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-history"))).toContain(question.shortReference);
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-history"))).toContain(deleted.reference);
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-history"))).toContain("Deleted");
 		view.shadowRoot?.querySelector<HTMLButtonElement>('.ai-plan-current .ai-plan-entry-link[data-id="INIT1"]')?.click();
 		expect(store.selectedInitiativeId.get()).toBe(initiative.id);
 	});
@@ -560,7 +570,8 @@ describe("entity detail pane", () => {
 		await view.updateComplete;
 		expect(store.snapshot.get()).toBeNull();
 		expect(view.shadowRoot?.querySelector(".ai-plan-history .ai-plan-count")?.textContent).toBe("1");
-		expect(view.shadowRoot?.querySelector(".ai-plan-current")?.textContent).toContain(decision.body);
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-current"))).toContain(decision.body);
 		expect(view.shadowRoot?.querySelector<HTMLButtonElement>('.ai-plan-current .ai-plan-entry-link[data-plan-entry-id="ENTRY1"]')?.textContent?.trim()).toBe(question.id);
 		expect(view.shadowRoot?.querySelector<HTMLButtonElement>(".ai-plan-tab > button")?.textContent).toContain("Load more entries");
 
@@ -569,7 +580,8 @@ describe("entity detail pane", () => {
 		await view.updateComplete;
 		expect(view.shadowRoot?.querySelector(".ai-plan-history .ai-plan-count")?.textContent).toBe("2");
 		expect(view.shadowRoot?.querySelector(".ai-plan-group .ai-plan-count")?.textContent).toBe("1");
-		expect(view.shadowRoot?.querySelector(".ai-plan-decision-question")?.textContent).toContain(question.body);
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-decision-question"))).toContain(question.body);
 		expect(view.shadowRoot?.querySelector<HTMLButtonElement>('.ai-plan-current .ai-plan-entry-link[data-plan-entry-id="ENTRY1"]')?.textContent?.trim()).toBe(question.shortReference);
 		expect(view.shadowRoot?.querySelector<HTMLButtonElement>(".ai-plan-tab > button")).toBeNull();
 	});
@@ -613,7 +625,7 @@ describe("entity detail pane", () => {
 
 	it("renders the kind label, title, id, and a status badge for the open record", async () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
-		const issue = makeEntity({ id: "ISS9", kind: "issue", status: "todo", title: "Wire the detail pane" });
+		const issue = makeEntity({ id: "ISS9", kind: "issue", reference: "ISS_FULL_REFERENCE", status: "todo", title: "Wire the detail pane" });
 		const snapshot = makeSnapshot({
 			entities: [initiative, issue],
 			initiatives: [makeBundle(initiative, { issues: [issue] })]
@@ -625,7 +637,9 @@ describe("entity detail pane", () => {
 		const root = view.shadowRoot;
 		expect(root?.querySelector(".ai-kind")?.textContent?.trim()).toBe("Issue");
 		expect(root?.querySelector(".ai-d-title")?.textContent).toContain("Wire the detail pane");
-		expect(root?.querySelector(".ai-d-title .ai-id")?.textContent?.trim()).toBe(store.shortRef(issue));
+		const copyButton = root?.querySelector<HTMLElement & { displayReference: string; reference: string }>(".ai-d-title agent-logbook-reference-copy.ai-id");
+		expect(copyButton?.displayReference).toBe(store.shortRef(issue));
+		expect(copyButton?.reference).toBe(issue.reference);
 		expect(root?.querySelector(".ai-d-title .badge")?.textContent?.trim()).toBe("todo");
 	});
 
@@ -707,7 +721,8 @@ describe("entity detail pane", () => {
 		const view = await mountDetail(store);
 
 		expect(tabLabels(view)).toEqual(["Overview", "Plan", "Plans", "PRDs", "Graph"]);
-		expect(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body')?.textContent).toContain("Plan overview content.");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body'))).toContain("Plan overview content.");
 		expect(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-plan-current')).toBeNull();
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="plan"]')?.click();
 		await view.updateComplete;
@@ -749,7 +764,8 @@ describe("entity detail pane", () => {
 		const view = await mountDetail(store);
 
 		expect(tabLabels(view)).toEqual(["Overview", "Issues"]);
-		expect(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body')?.textContent).toContain("Handoff overview content.");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body'))).toContain("Handoff overview content.");
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="issues"]')?.click();
 		await view.updateComplete;
 		updateIssueRecordView(view, "issues", "list");
@@ -822,6 +838,40 @@ describe("entity detail pane", () => {
 		}
 	});
 
+	it("renders issue comment bodies as formatted Markdown", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
+		const issue = makeEntity({ id: "ISS9", kind: "issue", status: "todo", title: "Discuss detail rendering" });
+		const snapshot: Snapshot = {
+			...makeSnapshot({ entities: [initiative, issue], initiatives: [makeBundle(initiative, { issues: [issue] })] }),
+			issueComments: {
+				ISS9: {
+					comments: [{
+						body: "Use **bold** text.",
+						contentHash: "hash-1",
+						createdAt: "2026-01-01T00:00:00.000Z",
+						createdBy: "user-1",
+						id: "comment-1",
+						issueId: "ISS9",
+						reference: "COM_FIRST",
+						referencedIssueIds: [],
+						revision: 1,
+						tombstone: false,
+						updatedAt: "2026-01-01T00:00:00.000Z",
+						updatedBy: "user-1"
+					}],
+					nextBefore: null
+				}
+			}
+		} as Snapshot;
+		const store = makeStore(snapshot);
+		store.selectEntity("ISS9");
+		const view = await mountDetail(store);
+		await settleNested(view.shadowRoot);
+
+		const markdown = view.shadowRoot?.querySelector("agent-logbook-markdown.ai-comment-body");
+		expect(markdown?.shadowRoot?.querySelector("strong")?.textContent).toBe("bold");
+	});
+
 	it("renders an issue's newest comment page in chronological order", async () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
 		const issue = makeEntity({ id: "ISS9", kind: "issue", status: "todo", title: "Discuss detail rendering" });
@@ -874,7 +924,8 @@ describe("entity detail pane", () => {
 		store.selectEntity("ISS9");
 		const view = await mountDetail(store);
 
-		const comments = [...(view.shadowRoot?.querySelectorAll(".ai-comment") ?? [])].map((comment) => comment.textContent?.trim());
+		await settleNested(view.shadowRoot);
+		const comments = [...(view.shadowRoot?.querySelectorAll(".ai-comment") ?? [])].map((comment) => deepText(comment).trim());
 		expect(comments).toEqual([
 			expect.stringContaining("COM_FIRST"),
 			expect.stringContaining("COM_SECOND")
@@ -982,7 +1033,7 @@ describe("entity detail pane", () => {
 
 	it("renders an explicitly supplied entity id without relying on the global selection", async () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Console Viewer" });
-		const issue = makeEntity({ id: "ISS9", kind: "issue", status: "todo", title: "Wire the detail pane" });
+		const issue = makeEntity({ id: "ISS9", kind: "issue", reference: "ISS_FULL_REFERENCE", status: "todo", title: "Wire the detail pane" });
 		const snapshot = makeSnapshot({
 			entities: [initiative, issue],
 			initiatives: [makeBundle(initiative, { issues: [issue] })]
@@ -1000,7 +1051,9 @@ describe("entity detail pane", () => {
 
 		const root = view.shadowRoot;
 		expect(root?.querySelector(".ai-d-title")?.textContent).toContain("Wire the detail pane");
-		expect(root?.querySelector(".ai-d-title .ai-id")?.textContent?.trim()).toBe(store.shortRef(issue));
+		const copyButton = root?.querySelector<HTMLElement & { displayReference: string; reference: string }>(".ai-d-title agent-logbook-reference-copy.ai-id");
+		expect(copyButton?.displayReference).toBe(store.shortRef(issue));
+		expect(copyButton?.reference).toBe(issue.reference);
 		expect(store.selectedId.get()).toBeNull();
 	});
 
@@ -1219,7 +1272,8 @@ describe("entity detail pane", () => {
 		const view = await mountDetail(store);
 
 		expect(tabLabels(view)).toEqual(["Overview", "Issues", "User stories", "Graph"]);
-		expect(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body')?.textContent).toContain("PRD overview content.");
+		await settleNested(view.shadowRoot);
+		expect(deepText(view.shadowRoot?.querySelector('[role="tabpanel"] .ai-body'))).toContain("PRD overview content.");
 		view.shadowRoot?.querySelector<HTMLButtonElement>('[data-tab="userStories"]')?.click();
 		await view.updateComplete;
 		updateIssueRecordView(view, "userStories", "tree");
@@ -1278,6 +1332,9 @@ describe("entity detail pane", () => {
 
 		const back = view.shadowRoot?.querySelector<HTMLButtonElement>(".ai-back");
 		expect(back?.textContent).toContain("Console Viewer");
+		expect(back?.textContent).not.toContain("←");
+		expect(back?.querySelector("svg[data-icon=back]")).not.toBeNull();
+		expect(back?.getAttribute("aria-label")).toContain("Back to");
 		back?.click();
 		await view.updateComplete;
 
@@ -1321,7 +1378,8 @@ describe("entity detail pane", () => {
 		store.selectEntity("ISS9");
 		const view = await mountDetail(store);
 
-		const body = view.shadowRoot?.querySelector(".ai-body");
+		await settleNested(view.shadowRoot);
+		const body = view.shadowRoot?.querySelector(".ai-body agent-logbook-markdown")?.shadowRoot;
 		expect(body?.querySelector("h2")?.textContent?.trim()).toBe("Plan");
 		expect(body?.querySelector("strong")?.textContent?.trim()).toBe("detail");
 		expect(view.shadowRoot?.querySelector(".ai-body-source")).toBeNull();

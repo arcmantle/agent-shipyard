@@ -59,7 +59,8 @@ class RecordListItem extends LitElement {
 		display: flex;
 		gap: 12px;
 		align-items: center;
-		width: stretch;
+		box-sizing: border-box;
+		width: 100%;
 		padding: 10px 12px;
 		border: 1px solid var(--border);
 		border-radius: 8px;

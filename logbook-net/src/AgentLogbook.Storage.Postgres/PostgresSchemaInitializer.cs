@@ -1,6 +1,7 @@
 using System.Reflection;
 using Dapper;
 using Npgsql;
+using ThemeStudio;
 
 namespace AgentLogbook.Storage.Postgres;
 
@@ -33,13 +34,20 @@ public static class PostgresSchemaInitializer
 	[
 		new PostgresMigration(BaselineId, ReadScript("baseline.sql"), BaselineSignature),
 		new PostgresMigration(SearchTrigramId, ReadScript("002-search-trigram.sql"), SearchTrigramSignature),
+		new PostgresMigration(ThemeStudioId, ThemeSchema.CreateSchemaSql, ThemeStudioSignature),
 	]);
 
 	/// <summary>The ledger entry of the trigram search indexes.</summary>
 	public const string SearchTrigramId = "agent-logbook-search-trigram-1";
 
+	/// <summary>The ledger entry of the Theme Studio tables.</summary>
+	public const string ThemeStudioId = "agent-logbook-theme-studio-1";
+
 	/// <summary>The signature of the schema after the trigram search migration.</summary>
 	internal const string SearchTrigramSignature = "1fa02096261a3af04a07f794cd463fc9d612805d59b5bcbd2a3e59abeebebda9";
+
+	/// <summary>The signature of the schema after the Theme Studio migration.</summary>
+	internal const string ThemeStudioSignature = "e57f2442368a6f71412b20ef7b9b77ab55cc31af17135d6fc1439698480f7de4";
 
 	/// <summary>The signature of the schema that the baseline script creates.</summary>
 	internal const string BaselineSignature = "22367ba1b048aa18db5ff505027e3bb8c6583111eb5d3d3c4367db95c07332e0";
@@ -284,16 +292,20 @@ public static class PostgresSchemaInitializer
 				transaction: transaction);
 		}
 
-		var tables = await connection.QueryAsync<(string Name, bool TenantScoped)>(
+		var tables = await connection.QueryAsync<(string Name, bool ReadWrite)>(
 			"""
-			SELECT relname, relrowsecurity AND relforcerowsecurity FROM pg_class
+			SELECT relname,
+				(relrowsecurity AND relforcerowsecurity)
+				OR relname IN ('theme_studio_themes', 'theme_studio_backgrounds', 'theme_studio_canvas_scripts')
+			FROM pg_class
 			WHERE relnamespace = current_schema()::regnamespace AND relkind IN ('r', 'p')
-				AND ((relrowsecurity AND relforcerowsecurity) OR relname IN ('instruction_bundles', 'instruction_defaults'))
+				AND ((relrowsecurity AND relforcerowsecurity)
+					OR relname IN ('instruction_bundles', 'instruction_defaults', 'theme_studio_themes', 'theme_studio_backgrounds', 'theme_studio_canvas_scripts'))
 			""",
 			transaction: transaction);
-		foreach (var (name, tenantScoped) in tables)
+		foreach (var (name, readWrite) in tables)
 		{
-			var privileges = tenantScoped ? "SELECT, INSERT, UPDATE, DELETE" : "SELECT";
+			var privileges = readWrite ? "SELECT, INSERT, UPDATE, DELETE" : "SELECT";
 			await connection.ExecuteAsync($"GRANT {privileges} ON {schema}.{Quote(name)} TO {runtime}", transaction: transaction);
 		}
 	}

@@ -1,6 +1,7 @@
 using System.Net;
 using AgentLogbook.Api.Auth;
 using Npgsql;
+using ThemeStudio;
 
 namespace AgentLogbook.Api;
 
@@ -27,6 +28,21 @@ public sealed class ApiHostOptions
 	/// A host with neither has no direct query endpoint.
 	/// </summary>
 	public AgentLogbook.Storage.IDirectQueryStore? DirectQueryStore { get; init; }
+
+	/// <summary>
+	/// The Theme Studio store for <c>/api/themes/*</c>. Null builds <see cref="PostgresThemeStore"/> when <see cref="Stores"/> is null
+	/// and <see cref="DataSource"/> is set, or <see cref="InMemoryThemeStore"/> for in-memory and test hosts.
+	/// </summary>
+	public IThemeStore? ThemeStore { get; init; }
+
+	/// <summary>
+	/// The folder where the external canvas script editor bridge writes files. Only the Local API host sets it. The bridge exists only
+	/// with <see cref="Auth.LocalNoAuthProvider"/> and a folder: any other host ignores the value and has no bridge route.
+	/// </summary>
+	public string? CanvasScriptsFolder { get; init; }
+
+	/// <summary>The launcher of the external editor. Null starts the real Zed or VS Code. A test sets a fake one.</summary>
+	public ICanvasEditorLauncher? CanvasEditorLauncher { get; init; }
 
 	public required string ToolVersion { get; init; }
 
@@ -57,6 +73,10 @@ public sealed class ApiHostOptions
 	/// <summary>The direct query store of the host: <see cref="DirectQueryStore"/>, or the PostgreSQL store on <see cref="DataSource"/>, or null.</summary>
 	internal AgentLogbook.Storage.IDirectQueryStore? ResolveDirectQueryStore() =>
 		DirectQueryStore ?? (DataSource is { } source ? new AgentLogbook.Storage.Postgres.PostgresDirectQueryStore(source) : null);
+
+	/// <summary>The Theme Studio store of the host: <see cref="ThemeStore"/>, or <see cref="PostgresThemeStore"/> on <see cref="DataSource"/> when no fake stores override storage, or <see cref="InMemoryThemeStore"/>.</summary>
+	internal IThemeStore ResolveThemeStore() =>
+		ThemeStore ?? (Stores is null && DataSource is { } source ? new PostgresThemeStore(source) : new InMemoryThemeStore());
 
 	internal void Validate()
 	{

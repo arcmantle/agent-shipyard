@@ -45,7 +45,7 @@ internal static class LocalHostControl
 		endpoints.MapPost(StopPath, stop);
 	}
 
-	private static bool IsLoopbackHost(string host) =>
+	internal static bool IsLoopbackHost(string host) =>
 		host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
 		|| (System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var address) && System.Net.IPAddress.IsLoopback(address));
 }

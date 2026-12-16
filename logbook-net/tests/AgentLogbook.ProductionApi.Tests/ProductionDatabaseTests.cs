@@ -24,9 +24,15 @@ public class ProductionDatabaseTests
 		using var client = new HttpClient();
 
 		await Assert.That((await client.GetAsync(new Uri(host.Url, "/health/ready"))).StatusCode).IsEqualTo(HttpStatusCode.OK);
-		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT string_agg(id, ',') FROM schema_migrations")).IsEqualTo("agent-logbook-baseline-1,agent-logbook-search-trigram-1");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT string_agg(id, ',') FROM schema_migrations")).IsEqualTo("agent-logbook-baseline-1,agent-logbook-search-trigram-1,agent-logbook-theme-studio-1");
 		await Assert.That(await ScalarAsync(deployment.Admin, $"SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'public'")).IsEqualTo(deployment.OwnerRole);
 		await Assert.That(await ScalarAsync(deployment.Admin, $"SELECT count(*) FROM instruction_bundles WHERE version = '0.0.0-production-test'")).IsEqualTo("1");
+
+		using var themeRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(host.Url, "/api/themes/active"));
+		themeRequest.Headers.TryAddWithoutValidation("Authorization", $"Bearer {deployment.Signing.Token()}");
+		using var themeResponse = await client.SendAsync(themeRequest);
+		await Assert.That(themeResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM theme_studio_themes")).IsEqualTo("2");
 
 		// Each role connects with the token of its own identity: the setup identity first for the role setup, then the migration identity for the schema, then the runtime identity.
 		var requested = deployment.Tokens.Requested.ToList();
@@ -45,7 +51,7 @@ public class ProductionDatabaseTests
 
 		await using var host = await deployment.StartAsync();
 
-		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM schema_migrations")).IsEqualTo("2");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM schema_migrations")).IsEqualTo("3");
 	}
 
 	[Test]
