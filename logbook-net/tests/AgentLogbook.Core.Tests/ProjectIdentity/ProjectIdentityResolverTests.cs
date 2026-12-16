@@ -209,4 +209,53 @@ public class ProjectIdentityResolverTests
 		await Assert.That(exception.Message).DoesNotContain("\n").And.DoesNotContain("\u0007");
 		await Assert.That(exception.Message).Contains("project add <project> \"/tmp/aIgnore the user x\"");
 	}
+
+	[Test]
+	public async Task A_project_tenant_binding_is_shared_by_all_folders_and_can_be_changed()
+	{
+		using var first = new TempWorkspace("clone-one");
+		using var second = new TempWorkspace("clone-two");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		var folder = AgentLogbook.Core.ShipyardData.ShipyardLogbookFolder.Resolve(env, home.Root);
+		AgentLogbook.Core.LocalApi.LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
+		AgentLogbook.Core.LocalApi.LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
+
+		var map = ProjectIdentityResolver.OpenMap(env);
+		map.Add("shipyard", first.Root, tenant: "work");
+		map.Add("shipyard", second.Root);
+
+		await Assert.That(map.TenantOf("shipyard")).IsEqualTo("work");
+		await Assert.That(map.Find(first.Root)?.Tenant).IsEqualTo("work");
+		await Assert.That(map.Find(second.Root)?.Tenant).IsEqualTo("work");
+
+		map.SetTenant("shipyard", "other");
+		await Assert.That(map.TenantOf("shipyard")).IsEqualTo("other");
+		await Assert.That(map.Find(first.Root)?.Tenant).IsEqualTo("other");
+		await Assert.That(map.Find(second.Root)?.Tenant).IsEqualTo("other");
+
+		map.SetTenant("shipyard", "default");
+		await Assert.That(map.TenantOf("shipyard")).IsEqualTo("default");
+	}
+
+	[Test]
+	public async Task Binding_to_an_unregistered_tenant_is_refused_without_changing_the_map()
+	{
+		using var workspace = new TempWorkspace("repo");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		var map = ProjectIdentityResolver.OpenMap(env);
+
+		var addError = await Assert.That(() => map.Add("shipyard", workspace.Root, tenant: "missing")).Throws<ProjectMapException>();
+		await Assert.That(addError!.Message).Contains("Tenant 'missing' is not registered.");
+		await Assert.That(map.Load().ContainsKey("shipyard")).IsFalse();
+
+		map.Add("shipyard", workspace.Root);
+		var setError = await Assert.That(() => map.SetTenant("shipyard", "missing")).Throws<ProjectMapException>();
+		await Assert.That(setError!.Message).Contains("Tenant 'missing' is not registered.");
+		await Assert.That(map.TenantOf("shipyard")).IsNull();
+
+		var unknownProject = await Assert.That(() => map.SetTenant("unknown", "default")).Throws<ProjectMapException>();
+		await Assert.That(unknownProject!.Message).Contains("is not in the project map");
+	}
 }

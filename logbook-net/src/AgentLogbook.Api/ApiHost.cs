@@ -44,16 +44,35 @@ public static class ApiHost
 		builder.Services.AddSingleton(options.ResolveThemeStore());
 		if (options.AuthProvider is LocalNoAuthProvider && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
 		{
-			builder.Services.AddSingleton(services => new ThemeStudio.CanvasScriptEditorBridge(
-				services.GetRequiredService<ThemeStudio.IThemeStore>(),
-				options.CanvasEditorLauncher ?? new ThemeStudio.ProcessCanvasEditorLauncher(),
-				options.CanvasScriptsFolder,
-				Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>())));
+			builder.Services.AddSingleton(services => options.TenantRouter is { } tenantRouter
+				? new ThemeStudio.CanvasScriptEditorBridge(
+					tenantRouter.ThemeStore.Resolve,
+					options.CanvasEditorLauncher ?? new ThemeStudio.ProcessCanvasEditorLauncher(),
+					options.CanvasScriptsFolder,
+					Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>()))
+				: new ThemeStudio.CanvasScriptEditorBridge(
+					services.GetRequiredService<ThemeStudio.IThemeStore>(),
+					options.CanvasEditorLauncher ?? new ThemeStudio.ProcessCanvasEditorLauncher(),
+					options.CanvasScriptsFolder,
+					Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>())));
 		}
+		if (options.AuthProvider is LocalNoAuthProvider && options.GitMirror is { } gitMirror)
+		{
+			// Only the Local API host in no-auth mode mirrors to Git. A production or cloud host has no scheduler.
+			builder.Services.AddSingleton<IHostedService>(services => new Mirror.GitMirrorScheduler(
+				gitMirror,
+				services.GetRequiredService<ILoggerFactory>().CreateLogger<Mirror.GitMirrorScheduler>()));
+		}
+
 		builder.Logging.AddConsole();
 		builder.Logging.SetMinimumLevel(LogLevel.Warning);
 
 		var app = builder.Build();
+		if (options.TenantRouter is { } activeRouter)
+		{
+			UseLocalTenantRouting(app, activeRouter);
+		}
+
 		MapEndpoints(app, options);
 
 		try
@@ -78,23 +97,29 @@ public static class ApiHost
 		var registry = options.Rpc ?? RpcMethodRegistry.CreateDefault();
 		var stores = options.ResolveStores();
 		var changeEvents = Site.ChangeEventBroadcaster.From(endpoints);
+		var tenantRouter = options.TenantRouter;
 		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
-			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
+			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc"), tenantRouter));
 
-		Site.SiteRoutes.Map(endpoints, options.AuthProvider, stores, registry, options.ToolVersion);
+		Site.SiteRoutes.Map(endpoints, options.AuthProvider, stores, registry, options.ToolVersion, tenantRouter);
 		Site.SiteRoutes.MapThemes(endpoints, options.AuthProvider, endpoints.ServiceProvider.GetService<ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
 		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
 		{
-			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, options.AuthProvider, editorBridge);
+			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, options.AuthProvider, editorBridge, tenantRouter);
 		}
 
-		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, stores, registry);
+		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, stores, registry, tenantRouter);
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
 		// whatever role a user has, because the route does not exist.
 		if (options.AuthProvider is LocalNoAuthProvider && options.ResolveDirectQueryStore() is { } directQueryStore)
 		{
 			DirectQuery.Map(endpoints, directQueryStore);
+		}
+
+		if (options.AuthProvider is LocalNoAuthProvider localAuth && tenantRouter is not null)
+		{
+			LocalHostControl.MapTenants(endpoints, tenantRouter, localAuth.Identity);
 		}
 
 		if (options.AuthProvider is LocalNoAuthProvider && options.OnStopRequested is { } requestStop)
@@ -135,6 +160,51 @@ public static class ApiHost
 			}
 		});
 	}
+
+	private static void UseLocalTenantRouting(WebApplication app, LocalTenantRouter tenantRouter)
+	{
+		app.Use(async (context, next) =>
+		{
+			var rawPath = context.Request.Path.Value ?? string.Empty;
+			var normalizedPath = rawPath.Length > 1 ? rawPath.TrimEnd('/') : rawPath;
+			var isDirectQuery = normalizedPath.Equals(DirectQuery.Path, StringComparison.OrdinalIgnoreCase);
+			var isEvents = normalizedPath.Equals("/events", StringComparison.OrdinalIgnoreCase);
+			var isSiteOrApiRoute = context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+				|| isEvents
+				|| normalizedPath.Equals("/site-config.json", StringComparison.OrdinalIgnoreCase);
+			var tenantName = LocalTenantRouter.ReadRequestTenantName(context.Request, allowQueryFallback: isEvents);
+
+			if (!normalizedPath.Equals(RpcWire.Path, StringComparison.OrdinalIgnoreCase) && (isDirectQuery || isSiteOrApiRoute))
+			{
+				if (!tenantRouter.IsRegistered(tenantName))
+				{
+					var message = new AgentLogbook.Core.LocalApi.UnknownLocalTenantException(tenantName).Message;
+					await WriteTenantErrorAsync(context, isDirectQuery, StatusCodes.Status400BadRequest, message);
+					return;
+				}
+
+				try
+				{
+					await tenantRouter.EnsureReadyAsync(tenantName, context.RequestAborted);
+				}
+				catch (AgentLogbook.Core.LocalApi.LocalTenantUnavailableException exception)
+				{
+					await WriteTenantErrorAsync(context, isDirectQuery, StatusCodes.Status503ServiceUnavailable, exception.Message);
+					return;
+				}
+			}
+
+			using (AgentLogbook.Storage.TenantRouteContext.Enter(tenantName))
+			{
+				await next();
+			}
+		});
+	}
+
+	private static Task WriteTenantErrorAsync(HttpContext context, bool isDirectQuery, int statusCode, string message) =>
+		isDirectQuery
+			? Results.Json(new { error = new { message, sqlState = (string?)null } }, statusCode: statusCode).ExecuteAsync(context)
+			: Results.Json(new { error = message }, statusCode: statusCode).ExecuteAsync(context);
 }
 
 /// <summary>A started API host.</summary>
@@ -143,6 +213,9 @@ public sealed class RunningApiHost(WebApplication app, Uri url) : IAsyncDisposab
 	public Uri Url { get; } = url;
 
 	public int Port => Url.Port;
+
+	/// <summary>The services of the host. A test reads them to see what the host registered.</summary>
+	internal IServiceProvider Services => app.Services;
 
 	/// <summary>Stops accepting requests and waits for the active requests to finish.</summary>
 	public Task StopAsync(CancellationToken cancellationToken = default) => app.StopAsync(cancellationToken);

@@ -3,11 +3,25 @@
     <AssemblyName>AgentLogbook.SiteAssets</AssemblyName>
     <RootNamespace>AgentLogbook.SiteAssets</RootNamespace>
     <IsPackable>false</IsPackable>
+    <WebRoot>$(MSBuildThisFileDirectory)../../web/</WebRoot>
+    <!-- A Debug build refreshes Site/ from web/ when the web workspace is installed. Release builds, pack and CI use the committed copy. -->
+    <BuildSiteFromSource Condition="'$(BuildSiteFromSource)' == '' And '$(Configuration)' == 'Debug' And Exists('$(WebRoot)node_modules')">true</BuildSiteFromSource>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The build output of web/site, copied by tools/export-site-assets.ts. The logical name is site/ and the path below the output folder, for example site/assets/index-ABC.js. -->
-    <EmbeddedResource Include="Site/**/*" LogicalName="site/%(RecursiveDir)%(Filename)%(Extension)" />
+    <SiteSource Include="$(WebRoot)site/src/**;$(WebRoot)site/public/**;$(WebRoot)site/index.html;$(WebRoot)site/vite*.ts;$(WebRoot)packages/theme-studio/src/**;$(WebRoot)core/src/**" />
   </ItemGroup>
+  <!-- The build output of web/site, copied by tools/export-site-assets.ts. The logical name is site/ and the path below the output folder, for example site/assets/index-ABC.js.
+       The item is declared in a target, so it sees the files that the export step writes in the same build. -->
+  <Target Name="ExportSiteAssets" BeforeTargets="AssignTargetPaths" Condition="'$(BuildSiteFromSource)' == 'true'"
+          Inputs="@(SiteSource)" Outputs="$(MSBuildThisFileDirectory)Site/index.html">
+    <Exec Command="bun &quot;$(MSBuildThisFileDirectory)../../tools/export-site-assets.ts&quot;" />
+  </Target>
+  <Target Name="EmbedSiteAssets" BeforeTargets="AssignTargetPaths" DependsOnTargets="ExportSiteAssets">
+    <ItemGroup>
+      <SiteFile Include="Site/**/*" />
+      <EmbeddedResource Include="@(SiteFile)" LogicalName="site/%(SiteFile.RecursiveDir)%(SiteFile.Filename)%(SiteFile.Extension)" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="AgentLogbook.Api.Tests" />
   </ItemGroup>

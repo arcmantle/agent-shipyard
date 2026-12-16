@@ -19,4 +19,7 @@ public sealed class PostgresMigrationBundleStore(NpgsqlDataSource dataSource) : 
 
 	public Task<MigrationRecordCounts> RestoreProjectAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId, CancellationToken cancellationToken) =>
 		MigrationBundleStore.RestoreProjectAsync(dataSource, tenantId, bundle, instructionOwnerId, cancellationToken);
+
+	public Task<MigrationRecordCounts> CopyAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId, CancellationToken cancellationToken) =>
+		MigrationBundleStore.CopyAsync(dataSource, tenantId, bundle, instructionOwnerId, cancellationToken);
 }

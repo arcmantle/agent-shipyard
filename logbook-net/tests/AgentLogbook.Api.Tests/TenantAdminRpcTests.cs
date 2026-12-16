@@ -64,4 +64,56 @@ public class TenantAdminRpcTests
 		await Assert.That(answer.GetProperty("message").GetString()).Contains("own tenant").And.Contains("not undefined");
 		await Assert.That(stores.Tenant.Single("RenameAsync").Arguments[1]).IsNull();
 	}
+
+	[Test]
+	public async Task Project_delete_requires_a_matching_one_time_confirmation_token_from_inspect()
+	{
+		var counts = new ProjectDeleteCounts(3, 2, 1, 1, 1, 0, 0, 4, 0, 0, 0);
+		var alphaPreview = new ProjectDeletePreview("00000000-0000-0000-0000-000000000001", "PROJ_ALPHA", "alpha", counts);
+		var betaPreview = new ProjectDeletePreview("00000000-0000-0000-0000-000000000002", "PROJ_BETA", "beta", counts);
+		var stores = new FakeStores();
+		stores.Tenant
+			.On("InspectProjectDeleteAsync", arguments => (string?)arguments[1] switch
+			{
+				"alpha" or "00000000-0000-0000-0000-000000000001" => alphaPreview,
+				"beta" or "00000000-0000-0000-0000-000000000002" => betaPreview,
+				_ => throw new TenantAdminException($"Project \"{arguments[1]}\" was not found in this tenant."),
+			})
+			.On("DeleteProjectAsync", arguments => new DeleteProjectResult(
+				alphaPreview.ProjectId, alphaPreview.ProjectReference, alphaPreview.ProjectTitle, counts, Removed: true));
+		await using var host = await TestApi.StartAsync(stores, "tenant-project-delete");
+
+		var inspect = await TestApi.ResultAsync(host, TenantAdminRpc.InspectProjectDeleteMethod, new { project = "alpha" });
+		var token = inspect.GetProperty("confirmationToken").GetString()!;
+
+		await Assert.That(Guid.TryParseExact(token, "D", out _)).IsTrue();
+		await Assert.That(inspect.GetProperty("counts").GetProperty("entities").GetInt32()).IsEqualTo(3);
+		await Assert.That(stores.Tenant.Calls.Where(c => c.Method == "DeleteProjectAsync")).IsEmpty();
+
+		// Missing token fails and changes nothing.
+		var missing = (await TestApi.CallAsync(host, TenantAdminRpc.DeleteProjectMethod, new { project = "alpha" })).GetProperty("error");
+		await Assert.That(missing.GetProperty("message").GetString()).Contains("confirmation token");
+
+		// Wrong token fails and changes nothing.
+		var wrong = (await TestApi.CallAsync(host, TenantAdminRpc.DeleteProjectMethod, new { project = "alpha", confirmationToken = Guid.NewGuid().ToString("D") })).GetProperty("error");
+		await Assert.That(wrong.GetProperty("message").GetString()).Contains("Invalid confirmation token");
+
+		// Token issued for alpha does not authorize beta.
+		var inspectAgain = await TestApi.ResultAsync(host, TenantAdminRpc.InspectProjectDeleteMethod, new { project = "alpha" });
+		var wrongProjectToken = inspectAgain.GetProperty("confirmationToken").GetString()!;
+		var mismatched = (await TestApi.CallAsync(host, TenantAdminRpc.DeleteProjectMethod, new { project = "beta", confirmationToken = wrongProjectToken })).GetProperty("error");
+		await Assert.That(mismatched.GetProperty("message").GetString()).Contains("does not authorize");
+		await Assert.That(stores.Tenant.Calls.Where(c => c.Method == "DeleteProjectAsync")).IsEmpty();
+
+		// Valid token deletes alpha once.
+		var deleted = await TestApi.ResultAsync(host, TenantAdminRpc.DeleteProjectMethod, new { project = "alpha", confirmationToken = token });
+		await Assert.That(deleted.GetProperty("removed").GetBoolean()).IsTrue();
+		await Assert.That(deleted.GetProperty("projectId").GetString()).IsEqualTo(alphaPreview.ProjectId);
+		await Assert.That(stores.Tenant.Calls.Count(c => c.Method == "DeleteProjectAsync")).IsEqualTo(1);
+
+		// Reusing the consumed token fails and does not delete again.
+		var replay = (await TestApi.CallAsync(host, TenantAdminRpc.DeleteProjectMethod, new { project = "alpha", confirmationToken = token })).GetProperty("error");
+		await Assert.That(replay.GetProperty("message").GetString()).Contains("Invalid confirmation token");
+		await Assert.That(stores.Tenant.Calls.Count(c => c.Method == "DeleteProjectAsync")).IsEqualTo(1);
+	}
 }

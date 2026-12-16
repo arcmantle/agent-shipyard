@@ -7,6 +7,7 @@ import { graphNodeButtons, graphNodeById } from "./components/relationship-graph
 import type { ContextDetails, Entity, InitiativeBundle, ProjectDiscovery, ProjectRollup, ProjectSummary, SiteConfig, Snapshot } from "./models.js";
 import { deepText, settleNested } from "./components/deep-text.test-support.js";
 import { AgentLogbookStore } from "./services/agent-logbook-store.js";
+import { settleNavigation } from "./services/navigation.test-support.js";
 import { getHostedSession } from "./services/hosted-session.js";
 import { MASTER_WIDTH_DEFAULT, MASTER_WIDTH_MAX, MASTER_WIDTH_MIN, SHELL_LAYOUT_STORAGE_KEY } from "./services/shell-layout.js";
 import { THEME_CACHE_STORAGE_KEY, THEME_MODE_STORAGE_KEY } from "./services/theme-bootstrap.js";
@@ -200,7 +201,7 @@ describe("three-pane console shell", () => {
 		const pending = await editor.readMarkdown();
 		const route = window.location.hash;
 		fetchMock.mockClear();
-		if (navigation === "page") app.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="Projects"]')!.click();
+		if (navigation === "page") app.shadowRoot!.querySelector<HTMLButtonElement>("[data-open-project-chooser]")!.click();
 		else if (navigation === "owner") await store.selectTenant("other");
 		else if (navigation === "section") store.selectSection("context");
 		else if (navigation === "entity") store.selectEntity("ISS-other");
@@ -705,7 +706,9 @@ describe("three-pane console shell", () => {
 		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-open-instructions]')).not.toBeNull();
 		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-open-themes]')).not.toBeNull();
 		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-global-search-trigger]')).not.toBeNull();
-		expect(app.shadowRoot?.querySelector('[data-pane="rail"] .switcher-tenant-button')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] .switcher-button')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] .switcher-tenant-button')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-tenant-switcher]')).toBeNull();
 		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-section]')).toBeNull();
 	});
 
@@ -794,7 +797,7 @@ describe("three-pane console shell", () => {
 
 		expect(app.shadowRoot?.querySelector('[data-pane="rail"]')).not.toBeNull();
 		expect(app.shadowRoot?.querySelector<HTMLButtonElement>(".projects-button")).toBeNull();
-		app.shadowRoot?.querySelector<HTMLButtonElement>(".switcher-button")?.click();
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-open-project-chooser]")?.click();
 		await app.updateComplete;
 
 		expect(store.selectedTenant.get()).toBe("demo");
@@ -1019,8 +1022,10 @@ describe("three-pane console shell", () => {
 
 		const root = app.shadowRoot;
 		expect(store.selectedInitiativeId.get()).toBe("INIT1");
+		await settleNavigation(store);
+		await app.updateComplete;
 		expect(root?.querySelector('[data-pane="detail"] agent-logbook-initiative-detail-view')).not.toBeNull();
-		expect(root?.querySelector('[data-pane="rail"] [data-tenant]')).not.toBeNull();
+		expect(root?.querySelector('[data-pane="rail"] .switcher-button')).not.toBeNull();
 		expect(root?.querySelector('[data-pane="master"] [data-initiative]')).not.toBeNull();
 	});
 
@@ -1084,14 +1089,14 @@ describe("three-pane console shell", () => {
 		fetchMock.mockRestore();
 	});
 
-	it("offers Initiatives, ADRs, Debt records, Context, and Graph navigation in the rail", async () => {
+	it("offers Initiatives, Orchestration, ADRs, Debt records, Context, and Graph navigation in the rail", async () => {
 		const store = makeStore(makeConfig(), makeSnapshot());
 		const app = await mountApp(store);
 
 		const sections = [...(app.shadowRoot?.querySelectorAll('[data-pane="rail"] [data-section]') ?? [])].map(
 			(element) => element.getAttribute("data-section")
 		);
-		expect(sections).toEqual(["initiatives", "adrs", "debt", "context", "graph"]);
+		expect(sections).toEqual(["initiatives", "orchestration", "adrs", "debt", "context", "graph"]);
 	});
 
 	it("names debt records in the empty Debt detail pane", async () => {
@@ -1447,6 +1452,7 @@ describe("project relationship graph section", () => {
 		const graph = app.shadowRoot?.querySelector("agent-logbook-relationship-graph");
 		const initiativeNode = graphNodeById(graph, "INIT1");
 		initiativeNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+		await settleNavigation(store);
 		expect(store.selectedInitiativeId.get()).toBe("INIT1");
 		expect(window.location.hash).toContain("tenant=demo");
 		expect(window.location.hash).toContain("project=PROJ1");
@@ -2096,13 +2102,14 @@ describe("Unified console shell", () => {
 		for (const selector of [
 			'[data-pane="rail"] [data-theme-toggle="rail"]',
 			'[data-pane="rail"] [data-screen-hide="rail"]',
-			'[data-pane="rail"] .switcher-tenant-button',
+			'[data-pane="rail"] .switcher-button',
 			'[data-pane="rail"] [data-global-search-trigger]',
 			'[data-pane="rail"] [data-open-instructions]',
 			'[data-pane="rail"] [data-open-themes]'
 		]) {
 			expect(app.shadowRoot?.querySelector(selector), selector).not.toBeNull();
 		}
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] .switcher-tenant-button')).toBeNull();
 	});
 
 	it("renders Sign out only for a hosted session and signs out on click", async () => {
@@ -2128,7 +2135,7 @@ describe("Unified console shell", () => {
 		}
 	});
 
-	it("labels tenants as current tenant and switch tenant and uses no glyph characters in the rail", async () => {
+	it("renders the tenant switcher as a header row in the project switcher menu when more than one tenant exists and uses no glyph characters in the rail", async () => {
 		vi.stubGlobal("innerWidth", 1280);
 		const config = makeConfig({
 			availableTenants: [
@@ -2140,14 +2147,32 @@ describe("Unified console shell", () => {
 		const app = await mountApp(makeStore(config, makeSnapshot()));
 		await settle(app);
 
-		const subs = [...app.shadowRoot!.querySelectorAll('[data-pane="rail"] .menu-item .sw-sub')].map((element) => element.textContent?.trim());
-		expect(subs).toContain("current tenant");
-		expect(subs).toContain("switch tenant");
-		expect(subs.join(" ")).not.toContain("project");
+		const menu = app.shadowRoot!.querySelector('[data-pane="rail"] [data-project-switcher-menu]')!;
+		expect(menu).not.toBeNull();
+		const header = menu.firstElementChild;
+		expect(header?.hasAttribute("data-tenant-switcher")).toBe(true);
+		const demoButton = header?.querySelector<HTMLButtonElement>('[data-tenant="demo"]');
+		const otherButton = header?.querySelector<HTMLButtonElement>('[data-tenant="content-hub"]');
+		expect(demoButton?.getAttribute("aria-pressed")).toBe("true");
+		expect(demoButton?.title).toContain("current tenant");
+		expect(otherButton?.getAttribute("aria-pressed")).toBe("false");
+		expect(app.shadowRoot!.querySelector('[data-pane="rail"] .switcher-tenant-button')).toBeNull();
 
 		const rail = app.shadowRoot!.querySelector('[data-pane="rail"]')!;
 		expect(rail.textContent).not.toMatch(/[←-⏿■-➿\u{1F300}-\u{1FAFF}]/u);
 		expect(rail.querySelectorAll("svg.logbook-icon").length).toBeGreaterThan(8);
+	});
+
+	it("hides the tenant switcher when only one tenant exists", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const app = await mountApp(makeStore(makeConfig(), makeSnapshot()));
+		await settle(app);
+
+		const rail = app.shadowRoot!.querySelector('[data-pane="rail"]')!;
+		expect(rail.querySelector(".switcher-tenant-button")).toBeNull();
+		expect(rail.querySelector("[data-tenant-switcher]")).toBeNull();
+		expect(rail.querySelector("[data-tenant]")).toBeNull();
+		expect(rail.querySelector("[data-project-switcher-menu]")).not.toBeNull();
 	});
 
 	it("shows a compact icon rail with every control when collapsed", async () => {
@@ -2166,7 +2191,7 @@ describe("Unified console shell", () => {
 		expect(rail.querySelector(".global-search-trigger")).toBeNull();
 		expect(rail.querySelector(".switcher-button .avatar")).not.toBeNull();
 		expect(rail.querySelector("[data-global-search-trigger] svg")).not.toBeNull();
-		expect(rail.querySelectorAll("[data-section] svg").length).toBe(5);
+		expect(rail.querySelectorAll("[data-section] svg").length).toBe(6);
 		expect(rail.querySelector('[data-theme-toggle="rail"] svg')).not.toBeNull();
 		const expand = rail.querySelector<HTMLButtonElement>('[data-collapse="rail"]')!;
 		expect(expand.getAttribute("aria-label")).toBe("Expand rail");
@@ -2221,18 +2246,26 @@ describe("Unified console shell", () => {
 
 	it.each([["medium", 1000], ["narrow", 700]] as const)("keeps tenant switching, search, theme and navigation reachable in the %s layout", async (layout, width) => {
 		vi.stubGlobal("innerWidth", width);
-		const store = makeStore(makeConfig(), makeSnapshot());
+		const config = makeConfig({
+			availableTenants: [
+				{ displayName: "Demo", id: "demo" },
+				{ displayName: "Work", id: "work" }
+			],
+			currentTenant: "demo"
+		});
+		const store = makeStore(config, makeSnapshot());
 		const app = await mountApp(store);
 		await settle(app);
 
 		const rail = app.shadowRoot!.querySelector('[data-pane="rail"]')!;
 		expect(rail.getAttribute("data-layout")).toBe(layout);
-		expect(rail.querySelector(".switcher-tenant-button")).not.toBeNull();
-		expect(rail.querySelectorAll("[data-tenant]").length).toBeGreaterThan(0);
+		expect(rail.querySelector(".switcher-button")).not.toBeNull();
+		expect(rail.querySelector(".switcher-tenant-button")).toBeNull();
+		expect(rail.querySelectorAll("[data-project-switcher-menu] [data-tenant-switcher] [data-tenant]").length).toBe(2);
 		expect(rail.querySelector("[data-global-search-trigger]")).not.toBeNull();
 		expect(rail.querySelector('[data-theme-toggle="header"]')).not.toBeNull();
 		expect(rail.querySelector('[data-screen-hide="header"]')).not.toBeNull();
-		expect(rail.querySelectorAll("[data-section]").length).toBe(5);
+		expect(rail.querySelectorAll("[data-section]").length).toBe(6);
 		expect(rail.querySelector("[data-open-instructions]")).not.toBeNull();
 		expect(rail.querySelector("[data-open-themes]")).not.toBeNull();
 		expect(rail.querySelector('[data-collapse="rail"]')).toBeNull();
@@ -2241,7 +2274,7 @@ describe("Unified console shell", () => {
 	});
 
 	it("keeps the shell sources free of hardcoded colors and non-standard stretch sizing", () => {
-		for (const file of ["agent-logbook-app.ts", "components/console-shell.ts", "components/nav-rail.ts", "components/pane-resizer.ts", "components/issue-detail-view.ts", "styles/issue-browser-shared-styles.ts"]) {
+		for (const file of ["agent-logbook-app.ts", "components/console-shell.ts", "components/nav-rail.ts", "components/orchestration-ui.ts", "components/orchestration-view.ts", "components/initiative-detail-view.ts", "components/pane-resizer.ts", "components/issue-detail-view.ts", "styles/issue-browser-shared-styles.ts"]) {
 			const source = readFileSync(`${process.cwd()}/src/${file}`, "utf8");
 			expect(source, file).not.toMatch(/(?:width|height):\s*stretch/);
 			if (file !== "components/issue-detail-view.ts") {
@@ -2250,3 +2283,271 @@ describe("Unified console shell", () => {
 		}
 	});
 });
+
+describe("Live orchestration shell indicator, Orchestration section, and initiative card badges", () => {
+	function makeRun(overrides: Partial<import("./models.js").OrchestrationRunRecord> = {}): import("./models.js").OrchestrationRunRecord {
+		return {
+			currentWave: 1,
+			endedAt: null,
+			endedBy: null,
+			hostLabel: "workstation",
+			id: "run-1",
+			initiativeId: "INIT1",
+			initiativeReference: "INIT_1",
+			lastActivityAt: "2026-12-16T15:10:00.000Z",
+			phase: "executing",
+			reference: "ORUN_01",
+			stale: false,
+			startedAt: "2026-12-16T15:00:00.000Z",
+			startedBy: "orchestrator",
+			status: "running",
+			stopReason: null,
+			stoppedBy: null,
+			subRuns: [],
+			summary: "Wave 1 running",
+			workspaceLabel: "agent-issues",
+			...overrides
+		};
+	}
+
+	it("shows a live active-run indicator in the shell when running and opens the Orchestration section with active runs, live sub-runs, stale indicators, and latest 50 recent runs", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const epic = makeEntity({ id: "EPIC1", kind: "epic", status: "active", title: "Platform" });
+		const init1 = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Live tracking" });
+		const init2 = makeEntity({ id: "INIT2", kind: "initiative", status: "active", title: "Stale initiative" });
+		const store = makeStore(
+			makeConfig(),
+			makeSnapshot({
+				entities: [epic, init1, init2],
+				initiatives: [makeBundle(init1), makeBundle(init2)],
+				relations: [
+					{ createdAt: "2026-01-01T00:00:00.000Z", fromId: "EPIC1", toId: "INIT1", type: "contains" },
+					{ createdAt: "2026-01-01T00:00:00.000Z", fromId: "EPIC1", toId: "INIT2", type: "contains" }
+				]
+			})
+		);
+		const app = await mountApp(store);
+		await settle(app);
+
+		// Hidden when no active runs exist.
+		expect(app.shadowRoot?.querySelector("[data-live-orchestration-indicator]")).toBeNull();
+
+		const activeRun = makeRun({
+			id: "run-live",
+			initiativeId: "INIT1",
+			initiativeReference: "INIT_1",
+			reference: "ORUN_LIVE",
+			stale: false,
+			status: "running",
+			subRuns: [
+				{
+					endedAt: null,
+					id: "sub-1",
+					issueId: "ISS1",
+					issueReference: "ISS_LIVE1",
+					reference: "OSUB_LIVE1",
+					role: "builder",
+					runId: "run-live",
+					startedAt: "2026-12-16T15:01:00.000Z",
+					status: "running",
+					summary: "Implementing store",
+					wave: 1
+				}
+			]
+		});
+		const staleRun = makeRun({
+			id: "run-stale",
+			initiativeId: "INIT2",
+			initiativeReference: "INIT_2",
+			reference: "ORUN_STALE",
+			stale: true,
+			status: "running",
+			summary: "No heartbeat"
+		});
+		const historicalRuns = Array.from({ length: 53 }, (_, index) =>
+			makeRun({
+				endedAt: "2026-12-15T12:00:00.000Z",
+				endedBy: "orchestrator",
+				id: `run-hist-${index}`,
+				initiativeId: "INIT1",
+				initiativeReference: "INIT_1",
+				reference: `ORUN_HIST_${index}`,
+				startedAt: `2026-12-15T11:${String(index % 60).padStart(2, "0")}:00.000Z`,
+				status: "completed"
+			})
+		);
+
+		store.projectOrchestrationRunsCache.set({
+			data: [activeRun, staleRun, ...historicalRuns],
+			error: null,
+			loading: false
+		});
+		await settle(app);
+
+		const indicator = app.shadowRoot?.querySelector<HTMLButtonElement>("[data-live-orchestration-indicator]");
+		expect(indicator).not.toBeNull();
+		expect(indicator?.getAttribute("data-stale")).toBe("true");
+		expect(indicator?.textContent).toContain("2 running");
+
+		// Clicking the shell indicator navigates to the top-level Orchestration section.
+		indicator?.click();
+		await settle(app);
+		const view = app.shadowRoot?.querySelector("agent-logbook-orchestration-view") as (HTMLElement & { updateComplete: Promise<boolean> }) | null;
+		await view?.updateComplete;
+
+		expect(store.activeSection.get()).toBe("orchestration");
+		expect(view).not.toBeNull();
+		expect(view?.shadowRoot?.querySelectorAll("[data-active-run]").length).toBe(2);
+		expect(view?.shadowRoot?.querySelector('[data-active-run="ORUN_LIVE"] [data-subrun-ref="OSUB_LIVE1"]')?.textContent).toContain("builder");
+		expect(view?.shadowRoot?.querySelector('[data-active-run="ORUN_LIVE"] [data-subrun-ref="OSUB_LIVE1"]')?.textContent).toContain("ISS_LIVE1");
+		expect(view?.shadowRoot?.querySelector('[data-active-run="ORUN_STALE"] [data-stale-indicator="true"]')).not.toBeNull();
+		// Recent project runs list is capped at latest 50.
+		expect(view?.shadowRoot?.querySelectorAll("[data-recent-run]").length).toBe(50);
+	});
+
+	it("displays live Orchestrating, Stale, and Blocked badges with active sub-run counts on initiative cards", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const epic = makeEntity({ id: "EPIC1", kind: "epic", status: "active", title: "Platform" });
+		const initRunning = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Running init" });
+		const initStale = makeEntity({ id: "INIT2", kind: "initiative", status: "active", title: "Stale init" });
+		const initBlocked = makeEntity({ id: "INIT3", kind: "initiative", status: "active", title: "Blocked init" });
+		const initIdle = makeEntity({ id: "INIT4", kind: "initiative", status: "active", title: "Idle init" });
+		const store = makeStore(
+			makeConfig(),
+			makeSnapshot({
+				entities: [epic, initRunning, initStale, initBlocked, initIdle],
+				initiatives: [makeBundle(initRunning), makeBundle(initStale), makeBundle(initBlocked), makeBundle(initIdle)],
+				relations: [
+					{ createdAt: "2026-01-01T00:00:00.000Z", fromId: "EPIC1", toId: "INIT1", type: "contains" },
+					{ createdAt: "2026-01-01T00:00:00.000Z", fromId: "EPIC1", toId: "INIT2", type: "contains" },
+					{ createdAt: "2026-01-01T00:00:00.000Z", fromId: "EPIC1", toId: "INIT3", type: "contains" },
+					{ createdAt: "2026-01-01T00:00:00.000Z", fromId: "EPIC1", toId: "INIT4", type: "contains" }
+				]
+			})
+		);
+		store.projectOrchestrationRunsCache.set({
+			data: [
+				makeRun({
+					id: "run-1",
+					initiativeId: "INIT1",
+					initiativeReference: "INIT_1",
+					stale: false,
+					status: "running",
+					subRuns: [
+						{ endedAt: null, id: "sub-a", issueId: "ISS1", issueReference: "ISS_1", reference: "OSUB_A", role: "builder", runId: "run-1", startedAt: "2026-12-16T15:01:00.000Z", status: "running", summary: "", wave: 1 },
+						{ endedAt: null, id: "sub-b", issueId: "ISS2", issueReference: "ISS_2", reference: "OSUB_B", role: "gap-checker", runId: "run-1", startedAt: "2026-12-16T15:02:00.000Z", status: "running", summary: "", wave: 1 }
+					]
+				}),
+				makeRun({
+					id: "run-2",
+					initiativeId: "INIT2",
+					initiativeReference: "INIT_2",
+					stale: true,
+					status: "running",
+					subRuns: []
+				}),
+				makeRun({
+					endedAt: "2026-12-16T14:55:00.000Z",
+					endedBy: "orchestrator",
+					id: "run-3",
+					initiativeId: "INIT3",
+					initiativeReference: "INIT_3",
+					status: "blocked",
+					subRuns: []
+				}),
+				makeRun({
+					endedAt: "2026-12-16T14:00:00.000Z",
+					endedBy: "orchestrator",
+					id: "run-4",
+					initiativeId: "INIT4",
+					initiativeReference: "INIT_4",
+					status: "completed",
+					subRuns: []
+				})
+			],
+			error: null,
+			loading: false
+		});
+
+		const app = await mountApp(store);
+		await settle(app);
+
+		const cardRunning = app.shadowRoot?.querySelector('[data-initiative="INIT1"]');
+		expect(cardRunning?.querySelector('[data-orchestration-badge="orchestrating"]')?.textContent?.trim()).toBe("Orchestrating");
+		expect(cardRunning?.querySelector("[data-orchestration-subruns]")?.textContent).toContain("2 active sub-runs");
+
+		const cardStale = app.shadowRoot?.querySelector('[data-initiative="INIT2"]');
+		expect(cardStale?.querySelector('[data-orchestration-badge="stale"]')?.textContent?.trim()).toBe("Stale");
+		expect(cardStale?.querySelector("[data-orchestration-subruns]")).toBeNull();
+
+		const cardBlocked = app.shadowRoot?.querySelector('[data-initiative="INIT3"]');
+		expect(cardBlocked?.querySelector('[data-orchestration-badge="blocked"]')?.textContent?.trim()).toBe("Blocked");
+
+		const cardIdle = app.shadowRoot?.querySelector('[data-initiative="INIT4"]');
+		expect(cardIdle?.querySelector("[data-orchestration-badge]")).toBeNull();
+	});
+
+	it("exposes a tracker-only Stop run button with clear notice in the Orchestration section and refreshes live state right away", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const init = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Orchestrated work" });
+		const store = makeStore(makeConfig(), makeSnapshot({ entities: [init], initiatives: [makeBundle(init)] }));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+
+		const activeRun = makeRun({
+			id: "run-live",
+			initiativeId: "INIT1",
+			reference: "ORUN_STOP_SECTION",
+			stale: false,
+			status: "running"
+		});
+		const stoppedRun = makeRun({
+			...activeRun,
+			endedAt: "2026-12-16T15:30:00.000Z",
+			endedBy: "user",
+			status: "stopped",
+			stoppedBy: "user-1"
+		});
+
+		store.projectOrchestrationRunsCache.set({ data: [activeRun], error: null, loading: false });
+		store.activeSection.set("orchestration");
+
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/orchestration/stop")) {
+				expect(init?.method).toBe("POST");
+				expect(JSON.parse(String(init?.body))).toMatchObject({ runId: "ORUN_STOP_SECTION", status: "stopped" });
+				return new Response(JSON.stringify({
+					event: { category: "orchestration", type: "snapshot-changed" },
+					result: stoppedRun
+				}), { status: 200 });
+			}
+			if (url.includes("/api/orchestration/runs") || url.includes("/api/orchestration/initiative-runs")) {
+				return new Response(JSON.stringify({ runs: [stoppedRun] }), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+
+		const app = await mountApp(store);
+		await settle(app);
+		const view = app.shadowRoot?.querySelector("agent-logbook-orchestration-view") as (HTMLElement & { updateComplete: Promise<boolean> }) | null;
+		await view?.updateComplete;
+
+		const notice = view?.shadowRoot?.querySelector("[data-tracker-only-stop-notice]");
+		expect(notice?.textContent).toContain("tracker state only");
+		expect(notice?.textContent).toContain("does not kill");
+
+		const stopButton = view?.shadowRoot?.querySelector<HTMLButtonElement>('[data-stop-run="ORUN_STOP_SECTION"]');
+		expect(stopButton).not.toBeNull();
+		stopButton?.click();
+
+		await vi.waitFor(() => {
+			expect(store.activeOrchestrationRunCount.get()).toBe(0);
+		});
+		await view?.updateComplete;
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/orchestration/stop"))).toBe(true);
+		expect(view?.shadowRoot?.querySelectorAll("[data-active-run]").length).toBe(0);
+		expect(view?.shadowRoot?.querySelector('[data-recent-run="ORUN_STOP_SECTION"]')?.getAttribute("data-run-status")).toBe("stopped");
+	});
+});
+

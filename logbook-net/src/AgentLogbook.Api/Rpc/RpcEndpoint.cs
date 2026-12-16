@@ -30,7 +30,8 @@ internal static partial class RpcEndpoint
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
 		ChangeEventBroadcaster changeEvents,
-		ILogger logger)
+		ILogger logger,
+		LocalTenantRouter? tenantRouter = null)
 	{
 		var identity = await authProvider.AuthenticateAsync(context);
 		if (identity is null)
@@ -75,6 +76,13 @@ internal static partial class RpcEndpoint
 				context.RequestAborted);
 			try
 			{
+				if (tenantRouter is not null)
+				{
+					await tenantRouter.EnsureReadyAsync(TenantRouteContext.Current, context.RequestAborted);
+				}
+
+				var eventKey = LocalTenantRouter.ScopeKey(tenantRouter, identity);
+
 				if (!string.IsNullOrWhiteSpace(identity.DisplayName))
 				{
 					await stores.Entities.UpsertUserAsync(identity.TenantId, null, identity.UserName, identity.DisplayName, context.RequestAborted);
@@ -82,7 +90,7 @@ internal static partial class RpcEndpoint
 
 				var shouldBroadcast = ProjectChangeEvents.IsRpcBroadcastMethod(method)
 					&& ProjectChangeEvents.CanAuthorize(identity, method)
-					&& changeEvents.HasSubscribers(identity.TenantId);
+					&& changeEvents.HasSubscribers(eventKey);
 				ProjectChangeEvents.RpcScope? scope = null;
 				JsonNode? parametersNode = null;
 				string? correlationId = null;
@@ -100,7 +108,7 @@ internal static partial class RpcEndpoint
 				if (shouldBroadcast && scope is not null && correlationId is not null)
 				{
 					var stopping = context.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
-					await TryPublishAfterAsync(scope, changeEvents, identity.TenantId, method, parametersNode, result, correlationId, before, logger, stopping);
+					await TryPublishAfterAsync(scope, changeEvents, eventKey, method, parametersNode, result, correlationId, before, logger, stopping);
 				}
 
 				return Result(id, result);

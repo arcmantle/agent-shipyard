@@ -6,6 +6,7 @@ using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Cli.ProjectIdentity;
+using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
@@ -19,14 +20,14 @@ namespace AgentLogbook.Cli.Storage;
 /// </summary>
 internal static class CliStore
 {
-	/// <summary>Opens the store of the current workspace. <paramref name="projectIdentity"/> or else the <c>--project-identity</c> option replaces the identity of the workspace. The caller disposes it.</summary>
-	public static async Task<HttpStore> OpenAsync(CliRuntime runtime, CancellationToken cancellationToken, string? projectIdentity = null)
+	/// <summary>Opens the store of the current workspace. <paramref name="projectIdentity"/> or else the <c>--project-identity</c> option replaces the identity of the workspace. <paramref name="tenant"/> selects the local tenant; null uses the project's bound tenant or <c>default</c>. The caller disposes it.</summary>
+	public static async Task<HttpStore> OpenAsync(CliRuntime runtime, CancellationToken cancellationToken, string? projectIdentity = null, string? tenant = null)
 	{
 		var project = projectIdentity ?? runtime.ProjectIdentity;
 		if (project is null && ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable) is null && ProjectPrompt.Ask(runtime) is var (name, folder))
 		{
 			// The user named the project. It is made on the server first, so the map never names a project that failed to be made.
-			using (var creating = await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, name, cancellationToken: cancellationToken))
+			using (var creating = await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, name, tenant: tenant, cancellationToken: cancellationToken))
 			{
 				await creating.CreateProjectAsync(cancellationToken);
 			}
@@ -36,12 +37,12 @@ internal static class CliStore
 			project = name;
 		}
 
-		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, project, cancellationToken: cancellationToken);
+		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, project, tenant: tenant, cancellationToken: cancellationToken);
 	}
 
 	/// <summary>The failures of routing, transport and the API host. Anything else is a defect and is not hidden.</summary>
 	public static bool IsReportable(Exception exception) => exception is ShipyardDataFolderException or InvalidBackendRouteException
-		or LocalApiUnavailableException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
+		or LocalApiUnavailableException or LocalPostgresSettingsException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
 		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or BackfillKindException or JsonException or UriFormatException
 		or ArchiveException or SynchronizeException or SavedLoginException or ProjectNotRegisteredException or ProjectMapException or UserSettingsException;
 

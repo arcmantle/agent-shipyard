@@ -9,6 +9,8 @@ public static partial class TenantAdminRpc
 	public const string ListMethod = "listTenants";
 	public const string DeleteMethod = "deleteTenant";
 	public const string RenameMethod = "renameTenant";
+	public const string InspectProjectDeleteMethod = "inspectProjectDelete";
+	public const string DeleteProjectMethod = "deleteProject";
 
 	/// <summary>The display name of a tenant ID: the 12-digit hash suffix is dropped and each word starts with an upper-case letter.</summary>
 	public static string FormatDisplayName(string tenantId)
@@ -61,6 +63,49 @@ public sealed record RenameTenantResult(
 	string PreviousDisplayName,
 	string PreviousTenantId,
 	bool Renamed);
+
+public sealed record ProjectDeleteCounts(
+	int Entities,
+	int Relations,
+	int Contexts,
+	int ContextTerms,
+	int IssueComments,
+	int PlanEntries,
+	int CompletionObservations,
+	int RevisionEntries,
+	int IssueBreakdownDrafts,
+	int ProjectSettings,
+	int OrchestrationRuns)
+{
+	public int Total =>
+		Entities + Relations + Contexts + ContextTerms + IssueComments + PlanEntries + CompletionObservations
+		+ RevisionEntries + IssueBreakdownDrafts + ProjectSettings + OrchestrationRuns;
+}
+
+public sealed record ProjectDeletePreview(
+	string ProjectId,
+	string ProjectReference,
+	string ProjectTitle,
+	ProjectDeleteCounts Counts);
+
+public sealed record InspectProjectDeleteRequest(string? Project);
+
+public sealed record InspectProjectDeleteResult(
+	string ProjectId,
+	string ProjectReference,
+	string ProjectTitle,
+	ProjectDeleteCounts Counts,
+	string ConfirmationToken,
+	string ExpiresAt);
+
+public sealed record DeleteProjectRequest(string? Project, string? ConfirmationToken);
+
+public sealed record DeleteProjectResult(
+	string ProjectId,
+	string ProjectReference,
+	string ProjectTitle,
+	ProjectDeleteCounts Counts,
+	bool Removed);
 
 /// <summary>A tenant-administration request that the rules refuse. The message is safe to show to the caller.</summary>
 public sealed class TenantAdminException(string message) : RpcDomainException(message);

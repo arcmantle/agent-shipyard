@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Client.Tests;
 
@@ -58,5 +59,20 @@ public class DirectQueryTests
 
 		await Assert.That(failure!.Message).IsEqualTo("relation \"x\" does not exist");
 		await Assert.That(failure.SqlState).IsEqualTo("42P01");
+	}
+
+	[Test]
+	public async Task Direct_query_sends_the_tenant_header_only_when_configured()
+	{
+		var plainHandler = new StubHandler(HttpStatusCode.OK, """{"rows":[]}""");
+		var tenantHandler = new StubHandler(HttpStatusCode.OK, """{"rows":[]}""");
+		using var plain = new HttpStore(new HttpStoreOptions { BaseUrl = new Uri("http://127.0.0.1:1234/"), HttpClient = new HttpClient(plainHandler) });
+		using var tenant = new HttpStore(new HttpStoreOptions { BaseUrl = new Uri("http://127.0.0.1:1234/"), HttpClient = new HttpClient(tenantHandler), Tenant = "work" });
+
+		await plain.DirectQueryAsync("SELECT 1");
+		await tenant.DirectQueryAsync("SELECT 1");
+
+		await Assert.That(plainHandler.Request!.Headers.Contains(RpcWire.TenantHeader)).IsFalse();
+		await Assert.That(tenantHandler.Request!.Headers.GetValues(RpcWire.TenantHeader).Single()).IsEqualTo("work");
 	}
 }

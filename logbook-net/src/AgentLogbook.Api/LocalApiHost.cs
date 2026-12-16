@@ -15,25 +15,32 @@ public sealed class LocalApiHost : IForegroundHost
 
 	private readonly RunningApiHost host;
 	private readonly ShipyardLogbookFolder folder;
-	private readonly Npgsql.NpgsqlDataSource? dataSource;
+	private readonly LocalTenantRouter? tenantRouter;
 
 	private readonly CancellationTokenSource stopRequested;
 
 	private LocalApiHost(
 		RunningApiHost host,
 		ShipyardLogbookFolder folder,
-		Npgsql.NpgsqlDataSource? dataSource,
+		LocalTenantRouter? tenantRouter,
 		LocalApiDiscovery discovery,
 		CancellationTokenSource stopRequested)
 	{
 		this.stopRequested = stopRequested;
 		this.host = host;
 		this.folder = folder;
-		this.dataSource = dataSource;
+		this.tenantRouter = tenantRouter;
 		Discovery = discovery;
 	}
 
 	public LocalApiDiscovery Discovery { get; }
+
+	/// <summary>The services of the running API. A test reads them to see what the host registered.</summary>
+	internal IServiceProvider Services => host.Services;
+
+	/// <summary>Returns the current state of every registered local tenant in registry order.</summary>
+	public IReadOnlyList<LocalTenantStatus> GetTenantStatuses() =>
+		tenantRouter?.GetTenantStatuses() ?? [];
 
 	/// <summary>Is cancelled when a client asks this host to stop through the local control path. The owner then calls <see cref="StopAsync"/>.</summary>
 	public CancellationToken StopRequested => stopRequested.Token;
@@ -114,6 +121,7 @@ public sealed class LocalApiHost : IForegroundHost
 	{
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
 		var selection = backend is null ? LocalPostgresSelection.Select(getEnvironmentVariable, folder) : null;
+		var tenantRegistry = selection is null ? null : LocalTenantRegistry.Read(folder, selection.Connection.Database);
 
 		// One start at a time: the check of the discovery file and the write of the new one must not interleave with another start.
 		await using var startLock = await AcquireStartLockAsync(folder, cancellationToken);
@@ -131,14 +139,23 @@ public sealed class LocalApiHost : IForegroundHost
 			File.Delete(folder.DiscoveryFile);
 		}
 
-		var dataSource = selection is null ? null : LocalPostgresDataSource.Create(selection.Connection);
+		LocalTenantRouter? tenantRouter = null;
 		var stopRequested = new CancellationTokenSource();
 		RunningApiHost? host = null;
 		try
 		{
-			if (dataSource is not null)
+			if (selection is not null && tenantRegistry is not null)
 			{
-				await PostgresSchemaInitializer.InitializeAsync(dataSource, cancellationToken: cancellationToken);
+				// The instruction defaults of this tool version. The host serves the instruction reads for that release. A development build has
+				// a version of the form <version>-dev.<sha256 of the text> (CliApp.Version), so changed text is a new release and never a conflict.
+				// A release row is never changed or removed. The development releases that no build and no owner uses any more are removed.
+				tenantRouter = await LocalTenantRouter.OpenAsync(
+					folder,
+					selection.Connection,
+					tenantRegistry,
+					createBundle(toolVersion),
+					toolVersion,
+					cancellationToken);
 			}
 
 			if (backend?.Prepare is { } prepare)
@@ -146,27 +163,18 @@ public sealed class LocalApiHost : IForegroundHost
 				await prepare(cancellationToken);
 			}
 
-			// The instruction defaults of this tool version. The host serves the instruction reads for that release. A development build has
-			// a version of the form <version>-dev.<sha256 of the text> (CliApp.Version), so changed text is a new release and never a conflict.
-			// A release row is never changed or removed. The development releases that no build and no owner uses any more are removed.
-			if (dataSource is not null)
-			{
-				await InstructionDefaultsStore.ImportAsync(dataSource, createBundle(toolVersion), cancellationToken: cancellationToken);
-			}
-
-			if (dataSource is not null && InstructionBuilder.IsDevelopmentVersion(toolVersion))
-			{
-				await InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync(dataSource, toolVersion, cancellationToken);
-			}
-
+			var auth = LocalNoAuthProvider.Enable(osUserName);
+			var mirrorStores = tenantRouter?.Stores ?? backend?.Stores;
 			host = await ApiHost.StartAsync(
 				new ApiHostOptions
 				{
-					AuthProvider = LocalNoAuthProvider.Enable(osUserName),
-					DataSource = dataSource,
-					Stores = backend?.Stores,
-					DirectQueryStore = backend?.DirectQueryStore,
-					ThemeStore = backend?.ThemeStore,
+					AuthProvider = auth,
+					GitMirror = mirrorStores is null ? null : Mirror.GitMirrorScheduleOptions.ForLocalHost(folder, mirrorStores, auth.Identity),
+					DataSource = tenantRouter?.DefaultDataSource,
+					Stores = tenantRouter?.Stores ?? backend?.Stores,
+					DirectQueryStore = tenantRouter?.DirectQueryStore ?? backend?.DirectQueryStore,
+					ThemeStore = tenantRouter?.ThemeStore ?? backend?.ThemeStore,
+					TenantRouter = tenantRouter,
 					CanvasScriptsFolder = folder.CanvasScriptsFolder,
 					CanvasEditorLauncher = backend?.CanvasEditorLauncher,
 					ToolVersion = toolVersion,
@@ -184,7 +192,7 @@ public sealed class LocalApiHost : IForegroundHost
 				DateTimeOffset.UtcNow);
 			discovery.Write(folder);
 
-			return new LocalApiHost(host, folder, dataSource, discovery, stopRequested);
+			return new LocalApiHost(host, folder, tenantRouter, discovery, stopRequested);
 		}
 		catch
 		{
@@ -193,9 +201,9 @@ public sealed class LocalApiHost : IForegroundHost
 				await host.DisposeAsync();
 			}
 
-			if (dataSource is not null)
+			if (tenantRouter is not null)
 			{
-				await dataSource.DisposeAsync();
+				await tenantRouter.DisposeAsync();
 			}
 
 			stopRequested.Dispose();
@@ -234,9 +242,9 @@ public sealed class LocalApiHost : IForegroundHost
 	{
 		Discovery.RemoveIfCurrent(folder);
 		await host.DisposeAsync();
-		if (dataSource is not null)
+		if (tenantRouter is not null)
 		{
-			await dataSource.DisposeAsync();
+			await tenantRouter.DisposeAsync();
 		}
 
 		stopRequested.Dispose();

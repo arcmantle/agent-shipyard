@@ -28,7 +28,7 @@ internal static partial class SiteRoutes
 
 	private const string ResetAllConfirmation = "instruction_reset_all";
 
-	private static void MapInstructionRoutes(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, string toolVersion)
+	private static void MapInstructionRoutes(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, string toolVersion, LocalTenantRouter? tenantRouter)
 	{
 		var tokens = new SiteConfirmationTokens(() => DateTimeOffset.UtcNow);
 
@@ -52,10 +52,10 @@ internal static partial class SiteRoutes
 				else
 				{
 					var query = context.Request.Query;
-					var request = new InstructionRequest(identity, new SiteRequest(identity, null, query, stores, registry, context.RequestAborted), context, toolVersion, tokens);
+					var request = new InstructionRequest(identity, LocalTenantRouter.ScopeKey(tenantRouter, identity), new SiteRequest(identity, null, query, stores, registry, context.RequestAborted), context, toolVersion, tokens);
 					try
 					{
-						result = Trimmed(query["tenant"]) is { } tenant && tenant != identity.TenantId
+						result = IsOtherTenant(Trimmed(query["tenant"]), identity, tenantRouter)
 							? Text(StatusCodes.Status400BadRequest, "Instruction tenant is not available.")
 							: await operation.Run(request);
 					}
@@ -297,7 +297,7 @@ internal static partial class SiteRoutes
 	private sealed class InvalidInstructionRequestException(string message) : Exception(message);
 
 	/// <summary>One request of an instruction route.</summary>
-	private sealed class InstructionRequest(ApiIdentity identity, SiteRequest site, HttpContext context, string toolVersion, SiteConfirmationTokens tokens)
+	private sealed class InstructionRequest(ApiIdentity identity, string tenantKey, SiteRequest site, HttpContext context, string toolVersion, SiteConfirmationTokens tokens)
 	{
 		public ApiIdentity Identity { get; } = identity;
 
@@ -317,8 +317,8 @@ internal static partial class SiteRoutes
 			return parameters;
 		}
 
-		/// <summary>The input that a confirmation token is bound to: the login and the inspected impact.</summary>
-		public string ConfirmationInput(JsonNode impact) => $"{Identity.TenantId}/{Identity.UserName}\n{impact.ToJsonString(RpcWire.JsonOptions)}";
+		/// <summary>The input that a confirmation token is bound to: the tenant, the login, and the inspected impact.</summary>
+		public string ConfirmationInput(JsonNode impact) => $"{tenantKey}/{Identity.TenantId}/{Identity.UserName}\n{impact.ToJsonString(RpcWire.JsonOptions)}";
 
 		public Task<JsonNode?> CallAsync(string method, JsonNode parameters) => Site.CallAsync(method, parameters, withProject: false);
 

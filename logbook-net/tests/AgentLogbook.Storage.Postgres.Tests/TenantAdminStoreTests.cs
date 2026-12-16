@@ -1,6 +1,7 @@
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage.Postgres.Entities;
+using AgentLogbook.Storage.Postgres.Workspaces;
 
 namespace AgentLogbook.Storage.Postgres.Tests;
 
@@ -142,4 +143,74 @@ public class TenantAdminStoreTests
 	[Arguments("--", "")]
 	public async Task The_display_name_drops_the_hash_suffix_and_capitalizes_each_word(string tenantId, string expected) =>
 		await Assert.That(TenantAdminRpc.FormatDisplayName(tenantId)).IsEqualTo(expected);
+
+	[Test]
+	public async Task Project_delete_inspects_counts_without_changes_and_deletes_only_that_project()
+	{
+		var (database, runtime) = await StartAsync();
+		await using var _ = runtime;
+		var alpha = await WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "alpha");
+		var beta = await WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "beta");
+
+		await EntityStore.UpsertContextAsync(runtime, Tenant, null, "alice", new UpsertContextRequest(null, "Shared Ctx", "Shared summary", null, null, null));
+		await EntityStore.DefineContextTermAsync(runtime, Tenant, null, "alice", new DefineContextTermRequest(null, "shared-term", "Shared def", null, null, null, null));
+
+		var alphaInit = await EntityStore.CreateAsync(runtime, Tenant, "alpha", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Alpha Init" });
+		var alphaIssue = await EntityStore.CreateAsync(runtime, Tenant, "alpha", "alice", new CreateEntityRequest { Kind = "issue", Title = "Alpha Issue", ParentId = alphaInit.Id });
+		var alphaPlan = await EntityStore.CreateAsync(runtime, Tenant, "alpha", "alice", new CreateEntityRequest { Kind = "plan", Title = "Alpha Plan", ParentId = alphaInit.Id });
+		await EntityStore.CreateIssueCommentAsync(runtime, Tenant, "alpha", "alice", new CreateIssueCommentRequest { IssueId = alphaIssue.Id, Body = "Alpha comment" });
+		await EntityStore.CreatePlanEntryAsync(runtime, Tenant, "alpha", "alice", new CreatePlanEntryRequest { PlanId = alphaPlan.Id, Role = "decision", Body = "Alpha decision" });
+		await EntityStore.UpsertContextAsync(runtime, Tenant, "alpha", "alice", new UpsertContextRequest(null, "Alpha Project Ctx", "Project summary", null, null, null));
+		await EntityStore.DefineContextTermAsync(runtime, Tenant, "alpha", "alice", new DefineContextTermRequest(null, "alpha-project-term", "Project def", null, null, null, null));
+		await EntityStore.UpsertContextAsync(runtime, Tenant, "alpha", "alice", new UpsertContextRequest(alphaInit.Id, "Alpha Ctx", "Summary", null, null, null));
+		await EntityStore.DefineContextTermAsync(runtime, Tenant, "alpha", "alice", new DefineContextTermRequest(alphaInit.Id, "alpha-term", "Def", null, null, null, null));
+		await EntityStore.UpdateStatusAsync(runtime, Tenant, "alpha", "alice", alphaIssue.Id, "done");
+
+		var betaInit = await EntityStore.CreateAsync(runtime, Tenant, "beta", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Beta Init" });
+		var betaIssue = await EntityStore.CreateAsync(runtime, Tenant, "beta", "alice", new CreateEntityRequest { Kind = "issue", Title = "Beta Issue", ParentId = betaInit.Id });
+		await EntityStore.CreateIssueCommentAsync(runtime, Tenant, "beta", "alice", new CreateIssueCommentRequest { IssueId = betaIssue.Id, Body = "Beta comment" });
+		await EntityStore.UpsertContextAsync(runtime, Tenant, "beta", "alice", new UpsertContextRequest(betaInit.Id, "Beta Ctx", "Summary", null, null, null));
+		await EntityStore.DefineContextTermAsync(runtime, Tenant, "beta", "alice", new DefineContextTermRequest(betaInit.Id, "beta-term", "Def", null, null, null, null));
+
+		var preview = await TenantAdmin.InspectProjectDeleteAsync(runtime, Tenant, "alpha");
+
+		await Assert.That(preview.ProjectId).IsEqualTo(alpha.Project.Id);
+		await Assert.That(preview.ProjectTitle).IsEqualTo("alpha");
+		await Assert.That(preview.Counts.Entities).IsGreaterThanOrEqualTo(4);
+		await Assert.That(preview.Counts.Relations).IsGreaterThanOrEqualTo(3);
+		await Assert.That(preview.Counts.Contexts).IsEqualTo(2);
+		await Assert.That(preview.Counts.ContextTerms).IsEqualTo(2);
+		await Assert.That(preview.Counts.IssueComments).IsEqualTo(1);
+		await Assert.That(preview.Counts.PlanEntries).IsEqualTo(1);
+		await Assert.That(preview.Counts.RevisionEntries).IsGreaterThanOrEqualTo(1);
+		// Inspect changed nothing.
+		await Assert.That((await EntityStore.GetDetailsAsync(runtime, Tenant, "alpha", alphaIssue.Id)).Entity.Title).IsEqualTo("Alpha Issue");
+
+		var deleted = await TenantAdmin.DeleteProjectAsync(runtime, Tenant, "alpha");
+
+		await Assert.That(deleted.Removed).IsTrue();
+		await Assert.That(deleted.ProjectId).IsEqualTo(alpha.Project.Id);
+		await Assert.That(deleted.Counts).IsEqualTo(preview.Counts);
+		// All alpha records are gone.
+		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM entities WHERE tenant_id = '{Tenant}' AND (id = '{alpha.Project.Id}'::uuid OR project_id = '{alpha.Project.Id}'::uuid)")).IsEqualTo(0L);
+		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM revision_entries WHERE tenant_id = '{Tenant}' AND project_id = '{alpha.Project.Id}'::uuid")).IsEqualTo(0L);
+		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM contexts WHERE tenant_id = '{Tenant}' AND (key = '{ContextRpc.DefaultKey}:{alpha.Project.Id}' OR scope_entity_id = '{alpha.Project.Id}'::uuid OR scope_entity_id = '{alphaInit.Id}'::uuid)")).IsEqualTo(0L);
+		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM context_terms WHERE tenant_id = '{Tenant}' AND context_key = '{ContextRpc.DefaultKey}:{alpha.Project.Id}'")).IsEqualTo(0L);
+		// Shared tenant context remains intact.
+		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM contexts WHERE tenant_id = '{Tenant}' AND key = '{ContextRpc.DefaultKey}'")).IsEqualTo(1L);
+		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM context_terms WHERE tenant_id = '{Tenant}' AND context_key = '{ContextRpc.DefaultKey}'")).IsEqualTo(1L);
+		var sharedContext = await EntityStore.GetContextDetailsAsync(runtime, Tenant, null, new GetContextDetailsRequest(null));
+		await Assert.That(sharedContext.Context.Exists).IsTrue();
+		await Assert.That(sharedContext.Context.Title).IsEqualTo("Shared Ctx");
+		await Assert.That(sharedContext.Terms.Select(term => term.Term)).Contains("shared-term");
+		// Beta records remain intact.
+		var betaPreview = await TenantAdmin.InspectProjectDeleteAsync(runtime, Tenant, beta.Project.Reference);
+		await Assert.That(betaPreview.ProjectId).IsEqualTo(beta.Project.Id);
+		await Assert.That(betaPreview.Counts.IssueComments).IsEqualTo(1);
+		await Assert.That(betaPreview.Counts.ContextTerms).IsEqualTo(1);
+		await Assert.That((await EntityStore.GetDetailsAsync(runtime, Tenant, "beta", betaIssue.Id)).Entity.Title).IsEqualTo("Beta Issue");
+		// Deleting an unknown project throws TenantAdminException.
+		var missing = await Assert.ThrowsAsync<TenantAdminException>(() => TenantAdmin.InspectProjectDeleteAsync(runtime, Tenant, "alpha"));
+		await Assert.That(missing!.Message).Contains("was not found");
+	}
 }

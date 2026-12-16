@@ -9,6 +9,7 @@ public static class MigrationRpc
 	public const string ExportMigrationBundleMethod = "exportMigrationBundle";
 	public const string ImportMigrationBundleMethod = "importMigrationBundle";
 	public const string RestoreProjectBundleMethod = "restoreProjectBundle";
+	public const string CopyMigrationBundleMethod = "copyMigrationBundle";
 	public const string CountMigrationRecordsMethod = "countMigrationRecords";
 }
 

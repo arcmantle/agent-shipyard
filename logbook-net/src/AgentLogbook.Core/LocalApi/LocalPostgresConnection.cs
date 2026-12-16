@@ -37,6 +37,17 @@ public sealed record LocalPostgresConnection
 
 	public string? Password { get; }
 
+	/// <summary>Returns a connection to <paramref name="database"/> on the same server with the same credentials.</summary>
+	public LocalPostgresConnection WithDatabase(string database)
+	{
+		if (string.IsNullOrWhiteSpace(database))
+		{
+			throw new ArgumentException("The database name must not be empty.", nameof(database));
+		}
+
+		return new(Host, Port, database, Username, Password);
+	}
+
 	/// <summary>The description of the connection without the password. Use it in messages and logs.</summary>
 	public override string ToString() => $"postgres://{Username}@{Host}:{Port}/{Database}";
 

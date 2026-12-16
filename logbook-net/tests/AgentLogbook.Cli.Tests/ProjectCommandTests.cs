@@ -1,6 +1,10 @@
 using System.Text.Json;
 using AgentLogbook.Cli;
 using AgentLogbook.Cli.FakeHost;
+using AgentLogbook.Core.LocalApi;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Cli.Tests;
 
@@ -24,6 +28,8 @@ public class ProjectCommandTests
 		public static async Task<Sandbox> CreateAsync() => new(await FakeLocalHost.StartAsync(new ScriptedStores()));
 
 		public IReadOnlyList<object?[]> Created => host.Stores.WorkspaceScript.CallsOf(nameof(AgentLogbook.Storage.IWorkspaceInitializer.CreateProjectAsync));
+
+		public ScriptedStores Stores => host.Stores;
 
 		public string Home { get; }
 
@@ -138,5 +144,137 @@ public class ProjectCommandTests
 		var (_, _, error) = sandbox.Run(null, null, "cloud", "migrate", "--dry-run");
 
 		await Assert.That(error).DoesNotContain("is not in a project");
+	}
+
+	[Test]
+	public async Task Project_add_with_tenant_stores_binding_and_project_bind_changes_it()
+	{
+		await using var sandbox = await Sandbox.CreateAsync();
+		var otherFolder = Path.Combine(Path.GetDirectoryName(sandbox.Workspace)!, "worktree");
+		Directory.CreateDirectory(otherFolder);
+		var folder = ShipyardLogbookFolder.Resolve(sandbox.Environment(), sandbox.Home);
+		LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
+		LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
+
+		var add = sandbox.Run(null, null, "project", "add", "shipyard", "--tenant", "work", "--json");
+		var addSecond = sandbox.Run(null, null, "project", "add", "shipyard", otherFolder, "--json");
+		var list = sandbox.Run(null, null, "project", "list", "--json");
+		var bindOther = sandbox.Run(null, null, "project", "bind", "shipyard", "--tenant", "other", "--json");
+		var bindDefault = sandbox.Run(null, null, "project", "bind", "shipyard", "--tenant", "default", "--json");
+
+		await Assert.That(add.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(add.Out).GetProperty("project").GetProperty("tenant").GetString()).IsEqualTo("work");
+		await Assert.That(addSecond.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(addSecond.Out).GetProperty("project").GetProperty("tenant").GetString()).IsEqualTo("work");
+		await Assert.That(JsonElement.Parse(list.Out).GetProperty("projects")[0].GetProperty("tenant").GetString()).IsEqualTo("work");
+		await Assert.That(JsonElement.Parse(list.Out).GetProperty("projects")[0].GetProperty("folders").GetArrayLength()).IsEqualTo(2);
+		await Assert.That(bindOther.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(bindOther.Out).GetProperty("project").GetProperty("tenant").GetString()).IsEqualTo("other");
+		await Assert.That(bindDefault.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(bindDefault.Out).GetProperty("project").GetProperty("tenant").GetString()).IsEqualTo("default");
+	}
+
+	[Test]
+	public async Task Project_add_and_project_bind_refuse_an_unregistered_tenant_and_unknown_project()
+	{
+		await using var sandbox = await Sandbox.CreateAsync();
+
+		var addBad = sandbox.Run(null, null, "project", "add", "shipyard", "--tenant", "missing");
+		await Assert.That(addBad.Exit).IsEqualTo(1);
+		await Assert.That(addBad.Err).Contains("Tenant 'missing' is not registered.");
+		await Assert.That(sandbox.Created.Count).IsEqualTo(0);
+
+		var addGood = sandbox.Run(null, null, "project", "add", "shipyard");
+		await Assert.That(addGood.Exit).IsEqualTo(0);
+
+		var bindBad = sandbox.Run(null, null, "project", "bind", "shipyard", "--tenant", "missing");
+		await Assert.That(bindBad.Exit).IsEqualTo(1);
+		await Assert.That(bindBad.Err).Contains("Tenant 'missing' is not registered.");
+
+		var bindUnknown = sandbox.Run(null, null, "project", "bind", "nope", "--tenant", "default");
+		await Assert.That(bindUnknown.Exit).IsEqualTo(1);
+		await Assert.That(bindUnknown.Err).Contains("is not in the project map");
+
+		var bindMissingOption = sandbox.Run(null, null, "project", "bind", "shipyard");
+		await Assert.That(bindMissingOption.Exit).IsEqualTo(1);
+		await Assert.That(bindMissingOption.Err).Contains("--tenant");
+	}
+
+	[Test]
+	public async Task Project_delete_refuses_while_project_is_bound_to_that_tenant()
+	{
+		await using var sandbox = await Sandbox.CreateAsync();
+		var folder = ShipyardLogbookFolder.Resolve(sandbox.Environment(), sandbox.Home);
+		LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
+		var counts = new ProjectDeleteCounts(2, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0);
+		var preview = new ProjectDeletePreview("00000000-0000-0000-0000-000000000010", "PROJ_SHIPYARD", "shipyard", counts);
+		sandbox.Stores.TenantScript.On(nameof(ITenantAdmin.InspectProjectDeleteAsync), _ => preview);
+
+		// Added without --tenant: effectively bound to default.
+		await Assert.That(sandbox.Run(null, null, "project", "add", "shipyard").Exit).IsEqualTo(0);
+
+		var boundDefault = sandbox.Run(null, null, "project", "delete", "shipyard", "--tenant", "default");
+		await Assert.That(boundDefault.Exit).IsEqualTo(1);
+		await Assert.That(boundDefault.Err).Contains("bound to tenant");
+		await Assert.That(sandbox.Stores.TenantScript.CallsOf(nameof(ITenantAdmin.DeleteProjectAsync))).IsEmpty();
+
+		// Also refused when addressed by project reference.
+		var boundByRef = sandbox.Run(null, null, "project", "delete", "PROJ_SHIPYARD", "--tenant", "default");
+		await Assert.That(boundByRef.Exit).IsEqualTo(1);
+		await Assert.That(boundByRef.Err).Contains("bound to tenant");
+
+		// Rebind to work: deleting from work is refused, deleting from default is allowed.
+		await Assert.That(sandbox.Run(null, null, "project", "bind", "shipyard", "--tenant", "work").Exit).IsEqualTo(0);
+		var boundWork = sandbox.Run(null, null, "project", "delete", "shipyard", "--tenant", "work");
+		await Assert.That(boundWork.Exit).IsEqualTo(1);
+		await Assert.That(boundWork.Err).Contains("bound to tenant");
+		await Assert.That(sandbox.Stores.TenantScript.CallsOf(nameof(ITenantAdmin.DeleteProjectAsync))).IsEmpty();
+	}
+
+	[Test]
+	public async Task Project_delete_inspects_then_deletes_only_with_valid_confirmation_token()
+	{
+		await using var sandbox = await Sandbox.CreateAsync();
+		var folder = ShipyardLogbookFolder.Resolve(sandbox.Environment(), sandbox.Home);
+		LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
+		var counts = new ProjectDeleteCounts(5, 4, 1, 2, 3, 1, 0, 7, 0, 1, 0);
+		var preview = new ProjectDeletePreview("00000000-0000-0000-0000-000000000020", "PROJ_SHIPYARD", "shipyard", counts);
+		sandbox.Stores.TenantScript
+			.On(nameof(ITenantAdmin.InspectProjectDeleteAsync), _ => preview)
+			.On(nameof(ITenantAdmin.DeleteProjectAsync), _ => new DeleteProjectResult(preview.ProjectId, preview.ProjectReference, preview.ProjectTitle, counts, Removed: true));
+
+		// Bind project to work so deleting from default is permitted.
+		await Assert.That(sandbox.Run(null, null, "project", "add", "shipyard", "--tenant", "work").Exit).IsEqualTo(0);
+
+		// Missing --tenant is refused.
+		var noTenant = sandbox.Run(null, null, "project", "delete", "shipyard");
+		await Assert.That(noTenant.Exit).IsEqualTo(1);
+		await Assert.That(noTenant.Err).Contains("--tenant");
+
+		// Inspect step returns counts and a confirmation token, and changes nothing.
+		var inspect = sandbox.Run(null, null, "project", "delete", "shipyard", "--tenant", "default", "--json");
+		await Assert.That(inspect.Exit).IsEqualTo(0);
+		var inspectJson = JsonElement.Parse(inspect.Out);
+		var token = inspectJson.GetProperty("confirmationToken").GetString()!;
+		await Assert.That(inspectJson.GetProperty("applied").GetBoolean()).IsFalse();
+		await Assert.That(inspectJson.GetProperty("counts").GetProperty("entities").GetInt32()).IsEqualTo(5);
+		await Assert.That(Guid.TryParseExact(token, "D", out _)).IsTrue();
+		await Assert.That(sandbox.Stores.TenantScript.CallsOf(nameof(ITenantAdmin.DeleteProjectAsync))).IsEmpty();
+
+		// Empty or wrong token changes nothing.
+		var emptyToken = sandbox.Run(null, null, "project", "delete", "shipyard", "--tenant", "default", "--confirm", "");
+		await Assert.That(emptyToken.Exit).IsEqualTo(1);
+		var wrongToken = sandbox.Run(null, null, "project", "delete", "shipyard", "--tenant", "default", "--confirm", Guid.NewGuid().ToString("D"));
+		await Assert.That(wrongToken.Exit).IsEqualTo(1);
+		await Assert.That(wrongToken.Err).Contains("Invalid confirmation token");
+		await Assert.That(sandbox.Stores.TenantScript.CallsOf(nameof(ITenantAdmin.DeleteProjectAsync))).IsEmpty();
+
+		// Valid token deletes the project.
+		var apply = sandbox.Run(null, null, "project", "delete", "shipyard", "--tenant", "default", "--confirm", token, "--json");
+		await Assert.That(apply.Exit).IsEqualTo(0);
+		var applyJson = JsonElement.Parse(apply.Out);
+		await Assert.That(applyJson.GetProperty("applied").GetBoolean()).IsTrue();
+		await Assert.That(applyJson.GetProperty("removed").GetBoolean()).IsTrue();
+		await Assert.That(sandbox.Stores.TenantScript.CallsOf(nameof(ITenantAdmin.DeleteProjectAsync)).Count).IsEqualTo(1);
 	}
 }

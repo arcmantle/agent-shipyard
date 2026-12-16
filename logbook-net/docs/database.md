@@ -76,10 +76,10 @@ cannot execute DELETE in a read-only transaction
 
 The command works only when the active saved login is `local`. Use `psql` or your own tools to look at the database directly.
 
-List the tenants and the current tenant:
+List the registered local tenants and the current tenant:
 
 ```sh
-alog list-tenants
+alog tenant list
 alog current-tenant
 ```
 
@@ -95,6 +95,24 @@ alog import ./project-export
 The import prints the ID of the restored project and the option `--project-identity <ID>` that selects it. The destination must be empty.
 
 Add `--force` to replace an existing export folder. Add `--include-instructions` to include personal instructions. Back up the whole database with the tools of PostgreSQL, such as `pg_dump`.
+
+### Restore from the Git mirror
+
+The daily Git mirror (`alog backup git set --repo <url>`, `alog backup git --now`) writes each project to `<tenant-id>/projects/<project-id>/` in the backup repository. Each commit holds the full project, so you can restore from any commit.
+
+```sh
+git clone <backup-repo-url> ./backup
+git -C ./backup log --oneline                  # find the commit
+git -C ./backup checkout <commit>
+alog import ./backup/<tenant-id>/projects/<project-id> --include-instructions
+```
+
+- Use a new clone. Do not use the clone that the mirror run keeps in the Shipyard data folder.
+- Restore into an empty tenant (`--tenant <name>` selects it). The import refuses a tenant that has records, also a tenant that holds the live copy of the same project, and it writes nothing. The import takes one project folder. A second project needs its own empty tenant (`--tenant <name>`) or its own empty database.
+- `--include-instructions` is required: the mirror always includes your personal instructions. Folders from older tool versions (archive version 1) import in the same way.
+- A text that looked like a secret was replaced in the mirror with `[REDACTED:<detector>]`, for example `[REDACTED:github-token]`, in every revision of the record. The restore keeps the placeholder. Search the restored text for `[REDACTED:` and enter the secrets again.
+- The mirror is a derived copy. A record whose text had a secret is written again with the placeholder, so its content hash and revision patches differ from the live data. A record with no secret keeps its hash. The IDs, references and history stay.
+- The folder `<tenant-id>/tenant/` (themes and other tenant-level data) is not in the mirror yet, so it cannot be restored.
 
 ## Migrate from the old SQLite tool
 

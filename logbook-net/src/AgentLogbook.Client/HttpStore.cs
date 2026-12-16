@@ -24,6 +24,9 @@ public sealed class HttpStoreOptions
 
 	public string? CorrelationId { get; init; }
 
+	/// <summary>The registered local tenant name sent in <see cref="RpcWire.TenantHeader"/>. Null leaves the header out.</summary>
+	public string? Tenant { get; init; }
+
 	/// <summary>The client to use. The store does not dispose a client that the caller supplies.</summary>
 	public HttpClient? HttpClient { get; init; }
 }
@@ -75,6 +78,7 @@ public sealed class HttpStore : IDisposable
 		AddHeader(request, RpcWire.ProjectIdentityHeader, options.ProjectIdentity);
 		AddHeader(request, RpcWire.CorrelationIdHeader, options.CorrelationId);
 		AddHeader(request, RpcWire.WorkspaceRootHeader, options.WorkspaceRoot);
+		AddHeader(request, RpcWire.TenantHeader, options.Tenant);
 
 		HttpResponseMessage response;
 		try
@@ -179,6 +183,10 @@ public sealed class HttpStore : IDisposable
 	public async Task<MigrationRecordCounts> RestoreProjectBundleAsync(MigrationBundle bundle, CancellationToken cancellationToken = default) =>
 		await CallAsync<MigrationRecordCounts>(MigrationRpc.RestoreProjectBundleMethod, new MigrationBundleRequest(bundle), cancellationToken)
 		?? throw new HttpStoreProtocolException(MigrationRpc.RestoreProjectBundleMethod, "the result is empty.");
+
+	public async Task<MigrationRecordCounts> CopyMigrationBundleAsync(MigrationBundle bundle, CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationRecordCounts>(MigrationRpc.CopyMigrationBundleMethod, new MigrationBundleRequest(bundle), cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.CopyMigrationBundleMethod, "the result is empty.");
 
 	/// <summary>The record count of every feature.</summary>
 	public async Task<MigrationRecordCounts> CountMigrationRecordsAsync(CancellationToken cancellationToken = default) =>
@@ -593,6 +601,8 @@ public sealed class HttpStore : IDisposable
 			request.Headers.TryAddWithoutValidation("authorization", $"Bearer {options.BearerToken}");
 		}
 
+		AddHeader(request, RpcWire.TenantHeader, options.Tenant);
+
 		HttpResponseMessage response;
 		try
 		{
@@ -755,4 +765,58 @@ public sealed class HttpStore : IDisposable
 	public async Task<RenameTenantResult> RenameTenantAsync(string previousTenantId, string newTenantId, CancellationToken cancellationToken = default) =>
 		await CallAsync<RenameTenantResult>(TenantAdminRpc.RenameMethod, new RenameTenantRequest(previousTenantId, newTenantId), cancellationToken)
 		?? throw new HttpStoreProtocolException(TenantAdminRpc.RenameMethod, "the result is empty.");
+
+	public async Task<InspectProjectDeleteResult> InspectProjectDeleteAsync(string project, CancellationToken cancellationToken = default) =>
+		await CallAsync<InspectProjectDeleteResult>(TenantAdminRpc.InspectProjectDeleteMethod, new InspectProjectDeleteRequest(project), cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.InspectProjectDeleteMethod, "the result is empty.");
+
+	public async Task<DeleteProjectResult> DeleteProjectAsync(string project, string confirmationToken, CancellationToken cancellationToken = default) =>
+		await CallAsync<DeleteProjectResult>(TenantAdminRpc.DeleteProjectMethod, new DeleteProjectRequest(project, confirmationToken), cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.DeleteProjectMethod, "the result is empty.");
+
+	/// <summary>Starts an orchestration run for an initiative.</summary>
+	/// <exception cref="OrchestrationConflictRpcException">A fresh running orchestration run already exists for the initiative and <c>Force</c> is false.</exception>
+	public async Task<OrchestrationRunRecord> StartOrchestrationRunAsync(StartOrchestrationRunRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationRunRecord>(OrchestrationRpc.StartRunMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.StartRunMethod, "the result is empty.");
+
+	/// <summary>Updates the phase, wave, or summary of a running orchestration run.</summary>
+	/// <exception cref="OrchestrationRunClosedRpcException">The orchestration run is already closed.</exception>
+	public async Task<OrchestrationRunRecord> UpdateOrchestrationRunAsync(UpdateOrchestrationRunRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationRunRecord>(OrchestrationRpc.UpdateRunMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.UpdateRunMethod, "the result is empty.");
+
+	/// <summary>Finishes an orchestration run with a terminal status.</summary>
+	/// <exception cref="OrchestrationRunClosedRpcException">The orchestration run is already closed.</exception>
+	public async Task<OrchestrationRunRecord> FinishOrchestrationRunAsync(FinishOrchestrationRunRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationRunRecord>(OrchestrationRpc.FinishRunMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.FinishRunMethod, "the result is empty.");
+
+	/// <summary>Performs a tracker-only stop on an orchestration run and cancels open sub-runs.</summary>
+	/// <exception cref="OrchestrationRunClosedRpcException">The orchestration run is already closed and <c>Idempotent</c> is false.</exception>
+	public async Task<OrchestrationRunRecord> StopOrchestrationRunAsync(StopOrchestrationRunRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationRunRecord>(OrchestrationRpc.StopRunMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.StopRunMethod, "the result is empty.");
+
+	/// <summary>Starts an orchestration sub-run inside an active orchestration run.</summary>
+	/// <exception cref="OrchestrationRunClosedRpcException">The parent orchestration run is already closed.</exception>
+	public async Task<OrchestrationSubRunRecord> StartOrchestrationSubRunAsync(StartOrchestrationSubRunRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationSubRunRecord>(OrchestrationRpc.StartSubRunMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.StartSubRunMethod, "the result is empty.");
+
+	/// <summary>Finishes an orchestration sub-run with a terminal status.</summary>
+	/// <exception cref="OrchestrationRunClosedRpcException">The parent orchestration run is already closed.</exception>
+	public async Task<OrchestrationSubRunRecord> FinishOrchestrationSubRunAsync(FinishOrchestrationSubRunRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationSubRunRecord>(OrchestrationRpc.FinishSubRunMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.FinishSubRunMethod, "the result is empty.");
+
+	/// <summary>Reads one orchestration run with its sub-runs by ID or reference.</summary>
+	public async Task<OrchestrationRunRecord> GetOrchestrationRunAsync(string runId, CancellationToken cancellationToken = default) =>
+		await CallAsync<OrchestrationRunRecord>(OrchestrationRpc.GetRunMethod, new OrchestrationRunIdRequest(runId), cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.GetRunMethod, "the result is empty.");
+
+	/// <summary>Lists orchestration runs in the current project, optionally filtered by initiative, status, or limit.</summary>
+	public async Task<IReadOnlyList<OrchestrationRunRecord>> ListOrchestrationRunsAsync(ListOrchestrationRunsRequest? request = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<OrchestrationRunRecord>>(OrchestrationRpc.ListRunsMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(OrchestrationRpc.ListRunsMethod, "the result is empty.");
 }

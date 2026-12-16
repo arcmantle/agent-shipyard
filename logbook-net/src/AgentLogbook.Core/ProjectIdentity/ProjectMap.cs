@@ -1,17 +1,20 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Core.ProjectIdentity;
 
-/// <summary>The paths of one project in the map file.</summary>
-public sealed record ProjectMapEntry(List<string> Paths);
+/// <summary>The paths and optional tenant binding of one project in the map file.</summary>
+public sealed record ProjectMapEntry(
+	List<string> Paths,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tenant = null);
 
 /// <summary>The content of the map file: each project name has the folders of that project. <c>Blocked</c> lists folders that are never a project.</summary>
 public sealed record ProjectMapDocument(Dictionary<string, ProjectMapEntry> Projects, List<string>? Blocked = null);
 
 /// <summary>A folder of the map that holds the folder that a command runs in.</summary>
-public readonly record struct ProjectMapMatch(string Project, string Path);
+public readonly record struct ProjectMapMatch(string Project, string Path, string? Tenant = null);
 
 /// <summary>The map file of the user is not usable, or a change to it is not allowed.</summary>
 public class ProjectMapException(string message, Exception? inner = null) : Exception(message, inner);
@@ -70,6 +73,48 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		}
 
 		return result;
+	}
+
+	/// <summary>Each project name with its folders and tenant binding, in the order of the file.</summary>
+	public IReadOnlyDictionary<string, ProjectMapEntry> LoadEntries() => Read().Projects;
+
+	/// <summary>The tenant binding of <paramref name="project"/>, or null when the project is not in the map or has no binding.</summary>
+	public string? TenantOf(string project)
+	{
+		if (string.IsNullOrWhiteSpace(project))
+		{
+			return null;
+		}
+
+		return Read().Projects.TryGetValue(project.Trim(), out var entry) ? entry.Tenant : null;
+	}
+
+	/// <summary>Checks that <paramref name="tenant"/> is registered in the local tenant registry and returns its trimmed name.</summary>
+	/// <exception cref="ProjectMapException">The tenant name is empty, not registered, or the tenant registry cannot be read.</exception>
+	public string EnsureTenantRegistered(string tenant)
+	{
+		if (string.IsNullOrWhiteSpace(tenant))
+		{
+			throw new ProjectMapException("Tenant name must not be empty.");
+		}
+
+		var trimmed = tenant.Trim();
+		LocalTenantRegistry registry;
+		try
+		{
+			registry = LocalTenantRegistry.Read(folder, LocalTenantRegistry.DefaultTenantName);
+		}
+		catch (LocalPostgresSettingsException exception)
+		{
+			throw new ProjectMapException(exception.Message, exception);
+		}
+
+		if (!registry.Contains(trimmed))
+		{
+			throw new ProjectMapException($"Tenant '{trimmed}' is not registered.");
+		}
+
+		return trimmed;
 	}
 
 	/// <summary>The blocked folders, in the order of the file.</summary>
@@ -137,7 +182,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 			{
 				if (IsSameOrBelow(target, path) && (best is null || path.Length > best.Value.Path.Length))
 				{
-					best = new ProjectMapMatch(name, path);
+					best = new ProjectMapMatch(name, path, entry.Tenant);
 				}
 			}
 		}
@@ -153,7 +198,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	}
 
 	/// <summary>Adds a folder to a project. A new name makes a new project entry. A folder that belongs to another project is refused.</summary>
-	public void Add(string project, string path)
+	public void Add(string project, string path, string? tenant = null)
 	{
 		project = project.Trim();
 		if (project.Length == 0)
@@ -161,6 +206,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 			throw new ProjectMapException("A project name cannot be empty.");
 		}
 
+		var validatedTenant = tenant is null ? null : EnsureTenantRegistered(tenant);
 		var normalized = Normalize(path);
 		using var _ = Lock();
 		var document = Read();
@@ -180,7 +226,12 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project, StringComparison.OrdinalIgnoreCase)) ?? project;
 		if (!document.Projects.TryGetValue(key, out var current))
 		{
-			current = new ProjectMapEntry([]);
+			current = new ProjectMapEntry([], validatedTenant);
+			document.Projects[key] = current;
+		}
+		else if (validatedTenant is not null)
+		{
+			current = current with { Tenant = validatedTenant };
 			document.Projects[key] = current;
 		}
 
@@ -189,6 +240,25 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 			current.Paths.Add(normalized);
 		}
 
+		Write(document);
+	}
+
+	/// <summary>Changes the tenant binding of an existing project in the map. Every folder of the project shares this binding.</summary>
+	public void SetTenant(string project, string? tenant)
+	{
+		project = project.Trim();
+		if (project.Length == 0)
+		{
+			throw new ProjectMapException("A project name cannot be empty.");
+		}
+
+		var validatedTenant = tenant is null ? null : EnsureTenantRegistered(tenant);
+		using var _ = Lock();
+		var document = Read();
+		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project, StringComparison.OrdinalIgnoreCase))
+			?? throw new ProjectMapException($"The project \"{project}\" is not in the project map.");
+
+		document.Projects[key] = document.Projects[key] with { Tenant = validatedTenant };
 		Write(document);
 	}
 
@@ -280,7 +350,8 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 				}
 
 				// A folder that a person wrote by hand is compared in the same form as the folder of a command.
-				projects.Add(name, new ProjectMapEntry(entry.Paths.Select(stored => Normalize(stored)).Distinct().ToList()));
+				var storedTenant = string.IsNullOrWhiteSpace(entry.Tenant) ? null : entry.Tenant.Trim();
+				projects.Add(name, new ProjectMapEntry(entry.Paths.Select(stored => Normalize(stored)).Distinct().ToList(), storedTenant));
 			}
 
 			return new ProjectMapDocument(projects, (document?.Blocked ?? []).Where(stored => !string.IsNullOrWhiteSpace(stored)).Select(stored => Normalize(stored)).Distinct().ToList());

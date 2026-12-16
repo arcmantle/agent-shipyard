@@ -57,6 +57,22 @@ public static class MigrationBundleStore
 			cancellationToken);
 	}
 
+	/// <summary>
+	/// Copies one project bundle, or a whole-tenant bundle, into a target local tenant that may already contain other projects or personal settings.
+	/// Refuses when any target project or record conflicts, and returns the verified record counts of the copied scope in the target tenant.
+	/// </summary>
+	/// <exception cref="SynchronizeException">A target project or record already exists, or the bundle breaks a rule.</exception>
+	public static Task<MigrationRecordCounts> CopyAsync(
+		NpgsqlDataSource dataSource, string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(bundle);
+		return TenantTransaction.RunAsync(
+			dataSource,
+			tenantId,
+			(connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).CopyAsync(bundle),
+			cancellationToken);
+	}
+
 	private sealed class RelationRow
 	{
 		public string FromId { get; init; } = "";
@@ -207,8 +223,44 @@ public static class MigrationBundleStore
 				await Execute("DELETE FROM entities WHERE tenant_id = @tenantId", new { tenantId });
 			}
 
-			await CanonicalChainStore.ImportAsync(
-				connection, transaction, tenantId, bundle.Chains, restoreProject ? bundle.Chains.Entities.First(chain => chain.Head.Kind == "project").Head.Id : null, cancellationToken);
+			await WriteBundleContentsAsync(bundle, restoreProject ? bundle.Chains.Entities.First(chain => chain.Head.Kind == "project").Head.Id : null, upsertInstructions: false);
+			return await CountAsync();
+		}
+
+		public async Task<MigrationRecordCounts> CopyAsync(MigrationBundle bundle)
+		{
+			MigrationBundles.Require(bundle);
+			await Execute("SELECT pg_advisory_xact_lock(hashtext(@key))", new { key = $"migration:{tenantId}" });
+			var current = await ExportAsync();
+			var conflicts = LocalTenantCopy.FindConflicts(bundle, current);
+			if (conflicts.Count > 0)
+			{
+				throw new SynchronizeException(string.Join(" ", conflicts));
+			}
+
+			var incomingHasSeeded = bundle.Chains.Entities.Any(chain => chain.Head.Id == SeededProject);
+			if (incomingHasSeeded
+				&& LocalTenantCopy.IsUntouchedBootstrapProject(current, SeededProject)
+				&& !LocalTenantCopy.IsUntouchedBootstrapProject(bundle, SeededProject))
+			{
+				var seededKeys = new[]
+				{
+					RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, SeededProject),
+					RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, SeededEpic),
+				};
+				await Execute("DELETE FROM relations WHERE tenant_id = @tenantId AND from_id = @seededProject::uuid AND to_id = @seededEpic::uuid AND type = 'contains'", new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic });
+				await Execute("DELETE FROM revision_entries WHERE tenant_id = @tenantId AND record_kind = 'entity' AND record_key = ANY(@seededKeys)", new { tenantId, seededKeys });
+				await Execute("DELETE FROM entities WHERE tenant_id = @tenantId AND id IN (@seededProject::uuid, @seededEpic::uuid)", new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic });
+			}
+
+			var bundleToWrite = LocalTenantCopy.StripRedundantBootstrap(bundle, current);
+			await WriteBundleContentsAsync(bundleToWrite, restoreProjectId: null, upsertInstructions: true);
+			return await CountCopiedScopeAsync(bundleToWrite);
+		}
+
+		private async Task WriteBundleContentsAsync(MigrationBundle bundle, string? restoreProjectId, bool upsertInstructions)
+		{
+			await CanonicalChainStore.ImportAsync(connection, transaction, tenantId, bundle.Chains, restoreProjectId, cancellationToken);
 			foreach (var relation in bundle.Relations)
 			{
 				var createdBy = IsUuid(relation.CreatedBy) ? relation.CreatedBy : null;
@@ -227,6 +279,7 @@ public static class MigrationBundleStore
 					"""
 					INSERT INTO issue_breakdown_drafts (tenant_id, id, target_id, status, snapshot_json, snapshot_digest, approved_at, created_issue_references, created_at, updated_at)
 					VALUES (@tenantId, @id::uuid, @targetId::uuid, @status, @snapshotJson, @snapshotDigest, @approvedAt, @createdIssueReferences, @createdAt, @updatedAt)
+					ON CONFLICT (tenant_id, id) DO NOTHING
 					""",
 					new { tenantId, id = draft.Id, targetId = draft.TargetId, status = draft.Status, snapshotJson = draft.SnapshotJson, snapshotDigest = draft.SnapshotDigest, approvedAt = draft.ApprovedAt, createdIssueReferences = draft.CreatedIssueReferences, createdAt = draft.CreatedAt, updatedAt = draft.UpdatedAt });
 			}
@@ -241,8 +294,84 @@ public static class MigrationBundleStore
 					new { tenantId, projectId = settings.ProjectId, prospectorSettings = settings.ProspectorSettings });
 			}
 
-			await ImportInstructionsAsync(bundle.Instructions);
-			return await CountAsync();
+			await ImportInstructionsAsync(bundle.Instructions, upsertInstructions);
+		}
+
+		private async Task<MigrationRecordCounts> CountCopiedScopeAsync(MigrationBundle bundle)
+		{
+			var projectIds = bundle.Chains.Entities
+				.Where(chain => chain.Head.Kind == "project")
+				.Select(chain => Guid.Parse(chain.Head.Id))
+				.Distinct()
+				.ToArray();
+			var contextKeys = bundle.Chains.Contexts
+				.Select(chain => chain.Head.Key)
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+			var entityIds = projectIds.Length == 0
+				? Array.Empty<Guid>()
+				: (await Query<Guid>(
+					"SELECT id FROM entities WHERE tenant_id = @tenantId AND (id = ANY(@projectIds) OR project_id = ANY(@projectIds))",
+					new { tenantId, projectIds })).ToArray();
+
+			var entityRecordKeys = bundle.Chains.Entities
+				.Select(chain => RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, chain.Head.Id))
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+			var contextRecordKeys = bundle.Chains.Contexts
+				.Select(chain => RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Context, chain.Head.Id))
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+			var termRecordKeys = bundle.Chains.ContextTerms
+				.Select(chain => RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.ContextTerm, chain.Head.Id))
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+			var commentRecordKeys = bundle.Chains.IssueComments
+				.Select(chain => RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.IssueComment, chain.Head.Id))
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+			var planEntryRecordKeys = bundle.Chains.PlanEntries
+				.Select(chain => RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.PlanEntry, chain.Head.Id))
+				.Distinct(StringComparer.Ordinal)
+				.ToArray();
+
+			var owner = bundle.Instructions.Count > 0 && await SelectInstructionOwnerAsync() ? instructionOwnerId! : "";
+			var overrideKeys = bundle.Instructions.Overrides.Select(row => row.ItemKey).Distinct(StringComparer.Ordinal).ToArray();
+			var fragmentKeys = bundle.Instructions.PersonalFragments.Select(row => row.ItemKey).Distinct(StringComparer.Ordinal).ToArray();
+			var historyKeys = bundle.Instructions.History.Select(row => row.ItemKey).Distinct(StringComparer.Ordinal).ToArray();
+
+			var row = (await Query<CountRow>(
+				"""
+				SELECT
+					(SELECT count(*) FROM entities WHERE tenant_id = @tenantId AND id = ANY(@entityIds)) AS Entities,
+					(SELECT count(*) FROM relations WHERE tenant_id = @tenantId AND (from_id = ANY(@entityIds) OR to_id = ANY(@entityIds))) AS Relations,
+					(SELECT count(*) FROM contexts WHERE tenant_id = @tenantId AND key = ANY(@contextKeys)) AS Contexts,
+					(SELECT count(*) FROM context_terms WHERE tenant_id = @tenantId AND context_key = ANY(@contextKeys)) AS ContextTerms,
+					(SELECT count(*) FROM issue_comments WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds)) AS IssueComments,
+					(SELECT count(*) FROM plan_entries WHERE tenant_id = @tenantId AND plan_id = ANY(@entityIds)) AS PlanEntries,
+					(SELECT count(*) FROM completion_observations WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds)) AS CompletionObservations,
+					(SELECT count(*) FROM revision_entries WHERE tenant_id = @tenantId AND (
+						(record_kind = 'entity' AND record_key = ANY(@entityRecordKeys))
+						OR (record_kind = 'context' AND record_key = ANY(@contextRecordKeys))
+						OR (record_kind = 'context-term' AND record_key = ANY(@termRecordKeys))
+						OR (record_kind = 'issue-comment' AND record_key = ANY(@commentRecordKeys))
+						OR (record_kind = 'plan-entry' AND record_key = ANY(@planEntryRecordKeys))
+					)) AS RevisionEntries,
+					(SELECT count(*) FROM issue_breakdown_drafts WHERE tenant_id = @tenantId AND target_id = ANY(@entityIds)) AS IssueBreakdownDrafts,
+					(SELECT count(*) FROM project_settings WHERE tenant_id = @tenantId AND project_id = ANY(@projectIds)) AS ProjectSettings,
+					(SELECT count(*) FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner AND item_key = ANY(@overrideKeys)) AS InstructionOverrides,
+					(SELECT count(*) FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner AND item_key = ANY(@fragmentKeys)) AS InstructionPersonalFragments,
+					(SELECT count(*) FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner AND item_key = ANY(@historyKeys)) AS InstructionHistory
+				""",
+				new
+				{
+					tenantId, projectIds, entityIds, contextKeys, entityRecordKeys, contextRecordKeys, termRecordKeys, commentRecordKeys, planEntryRecordKeys,
+					owner, overrideKeys, fragmentKeys, historyKeys,
+				})).Single();
+			return new MigrationRecordCounts(
+				(int)row.Entities, (int)row.Relations, (int)row.Contexts, (int)row.ContextTerms, (int)row.IssueComments, (int)row.PlanEntries, (int)row.CompletionObservations,
+				(int)row.RevisionEntries, (int)row.IssueBreakdownDrafts, (int)row.ProjectSettings, (int)row.InstructionOverrides, (int)row.InstructionPersonalFragments,
+				(int)row.InstructionHistory);
 		}
 
 		private async Task<MigrationInstructions> ExportInstructionsAsync()
@@ -265,7 +394,7 @@ public static class MigrationBundleStore
 			return new MigrationInstructions(overrides, fragments, history);
 		}
 
-		private async Task ImportInstructionsAsync(MigrationInstructions instructions)
+		private async Task ImportInstructionsAsync(MigrationInstructions instructions, bool upsert)
 		{
 			if (instructions.Count == 0)
 			{
@@ -278,24 +407,49 @@ public static class MigrationBundleStore
 			}
 
 			var owner = instructionOwnerId!;
+			if (upsert)
+			{
+				var itemKeys = instructions.Overrides.Select(row => row.ItemKey)
+					.Concat(instructions.PersonalFragments.Select(row => row.ItemKey))
+					.Concat(instructions.History.Select(row => row.ItemKey))
+					.Distinct(StringComparer.Ordinal)
+					.ToArray();
+				if (itemKeys.Length > 0)
+				{
+					await Execute("DELETE FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner AND item_key = ANY(@itemKeys)", new { tenantId, owner, itemKeys });
+					await Execute("DELETE FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner AND item_key = ANY(@itemKeys)", new { tenantId, owner, itemKeys });
+					await Execute("DELETE FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner AND item_key = ANY(@itemKeys)", new { tenantId, owner, itemKeys });
+				}
+			}
+
+			var overrideConflict = upsert
+				? " ON CONFLICT (tenant_id, user_id, item_key) DO UPDATE SET kind = excluded.kind, body = excluded.body, revision = excluded.revision, content_hash = excluded.content_hash, default_version = excluded.default_version"
+				: "";
+			var fragmentConflict = upsert
+				? " ON CONFLICT (tenant_id, user_id, item_key, revision) DO UPDATE SET body = excluded.body, content_hash = excluded.content_hash, removed = excluded.removed"
+				: "";
+			var historyConflict = upsert
+				? " ON CONFLICT (tenant_id, user_id, item_key, revision) DO UPDATE SET kind = excluded.kind, body = excluded.body, content_hash = excluded.content_hash, default_version = excluded.default_version, is_default = excluded.is_default"
+				: "";
+
 			foreach (var row in instructions.Overrides)
 			{
 				await Execute(
-					"INSERT INTO instruction_overrides (tenant_id, user_id, item_key, kind, body, revision, content_hash, default_version) VALUES (@tenantId, @owner, @itemKey, @kind, @body, @revision, @contentHash, @defaultVersion)",
+					$"INSERT INTO instruction_overrides (tenant_id, user_id, item_key, kind, body, revision, content_hash, default_version) VALUES (@tenantId, @owner, @itemKey, @kind, @body, @revision, @contentHash, @defaultVersion){overrideConflict}",
 					new { tenantId, owner, row.ItemKey, row.Kind, row.Body, row.Revision, row.ContentHash, row.DefaultVersion });
 			}
 
 			foreach (var row in instructions.PersonalFragments)
 			{
 				await Execute(
-					"INSERT INTO instruction_personal_fragments (tenant_id, user_id, item_key, revision, body, content_hash, removed) VALUES (@tenantId, @owner, @itemKey, @revision, @body, @contentHash, @removed)",
+					$"INSERT INTO instruction_personal_fragments (tenant_id, user_id, item_key, revision, body, content_hash, removed) VALUES (@tenantId, @owner, @itemKey, @revision, @body, @contentHash, @removed){fragmentConflict}",
 					new { tenantId, owner, row.ItemKey, row.Revision, row.Body, row.ContentHash, row.Removed });
 			}
 
 			foreach (var row in instructions.History)
 			{
 				await Execute(
-					"INSERT INTO instruction_history (tenant_id, user_id, item_key, revision, kind, body, content_hash, default_version, is_default) VALUES (@tenantId, @owner, @itemKey, @revision, @kind, @body, @contentHash, @defaultVersion, @isDefault)",
+					$"INSERT INTO instruction_history (tenant_id, user_id, item_key, revision, kind, body, content_hash, default_version, is_default) VALUES (@tenantId, @owner, @itemKey, @revision, @kind, @body, @contentHash, @defaultVersion, @isDefault){historyConflict}",
 					new { tenantId, owner, row.ItemKey, row.Revision, row.Kind, row.Body, row.ContentHash, row.DefaultVersion, row.IsDefault });
 			}
 		}

@@ -6,15 +6,22 @@ Commands:
   sql                  Run a read-only SQL query against the active local PostgreSQL database.
   init                 Initialize the local data store.
   current-tenant       Show which tenant the CLI would use from the current workspace.
+  tenant add           Create and register a new local tenant with its own PostgreSQL database.
+  tenant list          List all registered local tenants, their databases, and their state.
+  tenant remove        Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.
+  tenant copy          Copy a project, or a whole tenant, from one local tenant to another.
   project add          Add a folder to a project in the project map. A new name makes a new project entry.
+  project bind         Bind an existing project in the project map to a registered local tenant.
   project list         List the projects of the project map and their folders.
   project remove       Remove a folder from a project, or a whole project, from the project map.
+  project delete       Delete all records of one project from one local tenant database in two steps.
   project block        Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.
   project unblock      Remove a folder from the block list.
   settings get         Show one user setting, or all of them.
   settings set         Change one user setting.
-  list-tenants         List the tenants currently present in the selected database.
-  delete-tenant        Delete one tenant and all of its rows from the selected database.
+  backup git           Run the Git mirror now: copy all projects to your private Git repository.
+  backup git set       Set the Git repository and the daily time of the local data mirror.
+  backup git status    Show the Git mirror settings and the result of the last run.
   auth list            List saved logins in switching order and mark the active saved login.
   auth login           Discover a remote service's Entra configuration and create or refresh a named saved login.
   auth logout          Remove a remote saved login.
@@ -28,6 +35,8 @@ Commands:
   stop                 Stop the Local API host and the live site.
   status               Show whether the Local API host and the live site run.
   kanban               Open the Kanban board in the browser, or run or stop its local server.
+  orchestration list   List active and recent orchestration runs for the current project.
+  orchestration stop   Execute a tracker-only stop for a running orchestration run and close its open sub-runs.
   plugin install       Write the local Agent Logbook plugin that the installed tool generates.
   plugin export        Write the Agent Logbook plugin into a git repository, or check that the files there are current.
   instruction propose  Propose your local skill, agent and fragment changes to the upstream repository as a pull request.
@@ -44,7 +53,7 @@ Discovery:
   Use `alog tool --list` to list the MCP tools that read and write tracker records, and `alog tool <tool> --schema` for the input of one tool.
   Use `alog tool resource_list '{"request":{"requests":[{"resource":"context","view":"directory"}]}}'` to read the current project's shared glossary plus initiative-scoped discovery.
   Use `alog current-tenant --json` to see which workspace-derived tenant the CLI will use by default.
-  Use `alog list-tenants --json` to inspect all tenant namespaces present in the selected database before switching or deleting one.
+  Use `alog tenant list --json` to inspect all registered local tenants, their databases, and their state.
   Use `alog tool tenant_rename '{"previousTenantId":"<tenantId>","newTenantId":"<newTenantId>"}'` to normalize a tenant namespace without deleting and recreating it.
   Use `alog tool body_backfill_inspect '{}'` to see which bodies a backfill would fill, then `alog tool body_backfill` with the confirmation token to fill missing issue, PRD, and user story bodies from existing tracker metadata.
   Use `alog tool resource_show '{"request":{"requests":[{"resource":"context"}]}}'` to read only the shared glossary.

@@ -9,7 +9,7 @@ import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { getHostedSession } from "../services/hosted-session.js";
 import { renderIcon, sectionIconName, themeIconName, type LogbookIconName } from "./icons.js";
 
-export const TENANT_MENU_ID = "tenant-switcher-menu";
+export const PROJECT_SWITCHER_MENU_ID = "project-switcher-menu";
 
 export type ShellLayoutMode = "desktop" | "medium" | "narrow";
 export type RailTheme = "light" | "dark";
@@ -62,6 +62,15 @@ export class NavRail extends SignalWatcher(LitElement) {
 		const tenantId = (event.currentTarget as HTMLElement).dataset.tenant;
 		if (tenantId) {
 			void this.store.selectTenant(tenantId);
+			this.emit("rail-navigate");
+		}
+	};
+
+	protected onSelectProject = (event: Event) => {
+		const projectId = (event.currentTarget as HTMLElement).dataset.projectSwitch;
+		if (projectId) {
+			void this.store.selectProject(projectId);
+			this.emit("rail-navigate");
 		}
 	};
 
@@ -71,6 +80,11 @@ export class NavRail extends SignalWatcher(LitElement) {
 			this.store.selectSection(section);
 			this.emit("rail-navigate");
 		}
+	};
+
+	protected onOpenOrchestration = () => {
+		this.store.selectSection("orchestration");
+		this.emit("rail-navigate");
 	};
 
 	protected onOpenProjectChooser = () => {
@@ -114,8 +128,12 @@ export class NavRail extends SignalWatcher(LitElement) {
 
 	protected sectionItems(): RailSectionItem[] {
 		const store = this.store;
+		const activeRuns = store.activeOrchestrationRunCount.get();
+		const totalRuns = store.projectOrchestrationRuns.get().length;
+		const orchestrationCount = activeRuns > 0 ? `${activeRuns} live` : String(totalRuns);
 		return [
 			{ count: String(store.projectSummaryInitiatives.get().length), label: "Initiatives", section: "initiatives" },
+			{ count: orchestrationCount, label: "Orchestration", section: "orchestration" },
 			{ count: String(store.adrRailEntries.get().length), label: "ADRs", section: "adrs" },
 			{ count: String(store.debtRecords.get().length), label: "Debt records", section: "debt" },
 			{ count: String(store.projectContextTerms.get().length), label: "Context", section: "context" },
@@ -184,32 +202,108 @@ export class NavRail extends SignalWatcher(LitElement) {
 		`;
 	}
 
-	protected renderTenantMenu() {
+	protected renderTenantHeaderRow() {
 		const selectedTenant = this.store.selectedTenant.get();
 
 		return html`
-		<div class="menu" id=${TENANT_MENU_ID} popover="auto">
-			${repeat(
-				this.store.tenantOptions.get(),
-				(tenant) => tenant.id,
-				(tenant) => html`
+		<div
+			aria-label="Switch tenant"
+			class="menu-tenant-header"
+			data-tenant-switcher
+			role="group"
+		>
+			<span class="menu-tenant-label">
+				${renderIcon("switchTenant", { size: 13 })}
+				<span>Tenant</span>
+			</span>
+			<div class="menu-tenant-options">
+				${repeat(
+					this.store.tenantOptions.get(),
+					(tenant) => tenant.id,
+					(tenant) => html`
+					<button
+						aria-pressed=${tenant.id === selectedTenant ? "true" : "false"}
+						class=${classMap({ "menu-tenant-pill": true, active: tenant.id === selectedTenant })}
+						data-tenant=${tenant.id}
+						popovertarget=${PROJECT_SWITCHER_MENU_ID}
+						popovertargetaction="hide"
+						title=${tenant.id === selectedTenant ? `${tenant.displayName} (current tenant)` : `Switch to ${tenant.displayName}`}
+						type="button"
+						@click=${this.onSelectTenant}
+					>
+						${when(tenant.id === selectedTenant, () => html`<span class="pill-check">${renderIcon("check", { size: 12 })}</span>`, () => nothing)}
+						<span>${tenant.displayName}</span>
+					</button>
+					`
+				)}
+			</div>
+		</div>
+		`;
+	}
+
+	protected renderProjectSwitcherMenu() {
+		const store = this.store;
+		const selectedProjectId = store.selectedProjectId.get();
+		const discovery = store.projectDiscovery.get();
+		const projects = store.availableProjects.get();
+
+		return html`
+		<div
+			class="menu"
+			data-project-switcher-menu
+			id=${PROJECT_SWITCHER_MENU_ID}
+			popover="auto"
+		>
+			${when(store.hasMultipleTenants.get(), () => this.renderTenantHeaderRow(), () => nothing)}
+			<div class="menu-section-label">Projects</div>
+			${when(
+				projects.length > 0,
+				() => html`
+				<div class="menu-project-list">
+					${repeat(
+						projects,
+						(entry) => entry.project.id,
+						(entry) => html`
+						<button
+							class="menu-item"
+							data-project-switch=${entry.project.id}
+							popovertarget=${PROJECT_SWITCHER_MENU_ID}
+							popovertargetaction="hide"
+							type="button"
+							@click=${this.onSelectProject}
+						>
+							<span class="check">${when(entry.project.id === selectedProjectId, () => renderIcon("check", { size: 14 }), () => nothing)}</span>
+							<span class="avatar small">${entry.project.title.charAt(0)}</span>
+							<span class="sw-text">
+								<span class="sw-name">${entry.project.title}</span>
+								<span class="sw-sub">${entry.project.id === selectedProjectId ? "current project" : store.shortRef(entry.project)}</span>
+							</span>
+						</button>
+						`
+					)}
+				</div>
+				`,
+				() => when(
+					discovery?.kind === "unavailable",
+					() => html`<div class="menu-empty">This tenant is unavailable.</div>`,
+					() => html`<div class="menu-empty">No projects in this tenant.</div>`
+				)
+			)}
+			<div class="menu-footer">
 				<button
-					class="menu-item"
-					data-tenant=${tenant.id}
-					popovertarget=${TENANT_MENU_ID}
+					class="menu-item menu-footer-item"
+					data-open-project-chooser
+					popovertarget=${PROJECT_SWITCHER_MENU_ID}
 					popovertargetaction="hide"
 					type="button"
-					@click=${this.onSelectTenant}
+					@click=${this.onOpenProjectChooser}
 				>
-					<span class="check">${when(tenant.id === selectedTenant, () => renderIcon("check", { size: 14 }), () => nothing)}</span>
-					<span class="avatar small">${tenant.displayName.charAt(0)}</span>
+					<span class="check">${renderIcon("projects", { size: 14 })}</span>
 					<span class="sw-text">
-						<span class="sw-name">${tenant.displayName}</span>
-						<span class="sw-sub">${tenant.id === selectedTenant ? "current tenant" : "switch tenant"}</span>
+						<span class="sw-name">All projects</span>
 					</span>
 				</button>
-				`
-			)}
+			</div>
 		</div>
 		`;
 	}
@@ -226,27 +320,18 @@ export class NavRail extends SignalWatcher(LitElement) {
 				<button
 					aria-label=${inProject ? `Switch project, current project ${projectName}` : "Projects"}
 					class="switcher-button"
+					popovertarget=${PROJECT_SWITCHER_MENU_ID}
 					title=${inProject ? "Switch project" : "Projects"}
 					type="button"
-					@click=${this.onOpenProjectChooser}
 				>
-					<span class="avatar">${inProject ? projectName.charAt(0) : renderIcon("projects", { size: 16 })}</span>
+					<span class="avatar">${when(inProject, () => html`${projectName.charAt(0)}`, () => renderIcon("projects", { size: 16 }))}</span>
 					<span class="sw-text">
 						<span class="sw-name">${inProject ? projectName : "Projects"}</span>
 						<span class="sw-sub">${inProject ? "Switch project" : tenantName}</span>
 					</span>
 				</button>
-				<button
-					aria-label="Switch tenant"
-					class="switcher-tenant-button"
-					popovertarget=${TENANT_MENU_ID}
-					title="Switch tenant"
-					type="button"
-				>
-					${renderIcon("switchTenant", { size: 16 })}
-				</button>
 			</div>
-			${this.renderTenantMenu()}
+			${this.renderProjectSwitcherMenu()}
 		</div>
 		`;
 	}
@@ -361,6 +446,34 @@ export class NavRail extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected renderLiveOrchestrationIndicator() {
+		const store = this.store;
+		const activeCount = store.activeOrchestrationRunCount.get();
+		if (activeCount <= 0 || !store.selectedProjectId.get()) {
+			return nothing;
+		}
+		const hasStale = store.hasStaleOrchestrationRun.get();
+		const runWord = activeCount === 1 ? "run" : "runs";
+		const label = hasStale
+			? `${activeCount} active orchestration ${runWord} (stale)`
+			: `${activeCount} active orchestration ${runWord}`;
+
+		return html`
+		<button
+			aria-label=${label}
+			class=${classMap({ "live-orchestration-indicator": true, stale: hasStale })}
+			data-live-orchestration-indicator
+			data-stale=${String(hasStale)}
+			title=${label}
+			type="button"
+			@click=${this.onOpenOrchestration}
+		>
+			<span class="live-orchestration-dot"></span>
+			<span class="live-orchestration-label">${activeCount} running</span>
+		</button>
+		`;
+	}
+
 	protected renderLiveSync() {
 		const status = this.store.liveSyncStatus.get();
 		const label = status === "connected" ? "Live sync connected" : status === "reconnecting" ? "Live sync reconnecting" : "Live sync offline";
@@ -404,11 +517,8 @@ export class NavRail extends SignalWatcher(LitElement) {
 				${when(showProjectNav, () => this.renderProjectNavigation(), () => nothing)}
 			</nav>
 			<div class="rail-foot">
-				${when(
-					desktop && !this.collapsed,
-					() => html`<span class="rail-foot-copy">${showProjectNav ? this.store.projectDescription.get() : ""}</span>`,
-					() => nothing
-				)}
+				${this.renderLiveOrchestrationIndicator()}
+				<span class="rail-foot-spacer"></span>
 				${this.renderLiveSync()}
 				${this.renderScreenHideButton(placement)}
 				${this.renderThemeToggle(placement)}
@@ -466,23 +576,6 @@ agent-logbook-nav-rail {
 .switcher-button:hover {
 	background: var(--surface-muted);
 }
-.switcher-tenant-button {
-	display: inline-flex;
-	flex: 0 0 36px;
-	align-items: center;
-	justify-content: center;
-	width: 36px;
-	padding: 0;
-	border: 1px solid var(--border);
-	border-radius: 8px;
-	background: var(--surface);
-	color: var(--muted);
-	cursor: pointer;
-}
-.switcher-tenant-button:hover {
-	background: var(--surface-muted);
-	color: var(--text);
-}
 .avatar {
 	display: grid;
 	flex-shrink: 0;
@@ -522,14 +615,89 @@ agent-logbook-nav-rail {
 	position-anchor: --switcher-anchor;
 	top: anchor(bottom);
 	left: anchor(left);
-	min-width: 240px;
+	min-width: 260px;
+	max-width: 320px;
 	margin: 4px 0 0;
+	padding: 0;
 	z-index: 40;
 	overflow: hidden;
 	border: 1px solid var(--border);
 	border-radius: 10px;
-	background: var(--surface);
+	background: linear-gradient(var(--surface), var(--surface)), var(--bg-base);
 	box-shadow: 0 12px 28px var(--shadow);
+	color: var(--text);
+}
+.menu-tenant-header {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--border-muted);
+	background: var(--surface-muted);
+}
+.menu-tenant-label {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.menu-tenant-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.menu-tenant-pill {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+	padding: 4px 8px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--surface);
+	color: var(--text);
+	cursor: pointer;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 500;
+}
+.menu-tenant-pill:hover {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+	color: var(--accent-text);
+}
+.menu-tenant-pill.active {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+	color: var(--accent-text);
+	font-weight: 600;
+}
+.menu-tenant-pill .pill-check {
+	display: inline-flex;
+	color: var(--accent);
+}
+.menu-section-label {
+	padding: 8px 12px 4px;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.menu-project-list {
+	max-height: 280px;
+	overflow-y: auto;
+}
+.menu-empty {
+	padding: 10px 12px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.menu-footer {
+	border-top: 1px solid var(--border-muted);
 }
 .menu-item {
 	display: flex;
@@ -539,7 +707,9 @@ agent-logbook-nav-rail {
 	padding: 10px 12px;
 	border: 0;
 	background: transparent;
+	color: var(--text);
 	cursor: pointer;
+	font: inherit;
 	text-align: left;
 }
 .menu-item:hover {
@@ -547,6 +717,7 @@ agent-logbook-nav-rail {
 }
 .menu-item .check {
 	display: inline-flex;
+	flex-shrink: 0;
 	width: 14px;
 	color: var(--accent);
 }
@@ -638,7 +809,7 @@ agent-logbook-nav-rail {
 }
 .nav-item.active {
 	background: var(--accent-soft);
-	color: var(--accent);
+	color: var(--accent-text);
 	font-weight: 600;
 }
 .nav-item.static {
@@ -658,7 +829,7 @@ agent-logbook-nav-rail {
 	font-size: 12px;
 }
 .nav-item.active .nav-count {
-	color: var(--accent);
+	color: var(--accent-text);
 }
 .rail-foot {
 	display: flex;
@@ -687,16 +858,54 @@ agent-logbook-nav-rail {
 .live-sync[data-live-sync="offline"] {
 	background: var(--danger);
 }
+.live-orchestration-indicator {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	border: 1px solid var(--accent);
+	border-radius: 999px;
+	background: var(--accent-soft);
+	color: var(--accent-text);
+	cursor: pointer;
+	font: inherit;
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.live-orchestration-indicator.stale {
+	border-color: var(--warning);
+	background: var(--warn-bg);
+	color: var(--warning);
+}
+.live-orchestration-dot {
+	flex: 0 0 7px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--accent);
+	animation: live-sync-pulse 1.4s ease-in-out infinite;
+}
+.live-orchestration-indicator.stale .live-orchestration-dot {
+	background: var(--warning);
+}
+.rail.rail-compact .live-orchestration-label {
+	display: none;
+}
+.rail.rail-compact .live-orchestration-indicator {
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+}
 @keyframes live-sync-pulse {
 	50% {
 		opacity: 0.3;
 	}
 }
-.rail-foot-copy {
+.rail-foot-spacer {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .theme-toggle,
 .pane-collapse {
@@ -725,7 +934,7 @@ agent-logbook-nav-rail {
 .pane-collapse:hover {
 	border-color: var(--accent);
 	background: var(--accent-soft);
-	color: var(--accent);
+	color: var(--accent-text);
 }
 .mobile-master-toggle {
 	display: inline-flex;
@@ -742,7 +951,7 @@ agent-logbook-nav-rail {
 }
 .mobile-master-toggle[aria-pressed="true"] {
 	background: var(--accent-soft);
-	color: var(--accent);
+	color: var(--accent-text);
 }
 
 /* Compact icon rail: project avatar, search, section icons, theme toggle and expand button. */
@@ -761,14 +970,10 @@ agent-logbook-nav-rail {
 	padding: 0;
 	box-sizing: border-box;
 }
-.rail.rail-compact .switcher-tenant-button {
-	flex: 0 0 32px;
-	height: 32px;
-}
 .rail.rail-compact .global-search-icon-trigger {
 	margin: 8px auto 0;
 }
-.rail.rail-compact .sw-text,
+.rail.rail-compact .switcher-button .sw-text,
 .rail.rail-compact .nav-label,
 .rail.rail-compact .nav-count {
 	display: none;
@@ -824,14 +1029,8 @@ agent-logbook-nav-rail {
 	border: 0;
 	background: transparent;
 }
-.rail.rail-medium .switcher-tenant-button,
-.rail.rail-narrow .switcher-tenant-button {
-	flex: 0 0 36px;
-	height: 36px;
-	align-self: center;
-}
-.rail.rail-medium .sw-text,
-.rail.rail-narrow .sw-text,
+.rail.rail-medium .switcher-button .sw-text,
+.rail.rail-narrow .switcher-button .sw-text,
 .rail.rail-medium .nav-label,
 .rail.rail-narrow .nav-label,
 .rail.rail-medium .nav-count,

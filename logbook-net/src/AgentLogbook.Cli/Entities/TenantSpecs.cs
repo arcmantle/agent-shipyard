@@ -2,13 +2,102 @@ using AgentLogbook.Cli.Commands;
 
 namespace AgentLogbook.Cli.Entities;
 
-/// <summary>The help text of the tenant commands: current-tenant, list-tenants and delete-tenant.</summary>
+/// <summary>The help text of the tenant commands: tenant add, tenant list, tenant remove, and current-tenant.</summary>
 internal static class TenantSpecs
 {
+	public static CommandSpec TenantAdd { get; } = new(
+		"tenant add",
+		"Create and register a new local tenant with its own PostgreSQL database.",
+		["alog tenant add <name>"],
+		Positionals: [new PositionalSpec("name", "Tenant name (lowercase letters, digits, and hyphens, at most 32 characters; 'default' is reserved).", Required: true)],
+		Examples: ["alog tenant add work", "alog tenant add team-2 --json"],
+		Notes:
+		[
+			"Requires a running Local API host (start it with 'alog start') and a PostgreSQL role with the CREATEDB right.",
+			"Creates database agent_logbook_<name>, applies the schema, copies themes and instruction overrides from 'default', and registers the tenant in local-api.settings.json.",
+		],
+		Output: new OutputSpec(
+			Human: ["The added tenant name, database, and state"],
+			Json: ["command", "tenant"]));
+
+	public static CommandSpec TenantList { get; } = new(
+		"tenant list",
+		"List all registered local tenants, their databases, and their state.",
+		["alog tenant list"],
+		Examples: ["alog tenant list", "alog tenant list --json"],
+		Notes:
+		[
+			"Requires a running Local API host (start it with 'alog start').",
+			"State is open, unopened, or failed (with the failure reason).",
+		],
+		Output: new OutputSpec(
+			Human: ["One line for each registered tenant with its name, database, and state"],
+			Json: ["command", "tenants"]));
+
+	public static CommandSpec TenantRemove { get; } = new(
+		"tenant remove",
+		"Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.",
+		["alog tenant remove <name> [--drop --yes]"],
+		Positionals: [new PositionalSpec("name", "Registered local tenant name to remove. 'default' cannot be removed.", Required: true)],
+		Options:
+		[
+			new OptionSpec("--drop", "Also drop the tenant's PostgreSQL database. Requires --yes to confirm."),
+			new OptionSpec("--yes", "Confirm dropping the tenant's PostgreSQL database when used with --drop."),
+		],
+		Examples: ["alog tenant remove work", "alog tenant remove work --drop --yes", "alog tenant remove work --json"],
+		Notes:
+		[
+			"Requires a running Local API host (start it with 'alog start').",
+			"Without --drop, removes the tenant from local-api.settings.json and the live host while keeping its PostgreSQL database.",
+			"With --drop --yes, also drops the PostgreSQL database. This is irreversible.",
+			"The 'default' tenant can never be removed.",
+		],
+		Output: new OutputSpec(
+			Human: ["Confirmation that the tenant was unregistered, and whether its database was kept or dropped"],
+			Json: ["command", "name", "database", "dropped"]));
+
+	public static CommandSpec TenantCopy { get; } = new(
+		"tenant copy",
+		"Copy a project, or a whole tenant, from one local tenant to another.",
+		[
+			"alog tenant copy <project> --from <tenant> --to <tenant> [--dry-run] [--include-instructions] [--bind]",
+			"alog tenant copy --all --from <tenant> --to <tenant> [--dry-run] [--include-instructions] [--bind]",
+		],
+		Positionals:
+		[
+			new PositionalSpec("project", "The project name, reference, or ID to copy. Omit when using --all.", Required: false),
+		],
+		Options:
+		[
+			new OptionSpec("--from <tenant>", "The source registered local tenant."),
+			new OptionSpec("--to <tenant>", "The target registered local tenant."),
+			new OptionSpec("--all", "Copy the whole source tenant instead of one project."),
+			new OptionSpec("--dry-run", "Report counts and conflicts without changing the target tenant or project bindings."),
+			new OptionSpec("--include-instructions", "Also copy personal instruction overrides, personal fragments, and history."),
+			new OptionSpec("--bind", "Move the project binding in the project map to the target tenant after a verified copy."),
+		],
+		Examples:
+		[
+			"alog tenant copy agent-issues --from default --to work --dry-run",
+			"alog tenant copy agent-issues --from default --to work --bind",
+			"alog tenant copy --all --from default --to staging --include-instructions",
+		],
+		Notes:
+		[
+			"Never modifies or deletes records in the source tenant.",
+			"Refuses when the target project already exists in the target tenant.",
+			"Carries entities, relations, context, and revision history. Personal instructions are copied only with --include-instructions.",
+			"Compares source and target record counts after a real copy and exits with 1 if any count differs.",
+		],
+		Output: new OutputSpec(
+			Human: ["Summary of copied counts, conflict report on dry run, count verification verdict, and rebound projects"],
+			Json: ["command", "dryRun", "sourceTenant", "targetTenant", "scope", "project", "includeInstructions", "bind", "boundProjects", "source", "target", "mismatched", "conflicts"]));
+
 	public static CommandSpec CurrentTenant { get; } = new(
 		"current-tenant",
 		"Show which tenant the CLI would use from the current workspace.",
-		["alog current-tenant"],
+		["alog current-tenant [--tenant <name>]"],
+		Options: [new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant.")],
 		Examples: ["alog current-tenant", "alog current-tenant --json"],
 		Notes:
 		[
@@ -18,36 +107,4 @@ internal static class TenantSpecs
 		Output: new OutputSpec(
 			Human: ["Current tenant, workspace root, and database path"],
 			Json: ["command", "tenantId", "workspaceRoot", "dbPath"]));
-
-	public static CommandSpec ListTenants { get; } = new(
-		"list-tenants",
-		"List the tenants currently present in the selected database.",
-		["alog list-tenants"],
-		Examples: ["alog list-tenants", "alog list-tenants --json"],
-		Notes:
-		[
-			"The command lists tenants with any stored entities, relations, context, terms, or handoffs.",
-			"Use this before `delete-tenant` to avoid deleting the wrong tenant.",
-		],
-		Output: new OutputSpec(
-			Human: ["Database path followed by one line per tenant with per-table counts"],
-			Json: ["command", "dbPath", "currentTenantId", "tenants"]));
-
-	public static CommandSpec DeleteTenant { get; } = new(
-		"delete-tenant",
-		"Delete one tenant and all of its rows from the selected database.",
-		["alog delete-tenant <tenantId> --force"],
-		Positionals: [new PositionalSpec("tenantId", "Tenant ID to delete.", Required: true)],
-		Options: [new OptionSpec("--force", "Required safety flag for whole-tenant deletion.")],
-		Examples: ["alog delete-tenant payments --force", "alog delete-tenant agent-issues-de3fbe614e21 --force --json"],
-		Notes:
-		[
-			"This removes the tenant's counters, entities, relations, context, context terms, and handoffs.",
-			"Tenant IDs are sanitized (display-style input like `Payments Sandbox` resolves to `payments-sandbox`).",
-			"The command is irreversible. Run `list-tenants` first if you are not sure which tenant to delete.",
-		],
-		Output: new OutputSpec(
-			Human: ["Deleted tenant summary with per-table removal counts, or a not-found message"],
-			Json: ["command", "dbPath", "tenantId", "displayName", "removed", "counts", "counters"]));
-
 }

@@ -22,5 +22,10 @@ internal static class MigrationRpcHandlers
 		{
 			var bundle = MigrationBundles.Require(RelationRpcHandlers.Read<MigrationBundleRequest>(call, MigrationRpc.RestoreProjectBundleMethod).Bundle);
 			return await call.Stores.Migrations.RestoreProjectAsync(call.Identity.TenantId, MigrationBundles.AssignAuthorship(bundle), call.Identity.UserName, call.CancellationToken);
+		})
+		.Add(MigrationRpc.CopyMigrationBundleMethod, async call =>
+		{
+			var bundle = MigrationBundles.Require(RelationRpcHandlers.Read<MigrationBundleRequest>(call, MigrationRpc.CopyMigrationBundleMethod).Bundle);
+			return await call.Stores.Migrations.CopyAsync(call.Identity.TenantId, MigrationBundles.AssignAuthorship(bundle), call.Identity.UserName, call.CancellationToken);
 		});
 }

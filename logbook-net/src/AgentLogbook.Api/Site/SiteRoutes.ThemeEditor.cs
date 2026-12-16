@@ -18,7 +18,7 @@ internal static partial class SiteRoutes
 {
 	internal const string CanvasScriptChangedType = "canvas-script-changed";
 
-	internal static void MapCanvasScriptEditor(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, CanvasScriptEditorBridge bridge)
+	internal static void MapCanvasScriptEditor(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, CanvasScriptEditorBridge bridge, LocalTenantRouter? tenantRouter = null)
 	{
 		endpoints.MapPost("/api/themes/scripts/{id:guid}/open-editor", async (Guid id, HttpContext context) =>
 		{
@@ -61,7 +61,7 @@ internal static partial class SiteRoutes
 			try
 			{
 				var ownerId = ThemeDefaults.NormalizeOwnerId($"{identity.TenantId}:{identity.UserName}");
-				var session = await bridge.OpenAsync(ownerId, id, editor, identity.TenantId, context.RequestAborted);
+				var session = await bridge.OpenAsync(ownerId, id, editor, LocalTenantRouter.ScopeKey(tenantRouter, identity), context.RequestAborted);
 				return session is null
 					? Results.NotFound()
 					: Results.Json(new OpenCanvasEditorResponse(session.Folder, session.ScriptFile), RpcWire.JsonOptions);

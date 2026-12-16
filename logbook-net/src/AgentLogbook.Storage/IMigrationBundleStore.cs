@@ -9,4 +9,5 @@ public interface IMigrationBundleStore
 	Task<MigrationRecordCounts> CountAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> ImportAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> RestoreProjectAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
+	Task<MigrationRecordCounts> CopyAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 }

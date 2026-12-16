@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetThemeEngineForTest } from "theme-studio";
 
 import type { Entity, InitiativeBundle, Relation, Snapshot } from "../models.js";
 import { AgentLogbookStore } from "./agent-logbook-store.js";
+import { SELECTED_TENANT_STORAGE_KEY, TENANT_HEADER_NAME, setActiveTenant } from "./tenant-storage.js";
+import { initializeLogbookTheme } from "./theme-bootstrap.js";
+import { createLogbookThemeApiClient } from "./theme-client.js";
 
 function makeEntity(overrides: Partial<Entity> & Pick<Entity, "id">): Entity {
 	return {
@@ -89,6 +93,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	setActiveTenant(null);
+	resetThemeEngineForTest();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -1794,6 +1800,84 @@ describe("browser detail routes", () => {
 		expect(store.selectedInitiativeId.get()).toBe(initiative.id);
 	});
 
+	it("keeps the current view until the opened record has loaded, then switches in one step", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Search work" });
+		const issue = makeEntity({ id: "ISS1", kind: "issue", title: "Slow issue" });
+		let resolveDetail!: (response: Response) => void;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).startsWith("/api/entity-detail")) return new Promise<Response>((resolve) => { resolveDetail = resolve; });
+			return new Response(JSON.stringify({ items: [] }));
+		});
+		const store = new AgentLogbookStore();
+		store.snapshot.set(makeSnapshot({ entities: [initiative, issue], initiatives: [makeBundle(initiative, { issues: [issue] })] }));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.selectInitiative(initiative.id);
+
+		const opening = store.openEntity(issue.id);
+		await vi.waitFor(() => expect(resolveDetail).toBeDefined());
+
+		expect(store.navigationPending.get()).toBe(true);
+		expect(store.activePage.get()).toBe("initiative");
+		expect(store.selectedInitiativeId.get()).toBe(initiative.id);
+		expect(store.selectedId.get()).toBeNull();
+
+		resolveDetail(new Response(JSON.stringify({ entity: issue, relations: [] })));
+		await opening;
+
+		expect(store.navigationPending.get()).toBe(false);
+		expect(store.activePage.get()).toBe("entity");
+		expect(store.selectedId.get()).toBe(issue.id);
+	});
+
+	it("lets the newest click win when an older one still loads", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Search work" });
+		const first = makeEntity({ id: "ISS1", kind: "issue", title: "First" });
+		const second = makeEntity({ id: "ISS2", kind: "issue", title: "Second" });
+		const resolvers = new Map<string, (response: Response) => void>();
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.startsWith("/api/entity-detail")) {
+				const id = new URL(url, "http://x").searchParams.get("entity")!;
+				return new Promise<Response>((resolve) => resolvers.set(id, resolve));
+			}
+			return new Response(JSON.stringify({ items: [] }));
+		});
+		const store = new AgentLogbookStore();
+		store.snapshot.set(makeSnapshot({ entities: [initiative, first, second], initiatives: [makeBundle(initiative, { issues: [first, second] })] }));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.selectInitiative(initiative.id);
+
+		const older = store.openEntity(first.id);
+		await vi.waitFor(() => expect(resolvers.has(first.id)).toBe(true));
+		const newer = store.openEntity(second.id);
+		await vi.waitFor(() => expect(resolvers.has(second.id)).toBe(true));
+		resolvers.get(second.id)!(new Response(JSON.stringify({ entity: second, relations: [] })));
+		await newer;
+		resolvers.get(first.id)!(new Response(JSON.stringify({ entity: first, relations: [] })));
+		await older;
+
+		expect(store.selectedId.get()).toBe(second.id);
+	});
+
+	it("returns to the initiative it was opened from when the record is not in a loaded bundle", () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Search work" });
+		const issue = makeEntity({ id: "ISS1", kind: "issue", title: "Lazy issue" });
+		const store = new AgentLogbookStore();
+		store.snapshot.set(makeSnapshot({ entities: [initiative, issue], initiatives: [makeBundle(initiative)] }));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.selectInitiative(initiative.id);
+		store.selectEntity(issue.id);
+
+		store.closeEntity();
+
+		expect(store.activePage.get()).toBe("initiative");
+		expect(store.selectedInitiativeId.get()).toBe(initiative.id);
+		expect(store.selectedId.get()).toBeNull();
+	});
+
 	it("restores a scoped context-term target from a direct hash route", () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Search work" });
 		const store = new AgentLogbookStore();
@@ -1927,7 +2011,135 @@ describe("browser detail routes", () => {
 
 describe("tenant and project route scope", () => {
 	afterEach(() => {
-		window.location.hash = "";
+		window.history.replaceState({}, "", "/");
+		window.localStorage.clear();
+		setActiveTenant(null);
+		resetThemeEngineForTest();
+	});
+
+	it("persists the chosen tenant in URL and localStorage, restores it on reload, and sends x-agent-logbook-tenant", async () => {
+		const multiTenantConfig = {
+			availableTenants: [
+				{ displayName: "default", id: "default" },
+				{ displayName: "work", id: "work" }
+			],
+			currentTenant: "default",
+			dbPath: ""
+		};
+		const store = new AgentLogbookStore();
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.startsWith("site-config.json")) {
+				return new Response(JSON.stringify(multiTenantConfig), { status: 200 });
+			}
+			return new Response(JSON.stringify({ kind: "available", projects: [] }), { status: 200 });
+		});
+
+		await (store as unknown as { bootstrap(): Promise<void> }).bootstrap();
+		expect(store.selectedTenant.get()).toBe("default");
+		expect(store.hasMultipleTenants.get()).toBe(true);
+		// site-config.json is fetched without x-agent-logbook-tenant.
+		expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBeNull();
+		// /api/projects sends x-agent-logbook-tenant: default.
+		expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBe("default");
+
+		fetchMock.mockClear();
+		await store.selectTenant("work");
+		expect(store.selectedTenant.get()).toBe("work");
+		expect(window.location.hash).toBe("#tenant=work");
+		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBe("work");
+		expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBe("work");
+
+		// Simulate a reload at root URL (no hash): localStorage restores "work".
+		window.history.replaceState({}, "", "/");
+		fetchMock.mockClear();
+		const reloadedStore = new AgentLogbookStore();
+		await (reloadedStore as unknown as { bootstrap(): Promise<void> }).bootstrap();
+		expect(reloadedStore.selectedTenant.get()).toBe("work");
+		expect(window.location.hash).toBe("#tenant=work");
+		expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBe("work");
+
+		// Theme client also sends x-agent-logbook-tenant for the active tenant.
+		fetchMock.mockClear();
+		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ id: "t1", name: "Default", baseMode: "light", tokens: {} }), { status: 200 }));
+		const themeClient = createLogbookThemeApiClient({ fetch: fetchMock as unknown as typeof fetch, getSession: () => undefined });
+		await themeClient.getActiveTheme();
+		expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBe("work");
+
+		fetchMock.mockRestore();
+	});
+
+	it("falls back to currentTenant when localStorage holds a removed tenant", async () => {
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, "removed-tenant");
+		window.history.replaceState({}, "", "/");
+		const store = new AgentLogbookStore();
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).startsWith("site-config.json")) {
+				return new Response(
+					JSON.stringify({ availableTenants: [{ displayName: "default", id: "default" }], currentTenant: "default", dbPath: "" }),
+					{ status: 200 }
+				);
+			}
+			return new Response(JSON.stringify({ kind: "available", projects: [] }), { status: 200 });
+		});
+
+		await (store as unknown as { bootstrap(): Promise<void> }).bootstrap();
+		expect(store.selectedTenant.get()).toBe("default");
+		expect(window.location.hash).toBe("#tenant=default");
+		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBe("default");
+		fetchMock.mockRestore();
+	});
+
+	it("loads the active theme for the URL hash tenant on direct load, on fallback bootstrap, and on Back/Forward across tenants", async () => {
+		const multiTenantConfig = {
+			availableTenants: [
+				{ displayName: "default", id: "default" },
+				{ displayName: "work", id: "work" }
+			],
+			currentTenant: "default",
+			dbPath: ""
+		};
+		const themeTenantHeaders: Array<string | null> = [];
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.startsWith("site-config.json")) {
+				return new Response(JSON.stringify(multiTenantConfig), { status: 200 });
+			}
+			if (url.startsWith("/api/themes/active")) {
+				themeTenantHeaders.push(new Headers(init?.headers).get(TENANT_HEADER_NAME));
+				return new Response(JSON.stringify({ id: "t1", name: "Default", slug: "default", baseMode: "dark", isSystem: true, isActive: true, tokens: {}, backgroundMode: "none", backgroundImageId: null, backgroundImageUrl: null, canvasScriptId: null, canvasScriptName: null, canvasScriptSource: null, canvasScriptParams: {}, backgroundOpacity: 0.85, backgroundBlurPx: 0, surfaceOpacity: 0.86, surfaceBlurPx: 14 }), { status: 200 });
+			}
+			return new Response(JSON.stringify({ kind: "available", projects: [] }), { status: 200 });
+		});
+
+		// 1. Direct #tenant=work load while localStorage holds "default".
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, "default");
+		window.history.replaceState({}, "", "/#tenant=work");
+		initializeLogbookTheme({
+			apiClient: createLogbookThemeApiClient({ fetch: fetchMock as unknown as typeof fetch, getSession: () => undefined })
+		});
+		await vi.waitFor(() => expect(themeTenantHeaders).toEqual(["work"]));
+
+		const store = new AgentLogbookStore();
+		await (store as unknown as { bootstrap(): Promise<void> }).bootstrap();
+		expect(store.selectedTenant.get()).toBe("work");
+		expect(themeTenantHeaders).toEqual(["work"]);
+
+		// 2. Browser Back/Forward across tenants (#tenant=work -> #tenant=default).
+		window.history.replaceState({}, "", "/#tenant=default");
+		await store.onPopState();
+		await vi.waitFor(() => expect(themeTenantHeaders).toEqual(["work", "default"]));
+
+		// 3. Fallback during bootstrap when localStorage holds a removed tenant and URL has no #tenant.
+		themeTenantHeaders.length = 0;
+		setActiveTenant(null);
+		window.history.replaceState({}, "", "/");
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, "removed-tenant");
+		const fallbackStore = new AgentLogbookStore();
+		await (fallbackStore as unknown as { bootstrap(): Promise<void> }).bootstrap();
+		await vi.waitFor(() => expect(themeTenantHeaders).toEqual(["default"]));
+
+		fetchMock.mockRestore();
 	});
 
 	it("hydrates the selected project name after opening a project hash link", async () => {
@@ -3592,5 +3804,287 @@ describe("collapse toggles and auto-collapse", () => {
 		expect(store.masterCollapsed.get()).toBe(true);
 	});
 });
+
+describe("live orchestration state and SSE refresh", () => {
+	function makeOrchestrationRun(overrides: Partial<import("../models.js").OrchestrationRunRecord> = {}): import("../models.js").OrchestrationRunRecord {
+		return {
+			currentWave: 1,
+			endedAt: null,
+			endedBy: null,
+			hostLabel: "macbook",
+			id: "run-1",
+			initiativeId: "INIT1",
+			initiativeReference: "INIT_1",
+			lastActivityAt: "2026-12-16T15:05:00.000Z",
+			phase: "executing",
+			reference: "ORUN_01",
+			stale: false,
+			startedAt: "2026-12-16T15:00:00.000Z",
+			startedBy: "orchestrator",
+			status: "running",
+			stopReason: null,
+			stoppedBy: null,
+			subRuns: [],
+			summary: "Running wave 1",
+			workspaceLabel: "agent-issues",
+			...overrides
+		};
+	}
+
+	it("loads project orchestration runs and derives active counts and initiative badges", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+
+		const runs = [
+			makeOrchestrationRun({
+				id: "run-active",
+				initiativeId: "INIT1",
+				initiativeReference: "INIT_1",
+				reference: "ORUN_ACTIVE",
+				stale: false,
+				status: "running",
+				subRuns: [
+					{
+						endedAt: null,
+						id: "sub-1",
+						issueId: "ISS1",
+						issueReference: "ISS_1",
+						reference: "OSUB_1",
+						role: "builder",
+						runId: "run-active",
+						startedAt: "2026-12-16T15:01:00.000Z",
+						status: "running",
+						summary: "Building store",
+						wave: 1
+					},
+					{
+						endedAt: "2026-12-16T15:02:00.000Z",
+						id: "sub-2",
+						issueId: "ISS2",
+						issueReference: "ISS_2",
+						reference: "OSUB_2",
+						role: "gap-checker",
+						runId: "run-active",
+						startedAt: "2026-12-16T15:01:30.000Z",
+						status: "completed",
+						summary: "Checked",
+						wave: 1
+					}
+				]
+			}),
+			makeOrchestrationRun({
+				id: "run-stale",
+				initiativeId: "INIT2",
+				initiativeReference: "INIT_2",
+				reference: "ORUN_STALE",
+				stale: true,
+				status: "running"
+			}),
+			makeOrchestrationRun({
+				endedAt: "2026-12-16T14:50:00.000Z",
+				endedBy: "orchestrator",
+				id: "run-blocked",
+				initiativeId: "INIT3",
+				initiativeReference: "INIT_3",
+				reference: "ORUN_BLOCKED",
+				startedAt: "2026-12-16T14:40:00.000Z",
+				status: "blocked",
+				stopReason: "Waiting for user decision"
+			}),
+			makeOrchestrationRun({
+				endedAt: "2026-12-16T13:50:00.000Z",
+				endedBy: "orchestrator",
+				id: "run-done",
+				initiativeId: "INIT4",
+				initiativeReference: "INIT_4",
+				reference: "ORUN_DONE",
+				startedAt: "2026-12-16T13:00:00.000Z",
+				status: "completed"
+			})
+		];
+
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(JSON.stringify({ runs }), { status: 200 })
+		);
+
+		await store.loadProjectOrchestrationRuns();
+
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/api/orchestration/runs?limit=50");
+		expect(store.projectOrchestrationRuns.get()).toHaveLength(4);
+		expect(store.activeOrchestrationRunCount.get()).toBe(2);
+		expect(store.activeOrchestrationSubRunCount.get()).toBe(1);
+		expect(store.hasStaleOrchestrationRun.get()).toBe(true);
+		expect(store.orchestrationBadgeForInitiative("INIT1")).toMatchObject({ activeSubRunCount: 1, kind: "orchestrating", label: "Orchestrating" });
+		expect(store.orchestrationBadgeForInitiative("INIT2")).toMatchObject({ activeSubRunCount: 0, kind: "stale", label: "Stale" });
+		expect(store.orchestrationBadgeForInitiative("INIT3")).toMatchObject({ activeSubRunCount: 0, kind: "blocked", label: "Blocked" });
+		expect(store.orchestrationBadgeForInitiative("INIT4")).toBeNull();
+	});
+
+	it("refreshes orchestration runs on /events snapshot-changed SSE messages without starting a polling loop while connected", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.selectedInitiativeId.set("INIT1");
+
+		const initialRun = makeOrchestrationRun({ id: "run-1", initiativeId: "INIT1", phase: "planning", status: "running" });
+		const updatedRun = makeOrchestrationRun({ id: "run-1", initiativeId: "INIT1", phase: "executing", status: "running" });
+
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/orchestration/initiative-runs")) {
+				return new Response(JSON.stringify({ runs: [updatedRun] }), { status: 200 });
+			}
+			if (url.includes("/api/orchestration/runs")) {
+				return new Response(JSON.stringify({ runs: [updatedRun] }), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+
+		store.projectOrchestrationRunsCache.set({ data: [initialRun], error: null, loading: false });
+		(store as unknown as { connectEvents(): void }).connectEvents();
+		const source = store.events as unknown as { onopen: () => void; onmessage: (event: MessageEvent<string>) => void };
+		source.onopen();
+
+		expect(store.liveSyncStatus.get()).toBe("connected");
+		expect(store.pollTimer).toBeNull();
+
+		source.onmessage(new MessageEvent("message", {
+			data: JSON.stringify({
+				affectedEntityIds: [],
+				affectedInitiativeIds: ["INIT1"],
+				affectsProjectSummary: false,
+				at: "2026-12-16T15:06:00.000Z",
+				category: "orchestration",
+				projectId: "PROJ1",
+				type: "snapshot-changed"
+			})
+		}));
+
+		await vi.waitFor(() => {
+			expect(store.projectOrchestrationRuns.get()[0]?.phase).toBe("executing");
+			expect(store.initiativeOrchestrationRunsCache.get().get("INIT1")?.data?.[0]?.phase).toBe("executing");
+		});
+		expect(store.pollTimer).toBeNull();
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/project-summary"))).toBe(false);
+		store.disconnect();
+	});
+
+	it("loads initiative orchestration runs when switching to the Runs tab without calling /api/initiative-tab", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		const initSummary = { createdAt: "2026-01-01T00:00:00.000Z", id: "INIT1", kind: "initiative", status: "active", title: "Live orchestration", updatedAt: "2026-01-02T00:00:00.000Z" };
+		store.projectSummary.set({
+			counts: { completedInitiatives: 0, epics: 1, initiatives: 1 },
+			epics: [{ epic: { ...initSummary, id: "EPIC1", kind: "epic", title: "Platform" }, initiatives: [{ completedIssueCount: 0, initiative: initSummary, issueCount: 0, userStoryCount: 0 }] }],
+			kind: "available",
+			project: { ...initSummary, id: "PROJ1", kind: "project", title: "Project" }
+		});
+		store.selectedInitiativeId.set("INIT1");
+
+		const run = makeOrchestrationRun({ id: "run-init", initiativeId: "INIT1", reference: "ORUN_INIT1", status: "running" });
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(JSON.stringify({ runs: [run] }), { status: 200 })
+		);
+
+		store.setInitTab("runs");
+
+		await vi.waitFor(() => {
+			expect(store.orchestrationRunsForInitiative("INIT1")).toHaveLength(1);
+		});
+		expect(store.activeOrchestrationRunForInitiative("INIT1")?.reference).toBe("ORUN_INIT1");
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/orchestration/initiative-runs?initiative=INIT1&limit=20"))).toBe(true);
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/initiative-tab"))).toBe(false);
+	});
+
+	it("performs a tracker-only stop via POST /api/orchestration/stop and refreshes project and initiative live state right away", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.selectedInitiativeId.set("INIT1");
+
+		const activeRun = makeOrchestrationRun({
+			id: "run-stop-1",
+			initiativeId: "INIT1",
+			reference: "ORUN_STOP1",
+			stale: true,
+			status: "running",
+			subRuns: [
+				{
+					endedAt: null,
+					id: "sub-1",
+					issueId: "ISS1",
+					issueReference: "ISS_1",
+					reference: "OSUB_1",
+					role: "builder",
+					runId: "run-stop-1",
+					startedAt: "2026-12-16T15:01:00.000Z",
+					status: "running",
+					summary: "Working",
+					wave: 1
+				}
+			]
+		});
+		const stoppedRun = makeOrchestrationRun({
+			...activeRun,
+			endedAt: "2026-12-16T15:20:00.000Z",
+			endedBy: "user",
+			stale: false,
+			status: "stopped",
+			stopReason: "Stopped from site",
+			stoppedBy: "user-1",
+			subRuns: [
+				{
+					...activeRun.subRuns[0]!,
+					endedAt: "2026-12-16T15:20:00.000Z",
+					status: "cancelled"
+				}
+			]
+		});
+
+		store.projectOrchestrationRunsCache.set({ data: [activeRun], error: null, loading: false });
+		store.initiativeOrchestrationRunsCache.set(new Map([["INIT1", { data: [activeRun], error: null, loading: false }]]));
+
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			if (url.includes("/api/orchestration/stop")) {
+				expect(init?.method).toBe("POST");
+				expect(JSON.parse(String(init?.body))).toMatchObject({ runId: "ORUN_STOP1", status: "stopped" });
+				return new Response(JSON.stringify({
+					event: { category: "orchestration", type: "snapshot-changed" },
+					result: stoppedRun
+				}), { status: 200 });
+			}
+			if (url.includes("/api/orchestration/initiative-runs")) {
+				return new Response(JSON.stringify({ runs: [stoppedRun] }), { status: 200 });
+			}
+			if (url.includes("/api/orchestration/runs")) {
+				return new Response(JSON.stringify({ runs: [stoppedRun] }), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+
+		const result = await store.stopOrchestrationRun(activeRun);
+
+		expect(result.status).toBe("stopped");
+		expect(store.activeOrchestrationRunCount.get()).toBe(0);
+		expect(store.activeOrchestrationRunForInitiative("INIT1")).toBeNull();
+		expect(store.orchestrationRunsForInitiative("INIT1")[0]?.status).toBe("stopped");
+		expect(store.isStoppingOrchestrationRun(activeRun.id)).toBe(false);
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/orchestration/stop"))).toBe(true);
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/orchestration/runs"))).toBe(true);
+		expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/orchestration/initiative-runs"))).toBe(true);
+	});
+
+	it("formats elapsed durations for sub-runs cleanly", () => {
+		const store = new AgentLogbookStore();
+		expect(store.formatElapsedDuration("2026-12-16T15:00:00.000Z", "2026-12-16T15:00:45.000Z")).toBe("45s");
+		expect(store.formatElapsedDuration("2026-12-16T15:00:00.000Z", "2026-12-16T15:04:12.000Z")).toBe("4m 12s");
+		expect(store.formatElapsedDuration("2026-12-16T15:00:00.000Z", "2026-12-16T16:15:00.000Z")).toBe("1h 15m");
+	});
+});
+
 
 

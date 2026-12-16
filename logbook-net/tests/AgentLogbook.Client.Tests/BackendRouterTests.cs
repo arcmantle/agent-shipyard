@@ -118,6 +118,19 @@ public class BackendRouterTests
 	}
 
 	[Test]
+	public async Task Resolve_carries_the_requested_tenant_on_the_route()
+	{
+		var folder = NewFolder();
+
+		var route = await BackendRouter.ResolveAsync(
+			name => name == BackendRouter.ApiUrlVariable ? "http://127.0.0.1:6000" : null,
+			folder,
+			tenant: "work");
+
+		await Assert.That(route.Tenant).IsEqualTo("work");
+	}
+
+	[Test]
 	public async Task A_missing_discovery_file_says_that_no_host_runs_and_how_to_start_one()
 	{
 		var exception = await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, NewFolder()))

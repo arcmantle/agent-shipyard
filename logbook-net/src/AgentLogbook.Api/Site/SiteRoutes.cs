@@ -22,7 +22,7 @@ internal static partial class SiteRoutes
 {
 	private const string JsonContentType = "application/json; charset=utf-8";
 
-	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, string toolVersion)
+	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, string toolVersion, LocalTenantRouter? tenantRouter = null)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		void MapRead(string path, SiteOperation operation, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null)
@@ -43,9 +43,11 @@ internal static partial class SiteRoutes
 				IResult result;
 				try
 				{
-					result = tenant is not null && tenant != identity.TenantId ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
+					result = IsOtherTenant(tenant, identity, tenantRouter) ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
 				}
-				catch (RpcDomainException exception) when (exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
+				catch (RpcDomainException exception) when (
+					exception.Message.StartsWith("Entity not found", StringComparison.Ordinal)
+					|| exception.Message.StartsWith("Orchestration run not found", StringComparison.Ordinal))
 				{
 					result = Json(Unavailable());
 				}
@@ -200,11 +202,13 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
-		MapProjectMutation(endpoints, authProvider, stores, registry, logger);
-		MapInstructionRoutes(endpoints, authProvider, stores, registry, logger, toolVersion);
+		MapProjectMutation(endpoints, authProvider, stores, registry, logger, tenantRouter);
+		MapInstructionRoutes(endpoints, authProvider, stores, registry, logger, toolVersion, tenantRouter);
+		MapOrchestrationStop(endpoints, authProvider, stores, registry, logger, tenantRouter);
 
 		MapSearchReads(MapRead);
 		MapProjectReads(MapRead);
+		MapOrchestrationReads(MapRead);
 	}
 
 	[LoggerMessage(Level = LogLevel.Error, Message = "Site route {Path} failed.")]
@@ -212,6 +216,12 @@ internal static partial class SiteRoutes
 
 	/// <summary>The first value of a query parameter, trimmed; a blank value is absent. A repeated parameter counts by its first value, as <c>searchParams.get</c> does.</summary>
 	private static string? Trimmed(Microsoft.Extensions.Primitives.StringValues values) => values.FirstOrDefault() is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+
+	/// <summary>True when a query <c>tenant</c> parameter names a tenant other than the active login or routed local tenant.</summary>
+	private static bool IsOtherTenant(string? requestedTenant, ApiIdentity identity, LocalTenantRouter? tenantRouter) =>
+		requestedTenant is not null
+		&& requestedTenant != identity.TenantId
+		&& (tenantRouter is null || requestedTenant != TenantRouteContext.Current);
 
 	private static JsonObject Unavailable() => new JsonObject { ["kind"] = "unavailable" };
 

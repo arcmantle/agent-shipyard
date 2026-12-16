@@ -20,7 +20,7 @@ internal static partial class SiteRoutes
 {
 	private const int MaximumMutationBodyBytes = 5 * 1024 * 1024;
 
-	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger)
+	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, LocalTenantRouter? tenantRouter)
 	{
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
 		Func<HttpContext, Task> handler = async context =>
@@ -33,7 +33,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await MutateAsync(context, identity, stores, registry, logger, changeEvents)
+				? await MutateAsync(context, identity, stores, registry, logger, changeEvents, tenantRouter)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -50,7 +50,7 @@ internal static partial class SiteRoutes
 		endpoints.Map("/api/project-mutation", handler);
 	}
 
-	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents)
+	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents, LocalTenantRouter? tenantRouter)
 	{
 		var body = await ReadBoundedBodyAsync(context.Request.Body, context.RequestAborted);
 		if (body is null)
@@ -78,7 +78,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (tenant is not null && tenant != identity.TenantId)
+		if (IsOtherTenant(tenant, identity, tenantRouter))
 		{
 			// This host has one tenant for each login: a write cannot name another.
 			return Text(StatusCodes.Status500InternalServerError, "Project mutation failed.");
@@ -93,7 +93,7 @@ internal static partial class SiteRoutes
 			var written = await scope.CallAsync(method, parameters?.DeepClone());
 			var after = await ProjectChangeEvents.CaptureAsync(scope, method, parameters, written, correlationId, project);
 			var changeEvent = ProjectChangeEvents.Merge(before, after);
-			changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
+			changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
 			return Json(new JsonObject { ["event"] = changeEvent, ["result"] = written });
 		}
 		catch (RpcDomainException exception)

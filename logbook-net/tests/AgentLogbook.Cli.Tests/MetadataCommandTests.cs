@@ -188,6 +188,8 @@ public class MetadataCommandTests
 	[Test]
 	[Arguments("nosuch")]
 	[Arguments("daemon")]
+	[Arguments("list-tenants")]
+	[Arguments("delete-tenant")]
 	public async Task An_unknown_or_unported_command_fails_instead_of_succeeding_as_a_stub(string command)
 	{
 		var direct = Run(command);

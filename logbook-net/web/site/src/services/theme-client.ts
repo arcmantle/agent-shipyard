@@ -1,26 +1,39 @@
 import { createHttpThemeApiClient, type ThemeApiClient } from "theme-studio";
 
 import { getHostedSession, type HostedSession } from "./hosted-session.js";
+import { TENANT_HEADER_NAME, getActiveTenant } from "./tenant-storage.js";
 
 export interface LogbookThemeApiClientOptions {
 	baseUrl?: string;
 	fetch?: typeof fetch;
 	getSession?: () => HostedSession | undefined;
+	getTenant?: () => string | null;
 }
 
 /**
  * Logbook's thin ThemeApiClient adapter over Theme Studio's HTTP client.
- * Includes the bearer Authorization header when an Entra hosted session is active.
+ * Includes the bearer Authorization header when an Entra hosted session is active,
+ * and the x-agent-logbook-tenant header when a local tenant is selected.
  */
 export function createLogbookThemeApiClient(options: LogbookThemeApiClientOptions = {}): ThemeApiClient {
 	const readSession = options.getSession ?? getHostedSession;
+	const readTenant = options.getTenant ?? getActiveTenant;
 
-	const getHeaders = async (): Promise<Record<string, string>> => {
+	const getAuthHeaders = async (): Promise<Record<string, string>> => {
 		const session = readSession();
 		if (!session?.getAuthHeaders) {
 			return {};
 		}
 		return await session.getAuthHeaders();
+	};
+
+	const getHeaders = async (): Promise<Record<string, string>> => {
+		const headers = await getAuthHeaders();
+		const tenant = readTenant();
+		if (tenant) {
+			return { ...headers, [TENANT_HEADER_NAME]: tenant };
+		}
+		return headers;
 	};
 	const fetchImpl = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
 	let editorSupport: Promise<boolean> | undefined;
@@ -37,7 +50,7 @@ export function createLogbookThemeApiClient(options: LogbookThemeApiClientOption
 		getExternalEditorSupport() {
 			editorSupport ??= (async () => {
 				try {
-					const response = await fetchImpl("/site-config.json", { cache: "no-store", headers: await getHeaders() });
+					const response = await fetchImpl("/site-config.json", { cache: "no-store", headers: await getAuthHeaders() });
 					if (!response.ok) {
 						return false;
 					}

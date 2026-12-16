@@ -43,11 +43,11 @@ public class StartCommandTests
 		var home = NewHome();
 		try
 		{
-			var run = await CliProcess.RunAsync(NewWorkspace("no-host"), home, "list-tenants");
+			var run = await CliProcess.RunAsync(NewWorkspace("no-host"), home, "current-tenant");
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(run.Out).IsEmpty();
-			await Assert.That(run.Err).StartsWith("alog list-tenants: No Local API host is running").And.Contains("alog start");
+			await Assert.That(run.Err).StartsWith("alog current-tenant: No Local API host is running").And.Contains("alog start");
 			await Assert.That(LocalApiDiscovery.Read(CliProcess.Folder(home))).IsNull();
 			await Assert.That(File.Exists(CliProcess.Folder(home).LogFile)).IsFalse();
 		}
@@ -184,11 +184,11 @@ public class StartCommandTests
 			var folder = CliProcess.Folder(home).EnsureExists();
 			new LocalApiDiscovery("http://127.0.0.1:1", 1, unrelated.Id, "0.0.1", DateTimeOffset.UtcNow).Write(folder);
 
-			var run = await CliProcess.RunAsync(NewWorkspace("unrelated"), home, "list-tenants");
+			var run = await CliProcess.RunAsync(NewWorkspace("unrelated"), home, "current-tenant");
 
 			await Assert.That(run.Exit).IsEqualTo(1);
 			await Assert.That(run.Out).IsEmpty();
-			await Assert.That(run.Err).StartsWith("alog list-tenants: The Local API host at http://127.0.0.1:1");
+			await Assert.That(run.Err).StartsWith("alog current-tenant: The Local API host at http://127.0.0.1:1");
 		}
 		finally
 		{

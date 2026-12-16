@@ -11,6 +11,7 @@ using AgentLogbook.Cli.Init;
 using AgentLogbook.Cli.Kanban;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Cli.Migrate;
+using AgentLogbook.Cli.Orchestration;
 using AgentLogbook.Cli.Plugin;
 using AgentLogbook.Cli.ProjectIdentity;
 using AgentLogbook.Cli.Settings;
@@ -51,15 +52,23 @@ public static class CliApp
 		new SqlCommand(),
 		new InitCommand(),
 		new CurrentTenantCommand(),
+		new TenantAddCommand(),
+		new TenantListCommand(),
+		new TenantRemoveCommand(),
+		new TenantCopyCommand(),
 		new ProjectAddCommand(),
+		new ProjectBindCommand(),
 		new ProjectListCommand(),
 		new ProjectRemoveCommand(),
+		new ProjectDeleteCommand(),
 		new ProjectBlockCommand(),
 		new ProjectUnblockCommand(),
 		new SettingsGetCommand(),
 		new SettingsSetCommand(),
-		new ListTenantsCommand(),
-		new DeleteTenantCommand(),
+		// The command of the group node must come first: its subcommands join that node.
+		new BackupGitRunCommand(),
+		new BackupGitSetCommand(),
+		new BackupGitStatusCommand(),
 		new AuthListCommand(),
 		new AuthLoginCommand(),
 		new AuthLogoutCommand(),
@@ -73,6 +82,8 @@ public static class CliApp
 		new StopCommand(),
 		new StatusCommand(),
 		new KanbanCommand(),
+		new OrchestrationListCommand(),
+		new OrchestrationStopCommand(),
 		new PluginInstallCommand(),
 		new PluginExportCommand(),
 		new Instruction.InstructionProposeCommand(),
@@ -97,7 +108,7 @@ public static class CliApp
 		args switch
 		{
 			[McpLaunch.Flag, ..] => RunMcpAsync(args[1..], stderr, workingDirectory, getEnvironmentVariable, shutdown),
-			[Hook.HookCommand.Name, ..] => Hook.HookCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
+			[Hook.HookCommand.Name, ..] => Hook.HookCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			[Tool.ToolCommand.Name, ..] => Tool.ToolCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			_ => Task.FromResult(Run(args, stdout, stderr, workingDirectory, getEnvironmentVariable)),
 		};

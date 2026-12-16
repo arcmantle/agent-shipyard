@@ -16,4 +16,10 @@ public sealed class PostgresTenantAdmin(NpgsqlDataSource dataSource) : ITenantAd
 
 	public Task<RenameTenantResult> RenameAsync(string ownTenantId, string? previousTenantId, string? newTenantId, CancellationToken cancellationToken) =>
 		TenantAdmin.RenameAsync(dataSource, ownTenantId, previousTenantId, newTenantId, cancellationToken);
+
+	public Task<ProjectDeletePreview> InspectProjectDeleteAsync(string ownTenantId, string? project, CancellationToken cancellationToken) =>
+		TenantAdmin.InspectProjectDeleteAsync(dataSource, ownTenantId, project, cancellationToken);
+
+	public Task<DeleteProjectResult> DeleteProjectAsync(string ownTenantId, string? project, CancellationToken cancellationToken) =>
+		TenantAdmin.DeleteProjectAsync(dataSource, ownTenantId, project, cancellationToken);
 }

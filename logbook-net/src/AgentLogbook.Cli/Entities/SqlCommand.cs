@@ -13,8 +13,9 @@ internal static class SqlSpecs
 	public static CommandSpec Sql { get; } = new(
 		"sql",
 		"Run a read-only SQL query against the active local PostgreSQL database.",
-		["alog sql <statement>"],
+		["alog sql <statement> [--tenant <name>]"],
 		Positionals: [new PositionalSpec("statement", "The SQL statement to run. Quote the statement in the shell.", Required: true)],
+		Options: [new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant.")],
 		Examples: ["alog sql \"SELECT id, title FROM entities\" --json"],
 		Notes:
 		[
@@ -37,7 +38,7 @@ internal sealed class SqlCommand : EntityCommand
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var statement = RequirePositional(invocation, "sql <statement>");
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
+		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, tenant: Option(invocation, "--tenant"));
 		var rows = await store.DirectQueryAsync(statement, cancellationToken);
 		Print(invocation, new SqlOutput(rows), CliJson.Serialize(rows, pretty: true, keepNulls: true));
 		return 0;

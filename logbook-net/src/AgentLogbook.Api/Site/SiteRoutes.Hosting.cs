@@ -43,7 +43,7 @@ internal static partial class SiteRoutes
 		("X-Content-Type-Options", "nosniff"),
 	];
 
-	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry)
+	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, LocalTenantRouter? tenantRouter = null)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
@@ -79,11 +79,34 @@ internal static partial class SiteRoutes
 			IResult result;
 			try
 			{
-				var tenants = (JsonArray)(await new SiteRequest(identity, null, context.Request.Query, stores, registry, context.RequestAborted).CallAsync(TenantAdminRpc.ListMethod, null))!;
-				var currentTenant = tenants.Any(tenant => tenant!["id"]!.GetValue<string>() == identity.TenantId)
-					? identity.TenantId
-					: tenants.FirstOrDefault()?["id"]?.GetValue<string>() ?? identity.TenantId;
-				result = Json(new JsonObject { ["availableTenants"] = tenants, ["currentTenant"] = currentTenant, ["dbPath"] = "", ["localEditor"] = localEditor });
+				if (tenantRouter is not null)
+				{
+					var registeredTenants = new JsonArray();
+					foreach (var status in tenantRouter.GetTenantStatuses())
+					{
+						registeredTenants.Add(new JsonObject
+						{
+							["id"] = status.Name,
+							["displayName"] = status.Name,
+						});
+					}
+
+					result = Json(new JsonObject
+					{
+						["availableTenants"] = registeredTenants,
+						["currentTenant"] = TenantRouteContext.Current,
+						["dbPath"] = "",
+						["localEditor"] = localEditor,
+					});
+				}
+				else
+				{
+					var tenants = (JsonArray)(await new SiteRequest(identity, null, context.Request.Query, stores, registry, context.RequestAborted).CallAsync(TenantAdminRpc.ListMethod, null))!;
+					var currentTenant = tenants.Any(tenant => tenant!["id"]!.GetValue<string>() == identity.TenantId)
+						? identity.TenantId
+						: tenants.FirstOrDefault()?["id"]?.GetValue<string>() ?? identity.TenantId;
+					result = Json(new JsonObject { ["availableTenants"] = tenants, ["currentTenant"] = currentTenant, ["dbPath"] = "", ["localEditor"] = localEditor });
+				}
 			}
 			catch (Exception exception) when (exception is not OperationCanceledException)
 			{
@@ -107,9 +130,16 @@ internal static partial class SiteRoutes
 				return;
 			}
 
+			if (tenantRouter is not null && !tenantRouter.IsRegistered(TenantRouteContext.Current))
+			{
+				var message = new AgentLogbook.Core.LocalApi.UnknownLocalTenantException(TenantRouteContext.Current).Message;
+				await Results.Json(new { error = message }, statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
+				return;
+			}
+
 			var lifetime = context.RequestServices.GetService<IHostApplicationLifetime>();
 			using var stopped = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime?.ApplicationStopping ?? CancellationToken.None);
-			using var subscription = changeEvents.Subscribe(identity.TenantId);
+			using var subscription = changeEvents.Subscribe(LocalTenantRouter.ScopeKey(tenantRouter, identity));
 			ApplySecurityHeaders(context.Response);
 			context.Response.StatusCode = StatusCodes.Status200OK;
 			context.Response.ContentType = EventStreamContentType;

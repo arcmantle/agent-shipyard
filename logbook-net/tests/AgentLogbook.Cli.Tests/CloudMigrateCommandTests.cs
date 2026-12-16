@@ -62,7 +62,7 @@ public class CloudMigrateCommandTests
 
 		public string Url { get; }
 
-		public List<(string Method, string? Authorization)> Calls { get; } = [];
+		public List<(string Method, string? Authorization, string? Tenant)> Calls { get; } = [];
 
 		public MigrationBundle? ImportedBundle { get; private set; }
 
@@ -82,9 +82,10 @@ public class CloudMigrateCommandTests
 
 				using var body = await JsonDocument.ParseAsync(context.Request.InputStream);
 				var method = body.RootElement.GetProperty("method").GetString()!;
+				var tenant = context.Request.Headers[RpcWire.TenantHeader];
 				lock (Calls)
 				{
-					Calls.Add((method, context.Request.Headers["Authorization"]));
+					Calls.Add((method, context.Request.Headers["Authorization"], tenant));
 				}
 
 				if (method == MigrationRpc.ImportMigrationBundleMethod)
@@ -92,7 +93,17 @@ public class CloudMigrateCommandTests
 					ImportedBundle = body.RootElement.GetProperty("params").Deserialize<MigrationBundleRequest>(RpcWire.JsonOptions)!.Bundle;
 				}
 
-				var reply = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), result = answers(method) }, RpcWire.JsonOptions);
+				string reply;
+				try
+				{
+					reply = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), result = answers(method) }, RpcWire.JsonOptions);
+				}
+				catch (RpcDomainException domain)
+				{
+					reply = JsonSerializer.Serialize(
+						new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), error = new { code = RpcWire.ServerErrorCode, message = domain.Message } },
+						RpcWire.JsonOptions);
+				}
 				var bytes = Encoding.UTF8.GetBytes(reply);
 				context.Response.ContentType = "application/json";
 				await context.Response.OutputStream.WriteAsync(bytes);
@@ -205,8 +216,37 @@ public class CloudMigrateCommandTests
 		await Assert.That(cloud.Calls.Single().Authorization).IsEqualTo($"Bearer {Token}");
 		await Assert.That(local.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.ExportMigrationBundleMethod, MigrationRpc.CountMigrationRecordsMethod]);
 		await Assert.That(local.Calls.All(call => call.Authorization is null)).IsTrue();
+		await Assert.That(local.Calls.All(call => call.Tenant == "default")).IsTrue();
+		await Assert.That(cloud.Calls.Single().Tenant).IsNull();
 		await Assert.That(cloud.ImportedBundle).IsNotNull();
 		await Assert.That(output).DoesNotContain(Token);
+	}
+
+	[Test]
+	public async Task Migrate_with_tenant_exports_the_chosen_local_tenant_and_reports_unregistered_tenants()
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts);
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		var (exit, _, error) = session.Run("cloud", "migrate", "--tenant", "work", "--json");
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(error).IsEmpty();
+		await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
+		await Assert.That(cloud.Calls.Single().Tenant).IsNull();
+
+		using var rejectingLocal = new FakeRpcService(_ => throw new AgentLogbook.Core.LocalApi.UnknownLocalTenantException("missing"));
+		using var rejectingSession = new Session(rejectingLocal.Url);
+		await rejectingSession.SaveRemoteLoginAsync(cloud.Url);
+
+		var (missingExit, _, missingError) = rejectingSession.Run("cloud", "migrate", "--tenant", "missing", "--json");
+
+		await Assert.That(missingExit).IsEqualTo(1);
+		await Assert.That(missingError).Contains("Tenant 'missing' is not registered.");
+		await Assert.That(cloud.Calls.Count).IsEqualTo(1);
 	}
 
 	[Test]
@@ -271,5 +311,49 @@ public class CloudMigrateCommandTests
 		await Assert.That(error).IsEqualTo(
 			"alog cloud migrate: Synchronization requires an active remote saved login. Run \"alog auth switch <name>\" or \"alog auth login\" first.\n");
 		await Assert.That(local.Calls).IsEmpty();
+	}
+
+	[Test]
+	public async Task Migrate_from_a_bound_project_folder_exports_its_bound_tenant_without_tenant_option()
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts);
+		using var tools = new FakeCredentialTools();
+		var root = Directory.CreateTempSubdirectory("cloud-migrate-bound-").FullName;
+		var home = Path.Combine(root, "home");
+		var boundFolder = Path.Combine(root, "bound-repo");
+		Directory.CreateDirectory(home);
+		Directory.CreateDirectory(boundFolder);
+
+		Func<string, string?> env = name => name switch
+		{
+			ShipyardLogbookFolder.HomeVariable => home,
+			OsCredentialStore.ToolFolderVariable => tools.BinFolder,
+			BackendRouter.ApiUrlVariable => local.Url,
+			_ => null,
+		};
+
+		try
+		{
+			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
+			AgentLogbook.Core.LocalApi.LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
+			new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder).Add("bound-project", boundFolder, tenant: "work");
+			var loginStore = new SavedLoginStore(folder, new OsCredentialStore(env));
+			await loginStore.SaveAsync(new RemoteSavedLogin("work", cloud.Url, "tenant-7", "user-7", "Ada", Token, "2099-01-01T00:00:00.000Z", null));
+
+			var stdout = new StringWriter();
+			var stderr = new StringWriter();
+			var exit = CliApp.Run(["cloud", "migrate", "--json"], stdout, stderr, boundFolder, env);
+
+			await Assert.That(exit).IsEqualTo(0);
+			await Assert.That(stderr.ToString()).IsEmpty();
+			await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
+			await Assert.That(cloud.Calls.Single().Tenant).IsNull();
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
 	}
 }

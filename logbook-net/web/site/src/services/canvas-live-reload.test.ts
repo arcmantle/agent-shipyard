@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT, resetThemeEngineForTest, type ThemeApiClient } from "theme-studio";
 
 import { startCanvasLiveReload } from "./canvas-live-reload.js";
+import { SELECTED_TENANT_STORAGE_KEY, setActiveTenant } from "./tenant-storage.js";
 import { createLogbookThemeApiClient } from "./theme-client.js";
 
 function fakeSource() {
@@ -10,7 +11,12 @@ function fakeSource() {
 }
 
 describe("canvas live reload", () => {
-	afterEach(() => resetThemeEngineForTest());
+	afterEach(() => {
+		window.history.replaceState({}, "", "/");
+		window.localStorage.clear();
+		setActiveTenant(null);
+		resetThemeEngineForTest();
+	});
 
 	it("reports editor support from /site-config.json only when the host sets localEditor", async () => {
 		const respond = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
@@ -47,5 +53,30 @@ describe("canvas live reload", () => {
 		expect(updates[0]).toEqual({ scriptId: "sc-9", sourceTs: "export function render() { /* v2 */ }" });
 		stop();
 		expect(source.close).toHaveBeenCalled();
+	});
+
+	it("opens the URL hash tenant stream when it differs from localStorage and reconnects on tenant changes", async () => {
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, "default");
+		window.history.replaceState({}, "", "/#tenant=work");
+		const opened: Array<{ url: string; source: ReturnType<typeof fakeSource> }> = [];
+		const createEventSource = vi.fn((url: string) => {
+			const source = fakeSource();
+			opened.push({ url, source });
+			return source as never;
+		});
+		const client = { getExternalEditorSupport: async () => true } as unknown as ThemeApiClient;
+
+		const stop = await startCanvasLiveReload(client, { createEventSource });
+		expect(opened.map((entry) => entry.url)).toEqual(["/events?tenant=work"]);
+
+		setActiveTenant("personal");
+		expect(opened[0]!.source.close).toHaveBeenCalledTimes(1);
+		expect(opened.map((entry) => entry.url)).toEqual(["/events?tenant=work", "/events?tenant=personal"]);
+
+		stop();
+		expect(opened[1]!.source.close).toHaveBeenCalledTimes(1);
+
+		setActiveTenant("default");
+		expect(opened).toHaveLength(2);
 	});
 });

@@ -1,9 +1,11 @@
 import { computed, signal } from "@lit-labs/signals";
+import { getThemeApiClient, loadActiveTheme } from "theme-studio";
 import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
 import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayout } from "./shell-layout.js";
+import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
-import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type ViewMode } from "../models.js";
+import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type ViewMode } from "../models.js";
 
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const SHORT_CODE_LENGTH = 6;
@@ -117,6 +119,14 @@ type CachedProjectContext = {
 	loading: boolean;
 	stale?: boolean;
 };
+type CachedProjectOrchestrationRuns = {
+	data: OrchestrationRunRecord[] | null;
+	error: string | null;
+	loading: boolean;
+	stale?: boolean;
+};
+type OrchestrationRunsApiResponse = OrchestrationRunsResponse | { kind: "unavailable" };
+type OrchestrationRunApiResponse = OrchestrationRunRecord | { kind: "unavailable" };
 type CachedPlanEntryPage = {
 	data: PlanEntryPage | null;
 	error: string | null;
@@ -152,8 +162,8 @@ type PersonalInstructionCatalog = InstructionCatalog & {
 	owner: { type: "local" } | { type: "cloud"; tenantId: string; userId: string };
 };
 
-const INITIATIVE_TABS: readonly InitiativeTab[] = ["overview", "issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph"];
-const DEFERRED_INITIATIVE_TABS = INITIATIVE_TABS.filter((tab): tab is Exclude<InitiativeTab, "overview"> => tab !== "overview");
+const INITIATIVE_TABS: readonly InitiativeTab[] = ["overview", "runs", "issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph"];
+const DEFERRED_INITIATIVE_TABS = INITIATIVE_TABS.filter((tab): tab is Exclude<InitiativeTab, "overview" | "runs"> => tab !== "overview" && tab !== "runs");
 
 type NestedRouteTarget = { scopeRef?: string } & (
 	| { type: "context"; id: null }
@@ -221,7 +231,7 @@ function relationsFromEntityDetails(details: EntityDetails): Relation[] {
 	];
 }
 
-function affectedInitiativeTabs(event: ProjectChangeEvent): Set<Exclude<InitiativeTab, "overview">> {
+function affectedInitiativeTabs(event: ProjectChangeEvent): Set<Exclude<InitiativeTab, "overview" | "runs">> {
 	if (event.category === "relation") {
 		return new Set(["issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph"]);
 	}
@@ -235,7 +245,7 @@ function affectedInitiativeTabs(event: ProjectChangeEvent): Set<Exclude<Initiati
 		return new Set();
 	}
 
-	const tabByKind: Record<string, Exclude<InitiativeTab, "overview">> = {
+	const tabByKind: Record<string, Exclude<InitiativeTab, "overview" | "runs">> = {
 		adr: "adrs",
 		debt: "debt",
 		issue: "issues",
@@ -335,7 +345,7 @@ export class AgentLogbookStore {
 	}
 
 	public async compareInstructionSource(key: string): Promise<InstructionComparison> {
-		const response = await fetch(this.buildInstructionPath(`/api/instructions/compare?key=${encodeURIComponent(key)}`));
+		const response = await this.fetchWithTenant(this.buildInstructionPath(`/api/instructions/compare?key=${encodeURIComponent(key)}`));
 		if (!response.ok) throw await this.instructionRequestError(response);
 		return response.json();
 	}
@@ -367,7 +377,7 @@ export class AgentLogbookStore {
 		const tenant = this.selectedTenant.get();
 		this.instructionSaving.set(true);
 		try {
-			const response = await fetch(this.buildInstructionPath(`/api/instructions/fragments/${operation}`), {
+			const response = await this.fetchWithTenant(this.buildInstructionPath(`/api/instructions/fragments/${operation}`), {
 				method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input)
 			});
 			if (!response.ok) {
@@ -382,7 +392,7 @@ export class AgentLogbookStore {
 	}
 
 	public async inspectInstructionDependencies(key: string): Promise<InstructionDependencyInspection> {
-		const response = await fetch(this.buildInstructionPath(`/api/instructions/dependencies?key=${encodeURIComponent(key)}`));
+		const response = await this.fetchWithTenant(this.buildInstructionPath(`/api/instructions/dependencies?key=${encodeURIComponent(key)}`));
 		if (!response.ok) throw await this.instructionRequestError(response);
 		return response.json();
 	}
@@ -402,7 +412,7 @@ export class AgentLogbookStore {
 		const generation = this.instructionSourceGeneration;
 		this.instructionSaving.set(true);
 		try {
-			const response = await fetch(this.buildInstructionPath("/api/instructions/restore"), {
+			const response = await this.fetchWithTenant(this.buildInstructionPath("/api/instructions/restore"), {
 				method: "POST", headers: { "content-type": "application/json" },
 				body: JSON.stringify({ key: current.key, revision, expectedRevision: current.source.revision })
 			});
@@ -438,7 +448,7 @@ export class AgentLogbookStore {
 		const key = this.selectedInstructionKey.get();
 		this.instructionSaving.set(true);
 		try {
-			const response = await fetch(this.buildInstructionPath("/api/instructions/reset-all"), {
+			const response = await this.fetchWithTenant(this.buildInstructionPath("/api/instructions/reset-all"), {
 				method: "POST", headers: { "content-type": "application/json" },
 				body: JSON.stringify({ expectedRevisions: inspection.expectedRevisions, confirmationToken: inspection.confirmationToken })
 			});
@@ -489,7 +499,7 @@ export class AgentLogbookStore {
 		const generation = this.instructionSourceGeneration;
 		this.instructionSaving.set(true);
 		try {
-			const response = await fetch(this.buildInstructionPath("/api/instructions/reset"), {
+			const response = await this.fetchWithTenant(this.buildInstructionPath("/api/instructions/reset"), {
 				method: "POST", headers: { "content-type": "application/json" },
 				body: JSON.stringify({ key: inspection.key, expectedRevision: inspection.currentSource.source.revision })
 			});
@@ -515,7 +525,7 @@ export class AgentLogbookStore {
 		const sourceGeneration = this.instructionSourceGeneration;
 		this.instructionSaving.set(true);
 		try {
-			const response = await fetch(this.buildInstructionPath("/api/instructions/changes"), {
+			const response = await this.fetchWithTenant(this.buildInstructionPath("/api/instructions/changes"), {
 				method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes })
 			});
 			if (!response.ok) throw await this.instructionRequestError(response);
@@ -537,7 +547,7 @@ export class AgentLogbookStore {
 	}
 
 	public async previewInstructionSource(key: string, frontmatter: string, body: string, changes = [{ key, frontmatter, body }]): Promise<InstructionPreview> {
-		const response = await fetch(this.buildInstructionPath("/api/instructions/preview"), {
+		const response = await this.fetchWithTenant(this.buildInstructionPath("/api/instructions/preview"), {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ key, changes })
@@ -558,7 +568,7 @@ export class AgentLogbookStore {
 		this.instructionError.set(null);
 		this.instructionConflict.set(null);
 		try {
-			const response = await fetch(path, {
+			const response = await this.fetchWithTenant(path, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ key: current.key, frontmatter, body, expectedRevision: expectedRevision ?? current.source.revision })
@@ -624,6 +634,9 @@ export class AgentLogbookStore {
 	public projectDebtCache = signal<CachedProjectRecordData>({ data: null, error: null, loading: false });
 	public projectContextCache = signal<CachedProjectContext>({ data: null, error: null, loading: false });
 	public projectGraphCache = signal<CachedProjectRecordData>({ data: null, error: null, loading: false });
+	public projectOrchestrationRunsCache = signal<CachedProjectOrchestrationRuns>({ data: null, error: null, loading: false });
+	public initiativeOrchestrationRunsCache = signal<Map<string, CachedProjectOrchestrationRuns>>(new Map());
+	public stoppingOrchestrationRunIds = signal<ReadonlySet<string>>(new Set());
 	public planEntryPages = signal<Map<string, CachedPlanEntryPage>>(new Map());
 	public issueCommentPages = signal<Map<string, CachedIssueCommentPage>>(new Map());
 	public initiativeDetails = signal<Map<string, CachedInitiativeDetail>>(new Map());
@@ -655,6 +668,8 @@ export class AgentLogbookStore {
 	public selectedInitiativeId = signal<string | null>(null);
 	public selectedId = signal<string | null>(null);
 	public entityBackStack = signal<string[]>([]);
+	/** Initiative the open entity was reached from; lets Back return there even when the initiative is only summary-loaded. */
+	public entityOriginInitiativeId = signal<string | null>(null);
 	public selectedNestedTarget = signal<NestedRouteTarget | null>(null);
 	public cascadePath = signal<string[]>([]);
 	public cascadeAvailableWidth = signal<number>(0);
@@ -680,6 +695,8 @@ export class AgentLogbookStore {
 	protected initiativeTabPrefetchGeneration = 0;
 	protected initiativeTabPrefetchTimer: number | null = null;
 	protected localChangeCorrelations = new Map<string, number>();
+	protected pendingProjectOrchestrationRefresh = false;
+	protected pendingInitiativeOrchestrationRefresh = new Set<string>();
 
 	public tenantById = computed(() => new Map((this.config.get()?.availableTenants ?? []).map((tenant) => [tenant.id, tenant])));
 
@@ -694,6 +711,13 @@ export class AgentLogbookStore {
 		}
 
 		return [...tenants.values()].sort((left, right) => left.displayName.localeCompare(right.displayName));
+	});
+
+	public hasMultipleTenants = computed(() => this.tenantOptions.get().length > 1);
+
+	public availableProjects = computed(() => {
+		const discovery = this.projectDiscovery.get();
+		return discovery?.kind === "available" ? discovery.projects : [];
 	});
 
 	public selectedTenantDisplayName = computed(() => {
@@ -864,7 +888,7 @@ export class AgentLogbookStore {
 		}
 
 		try {
-			const response = await fetch(`/api/search/capability?${new URLSearchParams({ tenant: tenantId })}`, { cache: "no-store" });
+			const response = await this.fetchWithTenant(`/api/search/capability?${new URLSearchParams({ tenant: tenantId })}`, { cache: "no-store" });
 			if (!response.ok) {
 				throw new Error("Global search capability request failed.");
 			}
@@ -905,7 +929,7 @@ export class AgentLogbookStore {
 		params.set("sourceTypes", this.globalSearchSourceTypes.get().join(","));
 
 		try {
-			const response = await fetch(`/api/search?${params}`, { cache: "no-store", signal: abortController.signal });
+			const response = await this.fetchWithTenant(`/api/search?${params}`, { cache: "no-store", signal: abortController.signal });
 			if (!response.ok) {
 				throw new Error("Global search request failed.");
 			}
@@ -1497,6 +1521,102 @@ export class AgentLogbookStore {
 		this.projectSummaryEpicGroups.get().flatMap((group) => group.initiatives)
 	);
 
+	public projectOrchestrationRuns = computed<OrchestrationRunRecord[]>(() =>
+		this.projectOrchestrationRunsCache.get().data ?? []
+	);
+
+	public activeOrchestrationRuns = computed<OrchestrationRunRecord[]>(() =>
+		this.projectOrchestrationRuns.get().filter((run) => run.status === "running")
+	);
+
+	public activeOrchestrationRunCount = computed<number>(() =>
+		this.activeOrchestrationRuns.get().length
+	);
+
+	public activeOrchestrationSubRunCount = computed<number>(() =>
+		this.activeOrchestrationRuns.get().reduce(
+			(total, run) => total + run.subRuns.filter((subRun) => subRun.status === "running").length,
+			0
+		)
+	);
+
+	public hasStaleOrchestrationRun = computed<boolean>(() =>
+		this.activeOrchestrationRuns.get().some((run) => run.stale)
+	);
+
+	public orchestrationBadgesByInitiative = computed<Map<string, InitiativeOrchestrationBadge>>(() => {
+		const runs = this.projectOrchestrationRuns.get();
+		const runningByKey = new Map<string, OrchestrationRunRecord>();
+		const latestByKey = new Map<string, OrchestrationRunRecord>();
+
+		for (const run of runs) {
+			const keys = run.initiativeReference && run.initiativeReference !== run.initiativeId
+				? [run.initiativeId, run.initiativeReference]
+				: [run.initiativeId];
+			for (const key of keys) {
+				if (run.status === "running" && !runningByKey.has(key)) {
+					runningByKey.set(key, run);
+				}
+				const existingLatest = latestByKey.get(key);
+				if (!existingLatest || new Date(run.startedAt).getTime() > new Date(existingLatest.startedAt).getTime()) {
+					latestByKey.set(key, run);
+				}
+			}
+		}
+
+		const badges = new Map<string, InitiativeOrchestrationBadge>();
+		const allKeys = new Set([...runningByKey.keys(), ...latestByKey.keys()]);
+		for (const key of allKeys) {
+			const activeRun = runningByKey.get(key);
+			if (activeRun) {
+				const activeSubRunCount = activeRun.subRuns.filter((subRun) => subRun.status === "running").length;
+				badges.set(key, {
+					activeSubRunCount,
+					kind: activeRun.stale ? "stale" : "orchestrating",
+					label: activeRun.stale ? "Stale" : "Orchestrating",
+					run: activeRun
+				});
+				continue;
+			}
+
+			const latestRun = latestByKey.get(key);
+			if (latestRun?.status === "blocked") {
+				badges.set(key, {
+					activeSubRunCount: 0,
+					kind: "blocked",
+					label: "Blocked",
+					run: latestRun
+				});
+			}
+		}
+
+		return badges;
+	});
+
+	public orchestrationBadgeForInitiative(initiativeId: string): InitiativeOrchestrationBadge | null {
+		return this.orchestrationBadgesByInitiative.get().get(initiativeId) ?? null;
+	}
+
+	public orchestrationRunsForInitiative(initiativeId: string): OrchestrationRunRecord[] {
+		const cached = this.initiativeOrchestrationRunsCache.get().get(initiativeId)?.data;
+		if (cached) {
+			return cached.slice(0, 20);
+		}
+
+		const reference = this.entityForId(initiativeId)?.reference ?? this.bundleForInitiativeId(initiativeId)?.initiative.reference ?? null;
+		return this.projectOrchestrationRuns.get()
+			.filter((run) => run.initiativeId === initiativeId || run.initiativeReference === initiativeId || (reference !== null && run.initiativeReference === reference))
+			.slice(0, 20);
+	}
+
+	public activeOrchestrationRunForInitiative(initiativeId: string): OrchestrationRunRecord | null {
+		return this.orchestrationRunsForInitiative(initiativeId).find((run) => run.status === "running") ?? null;
+	}
+
+	public isStoppingOrchestrationRun(runIdOrReference: string): boolean {
+		return this.stoppingOrchestrationRunIds.get().has(runIdOrReference);
+	}
+
 	public epicInitiativeGroups = computed<EpicInitiativeGroup[]>(() => {
 		const snapshot = this.snapshot.get();
 		if (!snapshot) {
@@ -1606,7 +1726,7 @@ export class AgentLogbookStore {
 		this.registerLocalChangeCorrelation(correlationId);
 
 		try {
-			const response = await fetch(this.buildTenantScopedPath("/api/project-mutation"), {
+			const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/project-mutation"), {
 				body: JSON.stringify({ correlationId, method, params }),
 				cache: "no-store",
 				headers: { "content-type": "application/json" },
@@ -1781,6 +1901,8 @@ export class AgentLogbookStore {
 			void this.loadProjectContext();
 		} else if (section === "graph") {
 			void this.loadProjectGraph();
+		} else if (section === "orchestration") {
+			void this.loadProjectOrchestrationRuns();
 		}
 	}
 
@@ -1823,7 +1945,14 @@ export class AgentLogbookStore {
 		this.initTab.set(tab);
 		this.writeRoute(this.currentRoute());
 		const initiativeId = this.selectedInitiativeId.get();
-		if (initiativeId && tab !== "overview" && this.projectSummaryInitiatives.get().some((rollup) => rollup.initiative.id === initiativeId)) {
+		if (!initiativeId) {
+			return;
+		}
+		if (tab === "runs") {
+			void this.loadInitiativeOrchestrationRuns(initiativeId);
+			return;
+		}
+		if (tab !== "overview" && this.projectSummaryInitiatives.get().some((rollup) => rollup.initiative.id === initiativeId)) {
 			void this.loadInitiativeTab(initiativeId, tab);
 		}
 	}
@@ -1833,6 +1962,10 @@ export class AgentLogbookStore {
 	}
 
 	public async retryInitiativeTab(initiativeId: string, tab: Exclude<InitiativeTab, "overview">) {
+		if (tab === "runs") {
+			await this.loadInitiativeOrchestrationRuns(initiativeId, true);
+			return;
+		}
 		await this.loadInitiativeTab(initiativeId, tab, true);
 	}
 
@@ -1847,7 +1980,7 @@ export class AgentLogbookStore {
 			return;
 		}
 
-		this.selectEntity(entityId);
+		void this.openEntity(entityId);
 	};
 
 	public openViewFromEvent = (event: Event) => {
@@ -1941,6 +2074,87 @@ export class AgentLogbookStore {
 		this.globalSearchRecents.set(nextRecents);
 	}
 
+	/** True while a click waits for the data of its target. The current view stays on screen until then. */
+	public navigationPending = signal(false);
+	protected navigationGeneration = 0;
+
+	/**
+	 * Load first, then switch. The current view stays until the preload is done, then the switch runs in one step, so the user
+	 * never sees an empty or half-filled intermediate view. A newer click replaces an older one that still waits.
+	 */
+	public async switchAfterLoad(preload: () => Promise<unknown>, commit: () => void) {
+		const generation = ++this.navigationGeneration;
+		this.navigationPending.set(true);
+		try {
+			await preload();
+		} catch {
+			// A failed load shows its error in the target view, which has a Retry button.
+		}
+		if (generation !== this.navigationGeneration) {
+			return;
+		}
+
+		commit();
+		this.navigationPending.set(false);
+	}
+
+	protected async waitUntil(done: () => boolean, timeoutMs = 8000) {
+		const deadline = Date.now() + timeoutMs;
+		while (!done() && Date.now() < deadline) {
+			await new Promise((resolve) => setTimeout(resolve, 25));
+		}
+	}
+
+	protected async preloadEntity(entityId: string) {
+		const settled = () => this.entityDetails.get().get(entityId)?.loading !== true;
+		await this.loadEntityDetail(entityId);
+		await this.waitUntil(settled);
+		if (this.entityForId(entityId)?.kind === "issue") {
+			await this.loadIssueCommentPage(entityId);
+		}
+	}
+
+	protected async preloadInitiative(initiativeId: string) {
+		if (!this.isSummaryInitiative(initiativeId)) {
+			return;
+		}
+
+		await this.loadInitiativeDetail(initiativeId);
+		await this.waitUntil(() => this.initiativeDetails.get().get(initiativeId)?.loading !== true);
+	}
+
+	/** Opens a record from a click. It loads the record first and switches when it is ready. */
+	public async openEntity(entityId: string, options: { fromRecord?: boolean; target?: NestedRouteTarget | null } = {}) {
+		if (!this.allowInstructionNavigation(() => { void this.openEntity(entityId, options); })) return;
+		if (this.entityForId(entityId)?.kind === "initiative") {
+			await this.openInitiative(entityId);
+			return;
+		}
+
+		await this.switchAfterLoad(
+			() => this.preloadEntity(entityId),
+			() => {
+				if (options.fromRecord) this.selectEntityFromRecord(entityId);
+				else this.selectEntity(entityId, options.target ?? null);
+			}
+		);
+	}
+
+	public async openInitiative(initiativeId: string) {
+		if (!this.allowInstructionNavigation(() => { void this.openInitiative(initiativeId); })) return;
+		await this.switchAfterLoad(() => this.preloadInitiative(initiativeId), () => this.selectInitiative(initiativeId));
+	}
+
+	/** The Back button of a record: it loads the place it returns to, then switches. */
+	public async goBackFromEntity() {
+		const sourceId = this.entityBackStack.get().at(-1) ?? null;
+		const initiativeId = sourceId ? null : this.entityOriginInitiativeId.get() ?? this.selectedBundle.get()?.initiative.id ?? null;
+		await this.switchAfterLoad(
+			() => sourceId ? this.preloadEntity(sourceId) : initiativeId ? this.preloadInitiative(initiativeId) : Promise.resolve(),
+			() => this.closeEntity()
+		);
+	}
+
 	public selectEntity(entityId: string, target: NestedRouteTarget | null = null) {
 		if (!this.allowInstructionNavigation(() => this.selectEntity(entityId, target))) return;
 		if (this.entityForId(entityId)?.kind === "initiative") {
@@ -1950,6 +2164,7 @@ export class AgentLogbookStore {
 
 		this.cascadePath.set([]);
 		this.entityBackStack.set([]);
+		this.entityOriginInitiativeId.set(this.selectedInitiativeId.get());
 		this.selectedInitiativeId.set(null);
 		this.selectedId.set(entityId);
 		this.selectedNestedTarget.set(target);
@@ -1965,7 +2180,9 @@ export class AgentLogbookStore {
 	public selectEntityFromRecord(entityId: string) {
 		const sourceId = this.selectedId.get();
 		const backStack = this.entityBackStack.get();
+		const origin = this.entityOriginInitiativeId.get();
 		this.selectEntity(entityId);
+		this.entityOriginInitiativeId.set(origin);
 		if (sourceId && sourceId !== entityId) {
 			this.entityBackStack.set([...backStack, sourceId]);
 		}
@@ -1982,7 +2199,7 @@ export class AgentLogbookStore {
 			return;
 		}
 
-		this.selectInitiative(initiativeId);
+		void this.openInitiative(initiativeId);
 	};
 
 	public openCascade(rootId: string) {
@@ -2157,12 +2374,14 @@ export class AgentLogbookStore {
 		if (!this.allowInstructionNavigation(() => { void this.selectTenant(tenantId); })) return;
 
 		this.selectedTenant.set(tenantId);
+		setActiveTenant(tenantId);
 		this.selectedProjectId.set(null);
 		this.resetScopeDetail();
 		this.writeRoute(this.currentRoute());
 		this.stopLiveUpdates();
 		this.syncLabel.set("choose a project");
 		await this.reloadProjectDiscovery();
+		this.reloadActiveTheme();
 	}
 
 	public async returnToProjectChooser() {
@@ -2813,6 +3032,29 @@ export class AgentLogbookStore {
 				}).format(timestamp);
 	}
 
+	public formatElapsedDuration(startedAt: string, endedAt?: string | null, nowMs = Date.now()): string {
+		const startMs = Date.parse(startedAt);
+		const endMs = endedAt ? Date.parse(endedAt) : nowMs;
+		if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+			return "—";
+		}
+
+		const totalSeconds = Math.max(0, Math.floor((endMs - startMs) / 1000));
+		if (totalSeconds < 60) {
+			return `${totalSeconds}s`;
+		}
+
+		const totalMinutes = Math.floor(totalSeconds / 60);
+		const seconds = totalSeconds % 60;
+		if (totalMinutes < 60) {
+			return seconds > 0 ? `${totalMinutes}m ${seconds}s` : `${totalMinutes}m`;
+		}
+
+		const hours = Math.floor(totalMinutes / 60);
+		const minutes = totalMinutes % 60;
+		return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+	}
+
 	public truncate(value: string, maxLength: number) {
 		return value.length <= maxLength ? value : `${value.slice(0, Math.max(0, maxLength - 3)).trimEnd()}...`;
 	}
@@ -3024,14 +3266,18 @@ export class AgentLogbookStore {
 			return;
 		}
 
-		const bundle = this.selectedBundle.get();
+		const initiativeId = this.entityOriginInitiativeId.get() ?? this.selectedBundle.get()?.initiative.id ?? null;
 		this.selectedId.set(null);
 		this.selectedNestedTarget.set(null);
-
-		if (this.activeSection.get() !== "adrs" && bundle) {
-			this.selectedInitiativeId.set(bundle.initiative.id);
+		this.entityOriginInitiativeId.set(null);
+		if (this.activeSection.get() !== "adrs" && initiativeId) {
+			this.selectedInitiativeId.set(initiativeId);
 			this.activePage.set("initiative");
+			this.ensureLiveUpdates();
 			this.writeRoute(this.currentRoute());
+			if (this.isSummaryInitiative(initiativeId)) {
+				void this.loadInitiativeRoute(initiativeId, this.initTab.get());
+			}
 			return;
 		}
 
@@ -3044,13 +3290,29 @@ export class AgentLogbookStore {
 		return this.initiativeTabForId(initiativeId, "context")?.context ?? this.initiativeContextById.get().get(initiativeId) ?? null;
 	}
 
+	protected reloadActiveTheme() {
+		const themeClient = getThemeApiClient();
+		if (themeClient) {
+			void loadActiveTheme(themeClient);
+		}
+	}
+
 	protected async bootstrap() {
 		try {
-			const config = await this.fetchJson<SiteConfig>("site-config.json");
+			const config = await this.fetchJson<SiteConfig>("site-config.json", { includeTenantHeader: false });
 			this.config.set(config);
 			const route = this.readRoute();
-			const initialRoute = { ...route, tenantId: route.tenantId ?? config.currentTenant };
-			this.selectedTenant.set(initialRoute.tenantId);
+			const availableTenantIds = new Set(config.availableTenants.map((tenant) => tenant.id));
+			const storedTenant = readStoredTenant();
+			const persistedTenant = storedTenant && availableTenantIds.has(storedTenant) ? storedTenant : null;
+			const initialTenant = route.tenantId ?? persistedTenant ?? config.currentTenant;
+			const initialRoute = { ...route, tenantId: initialTenant };
+			const previousActiveTenant = getActiveTenant();
+			this.selectedTenant.set(initialTenant);
+			setActiveTenant(initialTenant, { persist: availableTenantIds.has(initialTenant) });
+			if (initialTenant && initialTenant !== previousActiveTenant) {
+				this.reloadActiveTheme();
+			}
 			await this.reloadProjectDiscovery();
 			await this.navigateToRoute(initialRoute);
 			this.writeRoute(this.currentRoute(), true);
@@ -3075,6 +3337,15 @@ export class AgentLogbookStore {
 		this.snapshot.set(null);
 		this.errorMessage.set(null);
 		this.syncLabel.set("listening");
+		this.prefetchSectionCounts();
+	}
+
+	/** The nav rail counts read these caches, so fill them without waiting for the user to open each section. */
+	protected prefetchSectionCounts() {
+		void this.loadProjectAdrs();
+		void this.loadProjectDebt();
+		void this.loadProjectContext();
+		void this.loadProjectOrchestrationRuns();
 	}
 
 	protected refreshProjectSummaryInBackground() {
@@ -3124,7 +3395,9 @@ export class AgentLogbookStore {
 		if (this.selectedInitiativeId.get() !== initiativeId || !this.initiativeDetailForId(initiativeId)) {
 			return;
 		}
-		if (tab !== "overview" && this.initTab.get() === tab) {
+		if (tab === "runs" && this.initTab.get() === "runs") {
+			await this.loadInitiativeOrchestrationRuns(initiativeId);
+		} else if (tab !== "overview" && tab !== "runs" && this.initTab.get() === tab) {
 			await this.loadInitiativeTab(initiativeId, tab);
 		}
 		if (this.selectedInitiativeId.get() === initiativeId) {
@@ -3208,6 +3481,198 @@ export class AgentLogbookStore {
 
 	protected async loadProjectGraph(force = false) {
 		await this.loadProjectRecordData("/api/project-graph", this.projectGraphCache, force);
+	}
+
+	public async retryProjectOrchestrationRuns() {
+		await this.loadProjectOrchestrationRuns(true);
+	}
+
+	public async loadProjectOrchestrationRuns(force = false, limit = 50) {
+		const cached = this.projectOrchestrationRunsCache.get();
+		if (cached.loading) {
+			if (force) {
+				this.pendingProjectOrchestrationRefresh = true;
+			}
+			return;
+		}
+		if (!force && cached.data && !cached.stale) {
+			return;
+		}
+
+		const tenantId = this.selectedTenant.get();
+		const projectId = this.selectedProjectId.get();
+		this.pendingProjectOrchestrationRefresh = false;
+		this.projectOrchestrationRunsCache.set({ data: cached.data, error: null, loading: true, stale: cached.stale });
+		try {
+			const response = await this.fetchJson<OrchestrationRunsApiResponse>(
+				this.buildTenantScopedPath(`/api/orchestration/runs?limit=${encodeURIComponent(String(limit))}`)
+			);
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const runs = "runs" in response ? response.runs : [];
+				this.projectOrchestrationRunsCache.set({ data: runs, error: null, loading: false });
+			}
+		} catch (error) {
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const current = this.projectOrchestrationRunsCache.get();
+				this.projectOrchestrationRunsCache.set({
+					data: current.data,
+					error: error instanceof Error ? error.message : String(error),
+					loading: false,
+					stale: current.stale ?? cached.stale
+				});
+			}
+		} finally {
+			if (this.pendingProjectOrchestrationRefresh && this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				this.pendingProjectOrchestrationRefresh = false;
+				void this.loadProjectOrchestrationRuns(true, limit);
+			}
+		}
+	}
+
+	public async loadInitiativeOrchestrationRuns(initiativeId: string, force = false, limit = 20) {
+		const cached = this.initiativeOrchestrationRunsCache.get().get(initiativeId);
+		if (cached?.loading) {
+			if (force) {
+				this.pendingInitiativeOrchestrationRefresh.add(initiativeId);
+			}
+			return;
+		}
+		if (!force && cached?.data && !cached.stale) {
+			return;
+		}
+
+		const tenantId = this.selectedTenant.get();
+		const projectId = this.selectedProjectId.get();
+		this.pendingInitiativeOrchestrationRefresh.delete(initiativeId);
+		this.setInitiativeOrchestrationRunsCache(initiativeId, { data: cached?.data ?? null, error: null, loading: true, stale: cached?.stale });
+		try {
+			const response = await this.fetchJson<OrchestrationRunsApiResponse>(
+				this.buildTenantScopedPath(`/api/orchestration/initiative-runs?initiative=${encodeURIComponent(initiativeId)}&limit=${encodeURIComponent(String(limit))}`)
+			);
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const runs = "runs" in response ? response.runs : [];
+				this.setInitiativeOrchestrationRunsCache(initiativeId, { data: runs, error: null, loading: false });
+			}
+		} catch (error) {
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const current = this.initiativeOrchestrationRunsCache.get().get(initiativeId);
+				this.setInitiativeOrchestrationRunsCache(initiativeId, {
+					data: current?.data ?? cached?.data ?? null,
+					error: error instanceof Error ? error.message : String(error),
+					loading: false,
+					stale: current?.stale ?? cached?.stale
+				});
+			}
+		} finally {
+			if (this.pendingInitiativeOrchestrationRefresh.has(initiativeId) && this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				this.pendingInitiativeOrchestrationRefresh.delete(initiativeId);
+				void this.loadInitiativeOrchestrationRuns(initiativeId, true, limit);
+			}
+		}
+	}
+
+	public async retryInitiativeOrchestrationRuns(initiativeId: string) {
+		await this.loadInitiativeOrchestrationRuns(initiativeId, true);
+	}
+
+	public async stopOrchestrationRun(
+		run: Pick<OrchestrationRunRecord, "id" | "reference" | "initiativeId">,
+		options: { status?: "stopped" | "cancelled"; stopReason?: string } = {}
+	): Promise<OrchestrationRunRecord> {
+		const keys = [run.id, run.reference].filter((value) => value.length > 0);
+		const nextStopping = new Set(this.stoppingOrchestrationRunIds.get());
+		for (const key of keys) {
+			nextStopping.add(key);
+		}
+		this.stoppingOrchestrationRunIds.set(nextStopping);
+
+		const payload: StopOrchestrationRunSiteRequest = {
+			runId: run.reference || run.id,
+			status: options.status ?? "stopped",
+			...(options.stopReason ? { stopReason: options.stopReason } : {})
+		};
+
+		try {
+			const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/orchestration/stop"), {
+				body: JSON.stringify(payload),
+				cache: "no-store",
+				headers: { "content-type": "application/json" },
+				method: "POST"
+			});
+
+			if (!response.ok) {
+				let message = `Could not stop orchestration run (${response.status}).`;
+				const text = await response.text();
+				if (text.trim().length > 0) {
+					try {
+						const parsed = JSON.parse(text) as { error?: string };
+						if (typeof parsed.error === "string" && parsed.error.trim().length > 0) {
+							message = parsed.error.trim();
+						} else {
+							message = text.trim();
+						}
+					} catch {
+						message = text.trim();
+					}
+				}
+				if (response.status === 409) {
+					void Promise.allSettled([
+						this.loadProjectOrchestrationRuns(true),
+						this.loadInitiativeOrchestrationRuns(run.initiativeId, true)
+					]);
+				}
+				throw new Error(message);
+			}
+
+			const data = (await response.json()) as OrchestrationStopResponse;
+			const updated = data.result;
+			this.applyStoppedOrchestrationRun(updated);
+			await Promise.allSettled([
+				this.loadProjectOrchestrationRuns(true),
+				this.loadInitiativeOrchestrationRuns(updated.initiativeId || run.initiativeId, true)
+			]);
+			return updated;
+		} finally {
+			const remaining = new Set(this.stoppingOrchestrationRunIds.get());
+			for (const key of keys) {
+				remaining.delete(key);
+			}
+			this.stoppingOrchestrationRunIds.set(remaining);
+		}
+	}
+
+	protected applyStoppedOrchestrationRun(updated: OrchestrationRunRecord) {
+		const replaceInList = (runs: OrchestrationRunRecord[]) =>
+			runs.map((candidate) => candidate.id === updated.id || candidate.reference === updated.reference ? updated : candidate);
+
+		const projectCache = this.projectOrchestrationRunsCache.get();
+		if (projectCache.data) {
+			this.projectOrchestrationRunsCache.set({
+				...projectCache,
+				data: replaceInList(projectCache.data)
+			});
+		}
+
+		const initiativeCache = this.initiativeOrchestrationRunsCache.get().get(updated.initiativeId);
+		if (initiativeCache?.data) {
+			this.setInitiativeOrchestrationRunsCache(updated.initiativeId, {
+				...initiativeCache,
+				data: replaceInList(initiativeCache.data)
+			});
+		}
+	}
+
+	public async loadOrchestrationRun(runId: string): Promise<OrchestrationRunRecord | null> {
+		const response = await this.fetchJson<OrchestrationRunApiResponse>(
+			this.buildTenantScopedPath(`/api/orchestration/run?run=${encodeURIComponent(runId)}`)
+		);
+		return "id" in response ? response : null;
+	}
+
+	protected setInitiativeOrchestrationRunsCache(initiativeId: string, entry: CachedProjectOrchestrationRuns) {
+		const next = new Map(this.initiativeOrchestrationRunsCache.get());
+		next.set(initiativeId, entry);
+		this.initiativeOrchestrationRunsCache.set(next);
 	}
 
 	protected async loadProjectRecordData(
@@ -3374,7 +3839,7 @@ export class AgentLogbookStore {
 		this.initiativeDetails.set(details);
 	}
 
-	protected async loadInitiativeTab(initiativeId: string, tab: Exclude<InitiativeTab, "overview">, force = false) {
+	protected async loadInitiativeTab(initiativeId: string, tab: Exclude<InitiativeTab, "overview" | "runs">, force = false) {
 		const cacheKey = this.initiativeTabCacheKey(initiativeId, tab);
 		const cached = this.initiativeTabs.get().get(cacheKey);
 		if (cached?.loading || (!force && cached?.data && !cached.stale)) {
@@ -3475,8 +3940,15 @@ export class AgentLogbookStore {
 
 	protected async navigateToRoute(route: ViewerRoute) {
 		const generation = ++this.browserNavigationGeneration;
+		const previousActiveTenant = getActiveTenant();
 		const scopeChanged = route.tenantId !== this.selectedTenant.get() || route.projectId !== this.selectedProjectId.get();
 		this.selectedTenant.set(route.tenantId);
+		if (route.tenantId) {
+			setActiveTenant(route.tenantId, { persist: this.tenantById.get().has(route.tenantId) });
+			if (route.tenantId !== previousActiveTenant) {
+				this.reloadActiveTheme();
+			}
+		}
 		this.selectedProjectId.set(route.projectId);
 		if (scopeChanged) {
 			this.resetScopeDetail();
@@ -3560,6 +4032,10 @@ export class AgentLogbookStore {
 		this.projectDebtCache.set({ data: null, error: null, loading: false });
 		this.projectContextCache.set({ data: null, error: null, loading: false });
 		this.projectGraphCache.set({ data: null, error: null, loading: false });
+		this.projectOrchestrationRunsCache.set({ data: null, error: null, loading: false });
+		this.initiativeOrchestrationRunsCache.set(new Map());
+		this.pendingProjectOrchestrationRefresh = false;
+		this.pendingInitiativeOrchestrationRefresh.clear();
 		this.planEntryPages.set(new Map());
 		this.issueCommentPages.set(new Map());
 		this.initiativeDetails.set(new Map());
@@ -3619,6 +4095,10 @@ export class AgentLogbookStore {
 				// Events can be lost while the stream is down, so load the summary again.
 				dropped = false;
 				this.refreshProjectSummaryInBackground();
+				const selectedInitiativeId = this.selectedInitiativeId.get();
+				if (selectedInitiativeId && (this.initTab.get() === "runs" || this.initiativeOrchestrationRunsCache.get().has(selectedInitiativeId))) {
+					void this.loadInitiativeOrchestrationRuns(selectedInitiativeId, true);
+				}
 			}
 		};
 		this.events.onmessage = (message) => {
@@ -3628,6 +4108,18 @@ export class AgentLogbookStore {
 			dropped = true;
 			this.liveSyncStatus.set(source.readyState === 2 ? "offline" : "reconnecting");
 			this.syncLabel.set("reconnecting");
+			const cachedOrchestration = this.projectOrchestrationRunsCache.get();
+			if (cachedOrchestration.data) {
+				this.projectOrchestrationRunsCache.set({ ...cachedOrchestration, stale: true });
+			}
+			const cachedInitiativeRuns = this.initiativeOrchestrationRunsCache.get();
+			if (cachedInitiativeRuns.size > 0) {
+				const staleInitiativeRuns = new Map<string, CachedProjectOrchestrationRuns>();
+				for (const [initiativeId, entry] of cachedInitiativeRuns) {
+					staleInitiativeRuns.set(initiativeId, entry.data ? { ...entry, stale: true } : entry);
+				}
+				this.initiativeOrchestrationRunsCache.set(staleInitiativeRuns);
+			}
 			this.startPolling();
 		};
 	}
@@ -3764,6 +4256,25 @@ export class AgentLogbookStore {
 			handled = true;
 		}
 
+		if (event.category === "orchestration") {
+			const cached = this.projectOrchestrationRunsCache.get();
+			if (cached.data) {
+				this.projectOrchestrationRunsCache.set({ ...cached, stale: true });
+			}
+			void this.loadProjectOrchestrationRuns(true);
+
+			for (const initiativeId of event.affectedInitiativeIds ?? []) {
+				const cachedInitiativeRuns = this.initiativeOrchestrationRunsCache.get().get(initiativeId);
+				if (cachedInitiativeRuns) {
+					this.setInitiativeOrchestrationRunsCache(initiativeId, { ...cachedInitiativeRuns, stale: true });
+				}
+				if (this.selectedInitiativeId.get() === initiativeId) {
+					void this.loadInitiativeOrchestrationRuns(initiativeId, true);
+				}
+			}
+			handled = true;
+		}
+
 		if (event.category === "relation") {
 			for (const entityId of event.affectedEntityIds ?? []) {
 				const entityDetail = this.entityDetails.get().get(entityId);
@@ -3801,15 +4312,16 @@ export class AgentLogbookStore {
 			}
 
 			for (const [cacheKey, cached] of this.initiativeTabs.get()) {
-				const tab = cacheKey.slice(`${initiativeId}:`.length) as Exclude<InitiativeTab, "overview">;
+				const tab = cacheKey.slice(`${initiativeId}:`.length) as Exclude<InitiativeTab, "overview" | "runs">;
 				if (cacheKey.startsWith(`${initiativeId}:`) && affectedTabs.has(tab)) {
 					this.setInitiativeTabCache(cacheKey, { ...cached, stale: true });
 					handled = true;
 				}
 			}
 
-			if (this.selectedInitiativeId.get() === initiativeId && this.initTab.get() !== "overview" && affectedTabs.has(this.initTab.get() as Exclude<InitiativeTab, "overview">)) {
-				void this.loadInitiativeTab(initiativeId, this.initTab.get() as Exclude<InitiativeTab, "overview">, true);
+			const currentTab = this.initTab.get();
+			if (this.selectedInitiativeId.get() === initiativeId && currentTab !== "overview" && currentTab !== "runs" && affectedTabs.has(currentTab)) {
+				void this.loadInitiativeTab(initiativeId, currentTab, true);
 				handled = true;
 			}
 		}
@@ -3840,9 +4352,17 @@ export class AgentLogbookStore {
 		return new InstructionRequestError(failure.error ?? `Request failed with status ${response.status}.`, failure.data);
 	}
 
-	protected async fetchJson<T>(resourcePath: string): Promise<T> {
+	protected fetchWithTenant(input: string, init: RequestInit = {}): Promise<Response> {
+		const headers = buildTenantHeaders(this.selectedTenant.get(), init.headers);
+		return fetch(input, { ...init, headers });
+	}
+
+	protected async fetchJson<T>(resourcePath: string, options: { includeTenantHeader?: boolean } = {}): Promise<T> {
 		const separator = resourcePath.includes("?") ? "&" : "?";
-		const response = await fetch(`${resourcePath}${separator}ts=${Date.now()}`, { cache: "no-store" });
+		const url = `${resourcePath}${separator}ts=${Date.now()}`;
+		const response = options.includeTenantHeader === false
+			? await fetch(url, { cache: "no-store" })
+			: await this.fetchWithTenant(url, { cache: "no-store" });
 		if (!response.ok) {
 			throw new Error(`Request failed for ${resourcePath}`);
 		}
@@ -4043,7 +4563,14 @@ export class AgentLogbookStore {
 		if (normalizedRoute.initiativeId !== this.selectedInitiativeId.get()) {
 			this.cancelInitiativeTabPrefetch();
 		}
+		const previousActiveTenant = getActiveTenant();
 		this.selectedTenant.set(normalizedRoute.tenantId);
+		if (normalizedRoute.tenantId) {
+			setActiveTenant(normalizedRoute.tenantId, { persist: this.tenantById.get().has(normalizedRoute.tenantId) });
+			if (loadData && normalizedRoute.tenantId !== previousActiveTenant) {
+				this.reloadActiveTheme();
+			}
+		}
 		this.selectedProjectId.set(normalizedRoute.projectId);
 		this.activeSection.set(normalizedRoute.section);
 		this.selectedId.set(normalizedRoute.entityId);
@@ -4085,12 +4612,16 @@ export class AgentLogbookStore {
 			void this.loadProjectContext();
 		} else if (normalizedRoute.section === "graph") {
 			void this.loadProjectGraph();
+		} else if (normalizedRoute.section === "orchestration") {
+			void this.loadProjectOrchestrationRuns();
 		}
 		return normalizedRoute;
 	}
 
 	protected writeRoute(route: ViewerRoute, replace = false) {
 		this.browserNavigationGeneration += 1;
+		this.navigationGeneration += 1;
+		this.navigationPending.set(false);
 		const historyPosition = this.readHistoryPosition();
 		if (!replace && historyPosition === null) {
 			window.history.replaceState({ ...window.history.state, agentLogbookRoutePosition: this.routeHistoryPosition }, "");

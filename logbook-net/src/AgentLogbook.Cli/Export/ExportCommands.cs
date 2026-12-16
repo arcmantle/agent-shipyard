@@ -24,9 +24,9 @@ internal static class ExportSpecs
 		"export",
 		"Export a project archive, or an initiative Markdown report.",
 		[
-			"alog export <initiativeId> [--output <path>] [--force]",
-			"alog export project [--output <path>] [--include-instructions] [--force]",
-			"alog export <initiativeId|project> --single-file [--output <file>]",
+			"alog export <initiativeId> [--output <path>] [--tenant <name>] [--force]",
+			"alog export project [--output <path>] [--tenant <name>] [--include-instructions] [--force]",
+			"alog export <initiativeId|project> --single-file [--output <file>] [--tenant <name>]",
 		],
 		Positionals: [new PositionalSpec("initiativeId|project", "One initiative ID, or `project` for the current project.", Required: true)],
 		Options:
@@ -35,6 +35,7 @@ internal static class ExportSpecs
 			new OptionSpec("--single-file", "Emit one markdown document instead of a grouped folder export. Without `--output`, prints to stdout."),
 			new OptionSpec("--force", "Replace an existing archive. Project export refuses unrelated directories."),
 			new OptionSpec("--include-instructions", "Include personal instruction bodies and history in a project archive."),
+			new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant."),
 		],
 		Examples:
 		[
@@ -62,9 +63,13 @@ internal static class ExportSpecs
 	public static CommandSpec Import { get; } = new(
 		"import",
 		"Restore a project archive to an empty destination.",
-		["alog import <archive-directory> [--include-instructions]"],
+		["alog import <archive-directory> [--tenant <name>] [--include-instructions]"],
 		Positionals: [new PositionalSpec("archive-directory", "A directory created by export project.", Required: true)],
-		Options: [new OptionSpec("--include-instructions", "Accept personal instructions from the archive.")],
+		Options:
+		[
+			new OptionSpec("--include-instructions", "Accept personal instructions from the archive."),
+			new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant."),
+		],
 		Examples: ["alog import ./project-export"],
 		Notes:
 		[
@@ -100,7 +105,7 @@ internal sealed class ExportCommand : EntityCommand
 		}
 
 		var workingDirectory = invocation.Runtime.WorkingDirectory;
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken);
+		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, tenant: Option(invocation, "--tenant"));
 		if (target == "project")
 		{
 			if (singleFile)
@@ -189,7 +194,7 @@ internal sealed class ImportCommand : EntityCommand, IHiddenOptionsCommand
 		}
 
 		// An empty selector keeps the call from registering the workspace project before the empty-tenant check.
-		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, projectIdentity: "");
+		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, projectIdentity: "", tenant: Option(invocation, "--tenant"));
 		var counts = await store.RestoreProjectBundleAsync(archive.Bundle, cancellationToken);
 		var projectReference = archive.Bundle.Chains.Entities.First(chain => chain.Head.Id == archive.Manifest.ProjectId).Head.Reference;
 		PrintInline(

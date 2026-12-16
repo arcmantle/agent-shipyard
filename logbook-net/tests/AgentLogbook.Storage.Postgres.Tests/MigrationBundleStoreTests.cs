@@ -226,4 +226,178 @@ public class MigrationBundleStoreTests
 		var error = await Assert.ThrowsAsync<SynchronizeException>(failing);
 		await Assert.That(error!.Message).IsEqualTo("The restore target already contains records. Restore only into an empty tenant.");
 	}
+
+	[Test]
+	public async Task Copy_adds_one_project_into_a_tenant_with_existing_projects_and_instructions_and_copies_instructions_only_when_included()
+	{
+		await using var runtime = await StartAsync();
+		var (projectId, issueId) = await FillSourceAsync(runtime);
+		var sourceInstructions = SomeInstructions();
+		var sourceExport = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = sourceInstructions };
+		var sourceCountsBefore = await MigrationBundleStore.CountAsync(runtime, Source);
+
+		// Target already has another project and pre-existing personal instructions (as created by `tenant add`).
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Target, "ExistingTargetProject");
+		await EntityStore.CreateAsync(runtime, Target, "ExistingTargetProject", Actor, new CreateEntityRequest { Kind = "issue", Title = "Existing target issue" });
+		var existingTargetCounts = await MigrationBundleStore.CountAsync(runtime, Target);
+
+		// Copy without instructions.
+		var projectBundle = ProjectBundle.Select(sourceExport, projectId, includeInstructions: false);
+		var copiedCounts = await MigrationBundleStore.CopyAsync(runtime, Target, projectBundle, "owner-a");
+
+		await Assert.That(copiedCounts).IsEqualTo(MigrationRecordCounts.Of(projectBundle));
+		await Assert.That(copiedCounts.InstructionOverrides).IsEqualTo(0);
+		await Assert.That((await MigrationBundleStore.ExportAsync(runtime, Target, "owner-a")).Instructions.Count).IsEqualTo(0);
+
+		// Both the existing target project and the copied project are present in target.
+		var targetExport = await MigrationBundleStore.ExportAsync(runtime, Target, "owner-a");
+		await Assert.That(targetExport.Chains.Entities.Any(chain => chain.Head.Title == "Existing target issue")).IsTrue();
+		await Assert.That(targetExport.Chains.Entities.Any(chain => chain.Head.Id == issueId)).IsTrue();
+		await Assert.That(targetExport.Chains.Entities.Any(chain => chain.Head.Title == "Excluded issue")).IsFalse();
+		await Assert.That((await MigrationBundleStore.CountAsync(runtime, Target)).Entities).IsEqualTo(existingTargetCounts.Entities + copiedCounts.Entities);
+
+		// Source is unchanged.
+		await Assert.That(await MigrationBundleStore.CountAsync(runtime, Source)).IsEqualTo(sourceCountsBefore);
+
+		// Refuses when the target project already exists (by ID).
+		var duplicate = async () => await MigrationBundleStore.CopyAsync(runtime, Target, projectBundle, "owner-a");
+		await Assert.That((await Assert.ThrowsAsync<SynchronizeException>(duplicate))!.Message).Contains("already exists");
+
+		// Copy a second project WITH instructions into a tenant that already has instructions.
+		var otherProjectId = sourceExport.Chains.Entities.Single(chain => chain.Head.Kind == "project" && chain.Head.Title == "Other").Head.Id;
+		var otherBundle = ProjectBundle.Select(sourceExport, otherProjectId, includeInstructions: true);
+		var otherCopiedCounts = await MigrationBundleStore.CopyAsync(runtime, Target, otherBundle, "owner-a");
+		await Assert.That(otherCopiedCounts).IsEqualTo(MigrationRecordCounts.Of(otherBundle));
+		await Assert.That(otherCopiedCounts.InstructionOverrides).IsEqualTo(1);
+		await Assert.That(otherCopiedCounts.InstructionPersonalFragments).IsEqualTo(1);
+		await Assert.That(otherCopiedCounts.InstructionHistory).IsEqualTo(2);
+	}
+
+	[Test]
+	public async Task Copy_moves_a_whole_tenant_bundle_and_refuses_when_a_project_conflicts()
+	{
+		await using var runtime = await StartAsync();
+		await FillSourceAsync(runtime);
+		// Initialize target with untouched bootstrap PROJ0/EPIC0.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.InitializeAsync(runtime, Target, null);
+		var targetBefore = await MigrationBundleStore.ExportAsync(runtime, Target);
+		var sourceExport = await MigrationBundleStore.ExportAsync(runtime, Source);
+		var withoutInstructions = sourceExport with { Instructions = MigrationInstructions.Empty };
+
+		var copiedCounts = await MigrationBundleStore.CopyAsync(runtime, Target, withoutInstructions, "owner-a");
+
+		await Assert.That(copiedCounts).IsEqualTo(MigrationRecordCounts.Of(LocalTenantCopy.StripRedundantBootstrap(withoutInstructions, targetBefore)));
+		var targetExport = await MigrationBundleStore.ExportAsync(runtime, Target);
+		await Assert.That(targetExport.Chains.Entities.Any(chain => chain.Head.Title == "Initiative")).IsTrue();
+		await Assert.That(targetExport.Chains.Entities.Any(chain => chain.Head.Title == "Excluded issue")).IsTrue();
+
+		// Copying again fails with a conflict.
+		var again = async () => await MigrationBundleStore.CopyAsync(runtime, Target, withoutInstructions, "owner-a");
+		await Assert.That((await Assert.ThrowsAsync<SynchronizeException>(again))!.Message).Contains("already exists");
+	}
+
+	[Test]
+	public async Task Copy_with_instructions_replaces_overlapping_keys_without_stale_revisions_and_keeps_unrelated_target_instructions()
+	{
+		static string Hash(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+
+		await using var runtime = await StartAsync();
+		var (projectId, _) = await FillSourceAsync(runtime);
+		var sourceInstructions = SomeInstructions();
+		var sourceExport = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = sourceInstructions };
+
+		// Pre-populate Target with an unrelated item_key AND overlapping item_keys at higher revisions than Source.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Target, "ExistingTargetProject");
+		var targetSeed = (await MigrationBundleStore.ExportAsync(runtime, Target)) with
+		{
+			Instructions = new MigrationInstructions(
+				[
+					new("skill/review", "skill", "Target rev 3.\n", 3, Hash("Target rev 3.\n"), "1.0.0"),
+					new("skill/target-only", "skill", "Target only.\n", 1, Hash("Target only.\n"), "1.0.0"),
+				],
+				[
+					new("fragment/note", 1, "Target note 1.\n", Hash("Target note 1.\n"), false),
+					new("fragment/note", 2, "Target note 2.\n", Hash("Target note 2.\n"), false),
+					new("fragment/target-only", 1, "Target frag.\n", Hash("Target frag.\n"), false),
+				],
+				[
+					new("skill/review", 1, "skill", "Default.\n", Hash("Default.\n"), "1.0.0", true),
+					new("skill/review", 2, "skill", "Target rev 2.\n", Hash("Target rev 2.\n"), "1.0.0", false),
+					new("skill/review", 3, "skill", "Target rev 3.\n", Hash("Target rev 3.\n"), "1.0.0", false),
+					new("skill/target-only", 1, "skill", "Target only.\n", Hash("Target only.\n"), "1.0.0", false),
+				]),
+		};
+		await MigrationBundleStore.CopyAsync(runtime, Target, new MigrationBundle(
+			new CanonicalChainBundle([], [], [], [], [], [], []), [], [], [], targetSeed.Instructions), "owner-a");
+
+		var projectBundle = ProjectBundle.Select(sourceExport, projectId, includeInstructions: true);
+		var copiedCounts = await MigrationBundleStore.CopyAsync(runtime, Target, projectBundle, "owner-a");
+
+		await Assert.That(copiedCounts).IsEqualTo(MigrationRecordCounts.Of(projectBundle));
+
+		var targetInstructions = (await MigrationBundleStore.ExportAsync(runtime, Target, "owner-a")).Instructions;
+		await Assert.That(targetInstructions.Overrides.Single(row => row.ItemKey == "skill/review").Revision).IsEqualTo(2);
+		await Assert.That(targetInstructions.History.Where(row => row.ItemKey == "skill/review").Select(row => row.Revision).ToArray()).IsEquivalentTo([1, 2]);
+		await Assert.That(targetInstructions.PersonalFragments.Where(row => row.ItemKey == "fragment/note").Select(row => row.Revision).ToArray()).IsEquivalentTo([1]);
+		await Assert.That(targetInstructions.Overrides.Any(row => row.ItemKey == "skill/target-only")).IsTrue();
+		await Assert.That(targetInstructions.History.Any(row => row.ItemKey == "skill/target-only")).IsTrue();
+		await Assert.That(targetInstructions.PersonalFragments.Any(row => row.ItemKey == "fragment/target-only")).IsTrue();
+	}
+
+	[Test]
+	public async Task Copy_whole_tenant_with_untouched_source_bootstrap_into_target_with_authored_PROJ0_strips_bootstrap_and_matches_counts()
+	{
+		await using var runtime = await StartAsync();
+		// Target has authored records under PROJ0.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.InitializeAsync(runtime, Target, null);
+		await EntityStore.CreateAsync(runtime, Target, null, Actor, new CreateEntityRequest { Kind = "issue", Title = "Target PROJ0 issue" });
+		var targetBefore = await MigrationBundleStore.ExportAsync(runtime, Target);
+
+		// Source has untouched bootstrap PROJ0/EPIC0 plus another project.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.InitializeAsync(runtime, Source, null);
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, Project);
+		await EntityStore.CreateAsync(runtime, Source, Project, Actor, new CreateEntityRequest { Kind = "issue", Title = "Source Portable issue" });
+		var sourceExport = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = MigrationInstructions.Empty };
+
+		var copiedCounts = await MigrationBundleStore.CopyAsync(runtime, Target, sourceExport, "owner-a");
+		var expected = MigrationRecordCounts.Of(LocalTenantCopy.StripRedundantBootstrap(sourceExport, targetBefore));
+
+		await Assert.That(copiedCounts).IsEqualTo(expected);
+		var targetAfter = await MigrationBundleStore.ExportAsync(runtime, Target);
+		await Assert.That(targetAfter.Chains.Entities.Any(chain => chain.Head.Title == "Target PROJ0 issue")).IsTrue();
+		await Assert.That(targetAfter.Chains.Entities.Any(chain => chain.Head.Title == "Source Portable issue")).IsTrue();
+	}
+
+	[Test]
+	public async Task Copy_counts_default_context_revision_entries_when_PROJ0_is_absent_from_the_bundle()
+	{
+		await using var runtime = await StartAsync();
+		// Target has authored records under PROJ0 whose revision entries must not pollute the copied count.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.InitializeAsync(runtime, Target, null);
+		await EntityStore.CreateAsync(runtime, Target, null, Actor, new CreateEntityRequest { Kind = "issue", Title = "Target PROJ0 issue" });
+
+		// Source has a project and a shared "default" context + term, without PROJ0 in the bundle.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, Project);
+		await EntityStore.CreateAsync(runtime, Source, Project, Actor, new CreateEntityRequest { Kind = "issue", Title = "Source issue" });
+		await EntityStore.UpsertContextAsync(runtime, Source, null, Actor, new UpsertContextRequest(null, "Shared Language", "Global terms.", null, null, null));
+		await EntityStore.DefineContextTermAsync(runtime, Source, null, Actor, new DefineContextTermRequest(null, "Order", "A request.", [], null, null, null));
+		var sourceExport = (await MigrationBundleStore.ExportAsync(runtime, Source)) with { Instructions = MigrationInstructions.Empty };
+
+		var seededProjectId = AgentLogbook.Core.Identity.StableIdentity.DeriveEntity(AgentLogbook.Core.Identity.ReferenceKind.Project, "PROJ0").StableId;
+		var seededEpicId = AgentLogbook.Core.Identity.StableIdentity.DeriveEntity(AgentLogbook.Core.Identity.ReferenceKind.Epic, "EPIC0").StableId;
+		var bundleWithoutProj0 = sourceExport with
+		{
+			Chains = sourceExport.Chains with
+			{
+				Entities = [.. sourceExport.Chains.Entities.Where(chain => chain.Head.Id != seededProjectId && chain.Head.Id != seededEpicId)],
+			},
+			Relations = [.. sourceExport.Relations.Where(relation => !(relation.FromId == seededProjectId && relation.ToId == seededEpicId && relation.Type == "contains"))],
+		};
+
+		var copiedCounts = await MigrationBundleStore.CopyAsync(runtime, Target, bundleWithoutProj0, "owner-a");
+
+		await Assert.That(copiedCounts.Contexts).IsEqualTo(1);
+		await Assert.That(copiedCounts.ContextTerms).IsEqualTo(1);
+		await Assert.That(copiedCounts).IsEqualTo(MigrationRecordCounts.Of(bundleWithoutProj0));
+	}
 }

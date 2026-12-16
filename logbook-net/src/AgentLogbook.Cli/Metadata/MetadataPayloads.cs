@@ -26,7 +26,7 @@ public static class MetadataPayloads
 		"Use `alog tool --list` to list the MCP tools that read and write tracker records, and `alog tool <tool> --schema` for the input of one tool.",
 		"Use `alog tool resource_list '{\"request\":{\"requests\":[{\"resource\":\"context\",\"view\":\"directory\"}]}}'` to read the current project's shared glossary plus initiative-scoped discovery.",
 		"Use `alog current-tenant --json` to see which workspace-derived tenant the CLI will use by default.",
-		"Use `alog list-tenants --json` to inspect all tenant namespaces present in the selected database before switching or deleting one.",
+		"Use `alog tenant list --json` to inspect all registered local tenants, their databases, and their state.",
 		"Use `alog tool tenant_rename '{\"previousTenantId\":\"<tenantId>\",\"newTenantId\":\"<newTenantId>\"}'` to normalize a tenant namespace without deleting and recreating it.",
 		"Use `alog tool body_backfill_inspect '{}'` to see which bodies a backfill would fill, then `alog tool body_backfill` with the confirmation token to fill missing issue, PRD, and user story bodies from existing tracker metadata.",
 		"Use `alog tool resource_show '{\"request\":{\"requests\":[{\"resource\":\"context\"}]}}'` to read only the shared glossary.",

@@ -48,6 +48,16 @@ internal static class ProjectChangeEvents
 		"defineContextTerm", "forgetContextTerm", "restoreContextRevision", "restoreContextTermRevision", "upsertContext",
 	};
 
+	private static readonly HashSet<string> OrchestrationEventMethods = new(StringComparer.Ordinal)
+	{
+		OrchestrationRpc.StartRunMethod,
+		OrchestrationRpc.UpdateRunMethod,
+		OrchestrationRpc.FinishRunMethod,
+		OrchestrationRpc.StopRunMethod,
+		OrchestrationRpc.StartSubRunMethod,
+		OrchestrationRpc.FinishSubRunMethod,
+	};
+
 	private static readonly HashSet<string> WorkspaceEventMethods = new(StringComparer.Ordinal)
 	{
 		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod,
@@ -55,13 +65,13 @@ internal static class ProjectChangeEvents
 
 	private static readonly HashSet<string> BulkEventMethods = new(StringComparer.Ordinal)
 	{
-		"applyRelations", TenantAdminRpc.DeleteMethod, "importCanonicalChains", "importMigrationBundle", TenantAdminRpc.RenameMethod, "restoreProjectBundle",
+		"applyRelations", TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, "copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", TenantAdminRpc.RenameMethod, "restoreProjectBundle",
 	};
 
 	private static readonly HashSet<string> TenantWideMethods = new(StringComparer.Ordinal)
 	{
-		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod, TenantAdminRpc.DeleteMethod, TenantAdminRpc.RenameMethod,
-		"importCanonicalChains", "importMigrationBundle", "restoreProjectBundle",
+		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod, TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, TenantAdminRpc.RenameMethod,
+		"copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", "restoreProjectBundle",
 	};
 
 	private static readonly HashSet<string> RpcBroadcastMethods = new(
@@ -70,6 +80,7 @@ internal static class ProjectChangeEvents
 			.Concat(PlanEntryEventMethods)
 			.Concat(RelationEventMethods)
 			.Concat(ContextEventMethods)
+			.Concat(OrchestrationEventMethods)
 			.Concat(WorkspaceEventMethods)
 			.Concat(BulkEventMethods)
 			.Append(IssueBreakdownRpc.ApproveMethod),
@@ -102,6 +113,7 @@ internal static class ProjectChangeEvents
 		WorkspaceRpc.CreateProjectMethod => BoolOf(result?["created"]) != false,
 		TenantAdminRpc.RenameMethod => BoolOf(result?["renamed"]) != false,
 		TenantAdminRpc.DeleteMethod => BoolOf(result?["removed"]) != false,
+		TenantAdminRpc.DeleteProjectMethod => BoolOf(result?["removed"]) != false,
 		_ => true,
 	};
 
@@ -150,6 +162,7 @@ internal static class ProjectChangeEvents
 		var affectedEntityIds = new List<string>();
 		var affectedEntityKinds = new List<string>();
 		string? relationType = null;
+		string? directInitiativeId = null;
 		var resolveScopes = true;
 
 		if (EntityEventMethods.Contains(method))
@@ -198,6 +211,26 @@ internal static class ProjectChangeEvents
 			var contextOutput = output["context"] as JsonObject;
 			affectedEntityIds = StringValues(contextOutput?["scopeEntityId"], input["scopeRef"]);
 		}
+		else if (OrchestrationEventMethods.Contains(method))
+		{
+			category = "orchestration";
+			directInitiativeId = StringOf(output["initiativeId"]);
+			var initiativeId = directInitiativeId ?? StringOf(input["initiativeId"]);
+			if (initiativeId is null && StringValues(output["runId"], input["runId"]).FirstOrDefault() is { } runId)
+			{
+				try
+				{
+					directInitiativeId = StringOf((await scope.CallAsync(OrchestrationRpc.GetRunMethod, new JsonObject { ["runId"] = runId }))?["initiativeId"]);
+					initiativeId = directInitiativeId;
+				}
+				catch (Exception exception) when (exception is not OperationCanceledException || !scope.CancellationToken.IsCancellationRequested)
+				{
+					// Continue with any issue scope if the orchestration run lookup is unavailable.
+				}
+			}
+
+			affectedEntityIds = StringValues(initiativeId is null ? null : JsonValue.Create(initiativeId), output["issueId"], input["issueId"]);
+		}
 		else if (method == IssueBreakdownRpc.ApproveMethod)
 		{
 			category = "entity";
@@ -221,6 +254,11 @@ internal static class ProjectChangeEvents
 		var (resolvedRootIds, scopeKinds, initiativeIds) = resolveScopes && affectedEntityIds.Count > 0
 			? await ResolveEntityScopesAsync(scope, affectedEntityIds)
 			: ([], [], []);
+		if (directInitiativeId is { Length: > 0 } && !initiativeIds.Contains(directInitiativeId, StringComparer.Ordinal))
+		{
+			initiativeIds.Add(directInitiativeId);
+		}
+
 		var allEntityIds = resolvedRootIds.Concat(affectedEntityIds).Distinct(StringComparer.Ordinal).ToList();
 		var allKinds = affectedEntityKinds.Concat(scopeKinds).Distinct(StringComparer.Ordinal).ToList();
 		var affectsProjectSummary = category switch

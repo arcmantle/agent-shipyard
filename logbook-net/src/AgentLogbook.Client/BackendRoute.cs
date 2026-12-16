@@ -17,8 +17,8 @@ public enum BackendRouteSource
 	SavedLogin,
 }
 
-/// <summary>Where one process sends its storage requests and the token it sends, if any.</summary>
-public sealed record BackendRoute(Uri BaseUrl, string? BearerToken, BackendRouteSource Source);
+/// <summary>Where one process sends its storage requests, the token it sends, and the local tenant it selects, if any.</summary>
+public sealed record BackendRoute(Uri BaseUrl, string? BearerToken, BackendRouteSource Source, string? Tenant = null);
 
 /// <summary>
 /// Chooses the backend of the process. It never changes the saved login selection or the user discovery file, so an override cannot change
@@ -44,6 +44,7 @@ public static class BackendRouter
 		ShipyardLogbookFolder folder,
 		HttpClient? probeClient = null,
 		SavedLoginRouting? savedLogins = null,
+		string? tenant = null,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
@@ -52,21 +53,22 @@ public static class BackendRouter
 		var configured = getEnvironmentVariable(ApiUrlVariable);
 		if (!string.IsNullOrWhiteSpace(configured))
 		{
-			return new BackendRoute(ParseOverride(configured.Trim()), null, BackendRouteSource.ProcessOverride);
+			return new BackendRoute(ParseOverride(configured.Trim()), null, BackendRouteSource.ProcessOverride, tenant);
 		}
 
 		if (savedLogins is not null && await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken) is { } remote)
 		{
 			var fresh = await SavedLoginRefresh.EnsureFreshAsync(remote, savedLogins, cancellationToken);
-			return new BackendRoute(new Uri(fresh.ServiceUrl), fresh.AccessToken, BackendRouteSource.SavedLogin);
+			return new BackendRoute(new Uri(fresh.ServiceUrl), fresh.AccessToken, BackendRouteSource.SavedLogin, tenant);
 		}
 
-		return await ResolveLocalAsync(folder, probeClient, cancellationToken);
+		return await ResolveLocalAsync(folder, probeClient, tenant, cancellationToken);
 	}
 
 	private static async Task<BackendRoute> ResolveLocalAsync(
 		ShipyardLogbookFolder folder,
 		HttpClient? probeClient,
+		string? tenant,
 		CancellationToken cancellationToken)
 	{
 		var discovery = LocalApiDiscovery.Read(folder);
@@ -86,7 +88,7 @@ public static class BackendRouter
 			throw failure;
 		}
 
-		return new BackendRoute(url, null, BackendRouteSource.LocalLogin);
+		return new BackendRoute(url, null, BackendRouteSource.LocalLogin, tenant);
 	}
 
 	private static Uri ParseOverride(string value)

@@ -24,6 +24,9 @@ public static class RpcWire
 	/// <summary>The request header that correlates a write with the browser cache update that started it.</summary>
 	public const string CorrelationIdHeader = "x-agent-logbook-correlation-id";
 
+	/// <summary>The request header that selects the registered local tenant.</summary>
+	public const string TenantHeader = "x-agent-logbook-tenant";
+
 	/// <summary>
 	/// Settings for the typed parameters and results: camelCase names, and a null stays a JSON <c>null</c>
 	/// (the wire contract has fields such as <c>category: null</c>).

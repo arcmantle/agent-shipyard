@@ -6,6 +6,7 @@ using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
+using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
@@ -29,8 +30,12 @@ internal static class CloudSpecs
 	public static CommandSpec Migrate { get; } = new(
 		"cloud migrate",
 		"Move the whole local tenant into the empty tenant of the active remote saved login.",
-		["alog cloud migrate [--dry-run]"],
-		Options: [new OptionSpec("--dry-run", "Report what would move without changing the cloud.")],
+		["alog cloud migrate [--tenant <name>] [--dry-run]"],
+		Options:
+		[
+			new OptionSpec("--dry-run", "Report what would move without changing the cloud."),
+			new OptionSpec("--tenant <name>", "Export this registered local tenant instead of the default tenant."),
+		],
 		Examples: ["alog cloud migrate --dry-run", "alog cloud migrate"],
 		Notes:
 		[
@@ -62,6 +67,9 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 		// The migration moves the whole tenant, so a folder with no project is fine here: the identity is optional.
 		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable)?.Identity;
+		var tenant = Option(invocation, "--tenant")
+			?? (identity is not null ? new ProjectMap(folder).TenantOf(identity) : null)
+			?? LocalTenantRegistry.DefaultTenantName;
 
 		var savedLogins = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
 		var remote = await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken)
@@ -70,14 +78,14 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var destination = await SavedLoginRefresh.EnsureFreshAsync(remote, savedLogins, cancellationToken);
 
 		// No saved logins are given, so the route is the process override or the local login, never the destination.
-		var source = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, cancellationToken: cancellationToken);
+		var source = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: tenant, cancellationToken: cancellationToken);
 		var destinationUrl = new Uri(destination.ServiceUrl);
 		if (Uri.Compare(source.BaseUrl, destinationUrl, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0)
 		{
 			throw new SynchronizeException($"The source and the destination are the same service ({destination.ServiceUrl}). Unset {BackendRouter.ApiUrlVariable} to read the local login.");
 		}
 
-		using var local = new HttpStore(new HttpStoreOptions { BaseUrl = source.BaseUrl, BearerToken = source.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
+		using var local = new HttpStore(new HttpStoreOptions { BaseUrl = source.BaseUrl, BearerToken = source.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = source.Tenant });
 		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
 
 		var bundle = await local.ExportMigrationBundleAsync(cancellationToken);

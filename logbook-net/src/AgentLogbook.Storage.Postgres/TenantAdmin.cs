@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.Rpc;
 using Dapper;
 using Npgsql;
@@ -131,6 +132,142 @@ public static class TenantAdmin
 		{
 			throw new TenantAdminException($"{operation} may only act on this store's own tenant ({ownTenantId}), not {requestedTenantId ?? "undefined"}.");
 		}
+	}
+
+	private static readonly Guid SeededProjectId = Guid.Parse(StableIdentity.DeriveEntity(ReferenceKind.Project, "PROJ0").StableId);
+
+	private sealed record ProjectTarget(Guid Id, string Reference, string Title);
+
+	/// <summary>Counts all records of one project in the tenant database without modifying anything.</summary>
+	/// <exception cref="TenantAdminException">The project selector is empty, not found, or ambiguous.</exception>
+	public static Task<ProjectDeletePreview> InspectProjectDeleteAsync(
+		NpgsqlDataSource dataSource, string ownTenantId, string? project, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(dataSource, ownTenantId, async (connection, transaction) =>
+		{
+			var target = await ResolveProjectAsync(connection, transaction, ownTenantId, project, cancellationToken);
+			var (counts, _, _) = await CountProjectRecordsAsync(connection, transaction, ownTenantId, target.Id, cancellationToken);
+			return new ProjectDeletePreview(target.Id.ToString(), target.Reference, target.Title, counts);
+		}, cancellationToken);
+
+	/// <summary>Deletes all records of one project in the tenant database inside a single transaction.</summary>
+	/// <exception cref="TenantAdminException">The project selector is empty, not found, or ambiguous.</exception>
+	public static Task<DeleteProjectResult> DeleteProjectAsync(
+		NpgsqlDataSource dataSource, string ownTenantId, string? project, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(dataSource, ownTenantId, async (connection, transaction) =>
+		{
+			var target = await ResolveProjectAsync(connection, transaction, ownTenantId, project, cancellationToken);
+			var (counts, entityIds, contextKeys) = await CountProjectRecordsAsync(connection, transaction, ownTenantId, target.Id, cancellationToken);
+			var parameters = new { tenantId = ownTenantId, projectId = target.Id, entityIds, contextKeys };
+
+			await connection.ExecuteAsync(new CommandDefinition(
+				"""
+				DELETE FROM revision_entries WHERE tenant_id = @tenantId AND project_id = @projectId;
+				DELETE FROM orchestration_sub_runs WHERE tenant_id = @tenantId AND run_id IN (SELECT id FROM orchestration_runs WHERE tenant_id = @tenantId AND project_id = @projectId);
+				DELETE FROM orchestration_runs WHERE tenant_id = @tenantId AND project_id = @projectId;
+				DELETE FROM plan_entry_references WHERE tenant_id = @tenantId AND (entity_id = ANY(@entityIds) OR plan_entry_id IN (SELECT id FROM plan_entries WHERE tenant_id = @tenantId AND plan_id = ANY(@entityIds)));
+				DELETE FROM plan_entry_supersessions WHERE tenant_id = @tenantId AND (plan_entry_id IN (SELECT id FROM plan_entries WHERE tenant_id = @tenantId AND plan_id = ANY(@entityIds)) OR superseded_entry_id IN (SELECT id FROM plan_entries WHERE tenant_id = @tenantId AND plan_id = ANY(@entityIds)));
+				DELETE FROM plan_entries WHERE tenant_id = @tenantId AND plan_id = ANY(@entityIds);
+				DELETE FROM issue_comment_references WHERE tenant_id = @tenantId AND (issue_id = ANY(@entityIds) OR comment_id IN (SELECT id FROM issue_comments WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds)));
+				DELETE FROM issue_comments WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds);
+				DELETE FROM context_terms WHERE tenant_id = @tenantId AND context_key = ANY(@contextKeys);
+				DELETE FROM contexts WHERE tenant_id = @tenantId AND key = ANY(@contextKeys);
+				DELETE FROM relations WHERE tenant_id = @tenantId AND (from_id = ANY(@entityIds) OR to_id = ANY(@entityIds));
+				DELETE FROM completion_observations WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds);
+				DELETE FROM issue_breakdown_drafts WHERE tenant_id = @tenantId AND target_id = ANY(@entityIds);
+				DELETE FROM project_settings WHERE tenant_id = @tenantId AND project_id = @projectId;
+				DELETE FROM entities WHERE tenant_id = @tenantId AND id = ANY(@entityIds);
+				""",
+				parameters, transaction, cancellationToken: cancellationToken));
+
+			return new DeleteProjectResult(target.Id.ToString(), target.Reference, target.Title, counts, Removed: true);
+		}, cancellationToken);
+
+	private static async Task<ProjectTarget> ResolveProjectAsync(
+		NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, string? selector, CancellationToken cancellationToken)
+	{
+		var trimmed = selector?.Trim() ?? string.Empty;
+		if (trimmed.Length == 0)
+		{
+			throw new TenantAdminException("Project name must not be empty.");
+		}
+
+		var matches = (await connection.QueryAsync<ProjectTarget>(new CommandDefinition(
+			"""
+			SELECT id AS Id, reference AS Reference, title AS Title
+			FROM entities
+			WHERE tenant_id = @tenantId
+				AND kind = 'project'
+				AND NOT tombstone
+				AND (
+					lower(title) = lower(@selector)
+					OR lower(reference) = lower(@selector)
+					OR lower(coalesce(short_reference, '')) = lower(@selector)
+					OR lower(id::text) = lower(@selector)
+				)
+			ORDER BY id
+			""",
+			new { tenantId, selector = trimmed }, transaction, cancellationToken: cancellationToken))).AsList();
+
+		return matches.Count switch
+		{
+			0 => throw new TenantAdminException($"Project \"{trimmed}\" was not found in this tenant."),
+			1 => matches[0],
+			_ => throw new TenantAdminException(
+				$"Project \"{trimmed}\" matches more than one project ({string.Join(", ", matches.Select(match => match.Reference))}). Use a project reference instead."),
+		};
+	}
+
+	private static async Task<(ProjectDeleteCounts Counts, Guid[] EntityIds, string[] ContextKeys)> CountProjectRecordsAsync(
+		NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, Guid projectId, CancellationToken cancellationToken)
+	{
+		var entityIds = (await connection.QueryAsync<Guid>(new CommandDefinition(
+			"SELECT id FROM entities WHERE tenant_id = @tenantId AND (id = @projectId OR project_id = @projectId)",
+			new { tenantId, projectId }, transaction, cancellationToken: cancellationToken))).ToArray();
+
+		var projectContextKey = $"{ContextRpc.DefaultKey}:{projectId}";
+		var extraKeys = projectId == SeededProjectId
+			? new[] { projectContextKey, ContextRpc.DefaultKey, $"{ContextRpc.DefaultKey}:PROJ0" }
+			: new[] { projectContextKey };
+
+		var contextKeys = (await connection.QueryAsync<string>(new CommandDefinition(
+			"""
+			SELECT key
+			FROM contexts
+			WHERE tenant_id = @tenantId
+				AND (scope_entity_id = ANY(@entityIds) OR key = ANY(@extraKeys))
+			""",
+			new { tenantId, entityIds, extraKeys }, transaction, cancellationToken: cancellationToken))).ToArray();
+
+		var row = await connection.QuerySingleAsync<(long Relations, long ContextTerms, long IssueComments, long PlanEntries, long CompletionObservations, long RevisionEntries, long IssueBreakdownDrafts, long ProjectSettings, long OrchestrationRuns)>(
+			new CommandDefinition(
+				"""
+				SELECT
+					(SELECT COUNT(*) FROM relations WHERE tenant_id = @tenantId AND (from_id = ANY(@entityIds) OR to_id = ANY(@entityIds))) AS Relations,
+					(SELECT COUNT(*) FROM context_terms WHERE tenant_id = @tenantId AND context_key = ANY(@contextKeys)) AS ContextTerms,
+					(SELECT COUNT(*) FROM issue_comments WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds)) AS IssueComments,
+					(SELECT COUNT(*) FROM plan_entries WHERE tenant_id = @tenantId AND plan_id = ANY(@entityIds)) AS PlanEntries,
+					(SELECT COUNT(*) FROM completion_observations WHERE tenant_id = @tenantId AND issue_id = ANY(@entityIds)) AS CompletionObservations,
+					(SELECT COUNT(*) FROM revision_entries WHERE tenant_id = @tenantId AND project_id = @projectId) AS RevisionEntries,
+					(SELECT COUNT(*) FROM issue_breakdown_drafts WHERE tenant_id = @tenantId AND target_id = ANY(@entityIds)) AS IssueBreakdownDrafts,
+					(SELECT COUNT(*) FROM project_settings WHERE tenant_id = @tenantId AND project_id = @projectId) AS ProjectSettings,
+					(SELECT COUNT(*) FROM orchestration_runs WHERE tenant_id = @tenantId AND project_id = @projectId) AS OrchestrationRuns
+				""",
+				new { tenantId, projectId, entityIds, contextKeys }, transaction, cancellationToken: cancellationToken));
+
+		var counts = new ProjectDeleteCounts(
+			entityIds.Length,
+			(int)row.Relations,
+			contextKeys.Length,
+			(int)row.ContextTerms,
+			(int)row.IssueComments,
+			(int)row.PlanEntries,
+			(int)row.CompletionObservations,
+			(int)row.RevisionEntries,
+			(int)row.IssueBreakdownDrafts,
+			(int)row.ProjectSettings,
+			(int)row.OrchestrationRuns);
+
+		return (counts, entityIds, contextKeys);
 	}
 
 	private static async Task<TenantRecordCounts> CountRecordsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, CancellationToken cancellationToken)

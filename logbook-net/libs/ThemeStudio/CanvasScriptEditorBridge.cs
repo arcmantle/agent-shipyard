@@ -94,7 +94,7 @@ public sealed class CanvasScriptEditorBridge : IAsyncDisposable
 {
 	private static readonly UTF8Encoding Utf8NoBom = new(false);
 
-	private readonly IThemeStore store;
+	private readonly Func<string, IThemeStore> resolveStore;
 	private readonly ICanvasEditorLauncher launcher;
 	private readonly string folder;
 	private readonly Action<CanvasScriptSaved> onSaved;
@@ -111,8 +111,23 @@ public sealed class CanvasScriptEditorBridge : IAsyncDisposable
 		string folder,
 		Action<CanvasScriptSaved> onSaved,
 		TimeSpan? debounce = null)
+		: this(
+			store is null ? throw new ArgumentNullException(nameof(store)) : _ => store,
+			launcher,
+			folder,
+			onSaved,
+			debounce)
 	{
-		this.store = store ?? throw new ArgumentNullException(nameof(store));
+	}
+
+	public CanvasScriptEditorBridge(
+		Func<string, IThemeStore> resolveStore,
+		ICanvasEditorLauncher launcher,
+		string folder,
+		Action<CanvasScriptSaved> onSaved,
+		TimeSpan? debounce = null)
+	{
+		this.resolveStore = resolveStore ?? throw new ArgumentNullException(nameof(resolveStore));
 		this.launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
 		this.onSaved = onSaved ?? throw new ArgumentNullException(nameof(onSaved));
 		if (string.IsNullOrWhiteSpace(folder))
@@ -137,7 +152,7 @@ public sealed class CanvasScriptEditorBridge : IAsyncDisposable
 		string notifyKey,
 		CancellationToken cancellationToken)
 	{
-		var script = await store.GetCanvasScriptAsync(ownerId, scriptId, cancellationToken);
+		var script = await resolveStore(notifyKey).GetCanvasScriptAsync(ownerId, scriptId, cancellationToken);
 		if (script is null)
 		{
 			return null;
@@ -258,13 +273,14 @@ public sealed class CanvasScriptEditorBridge : IAsyncDisposable
 					return;
 				}
 
-				var script = await store.GetCanvasScriptAsync(entry.OwnerId, entry.ScriptId, cts.Token);
+				var targetStore = resolveStore(entry.NotifyKey);
+				var script = await targetStore.GetCanvasScriptAsync(entry.OwnerId, entry.ScriptId, cts.Token);
 				if (script is null)
 				{
 					return;
 				}
 
-				var updated = await store.UpdateCanvasScriptAsync(
+				var updated = await targetStore.UpdateCanvasScriptAsync(
 					entry.OwnerId,
 					entry.ScriptId,
 					new CanvasScriptUpsertInput(script.Name, script.Description, text),

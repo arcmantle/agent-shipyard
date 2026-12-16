@@ -8,4 +8,6 @@ public interface ITenantAdmin
 	Task<IReadOnlyList<TenantSummary>> ListAsync(string tenantId, CancellationToken cancellationToken = default);
 	Task<DeleteTenantResult> DeleteAsync(string ownTenantId, string? tenantId, CancellationToken cancellationToken = default);
 	Task<RenameTenantResult> RenameAsync(string ownTenantId, string? previousTenantId, string? newTenantId, CancellationToken cancellationToken = default);
+	Task<ProjectDeletePreview> InspectProjectDeleteAsync(string ownTenantId, string? project, CancellationToken cancellationToken = default);
+	Task<DeleteProjectResult> DeleteProjectAsync(string ownTenantId, string? project, CancellationToken cancellationToken = default);
 }

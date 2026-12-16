@@ -1,13 +1,17 @@
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Storage;
+using AgentLogbook.Client;
+using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.ProjectIdentity;
 
 internal sealed record ProjectFolderView(string Path, bool Exists);
 
-internal sealed record ProjectView(string Name, IReadOnlyList<ProjectFolderView> Folders);
+internal sealed record ProjectView(string Name, string Tenant, IReadOnlyList<ProjectFolderView> Folders);
 
 internal sealed record ProjectListOutput(string Command, IReadOnlyList<ProjectView> Projects, IReadOnlyList<string> Blocked);
 
@@ -15,28 +19,78 @@ internal sealed record ProjectBlockOutput(string Command, string Path, bool Chan
 
 internal sealed record ProjectAddOutput(string Command, ProjectView Project, bool Created);
 
+internal sealed record ProjectBindOutput(string Command, ProjectView Project);
+
 internal sealed record ProjectRemoveOutput(string Command, string Project, string? Path);
 
-/// <summary>The help text of the project map commands: project add, project list and project remove.</summary>
+internal sealed record ProjectDeleteInspectOutput(
+	string Command,
+	bool Applied,
+	string Tenant,
+	string ProjectId,
+	string ProjectReference,
+	string ProjectTitle,
+	ProjectDeleteCounts Counts,
+	string ConfirmationToken,
+	string ExpiresAt);
+
+internal sealed record ProjectDeleteApplyOutput(
+	string Command,
+	bool Applied,
+	string Tenant,
+	string ProjectId,
+	string ProjectReference,
+	string ProjectTitle,
+	ProjectDeleteCounts Counts,
+	bool Removed);
+
+/// <summary>The help text of the project map commands: project add, project bind, project list and project remove.</summary>
 internal static class ProjectSpecs
 {
 	public static CommandSpec Add { get; } = new(
 		"project add",
 		"Add a folder to a project in the project map. A new name makes a new project entry.",
-		["alog project add <project> [folder]"],
+		["alog project add <project> [folder] [--tenant <name>]"],
 		Positionals:
 		[
 			new PositionalSpec("project", "The project name.", Required: true),
 			new PositionalSpec("folder", "The folder to add. Defaults to the current folder.", Required: false),
 		],
-		Examples: ["alog project add agent-issues", "alog project add agent-issues ~/worktrees/agent-issues-aot"],
+		Options:
+		[
+			new OptionSpec("--tenant <name>", "Bind the project to this registered local tenant. All folders of the project share the binding."),
+		],
+		Examples: ["alog project add agent-issues", "alog project add agent-issues ~/worktrees/agent-issues-aot", "alog project add agent-issues --tenant work"],
 		Notes:
 		[
 			"A project can have many folders, such as clones and Git worktrees. A folder is in a project when it is one of these folders or is below one.",
 			"A folder belongs to one project. The command stops when the folder is in another project.",
+			"A project with no tenant binding uses the default tenant. Use 'alog project bind' to change the binding later.",
 		],
 		Output: new OutputSpec(
-			Human: ["The project and all of its folders"],
+			Human: ["The project, its tenant, and all of its folders"],
+			Json: ["command", "project", "created"]));
+
+	public static CommandSpec Bind { get; } = new(
+		"project bind",
+		"Bind an existing project in the project map to a registered local tenant.",
+		["alog project bind <project> --tenant <name>"],
+		Positionals:
+		[
+			new PositionalSpec("project", "The project name.", Required: true),
+		],
+		Options:
+		[
+			new OptionSpec("--tenant <name>", "The registered local tenant to bind this project to."),
+		],
+		Examples: ["alog project bind agent-issues --tenant work", "alog project bind agent-issues --tenant default"],
+		Notes:
+		[
+			"All folders of the project share the same tenant binding.",
+			"Only the project map changes. The records of the project in any tenant database stay where they are.",
+		],
+		Output: new OutputSpec(
+			Human: ["The project, its new tenant, and all of its folders"],
 			Json: ["command", "project"]));
 
 	public static CommandSpec List { get; } = new(
@@ -89,6 +143,37 @@ internal static class ProjectSpecs
 		Output: new OutputSpec(
 			Human: ["What was removed"],
 			Json: ["command", "project", "path"]));
+
+	public static CommandSpec Delete { get; } = new(
+		"project delete",
+		"Delete all records of one project from one local tenant database in two steps.",
+		[
+			"alog project delete <project> --tenant <name>",
+			"alog project delete <project> --tenant <name> --confirm <token>",
+		],
+		Positionals:
+		[
+			new PositionalSpec("project", "The project name, reference, or ID to delete from the tenant database.", Required: true),
+		],
+		Options:
+		[
+			new OptionSpec("--tenant <name>", "The registered local tenant database to delete the project from."),
+			new OptionSpec("--confirm <token>", "The one-time confirmation token returned by the inspect step."),
+		],
+		Examples:
+		[
+			"alog project delete agent-issues --tenant default",
+			"alog project delete agent-issues --tenant default --confirm 00000000-0000-0000-0000-000000000000",
+		],
+		Notes:
+		[
+			"Without --confirm, inspects the tenant database, prints the record counts, and returns a one-time confirmation token without changing any data.",
+			"With --confirm <token>, deletes all records of that project from that tenant database only.",
+			"Refuses while the project is still bound to that tenant in the project map. Rebind with 'alog project bind' or remove from the map with 'alog project remove' first.",
+		],
+		Output: new OutputSpec(
+			Human: ["Record counts and confirmation token on inspect, or deleted record counts on apply"],
+			Json: ["command", "applied", "tenant", "projectId", "projectReference", "projectTitle", "counts", "confirmationToken", "expiresAt", "removed"]));
 }
 
 internal abstract class ProjectMapCommand : EntityCommand
@@ -97,12 +182,16 @@ internal abstract class ProjectMapCommand : EntityCommand
 
 	protected static ProjectView View(ProjectMap map, string project)
 	{
-		var folders = map.Load()[project];
-		return new ProjectView(project, folders.Select(folder => new ProjectFolderView(folder, Directory.Exists(folder))).ToList());
+		var entries = map.LoadEntries();
+		var pair = entries.First(item => string.Equals(item.Key, project, StringComparison.OrdinalIgnoreCase));
+		return new ProjectView(
+			pair.Key,
+			pair.Value.Tenant ?? LocalTenantRegistry.DefaultTenantName,
+			pair.Value.Paths.Select(folder => new ProjectFolderView(folder, Directory.Exists(folder))).ToList());
 	}
 
 	protected static string Describe(ProjectView project) =>
-		$"{project.Name}\n" + string.Join('\n', project.Folders.Select(folder => $"  {folder.Path}{(folder.Exists ? string.Empty : "  (missing)")}"));
+		$"{project.Name} (tenant: {project.Tenant})\n" + string.Join('\n', project.Folders.Select(folder => $"  {folder.Path}{(folder.Exists ? string.Empty : "  (missing)")}"));
 }
 
 internal sealed class ProjectAddCommand : ProjectMapCommand
@@ -111,7 +200,7 @@ internal sealed class ProjectAddCommand : ProjectMapCommand
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
-		var project = RequirePositional(invocation, "alog project add <project> [folder]");
+		var project = RequirePositional(invocation, "alog project add <project> [folder] [--tenant <name>]");
 		var folder = invocation.Positionals.Count > 1 && invocation.Positionals[1].Length > 0 ? invocation.Positionals[1] : ".";
 		var full = Path.GetFullPath(folder, invocation.Runtime.WorkingDirectory);
 		if (!Directory.Exists(full))
@@ -119,23 +208,53 @@ internal sealed class ProjectAddCommand : ProjectMapCommand
 			throw new CommandInputException($"The folder {full} does not exist.");
 		}
 
+		var tenant = Option(invocation, "--tenant");
 		var map = OpenMap(invocation);
 		if (map.OwnerOf(full) is { } owner && !string.Equals(owner, project, StringComparison.OrdinalIgnoreCase))
 		{
 			throw new CommandInputException($"The folder {ProjectMap.Normalize(full)} already belongs to the project \"{owner}\".");
 		}
 
+		if (tenant is not null)
+		{
+			tenant = map.EnsureTenantRegistered(tenant);
+		}
+
 		// The project is made on the server first, so the map never names a project that failed to be made. It is the only command that makes one, besides the prompt.
 		bool created;
-		using (var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, project))
+		using (var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, project, tenant: tenant))
 		{
 			created = (await store.CreateProjectAsync(cancellationToken)).Created;
 		}
 
-		map.Add(project, full);
+		map.Add(project, full, tenant);
 		var view = View(map, project);
 		PrintInline(invocation, new ProjectAddOutput("project-add", view, created), $"{(created ? "Made the project and added" : "Added")} {ProjectMap.Normalize(full)} {(created ? "to it" : "to the project")}:\n{Describe(view)}");
 		return 0;
+	}
+}
+
+internal sealed class ProjectBindCommand : ProjectMapCommand
+{
+	public override CommandSpec Spec => ProjectSpecs.Bind;
+
+	protected override Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var project = RequirePositional(invocation, "alog project bind <project> --tenant <name>");
+		var tenant = Option(invocation, "--tenant");
+		if (tenant is null)
+		{
+			throw new CommandInputException("Missing required option --tenant <name>. Usage: alog project bind <project> --tenant <name>");
+		}
+
+		var map = OpenMap(invocation);
+		map.SetTenant(project, tenant);
+		var view = View(map, project);
+		PrintInline(
+			invocation,
+			new ProjectBindOutput("project-bind", view),
+			$"Bound the project \"{view.Name}\" to tenant \"{view.Tenant}\":\n{Describe(view)}");
+		return Task.FromResult(0);
 	}
 }
 
@@ -212,4 +331,127 @@ internal sealed class ProjectUnblockCommand : ProjectMapCommand
 		PrintInline(invocation, new ProjectBlockOutput("project-unblock", normalized, changed), changed ? $"Unblocked {normalized}." : $"{normalized} was not blocked.");
 		return Task.FromResult(0);
 	}
+}
+
+internal sealed class ProjectDeleteCommand : ProjectMapCommand
+{
+	public override CommandSpec Spec => ProjectSpecs.Delete;
+
+	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var project = RequirePositional(invocation, "alog project delete <project> --tenant <name> [--confirm <token>]");
+		var tenant = Option(invocation, "--tenant");
+		if (tenant is null)
+		{
+			throw new CommandInputException("Missing required option --tenant <name>. Usage: alog project delete <project> --tenant <name> [--confirm <token>]");
+		}
+
+		var map = OpenMap(invocation);
+		tenant = map.EnsureTenantRegistered(tenant);
+		EnsureNotBoundToTenant(map, project, tenant);
+
+		var hasConfirmOption = invocation.Parse.Tokens.Any(token =>
+			string.Equals(token.Value, "--confirm", StringComparison.Ordinal)
+			|| token.Value.StartsWith("--confirm=", StringComparison.Ordinal));
+		var confirmToken = Option(invocation, "--confirm");
+		if (hasConfirmOption && string.IsNullOrEmpty(confirmToken))
+		{
+			throw new CommandInputException("Missing confirmation token. Run 'alog project delete <project> --tenant <name>' first to inspect and obtain a token.");
+		}
+
+		var runtime = invocation.Runtime;
+		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+		var route = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: tenant, cancellationToken: cancellationToken);
+		using var store = new HttpStore(new HttpStoreOptions
+		{
+			BaseUrl = route.BaseUrl,
+			BearerToken = route.BearerToken,
+			WorkspaceRoot = runtime.WorkingDirectory,
+			Tenant = route.Tenant,
+		});
+
+		if (!hasConfirmOption)
+		{
+			var inspected = await store.InspectProjectDeleteAsync(project, cancellationToken);
+			EnsureNotBoundToTenant(map, inspected.ProjectTitle, tenant);
+			var output = new ProjectDeleteInspectOutput(
+				"project-delete",
+				Applied: false,
+				tenant,
+				inspected.ProjectId,
+				inspected.ProjectReference,
+				inspected.ProjectTitle,
+				inspected.Counts,
+				inspected.ConfirmationToken,
+				inspected.ExpiresAt);
+			PrintInline(invocation, output, RenderInspect(output));
+			return 0;
+		}
+
+		var preview = await store.InspectProjectDeleteAsync(project, cancellationToken);
+		EnsureNotBoundToTenant(map, preview.ProjectTitle, tenant);
+
+		var deleted = await store.DeleteProjectAsync(project, confirmToken!, cancellationToken);
+		var result = new ProjectDeleteApplyOutput(
+			"project-delete",
+			Applied: true,
+			tenant,
+			deleted.ProjectId,
+			deleted.ProjectReference,
+			deleted.ProjectTitle,
+			deleted.Counts,
+			deleted.Removed);
+		PrintInline(invocation, result, RenderApply(result));
+		return 0;
+	}
+
+	private static void EnsureNotBoundToTenant(ProjectMap map, string projectName, string tenant)
+	{
+		var entries = map.LoadEntries();
+		if (!entries.TryGetValue(projectName.Trim(), out var entry))
+		{
+			return;
+		}
+
+		var effectiveTenant = entry.Tenant ?? LocalTenantRegistry.DefaultTenantName;
+		if (string.Equals(effectiveTenant, tenant, StringComparison.OrdinalIgnoreCase))
+		{
+			var key = entries.Keys.First(name => string.Equals(name, projectName.Trim(), StringComparison.OrdinalIgnoreCase));
+			throw new CommandInputException(
+				$"Project \"{key}\" is bound to tenant \"{tenant}\". Rebind it with 'alog project bind \"{key}\" --tenant <other>' or remove it from the project map with 'alog project remove \"{key}\"' first.");
+		}
+	}
+
+	private static string RenderInspect(ProjectDeleteInspectOutput output) =>
+		string.Join(
+			'\n',
+			[
+				$"Inspect: project \"{output.ProjectTitle}\" ({output.ProjectReference}) in tenant '{output.Tenant}'. No records were changed.",
+				.. CountLines(output.Counts),
+				$"Confirmation token: {output.ConfirmationToken} (expires {output.ExpiresAt})",
+				$"Run to delete: alog project delete \"{output.ProjectTitle}\" --tenant {output.Tenant} --confirm {output.ConfirmationToken}",
+			]);
+
+	private static string RenderApply(ProjectDeleteApplyOutput output) =>
+		string.Join(
+			'\n',
+			[
+				$"Deleted project \"{output.ProjectTitle}\" ({output.ProjectReference}) from tenant '{output.Tenant}'.",
+				.. CountLines(output.Counts),
+			]);
+
+	private static IEnumerable<string> CountLines(ProjectDeleteCounts counts) =>
+	[
+		$"  entities: {counts.Entities}",
+		$"  relations: {counts.Relations}",
+		$"  contexts: {counts.Contexts}",
+		$"  contextTerms: {counts.ContextTerms}",
+		$"  issueComments: {counts.IssueComments}",
+		$"  planEntries: {counts.PlanEntries}",
+		$"  completionObservations: {counts.CompletionObservations}",
+		$"  revisionEntries: {counts.RevisionEntries}",
+		$"  issueBreakdownDrafts: {counts.IssueBreakdownDrafts}",
+		$"  projectSettings: {counts.ProjectSettings}",
+		$"  orchestrationRuns: {counts.OrchestrationRuns}",
+	];
 }

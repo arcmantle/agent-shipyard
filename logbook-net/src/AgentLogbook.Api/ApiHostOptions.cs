@@ -78,6 +78,12 @@ public sealed class ApiHostOptions
 	internal IThemeStore ResolveThemeStore() =>
 		ThemeStore ?? (Stores is null && DataSource is { } source ? new PostgresThemeStore(source) : new InMemoryThemeStore());
 
+	/// <summary>The daily Git mirror. Only <see cref="LocalApiHost"/> sets it, and the host ignores it without <see cref="Auth.LocalNoAuthProvider"/>.</summary>
+	internal Mirror.GitMirrorScheduleOptions? GitMirror { get; init; }
+
+	/// <summary>The local multi-tenant router, set only by <see cref="LocalApiHost"/>.</summary>
+	internal LocalTenantRouter? TenantRouter { get; init; }
+
 	internal void Validate()
 	{
 		if (Stores is null && DataSource is null)
