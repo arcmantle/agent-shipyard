@@ -10,6 +10,7 @@ const BROWSING_SOURCES = [
 	"initiative-detail-view.ts",
 	"issue-detail-view.ts",
 	"issue-list-view.ts",
+	"orchestration-view.ts",
 	"record-browser-elements.ts"
 ];
 

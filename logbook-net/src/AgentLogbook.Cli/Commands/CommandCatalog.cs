@@ -120,6 +120,8 @@ public sealed class CommandCatalog
 				continue;
 			}
 
+			// A command can also be the group of other commands (`backup git` and `backup git set`). Without an action, the parser would demand a subcommand.
+			node.SetAction(_ => 0);
 			foreach (var option in (spec.Options ?? []).Concat((command as IHiddenOptionsCommand)?.HiddenOptions ?? []))
 			{
 				node.Options.Add(BuildOption(option));
@@ -141,24 +143,25 @@ public sealed class CommandCatalog
 		return root;
 	}
 
-	/// <summary>The node that holds the command of <paramref name="words"/>: the root for one word, else the group node of the first word (made on first use).</summary>
+	/// <summary>The node that holds the command of <paramref name="words"/>: the root for one word, else the nested group nodes of every word but the last (made on first use).</summary>
 	private static Command GroupNode(Command root, string[] words)
 	{
-		if (words.Length == 1)
+		var parent = root;
+		foreach (var word in words[..^1])
 		{
-			return root;
+			var group = parent.Subcommands.FirstOrDefault(existing => existing.Name == word);
+			if (group is null)
+			{
+				group = new Command(word, $"The {word} commands.");
+				AddGlobalOptions(group);
+				group.SetAction(_ => 0);
+				parent.Subcommands.Add(group);
+			}
+
+			parent = group;
 		}
 
-		var group = root.Subcommands.FirstOrDefault(existing => existing.Name == words[0]);
-		if (group is null)
-		{
-			group = new Command(words[0], $"The {words[0]} commands.");
-			AddGlobalOptions(group);
-			group.SetAction(_ => 0);
-			root.Subcommands.Add(group);
-		}
-
-		return group;
+		return parent;
 	}
 
 	private static void AddGlobalOptions(Command command)

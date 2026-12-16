@@ -2,6 +2,7 @@ using System.Text.Json;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Api.Entities;
 using AgentLogbook.Api.Instructions;
+using AgentLogbook.Api.Orchestration;
 using AgentLogbook.Api.Workspaces;
 using AgentLogbook.Storage;
 
@@ -48,5 +49,5 @@ public sealed class RpcMethodRegistry
 	public bool TryGet(string name, out Func<RpcCall, Task<object?>> handler) => methods.TryGetValue(name, out handler!);
 
 	/// <summary>The registry of this release.</summary>
-	public static RpcMethodRegistry CreateDefault() => new RpcMethodRegistry().AddWorkspaceMethods().AddEntityMethods().AddEntityLifecycleMethods().AddRelationMethods().AddProjectReadMethods().AddPlanEntryMethods().AddContextMethods().AddIssueCommentMethods().AddIssueBreakdownMethods().AddSearchMethods().AddTenantAdminMethods().AddSynchronizeMethods().AddMigrationMethods().AddProspectorSettingsMethods().AddInstructionMethods();
+	public static RpcMethodRegistry CreateDefault() => new RpcMethodRegistry().AddWorkspaceMethods().AddEntityMethods().AddEntityLifecycleMethods().AddRelationMethods().AddProjectReadMethods().AddPlanEntryMethods().AddContextMethods().AddIssueCommentMethods().AddIssueBreakdownMethods().AddSearchMethods().AddTenantAdminMethods().AddSynchronizeMethods().AddMigrationMethods().AddProspectorSettingsMethods().AddInstructionMethods().AddOrchestrationMethods();
 }

@@ -1,7 +1,7 @@
-namespace AgentLogbook.Cli.Export;
+namespace AgentLogbook.Core.Synchronize;
 
 /// <summary>Path rules of the project archive that need the physical file system.</summary>
-internal static class ArchivePaths
+public static class ArchivePaths
 {
 	private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
 

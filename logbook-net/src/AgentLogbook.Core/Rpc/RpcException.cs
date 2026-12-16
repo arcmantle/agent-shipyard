@@ -159,3 +159,43 @@ public sealed class InstructionResetAllRpcException(string message, int code, Js
 {
 	public string Reason { get; } = reason;
 }
+
+/// <summary>Starting an orchestration run failed because a fresh running run already exists for the initiative.</summary>
+public sealed class OrchestrationConflictRpcException(
+	string message,
+	int code,
+	JsonElement? data,
+	string existingRunId,
+	string existingRunReference,
+	string existingStartedBy,
+	string existingStartedAt,
+	string existingLastActivityAt)
+	: RpcException(message, code, data)
+{
+	public string ExistingRunId { get; } = existingRunId;
+
+	public string ExistingRunReference { get; } = existingRunReference;
+
+	public string ExistingStartedBy { get; } = existingStartedBy;
+
+	public string ExistingStartedAt { get; } = existingStartedAt;
+
+	public string ExistingLastActivityAt { get; } = existingLastActivityAt;
+}
+
+/// <summary>An update or sub-run operation targeted an orchestration run that is already closed.</summary>
+public sealed class OrchestrationRunClosedRpcException(
+	string message,
+	int code,
+	JsonElement? data,
+	string runId,
+	string runReference,
+	string status)
+	: RpcException(message, code, data)
+{
+	public string RunId { get; } = runId;
+
+	public string RunReference { get; } = runReference;
+
+	public string Status { get; } = status;
+}

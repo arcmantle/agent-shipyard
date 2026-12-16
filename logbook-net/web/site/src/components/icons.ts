@@ -1,4 +1,5 @@
 import {
+	Activity,
 	Archive,
 	ArchiveRestore,
 	ArrowLeft,
@@ -109,6 +110,7 @@ const LOGBOOK_ICONS = {
 
 	// Sections and tracker entity kinds
 	initiatives: FolderKanban,
+	orchestration: Activity,
 	adrs: DraftingCompass,
 	debt: TriangleAlert,
 	context: BookText,
@@ -198,6 +200,7 @@ export type ThemeMode = "system" | "light" | "dark";
 
 const SECTION_ICON_MAP: Record<ConsoleSection, LogbookIconName> = {
 	initiatives: "initiatives",
+	orchestration: "orchestration",
 	adrs: "adrs",
 	debt: "debt",
 	context: "context",

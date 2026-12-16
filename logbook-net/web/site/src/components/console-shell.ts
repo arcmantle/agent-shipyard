@@ -107,6 +107,7 @@ export const consoleShellStyles = css`
 	margin: 8px;
 }
 .detail {
+	overflow-x: hidden;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
 }

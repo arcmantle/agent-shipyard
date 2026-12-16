@@ -114,6 +114,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public StoreScript<ITenantAdmin> Tenant { get; } = new();
 
+	public StoreScript<IOrchestrationStore> Orchestration { get; } = new();
+
 	IEntityStore ILogbookStores.Entities => Entity.Store;
 
 	ICanonicalChainStore ILogbookStores.CanonicalChains => Chains.Store;
@@ -127,6 +129,8 @@ internal sealed class FakeStores : ILogbookStores
 	IInstructionStore ILogbookStores.Instructions => Instruction.Store;
 
 	ITenantAdmin ILogbookStores.Tenants => Tenant.Store;
+
+	IOrchestrationStore ILogbookStores.Orchestrations => Orchestration.Store;
 }
 
 /// <summary>Reads a value of the wire from JSON. A member that the JSON leaves out has its default, so a test names only the members that it needs.</summary>

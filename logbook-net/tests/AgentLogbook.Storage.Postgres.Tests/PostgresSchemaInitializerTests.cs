@@ -9,7 +9,8 @@ public class PostgresSchemaInitializerTests
 	[
 		"completion_observations", "context_terms", "contexts", "counters", "entities", "instruction_bundles",
 		"instruction_defaults", "instruction_history", "instruction_overrides", "instruction_personal_fragments",
-		"issue_breakdown_drafts", "issue_comment_references", "issue_comments", "plan_entries",
+		"issue_breakdown_drafts", "issue_comment_references", "issue_comments", "orchestration_runs",
+		"orchestration_sub_runs", "plan_entries",
 		"plan_entry_references", "plan_entry_supersessions", "project_settings", "relations", "revision_entries",
 		"schema_migrations", "theme_studio_backgrounds", "theme_studio_canvas_scripts", "theme_studio_themes", "users",
 	];
@@ -86,7 +87,7 @@ public class PostgresSchemaInitializerTests
 			"SELECT count(*) FROM pg_class relation WHERE relation.relnamespace = 'public'::regnamespace AND relation.relkind = 'r' AND relation.relrowsecurity");
 
 		await Assert.That(withoutIsolation).IsEmpty();
-		await Assert.That(tenantTables).IsEqualTo(18L);
+		await Assert.That(tenantTables).IsEqualTo(20L);
 	}
 
 	[Test]

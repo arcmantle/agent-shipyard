@@ -1,47 +1,23 @@
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AgentLogbook.Core.Processes;
 using AgentLogbook.Instructions;
 
 namespace AgentLogbook.Cli.Plugin;
 
-/// <summary>The output of one host command.</summary>
-internal sealed record HostCommandResult(int ExitCode, string Output, string Error);
-
-/// <summary>Runs the command line of an agent host, such as <c>copilot</c> or <c>claude</c>. Tests replace it, so no test starts a real host.</summary>
-internal interface IPluginHostRunner
+/// <summary>Runs a host command with <see cref="IProcessRunner"/>. A command that is not installed gives an <see cref="InstructionException"/>.</summary>
+internal static class ProcessRunnerExtensions
 {
-	Task<HostCommandResult> RunAsync(string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken);
-}
-
-/// <summary>Starts the host command as a process. A command that is not installed gives an <see cref="InstructionException"/>.</summary>
-internal sealed class ProcessPluginHostRunner : IPluginHostRunner
-{
-	public async Task<HostCommandResult> RunAsync(string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+	public static async Task<ProcessResult> RunHostAsync(this IProcessRunner runner, string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
 	{
-		var info = new ProcessStartInfo(command)
-		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			UseShellExecute = false,
-		};
-		foreach (var argument in arguments)
-		{
-			info.ArgumentList.Add(argument);
-		}
-
 		try
 		{
-			using var process = Process.Start(info) ?? throw new InstructionException($"Could not run {command}.");
-			var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-			var error = process.StandardError.ReadToEndAsync(cancellationToken);
-			await process.WaitForExitAsync(cancellationToken);
-			return new HostCommandResult(process.ExitCode, await output, await error);
+			return await runner.RunAsync(new ProcessRequest(command, arguments), cancellationToken);
 		}
-		catch (System.ComponentModel.Win32Exception exception)
+		catch (ProcessStartException exception)
 		{
-			throw new InstructionException($"Could not run {command}: {exception.Message}");
+			throw new InstructionException(exception.Message);
 		}
 	}
 }
@@ -77,7 +53,7 @@ internal static class PluginHosts
 		: null;
 
 	/// <summary>Installs the local plugin folder in the host. Returns the commands that ran.</summary>
-	public static async Task<IReadOnlyList<string>> InstallAsync(IPluginHostRunner runner, string host, string pluginFolder, CancellationToken cancellationToken)
+	public static async Task<IReadOnlyList<string>> InstallAsync(IProcessRunner runner, string host, string pluginFolder, CancellationToken cancellationToken)
 	{
 		var ran = new List<string>();
 		switch (host)
@@ -113,12 +89,12 @@ internal static class PluginHosts
 		return ran;
 	}
 
-	private static async Task<HostCommandResult> RunAsync(
-		IPluginHostRunner runner, string host, string[] arguments, List<string> ran, CancellationToken cancellationToken)
+	private static async Task<ProcessResult> RunAsync(
+		IProcessRunner runner, string host, string[] arguments, List<string> ran, CancellationToken cancellationToken)
 	{
 		var command = Command(host);
 		var text = $"{command} {string.Join(' ', arguments)}";
-		var result = await runner.RunAsync(command, arguments, cancellationToken);
+		var result = await runner.RunHostAsync(command, arguments, cancellationToken);
 		if (result.ExitCode != 0)
 		{
 			var detail = result.Error.Trim();

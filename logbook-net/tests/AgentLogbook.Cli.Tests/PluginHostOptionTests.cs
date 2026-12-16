@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Processes;
 using System.Text.Json;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Plugin;
@@ -11,19 +12,21 @@ namespace AgentLogbook.Cli.Tests;
 /// </summary>
 public class PluginHostOptionTests
 {
-	private sealed class FakeHostRunner(string marketplaceList = "[]", int failOnCall = -1) : IPluginHostRunner
+	private sealed class FakeHostRunner(string marketplaceList = "[]", int failOnCall = -1) : IProcessRunner
 	{
 		public List<string> Calls { get; } = [];
 
-		public Task<HostCommandResult> RunAsync(string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+		public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken)
 		{
+			var command = request.Command;
+			var arguments = request.Arguments;
 			Calls.Add($"{command} {string.Join(' ', arguments)}");
 			if (Calls.Count - 1 == failOnCall)
 			{
-				return Task.FromResult(new HostCommandResult(2, string.Empty, "host failed"));
+				return Task.FromResult(new ProcessResult(2, string.Empty, "host failed"));
 			}
 
-			return Task.FromResult(new HostCommandResult(0, arguments is ["plugin", "marketplace", "list", ..] ? marketplaceList : string.Empty, string.Empty));
+			return Task.FromResult(new ProcessResult(0, arguments is ["plugin", "marketplace", "list", ..] ? marketplaceList : string.Empty, string.Empty));
 		}
 	}
 
@@ -39,10 +42,10 @@ public class PluginHostOptionTests
 		}
 	}
 
-	private static (int Exit, string Out, string Err) Run(IPluginHostRunner runner, string home, params string[] args) =>
+	private static (int Exit, string Out, string Err) Run(IProcessRunner runner, string home, params string[] args) =>
 		Run(runner, new FakeSelector(), home, args);
 
-	private static (int Exit, string Out, string Err) Run(IPluginHostRunner runner, IPluginHostSelector selector, string home, params string[] args)
+	private static (int Exit, string Out, string Err) Run(IProcessRunner runner, IPluginHostSelector selector, string home, params string[] args)
 	{
 		var stdout = new StringWriter();
 		var stderr = new StringWriter();

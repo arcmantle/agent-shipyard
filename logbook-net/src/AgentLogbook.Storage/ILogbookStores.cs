@@ -13,4 +13,5 @@ public interface ILogbookStores
 	IProspectorSettingsStore ProspectorSettings { get; }
 	IInstructionStore Instructions { get; }
 	ITenantAdmin Tenants { get; }
+	IOrchestrationStore Orchestrations { get; }
 }

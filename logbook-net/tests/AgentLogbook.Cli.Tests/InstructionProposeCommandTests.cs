@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Processes;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Instruction;
@@ -21,7 +22,7 @@ public class InstructionProposeCommandTests
 	private static string EmbeddedText(string path) => EmbeddedInstructions.Files.Single(file => file.Path == path).Content;
 
 	/// <summary>Answers like git and gh. The clone gets the embedded sources, so its files equal the defaults, except the paths in <paramref name="changedUpstream"/>.</summary>
-	private sealed class FakeRunner(string permission = "READ", params string[] changedUpstream) : IPluginHostRunner
+	private sealed class FakeRunner(string permission = "READ", params string[] changedUpstream) : IProcessRunner
 	{
 		public List<string> Calls { get; } = [];
 
@@ -29,8 +30,10 @@ public class InstructionProposeCommandTests
 
 		public string? PluginVersionOfClone { get; private set; }
 
-		public Task<HostCommandResult> RunAsync(string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+		public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken)
 		{
+			var command = request.Command;
+			var arguments = request.Arguments;
 			Calls.Add($"{command} {string.Join(' ', arguments)}");
 			var text = string.Join(' ', arguments);
 			if (command == "git" && text.Contains("diff --no-index", StringComparison.Ordinal))
@@ -81,7 +84,7 @@ public class InstructionProposeCommandTests
 			File.WriteAllText(path, content);
 		}
 
-		private static Task<HostCommandResult> Done(int exit, string output) => Task.FromResult(new HostCommandResult(exit, output, string.Empty));
+		private static Task<ProcessResult> Done(int exit, string output) => Task.FromResult(new ProcessResult(exit, output, string.Empty));
 	}
 
 	private static ScriptedStores Stores(bool withChanges)

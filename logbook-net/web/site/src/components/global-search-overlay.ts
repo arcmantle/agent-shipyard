@@ -520,7 +520,7 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 	.source-type-chip[aria-pressed="true"] {
 		border-color: var(--accent);
 		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--accent-text);
 	}
 	.result-count {
 		margin-top: 12px;

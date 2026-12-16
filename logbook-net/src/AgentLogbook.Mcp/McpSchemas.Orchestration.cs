@@ -1,0 +1,13 @@
+namespace AgentLogbook.Mcp;
+
+/// <summary>The schema of the orchestration MCP tools: action-discriminated write requests and batch read requests.</summary>
+internal static partial class McpSchemas
+{
+	private const string OrchestrationRunRequestSchema = """
+		{"oneOf":[{"properties":{"action":{"const":"start","type":"string"},"currentWave":{"exclusiveMinimum":0,"maximum":9007199254740991,"type":"integer"},"force":{"type":"boolean"},"hostLabel":{"type":"string"},"initiativeId":{"minLength":1,"type":"string"},"phase":{"enum":["planning","executing","gap-check","completeness-check"],"type":"string"},"summary":{"type":"string"},"workspaceLabel":{"type":"string"}},"required":["action","initiativeId"],"type":"object"},{"properties":{"action":{"const":"update","type":"string"},"currentWave":{"exclusiveMinimum":0,"maximum":9007199254740991,"type":"integer"},"phase":{"enum":["planning","executing","gap-check","completeness-check"],"type":"string"},"runId":{"minLength":1,"type":"string"},"summary":{"type":"string"}},"required":["action","runId"],"type":"object"},{"properties":{"action":{"const":"finish","type":"string"},"endedBy":{"enum":["orchestrator","stop-hook","user","superseded"],"type":"string"},"runId":{"minLength":1,"type":"string"},"status":{"enum":["completed","blocked","stopped","cancelled"],"type":"string"},"stopReason":{"type":"string"},"summary":{"type":"string"}},"required":["action","runId","status"],"type":"object"},{"properties":{"action":{"const":"subrun_start","type":"string"},"issueId":{"minLength":1,"type":"string"},"role":{"enum":["builder","gap-checker","completeness-checker"],"type":"string"},"runId":{"minLength":1,"type":"string"},"summary":{"type":"string"},"wave":{"exclusiveMinimum":0,"maximum":9007199254740991,"type":"integer"}},"required":["action","runId","role"],"type":"object"},{"properties":{"action":{"const":"subrun_finish","type":"string"},"runId":{"minLength":1,"type":"string"},"status":{"enum":["completed","blocked","failed","cancelled"],"type":"string"},"subRunId":{"minLength":1,"type":"string"},"summary":{"type":"string"}},"required":["action","runId","subRunId","status"],"type":"object"}]}
+		""";
+
+	private const string OrchestrationReadRequestSchema = """
+		{"oneOf":[{"properties":{"action":{"const":"list","type":"string"},"initiativeId":{"minLength":1,"type":"string"},"limit":{"exclusiveMinimum":0,"maximum":9007199254740991,"type":"integer"},"statuses":{"items":{"enum":["running","blocked","completed","stopped","cancelled"],"type":"string"},"type":"array"}},"required":["action"],"type":"object"},{"properties":{"action":{"const":"show","type":"string"},"runId":{"minLength":1,"type":"string"}},"required":["action","runId"],"type":"object"}]}
+		""";
+}

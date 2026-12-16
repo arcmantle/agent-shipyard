@@ -107,6 +107,47 @@ public class RpcChangeEventsTests
 		stores.Migration
 			.Returns("ImportAsync", Wire.Read<MigrationRecordCounts>("""{"entities":1,"relations":0}"""))
 			.Returns("RestoreProjectAsync", Wire.Read<MigrationRecordCounts>("""{"entities":1,"relations":0}"""));
+		var orchestrationRun = new OrchestrationRunRecord(
+			"run-1",
+			"ORUN_1",
+			"init-1",
+			"INIT1",
+			"running",
+			false,
+			"executing",
+			1,
+			"Wave 1",
+			null,
+			null,
+			null,
+			"rpc-user",
+			"2026-12-16T15:00:00.000Z",
+			"2026-12-16T15:01:00.000Z",
+			null,
+			null,
+			null,
+			[]);
+		var orchestrationSubRun = new OrchestrationSubRunRecord(
+			"sub-1",
+			"OSUB_1",
+			"run-1",
+			"builder",
+			"issue-1",
+			"ISS1",
+			1,
+			"running",
+			"Building",
+			"2026-12-16T15:00:30.000Z",
+			null);
+		stores.Orchestration
+			.Returns("StartRunAsync", orchestrationRun)
+			.Returns("UpdateRunAsync", orchestrationRun)
+			.Returns("FinishRunAsync", orchestrationRun with { Status = "completed", EndedAt = "2026-12-16T15:05:00.000Z", EndedBy = "orchestrator" })
+			.Returns("StopRunAsync", orchestrationRun with { Status = "stopped", EndedAt = "2026-12-16T15:05:00.000Z", EndedBy = "user", StoppedBy = "rpc-user" })
+			.Returns("StartSubRunAsync", orchestrationSubRun)
+			.Returns("FinishSubRunAsync", orchestrationSubRun with { Status = "completed", EndedAt = "2026-12-16T15:04:00.000Z" })
+			.Returns("GetRunAsync", orchestrationRun)
+			.Returns("ListRunsAsync", new[] { orchestrationRun });
 		return stores;
 	}
 
@@ -285,6 +326,12 @@ public class RpcChangeEventsTests
 	[Arguments(ContextRpc.RestoreMethod, """{"scopeRef":"INIT1","revision":1,"expectedRevision":2,"expectedContentHash":"h"}""", "context", "init-1", "init-1", false)]
 	[Arguments(ContextRpc.RestoreTermMethod, """{"scopeRef":"INIT1","term":"Slice","revision":1,"expectedRevision":2,"expectedContentHash":"h"}""", "context", "init-1", "init-1", false)]
 	[Arguments(IssueBreakdownRpc.ApproveMethod, """{"draftId":"draft-1","snapshotDigest":"fresh"}""", "entity", "issue-1", "init-1", true)]
+	[Arguments(OrchestrationRpc.StartRunMethod, """{"initiativeId":"INIT1","phase":"planning"}""", "orchestration", "init-1", "init-1", false)]
+	[Arguments(OrchestrationRpc.UpdateRunMethod, """{"runId":"ORUN_1","phase":"executing","currentWave":1}""", "orchestration", "init-1", "init-1", false)]
+	[Arguments(OrchestrationRpc.FinishRunMethod, """{"runId":"ORUN_1","status":"completed"}""", "orchestration", "init-1", "init-1", false)]
+	[Arguments(OrchestrationRpc.StopRunMethod, """{"runId":"ORUN_1","status":"stopped","endedBy":"user"}""", "orchestration", "init-1", "init-1", false)]
+	[Arguments(OrchestrationRpc.StartSubRunMethod, """{"runId":"ORUN_1","role":"builder","issueId":"ISS1","wave":1}""", "orchestration", "issue-1", "init-1", false)]
+	[Arguments(OrchestrationRpc.FinishSubRunMethod, """{"runId":"ORUN_1","subRunId":"OSUB_1","status":"completed"}""", "orchestration", "issue-1", "init-1", false)]
 	public async Task Project_scoped_rpc_write_methods_broadcast_expected_categories_and_scopes(
 		string method,
 		string paramsJson,
@@ -377,6 +424,30 @@ public class RpcChangeEventsTests
 				var entityId = (string)arguments[3]!;
 				return Wire.Read<StatusUpdateResult>($$"""{"entity":{"id":"{{entityId}}","kind":"issue","status":"done"},"previousStatus":"todo"}""");
 			});
+		stores.Orchestration.On("StartRunAsync", arguments =>
+		{
+			var request = (StartOrchestrationRunRequest)arguments[3]!;
+			return new OrchestrationRunRecord(
+				$"run-{request.InitiativeId}",
+				$"ORUN_{request.InitiativeId}",
+				request.InitiativeId!,
+				$"INIT_{request.InitiativeId}",
+				"running",
+				false,
+				"planning",
+				1,
+				"Started",
+				null,
+				null,
+				null,
+				(string)arguments[2]!,
+				"2026-12-16T15:00:00.000Z",
+				"2026-12-16T15:00:00.000Z",
+				null,
+				null,
+				null,
+				[]);
+		});
 
 		var auth = new TokenTenantAuthProvider(new Dictionary<string, ApiIdentity>(StringComparer.Ordinal)
 		{
@@ -397,8 +468,8 @@ public class RpcChangeEventsTests
 		using var _betaReader = betaReader;
 
 		await PostRpcAsync(host, EntityLifecycleRpc.UpdateStatusMethod, new { entityId = "issue-alpha", status = "done" }, projectIdentity: "proj-a", bearerToken: "token-alpha");
-		await PostRpcAsync(host, EntityLifecycleRpc.UpdateStatusMethod, new { entityId = "issue-beta", status = "done" }, projectIdentity: "proj-b", bearerToken: "token-beta");
-		await PostRpcAsync(host, EntityLifecycleRpc.UpdateStatusMethod, new { entityId = "issue-alpha-2", status = "done" }, projectIdentity: "proj-a", bearerToken: "token-alpha");
+		await PostRpcAsync(host, OrchestrationRpc.StartRunMethod, new { initiativeId = "init-beta" }, projectIdentity: "proj-b", bearerToken: "token-beta");
+		await PostRpcAsync(host, OrchestrationRpc.StartRunMethod, new { initiativeId = "init-alpha" }, projectIdentity: "proj-a", bearerToken: "token-alpha");
 
 		var alphaEvent = await ReadEventDataAsync(alphaReader, timeout.Token);
 		var alphaSecondEvent = await ReadEventDataAsync(alphaReader, timeout.Token);
@@ -406,8 +477,10 @@ public class RpcChangeEventsTests
 
 		await Assert.That(Strings(alphaEvent, "affectedEntityIds")).IsEquivalentTo(["issue-alpha"]);
 		await Assert.That(alphaEvent.GetProperty("projectId").GetString()).IsEqualTo("proj-a");
-		await Assert.That(Strings(alphaSecondEvent, "affectedEntityIds")).IsEquivalentTo(["issue-alpha-2"]);
-		await Assert.That(Strings(betaEvent, "affectedEntityIds")).IsEquivalentTo(["issue-beta"]);
+		await Assert.That(alphaSecondEvent.GetProperty("category").GetString()).IsEqualTo("orchestration");
+		await Assert.That(Strings(alphaSecondEvent, "affectedInitiativeIds")).IsEquivalentTo(["init-alpha"]);
+		await Assert.That(betaEvent.GetProperty("category").GetString()).IsEqualTo("orchestration");
+		await Assert.That(Strings(betaEvent, "affectedInitiativeIds")).IsEquivalentTo(["init-beta"]);
 		await Assert.That(betaEvent.GetProperty("projectId").GetString()).IsEqualTo("proj-b");
 	}
 
@@ -433,8 +506,10 @@ public class RpcChangeEventsTests
 		using var _response = response;
 		using var _reader = reader;
 
-		// Read call, failed write, stale breakdown approval, and existing workspace init must emit nothing.
+		// Read calls, failed write, stale breakdown approval, and existing workspace init must emit nothing.
 		await TestApi.ResultAsync(host, EntityRpc.ListMethod, new { kind = "issue" }, projectIdentity: "my-repo");
+		await TestApi.ResultAsync(host, OrchestrationRpc.ListRunsMethod, projectIdentity: "my-repo");
+		await TestApi.ResultAsync(host, OrchestrationRpc.GetRunMethod, new { runId = "ORUN_1" }, projectIdentity: "my-repo");
 		var failed = await TestApi.CallAsync(host, EntityLifecycleRpc.UpdateStatusMethod, new { entityId = "missing", status = "done" }, projectIdentity: "my-repo");
 		await Assert.That(failed.GetProperty("error").GetProperty("message").GetString()).IsEqualTo("Entity not found: missing");
 		var stale = await TestApi.ResultAsync(host, IssueBreakdownRpc.ApproveMethod, new { draftId = "draft-1", snapshotDigest = "stale" }, projectIdentity: "my-repo");

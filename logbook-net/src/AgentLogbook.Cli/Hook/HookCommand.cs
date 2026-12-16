@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AgentLogbook.Cli.Rendering;
+using AgentLogbook.Client;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Hook;
@@ -12,8 +14,9 @@ namespace AgentLogbook.Cli.Hook;
 /// <c>alog hook agent-stop</c> is the command of an agent <c>Stop</c> hook (Claude Code, and the Copilot harness of VS Code, which use the same fields).
 /// The host runs it when the agent ends a turn and sends the event as JSON on standard input. The command answers with one JSON object on standard output:
 /// <c>{}</c> lets the agent finish, and <c>{"decision":"block","reason":"..."}</c> makes the agent take one more turn with the reason as its prompt.
-/// It blocks once for each skill in a conversation, and only when the skill improvement setting is on, and only when the transcript shows that the agent loaded a skill.
-/// A fault never blocks the agent: the command prints <c>{}</c> and writes the fault to standard error. It does not use the project map, the host, or the database.
+/// On every stop event it scans the transcript for an unclosed orchestration run and sends an idempotent stop request with a 3-second HTTP timeout,
+/// independently of <c>skillImprovement</c>. It also blocks once for each skill in a conversation when the skill improvement setting is on and the
+/// transcript shows that the agent loaded a skill. A fault never blocks the agent: the command prints valid stop-hook JSON and writes the fault to standard error.
 /// </summary>
 internal static partial class HookCommand
 {
@@ -22,10 +25,13 @@ internal static partial class HookCommand
 	/// <summary>The word that the agent writes in its answer to the review prompt when the skill is not finished. The skill is then asked for again at a later stop.</summary>
 	public const string NotFinished = "SKILL-NOT-FINISHED";
 
+	internal static readonly TimeSpan OrchestrationStopTimeout = TimeSpan.FromSeconds(3);
+
 	private const string Usage = "Usage: alog hook agent-stop (the hook event as JSON on standard input)";
+	private const string StopHookReason = "Agent session stopped before closing orchestration run.";
 	private const int KeepDays = 30;
 
-	public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, TextReader stdin, Func<string, string?> getEnvironmentVariable, CancellationToken cancellationToken)
+	public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, TextReader stdin, string workingDirectory, Func<string, string?> getEnvironmentVariable, CancellationToken cancellationToken)
 	{
 		if (args is not ["agent-stop"])
 		{
@@ -36,11 +42,25 @@ internal static partial class HookCommand
 		var answer = new JsonObject();
 		try
 		{
-			var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-			if (Decide(await stdin.ReadToEndAsync(cancellationToken), folder) is { } skill)
+			var input = await stdin.ReadToEndAsync(cancellationToken);
+			using var document = JsonDocument.Parse(input);
+			var root = document.RootElement;
+			if (root.ValueKind == JsonValueKind.Object)
 			{
-				answer["decision"] = "block";
-				answer["reason"] = Reason(skill);
+				var transcript = Text(root, "transcript_path", "transcriptPath");
+				if (transcript is not null && IsRegularFile(transcript))
+				{
+					var cwd = Text(root, "cwd", "workspaceRoot", "workspace_root");
+					var workspace = cwd is not null && Directory.Exists(cwd) ? cwd : workingDirectory;
+					await CleanupOrchestrationAsync(transcript, workspace, getEnvironmentVariable, stderr, cancellationToken);
+
+					var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+					if (Decide(root, transcript, folder) is { } skill)
+					{
+						answer["decision"] = "block";
+						answer["reason"] = Reason(skill);
+					}
+				}
 			}
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -54,18 +74,57 @@ internal static partial class HookCommand
 		return 0;
 	}
 
-	/// <summary>The skill to review, or null when the agent may finish.</summary>
-	private static string? Decide(string input, ShipyardLogbookFolder folder)
+	private static async Task CleanupOrchestrationAsync(
+		string transcript,
+		string workspace,
+		Func<string, string?> getEnvironmentVariable,
+		TextWriter stderr,
+		CancellationToken cancellationToken)
 	{
-		using var document = JsonDocument.Parse(input);
-		var root = document.RootElement;
-		if (root.ValueKind != JsonValueKind.Object || !new UserSettings(folder).SkillImprovement)
+		try
 		{
-			return null;
-		}
+			var unclosed = OrchestrationTranscript.FindUnclosedRuns(transcript);
+			if (unclosed.Count == 0)
+			{
+				return;
+			}
 
-		var transcript = Text(root, "transcript_path", "transcriptPath");
-		if (transcript is null || !IsRegularFile(transcript))
+			using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+			timeoutCts.CancelAfter(OrchestrationStopTimeout);
+
+			using var store = await WorkspaceStore.OpenAsync(workspace, getEnvironmentVariable, cancellationToken: timeoutCts.Token);
+			foreach (var runId in unclosed)
+			{
+				try
+				{
+					await store.StopOrchestrationRunAsync(
+						new StopOrchestrationRunRequest
+						{
+							RunId = runId,
+							Status = "stopped",
+							StopReason = StopHookReason,
+							EndedBy = "stop-hook",
+							Idempotent = true,
+						},
+						timeoutCts.Token);
+				}
+				catch (Exception exception) when (!timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+				{
+					HumanConsole.WriteLine(stderr, $"alog hook: orchestration cleanup failed for {runId}: {exception.Message}");
+				}
+			}
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+		{
+			// Offline, slow, or failing API hosts must never block the agent or interfere with skillImprovement.
+			HumanConsole.WriteLine(stderr, $"alog hook: orchestration cleanup failed: {exception.Message}");
+		}
+	}
+
+	/// <summary>The skill to review, or null when the agent may finish.</summary>
+	private static string? Decide(JsonElement root, string transcript, ShipyardLogbookFolder folder)
+	{
+		if (!new UserSettings(folder).SkillImprovement)
 		{
 			return null;
 		}

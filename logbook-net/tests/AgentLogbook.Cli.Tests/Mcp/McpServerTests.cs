@@ -49,8 +49,9 @@ public class McpServerTests
 
 		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
 		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
-		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["instruction_retrieve", "instruction_inspect", "instruction_update", "instruction_reset", "project_identity", "resource_show", "resource_list", "resource_create", "resource_body", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "initiative_bundle", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename", "body_backfill_inspect", "body_backfill"]);
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["instruction_retrieve", "instruction_inspect", "instruction_update", "instruction_reset", "project_identity", "resource_show", "resource_list", "resource_create", "resource_body", "resource_edit", "entity_archive", "resource_delete", "entity_move", "entity_status", "resource_history", "entity_restore_inspect", "entity_restore", "entity_next_work", "relation_link", "relation_unlink", "relation_query", "initiative_bundle", "plan_preview", "plan_confirm", "plan_entry_entity_link", "plan_entry_entity_unlink", "context_search", "context_conflicts", "context_term_define", "issue_breakdown_create", "issue_breakdown_preview", "issue_breakdown_approve", "tenant_rename", "body_backfill_inspect", "body_backfill", "orchestration_run", "orchestration_read"]);
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "orchestration_read")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
 		var statusEnum = tools.Single(tool => tool!["name"]!.GetValue<string>() == "entity_status")!["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
 		await Assert.That(statusEnum).Contains("in-progress").And.Contains("done").And.Contains("todo");
@@ -869,5 +870,186 @@ public class McpServerTests
 		await Assert.That(items[0]!["result"]!["entity"]!["reference"]!.GetValue<string>()).IsEqualTo(second.Reference);
 		await Assert.That(items[1]!["ok"]!.GetValue<bool>()).IsFalse();
 		await Assert.That(items[2]!["result"]!["entity"]!["reference"]!.GetValue<string>()).IsEqualTo(first.Reference);
+	}
+
+	private static OrchestrationSubRunRecord SampleSubRun(string id = "sub-1", string reference = "OSUB_0001", string status = "running", string summary = "Building issue") => new(
+		id,
+		reference,
+		"run-1",
+		"builder",
+		"issue-1",
+		"ISS_0001",
+		1,
+		status,
+		summary,
+		"2026-12-16T16:00:00.000Z",
+		status == "running" ? null : "2026-12-16T16:05:00.000Z");
+
+	private static OrchestrationRunRecord SampleRun(
+		string id = "run-1",
+		string reference = "ORUN_0001",
+		string initiativeRef = "INIT_0001",
+		string status = "running",
+		bool stale = false,
+		string phase = "executing",
+		int? currentWave = 1,
+		string summary = "Running wave 1",
+		string? stopReason = null,
+		string? endedBy = null,
+		IReadOnlyList<OrchestrationSubRunRecord>? subRuns = null) => new(
+		id,
+		reference,
+		"init-1",
+		initiativeRef,
+		status,
+		stale,
+		phase,
+		currentWave,
+		summary,
+		stopReason,
+		"host-a",
+		"workspace-a",
+		"roen",
+		"2026-12-16T16:00:00.000Z",
+		"2026-12-16T16:02:00.000Z",
+		status == "running" ? null : "2026-12-16T16:10:00.000Z",
+		endedBy,
+		endedBy == "user" ? "roen" : null,
+		subRuns ?? []);
+
+	[Test]
+	public async Task Orchestration_run_forwards_all_five_write_actions_and_reports_input_and_store_errors()
+	{
+		var startedRun = SampleRun(phase: "planning", currentWave: 1, summary: "Starting");
+		var updatedRun = SampleRun(phase: "executing", currentWave: 2, summary: "Wave 2");
+		var finishedRun = SampleRun(status: "completed", phase: "completeness-check", currentWave: 2, summary: "All done", endedBy: "orchestrator");
+		var startedSubRun = SampleSubRun(status: "running", summary: "Working");
+		var finishedSubRun = SampleSubRun(status: "completed", summary: "Built and tested");
+
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript
+			.On(nameof(IOrchestrationStore.StartRunAsync), arguments =>
+			{
+				var request = (StartOrchestrationRunRequest)arguments[3]!;
+				if (request.InitiativeId == "INIT_CONFLICT")
+				{
+					throw new OrchestrationConflictError(
+						"Active orchestration run ORUN_EXISTING already exists.",
+						"run-existing",
+						"ORUN_EXISTING",
+						"alice",
+						"2026-12-16T15:00:00.000Z",
+						"2026-12-16T15:59:00.000Z");
+				}
+
+				return startedRun;
+			})
+			.On(nameof(IOrchestrationStore.UpdateRunAsync), arguments =>
+			{
+				var request = (UpdateOrchestrationRunRequest)arguments[3]!;
+				if (request.RunId == "ORUN_CLOSED")
+				{
+					throw new OrchestrationRunClosedError("Orchestration run ORUN_CLOSED is already closed.", "run-closed", "ORUN_CLOSED", "stopped");
+				}
+
+				return updatedRun;
+			})
+			.Returns(nameof(IOrchestrationStore.FinishRunAsync), finishedRun)
+			.Returns(nameof(IOrchestrationStore.StartSubRunAsync), startedSubRun)
+			.Returns(nameof(IOrchestrationStore.FinishSubRunAsync), finishedSubRun);
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orch-run"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var start = await mcp.CallToolAsync("orchestration_run", Request(
+			("action", "start"), ("initiativeId", "INIT_0001"), ("phase", "planning"), ("currentWave", 1),
+			("summary", "Starting"), ("hostLabel", "host-a"), ("workspaceLabel", "workspace-a"), ("force", true)));
+		var update = await mcp.CallToolAsync("orchestration_run", Request(
+			("action", "update"), ("runId", startedRun.Reference), ("phase", "executing"), ("currentWave", 2), ("summary", "Wave 2")));
+		var subStart = await mcp.CallToolAsync("orchestration_run", Request(
+			("action", "subrun_start"), ("runId", startedRun.Reference), ("role", "builder"), ("issueId", "ISS_0001"), ("wave", 1), ("summary", "Working")));
+		var subFinish = await mcp.CallToolAsync("orchestration_run", Request(
+			("action", "subrun_finish"), ("runId", startedRun.Reference), ("subRunId", startedSubRun.Reference), ("status", "completed"), ("summary", "Built and tested")));
+		var finish = await mcp.CallToolAsync("orchestration_run", Request(
+			("action", "finish"), ("runId", startedRun.Reference), ("status", "completed"), ("summary", "All done"), ("endedBy", "orchestrator")));
+
+		var conflict = await mcp.CallToolAsync("orchestration_run", Request(("action", "start"), ("initiativeId", "INIT_CONFLICT")));
+		var closed = await mcp.CallToolAsync("orchestration_run", Request(("action", "update"), ("runId", "ORUN_CLOSED"), ("summary", "Late")));
+		var badAction = await mcp.CallToolAsync("orchestration_run", Request(("action", "stop"), ("runId", startedRun.Reference)));
+		var missingRequired = await mcp.CallToolAsync("orchestration_run", Request(("action", "start")));
+		var badPhase = await mcp.CallToolAsync("orchestration_run", Request(("action", "update"), ("runId", startedRun.Reference), ("phase", "invalid-phase")));
+
+		await Assert.That(Text(start)["run"]!["reference"]!.GetValue<string>()).IsEqualTo("ORUN_0001");
+		await Assert.That(Text(update)["run"]!["currentWave"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(Text(subStart)["subRun"]!["reference"]!.GetValue<string>()).IsEqualTo("OSUB_0001");
+		await Assert.That(Text(subFinish)["subRun"]!["status"]!.GetValue<string>()).IsEqualTo("completed");
+		await Assert.That(Text(finish)["run"]!["status"]!.GetValue<string>()).IsEqualTo("completed");
+
+		var startArg = (StartOrchestrationRunRequest)stores.OrchestrationScript.CallsOf(nameof(IOrchestrationStore.StartRunAsync))[0][3]!;
+		await Assert.That(startArg.InitiativeId).IsEqualTo("INIT_0001");
+		await Assert.That(startArg.Force).IsTrue();
+		await Assert.That(startArg.HostLabel).IsEqualTo("host-a");
+		await Assert.That(startArg.WorkspaceLabel).IsEqualTo("workspace-a");
+
+		await Assert.That(conflict["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(conflict["content"]![0]!["text"]!.GetValue<string>()).Contains("ORUN_EXISTING");
+		await Assert.That(closed["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(closed["content"]![0]!["text"]!.GetValue<string>()).Contains("already closed");
+		await Assert.That(badAction["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(missingRequired["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(badPhase["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(stores.OrchestrationScript.CallsOf(nameof(IOrchestrationStore.UpdateRunAsync)).Count).IsEqualTo(2);
+	}
+
+	[Test]
+	public async Task Orchestration_read_batches_project_list_initiative_list_and_single_run_details_with_partial_errors()
+	{
+		var subRun = SampleSubRun();
+		var runWithSub = SampleRun(subRuns: [subRun]);
+		var initRun = SampleRun(id: "run-2", reference: "ORUN_0002", initiativeRef: "INIT_0002", status: "completed", endedBy: "orchestrator");
+
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript
+			.On(nameof(IOrchestrationStore.ListRunsAsync), arguments =>
+			{
+				var request = (ListOrchestrationRunsRequest)arguments[2]!;
+				return (IReadOnlyList<OrchestrationRunRecord>)(request.InitiativeId is null ? [runWithSub, initRun] : [initRun]);
+			})
+			.On(nameof(IOrchestrationStore.GetRunAsync), arguments =>
+			{
+				var runId = (string)arguments[2]!;
+				return runId == runWithSub.Reference
+					? runWithSub
+					: throw new OrchestrationException($"Orchestration run not found: {runId}");
+			});
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orch-read"), host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		var batch = await mcp.CallToolAsync("orchestration_read", new JsonObject
+		{
+			["request"] = new JsonObject
+			{
+				["requests"] = new JsonArray(
+					new JsonObject { ["action"] = "list", ["limit"] = 50 },
+					new JsonObject { ["action"] = "list", ["initiativeId"] = "INIT_0002", ["statuses"] = new JsonArray("completed") },
+					new JsonObject { ["action"] = "show", ["runId"] = runWithSub.Reference },
+					new JsonObject { ["action"] = "show", ["runId"] = "ORUN_MISSING" }),
+			},
+		});
+		var empty = await mcp.CallToolAsync("orchestration_read", new JsonObject { ["request"] = new JsonObject { ["requests"] = new JsonArray() } });
+
+		await Assert.That(batch["isError"]).IsNull();
+		var items = Text(batch)["results"]!.AsArray();
+		await Assert.That(items.Count).IsEqualTo(4);
+		await Assert.That(items[0]!["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(items[0]!["result"]!["runs"]!.AsArray().Count).IsEqualTo(2);
+		await Assert.That(items[1]!["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(items[1]!["result"]!["runs"]![0]!["reference"]!.GetValue<string>()).IsEqualTo("ORUN_0002");
+		await Assert.That(items[2]!["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(items[2]!["result"]!["run"]!["subRuns"]![0]!["reference"]!.GetValue<string>()).IsEqualTo("OSUB_0001");
+		await Assert.That(items[3]!["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(items[3]!["error"]!.GetValue<string>()).Contains("ORUN_MISSING");
+		await Assert.That(empty["isError"]!.GetValue<bool>()).IsTrue();
 	}
 }

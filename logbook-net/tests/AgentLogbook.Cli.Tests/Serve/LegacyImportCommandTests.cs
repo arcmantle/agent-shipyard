@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AgentLogbook.Cli.FakeHost;
-using AgentLogbook.Cli.Tests.Export;
+using AgentLogbook.Testing;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 using AgentLogbook.Storage;
@@ -32,7 +32,7 @@ public class LegacyImportCommandTests
 
 	private static (string File, MigrationBundle Bundle) WriteBundleFile(string workspace)
 	{
-		var bundle = ProjectArchive.Read(ProjectArchiveTests.UnpackFixture()).Bundle;
+		var bundle = ProjectArchive.Read(ProjectArchiveFixture.Unpack()).Bundle;
 		var file = Path.Combine(workspace, "legacy-bundle.json");
 		File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions));
 		return (file, bundle);

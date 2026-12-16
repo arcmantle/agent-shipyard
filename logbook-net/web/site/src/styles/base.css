@@ -11,11 +11,11 @@
 	--text-primary: #0f1c2e;
 	--text-secondary: #465870;
 	--text-muted: #556882;
-	--accent: #1d58c4;
-	--accent-hover: #1a4db0;
+	--accent: #8a6410;
+	--accent-hover: #755309;
 	--accent-text: color-mix(in srgb, var(--accent) 55%, var(--text-primary));
 	--done-text: color-mix(in srgb, var(--done) 55%, var(--text-primary));
-	--accent-soft: rgba(29, 88, 196, 0.14);
+	--accent-soft: rgba(138, 100, 16, 0.14);
 	--success: #186342;
 	--warning: #85550e;
 	--danger: #b42b2b;
@@ -39,7 +39,7 @@
 	--warn-bg: color-mix(in srgb, var(--warning) 14%, var(--bg-surface));
 	--warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
 	--danger-bg: color-mix(in srgb, var(--danger) 14%, var(--bg-surface));
-	--done: #8250df;
+	--done: #4a7c2a;
 	--done-bg: color-mix(in srgb, var(--done) 14%, var(--bg-surface));
 	--focus-ring: color-mix(in srgb, var(--accent) 35%, transparent);
 	--avatar-start: var(--accent);
@@ -76,20 +76,20 @@ html[data-theme="dark"] {
 	--text-primary: #edf2f8;
 	--text-secondary: #9aaac0;
 	--text-muted: #8c9db6;
-	--accent: #2e70e5;
-	--accent-hover: #4285f4;
-	--accent-soft: rgba(108, 180, 255, 0.16);
+	--accent: #d6ad4f;
+	--accent-hover: #e8c46a;
+	--accent-soft: rgba(214, 173, 79, 0.16);
 	--success: #6ee7a8;
 	--warning: #f3cb74;
 	--danger: #ff9b91;
 	--border-subtle: #202b3c;
 	--border-strong: #4d6280;
-	--on-accent: var(--text-primary);
+	--on-accent: var(--bg-canvas);
 	--success-bg: color-mix(in srgb, var(--success) 18%, var(--bg-surface));
 	--warn-bg: color-mix(in srgb, var(--warning) 18%, var(--bg-surface));
 	--warning-soft: color-mix(in srgb, var(--warning) 18%, transparent);
 	--danger-bg: color-mix(in srgb, var(--danger) 18%, var(--bg-surface));
-	--done: #a371f7;
+	--done: #9ccf7a;
 	--done-bg: color-mix(in srgb, var(--done) 20%, var(--bg-surface));
 	--focus-ring: color-mix(in srgb, var(--accent) 55%, transparent);
 	--shadow: rgba(0, 0, 0, 0.45);
@@ -102,7 +102,16 @@ html[data-theme="dark"] {
 
 html,
 body {
-	min-height: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+
+/* Themed scrollbars. scrollbar-color and scrollbar-width inherit, so they also reach every shadow root. */
+:root {
+	--scrollbar-thumb: color-mix(in srgb, var(--accent) 38%, var(--border-strong));
+	--scrollbar-thumb-hover: color-mix(in srgb, var(--accent) 70%, var(--border-strong));
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 body {
@@ -116,5 +125,5 @@ body.screen-hidden {
 }
 
 #app {
-	min-height: 100vh;
+	height: 100%;
 }

@@ -215,7 +215,7 @@ ${transformed.code}
 				const validDefault = options.some((o) => o.value === rawDefault) ? rawDefault : options[0].value;
 				entries.push({ key, type: 'select', label, ...(description ? { description } : {}), default: validDefault, options });
 			} else if (type === 'color') {
-				const defVal = typeof rawDef.default === 'string' && rawDef.default.trim() ? rawDef.default.trim() : '#2e70e5';
+				const defVal = typeof rawDef.default === 'string' && rawDef.default.trim() ? rawDef.default.trim() : '#d6ad4f';
 				entries.push({ key, type: 'color', label, ...(description ? { description } : {}), default: defVal });
 			} else if (type === 'string') {
 				const defVal = typeof rawDef.default === 'string' ? rawDef.default : '';
@@ -279,7 +279,7 @@ ${transformed.code}
 	let __dpr = 1;
 	let __theme = {
 		baseMode: 'dark',
-		accent: '#2e70e5',
+		accent: '#d6ad4f',
 		bgCanvas: '#0f141d',
 		bgSurface: '#1b2433',
 		textPrimary: '#edf2f8',

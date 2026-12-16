@@ -47,6 +47,8 @@ internal static partial class McpSchemas
 		["instruction_update"] = schema => SetRequestSchema(schema, InstructionUpdateRequestSchema),
 		["instruction_reset"] = schema => SetRequestSchema(schema, InstructionResetRequestSchema),
 		["issue_breakdown_create"] = schema => schema["properties"]!["issues"] = JsonNode.Parse(IssueListSchema),
+		["orchestration_run"] = schema => SetRequestSchema(schema, OrchestrationRunRequestSchema),
+		["orchestration_read"] = schema => SetRequestsSchema(schema, OrchestrationReadRequestSchema),
 	};
 
 	/// <summary>The issues of a breakdown draft: the keys, outcome, scope and work mode of each issue, and its relations.</summary>

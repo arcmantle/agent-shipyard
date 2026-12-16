@@ -39,6 +39,25 @@ public static class RpcErrorMapper
 			return new InstructionWriteRpcException(message, code, data, writeReason);
 		}
 
+		if (d.TryGetProperty("orchestrationConflict", out var conflictFlag) && conflictFlag.ValueKind == JsonValueKind.True
+			&& StringField(d, "existingRunId") is { } existingRunId
+			&& StringField(d, "existingRunReference") is { } existingRunReference
+			&& StringField(d, "existingStartedBy") is { } existingStartedBy
+			&& StringField(d, "existingStartedAt") is { } existingStartedAt
+			&& StringField(d, "existingLastActivityAt") is { } existingLastActivityAt)
+		{
+			return new OrchestrationConflictRpcException(
+				message, code, data, existingRunId, existingRunReference, existingStartedBy, existingStartedAt, existingLastActivityAt);
+		}
+
+		if (d.TryGetProperty("orchestrationRunClosed", out var closedFlag) && closedFlag.ValueKind == JsonValueKind.True
+			&& StringField(d, "runId") is { } closedRunId
+			&& StringField(d, "runReference") is { } closedRunReference
+			&& StringField(d, "status") is { } closedStatus)
+		{
+			return new OrchestrationRunClosedRpcException(message, code, data, closedRunId, closedRunReference, closedStatus);
+		}
+
 		if (StringField(d, "observationId") is { } observationId)
 		{
 			return new CompletionObservationConflictException(message, code, data, observationId);

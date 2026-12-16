@@ -5,6 +5,7 @@ import { graphNodeButtons, graphNodeById } from "./relationship-graph.test-suppo
 import type { Entity, InitiativeBundle, Snapshot } from "../models.js";
 import { deepText, settleNested } from "./deep-text.test-support.js";
 import { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import { settleNavigation } from "../services/navigation.test-support.js";
 
 function makeEntity(overrides: Partial<Entity> & Pick<Entity, "id">): Entity {
 	return {
@@ -775,6 +776,7 @@ describe("initiative detail graph tab", () => {
 		const issueNode = graphNodeById(graph, "ISS1");
 		issueNode?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
 
+		await settleNavigation(store);
 		expect(store.selectedId.get()).toBe("ISS1");
 	});
 });
@@ -821,5 +823,260 @@ describe("initiative detail context tab", () => {
 		expect(text).toContain("Console");
 		expect(text).toContain("The three-pane browser.");
 		expect(text).toContain("dashboard");
+	});
+});
+
+describe("initiative detail orchestration banner, Runs tab, and tracker-only stop", () => {
+	function makeRun(overrides: Partial<import("../models.js").OrchestrationRunRecord> = {}): import("../models.js").OrchestrationRunRecord {
+		return {
+			currentWave: 2,
+			endedAt: null,
+			endedBy: null,
+			hostLabel: "dev-box",
+			id: "run-1",
+			initiativeId: "INIT1",
+			initiativeReference: "INIT_1",
+			lastActivityAt: "2026-12-16T15:05:00.000Z",
+			phase: "executing",
+			reference: "ORUN_0001",
+			stale: false,
+			startedAt: "2026-12-16T15:00:00.000Z",
+			startedBy: "orchestrator",
+			status: "running",
+			stopReason: null,
+			stoppedBy: null,
+			subRuns: [],
+			summary: "Running wave 2 builders",
+			workspaceLabel: "agent-issues",
+			...overrides
+		};
+	}
+
+	it("shows an active-run banner on Overview for running and stale runs, hides it when inactive, and opens the Runs tab from the banner", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Live orchestration" });
+		const store = makeStore(makeBundle(initiative));
+
+		// No active run: no banner.
+		store.projectOrchestrationRunsCache.set({
+			data: [makeRun({ endedAt: "2026-12-16T14:50:00.000Z", endedBy: "orchestrator", status: "completed" })],
+			error: null,
+			loading: false
+		});
+		const view = await mountView(store);
+		expect(view.shadowRoot?.querySelector("[data-orchestration-banner]")).toBeNull();
+
+		// Running run: banner appears with phase, wave, and active sub-run count.
+		store.projectOrchestrationRunsCache.set({
+			data: [
+				makeRun({
+					currentWave: 2,
+					phase: "executing",
+					reference: "ORUN_ACTIVE",
+					stale: false,
+					status: "running",
+					subRuns: [
+						{
+							endedAt: null,
+							id: "sub-1",
+							issueId: "ISS1",
+							issueReference: "ISS_1",
+							reference: "OSUB_1",
+							role: "builder",
+							runId: "run-1",
+							startedAt: "2026-12-16T15:01:00.000Z",
+							status: "running",
+							summary: "Building site UI",
+							wave: 2
+						}
+					]
+				})
+			],
+			error: null,
+			loading: false
+		});
+		await view.updateComplete;
+
+		const activeBanner = view.shadowRoot?.querySelector<HTMLElement>("[data-orchestration-banner]");
+		expect(activeBanner).not.toBeNull();
+		expect(activeBanner?.dataset.stale).toBe("false");
+		expect(activeBanner?.textContent).toContain("Orchestrating");
+		expect(activeBanner?.textContent).toContain("ORUN_ACTIVE");
+		expect(activeBanner?.textContent).toContain("executing");
+		expect(activeBanner?.textContent).toContain("Wave 2");
+		expect(activeBanner?.textContent).toContain("1 active sub-run");
+
+		// Stale run: banner reflects Stale state.
+		store.projectOrchestrationRunsCache.set({
+			data: [makeRun({ reference: "ORUN_STALE", stale: true, status: "running" })],
+			error: null,
+			loading: false
+		});
+		await view.updateComplete;
+
+		const staleBanner = view.shadowRoot?.querySelector<HTMLElement>("[data-orchestration-banner]");
+		expect(staleBanner).not.toBeNull();
+		expect(staleBanner?.dataset.stale).toBe("true");
+		expect(staleBanner?.textContent).toContain("Stale");
+
+		// Clicking "View Runs" switches to the Runs tab.
+		staleBanner?.querySelector<HTMLButtonElement>('[data-tab="runs"]')?.click();
+		await view.updateComplete;
+		expect(store.initTab.get()).toBe("runs");
+	});
+
+	it("renders the Runs tab with current phase, wave, sub-runs (role, linked issue, status, elapsed time, short note), and recent run history capped at latest 20", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Live orchestration" });
+		const issue = makeEntity({ id: "ISS1", kind: "issue", reference: "ISS_1", status: "in-progress", title: "Site UI" });
+		const store = makeStore(makeBundle(initiative, { entities: [initiative, issue], issues: [issue] }));
+
+		const activeRun = makeRun({
+			currentWave: 3,
+			id: "run-active",
+			phase: "gap-check",
+			reference: "ORUN_WAVE3",
+			stale: false,
+			status: "running",
+			subRuns: [
+				{
+					endedAt: "2026-12-16T15:04:30.000Z",
+					id: "sub-1",
+					issueId: "ISS1",
+					issueReference: "ISS_1",
+					reference: "OSUB_1",
+					role: "builder",
+					runId: "run-active",
+					startedAt: "2026-12-16T15:01:00.000Z",
+					status: "completed",
+					summary: "Implemented Runs tab",
+					wave: 3
+				},
+				{
+					endedAt: null,
+					id: "sub-2",
+					issueId: null,
+					issueReference: "ISS_2",
+					reference: "OSUB_2",
+					role: "gap-checker",
+					runId: "run-active",
+					startedAt: "2026-12-16T15:04:35.000Z",
+					status: "running",
+					summary: "Checking acceptance criteria",
+					wave: 3
+				}
+			]
+		});
+		const historyRuns = Array.from({ length: 24 }, (_, index) =>
+			makeRun({
+				endedAt: "2026-12-16T14:00:00.000Z",
+				endedBy: "orchestrator",
+				id: `run-hist-${index}`,
+				reference: `ORUN_HIST_${index}`,
+				status: index % 2 === 0 ? "completed" : "stopped",
+				stopReason: index % 2 === 0 ? null : "Tracker-only manual stop"
+			})
+		);
+
+		store.initiativeOrchestrationRunsCache.set(new Map([
+			["INIT1", { data: [activeRun, ...historyRuns], error: null, loading: false }]
+		]));
+		store.setInitTab("runs");
+
+		const view = await mountView(store);
+		await view.updateComplete;
+
+		expect(tabLabels(view)).toContain("Runs");
+		const activeSection = view.shadowRoot?.querySelector("[data-initiative-active-run]");
+		expect(activeSection?.textContent).toContain("gap-check");
+		expect(activeSection?.textContent).toContain("Wave 3");
+
+		const subRun1 = view.shadowRoot?.querySelector('[data-subrun-ref="OSUB_1"]');
+		expect(subRun1?.textContent).toContain("builder");
+		expect(subRun1?.textContent).toContain("ISS_1");
+		expect(subRun1?.textContent).toContain("completed");
+		expect(subRun1?.textContent).toContain("3m 30s");
+		expect(subRun1?.textContent).toContain("Implemented Runs tab");
+
+		const subRun2 = view.shadowRoot?.querySelector('[data-subrun-ref="OSUB_2"]');
+		expect(subRun2?.textContent).toContain("gap-checker");
+		expect(subRun2?.textContent).toContain("ISS_2");
+		expect(subRun2?.textContent).toContain("running");
+		expect(subRun2?.textContent).toContain("Checking acceptance criteria");
+
+		// History is capped at latest 20.
+		expect(view.shadowRoot?.querySelectorAll("[data-initiative-recent-run]").length).toBe(20);
+
+		// Clicking linked issue button navigates to that issue.
+		subRun1?.querySelector<HTMLButtonElement>('[data-open-issue="ISS1"]')?.click();
+		await settleNavigation(store);
+		expect(store.selectedId.get()).toBe("ISS1");
+	});
+
+	it("exposes a tracker-only Stop run button with clear notice on active and stale runs in the Runs tab and refreshes live state right away", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Live orchestration" });
+		const store = makeStore(makeBundle(initiative));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+
+		const staleRun = makeRun({
+			id: "run-stale",
+			reference: "ORUN_STALE_STOP",
+			stale: true,
+			status: "running"
+		});
+		const stoppedRun = makeRun({
+			...staleRun,
+			endedAt: "2026-12-16T15:30:00.000Z",
+			endedBy: "user",
+			stale: false,
+			status: "stopped",
+			stoppedBy: "user-1"
+		});
+
+		store.projectOrchestrationRunsCache.set({ data: [staleRun], error: null, loading: false });
+		store.initiativeOrchestrationRunsCache.set(new Map([
+			["INIT1", { data: [staleRun], error: null, loading: false }]
+		]));
+		store.setInitTab("runs");
+
+		const fetchCalls: Array<{ method: string; url: string }> = [];
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			fetchCalls.push({ method: init?.method ?? "GET", url });
+			if (url.includes("/api/orchestration/stop")) {
+				return new Response(JSON.stringify({
+					event: { category: "orchestration", type: "snapshot-changed" },
+					result: stoppedRun
+				}), { status: 200 });
+			}
+			if (url.includes("/api/orchestration/initiative-runs") || url.includes("/api/orchestration/runs")) {
+				return new Response(JSON.stringify({ runs: [stoppedRun] }), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		}) as typeof fetch;
+
+		try {
+			const view = await mountView(store);
+			await view.updateComplete;
+
+			const notice = view.shadowRoot?.querySelector("[data-tracker-only-stop-notice]");
+			expect(notice?.textContent).toContain("tracker state only");
+			expect(notice?.textContent).toContain("does not kill");
+
+			const stopButton = view.shadowRoot?.querySelector<HTMLButtonElement>('[data-stop-run="ORUN_STALE_STOP"]');
+			expect(stopButton).not.toBeNull();
+			expect(stopButton?.textContent?.trim()).toBe("Stop run");
+
+			stopButton?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			expect(fetchCalls.some((call) => call.method === "POST" && call.url.includes("/api/orchestration/stop"))).toBe(true);
+			expect(store.activeOrchestrationRunForInitiative("INIT1")).toBeNull();
+			expect(view.shadowRoot?.querySelector("[data-initiative-active-run]")).toBeNull();
+			expect(view.shadowRoot?.querySelector('[data-initiative-recent-run="ORUN_STALE_STOP"]')?.getAttribute("data-run-status")).toBe("stopped");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 });

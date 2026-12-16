@@ -2125,6 +2125,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orchestration/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Performs a tracker-only stop on an active orchestration run and broadcasts a snapshot-changed event. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StopOrchestrationRunSiteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrchestrationStopResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteOrchestrationError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteOrchestrationError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/capability": {
         parameters: {
             query?: never;
@@ -2509,6 +2599,224 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ProjectGraphResponse"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orchestration/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists active and recent orchestration runs of the selected project (latest 50 by default). */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description Maximum number of runs to return (1 to 200). Defaults to 50. */
+                    limit?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrchestrationRunsResponse"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orchestration/initiative-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists active and recent orchestration runs and sub-runs of one initiative of the selected project (latest 20 by default). */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description The initiative ID, reference, or short reference. */
+                    initiative: string;
+                    /** @description Maximum number of runs to return (1 to 200). Defaults to 20. */
+                    limit?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrchestrationRunsResponse"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orchestration/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads one orchestration run and its sub-runs of the selected project. */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description The orchestration run ID or ORUN reference. */
+                    run: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrchestrationRunRecord"] | {
                             kind: string;
                         };
                     };
@@ -3837,6 +4145,49 @@ export interface components {
         };
         JsonArray: unknown[];
         JsonElement: unknown;
+        OrchestrationRunRecord: {
+            id: string;
+            reference: string;
+            initiativeId: string;
+            initiativeReference: string;
+            status: string;
+            stale: boolean;
+            phase: string;
+            /** Format: int32 */
+            currentWave: null | number;
+            summary: string;
+            stopReason: null | string;
+            hostLabel: null | string;
+            workspaceLabel: null | string;
+            startedBy: string;
+            startedAt: string;
+            lastActivityAt: string;
+            endedAt: null | string;
+            endedBy: null | string;
+            stoppedBy: null | string;
+            subRuns: components["schemas"]["OrchestrationSubRunRecord"][];
+        };
+        OrchestrationRunsResponse: {
+            runs: components["schemas"]["OrchestrationRunRecord"][];
+        };
+        OrchestrationStopResponse: {
+            event: components["schemas"]["ProjectChangeEvent"];
+            result: components["schemas"]["OrchestrationRunRecord"];
+        };
+        OrchestrationSubRunRecord: {
+            id: string;
+            reference: string;
+            runId: string;
+            role: string;
+            issueId: null | string;
+            issueReference: null | string;
+            /** Format: int32 */
+            wave: null | number;
+            status: string;
+            summary: string;
+            startedAt: string;
+            endedAt: null | string;
+        };
         PlanEntryPage: {
             entries: components["schemas"]["PlanEntryRecord"][];
             /** Format: int32 */
@@ -4076,9 +4427,19 @@ export interface components {
             /** Format: int64 */
             expectedRevision: number;
         };
+        SiteOrchestrationError: {
+            error: string;
+            data?: unknown;
+        };
         SnapshotContexts: {
             shared: components["schemas"]["ContextDetails"];
             initiatives: components["schemas"]["ContextDetails"][];
+        };
+        StopOrchestrationRunSiteRequest: {
+            runId: string;
+            status?: null | string;
+            stopReason?: null | string;
+            correlationId?: null | string;
         };
         TenantRecordCounts: {
             /** Format: int32 */

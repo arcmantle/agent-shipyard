@@ -1,6 +1,10 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Cli;
+using AgentLogbook.Cli.FakeHost;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Storage;
 
 namespace AgentLogbook.Cli.Tests;
 
@@ -17,12 +21,13 @@ public class HookCommandTests
 			return file;
 		}
 
-		public (int Exit, JsonObject Out, string Err) Stop(object? @event, string? raw = null)
+		public (int Exit, JsonObject Out, string Err) Stop(object? @event, string? raw = null, Func<string, string?>? environment = null)
 		{
 			var stdout = new StringWriter();
 			var stderr = new StringWriter();
 			var input = raw ?? JsonSerializer.Serialize(@event);
-			var exit = CliApp.RunAsync(["hook", "agent-stop"], stdout, stderr, CancellationToken.None, Home, name => name == "AGENT_SHIPYARD_HOME" ? Home : null, new StringReader(input)).GetAwaiter().GetResult();
+			var env = environment ?? (name => name == "AGENT_SHIPYARD_HOME" ? Home : null);
+			var exit = CliApp.RunAsync(["hook", "agent-stop"], stdout, stderr, CancellationToken.None, Home, env, new StringReader(input)).GetAwaiter().GetResult();
 			return (exit, (JsonObject)JsonNode.Parse(stdout.ToString())!, stderr.ToString());
 		}
 
@@ -32,11 +37,52 @@ public class HookCommandTests
 			File.WriteAllText(Path.Combine(Home, "logbook", "user-settings.json"), "{\"skillImprovement\": false}");
 		}
 
-		public void Dispose() => Directory.Delete(Home, recursive: true);
+		public void Dispose()
+		{
+			if (Directory.Exists(Home))
+			{
+				Directory.Delete(Home, recursive: true);
+			}
+		}
 	}
 
-	private static string ToolUse(string name, object input) =>
-		JsonSerializer.Serialize(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", name, input } } } });
+	private static string ToolUse(string name, object input, string? id = null) =>
+		id is null
+			? JsonSerializer.Serialize(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", name, input } } } })
+			: JsonSerializer.Serialize(new { type = "assistant", message = new { content = new object[] { new { type = "tool_use", id, name, input } } } });
+
+	private static string ToolResult(string toolUseId, object content, bool isError = false) =>
+		JsonSerializer.Serialize(new { type = "user", message = new { content = new object[] { new { type = "tool_result", tool_use_id = toolUseId, content, is_error = isError } } } });
+
+	private static string McpOrchestrationStart(string callId, string initiativeId = "INIT_0001") =>
+		ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__orchestration_run", new { request = new { action = "start", initiativeId } }, callId);
+
+	private static string McpOrchestrationFinish(string callId, string runId, string status = "completed") =>
+		ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__orchestration_run", new { request = new { action = "finish", runId, status } }, callId);
+
+	private static string OrchestrationStartResult(string callId, string reference, string id = "run-1") =>
+		ToolResult(callId, JsonSerializer.Serialize(new { run = new { id, reference, status = "running" } }));
+
+	private static OrchestrationRunRecord SampleRun(string reference = "ORUN_0001", string status = "stopped", string? endedBy = "stop-hook") => new(
+		"run-1",
+		reference,
+		"init-1",
+		"INIT_0001",
+		status,
+		false,
+		"executing",
+		1,
+		"Wave 1",
+		"Agent session stopped before closing orchestration run.",
+		null,
+		null,
+		"roen",
+		"2026-12-16T16:00:00.000Z",
+		"2026-12-16T16:02:00.000Z",
+		status == "running" ? null : "2026-12-16T16:05:00.000Z",
+		endedBy,
+		status == "running" ? null : "roen",
+		[new OrchestrationSubRunRecord("sub-1", "OSUB_0001", "run-1", "builder", "iss-1", "ISS_0001", 1, "cancelled", "Working", "2026-12-16T16:00:00.000Z", "2026-12-16T16:05:00.000Z")]);
 
 	private static string McpRetrieve(string skill) => ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__instruction_retrieve", new { request = new { requests = new[] { new { key = $"skill/{skill}" } } } });
 
@@ -180,5 +226,177 @@ public class HookCommandTests
 		await Assert.That(directory.Out.Count).IsEqualTo(0);
 		await Assert.That(settings.Out.Count).IsEqualTo(0);
 		await Assert.That(settings.Err).Contains("cannot be read");
+	}
+
+	[Test]
+	public async Task Unclosed_mcp_orchestration_run_is_stopped_even_when_skill_improvement_is_off()
+	{
+		using var sandbox = new Sandbox();
+		sandbox.TurnOff();
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript.Returns(nameof(IOrchestrationStore.StopRunAsync), SampleRun("ORUN_OPEN1"));
+		await using var host = await FakeLocalHost.StartAsync(stores, shipyardHome: sandbox.Home);
+
+		var transcript = sandbox.Transcript(
+			McpOrchestrationStart("call-start-1"),
+			OrchestrationStartResult("call-start-1", "ORUN_OPEN1"));
+
+		var result = sandbox.Stop(new { session_id = "s1", transcript_path = transcript }, environment: host.Environment);
+
+		await Assert.That(result.Exit).IsEqualTo(0);
+		await Assert.That(result.Out.Count).IsEqualTo(0);
+		await Assert.That(result.Err).IsEmpty();
+
+		var calls = stores.OrchestrationScript.CallsOf(nameof(IOrchestrationStore.StopRunAsync));
+		await Assert.That(calls.Count).IsEqualTo(1);
+		var stopRequest = (StopOrchestrationRunRequest)calls[0][3]!;
+		await Assert.That(stopRequest.RunId).IsEqualTo("ORUN_OPEN1");
+		await Assert.That(stopRequest.Status).IsEqualTo("stopped");
+		await Assert.That(stopRequest.EndedBy).IsEqualTo("stop-hook");
+		await Assert.That(stopRequest.Idempotent).IsTrue();
+	}
+
+	[Test]
+	public async Task Already_closed_and_quoted_runs_are_ignored_while_unclosed_shell_runs_are_stopped()
+	{
+		using var sandbox = new Sandbox();
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript.Returns(nameof(IOrchestrationStore.StopRunAsync), SampleRun("ORUN_SHELL_OPEN"));
+		await using var host = await FakeLocalHost.StartAsync(stores, shipyardHome: sandbox.Home);
+
+		var closedTranscript = sandbox.Transcript(
+			McpOrchestrationStart("call-mcp-1"),
+			OrchestrationStartResult("call-mcp-1", "ORUN_MCP_CLOSED", "run-mcp-1"),
+			McpOrchestrationFinish("call-mcp-2", "ORUN_MCP_CLOSED", "completed"),
+			ToolUse("Bash", new { command = """alog tool orchestration_run '{"request":{"action":"start","initiativeId":"INIT_1"}}'""" }, "call-sh-1"),
+			OrchestrationStartResult("call-sh-1", "ORUN_SHELL_CLOSED", "run-sh-1"),
+			ToolUse("Bash", new { command = "alog orchestration stop ORUN_SHELL_CLOSED --reason done" }, "call-sh-2"),
+			JsonSerializer.Serialize(new { type = "user", message = new { content = "Mentioning ORUN_QUOTED1 and orchestration_run start" } }),
+			ToolUse("Bash", new { command = "echo 'alog tool orchestration_run {\"request\":{\"action\":\"start\"}}'" }, "call-echo"),
+			OrchestrationStartResult("call-echo", "ORUN_ECHO_FAKE"));
+
+		var closedResult = sandbox.Stop(new { session_id = "s-closed", transcript_path = closedTranscript }, environment: host.Environment);
+
+		await Assert.That(closedResult.Exit).IsEqualTo(0);
+		await Assert.That(closedResult.Out.Count).IsEqualTo(0);
+		await Assert.That(closedResult.Err).IsEmpty();
+		await Assert.That(stores.OrchestrationScript.CallsOf(nameof(IOrchestrationStore.StopRunAsync)).Count).IsEqualTo(0);
+
+		var openShellTranscript = sandbox.Transcript(
+			ToolUse("Bash", new { command = """alog tool orchestration_run '{"request":{"action":"start","initiativeId":"INIT_2"}}'""" }, "call-sh-open"),
+			OrchestrationStartResult("call-sh-open", "ORUN_SHELL_OPEN", "run-sh-open"),
+			McpOrchestrationFinish("call-finish-fail", "ORUN_SHELL_OPEN", "completed"),
+			ToolResult("call-finish-fail", "Temporary error", isError: true));
+
+		var openResult = sandbox.Stop(new { session_id = "s-open", transcript_path = openShellTranscript }, environment: host.Environment);
+
+		await Assert.That(openResult.Exit).IsEqualTo(0);
+		await Assert.That(openResult.Out.Count).IsEqualTo(0);
+		await Assert.That(openResult.Err).IsEmpty();
+		var calls = stores.OrchestrationScript.CallsOf(nameof(IOrchestrationStore.StopRunAsync));
+		await Assert.That(calls.Count).IsEqualTo(1);
+		await Assert.That(((StopOrchestrationRunRequest)calls[0][3]!).RunId).IsEqualTo("ORUN_SHELL_OPEN");
+	}
+
+	[Test]
+	public async Task Offline_or_failing_api_logs_to_stderr_never_blocks_and_preserves_skill_improvement()
+	{
+		using var sandbox = new Sandbox();
+		var transcript = sandbox.Transcript(
+			McpRetrieve("tdd"),
+			McpOrchestrationStart("call-offline-1"),
+			OrchestrationStartResult("call-offline-1", "ORUN_OFFLINE"));
+
+		// No API host is running in sandbox.Home: cleanup fails silently to stderr, while skillImprovement still runs.
+		var offline = sandbox.Stop(new { session_id = "s-offline", transcript_path = transcript });
+
+		await Assert.That(offline.Exit).IsEqualTo(0);
+		await Assert.That(offline.Err).Contains("alog hook: orchestration cleanup failed:");
+		await Assert.That(offline.Out["decision"]!.GetValue<string>()).IsEqualTo("block");
+		await Assert.That(offline.Out["reason"]!.GetValue<string>()).Contains("skill/tdd");
+
+		// An API error with skillImprovement off logs to stderr and returns {} without blocking the agent.
+		sandbox.TurnOff();
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript.On(nameof(IOrchestrationStore.StopRunAsync), _ => throw new OrchestrationException("Backend unavailable"));
+		await using var host = await FakeLocalHost.StartAsync(stores, shipyardHome: sandbox.Home);
+
+		var failing = sandbox.Stop(new { session_id = "s-err", transcript_path = transcript }, environment: host.Environment);
+
+		await Assert.That(failing.Exit).IsEqualTo(0);
+		await Assert.That(failing.Out.Count).IsEqualTo(0);
+		await Assert.That(failing.Err).Contains("alog hook: orchestration cleanup failed for ORUN_OFFLINE:");
+	}
+
+	[Test]
+	public async Task Slow_api_respects_three_second_timeout_and_never_blocks_the_agent()
+	{
+		using var sandbox = new Sandbox();
+		sandbox.TurnOff();
+		using var delayCts = new CancellationTokenSource();
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript.OnAsync(nameof(IOrchestrationStore.StopRunAsync), async _ =>
+		{
+			await Task.Delay(TimeSpan.FromSeconds(10), delayCts.Token);
+			return SampleRun("ORUN_SLOW");
+		});
+		await using var host = await FakeLocalHost.StartAsync(stores, shipyardHome: sandbox.Home);
+
+		var transcript = sandbox.Transcript(
+			McpOrchestrationStart("call-slow-1"),
+			OrchestrationStartResult("call-slow-1", "ORUN_SLOW"));
+
+		var watch = Stopwatch.StartNew();
+		var result = sandbox.Stop(new { session_id = "s-slow", transcript_path = transcript }, environment: host.Environment);
+		watch.Stop();
+		delayCts.Cancel();
+
+		await Assert.That(result.Exit).IsEqualTo(0);
+		await Assert.That(result.Out.Count).IsEqualTo(0);
+		await Assert.That(result.Err).Contains("alog hook: orchestration cleanup failed:");
+		await Assert.That(watch.Elapsed).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(2.5));
+		await Assert.That(watch.Elapsed).IsLessThan(TimeSpan.FromSeconds(6));
+	}
+
+	[Test]
+	public async Task Stop_hook_sends_idempotent_stop_and_never_overwrites_already_finished_runs()
+	{
+		using var sandbox = new Sandbox();
+		sandbox.TurnOff();
+		var currentRun = SampleRun("ORUN_DONE", status: "completed", endedBy: "orchestrator");
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript.On(nameof(IOrchestrationStore.StopRunAsync), arguments =>
+		{
+			var request = (StopOrchestrationRunRequest)arguments[3]!;
+			if (!string.Equals(currentRun.Status, "running", StringComparison.Ordinal))
+			{
+				if (request.Idempotent)
+				{
+					return currentRun;
+				}
+
+				throw new OrchestrationRunClosedError("Run already closed", currentRun.Id, currentRun.Reference, currentRun.Status);
+			}
+
+			currentRun = currentRun with { Status = request.Status ?? "stopped", EndedBy = request.EndedBy };
+			return currentRun;
+		});
+		await using var host = await FakeLocalHost.StartAsync(stores, shipyardHome: sandbox.Home);
+
+		var transcript = sandbox.Transcript(
+			McpOrchestrationStart("call-done-1"),
+			OrchestrationStartResult("call-done-1", "ORUN_DONE"));
+
+		var result = sandbox.Stop(new { session_id = "s-done", transcript_path = transcript }, environment: host.Environment);
+
+		await Assert.That(result.Exit).IsEqualTo(0);
+		await Assert.That(result.Out.Count).IsEqualTo(0);
+		await Assert.That(result.Err).IsEmpty();
+		await Assert.That(currentRun.Status).IsEqualTo("completed");
+		await Assert.That(currentRun.EndedBy).IsEqualTo("orchestrator");
+
+		var calls = stores.OrchestrationScript.CallsOf(nameof(IOrchestrationStore.StopRunAsync));
+		await Assert.That(calls.Count).IsEqualTo(1);
+		await Assert.That(((StopOrchestrationRunRequest)calls[0][3]!).Idempotent).IsTrue();
 	}
 }

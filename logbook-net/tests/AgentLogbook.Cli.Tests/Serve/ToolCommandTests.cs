@@ -82,4 +82,26 @@ public class ToolCommandTests
 		await Assert.That(result.Exit).IsEqualTo(1);
 		await Assert.That(result.Err).Contains(message);
 	}
+
+	[Test]
+	public async Task Orchestration_tools_run_through_alog_tool_with_the_same_MCP_contract()
+	{
+		var run = new OrchestrationRunRecord(
+			"run-1", "ORUN_TOOL1", "init-1", "INIT_TOOL1", "running", false, "planning", 1, "Starting",
+			null, null, null, "roen", "2026-12-16T16:00:00.000Z", "2026-12-16T16:00:00.000Z", null, null, null, []);
+		var stores = new ScriptedStores();
+		stores.OrchestrationScript
+			.Returns(nameof(IOrchestrationStore.StartRunAsync), run)
+			.Returns(nameof(IOrchestrationStore.GetRunAsync), run);
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		var workspace = NewWorkspace();
+
+		var write = await RunAsync(workspace, host.Environment, "", "tool", "orchestration_run", """{"request":{"action":"start","initiativeId":"INIT_TOOL1","phase":"planning","currentWave":1}}""");
+		var read = await RunAsync(workspace, host.Environment, "", "tool", "orchestration_read", """{"request":{"requests":[{"action":"show","runId":"ORUN_TOOL1"}]}}""");
+
+		await Assert.That(write.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(write.Out).GetProperty("run").GetProperty("reference").GetString()).IsEqualTo("ORUN_TOOL1");
+		await Assert.That(read.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(read.Out).GetProperty("results")[0].GetProperty("result").GetProperty("run").GetProperty("reference").GetString()).IsEqualTo("ORUN_TOOL1");
+	}
 }

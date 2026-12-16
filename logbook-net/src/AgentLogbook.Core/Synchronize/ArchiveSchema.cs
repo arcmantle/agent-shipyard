@@ -3,16 +3,16 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AgentLogbook.Core.Entities;
 
-namespace AgentLogbook.Cli.Export;
+namespace AgentLogbook.Core.Synchronize;
 
 /// <summary>A project archive is damaged, unsupported, or breaks a rule. The message is safe to show.</summary>
-internal sealed class ArchiveException(string message) : Exception(message);
+public sealed class ArchiveException(string message) : Exception(message);
 
 /// <summary>
-/// The schema of the project archive format version 1: the manifest and the structure file. A strict object refuses a member that the schema does not name. The message of a failure names the member
+/// The schema of the project archive format versions 1 and 2: the manifest and the structure file. A strict object refuses a member that the schema does not name. The message of a failure names the member
 /// by its path.
 /// </summary>
-internal static partial class ArchiveSchema
+public static partial class ArchiveSchema
 {
 	private static readonly string[] BodySources = ["authored", "generated"];
 	private static readonly string[] EntityTypes = ["pioneer-map", "pioneer-ticket"];
@@ -37,38 +37,58 @@ internal static partial class ArchiveSchema
 
 	private delegate void Rule(JsonNode? value, string path);
 
-	/// <summary>Checks the manifest of a version 1 archive and returns it.</summary>
+	/// <summary>Checks the manifest of a version 1 or version 2 archive and returns it. Version 2 adds the optional member <c>tenant</c>: a mirror archive has no tenant section. Only a version 2 manifest may omit <c>generatedAt</c>.</summary>
 	/// <exception cref="ArchiveException">The manifest does not follow the schema.</exception>
 	public static JsonObject ValidateManifest(JsonNode? manifest)
 	{
-		Obj(
+		var version = manifest is JsonObject { } header && IsInteger(header["version"], out var number) ? number : 1;
+		var common = new[]
+		{
 			Field("format", Literal("agent-logbook-project")),
-			Field("version", LiteralNumber(1)),
+			Field("version", LiteralNumber(version == 2 ? 2 : 1)),
 			Field("projectId", Uuid),
-			Field("generatedAt", Time),
+			Field("generatedAt", Time, Optional: version == 2),
 			Field("instructionsIncluded", Bool),
 			Field("documents", Arr(Obj(
 				Field("section", OneOf(Sections)),
 				Field("id", Uuid),
 				Field("file", Text(minimum: 1)),
-				Field("originalFile", Text(minimum: 1)))))
-		)(manifest, "manifest.json");
+				Field("originalFile", Text(minimum: 1))))),
+		};
+		Member[] members = version == 2 ? [.. common, Field("tenant", Obj(Field("file", Literal("tenant/tenant.json"))), Optional: true)] : common;
+		Obj(members)(manifest, "manifest.json");
 		return (JsonObject)manifest!;
+	}
+
+	/// <summary>Checks the tenant file (<c>tenant/tenant.json</c>) of a version 2 archive and returns it.</summary>
+	/// <exception cref="ArchiveException">The tenant file does not follow the schema.</exception>
+	public static JsonObject ValidateTenant(JsonNode? tenant)
+	{
+		Obj(
+			Field("themes", Arr(Obj(
+				Field("id", Uuid), Field("name", Text(minimum: 1)), Field("slug", Text(minimum: 1)), Field("baseMode", Text(minimum: 1)), Field("isSystem", Bool), Field("isActive", Bool),
+				Field("tokens", AnyJson), Field("backgroundMode", Text()), Field("backgroundImageId", Nullable(Uuid)), Field("canvasScriptId", Nullable(Uuid)), Field("canvasScriptParams", AnyJson),
+				Field("backgroundOpacity", Number), Field("backgroundBlurPx", Integer), Field("surfaceOpacity", Number), Field("surfaceBlurPx", Integer),
+				Field("createdAt", Time), Field("updatedAt", Time)))),
+			Field("canvasScripts", Arr(Obj(
+				Field("id", Uuid), Field("name", Text(minimum: 1)), Field("slug", Text(minimum: 1)), Field("description", Text()), Field("isSystem", Bool),
+				Field("file", Text(minimum: 1)), Field("createdAt", Time), Field("updatedAt", Time)))),
+			Field("backgroundImages", Arr(Obj(
+				Field("id", Uuid), Field("fileName", Text(minimum: 1)), Field("contentType", Text(minimum: 1)), Field("file", Text(minimum: 1)), Field("createdAt", Time)))),
+			Field("chains", Obj(
+				Field("contexts", Arr(ChainRule(Field("key", Text()), Field("scopeEntityId", Nullable(Uuid)), Field("title", Text()), Field("summary", Text())))),
+				Field("contextTerms", Arr(ChainRule(
+					Field("contextKey", Text()), Field("term", Text()), Field("definition", Text()), Field("avoid", Arr(Text())), Field("tombstone", Bool)))),
+				Field("users", Arr(UserRule))))
+		)(tenant, "tenant/tenant.json");
+		return (JsonObject)tenant!;
 	}
 
 	/// <summary>Checks the structure file of a version 1 archive and returns it.</summary>
 	/// <exception cref="ArchiveException">The structure does not follow the schema.</exception>
 	public static JsonObject ValidateStructure(JsonNode? structure)
 	{
-		var identity = new[]
-		{
-			Field("id", Uuid), Field("reference", Text(minimum: 1)), Field("shortReference", Text(), Optional: true), Field("createdBy", Text(minimum: 1)),
-			Field("updatedBy", Text(minimum: 1)), Field("revision", PositiveInt), Field("contentHash", Hash), Field("createdAt", Time), Field("updatedAt", Time),
-		};
-		var delta = Obj(
-			Field("id", Uuid), Field("revision", PositiveInt), Field("author", Text(minimum: 1)), Field("createdAt", Time), Field("patchFormat", LiteralNumber(1)),
-			Field("reversePatch", Base64), Field("sourceHash", Hash), Field("targetHash", Hash), Field("restoredFromRevision", PositiveInt, Optional: true));
-		Rule Chain(params Member[] head) => Obj(Field("head", Obj([.. identity, .. head])), Field("deltas", Arr(delta)));
+		Rule Chain(params Member[] head) => ChainRule(head);
 
 		Obj(
 			Field("chains", Obj(
@@ -90,8 +110,7 @@ internal static partial class ArchiveSchema
 					Field("commitSha", Nullable(Text())), Field("branch", Nullable(Text())), Field("dirty", Nullable(Bool)), Field("capturedAt", Time),
 					Field("calculatedVersionState", OneOf(VersionStates)), Field("calculatedVersion", Nullable(Text())),
 					Field("diagnostics", Arr(Obj(Field("code", Text()), Field("message", Text())))))), Optional: true),
-				Field("users", Arr(Obj(
-					Field("id", Uuid), Field("authenticationSubject", Text()), Field("displayName", Nullable(Text())), Field("updatedAt", Time)))))),
+				Field("users", Arr(UserRule)))),
 			Field("relations", Arr(Obj(
 				Field("fromId", Uuid), Field("toId", Uuid), Field("type", OneOf(RelationTypes)), Field("createdBy", Text()), Field("createdAt", Time)))),
 			Field("issueBreakdownDrafts", Arr(Obj(
@@ -110,6 +129,46 @@ internal static partial class ArchiveSchema
 		)(structure, "structure.json");
 		return (JsonObject)structure!;
 	}
+
+	private static Rule UserRule => Obj(
+		Field("id", Uuid), Field("authenticationSubject", Text()), Field("displayName", Nullable(Text())), Field("updatedAt", Time));
+
+	private static Rule ChainRule(params Member[] head)
+	{
+		var identity = new[]
+		{
+			Field("id", Uuid), Field("reference", Text(minimum: 1)), Field("shortReference", Text(), Optional: true), Field("createdBy", Text(minimum: 1)),
+			Field("updatedBy", Text(minimum: 1)), Field("revision", PositiveInt), Field("contentHash", Hash), Field("createdAt", Time), Field("updatedAt", Time),
+		};
+		var delta = Obj(
+			Field("id", Uuid), Field("revision", PositiveInt), Field("author", Text(minimum: 1)), Field("createdAt", Time), Field("patchFormat", LiteralNumber(1)),
+			Field("reversePatch", Base64), Field("sourceHash", Hash), Field("targetHash", Hash), Field("restoredFromRevision", PositiveInt, Optional: true));
+		return Obj(Field("head", Obj([.. identity, .. head])), Field("deltas", Arr(delta)));
+	}
+
+	private static readonly Rule AnyJson = (value, path) =>
+	{
+		if (value is null)
+		{
+			throw Invalid(path, "required");
+		}
+	};
+
+	private static readonly Rule Number = (value, path) =>
+	{
+		if (value is not JsonValue json || json.GetValueKind() != JsonValueKind.Number)
+		{
+			throw Invalid(path, "expected a number");
+		}
+	};
+
+	private static readonly Rule Integer = (value, path) =>
+	{
+		if (!IsInteger(value, out var number) || number is < 0 or > int.MaxValue)
+		{
+			throw Invalid(path, "expected a non-negative integer");
+		}
+	};
 
 	private static Member Field(string name, Rule rule, bool Optional = false) => new(name, rule, Optional);
 
@@ -251,7 +310,19 @@ internal static partial class ArchiveSchema
 	private static bool IsInteger(JsonNode? value, out long number)
 	{
 		number = 0;
-		return value is JsonValue json && json.GetValueKind() == JsonValueKind.Number && json.TryGetValue(out number);
+		if (value is not JsonValue json || json.GetValueKind() != JsonValueKind.Number)
+		{
+			return false;
+		}
+
+		// A node that code built holds an int, and a parsed node holds a long.
+		if (json.TryGetValue(out int small))
+		{
+			number = small;
+			return true;
+		}
+
+		return json.TryGetValue(out number);
 	}
 
 	private static ArchiveException Invalid(string path, string problem) => new($"Invalid project archive: {path}: {problem}.");

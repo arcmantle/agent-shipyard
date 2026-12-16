@@ -35,6 +35,7 @@ public static class PostgresSchemaInitializer
 		new PostgresMigration(BaselineId, ReadScript("baseline.sql"), BaselineSignature),
 		new PostgresMigration(SearchTrigramId, ReadScript("002-search-trigram.sql"), SearchTrigramSignature),
 		new PostgresMigration(ThemeStudioId, ThemeSchema.CreateSchemaSql, ThemeStudioSignature),
+		new PostgresMigration(OrchestrationRunsId, ReadScript("003-orchestration-runs.sql"), OrchestrationRunsSignature),
 	]);
 
 	/// <summary>The ledger entry of the trigram search indexes.</summary>
@@ -43,11 +44,17 @@ public static class PostgresSchemaInitializer
 	/// <summary>The ledger entry of the Theme Studio tables.</summary>
 	public const string ThemeStudioId = "agent-logbook-theme-studio-1";
 
+	/// <summary>The ledger entry of the live orchestration tracking tables.</summary>
+	public const string OrchestrationRunsId = "agent-logbook-orchestration-runs-1";
+
 	/// <summary>The signature of the schema after the trigram search migration.</summary>
 	internal const string SearchTrigramSignature = "1fa02096261a3af04a07f794cd463fc9d612805d59b5bcbd2a3e59abeebebda9";
 
 	/// <summary>The signature of the schema after the Theme Studio migration.</summary>
 	internal const string ThemeStudioSignature = "e57f2442368a6f71412b20ef7b9b77ab55cc31af17135d6fc1439698480f7de4";
+
+	/// <summary>The signature of the schema after the orchestration runs migration.</summary>
+	internal const string OrchestrationRunsSignature = "4b839d89c9dabd73ea163dbeeb7a6853162a84333e7210e513dd01d87a3e00b9";
 
 	/// <summary>The signature of the schema that the baseline script creates.</summary>
 	internal const string BaselineSignature = "22367ba1b048aa18db5ff505027e3bb8c6583111eb5d3d3c4367db95c07332e0";

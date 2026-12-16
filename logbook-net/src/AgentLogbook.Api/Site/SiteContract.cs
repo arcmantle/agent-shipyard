@@ -128,3 +128,21 @@ internal sealed record OpenCanvasEditorResponse(string Folder, string File);
 
 /// <summary>The first event of <c>GET /events</c>. The data of every later event is a <see cref="ProjectChangeEvent"/>.</summary>
 internal sealed record SiteConnectedEvent(string Type, string At);
+
+/// <summary>The body of <c>GET /api/orchestration/runs</c> and <c>GET /api/orchestration/initiative-runs</c>.</summary>
+internal sealed record OrchestrationRunsResponse(IReadOnlyList<OrchestrationRunRecord> Runs);
+
+/// <summary>The body of <c>POST /api/orchestration/stop</c> for a tracker-only manual stop.</summary>
+internal sealed record StopOrchestrationRunSiteRequest(
+	string RunId,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Status = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StopReason = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CorrelationId = null);
+
+/// <summary>The body of HTTP 200 of <c>POST /api/orchestration/stop</c>.</summary>
+internal sealed record OrchestrationStopResponse(ProjectChangeEvent Event, OrchestrationRunRecord Result);
+
+/// <summary>The body of HTTP 409 or 422 of <c>POST /api/orchestration/stop</c>.</summary>
+internal sealed record SiteOrchestrationError(
+	string Error,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Data = null);

@@ -138,6 +138,15 @@ public partial class EmbeddedInstructionTests
 		await Assert.That(orchestrate).Contains("Do not ask the user to confirm");
 		await Assert.That(orchestrate).Contains("`waves`").And.Contains("unplaced");
 		await Assert.That(orchestrate).Contains("**gap checker**").And.Contains("**completeness checker**").And.Contains("read-only subagent");
+		await Assert.That(orchestrate).Contains("### Orchestration Run").And.Contains("orchestration_run").And.Contains("orchestration_read");
+		await Assert.That(orchestrate).Contains("alog tool orchestration_run").And.Contains("alog tool orchestration_read");
+		await Assert.That(orchestrate).Contains("action: \"start\"").And.Contains("action: \"update\"").And.Contains("action: \"subrun_start\"").And.Contains("action: \"subrun_finish\"").And.Contains("action: \"finish\"");
+		await Assert.That(orchestrate).Contains("role: \"builder\"").And.Contains("role: \"gap-checker\"").And.Contains("role: \"completeness-checker\"");
+		await Assert.That(orchestrate).Contains("status: \"blocked\"").And.Contains("status: \"completed\"");
+		foreach (var key in new[] { "skill/start-work", "skill/tdd", "skill/implement" })
+		{
+			await Assert.That(bundle.Items.Single(item => item.Key == key).Body).DoesNotContain("orchestration_run");
+		}
 	}
 
 	[Test]

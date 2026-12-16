@@ -105,7 +105,7 @@ public partial class PluginPackageTests
 		foreach (var path in new[] { "plugin.json", ".claude-plugin/plugin.json", ".plugin/plugin.json" })
 		{
 			var manifest = ReadJson(package, path);
-			await Assert.That(manifest.GetProperty("$schema").GetString()).IsEqualTo(PluginPackage.PluginSchema);
+			await Assert.That(manifest.TryGetProperty("$schema", out _)).IsFalse();
 			await Assert.That(manifest.GetProperty("name").GetString()).IsEqualTo("agent-logbook");
 			await Assert.That(manifest.GetProperty("version").GetString()).IsEqualTo(Version);
 			await Assert.That(manifest.TryGetProperty("repository", out _)).IsFalse();

@@ -8,30 +8,34 @@ using System.Text.Json.Nodes;
 using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
-using AgentLogbook.Core.Synchronize;
 
-namespace AgentLogbook.Cli.Export;
+namespace AgentLogbook.Core.Synchronize;
 
 /// <summary>The files that a project archive export wrote. <see cref="Files"/> holds absolute paths, in ordinal order.</summary>
-internal sealed record ProjectArchiveWriteResult(string Mode, string Scope, string OutputPath, IReadOnlyList<string> Files);
+public sealed record ProjectArchiveWriteResult(string Mode, string Scope, string OutputPath, IReadOnlyList<string> Files);
 
 /// <summary>One document of the manifest: the Markdown file that a user can edit, and the copy of the stored text.</summary>
-internal sealed record ArchiveDocument(string Section, string Id, string File, string OriginalFile);
+public sealed record ArchiveDocument(string Section, string Id, string File, string OriginalFile);
 
-internal sealed record ArchiveManifest(string ProjectId, bool InstructionsIncluded, IReadOnlyList<ArchiveDocument> Documents);
+public sealed record ArchiveManifest(string ProjectId, bool InstructionsIncluded, IReadOnlyList<ArchiveDocument> Documents, int Version = 1);
 
 /// <summary>The bundle that an archive holds, with the references of the records that a Markdown edit changed.</summary>
-internal sealed record ProjectArchiveContent(MigrationBundle Bundle, ArchiveManifest Manifest, IReadOnlyList<string> EditedReferences);
+public sealed record ProjectArchiveContent(MigrationBundle Bundle, ArchiveManifest Manifest, IReadOnlyList<string> EditedReferences, TenantArchiveContent? Tenant = null);
 
 /// <summary>
-/// The project archive files, format version 1: a directory with <c>manifest.json</c>, <c>structure.json</c>, the Markdown file of each record,
+/// The project archive files, format versions 1 and 2: a directory with <c>manifest.json</c>, <c>structure.json</c>, the Markdown file of each record,
 /// the <c>history/</c> copies, and the optional <c>instructions/</c> files.
 /// The structure file holds the bundle without the texts; the texts are the Markdown files.
+/// Version 2 adds the optional tenant-level section in <c>tenant/</c> (see <see cref="TenantArchive"/>) and the manifest member <c>tenant</c>. A write without a tenant section gives version 1.
+/// A mirror write (the <c>mirror</c> parameter of <see cref="Write"/>) gives version 2 without <c>generatedAt</c> and without a tenant section, in a stable order, so the same data gives the same bytes.
 /// </summary>
-internal static partial class ProjectArchive
+public static partial class ProjectArchive
 {
 	public const string Format = "agent-logbook-project";
 	public const int Version = 1;
+
+	/// <summary>The version of an archive with a tenant-level section.</summary>
+	public const int TenantVersion = 2;
 
 	private static readonly string[] Sections = ["entities", "contexts", "contextTerms", "issueComments", "planEntries"];
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
@@ -45,11 +49,23 @@ internal static partial class ProjectArchive
 	};
 
 	/// <summary>Writes the archive of one project. A failure leaves an existing archive as it was.</summary>
-	/// <exception cref="ArchiveException">The output path is not allowed, or the bundle needs <c>--include-instructions</c>.</exception>
+	/// <exception cref="ArchiveException">The output path is not allowed, the bundle needs <c>--include-instructions</c>, or the tenant section breaks a rule.</exception>
 	/// <exception cref="SynchronizeException">The bundle is not one complete project.</exception>
-	public static ProjectArchiveWriteResult Write(MigrationBundle bundle, string projectId, string outputPath, string currentDirectory, bool includeInstructions, bool force)
+	public static ProjectArchiveWriteResult Write(MigrationBundle bundle, string projectId, string outputPath, string currentDirectory, bool includeInstructions, bool force, TenantArchiveContent? tenant = null, bool mirror = false)
 	{
 		ProjectBundle.Validate(bundle, projectId);
+		if (mirror && tenant is not null)
+		{
+			throw new ArchiveException("A mirror archive has no tenant section.");
+		}
+
+		if (mirror)
+		{
+			// A mirror folder is replaced as a whole, and its bytes must not depend on the order of the store.
+			bundle = Sorted(bundle);
+			force = true;
+		}
+
 		if (!includeInstructions && bundle.Instructions.Count > 0)
 		{
 			throw new ArchiveException("Personal instructions require --include-instructions.");
@@ -64,12 +80,19 @@ internal static partial class ProjectArchive
 		}
 
 		var manifestPath = Path.Combine(output, "manifest.json");
-		if (exists && (!force || new FileInfo(output).LinkTarget is not null || !File.Exists(manifestPath)))
+		var isLink = exists && new FileInfo(output).LinkTarget is not null;
+		if (mirror && exists && (isLink || !Directory.Exists(output)))
+		{
+			// A mirror folder is replaced as a whole, so its old manifest does not matter, even when a merge left it unreadable.
+			throw new ArchiveException("The mirror folder of the project is a link or a file and cannot be replaced.");
+		}
+
+		if (!mirror && exists && (!force || isLink || !File.Exists(manifestPath)))
 		{
 			throw new ArchiveException($"Export output already exists: {output}. Use --force only to replace a project archive.");
 		}
 
-		if (exists)
+		if (!mirror && exists)
 		{
 			ArchiveSchema.ValidateManifest(ParseJson(Utf8.GetString(File.ReadAllBytes(manifestPath)), "manifest.json"));
 		}
@@ -79,7 +102,8 @@ internal static partial class ProjectArchive
 		var staging = Path.Combine(parent, $".logbook-export-{Guid.NewGuid():N}");
 		Directory.CreateDirectory(staging);
 		var files = new List<string>();
-		void WriteFile(string file, string content)
+		void WriteFile(string file, string content) => WriteBytes(file, Utf8.GetBytes(content));
+		void WriteBytes(string file, byte[] content)
 		{
 			var target = Path.GetFullPath(Path.Combine(staging, file));
 			if (!target.StartsWith(staging + Path.DirectorySeparatorChar, StringComparison.Ordinal))
@@ -88,7 +112,7 @@ internal static partial class ProjectArchive
 			}
 
 			Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-			File.WriteAllText(target, content, Utf8);
+			File.WriteAllBytes(target, content);
 			files.Add(Path.Combine(output, file));
 		}
 
@@ -104,7 +128,7 @@ internal static partial class ProjectArchive
 					var title = (head["title"] ?? head["term"] ?? head["role"])?.GetValue<string>() ?? "comment";
 					var reference = head["reference"]!.GetValue<string>();
 					var group = head["kind"] is { } kind ? $"entities/{kind.GetValue<string>()}" : section;
-					var file = $"{group}/{reference}--{Slug(title)}.md";
+					var file = $"{group}/{reference}--{Slug(title, mirror)}.md";
 					var originalFile = $"history/{reference}/r{head["revision"]!.GetValue<int>()}.md";
 					var text = HeadText(head);
 					WriteFile(file, text);
@@ -126,7 +150,7 @@ internal static partial class ProjectArchive
 				{
 					var itemKey = record["itemKey"]!.GetValue<string>();
 					var keyHash = Convert.ToHexStringLower(SHA256.HashData(Utf8.GetBytes(itemKey)))[..16];
-					var file = $"instructions/{group}/{Slug(itemKey)}--{keyHash}--r{record["revision"]!.GetValue<int>()}.md";
+					var file = $"instructions/{group}/{Slug(itemKey, mirror)}--{keyHash}--r{record["revision"]!.GetValue<int>()}.md";
 					WriteFile(file, record["body"]!.GetValue<string>());
 					record["body"] = file;
 				}
@@ -135,12 +159,26 @@ internal static partial class ProjectArchive
 			var manifest = new JsonObject
 			{
 				["format"] = Format,
-				["version"] = Version,
+				["version"] = tenant is null && !mirror ? Version : TenantVersion,
 				["projectId"] = projectId,
-				["generatedAt"] = Timestamp(DateTime.UtcNow),
-				["instructionsIncluded"] = includeInstructions,
-				["documents"] = documents,
 			};
+			if (!mirror)
+			{
+				manifest["generatedAt"] = Timestamp(DateTime.UtcNow);
+			}
+
+			manifest["instructionsIncluded"] = includeInstructions;
+			manifest["documents"] = documents;
+			if (tenant is not null)
+			{
+				foreach (var (path, content) in TenantArchive.Files(tenant))
+				{
+					WriteBytes(path, content);
+				}
+
+				manifest["tenant"] = new JsonObject { ["file"] = TenantArchive.IndexFile };
+			}
+
 			WriteFile("structure.json", $"{wire.ToJsonString(IndentedJson)}\n");
 			WriteFile("manifest.json", $"{manifest.ToJsonString(IndentedJson)}\n");
 
@@ -182,7 +220,7 @@ internal static partial class ProjectArchive
 	}
 
 	/// <summary>Reads and checks the archive in a directory. A Markdown file that differs from its history copy becomes a new revision.</summary>
-	/// <exception cref="ArchiveException">The archive is damaged, has an unsupported version, or a path leaves the archive.</exception>
+	/// <exception cref="ArchiveException">The archive is damaged, has an unsupported version (versions 1 and 2 are supported), or a path leaves the archive.</exception>
 	/// <exception cref="SynchronizeException">The records break a rule of a project bundle.</exception>
 	public static ProjectArchiveContent Read(string inputPath)
 	{
@@ -196,7 +234,7 @@ internal static partial class ProjectArchive
 			throw new ArchiveException($"The archive directory cannot be read: {inputPath}.");
 		}
 
-		string ReadFile(string file)
+		byte[] ReadBytes(string file)
 		{
 			if (Path.IsPathRooted(file) || file.Contains('\\') || file.Split('/').Any(part => part is ".." or "" or "."))
 			{
@@ -221,13 +259,15 @@ internal static partial class ProjectArchive
 
 			try
 			{
-				return Utf8.GetString(File.ReadAllBytes(resolved));
+				return File.ReadAllBytes(resolved);
 			}
 			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 			{
 				throw new ArchiveException($"The archive file cannot be read: {file}.");
 			}
 		}
+
+		string ReadFile(string file) => Utf8.GetString(ReadBytes(file));
 
 		var manifestNode = ParseJson(ReadFile("manifest.json"), "manifest.json");
 		if (manifestNode is not JsonObject header || header["format"]?.GetValue<object>() is not JsonElement { ValueKind: JsonValueKind.String } format || format.GetString() != Format
@@ -236,12 +276,19 @@ internal static partial class ProjectArchive
 			throw new ArchiveException("Invalid project archive: manifest.json: expected the format \"agent-logbook-project\" and a positive integer version.");
 		}
 
-		if (version != Version)
+		if (version is not (Version or TenantVersion))
 		{
-			throw new ArchiveException($"Unsupported project archive version: {version}. Supported versions: {Version}.");
+			throw new ArchiveException($"Unsupported project archive version: {version}. Supported versions: {Version}, {TenantVersion}.");
 		}
 
-		return ReadVersion1(manifestNode, ReadFile);
+		var content = ReadVersion1(manifestNode, ReadFile);
+		if (version != TenantVersion)
+		{
+			return content;
+		}
+
+		content = content with { Manifest = content.Manifest with { Version = TenantVersion } };
+		return ((JsonObject)manifestNode).ContainsKey("tenant") ? content with { Tenant = TenantArchive.Read(ReadBytes) } : content;
 	}
 
 	private static ProjectArchiveContent ReadVersion1(JsonNode manifestNode, Func<string, string> read)
@@ -300,6 +347,30 @@ internal static partial class ProjectArchive
 			new ArchiveManifest(projectId, instructionsIncluded, [.. documents.Select(document => new ArchiveDocument(
 				document["section"]!.GetValue<string>(), document["id"]!.GetValue<string>(), document["file"]!.GetValue<string>(), document["originalFile"]!.GetValue<string>()))]),
 			edited.References);
+	}
+
+	/// <summary>The bundle with every list in a fixed order, so that the same records give the same files whatever order the store returned.</summary>
+	private static MigrationBundle Sorted(MigrationBundle bundle)
+	{
+		static List<T> By<T>(IEnumerable<T> items, Func<T, string> key) => [.. items.OrderBy(key, StringComparer.Ordinal)];
+		var chains = bundle.Chains;
+		var instructions = bundle.Instructions;
+		return new MigrationBundle(
+			new CanonicalChainBundle(
+				By(chains.Entities, chain => chain.Head.Id),
+				By(chains.Contexts, chain => chain.Head.Id),
+				By(chains.ContextTerms, chain => chain.Head.Id),
+				By(chains.IssueComments, chain => chain.Head.Id),
+				By(chains.PlanEntries, chain => chain.Head.Id),
+				chains.CompletionObservations is null ? null : By(chains.CompletionObservations, record => record.Id),
+				By(chains.Users, user => user.Id)),
+			By(bundle.Relations, relation => $"{relation.FromId}|{relation.ToId}|{relation.Type}"),
+			By(bundle.IssueBreakdownDrafts, draft => draft.Id),
+			By(bundle.ProjectSettings, settings => $"{settings.ProjectId}|{settings.ProspectorSettings}"),
+			new MigrationInstructions(
+				By(instructions.Overrides, item => $"{item.ItemKey}|{item.Kind}"),
+				By(instructions.PersonalFragments, item => $"{item.ItemKey}|{item.Revision:D9}"),
+				By(instructions.History, item => $"{item.ItemKey}|{item.Revision:D9}|{item.IsDefault}|{item.Kind}")));
 	}
 
 	/// <summary>Turns each edited text into a new revision that the archive editor user wrote. The stored history stays as it was.</summary>
@@ -434,11 +505,39 @@ internal static partial class ProjectArchive
 			var node = JsonNode.Parse(text);
 			// JsonNode accepts duplicate member names and fails later, so the document parser (which refuses them) checks the text here.
 			using var checkedDocument = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+			CheckText(checkedDocument.RootElement);
 			return node;
 		}
-		catch (Exception exception) when (exception is JsonException or ArgumentException)
+		catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
 		{
 			throw new ArchiveException($"Invalid project archive: {file}: {exception.Message}");
+		}
+	}
+
+	/// <summary>Reads every string and member name once, so a lone UTF-16 surrogate escape fails here and not later as a raw exception.</summary>
+	/// <exception cref="InvalidOperationException">A string holds a lone surrogate.</exception>
+	internal static void CheckText(JsonElement element)
+	{
+		switch (element.ValueKind)
+		{
+			case JsonValueKind.String:
+				_ = element.GetString();
+				break;
+			case JsonValueKind.Array:
+				foreach (var item in element.EnumerateArray())
+				{
+					CheckText(item);
+				}
+
+				break;
+			case JsonValueKind.Object:
+				foreach (var property in element.EnumerateObject())
+				{
+					_ = property.Name;
+					CheckText(property.Value);
+				}
+
+				break;
 		}
 	}
 
@@ -451,6 +550,13 @@ internal static partial class ProjectArchive
 	private static string Timestamp(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
 	/// <summary>A readable, safe file name part of a title: ASCII letters and digits with single dashes, at most 64 characters.</summary>
+	/// <summary>
+	/// The file-name part of a title or key. In a mirror, the text goes through the secret redactor first, so a secret in a title or an item key
+	/// never reaches a path in git. The rule: the secret-like text becomes its placeholder, and the placeholder is slugged
+	/// (<c>[REDACTED:github-token]</c> gives <c>redacted-github-token</c>). The manifest keeps the same path, so the read resolves it.
+	/// </summary>
+	internal static string Slug(string title, bool redact) => Slug(redact ? Mirror.SecretRedactor.Redact("name", title).Text : title);
+
 	internal static string Slug(string title)
 	{
 		var builder = new StringBuilder();

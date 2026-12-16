@@ -725,7 +725,7 @@ public static partial class ThemeDefaults
 		  simTime += dt * rotationSpeed;
 
 		  const isDark = theme.baseMode === 'dark';
-		  const accent = theme.accent || '#2e70e5';
+		  const accent = theme.accent || '#d6ad4f';
 		  const starPalette = isDark ? DARK_STAR_COLORS : LIGHT_STAR_COLORS;
 		  const halfW = width * 0.5;
 		  const halfH = height * 0.5;

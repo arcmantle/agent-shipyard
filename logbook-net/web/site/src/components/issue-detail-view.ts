@@ -93,7 +93,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 	}
 
 	protected onBackClick = () => {
-		this.store?.closeEntity();
+		void this.store?.goBackFromEntity();
 	};
 
 	protected onRetryEntityDetail = (event: Event) => {
@@ -122,7 +122,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 
 		const entityId = (event.currentTarget as HTMLElement).dataset.id;
 		if (entityId) {
-			this.store?.selectEntityFromRecord(entityId);
+			void this.store?.openEntity(entityId, { fromRecord: true });
 		}
 	};
 
@@ -193,12 +193,12 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			return;
 		}
 
-		this.store?.selectEntityFromRecord(record.id);
+		void this.store?.openEntity(record.id, { fromRecord: true });
 	};
 
 	protected onNodeOpen = (event: Event) => {
 		const id = (event as CustomEvent<{ id: string }>).detail.id;
-		if (id) this.store?.selectEntity(id);
+		if (id) void this.store?.openEntity(id);
 	};
 
 	protected onPlanEntryJump = (event: Event) => {
@@ -951,7 +951,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			right: 1px;
 			border-radius: 50%;
 			background: var(--accent);
-			color: var(--surface);
+			color: var(--on-accent);
 			font-size: 10px;
 			font-weight: 700;
 			line-height: 1;
@@ -1065,7 +1065,8 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			background:
 				radial-gradient(circle, var(--graph-canvas-grid) 1px, transparent 1px) 0 0 / 22px 22px,
 				var(--surface);
-			overflow: auto;
+			overflow-x: auto;
+			overflow-y: hidden;
 		}
 		.ai-graph-legend {
 			display: flex;
@@ -1240,7 +1241,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
 			border-radius: 999px;
 			background: var(--accent-soft);
-			color: var(--accent);
+			color: var(--accent-text);
 			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 			font-size: 10px;
 			font-weight: 700;
@@ -1292,7 +1293,6 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 		@keyframes plan-entry-target {
 			0% {
 				background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface));
-				box-shadow: inset 3px 0 0 var(--accent);
 			}
 			100% {
 				background: var(--surface);
@@ -1405,7 +1405,6 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 		.ai-ref.is-active-ref {
 			border-color: var(--accent);
 			background: var(--surface-muted);
-			box-shadow: inset 3px 0 0 0 var(--accent);
 		}
 		.ai-ref .r-id {
 			min-width: 56px;

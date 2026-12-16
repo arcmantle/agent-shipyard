@@ -100,6 +100,8 @@ public class RpcResponseTests
 			InstructionWriteRpcException => "instruction-write",
 			InstructionFragmentRpcException => "instruction-fragment",
 			InstructionResetAllRpcException => "instruction-reset-all",
+			OrchestrationConflictRpcException => "orchestration-conflict",
+			OrchestrationRunClosedRpcException => "orchestration-run-closed",
 		};
 
 		var kind = Kind(RpcErrorMapper.Map(new RpcErrorObject(-32000, "m", JsonElement.Parse("""{"observationId":"o1"}"""))));

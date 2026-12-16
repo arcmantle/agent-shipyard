@@ -12,9 +12,10 @@ import "./reference-copy-button.js";
 import "./record-browser-elements.js";
 import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
-import type { Entity, InitiativeBundle, InitiativeTab, ProjectGraphKind } from "../models.js";
+import type { Entity, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProjectGraphKind } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { TRACKER_ONLY_STOP_NOTICE, orchestrationSharedStyles, runStatusTone, subRunStatusTone } from "./orchestration-ui.js";
 
 type IssueTreeNode = {
 	issue: Entity;
@@ -30,8 +31,10 @@ type InitiativeTabDefinition = {
 	tab: InitiativeTab;
 };
 
+const RECENT_INITIATIVE_RUNS_LIMIT = 20;
 const INITIATIVE_GRAPH_KINDS: ProjectGraphKind[] = ["initiative", "plan", "prd", "adr", "story", "issue", "debt"];
 const INITIATIVE_TAB_DETAILS: Array<[Exclude<InitiativeTab, "overview">, string]> = [
+	["runs", "Runs"],
 	["issues", "Issues"],
 	["plans", "Plans"],
 	["prds", "PRDs"],
@@ -61,6 +64,9 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 	protected issueRecordView: RecordView = "tree";
 	protected userStoryRecordView: RecordView = "tree";
 	protected visibleGraphKinds = new Set<ProjectGraphKind>(INITIATIVE_GRAPH_KINDS);
+	protected stopError: string | null = null;
+	protected stopNotice: string | null = null;
+	protected stopFeedbackInitiativeId: string | null = null;
 
 	protected activeBundle() {
 		const store = this.store;
@@ -151,7 +157,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			return;
 		}
 
-		this.store?.selectEntity(record.id);
+		void this.store?.openEntity(record.id);
 	};
 
 	protected onNodeOpen = (event: Event) => {
@@ -160,7 +166,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			return;
 		}
 
-		this.store?.selectEntity(id);
+		void this.store?.openEntity(id);
 	};
 
 	protected onToggleGraphKind = (event: Event) => {
@@ -207,6 +213,51 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			this.collapsedOverviewSectionIds.add(sectionId);
 		}
 
+		this.requestUpdate();
+	};
+
+	protected onOpenIssue = (event: Event) => {
+		const issueId = (event.currentTarget as HTMLElement).dataset.openIssue;
+		if (!issueId) {
+			return;
+		}
+
+		if (this.cascade && this.initiativeId) {
+			this.store?.drillCascade(this.initiativeId, issueId);
+			return;
+		}
+
+		void this.store?.openEntity(issueId);
+	};
+
+	protected onStopRun = async (event: Event) => {
+		const runRef = (event.currentTarget as HTMLElement).dataset.stopRun;
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!runRef || !store || !bundle) {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		const run = store.orchestrationRunsForInitiative(initiativeId).find(
+			(candidate) => candidate.reference === runRef || candidate.id === runRef
+		);
+		if (!run) {
+			return;
+		}
+
+		this.stopError = null;
+		this.stopNotice = null;
+		this.stopFeedbackInitiativeId = initiativeId;
+		this.requestUpdate();
+		try {
+			await store.stopOrchestrationRun(run);
+			this.stopFeedbackInitiativeId = initiativeId;
+			this.stopNotice = `Marked ${run.reference} stopped in the tracker. ${TRACKER_ONLY_STOP_NOTICE}`;
+		} catch (error) {
+			this.stopFeedbackInitiativeId = initiativeId;
+			this.stopError = error instanceof Error ? error.message : String(error);
+		}
 		this.requestUpdate();
 	};
 
@@ -604,6 +655,315 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected renderActiveRunBanner(run: OrchestrationRunRecord) {
+		const store = this.store;
+		if (!store) {
+			return nothing;
+		}
+
+		const activeSubRunCount = run.subRuns.filter((subRun) => subRun.status === "running").length;
+		const subRunLabel = activeSubRunCount === 1 ? "active sub-run" : "active sub-runs";
+
+		return html`
+		<div
+			class=${classMap({ "orch-banner": true, stale: run.stale })}
+			data-orchestration-banner="true"
+			data-run-ref=${run.reference}
+			data-stale=${String(run.stale)}
+		>
+			<div class="orch-banner-main">
+				<div class="orch-banner-head">
+					<span class=${`orch-pill tone-${runStatusTone(run)}`}>
+						${when(run.stale, () => html`Stale`, () => html`Orchestrating`)}
+					</span>
+					<span class="orch-run-ref">${run.reference}</span>
+					${when(
+						run.stale,
+						() => html`<span class="orch-stale-note" data-stale-indicator="true">No recent activity</span>`,
+						() => nothing
+					)}
+				</div>
+				<div class="orch-run-meta">
+					<span class="orch-meta-chip">Phase: <b>${run.phase}</b></span>
+					${when(
+						run.currentWave !== null,
+						() => html`<span class="orch-meta-chip">Wave <b>${run.currentWave}</b></span>`,
+						() => nothing
+					)}
+					<span class="orch-meta-chip"><b>${activeSubRunCount}</b> ${subRunLabel}</span>
+					<span class="orch-meta-chip">Last activity <b>${store.formatTimestamp(run.lastActivityAt)}</b></span>
+				</div>
+				${when(
+					run.summary,
+					() => html`<p class="orch-run-summary">${run.summary}</p>`,
+					() => nothing
+				)}
+			</div>
+			<button
+				class="orch-banner-action"
+				data-tab="runs"
+				type="button"
+				@click=${this.onSetTab}
+			>
+				View Runs
+			</button>
+		</div>
+		`;
+	}
+
+	protected renderRunSubRun(subRun: OrchestrationSubRunRecord) {
+		const store = this.store;
+		if (!store) {
+			return nothing;
+		}
+
+		return html`
+		<li
+			class="orch-subrun-item"
+			data-subrun-ref=${subRun.reference}
+			data-subrun-status=${subRun.status}
+		>
+			<div class="orch-subrun-head">
+				<span class="orch-subrun-role">${subRun.role}</span>
+				<span class=${`orch-pill tone-${subRunStatusTone(subRun.status)}`}>${subRun.status}</span>
+				${when(
+					subRun.issueReference,
+					() => when(
+						subRun.issueId,
+						() => html`
+						<button
+							class="orch-link-button orch-subrun-issue"
+							data-open-issue=${subRun.issueId ?? ""}
+							type="button"
+							@click=${this.onOpenIssue}
+						>
+							${subRun.issueReference}
+						</button>
+						`,
+						() => html`<span class="orch-subrun-issue-static">${subRun.issueReference}</span>`
+					),
+					() => nothing
+				)}
+				${when(
+					subRun.wave !== null,
+					() => html`<span class="orch-meta-chip">Wave ${subRun.wave}</span>`,
+					() => nothing
+				)}
+				<span
+					class="orch-subrun-elapsed"
+					data-subrun-elapsed="true"
+				>
+					${store.formatElapsedDuration(subRun.startedAt, subRun.endedAt)}
+				</span>
+			</div>
+			${when(
+				subRun.summary,
+				() => html`<p class="orch-subrun-note">${subRun.summary}</p>`,
+				() => nothing
+			)}
+		</li>
+		`;
+	}
+
+	protected renderRunsTab(bundle: InitiativeBundle) {
+		const store = this.store;
+		if (!store) {
+			return nothing;
+		}
+
+		const runs = store.orchestrationRunsForInitiative(bundle.initiative.id).slice(0, RECENT_INITIATIVE_RUNS_LIMIT);
+		const activeRun = store.activeOrchestrationRunForInitiative(bundle.initiative.id);
+		const showStopFeedback = this.stopFeedbackInitiativeId === bundle.initiative.id;
+		const stopError = showStopFeedback ? this.stopError : null;
+		const stopNotice = showStopFeedback ? this.stopNotice : null;
+
+		return html`
+		<div
+			class="runs-tab"
+			data-initiative-runs-tab="true"
+		>
+			${when(
+				stopError,
+				() => html`
+				<div
+					class="local-state local-state-error"
+					role="alert"
+				>
+					<span>${stopError}</span>
+				</div>
+				`,
+				() => when(
+					stopNotice,
+					() => html`
+					<div
+						class="local-state"
+						data-stop-feedback="true"
+						role="status"
+					>
+						<span>${stopNotice}</span>
+					</div>
+					`,
+					() => nothing
+				)
+			)}
+			${when(
+				activeRun,
+				(run) => {
+					const stopping = store.isStoppingOrchestrationRun(run.id) || store.isStoppingOrchestrationRun(run.reference);
+					const activeSubRunCount = run.subRuns.filter((subRun) => subRun.status === "running").length;
+					return html`
+					<section
+						class=${classMap({ "orch-panel": true, stale: run.stale })}
+						data-initiative-active-run=${run.reference}
+						data-stale=${String(run.stale)}
+					>
+						<div class="orch-panel-head">
+							<div class="orch-banner-head">
+								<h2>Active run</h2>
+								<span class="orch-run-ref">${run.reference}</span>
+							</div>
+							<div class="orch-run-badges">
+								<span class=${`orch-pill tone-${runStatusTone(run)}`}>
+									${when(run.stale, () => html`Stale`, () => html`Orchestrating`)}
+								</span>
+								${when(
+									run.stale,
+									() => html`<span class="orch-stale-note" data-stale-indicator="true">No recent activity</span>`,
+									() => nothing
+								)}
+							</div>
+						</div>
+						<div class="orch-run-meta">
+							<span class="orch-meta-chip">Phase: <b>${run.phase}</b></span>
+							${when(
+								run.currentWave !== null,
+								() => html`<span class="orch-meta-chip">Wave <b>${run.currentWave}</b></span>`,
+								() => nothing
+							)}
+							<span class="orch-meta-chip"><b>${activeSubRunCount}</b> active sub-runs</span>
+							<span class="orch-meta-chip">Started by <b>${run.startedBy}</b></span>
+							<span class="orch-meta-chip">Last activity <b>${store.formatTimestamp(run.lastActivityAt)}</b></span>
+							${when(
+								run.hostLabel,
+								() => html`<span class="orch-meta-chip">${run.hostLabel}</span>`,
+								() => nothing
+							)}
+							${when(
+								run.workspaceLabel,
+								() => html`<span class="orch-meta-chip">${run.workspaceLabel}</span>`,
+								() => nothing
+							)}
+						</div>
+						${when(
+							run.summary,
+							() => html`<p class="orch-run-summary">${run.summary}</p>`,
+							() => nothing
+						)}
+						<div class="orch-stop-bar">
+							<button
+								class="orch-stop-button"
+								data-stop-run=${run.reference}
+								?disabled=${stopping}
+								type="button"
+								@click=${this.onStopRun}
+							>
+								${when(stopping, () => html`Stopping...`, () => html`Stop run`)}
+							</button>
+							<span
+								class="orch-stop-notice"
+								data-tracker-only-stop-notice="true"
+							>
+								${TRACKER_ONLY_STOP_NOTICE}
+							</span>
+						</div>
+						<div class="orch-subruns-block">
+							<div class="orch-subruns-label">Sub-runs (${run.subRuns.length})</div>
+							${when(
+								run.subRuns.length > 0,
+								() => html`
+								<ul
+									class="orch-subruns-list"
+									data-initiative-subruns="true"
+								>
+									${repeat(run.subRuns, (subRun) => subRun.id, (subRun) => this.renderRunSubRun(subRun))}
+								</ul>
+								`,
+								() => html`<div class="empty-children">No sub-runs recorded for this run yet.</div>`
+							)}
+						</div>
+					</section>
+					`;
+				},
+				() => nothing
+			)}
+			<section
+				class="orch-panel"
+				data-initiative-recent-runs="true"
+			>
+				<div class="orch-panel-head">
+					<h2>Recent run history (latest ${RECENT_INITIATIVE_RUNS_LIMIT})</h2>
+					<span class="sec-count">${runs.length}</span>
+				</div>
+				${when(
+					runs.length > 0,
+					() => html`
+					<div class="orch-recent-list">
+						${repeat(runs, (run) => run.id, (run) => {
+							const note = run.stopReason || run.summary;
+							return html`
+							<article
+								class="orch-recent-row"
+								data-initiative-recent-run=${run.reference}
+								data-run-status=${run.status}
+							>
+								<div class="orch-recent-head">
+									<span class="orch-run-ref">${run.reference}</span>
+									<div class="orch-run-badges">
+										<span class=${`orch-pill tone-${runStatusTone(run)}`}>${run.status}</span>
+										${when(
+											run.stale,
+											() => html`<span class="orch-pill tone-stale" data-stale-indicator="true">Stale</span>`,
+											() => nothing
+										)}
+									</div>
+								</div>
+								<div class="orch-run-meta">
+									<span class="orch-meta-chip">Phase: <b>${run.phase}</b></span>
+									${when(
+										run.currentWave !== null,
+										() => html`<span class="orch-meta-chip">Wave <b>${run.currentWave}</b></span>`,
+										() => nothing
+									)}
+									<span class="orch-meta-chip"><b>${run.subRuns.length}</b> sub-runs</span>
+									<span class="orch-meta-chip">Started <b>${store.formatTimestamp(run.startedAt)}</b></span>
+									${when(
+										run.endedAt,
+										() => html`<span class="orch-meta-chip">Ended <b>${store.formatTimestamp(run.endedAt!)}</b></span>`,
+										() => nothing
+									)}
+									${when(
+										run.endedBy,
+										() => html`<span class="orch-meta-chip">Ended by <b>${run.endedBy}</b></span>`,
+										() => nothing
+									)}
+								</div>
+								${when(
+									note,
+									() => html`<p class="orch-run-summary">${note}</p>`,
+									() => nothing
+								)}
+							</article>
+							`;
+						})}
+					</div>
+					`,
+					() => html`<div class="empty-children">No orchestration runs recorded for this initiative yet.</div>`
+				)}
+			</section>
+		</div>
+		`;
+	}
+
 	render() {
 		const store = this.store;
 		if (!store) {
@@ -620,6 +980,9 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		const requestedTab = store.initTab.get();
 		const detailState = store.initiativeDetails.get().get(bundle.initiative.id);
 		const tabState = store.initiativeTabs.get().get(`${bundle.initiative.id}:${requestedTab}`);
+		const runsCache = store.initiativeOrchestrationRunsCache.get().get(bundle.initiative.id);
+		const initiativeRuns = store.orchestrationRunsForInitiative(bundle.initiative.id);
+		const activeRun = store.activeOrchestrationRunForInitiative(bundle.initiative.id);
 		const body = (bundle.initiative.body ?? "").trim();
 		const bodySource = bundle.initiative.bodySource ?? "authored";
 		const visibleGraphKinds = this.visibleGraphKinds;
@@ -635,41 +998,51 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		const plans = bundle.entities
 			.filter((entity) => entity.kind === "plan")
 			.sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime() || left.id.localeCompare(right.id));
-			const tabCounts: Partial<Record<InitiativeTab, number>> = hasProjectSummaryRollup && rollup ? {
-				adrs: rollup.adrCount ?? bundle.adrs.length,
-				context: rollup.contextTermCount ?? context?.terms.length ?? 0,
-				debt: rollup.debtCount ?? debtRecords.length,
-				issues: rollup.totalIssueCount ?? rollup.issueCount,
-				plans: rollup.planCount ?? plans.length,
-				prds: rollup.prdCount ?? bundle.prds.length,
-				userStories: rollup.userStoryCount
-			} : {
-				adrs: bundle.adrs.length,
-				context: context?.terms.length ?? 0,
-				debt: debtRecords.length,
-				graph: baseGraph.nodes.length,
-				issues: bundle.issues.length,
-				plans: plans.length,
-				prds: bundle.prds.length,
-				userStories: bundle.userStories.length
-			};
-			const populatedInitiativeTabs: InitiativeTabDefinition[] = [
-				{ label: "Overview", tab: "overview" },
-				...INITIATIVE_TAB_DETAILS
-					.filter(([candidate]) => {
-						if (candidate === "graph") return baseGraph.edges.length > 0;
-						if (candidate === "context") return context?.context.exists === true;
-						return (tabCounts[candidate] ?? 0) > 0;
-					})
-					.map(([candidate, label]) => ({ label, recordCount: tabCounts[candidate], tab: candidate }))
-			];
-			const initiativeTabs: InitiativeTabDefinition[] = hasProjectSummaryRollup
-				? [{ label: "Overview", tab: "overview" }, ...INITIATIVE_TAB_DETAILS.map(([tab, label]) => ({ label, recordCount: tabCounts[tab], tab }))]
-				: populatedInitiativeTabs;
-			const tab = initiativeTabs.some(({ tab: candidate }) => candidate === requestedTab) ? requestedTab : "overview";
-			const tabLoading = tab === "overview"
-				? detailState?.loading === true
+		const tabCounts: Partial<Record<InitiativeTab, number>> = hasProjectSummaryRollup && rollup ? {
+			adrs: rollup.adrCount ?? bundle.adrs.length,
+			context: rollup.contextTermCount ?? context?.terms.length ?? 0,
+			debt: rollup.debtCount ?? debtRecords.length,
+			issues: rollup.totalIssueCount ?? rollup.issueCount,
+			plans: rollup.planCount ?? plans.length,
+			prds: rollup.prdCount ?? bundle.prds.length,
+			...(initiativeRuns.length > 0 ? { runs: initiativeRuns.length } : {}),
+			userStories: rollup.userStoryCount
+		} : {
+			adrs: bundle.adrs.length,
+			context: context?.terms.length ?? 0,
+			debt: debtRecords.length,
+			graph: baseGraph.nodes.length,
+			issues: bundle.issues.length,
+			plans: plans.length,
+			prds: bundle.prds.length,
+			runs: initiativeRuns.length,
+			userStories: bundle.userStories.length
+		};
+		const populatedInitiativeTabs: InitiativeTabDefinition[] = [
+			{ label: "Overview", tab: "overview" },
+			...INITIATIVE_TAB_DETAILS
+				.filter(([candidate]) => {
+					if (candidate === "runs") return initiativeRuns.length > 0 || requestedTab === "runs";
+					if (candidate === "graph") return baseGraph.edges.length > 0;
+					if (candidate === "context") return context?.context.exists === true;
+					return (tabCounts[candidate] ?? 0) > 0;
+				})
+				.map(([candidate, label]) => ({ label, recordCount: tabCounts[candidate], tab: candidate }))
+		];
+		const initiativeTabs: InitiativeTabDefinition[] = hasProjectSummaryRollup
+			? [{ label: "Overview", tab: "overview" }, ...INITIATIVE_TAB_DETAILS.map(([tab, label]) => ({ label, recordCount: tabCounts[tab], tab }))]
+			: populatedInitiativeTabs;
+		const tab = initiativeTabs.some(({ tab: candidate }) => candidate === requestedTab) ? requestedTab : "overview";
+		const tabLoading = tab === "overview"
+			? detailState?.loading === true
+			: tab === "runs"
+				? runsCache?.loading === true
 				: tabState?.loading === true;
+		const tabError = tab === "runs"
+			? runsCache?.error ?? null
+			: requestedTab !== "overview"
+				? tabState?.error ?? null
+				: null;
 
 		return html`
 		<div class="detail-inner">
@@ -743,7 +1116,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				role="tabpanel"
 			>
 			${when(
-				requestedTab !== "overview" && Boolean(tabState?.error),
+				Boolean(tabError),
 				() => html`
 				<div class="local-state local-state-error" role="alert">
 					<span>Could not load ${requestedTab}.</span>
@@ -762,6 +1135,11 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				tab,
 				[
 					["overview", () => html`
+					${when(
+						activeRun,
+						(run) => this.renderActiveRunBanner(run),
+						() => nothing
+					)}
 					${when(
 						Boolean(detailState?.error),
 						() => html`
@@ -802,6 +1180,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 						)
 					)}
 					`],
+					["runs", () => this.renderRunsTab(bundle)],
 					["issues", () => this.renderRecordTab("Issues", bundle.issues, "No issues attached.", bundle, {
 						treeContent: (matchingRecords) => this.renderIssueTreeTab(bundle, matchingRecords),
 						treeTab: "issues"
@@ -853,9 +1232,188 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 	static styles = [
 		issueBrowserTypographyStyles,
 		issueBrowserControlStyles,
+		orchestrationSharedStyles,
 		css`
 		:host {
 			display: block;
+		}
+		.orch-banner {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px 16px;
+			margin-top: 18px;
+			padding: 14px 16px;
+			border: 1px solid var(--accent);
+			border-radius: 10px;
+			background: var(--surface);
+		}
+		.orch-banner.stale {
+			border-color: var(--warning);
+		}
+		.orch-banner-main {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			min-width: 0;
+			flex: 1 1 320px;
+		}
+		.orch-banner-head {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px;
+		}
+		.orch-banner-action {
+			padding: 6px 12px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--surface-muted);
+			color: var(--text);
+			cursor: pointer;
+			font: inherit;
+			font-size: 12px;
+			font-weight: 600;
+		}
+		.orch-banner-action:hover {
+			border-color: var(--accent);
+		}
+		.runs-tab {
+			display: flex;
+			flex-direction: column;
+			gap: 16px;
+			margin-top: 18px;
+		}
+		.orch-panel {
+			padding: 16px 18px;
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			background: var(--surface);
+		}
+		.orch-panel.stale {
+			border-color: var(--warning);
+		}
+		.orch-panel-head {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			margin-bottom: 10px;
+		}
+		.orch-panel-head h2 {
+			margin: 0;
+			font-size: 15px;
+			color: var(--text);
+		}
+		.orch-run-ref {
+			color: var(--muted);
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12px;
+		}
+		.orch-run-badges {
+			display: inline-flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+		}
+		.orch-stale-note {
+			color: var(--warning);
+			font-size: 12px;
+			font-weight: 500;
+		}
+		.orch-run-meta {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px 14px;
+			color: var(--muted);
+			font-size: 12px;
+		}
+		.orch-meta-chip b {
+			color: var(--text);
+			font-weight: 600;
+		}
+		.orch-run-summary {
+			margin: 8px 0 0;
+			color: var(--text-secondary);
+			font-size: 13px;
+			line-height: 1.45;
+		}
+		.orch-subruns-block {
+			margin-top: 14px;
+			padding-top: 12px;
+			border-top: 1px solid var(--border-muted);
+		}
+		.orch-subruns-label {
+			margin-bottom: 8px;
+			color: var(--muted);
+			font-size: 12px;
+			font-weight: 600;
+		}
+		.orch-subruns-list,
+		.orch-recent-list {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+		.orch-subrun-item,
+		.orch-recent-row {
+			padding: 10px 12px;
+			border: 1px solid var(--border-muted);
+			border-radius: 8px;
+			background: var(--surface-muted);
+		}
+		.orch-subrun-head,
+		.orch-recent-head {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px;
+			font-size: 12px;
+		}
+		.orch-recent-head {
+			justify-content: space-between;
+			margin-bottom: 6px;
+		}
+		.orch-subrun-role {
+			color: var(--text);
+			font-weight: 600;
+		}
+		.orch-link-button {
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: var(--accent-text);
+			cursor: pointer;
+			font: inherit;
+			font-weight: 600;
+		}
+		.orch-link-button:hover {
+			text-decoration: underline;
+		}
+		.orch-subrun-issue,
+		.orch-subrun-issue-static {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12px;
+		}
+		.orch-subrun-issue-static {
+			color: var(--muted);
+		}
+		.orch-subrun-elapsed {
+			margin-left: auto;
+			color: var(--muted);
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12px;
+		}
+		.orch-subrun-note {
+			margin: 6px 0 0;
+			color: var(--text-secondary);
+			font-size: 12px;
+			line-height: 1.4;
 		}
 		.detail-inner {
 			max-width: 920px;
@@ -1127,7 +1685,6 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		.handoff-focus.is-active-ref {
 			border-color: var(--accent);
 			background: var(--surface-muted);
-			box-shadow: inset 3px 0 0 0 var(--accent);
 		}
 		.issue-branch {
 			display: grid;
@@ -1229,7 +1786,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			right: 3px;
 			border-radius: 50%;
 			background: var(--accent);
-			color: var(--surface);
+			color: var(--on-accent);
 			font-size: 10px;
 			font-weight: 700;
 			line-height: 1;
@@ -1315,7 +1872,8 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			background:
 				radial-gradient(circle, var(--graph-canvas-grid) 1px, transparent 1px) 0 0 / 22px 22px,
 				var(--surface);
-			overflow: auto;
+			overflow-x: auto;
+			overflow-y: hidden;
 		}
 			.graph-scroll-content,
 			.graph-host {

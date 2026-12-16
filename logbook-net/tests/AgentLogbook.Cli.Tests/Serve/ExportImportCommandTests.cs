@@ -1,7 +1,7 @@
 using System.Text.Json;
 using AgentLogbook.Cli.Export;
 using AgentLogbook.Cli.FakeHost;
-using AgentLogbook.Cli.Tests.Export;
+using AgentLogbook.Testing;
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
@@ -11,7 +11,7 @@ namespace AgentLogbook.Cli.Tests.Serve;
 
 /// <summary>
 /// The commands <c>export</c> and <c>import</c> against a Local API host that serves fixed records: the archive of
-/// <c>Export/Fixtures/project-archive.json</c>, and the initiative and the project snapshot of <c>Export/Fixtures</c>. The tests check the files that the commands
+/// <c>tests/Shared/Fixtures/project-archive.json</c>, and the initiative and the project snapshot of <c>Export/Fixtures</c>. The tests check the files that the commands
 /// write, the data that they send to the store, and their refusals.
 /// </summary>
 public class ExportImportCommandTests
@@ -46,7 +46,7 @@ public class ExportImportCommandTests
 	/// <summary>The bundle of the fixture archive, and the project that the archive names.</summary>
 	private static (MigrationBundle Bundle, ArchiveManifest Manifest) FixtureArchive()
 	{
-		var archive = ProjectArchive.Read(ProjectArchiveTests.UnpackFixture());
+		var archive = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		return (archive.Bundle, archive.Manifest);
 	}
 

@@ -381,7 +381,7 @@ public static partial class ThemeDefaults
 		    radiusFactor: 0.0138,
 		    period: 340,
 		    startAngle: 5.05,
-		    darkLit: '#93c5fd',
+		    darkLit: '#f0d98a',
 		    darkBase: '#3b66f5',
 		    darkShade: '#14236b',
 		    lightLit: '#60a5fa',
@@ -659,7 +659,7 @@ public static partial class ThemeDefaults
 		  simTime += dt * orbitSpeed;
 
 		  const isDark = theme.baseMode === 'dark';
-		  const accent = theme.accent || '#2e70e5';
+		  const accent = theme.accent || '#d6ad4f';
 		  const minDim = Math.min(width, height);
 		  const R = minDim * 0.435;
 

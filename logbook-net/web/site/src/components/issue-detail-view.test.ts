@@ -5,6 +5,7 @@ import { graphNodeButtons, graphNodeById } from "./relationship-graph.test-suppo
 import type { ContextDetails, Entity, InitiativeBundle, Relation, Snapshot } from "../models.js";
 import { deepText, settleNested } from "./deep-text.test-support.js";
 import { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import { settleNavigation } from "../services/navigation.test-support.js";
 
 function makeEntity(overrides: Partial<Entity> & Pick<Entity, "id">): Entity {
 	return {
@@ -378,6 +379,7 @@ describe("entity detail pane", () => {
 		filters?.shadowRoot?.querySelector<HTMLButtonElement>('[data-graph-kind="issue"]')?.click();
 		await view.updateComplete;
 		graphNodeById(view.shadowRoot?.querySelector("agent-logbook-relationship-graph"), "US1")?.click();
+		await settleNavigation(store);
 		expect(store.selectedId.get()).toBe(story.id);
 	});
 
@@ -521,6 +523,7 @@ describe("entity detail pane", () => {
 		await settleNested(view.shadowRoot);
 		expect(deepText(view.shadowRoot?.querySelector(".ai-plan-history"))).toContain("Deleted");
 		view.shadowRoot?.querySelector<HTMLButtonElement>('.ai-plan-current .ai-plan-entry-link[data-id="INIT1"]')?.click();
+		await settleNavigation(store);
 		expect(store.selectedInitiativeId.get()).toBe(initiative.id);
 	});
 
@@ -799,6 +802,7 @@ describe("entity detail pane", () => {
 		expect(sectionTitles).not.toContain("Resolves debt");
 		expect(view.shadowRoot?.querySelector(".ai-sec")?.textContent).toContain("Replace legacy storage");
 		(view.shadowRoot?.querySelector<HTMLButtonElement>('.ai-ref[data-id="DEBT1"]'))?.click();
+		await settleNavigation(store);
 		expect(store.selectedId.get()).toBe(debt.id);
 	});
 
@@ -1100,11 +1104,13 @@ describe("entity detail pane", () => {
 		ref?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.click();
 		await view.updateComplete;
 
+		await settleNavigation(store);
 		expect(store.selectedId.get()).toBe("ISS9");
 		expect(view.shadowRoot?.querySelector(".ai-d-title")?.textContent).toContain("Wire the detail pane");
-		expect(view.shadowRoot?.querySelector(".ai-back")?.textContent).toContain("Open any record");
+		expect(view.shadowRoot?.querySelector(".ai-back[aria-label^=\"Back to\"]")?.textContent).toContain("Open any record");
 
-		view.shadowRoot?.querySelector<HTMLButtonElement>(".ai-back")?.click();
+		view.shadowRoot?.querySelector<HTMLButtonElement>(".ai-back[aria-label^=\"Back to\"]")?.click();
+		await settleNavigation(store);
 		await view.updateComplete;
 
 		expect(store.selectedId.get()).toBe("US7");

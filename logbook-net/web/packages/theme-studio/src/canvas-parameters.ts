@@ -407,7 +407,7 @@ export function normalizeCanvasParameters(raw: unknown): CanvasParameterEntry[] 
 				options
 			});
 		} else if (type === "color") {
-			const defaultVal = typeof def.default === "string" && def.default.trim() ? def.default.trim() : "#2e70e5";
+			const defaultVal = typeof def.default === "string" && def.default.trim() ? def.default.trim() : "#d6ad4f";
 			entries.push({
 				key,
 				type: "color",

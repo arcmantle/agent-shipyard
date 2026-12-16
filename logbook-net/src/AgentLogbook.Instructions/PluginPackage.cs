@@ -26,7 +26,6 @@ public sealed partial class PluginPackage
 	public const string AntigravityMcpServerName = "agent-logbook";
 	public const string McpCommand = "alog";
 	public const string McpArgument = "--mcp";
-	public const string PluginSchema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
 	public const string McpSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json";
 	public const string AntigravitySchema = "https://antigravity.google/schemas/v1/plugin.json";
 
@@ -170,9 +169,9 @@ public sealed partial class PluginPackage
 		return text;
 	}
 
+	// Omit the agent-plugins.org $schema: Copilot CLI enables strict Agent Plugins 1.0.0 validation when it sees it, which rejects argument-hint and disable-model-invocation in SKILL.md frontmatter.
 	private static JsonObject Manifest(string version) => new()
 	{
-		["$schema"] = PluginSchema,
 		["name"] = PluginName,
 		["version"] = version,
 		["description"] = Description,

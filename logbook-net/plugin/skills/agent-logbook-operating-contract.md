@@ -19,7 +19,7 @@ Issue comments use complete `COM_` references. They are issue discussion, not tr
 
 ## Batch reads
 
-Every read tool takes `request.requests`, an array of 1 to 20 items: `instruction_retrieve`, `instruction_inspect`, `resource_show`, `resource_list`, `resource_history`, `resource_body`, `relation_query`, `entity_next_work`, `initiative_bundle`, `context_search` and `context_conflicts`. Each item has the fields of the single read. When you need several reads of the same tool, send them in one call and not in many calls. The result is `{ "results": [...] }` with one item for each request in the same order. A good item has `ok: true` and `result`. A failed item has `ok: false` and `error`, and it does not fail the other items. `resource_body` writes every text to its own file. For the other tools, a large item result is a result file. The examples in this document show one item.
+Every read tool takes `request.requests`, an array of 1 to 20 items: `instruction_retrieve`, `instruction_inspect`, `resource_show`, `resource_list`, `resource_history`, `resource_body`, `relation_query`, `entity_next_work`, `initiative_bundle`, `context_search`, `context_conflicts`, and `orchestration_read`. Each item has the fields of the single read. When you need several reads of the same tool, send them in one call and not in many calls. The result is `{ "results": [...] }` with one item for each request in the same order. A good item has `ok: true` and `result`. A failed item has `ok: false` and `error`, and it does not fail the other items. `resource_body` writes every text to its own file. For the other tools, a large item result is a result file. The examples in this document show one item.
 
 ## Ask questions in the chat
 
@@ -354,6 +354,34 @@ The CLI form of an MCP tool is `alog tool <tool_name> '<json input>'`. It takes 
 
 - MCP: `resource_create({ request: { resource: "entity", kind: "handoff", title, body, links: [{ relationType: "handsOff", targetId: focusId }] } })`.
 - CLI: `alog tool resource_create -` with the same JSON input on standard input.
+
+### Orchestration Run
+
+**Kind:** Write.
+
+- MCP write (`orchestration_run`): select one `request.action` for each call:
+	- Start a run: `orchestration_run({ request: { action: "start", initiativeId, phase?, currentWave?, summary?, hostLabel?, workspaceLabel?, force? } })`. Returns `{ "run": ... }` with the `ORUN_` reference.
+	- Update a run: `orchestration_run({ request: { action: "update", runId, phase?, currentWave?, summary? } })`. Returns `{ "run": ... }`.
+	- Start a sub-run: `orchestration_run({ request: { action: "subrun_start", runId, role, issueId?, wave?, summary? } })`. Returns `{ "subRun": ... }` with the `OSUB_` reference.
+	- Finish a sub-run: `orchestration_run({ request: { action: "subrun_finish", runId, subRunId, status, summary? } })`. Returns `{ "subRun": ... }`.
+	- Finish a run: `orchestration_run({ request: { action: "finish", runId, status, summary?, stopReason?, endedBy? } })`. Returns `{ "run": ... }`.
+- MCP read (`orchestration_read`, read-only batch of 1 to 20 items in `request.requests`):
+	- List runs: `orchestration_read({ request: { requests: [{ action: "list", initiativeId?, statuses?, limit? }] } })`. Returns `{ "runs": [...] }` in each item result.
+	- Show one run with its sub-runs: `orchestration_read({ request: { requests: [{ action: "show", runId }] } })`. Returns `{ "run": ... }` in each item result. A large result is a result file. See **Result Files**.
+- CLI: run the same calls through `alog tool`:
+	- `alog tool orchestration_run '{"request":{"action":"start","initiativeId":"<initiativeId>","phase":"planning"}}'` (or use `-` to read JSON from standard input).
+	- `alog tool orchestration_read '{"request":{"requests":[{"action":"list","initiativeId":"<initiativeId>"}]}}'` or `alog tool orchestration_read '{"request":{"requests":[{"action":"show","runId":"<runId>"}]}}'`.
+- Allowed field values:
+	- `phase`: `planning`, `executing`, `gap-check`, or `completeness-check`.
+	- `currentWave` and `wave`: positive integers.
+	- `role`: `builder`, `gap-checker`, or `completeness-checker`.
+	- `Orchestration sub-run` finish `status`: `completed`, `blocked`, `failed`, or `cancelled`.
+	- `Orchestration run` finish `status`: `completed`, `blocked`, `stopped`, or `cancelled`. `endedBy`: `orchestrator`, `stop-hook`, `user`, or `superseded`.
+	- `orchestration_read` `statuses`: `running`, `blocked`, `completed`, `stopped`, or `cancelled`.
+- Keep `hostLabel` and `workspaceLabel` short and free of secrets.
+- Only one fresh `running` `Orchestration run` can exist for an initiative at a time. If one exists, `start` returns a conflict error with the existing run reference, actor, and timestamps. Set `force: true` only when you must supersede that run and cancel its open sub-runs. A `Stale orchestration run` supersedes automatically on `start`. After a `blocked` run, `start` creates a new run.
+- Updates to a closed run fail, including after a `Tracker-only stop`.
+- Only the `orchestrate` agent writes run and sub-run updates. Do not call `orchestration_run` from `start-work`, `tdd`, or `implement`.
 
 ### Host Operations
 

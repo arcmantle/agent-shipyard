@@ -63,7 +63,7 @@ public static partial class ThemeDefaults
 		}
 
 		let paletteSignature = '';
-		let paletteHex: [string, string, string] = ['#2e70e5', '#6366f1', '#93c5fd'];
+		let paletteHex: [string, string, string] = ['#d6ad4f', '#b9d77a', '#f0d98a'];
 
 		let smoothPtrX = 0;
 		let smoothPtrY = 0;
@@ -330,7 +330,7 @@ public static partial class ThemeDefaults
 		}
 
 		export function setup(api: QuartermasterCanvasSetupApi<SavedRibbonsState>): void {
-		  updatePalette(api.theme.accent || '#2e70e5', api.theme.baseMode === 'dark');
+		  updatePalette(api.theme.accent || '#d6ad4f', api.theme.baseMode === 'dark');
 
 		  const saved = api.savedState;
 		  if (
@@ -469,7 +469,7 @@ public static partial class ThemeDefaults
 		  const widthScale = Number(params.ribbonWidth ?? 1);
 		  const mouseEnabled = params.mouseInteraction !== false;
 		  const isDark = theme.baseMode === 'dark';
-		  updatePalette(theme.accent || '#2e70e5', isDark);
+		  updatePalette(theme.accent || '#d6ad4f', isDark);
 
 		  const ptrActive = mouseEnabled && pointer.active;
 		  const ptrEase = Math.min(1, dt * 4.5);

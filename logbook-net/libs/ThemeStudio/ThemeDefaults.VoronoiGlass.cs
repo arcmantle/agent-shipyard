@@ -511,7 +511,7 @@ public static partial class ThemeDefaults
 		  simTime = api.time;
 		  ensureWebGl(api.width, api.height);
 		  updatePalette(
-		    api.theme.accent || '#2e70e5',
+		    api.theme.accent || '#d6ad4f',
 		    api.theme.bgCanvas || '#0f141d',
 		    api.theme.baseMode === 'dark',
 		  );
@@ -526,7 +526,7 @@ public static partial class ThemeDefaults
 		  simTime += dt * speed;
 
 		  const isDark = theme.baseMode === 'dark';
-		  const accent = theme.accent || '#2e70e5';
+		  const accent = theme.accent || '#d6ad4f';
 		  const palette = updatePalette(
 		    accent,
 		    theme.bgCanvas || (isDark ? '#0f141d' : '#f0f4f9'),

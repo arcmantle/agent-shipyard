@@ -11,7 +11,7 @@ type ModeGraphPalette = {
 };
 
 const LIGHT_MODE_PALETTE: ModeGraphPalette = {
-	done: "#8250df",
+	done: "#4a7c2a",
 	debt: "#bf3989",
 	issue: "#0a7ea4",
 	story: "#bf8700",
@@ -21,7 +21,7 @@ const LIGHT_MODE_PALETTE: ModeGraphPalette = {
 };
 
 const DARK_MODE_PALETTE: ModeGraphPalette = {
-	done: "#a371f7",
+	done: "#9ccf7a",
 	debt: "#f778ba",
 	issue: "#39c5cf",
 	story: "#e3b341",
@@ -91,7 +91,7 @@ export function buildLogbookBridgeTokens(context: Omit<ThemeTokenBridgeContext, 
 		"--accent-strong": accentHover,
 		"--accent-text": `color-mix(in srgb, ${accent} 55%, ${textPrimary})`,
 		"--done-text": `color-mix(in srgb, ${palette.done} 55%, ${textPrimary})`,
-		"--on-accent": mode === "light" ? bgSurface : textPrimary,
+		"--on-accent": mode === "light" ? bgSurface : bgCanvas,
 		"--success-bg": `color-mix(in srgb, ${success} ${statusTintPct}, ${bgSurface})`,
 		"--warn": warning,
 		"--warn-bg": `color-mix(in srgb, ${warning} ${statusTintPct}, ${bgSurface})`,

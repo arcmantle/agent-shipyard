@@ -28,25 +28,35 @@ internal static class ShellCommands
 		public Command? PipedFrom { get; set; }
 	}
 
+	/// <summary>One orchestration action invoked through the <c>alog</c> CLI (<c>alog tool orchestration_run</c> or <c>alog orchestration stop</c>).</summary>
+	internal sealed record OrchestrationShellAction(string Action, string? RunId);
+
 	/// <summary>The skill names that the shell commands of <paramref name="commandLine"/> retrieve with <c>alog tool instruction_retrieve</c>.</summary>
-	public static List<string> SkillRetrievals(string commandLine)
+	public static List<string> SkillRetrievals(string commandLine) =>
+		Collect(commandLine, SkillKeys);
+
+	/// <summary>The orchestration start/finish/stop actions invoked by <c>alog</c> in <paramref name="commandLine"/>.</summary>
+	public static List<OrchestrationShellAction> OrchestrationActions(string commandLine) =>
+		Collect(commandLine, ExtractOrchestrationActions);
+
+	private static List<T> Collect<T>(string commandLine, Func<Command, IEnumerable<T>> extract)
 	{
-		var skills = new List<string>();
-		Collect(commandLine, skills, 0);
-		return skills;
+		var results = new List<T>();
+		CollectInto(commandLine, results, extract, 0);
+		return results;
 	}
 
-	private static void Collect(string commandLine, List<string> skills, int depth)
+	private static void CollectInto<T>(string commandLine, List<T> results, Func<Command, IEnumerable<T>> extract, int depth)
 	{
 		foreach (var command in Parse(commandLine))
 		{
-			skills.AddRange(SkillKeys(command));
+			results.AddRange(extract(command));
 
 			if (depth < 4)
 			{
 				foreach (var inner in WrappedScripts(command))
 				{
-					Collect(inner, skills, depth + 1);
+					CollectInto(inner, results, extract, depth + 1);
 				}
 			}
 		}
@@ -123,24 +133,30 @@ internal static class ShellCommands
 		return commands;
 	}
 
-	private static List<string> SkillKeys(Command command)
+	private static bool TryAlogArgs(Command command, out List<string> args, out int index)
 	{
 		var words = command.Words;
 		var start = SkipPrefixes(words);
-
 		if (start >= words.Count || !IsAlog(words[start]))
 		{
-			return [];
+			args = [];
+			index = 0;
+			return false;
 		}
 
-		var args = words.Skip(start + 1).ToList();
-		var index = 0;
+		args = words.Skip(start + 1).ToList();
+		index = 0;
 		while (index < args.Count && args[index].StartsWith('-'))
 		{
-			index += args[index] == "--project" ? 2 : 1;
+			index += args[index] is "--project" or "--project-identity" or "--tenant" ? 2 : 1;
 		}
 
-		if (index + 1 >= args.Count)
+		return index + 1 < args.Count;
+	}
+
+	private static List<string> SkillKeys(Command command)
+	{
+		if (!TryAlogArgs(command, out var args, out var index))
 		{
 			return [];
 		}
@@ -153,6 +169,92 @@ internal static class ShellCommands
 		}
 
 		return [.. keys.Select(SkillName).OfType<string>()];
+	}
+
+	private static List<OrchestrationShellAction> ExtractOrchestrationActions(Command command)
+	{
+		if (!TryAlogArgs(command, out var args, out var index))
+		{
+			return [];
+		}
+
+		if (args[index] == "tool" && args[index + 1] == "orchestration_run")
+		{
+			var payload = args.Skip(index + 2).FirstOrDefault(a => a == "-" || !a.StartsWith('-'));
+			var json = payload is not null && payload != "-" ? payload : StandardInput(command).FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+			if (ParseOrchestrationPayload(json) is { } action)
+			{
+				return [action];
+			}
+
+			return [];
+		}
+
+		if (args[index] == "orchestration" && args[index + 1] == "stop")
+		{
+			var rest = args.Skip(index + 2).ToList();
+			for (var i = 0; i < rest.Count; i++)
+			{
+				if (rest[i].StartsWith('-'))
+				{
+					if (rest[i] is "--status" or "--reason" or "--project" or "--project-identity" or "--tenant")
+					{
+						i++;
+					}
+
+					continue;
+				}
+
+				if (!string.IsNullOrWhiteSpace(rest[i]) && !rest[i].Contains(Placeholder))
+				{
+					return [new OrchestrationShellAction("stop", rest[i])];
+				}
+			}
+		}
+
+		return [];
+	}
+
+	private static OrchestrationShellAction? ParseOrchestrationPayload(string? json)
+	{
+		if (string.IsNullOrWhiteSpace(json))
+		{
+			return null;
+		}
+
+		try
+		{
+			using var document = JsonDocument.Parse(json);
+			var root = document.RootElement;
+			if (root.ValueKind != JsonValueKind.Object)
+			{
+				return null;
+			}
+
+			var payload = root.TryGetProperty("request", out var request) && request.ValueKind == JsonValueKind.Object
+				? request
+				: root;
+
+			if (!payload.TryGetProperty("action", out var actionProp) || actionProp.ValueKind != JsonValueKind.String)
+			{
+				return null;
+			}
+
+			var action = actionProp.GetString();
+			if (action is not ("start" or "finish" or "stop"))
+			{
+				return null;
+			}
+
+			var runId = payload.TryGetProperty("runId", out var runIdProp) && runIdProp.ValueKind == JsonValueKind.String
+				? runIdProp.GetString()
+				: null;
+			return new OrchestrationShellAction(action, runId);
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
 	}
 
 	/// <summary>The texts that the command can read from its standard input: a here-document or here-string, or the words of <c>echo</c> and <c>printf</c> (also through <c>tee</c>) or the here-document of <c>cat</c> before it in a pipeline.</summary>

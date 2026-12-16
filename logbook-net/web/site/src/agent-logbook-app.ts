@@ -32,6 +32,7 @@ import type { PaneResizeDetail } from "./components/pane-resizer.js";
 import "./components/initiative-detail-view.js";
 import "./components/issue-detail-view.js";
 import "./components/instructions-view.js";
+import "./components/orchestration-view.js";
 import "./components/relationship-graph.js";
 import "./components/relationship-graph-filters.js";
 import type { GlobalSearchOpenTargetDetail } from "./components/global-search-overlay.js";
@@ -68,7 +69,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			return;
 		}
 
-		this.store.selectInitiative(initiativeId);
+		void this.store.openInitiative(initiativeId);
 		this.mobileMasterOpen = false;
 		this.requestUpdate();
 	};
@@ -111,7 +112,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			return;
 		}
 
-		this.store.selectEntity(entityId);
+		void this.store.openEntity(entityId);
 		this.mobileMasterOpen = false;
 		this.requestUpdate();
 	};
@@ -169,6 +170,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			void this.store.retryProjectContext();
 		} else if (section === "graph") {
 			void this.store.retryProjectGraph();
+		} else if (section === "orchestration") {
+			void this.store.retryProjectOrchestrationRuns();
 		}
 	};
 
@@ -304,7 +307,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 
 		if (kind === "initiative") {
-			this.store.selectInitiative(id);
+			void this.store.openInitiative(id);
 			return;
 		}
 
@@ -476,6 +479,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		const store = this.store;
 		const { initiative } = rollup;
 		const progress = rollup.issueCount > 0 ? Math.round((rollup.completedIssueCount / rollup.issueCount) * 100) : 0;
+		const orchestrationBadge = store.orchestrationBadgeForInitiative(initiative.id);
+		const activeSubRunLabel = orchestrationBadge?.activeSubRunCount === 1 ? "active sub-run" : "active sub-runs";
 
 		return html`
 		<button
@@ -487,6 +492,29 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 				<span class="m-title">${initiative.title}</span>
 				<span class=${`badge ${store.badgeTone(initiative.status)}`}>${initiative.status}</span>
 			</div>
+			${when(
+				orchestrationBadge,
+				() => html`
+				<div class="m-orch">
+					<span
+						class=${`orch-badge orch-${orchestrationBadge!.kind}`}
+						data-orchestration-badge=${orchestrationBadge!.kind}
+					>
+						${orchestrationBadge!.label}
+					</span>
+					${when(
+						orchestrationBadge!.activeSubRunCount > 0,
+						() => html`
+						<span class="orch-subruns" data-orchestration-subruns>
+							<b>${orchestrationBadge!.activeSubRunCount}</b> ${activeSubRunLabel}
+						</span>
+						`,
+						() => nothing
+					)}
+				</div>
+				`,
+				() => nothing
+			)}
 			<div class="m-meta">
 				<span><b>${rollup.completedIssueCount}/${rollup.issueCount}</b> issues</span>
 			</div>
@@ -963,7 +991,9 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 					? this.store.projectContextCache.get()
 					: section === "graph"
 						? this.store.projectGraphCache.get()
-						: null;
+						: section === "orchestration"
+							? this.store.projectOrchestrationRunsCache.get()
+							: null;
 		if (!cache) {
 			return nothing;
 		}
@@ -991,6 +1021,14 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		const section = store.activeSection.get();
 		const selectedInitiativeId = store.selectedInitiativeId.get();
 		const selectedId = store.selectedId.get();
+
+		if (section === "orchestration" && !selectedId && !selectedInitiativeId) {
+			return html`
+			<section class="detail" data-pane="detail">
+				<agent-logbook-orchestration-view .store=${store}></agent-logbook-orchestration-view>
+			</section>
+			`;
+		}
 
 		if (section === "context") {
 			const sharedContext = store.sharedContext.get();
@@ -1175,8 +1213,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 
 		const section = store.activeSection.get();
-		const wide = layout !== "narrow" && (section === "graph" || section === "context");
-		const hasDetail = store.selectedId.get() !== null || store.selectedInitiativeId.get() !== null || section === "context" || section === "graph";
+		const wide = layout !== "narrow" && (section === "graph" || section === "context" || section === "orchestration");
+		const hasDetail = store.selectedId.get() !== null || store.selectedInitiativeId.get() !== null || section === "context" || section === "graph" || section === "orchestration";
 
 		return renderConsoleShell({
 			...base,
@@ -1211,6 +1249,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			.previewParams=${this.previewCanvasParams}
 		></theme-canvas-backdrop>
 		<div class=${classMap({ "app-shell": true, "screen-hide-shell": true, "screen-hidden": this.screenHide.hidden })}>
+			<div class="nav-progress" ?hidden=${!this.store.navigationPending.get()} role="progressbar" aria-label="Loading"></div>
 			${this.renderShellContent()}
 			${this.renderGlobalSearch()}
 		</div>
@@ -1238,6 +1277,28 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 		theme-canvas-backdrop {
 			z-index: 0;
+		}
+		.nav-progress {
+			position: absolute;
+			z-index: 20;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 2px;
+			overflow: hidden;
+			pointer-events: none;
+		}
+		.nav-progress::after {
+			content: "";
+			display: block;
+			width: 35%;
+			height: 100%;
+			background: linear-gradient(90deg, transparent, var(--accent), var(--done));
+			animation: nav-progress-slide 1s ease-in-out infinite;
+		}
+		@keyframes nav-progress-slide {
+			from { transform: translateX(-100%); }
+			to { transform: translateX(290%); }
 		}
 		.app-shell {
 			position: relative;
@@ -1394,7 +1455,6 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 		.m-item.active {
 			background: var(--accent-soft);
-			box-shadow: inset 3px 0 0 var(--accent);
 		}
 		.m-top {
 			display: flex;
@@ -1422,6 +1482,40 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			margin-top: 8px;
 			color: var(--muted);
 			font-size: 12px;
+		}
+		.m-orch {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+			margin-top: 6px;
+		}
+		.orch-badge {
+			display: inline-flex;
+			align-items: center;
+			padding: 2px 7px;
+			border-radius: 999px;
+			font-size: 11px;
+			font-weight: 600;
+		}
+		.orch-badge.orch-orchestrating {
+			background: var(--accent-soft);
+			color: var(--accent-text);
+		}
+		.orch-badge.orch-blocked {
+			background: var(--danger-bg);
+			color: var(--danger);
+		}
+		.orch-badge.orch-stale {
+			background: var(--warn-bg);
+			color: var(--warning);
+		}
+		.orch-subruns {
+			color: var(--muted);
+			font-size: 11px;
+		}
+		.orch-subruns b {
+			color: var(--text);
 		}
 		.m-meta b {
 			color: var(--text);
@@ -1614,7 +1708,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 		.ctx-badge.shared {
 			background: var(--accent-soft);
-			color: var(--accent);
+			color: var(--accent-text);
 		}
 		.ctx-badge.warn {
 			background: var(--warn-bg);
@@ -1684,7 +1778,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			background:
 				radial-gradient(circle, color-mix(in srgb, var(--border) 50%, transparent) 1px, transparent 1px) 0 0 / 22px 22px,
 				var(--surface);
-			overflow: auto;
+			overflow-x: auto;
+			overflow-y: hidden;
 		}
 			.graph-scroll-content,
 			.graph-host {

@@ -77,7 +77,6 @@ class RecordListItem extends LitElement {
 	.line.active {
 		border-color: var(--accent);
 		background: var(--surface-muted);
-		box-shadow: inset 3px 0 0 0 var(--accent);
 	}
 	.line-title {
 		flex: 1;

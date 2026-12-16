@@ -146,6 +146,11 @@ select:focus,
 	background: var(--surface-muted);
 }
 
+.badge.neutral,
+.counter {
+	color: var(--text);
+}
+
 .count-row,
 .issue-row-meta,
 .issue-row-top,

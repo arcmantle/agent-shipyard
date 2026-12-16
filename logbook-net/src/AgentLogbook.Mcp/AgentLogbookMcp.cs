@@ -228,6 +228,22 @@ public static class AgentLogbookMcp
 						Name = "entity_next_work",
 						Description = BatchNote + "Read next-in-line available issue candidates and the blocked issues. Resolves the scope to its initiative. Returns up to five available candidates by default; limit accepts one to 20 and applies to available only. blocked holds every unfinished issue that has open blockers. Each item has issue, unfinishedUnblockCount, blockers (the references of its open blockers and open sub-issues) and unblocks (the references of the unfinished issues that wait for it). Both lists sort by descending unfinishedUnblockCount, then ascending immutable issue ID. counts gives total available and blocked issues; hasMore indicates available issues outside the returned list. The skill selects the recommendation and reads finalist outcomes through resource_body only when needed. Do not fetch every available issue. No recommendation is returned. Availability and parent-child blocker rules are unchanged. Read again after work-state changes. Set waves to true to also get waves (the order of work: wave 1 is every available issue; a later wave holds the issues whose open blockers are all in earlier waves) and unplaced; the limit does not apply to waves." + FileNote,
 					}),
+				McpSchemas.CreateTool(
+					tools.OrchestrationRunAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "orchestration_run",
+						Description = "Create or update live orchestration runs and sub-runs. Set request.action to start, update, finish, subrun_start, or subrun_finish.",
+						ReadOnly = false,
+					}),
+				McpSchemas.CreateTool(
+					tools.OrchestrationReadAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "orchestration_read",
+						Description = BatchNote + "Read live and recent orchestration runs without changes. Set action to list (optional initiativeId, statuses, limit) for project or initiative run lists, or show (required runId) for one run with its sub-runs." + FileNote,
+						ReadOnly = true,
+					}),
 			],
 		});
 		await server.RunAsync(cancellationToken);

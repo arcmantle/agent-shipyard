@@ -7,6 +7,7 @@
 # A build goes to a staging folder and replaces artifacts/dev only when it succeeds. So artifacts/dev is always a complete build.
 # The lock names its owner. A lock whose owner is gone is taken over, so a killed build never blocks the command.
 # An MCP server start (--mcp) does not wait for a build that another process runs: it starts from the last complete build.
+# `start`, `stop` and `status` also manage a Vite dev server for web/site (dev_site below), so site changes need no build.
 # After a build, a running Local API host of this folder that has an older build is restarted on its port. The host serves
 # instruction defaults only for its own version, so an old host makes every instruction read fail. A host of another source is not touched.
 set -eu
@@ -20,7 +21,7 @@ build_pid=""
 
 stale() {
   [ -f "$stamp" ] || return 0
-  [ -n "$(find "$root/src" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit)" ] \
+  [ -n "$(find "$root/src" "$root/libs" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit)" ] \
     || [ -n "$(find "$root/plugin" -type f -name '*.md' -newer "$stamp" -print -quit 2>/dev/null)" ]
 }
 
@@ -141,4 +142,65 @@ until [ -x "$out/AgentLogbook.Tool" ] || [ "$tries" -ge 50 ]; do
   tries=$((tries + 1))
   sleep 0.1
 done
+
+# The dev site: a Vite dev server for web/site that proxies the API to the Local API host. It serves the sources live, so a change
+# in web/ shows at once and needs no build. It has its own port (ALOG_DEV_SITE_PORT), not the Vite default 5173.
+dev_site_port="${ALOG_DEV_SITE_PORT:-48320}"
+dev_site_log="$root/artifacts/dev-site.log"
+
+# The processes that listen on the dev site port and belong to this checkout. The port names the server: the pnpm shim can start
+# a child, so a process id from the start would miss the process that listens.
+dev_site_pids() {
+  for pid in $(lsof -tiTCP:"$dev_site_port" -sTCP:LISTEN 2>/dev/null); do
+    case "$(ps -o command= -p "$pid" 2>/dev/null)" in *"$root/web"*) echo "$pid" ;; esac
+  done
+}
+
+dev_site_running() {
+  [ -n "$(dev_site_pids)" ]
+}
+
+dev_site_stop() {
+  pids=$(dev_site_pids)
+  [ -z "$pids" ] || kill $pids 2>/dev/null || true
+}
+
+dev_site_start() {
+  api_url=$("$out/AgentLogbook.Tool" status --json 2>/dev/null | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')
+  [ -n "$api_url" ] || return 0
+  dev_site_running && return 0
+  if [ ! -x "$root/web/site/node_modules/.bin/vite" ]; then
+    echo "Dev site not started: run 'pnpm install' in $root/web first." >&2
+    return 0
+  fi
+  mkdir -p "$root/artifacts"
+  (cd "$root/web/site" && AGENT_LOGBOOK_API_URL="$api_url" PORT="$dev_site_port" exec ./node_modules/.bin/vite --host 127.0.0.1) >"$dev_site_log" 2>&1 </dev/null &
+  tries=0
+  until curl -fs -o /dev/null "http://127.0.0.1:$dev_site_port/" 2>/dev/null || [ "$tries" -ge 50 ]; do
+    tries=$((tries + 1))
+    sleep 0.2
+  done
+  dev_site_running || echo "The dev site did not start. See $dev_site_log" >&2
+}
+
+case "${1:-}" in
+  start|stop|status)
+    command="$1"
+    json=false
+    for arg in "$@"; do [ "$arg" != "--json" ] || json=true; done
+    [ "$command" != "stop" ] || dev_site_stop
+    code=0
+    "$out/AgentLogbook.Tool" "$@" || code=$?
+    if [ "$code" -eq 0 ]; then
+      [ "$command" != "start" ] || dev_site_start
+      # A host that ended also ends its dev site.
+      if [ "$command" = "status" ] && dev_site_running && ! "$out/AgentLogbook.Tool" status --json 2>/dev/null | grep -q '"state":"running"'; then dev_site_stop; fi
+      if [ "$json" != true ] && dev_site_running; then
+        echo "  Dev site http://127.0.0.1:$dev_site_port (live reload; use this URL in development)"
+      fi
+    fi
+    exit "$code"
+    ;;
+esac
+
 exec "$out/AgentLogbook.Tool" "$@"

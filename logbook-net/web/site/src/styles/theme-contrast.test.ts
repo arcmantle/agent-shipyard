@@ -58,7 +58,8 @@ const TEXT_PAIRS: Array<[string, string]> = [
 	["--text-primary", "--bg-elevated"],
 	["--text-muted", "--bg-surface"],
 	["--text-muted", "--bg-canvas"],
-	["--text-muted", "--bg-elevated"]
+	["--text-muted", "--bg-elevated"],
+	["--on-accent", "--accent"]
 ];
 
 const BADGE_TONES = ["--success", "--warn", "--danger", "--done"] as const;

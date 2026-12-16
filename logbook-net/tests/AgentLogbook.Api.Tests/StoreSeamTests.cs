@@ -58,6 +58,8 @@ public class StoreSeamTests
 		public IInstructionStore Instructions { get; } = DispatchProxy.Create<IInstructionStore, UnusedStore>();
 
 		public ITenantAdmin Tenants { get; } = DispatchProxy.Create<ITenantAdmin, UnusedStore>();
+
+		public IOrchestrationStore Orchestrations { get; } = DispatchProxy.Create<IOrchestrationStore, UnusedStore>();
 	}
 
 	[Test]

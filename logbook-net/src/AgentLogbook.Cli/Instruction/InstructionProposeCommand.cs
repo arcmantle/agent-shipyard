@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Processes;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -17,7 +18,7 @@ namespace AgentLogbook.Cli.Instruction;
 /// repository to a temporary folder, writes the changed files, regenerates the plugin files, and pushes a branch (to a fork when the login cannot
 /// push). It opens the pull request with <c>gh</c>.
 /// </summary>
-internal sealed partial class InstructionProposeCommand(IPluginHostRunner? runner = null) : EntityCommand
+internal sealed partial class InstructionProposeCommand(IProcessRunner? runner = null) : EntityCommand
 {
 	public const string Name = "instruction propose";
 	public const string DefaultRepository = "arcmantle/agent-shipyard";
@@ -25,7 +26,7 @@ internal sealed partial class InstructionProposeCommand(IPluginHostRunner? runne
 	/// <summary>The folder of the plugin sources in the upstream repository.</summary>
 	private const string SourceFolder = "logbook-net/plugin";
 
-	private readonly IPluginHostRunner _runner = runner ?? new ProcessPluginHostRunner();
+	private readonly IProcessRunner _runner = runner ?? new ProcessRunner();
 
 	public override CommandSpec Spec { get; } = new(
 		Name,
@@ -182,7 +183,7 @@ internal sealed partial class InstructionProposeCommand(IPluginHostRunner? runne
 			}
 
 			// Exit code 1 means that the folders differ.
-			var result = await _runner.RunAsync("git", ["-C", folder, "diff", "--no-index", "--no-color", "--", "a", "b"], cancellationToken);
+			var result = await _runner.RunHostAsync("git", ["-C", folder, "diff", "--no-index", "--no-color", "--", "a", "b"], cancellationToken);
 			if (result.ExitCode > 1)
 			{
 				throw new InstructionException($"git diff failed: {Short(result.Error)}");
@@ -341,7 +342,7 @@ internal sealed partial class InstructionProposeCommand(IPluginHostRunner? runne
 
 	private async Task<string> RunAsync(string command, string[] arguments, CancellationToken cancellationToken)
 	{
-		var result = await _runner.RunAsync(command, arguments, cancellationToken);
+		var result = await _runner.RunHostAsync(command, arguments, cancellationToken);
 		return result.ExitCode == 0
 			? result.Output
 			: throw new CommandInputException($"{command} {string.Join(' ', arguments.TakeWhile(argument => !argument.StartsWith('-')).Take(2))} failed: {Short(result.Error.Length > 0 ? result.Error : result.Output)}");

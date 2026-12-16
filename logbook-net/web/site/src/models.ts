@@ -1,7 +1,16 @@
 
-import type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, PlanEntry, PlanEntryPage, Relation, UserDirectoryEntry } from "./contract.js";
+import type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, Relation, StopOrchestrationRunSiteRequest, UserDirectoryEntry } from "./contract.js";
 
-export type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, PlanEntry, PlanEntryPage, Relation, UserDirectoryEntry };
+export type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, Relation, StopOrchestrationRunSiteRequest, UserDirectoryEntry };
+
+export type InitiativeOrchestrationBadgeKind = "orchestrating" | "blocked" | "stale";
+
+export type InitiativeOrchestrationBadge = {
+	kind: InitiativeOrchestrationBadgeKind;
+	label: "Orchestrating" | "Blocked" | "Stale";
+	activeSubRunCount: number;
+	run: OrchestrationRunRecord;
+};
 
 export type BodySource = "authored" | "generated";
 
@@ -171,7 +180,7 @@ export type RootTab = "initiatives" | "adrs";
 
 export type ContextPageTab = "all" | "global" | "initiatives";
 
-export const CONSOLE_SECTIONS = ["initiatives", "adrs", "debt", "graph", "context"] as const;
+export const CONSOLE_SECTIONS = ["initiatives", "orchestration", "adrs", "debt", "graph", "context"] as const;
 
 export type ConsoleSection = (typeof CONSOLE_SECTIONS)[number];
 
@@ -181,7 +190,7 @@ export function isConsoleSection(value: string | null): value is ConsoleSection 
 
 export type DebtFilter = "lifecycle" | "category" | "priority";
 
-export type InitiativeTab = "overview" | "issues" | "plans" | "prds" | "adrs" | "context" | "userStories" | "debt" | "graph";
+export type InitiativeTab = "overview" | "runs" | "issues" | "plans" | "prds" | "adrs" | "context" | "userStories" | "debt" | "graph";
 
 export type InitiativeTabData = {
 	tab: InitiativeTab;

@@ -18,6 +18,8 @@ public enum ReferenceKind
 	Context,
 	ContextTerm,
 	IssueComment,
+	OrchestrationRun,
+	OrchestrationSubRun,
 }
 
 /// <summary>Maps reference kinds to the wire names and reference prefixes of the retained contract.</summary>
@@ -44,6 +46,8 @@ public static class ReferenceKinds
 		ReferenceKind.Context,
 		ReferenceKind.ContextTerm,
 		ReferenceKind.IssueComment,
+		ReferenceKind.OrchestrationRun,
+		ReferenceKind.OrchestrationSubRun,
 	];
 
 	/// <summary>Whether the kind is one of the eleven entity kinds.</summary>
@@ -67,6 +71,8 @@ public static class ReferenceKinds
 		ReferenceKind.Context => "context",
 		ReferenceKind.ContextTerm => "contextTerm",
 		ReferenceKind.IssueComment => "issueComment",
+		ReferenceKind.OrchestrationRun => "orchestrationRun",
+		ReferenceKind.OrchestrationSubRun => "orchestrationSubRun",
 		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown reference kind."),
 	};
 
@@ -103,6 +109,8 @@ public static class ReferenceKinds
 		ReferenceKind.Context => "CTX",
 		ReferenceKind.ContextTerm => "TERM",
 		ReferenceKind.IssueComment => "COM",
+		ReferenceKind.OrchestrationRun => "ORUN",
+		ReferenceKind.OrchestrationSubRun => "OSUB",
 		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown reference kind."),
 	};
 }

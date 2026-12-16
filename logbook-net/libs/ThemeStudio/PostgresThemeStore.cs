@@ -105,6 +105,35 @@ public sealed class PostgresThemeStore(NpgsqlDataSource source, TimeProvider? cl
 			}
 		}
 
+		foreach (var slug in new[] { "dark", "light" })
+		{
+			string? storedTokens = null;
+			await using (var selectTokens = new NpgsqlCommand(
+				"SELECT tokens_json::text FROM theme_studio_themes WHERE owner_id = $1 AND slug = $2 AND is_system = true LIMIT 1",
+				connection,
+				transaction))
+			{
+				selectTokens.Parameters.AddWithValue(normalizedOwner);
+				selectTokens.Parameters.AddWithValue(slug);
+				storedTokens = await selectTokens.ExecuteScalarAsync(cancellationToken) as string;
+			}
+
+			if (storedTokens is not null && ThemeDefaults.UpgradeLegacyAccentTokens(slug, storedTokens) is { } upgradedTokens)
+			{
+				await using var upgradeTokens = new NpgsqlCommand("""
+					UPDATE theme_studio_themes
+					SET tokens_json = $3,
+						updated_at = $4
+					WHERE owner_id = $1 AND slug = $2 AND is_system = true
+					""", connection, transaction);
+				upgradeTokens.Parameters.AddWithValue(normalizedOwner);
+				upgradeTokens.Parameters.AddWithValue(slug);
+				upgradeTokens.Parameters.Add(new NpgsqlParameter { Value = upgradedTokens, NpgsqlDbType = NpgsqlDbType.Jsonb });
+				upgradeTokens.Parameters.AddWithValue(now);
+				await upgradeTokens.ExecuteNonQueryAsync(cancellationToken);
+			}
+		}
+
 		await transaction.CommitAsync(cancellationToken);
 		if (seededOwners.Count >= MaxSeededOwnerCacheSize)
 		{

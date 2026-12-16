@@ -2,37 +2,19 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AgentLogbook.Cli.Export;
+using AgentLogbook.Testing;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 
-namespace AgentLogbook.Cli.Tests.Export;
+namespace AgentLogbook.Core.Tests.Synchronize;
 
 /// <summary>
-/// The project archive files without a host. The fixture is the archive in <c>Export/Fixtures/project-archive.json</c>. Every test checks
+/// The project archive files without a host. The fixture is the archive in <c>tests/Shared/Fixtures/project-archive.json</c>. Every test checks
 /// that the .NET reader accepts the files of this archive.
 /// </summary>
 public class ProjectArchiveTests
 {
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
-
-	/// <summary>Unpacks the fixture archive into a new folder and returns the folder of the archive.</summary>
-	internal static string UnpackFixture()
-	{
-		var root = Directory.CreateTempSubdirectory("logbook-archive-").FullName;
-		var archive = Path.Combine(root, "archive");
-		var files = JsonNode.Parse(File.ReadAllText(FixtureFile()))!["files"]!.AsObject();
-		foreach (var (name, text) in files)
-		{
-			var target = Path.Combine(root, name);
-			Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-			File.WriteAllText(target, text!.GetValue<string>(), Utf8);
-		}
-
-		return archive;
-	}
-
-	private static string FixtureFile() => Path.Combine(AppContext.BaseDirectory, "Export", "Fixtures", "project-archive.json");
 
 	private static string Section(string archive, string folder) => Directory.GetFiles(Path.Combine(archive, folder), "*.md", SearchOption.AllDirectories).Single();
 
@@ -41,7 +23,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task Reads_the_fixture_archive()
 	{
-		var archive = ProjectArchive.Read(UnpackFixture());
+		var archive = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 
 		var chains = archive.Bundle.Chains;
 		await Assert.That(chains.Entities.Count).IsEqualTo(4);
@@ -59,7 +41,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task A_written_archive_reads_back_as_the_same_bundle_and_has_the_files_of_the_format()
 	{
-		var source = ProjectArchive.Read(UnpackFixture());
+		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		var output = Path.Combine(Directory.CreateTempSubdirectory("logbook-archive-out-").FullName, "written");
 
 		var result = ProjectArchive.Write(source.Bundle, source.Manifest.ProjectId, output, Path.GetTempPath(), includeInstructions: false, force: false);
@@ -81,7 +63,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task An_edited_Markdown_file_becomes_a_new_revision_of_the_archive_editor_and_keeps_the_history()
 	{
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		var issueFile = Section(folder, "entities/issue");
 		var termFile = Section(folder, "contextTerms");
 		File.WriteAllText(issueFile, "# Edited\n\n---\n\nExact body.\n\n", Utf8);
@@ -104,11 +86,11 @@ public class ProjectArchiveTests
 	public async Task An_unsupported_version_is_refused_before_the_version_files_are_read()
 	{
 		var root = Directory.CreateTempSubdirectory("logbook-archive-version-").FullName;
-		File.WriteAllText(Path.Combine(root, "manifest.json"), """{"format":"agent-logbook-project","version":2,"futureMetadata":{"layout":"another-format"}}""");
+		File.WriteAllText(Path.Combine(root, "manifest.json"), """{"format":"agent-logbook-project","version":3,"futureMetadata":{"layout":"another-format"}}""");
 
 		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(root));
 
-		await Assert.That(failure.Message).IsEqualTo("Unsupported project archive version: 2. Supported versions: 1.");
+		await Assert.That(failure.Message).IsEqualTo("Unsupported project archive version: 3. Supported versions: 1, 2.");
 	}
 
 	[Test]
@@ -118,7 +100,7 @@ public class ProjectArchiveTests
 	[Arguments("entities//x.md", "Invalid archive path: entities//x.md.")]
 	public async Task A_document_path_outside_the_archive_rules_is_refused(string file, string message)
 	{
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		var manifestPath = Path.Combine(folder, "manifest.json");
 		var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
 		manifest["documents"]![0]!["file"] = file;
@@ -137,7 +119,7 @@ public class ProjectArchiveTests
 			return;
 		}
 
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		var outside = Path.Combine(Path.GetDirectoryName(folder)!, "outside.md");
 		File.WriteAllText(outside, "Outside text.");
 		var issueFile = Section(folder, "entities/issue");
@@ -152,9 +134,9 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task A_missing_document_file_and_a_damaged_history_copy_are_refused()
 	{
-		var missing = UnpackFixture();
+		var missing = ProjectArchiveFixture.Unpack();
 		File.Delete(Section(missing, "entities/issue"));
-		var damaged = UnpackFixture();
+		var damaged = ProjectArchiveFixture.Unpack();
 		File.WriteAllText(Directory.GetFiles(Path.Combine(damaged, "history"), "r1.md", SearchOption.AllDirectories).First(), "Changed original.\n", Utf8);
 
 		var missingFailure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(missing));
@@ -169,7 +151,7 @@ public class ProjectArchiveTests
 	[Arguments("""[]""", "structure.json: expected an object")]
 	public async Task A_structure_file_that_breaks_the_schema_names_the_member(string structure, string path)
 	{
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		File.WriteAllText(Path.Combine(folder, "structure.json"), structure);
 
 		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(folder));
@@ -180,7 +162,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task The_structure_schema_refuses_an_unknown_member_a_bad_hash_and_a_bad_time()
 	{
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		var structurePath = Path.Combine(folder, "structure.json");
 		var original = File.ReadAllText(structurePath);
 
@@ -203,7 +185,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task A_manifest_with_duplicate_member_names_is_an_archive_error()
 	{
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		File.WriteAllText(Path.Combine(folder, "manifest.json"), """{"format":"agent-logbook-project","version":1,"version":1}""");
 
 		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(folder));
@@ -214,7 +196,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task A_document_index_that_does_not_match_the_records_is_refused()
 	{
-		var folder = UnpackFixture();
+		var folder = ProjectArchiveFixture.Unpack();
 		var manifestPath = Path.Combine(folder, "manifest.json");
 		var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
 		manifest["documents"]!.AsArray().RemoveAt(0);
@@ -228,7 +210,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task An_archive_with_instructions_needs_the_manifest_flag_and_keeps_every_instruction_row()
 	{
-		var source = ProjectArchive.Read(UnpackFixture());
+		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Utf8.GetBytes(text)));
 		var instructions = new MigrationInstructions(
 			[new MigrationInstructionOverride("skill/review", "skill", "Override text.\n", 2, Hash("Override text.\n"), "1.0.0")],
@@ -260,7 +242,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task A_write_replaces_a_recognized_archive_only_with_force_and_keeps_unrelated_folders()
 	{
-		var source = ProjectArchive.Read(UnpackFixture());
+		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		var root = Directory.CreateTempSubdirectory("logbook-archive-force-").FullName;
 		var current = Path.GetTempPath();
 		var unrelated = Path.Combine(root, "unrelated");
@@ -285,7 +267,7 @@ public class ProjectArchiveTests
 	[Test]
 	public async Task A_write_refuses_to_replace_the_current_directory_or_its_parent()
 	{
-		var source = ProjectArchive.Read(UnpackFixture());
+		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		var root = Directory.CreateTempSubdirectory("logbook-archive-cwd-").FullName;
 		var archive = Path.Combine(root, "archive");
 		ProjectArchive.Write(source.Bundle, source.Manifest.ProjectId, archive, root, false, force: false);

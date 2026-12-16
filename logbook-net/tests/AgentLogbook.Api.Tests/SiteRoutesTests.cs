@@ -126,4 +126,128 @@ public class SiteRoutesTests
 		var request = (ListPlanEntryPageRequest)stores.Entity.Single("ListPlanEntryPageAsync").Arguments[2]!;
 		await Assert.That(request.PlanId).IsEqualTo("plan-1");
 	}
+
+	private static OrchestrationRunRecord SampleOrchestrationRun(string id = "run-1", string reference = "ORUN_1", string initiativeId = "init-1") =>
+		new(
+			id,
+			reference,
+			initiativeId,
+			"INIT_1",
+			"running",
+			false,
+			"executing",
+			1,
+			"Wave 1 active",
+			null,
+			"dev-laptop",
+			"agent-issues",
+			"site-user",
+			"2026-12-16T15:00:00.000Z",
+			"2026-12-16T15:05:00.000Z",
+			null,
+			null,
+			null,
+			[
+				new OrchestrationSubRunRecord(
+					"sub-1",
+					"OSUB_1",
+					id,
+					"builder",
+					"iss-1",
+					"ISS_1",
+					1,
+					"running",
+					"Building slice",
+					"2026-12-16T15:01:00.000Z",
+					null),
+			]);
+
+	[Test]
+	public async Task The_project_orchestration_runs_route_lists_latest_50_runs_and_rejects_invalid_limit()
+	{
+		var stores = new FakeStores();
+		stores.Orchestration.Returns("ListRunsAsync", new[] { SampleOrchestrationRun() });
+		await using var host = await TestApi.StartAsync(stores, "site-user");
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		using var response = await client.GetAsync("/api/orchestration/runs?project=site-a");
+		var body = await response.Content.ReadAsStringAsync();
+		var otherTenant = await client.GetStringAsync("/api/orchestration/runs?project=site-a&tenant=another");
+		using var customLimit = await client.GetAsync("/api/orchestration/runs?project=site-a&limit=12");
+		using var badLimit = await client.GetAsync("/api/orchestration/runs?project=site-a&limit=0");
+		using var hugeLimit = await client.GetAsync("/api/orchestration/runs?project=site-a&limit=201");
+
+		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
+		await Assert.That(body).EndsWith("\n");
+		var parsed = JsonElement.Parse(body);
+		await Assert.That(parsed.GetProperty("runs").GetArrayLength()).IsEqualTo(1);
+		await Assert.That(parsed.GetProperty("runs")[0].GetProperty("reference").GetString()).IsEqualTo("ORUN_1");
+		await Assert.That(parsed.GetProperty("runs")[0].GetProperty("subRuns")[0].GetProperty("reference").GetString()).IsEqualTo("OSUB_1");
+		await Assert.That(JsonElement.Parse(otherTenant).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That(customLimit.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(badLimit.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+		await Assert.That(hugeLimit.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+
+		var calls = stores.Orchestration.CallsTo("ListRunsAsync");
+		await Assert.That(calls.Count).IsEqualTo(2);
+		var defaultReq = (ListOrchestrationRunsRequest)calls[0].Arguments[2]!;
+		await Assert.That(calls[0].Arguments[1]).IsEqualTo("site-a");
+		await Assert.That(defaultReq.InitiativeId).IsNull();
+		await Assert.That(defaultReq.Limit).IsEqualTo(50);
+		var customReq = (ListOrchestrationRunsRequest)calls[1].Arguments[2]!;
+		await Assert.That(customReq.Limit).IsEqualTo(12);
+	}
+
+	[Test]
+	public async Task The_initiative_orchestration_runs_route_lists_latest_20_runs_for_an_initiative_in_the_selected_project()
+	{
+		var stores = InitiativeStore();
+		stores.Orchestration.Returns("ListRunsAsync", new[] { SampleOrchestrationRun() });
+		await using var host = await TestApi.StartAsync(stores, "site-user");
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		var own = await client.GetStringAsync("/api/orchestration/initiative-runs?project=site-a&initiative=init-1");
+		var otherProject = await client.GetStringAsync("/api/orchestration/initiative-runs?project=site-b&initiative=init-1");
+		var otherTenant = await client.GetStringAsync("/api/orchestration/initiative-runs?project=site-a&tenant=another&initiative=init-1");
+		using var missing = await client.GetAsync("/api/orchestration/initiative-runs?project=site-a");
+		using var badLimit = await client.GetAsync("/api/orchestration/initiative-runs?project=site-a&initiative=init-1&limit=abc");
+
+		var parsed = JsonElement.Parse(own);
+		await Assert.That(parsed.GetProperty("runs").GetArrayLength()).IsEqualTo(1);
+		await Assert.That(parsed.GetProperty("runs")[0].GetProperty("initiativeId").GetString()).IsEqualTo("init-1");
+		await Assert.That(JsonElement.Parse(otherProject).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That(JsonElement.Parse(otherTenant).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+		await Assert.That(badLimit.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+
+		var call = stores.Orchestration.Single("ListRunsAsync");
+		await Assert.That(call.Arguments[1]).IsEqualTo("site-a");
+		var req = (ListOrchestrationRunsRequest)call.Arguments[2]!;
+		await Assert.That(req.InitiativeId).IsEqualTo("init-1");
+		await Assert.That(req.Limit).IsEqualTo(20);
+	}
+
+	[Test]
+	public async Task The_orchestration_run_detail_route_returns_run_details_or_unavailable_when_missing()
+	{
+		var stores = new FakeStores();
+		stores.Orchestration.On("GetRunAsync", arguments => (string)arguments[2]! == "ORUN_1"
+			? SampleOrchestrationRun()
+			: throw new OrchestrationException($"Orchestration run not found: {arguments[2]}"));
+		await using var host = await TestApi.StartAsync(stores, "site-user");
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		var own = await client.GetStringAsync("/api/orchestration/run?project=site-a&run=ORUN_1");
+		var notFound = await client.GetStringAsync("/api/orchestration/run?project=site-a&run=ORUN_MISSING");
+		var otherTenant = await client.GetStringAsync("/api/orchestration/run?project=site-a&tenant=another&run=ORUN_1");
+		using var missing = await client.GetAsync("/api/orchestration/run?project=site-a");
+
+		var parsed = JsonElement.Parse(own);
+		await Assert.That(parsed.GetProperty("reference").GetString()).IsEqualTo("ORUN_1");
+		await Assert.That(parsed.GetProperty("subRuns")[0].GetProperty("role").GetString()).IsEqualTo("builder");
+		await Assert.That(JsonElement.Parse(notFound).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That(JsonElement.Parse(otherTenant).GetProperty("kind").GetString()).IsEqualTo("unavailable");
+		await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+	}
 }

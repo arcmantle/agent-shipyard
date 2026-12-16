@@ -24,6 +24,10 @@ const routes: Record<string, { method: "GET" | "POST"; path?: string; body?: unk
 	"/api/initiative-tab": { method: "GET" },
 	"/api/initiative-detail": { method: "GET" },
 	"/api/entity-detail": { method: "GET" },
+	"/api/orchestration/runs": { method: "GET" },
+	"/api/orchestration/initiative-runs": { method: "GET" },
+	"/api/orchestration/run": { method: "GET" },
+	"/api/orchestration/stop": { method: "POST", body: {} },
 	"/api/project-mutation": { method: "POST", body: {} },
 	"/api/instructions/catalog": { method: "GET" },
 	"/api/instructions/source": { method: "GET", path: "/api/instructions/source?key=skill/unknown-key" },
@@ -117,7 +121,7 @@ describe("website routes against the real API", () => {
 		const createdThemeResponse = await postJson("/api/themes", {
 			name: `Workflow Theme ${run}`,
 			baseMode: "dark",
-			tokens: { "--accent": "#2e70e5" },
+			tokens: { "--accent": "#d6ad4f" },
 			backgroundMode: "none",
 			backgroundImageId: null,
 			canvasScriptId: null,
@@ -136,7 +140,7 @@ describe("website routes against the real API", () => {
 			body: JSON.stringify({
 				name: `Workflow Theme Updated ${run}`,
 				baseMode: "light",
-				tokens: { "--accent": "#1d58c4" },
+				tokens: { "--accent": "#8a6410" },
 				backgroundMode: "none",
 				backgroundImageId: null,
 				canvasScriptId: null,

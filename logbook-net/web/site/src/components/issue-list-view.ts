@@ -294,9 +294,9 @@ class IssueListView extends SignalWatcher(LitElement) {
 		}
 
 		.root-tab-button.active .badge {
-			border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-			background: var(--accent-soft);
-			color: var(--accent);
+			border-color: transparent;
+			background: var(--accent);
+			color: var(--on-accent);
 		}
 
 		.initiative-card,

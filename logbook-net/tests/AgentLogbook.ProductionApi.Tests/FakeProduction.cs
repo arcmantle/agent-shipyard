@@ -64,6 +64,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public ITenantAdmin Tenants { get; } = HandlerStore.Create<ITenantAdmin>([]);
 
+	public IOrchestrationStore Orchestrations { get; } = HandlerStore.Create<IOrchestrationStore>([]);
+
 	private async Task<IReadOnlyList<EntitySummary>> ListAsync()
 	{
 		ListEntered.TrySetResult();

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using AgentLogbook.Cli.Export;
+using AgentLogbook.Core.Synchronize;
 
 namespace AgentLogbook.Cli.Tests.Export;
 

@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Processes;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Storage;
@@ -12,9 +13,9 @@ namespace AgentLogbook.Cli.Plugin;
 /// changes nothing. <c>--host</c> then installs the folder in Claude Code, GitHub Copilot, Codex or Antigravity. Without <c>--host</c>, a terminal
 /// shows the hosts that are in <c>PATH</c> as a checkbox list with all of them selected.
 /// </summary>
-internal sealed class PluginInstallCommand(IPluginHostRunner? hostRunner = null, IPluginHostSelector? hostSelector = null) : EntityCommand
+internal sealed class PluginInstallCommand(IProcessRunner? hostRunner = null, IPluginHostSelector? hostSelector = null) : EntityCommand
 {
-	private readonly IPluginHostRunner _hostRunner = hostRunner ?? new ProcessPluginHostRunner();
+	private readonly IProcessRunner _hostRunner = hostRunner ?? new ProcessRunner();
 	private readonly IPluginHostSelector _hostSelector = hostSelector ?? new PromptPluginHostSelector();
 
 	public const string Name = "plugin install";

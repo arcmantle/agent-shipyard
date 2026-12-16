@@ -76,6 +76,14 @@ public static class ProjectBundle
 		return canonical;
 	}
 
+	/// <summary>Checks the content hash and the delta chain of tenant-level context and term chains.</summary>
+	/// <exception cref="SynchronizeException">A chain is damaged.</exception>
+	internal static void ValidateTenantChains(IReadOnlyList<CanonicalContextChain> contexts, IReadOnlyList<CanonicalContextTermChain> terms)
+	{
+		foreach (var chain in contexts) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), ContextState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Context);
+		foreach (var chain in terms) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), TermState(chain.Head), chain.Deltas, RevisionPatchRecordKind.ContextTerm);
+	}
+
 	/// <summary>Checks that a bundle is one complete project with consistent records and chains.</summary>
 	/// <exception cref="SynchronizeException">The bundle breaks a rule of a project bundle.</exception>
 	public static void Validate(MigrationBundle bundle, string projectId)
@@ -281,7 +289,14 @@ public static class ProjectBundle
 		var head = chain.Head with { CreatedBy = author, UpdatedBy = chain.Head.UpdatedBy ?? MigrationBundles.ReservedSystemAuthor, ContentHash = HeadHash(chain.Head) };
 		var state = EntityState(head);
 		var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-		return new CanonicalEntityChain(head, [new CanonicalDelta(Guid.NewGuid().ToString(), 1, author, head.CreatedAt, patch.PatchFormat, patch.ReversePatch, patch.SourceHash, patch.TargetHash)]);
+		return new CanonicalEntityChain(head, [new CanonicalDelta(BaselineDeltaId(head.Id), 1, author, head.CreatedAt, patch.PatchFormat, patch.ReversePatch, patch.SourceHash, patch.TargetHash)]);
+	}
+
+	/// <summary>A GUID that depends only on the record, so that two exports of the same bootstrap record give the same files.</summary>
+	private static string BaselineDeltaId(string headId)
+	{
+		var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"baseline-delta:{headId}"))[..16];
+		return new Guid(bytes).ToString();
 	}
 
 	private static void ValidateChain(

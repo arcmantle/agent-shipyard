@@ -158,7 +158,7 @@ public static partial class ThemeDefaults
 		  const speed = Number(params.speed ?? 1);
 		  const intensity = Number(params.intensity ?? 1);
 		  const mouseEnabled = params.mouseInteraction !== false;
-		  const accent = theme.accent || '#2e70e5';
+		  const accent = theme.accent || '#d6ad4f';
 		  const isDark = theme.baseMode === 'dark';
 		  ctx.globalCompositeOperation = isDark ? 'lighter' : 'multiply';
 
@@ -184,7 +184,7 @@ public static partial class ThemeDefaults
 		      grad.addColorStop(1, 'transparent');
 		    } else {
 		      ctx.globalAlpha = Math.min(1, (isDark ? 0.22 : 0.13) * intensity);
-		      grad.addColorStop(0, isDark ? '#6366f1' : '#3b82f6');
+		      grad.addColorStop(0, isDark ? '#b9d77a' : '#c9a227');
 		      grad.addColorStop(1, 'transparent');
 		    }
 
@@ -346,7 +346,7 @@ public static partial class ThemeDefaults
 		  const speed = Number(params.speed ?? 1);
 		  const maxDist = Number(params.linkDistance ?? 145);
 		  const mouseEnabled = params.mouseInteraction !== false;
-		  const accent = theme.accent || '#2e70e5';
+		  const accent = theme.accent || '#d6ad4f';
 		  const isDark = theme.baseMode === 'dark';
 		  const dotColor = isDark ? 'rgba(241,245,249,0.55)' : 'rgba(15,23,42,0.35)';
 
@@ -419,9 +419,9 @@ public static partial class ThemeDefaults
 		  "--text-primary": "#edf2f8",
 		  "--text-secondary": "#9aaac0",
 		  "--text-muted": "#7b8ea9",
-		  "--accent": "#2e70e5",
-		  "--accent-soft": "rgba(108, 180, 255, 0.16)",
-		  "--accent-hover": "#4285f4",
+		  "--accent": "#d6ad4f",
+		  "--accent-soft": "rgba(214, 173, 79, 0.16)",
+		  "--accent-hover": "#e8c46a",
 		  "--success": "#6ee7a8",
 		  "--warning": "#f3cb74",
 		  "--danger": "#ff9b91"
@@ -440,9 +440,9 @@ public static partial class ThemeDefaults
 		  "--text-primary": "#0f1c2e",
 		  "--text-secondary": "#465870",
 		  "--text-muted": "#556882",
-		  "--accent": "#1d58c4",
-		  "--accent-soft": "rgba(29, 88, 196, 0.14)",
-		  "--accent-hover": "#1a4db0",
+		  "--accent": "#8a6410",
+		  "--accent-soft": "rgba(138, 100, 16, 0.14)",
+		  "--accent-hover": "#755309",
 		  "--success": "#186342",
 		  "--warning": "#85550e",
 		  "--danger": "#b42b2b"
@@ -810,27 +810,87 @@ public static partial class ThemeDefaults
 	{
 		["aurora-drift"] =
 		[
+			"91899c56415c61f5484903963e02bc494a46e0bdd769d84148e77a9e185ccbf8",
 			"988e6ea27d523e280dae2fc0faa65b6bf597493b3260aaf0ffff416cdacffe06",
 			"f056c91ca05b94cee7d48481be44aa61eea57d697f1abd96c40ddaccd63459fc",
 		],
 		[DefaultCanvasScriptSlug] =
 		[
+			"7f185faeb07812d1cf7949a80837bc480e347c06a99d64b15f812e8b0bb46fcf",
 			"8c29f9a6886e053ea90b76771c6c9928ea4d6c20cdc8bfa13795d6b3d64643ce",
 			"1f329dfe88c0931f63151850e078d8928de2773d2235ca6da294542404c718e9",
 		],
 		[CurlFlowRibbonsSlug] =
 		[
+			"06fd2743e69c25d0ded22a67c77979fc0cba7e68a8e17388b49559d0bbeede23",
 			"6f0d93f4394f6be881b55031a42d86b0d24a43f97c952bc684e337820c36b490",
 			"5609c530d465e4c48cdd17ca29b90efd7732cfc1af84cdfcc3d446122ccfddb3",
 		],
-		[LiquidSilkSlug] = ["9aef9067156d8abbac1c1fad3ad6a79e617dc4e7c0c00595aa512fe87520b978"],
-		[MilkyWayConstellationsSlug] = ["519d16faf91b3232cc3692eee3ca0582ee8533756a1e42df5cb4ef3567ecbdd6"],
-		[OceanCausticsSlug] = ["13a68b231aba1070cd206fa57e6f601299000b81bc776ced318a86a5968ddd12"],
-		[TopographicContoursSlug] = ["a02bbd89d1c4976b60a08b594dc68111b6ea47cd8279e1791ad3ae76df638619"],
-		[VoronoiGlassSlug] = ["57cd073d861a0e0e14214e86ae5bc8ceddb43d40ce5b067fb01b4820ff07b87f"],
+		[LiquidSilkSlug] = ["9d9a70e183e437ee3af7170a27395c554c5a1b886006ad7d00c16a7e503e8f95", "9aef9067156d8abbac1c1fad3ad6a79e617dc4e7c0c00595aa512fe87520b978"],
+		[MilkyWayConstellationsSlug] = ["02118ac2a6975f8bf2a382e2ea3893dc00f60a2930eea4f259679a86f1a9cdb7", "519d16faf91b3232cc3692eee3ca0582ee8533756a1e42df5cb4ef3567ecbdd6"],
+		[OceanCausticsSlug] = ["37a32bfacc35f55096f78a628f2e2ea824d3f2253c872afe46735c36c22b34f4", "13a68b231aba1070cd206fa57e6f601299000b81bc776ced318a86a5968ddd12"],
+		[TopographicContoursSlug] = ["00a66127d21ae4c549e9f0a34fbea14646e9f5bd7ec9b5907a6a4c59ed5c11a9", "a02bbd89d1c4976b60a08b594dc68111b6ea47cd8279e1791ad3ae76df638619"],
+		[VoronoiGlassSlug] = ["885be8547a5b2a28f1165b378d8010de9308f67405fe2361c524f28a5f3db4b5", "57cd073d861a0e0e14214e86ae5bc8ceddb43d40ce5b067fb01b4820ff07b87f"],
 		[SlimeSimulationSlug] = ["85569225e1427ca79609dc472bb68892715bdff499f948e6a9281b82432396a9"],
-		[SolarSystemSlug] = ["402267152f392257e3255a721b18ab6ccc5a333fe8b3e2df6e42396145eda838"],
+		[SolarSystemSlug] = ["3503e4e55934c3805a714035e4eb3ff11e28bdb7a00b4d8acaed476a0107e095", "402267152f392257e3255a721b18ab6ccc5a333fe8b3e2df6e42396145eda838"],
 	};
+
+private static readonly Dictionary<string, Dictionary<string, string>> LegacyAccentTokens = new(StringComparer.Ordinal)
+	{
+		["dark"] = new(StringComparer.Ordinal)
+		{
+			["--accent"] = "#2e70e5",
+			["--accent-soft"] = "rgba(108, 180, 255, 0.16)",
+			["--accent-hover"] = "#4285f4",
+		},
+		["light"] = new(StringComparer.Ordinal)
+		{
+			["--accent"] = "#1d58c4",
+			["--accent-soft"] = "rgba(29, 88, 196, 0.14)",
+			["--accent-hover"] = "#1a4db0",
+		},
+	};
+
+	/// <summary>
+	/// Returns the stored tokens of a built-in theme with its accent keys moved to the current defaults, or <c>null</c> when nothing changes.
+	/// A key moves only when it still has the value of an earlier built-in theme, so a color that the user chose stays. Other keys are never touched.
+	/// </summary>
+	public static string? UpgradeLegacyAccentTokens(string slug, string tokensJson)
+	{
+		if (!LegacyAccentTokens.TryGetValue(slug, out var legacy))
+		{
+			return null;
+		}
+
+		Dictionary<string, string>? stored;
+		Dictionary<string, string>? current;
+		try
+		{
+			stored = JsonSerializer.Deserialize<Dictionary<string, string>>(tokensJson);
+			current = JsonSerializer.Deserialize<Dictionary<string, string>>(slug == "dark" ? QuartermasterDarkTokensJson : QuartermasterLightTokensJson);
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+
+		if (stored is null || current is null)
+		{
+			return null;
+		}
+
+		var changed = false;
+		foreach (var (key, legacyValue) in legacy)
+		{
+			if (stored.TryGetValue(key, out var value) && string.Equals(value, legacyValue, StringComparison.OrdinalIgnoreCase) && current.TryGetValue(key, out var next))
+			{
+				stored[key] = next;
+				changed = true;
+			}
+		}
+
+		return changed ? JsonSerializer.Serialize(stored) : null;
+	}
 
 	public static bool HasLegacyDefaultSource(string slug) =>
 		LegacySystemScriptHashes.ContainsKey(slug);

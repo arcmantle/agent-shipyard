@@ -14,6 +14,7 @@ public sealed class ScriptedStores : ILogbookStores
 		(ProspectorSettings, ProspectorScript) = ScriptedStore.Create<IProspectorSettingsStore>();
 		(Instructions, InstructionScript) = ScriptedStore.Create<IInstructionStore>();
 		(Tenants, TenantScript) = ScriptedStore.Create<ITenantAdmin>();
+		(Orchestrations, OrchestrationScript) = ScriptedStore.Create<IOrchestrationStore>();
 		(DirectQuery, DirectQueryScript) = ScriptedStore.Create<IDirectQueryStore>();
 
 		// Every command that reads the login tenant opens the workspace first: answer it with one fixed project.
@@ -41,6 +42,8 @@ public sealed class ScriptedStores : ILogbookStores
 
 	public ITenantAdmin Tenants { get; }
 
+	public IOrchestrationStore Orchestrations { get; }
+
 	public IDirectQueryStore DirectQuery { get; }
 
 	public ScriptedStore<IEntityStore> EntityScript { get; }
@@ -56,6 +59,8 @@ public sealed class ScriptedStores : ILogbookStores
 	public ScriptedStore<IInstructionStore> InstructionScript { get; }
 
 	public ScriptedStore<ITenantAdmin> TenantScript { get; }
+
+	public ScriptedStore<IOrchestrationStore> OrchestrationScript { get; }
 
 	public ScriptedStore<IDirectQueryStore> DirectQueryScript { get; }
 }

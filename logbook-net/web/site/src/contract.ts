@@ -15,6 +15,11 @@ export type ContextRecord = Schemas["ContextRecord"];
 export type ContextTermRecord = Schemas["ContextTermRecord"];
 export type ContextDetails = Schemas["ContextDetails"];
 export type InitiativeRollup = Schemas["InitiativeRollup"];
+export type OrchestrationRunRecord = Schemas["OrchestrationRunRecord"];
+export type OrchestrationSubRunRecord = Schemas["OrchestrationSubRunRecord"];
+export type OrchestrationRunsResponse = Schemas["OrchestrationRunsResponse"];
+export type OrchestrationStopResponse = Schemas["OrchestrationStopResponse"];
+export type StopOrchestrationRunSiteRequest = Schemas["StopOrchestrationRunSiteRequest"];
 export type ProjectChangeEvent = Schemas["ProjectChangeEvent"];
 export type SearchCapability = Schemas["SearchCapability"];
 /** The source types the search overlay can ask for. The OpenAPI document types the field as a plain string. */
