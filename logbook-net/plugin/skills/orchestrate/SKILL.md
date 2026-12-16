@@ -42,6 +42,7 @@ The tool does the mechanical part. The `waves` of **Next Work** already order th
   - They do not share a resource that breaks when two runs use it at the same time (the same database, port, generated file or test fixture).
 - When you are not sure that two issues are independent, run them in sequence. A wrong parallel run costs more than a slow sequence.
 - Run at most four subagents at the same time.
+- An issue with work mode HITL has a part that only a person can do, such as a visual review in a real browser. Build and verify only its automated part with a subagent. Do not claim the human part. Leave the issue `in-progress`, and list the human steps in the final report.
 
 Refresh the plan when a subagent finishes. Run **Next Work** again with `waves` and use its result as the authority. Do not rely on the earlier list. Do not wait for a whole wave to finish: when an issue closes, start every issue that it released and that is now safe to run.
 
