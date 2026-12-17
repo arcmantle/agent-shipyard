@@ -22,4 +22,13 @@ public sealed class PostgresMigrationBundleStore(NpgsqlDataSource dataSource) : 
 
 	public Task<MigrationRecordCounts> CopyAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId, CancellationToken cancellationToken) =>
 		MigrationBundleStore.CopyAsync(dataSource, tenantId, bundle, instructionOwnerId, cancellationToken);
+
+	public Task<TenantArchiveContent> ExportTenantContentAsync(string tenantId, string userName, CancellationToken cancellationToken) =>
+		TenantContentStore.ExportAsync(dataSource, tenantId, userName, cancellationToken);
+
+	public Task<TenantContentCounts> CheckTenantContentAsync(string tenantId, string userName, TenantArchiveContent tenant, CancellationToken cancellationToken) =>
+		TenantContentStore.CheckAsync(dataSource, tenantId, userName, tenant, cancellationToken);
+
+	public Task<TenantContentCounts> RestoreTenantContentAsync(string tenantId, string userName, TenantArchiveContent tenant, CancellationToken cancellationToken) =>
+		TenantContentStore.RestoreAsync(dataSource, tenantId, userName, tenant, cancellationToken);
 }

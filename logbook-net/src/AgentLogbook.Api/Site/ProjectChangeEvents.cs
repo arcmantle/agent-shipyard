@@ -65,13 +65,13 @@ internal static class ProjectChangeEvents
 
 	private static readonly HashSet<string> BulkEventMethods = new(StringComparer.Ordinal)
 	{
-		"applyRelations", TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, "copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", TenantAdminRpc.RenameMethod, "restoreProjectBundle",
+		"applyRelations", TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, "copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", TenantAdminRpc.RenameMethod, "restoreProjectBundle", "restoreTenantContent",
 	};
 
 	private static readonly HashSet<string> TenantWideMethods = new(StringComparer.Ordinal)
 	{
 		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod, TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, TenantAdminRpc.RenameMethod,
-		"copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", "restoreProjectBundle",
+		"copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", "restoreProjectBundle", "restoreTenantContent",
 	};
 
 	private static readonly HashSet<string> RpcBroadcastMethods = new(

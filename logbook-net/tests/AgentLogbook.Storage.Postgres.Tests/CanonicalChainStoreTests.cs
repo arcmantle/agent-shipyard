@@ -174,7 +174,7 @@ public class CanonicalChainStoreTests
 	}
 
 	[Test]
-	public async Task A_tampered_delta_is_refused_and_the_stored_chain_stays()
+	public async Task A_tampered_delta_is_refused_as_a_divergent_chain_and_the_stored_chain_stays()
 	{
 		await using var runtime = await StartAsync();
 		var issue = await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "issue", Title = "First" });
@@ -186,9 +186,9 @@ public class CanonicalChainStoreTests
 		var tampered = chain with { Deltas = [.. chain.Deltas.Select(delta => delta.Revision == 2 ? delta with { ReversePatch = [] } : delta)] };
 		var broken = bundle with { Entities = [.. bundle.Entities.Where(candidate => candidate.Head.Id != issue.Id), tampered] };
 
-		var error = await Assert.ThrowsAsync<SynchronizeException>(() => CanonicalChainStore.ImportAsync(runtime, Target, broken));
+		var error = await Assert.ThrowsAsync<SynchronizeConflictError>(() => CanonicalChainStore.ImportAsync(runtime, Target, broken));
 
-		await Assert.That(error!.Message).Contains("hash");
+		await Assert.That(error!.RecordId).IsEqualTo(issue.Id);
 		await Assert.That((await EntityStore.GetDetailsAsync(runtime, Target, null, issue.Id)).Entity.Revision).IsEqualTo(1);
 	}
 
@@ -221,7 +221,7 @@ public class CanonicalChainStoreTests
 	}
 
 	[Test]
-	public async Task The_export_has_lowercase_hashes_and_the_diagnostics_measure_every_chain_without_charging_ordinary_reads()
+	public async Task The_export_has_deltas_without_a_hash_member_and_the_diagnostics_measure_every_chain_without_charging_ordinary_reads()
 	{
 		await using var runtime = await StartAsync();
 		var initial = await CanonicalChainStore.GetHistoryDiagnosticsAsync(runtime, Source);
@@ -242,7 +242,8 @@ public class CanonicalChainStoreTests
 		await Assert.ThrowsAsync<EntityConflictError>(() => EditAsync(runtime, Source, v2, "Stale", ""));
 		var afterReads = await CanonicalChainStore.GetHistoryDiagnosticsAsync(runtime, Source);
 
-		await Assert.That(chain.Deltas.All(delta => System.Text.RegularExpressions.Regex.IsMatch(delta.SourceHash, "^[0-9a-f]{64}$") && System.Text.RegularExpressions.Regex.IsMatch(delta.TargetHash, "^[0-9a-f]{64}$"))).IsTrue();
+		await Assert.That(chain.Deltas.Count).IsEqualTo(3);
+		await Assert.That(typeof(CanonicalDelta).GetProperties().Select(property => property.Name).Where(name => name.Contains("Hash", StringComparison.OrdinalIgnoreCase))).IsEmpty();
 		await Assert.That(before.Entity.Records.Single(record => record.RecordId == v1.Id).DeltaCount).IsEqualTo(3);
 		await Assert.That(before.Entity.MaxChainLength).IsEqualTo(3);
 		await Assert.That(before.Context.Records.Single().RecordId).IsEqualTo("default");
@@ -306,15 +307,19 @@ public class CanonicalChainStoreTests
 	}
 
 	[Test]
-	public async Task A_failure_after_the_first_write_rolls_the_whole_import_back()
+	public async Task A_write_that_fails_after_the_first_write_rolls_the_whole_import_back()
 	{
 		await using var runtime = await StartAsync();
-		var issue = await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "issue", Title = "Issue" });
+		var first = await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "issue", Title = "First" });
+		var second = await EntityStore.CreateAsync(runtime, Source, null, Actor, new CreateEntityRequest { Kind = "issue", Title = "Second" });
 		var bundle = await CanonicalChainStore.ExportAsync(runtime, Source);
-		var chain = bundle.Entities.Single(candidate => candidate.Head.Id == issue.Id);
-		var broken = bundle with { Entities = [.. bundle.Entities.Where(candidate => candidate.Head.Id != issue.Id), chain with { Deltas = [.. chain.Deltas.Select(delta => delta with { SourceHash = "NOT-HEX" })] }] };
+		var firstChain = bundle.Entities.Single(candidate => candidate.Head.Id == first.Id);
+		var secondChain = bundle.Entities.Single(candidate => candidate.Head.Id == second.Id);
+		// Both chains use one delta ID, so the write of the second chain meets the primary key of the first one.
+		var clash = secondChain with { Deltas = [.. secondChain.Deltas.Select(delta => delta with { Id = firstChain.Deltas[0].Id })] };
+		var broken = bundle with { Entities = [.. bundle.Entities.Where(candidate => candidate.Head.Id != second.Id), clash] };
 
-		await Assert.ThrowsAsync<SynchronizeException>(() => CanonicalChainStore.ImportAsync(runtime, Target, broken));
+		await Assert.ThrowsAsync<PostgresException>(() => CanonicalChainStore.ImportAsync(runtime, Target, broken));
 
 		await Assert.That((await CanonicalChainStore.ExportAsync(runtime, Target)).Entities).IsEmpty();
 	}
@@ -377,5 +382,31 @@ public class CanonicalChainStoreTests
 		await Assert.That(chain.Deltas.Single(delta => delta.Revision == 2).ReversePatch.Length).IsGreaterThan(0);
 		await Assert.That(imported.EntitiesCreated).IsEmpty();
 		await Assert.That(imported.EntitiesAdvanced).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_history_that_ends_above_revision_1_is_imported_as_it_is_with_no_invented_first_step()
+	{
+		await using var runtime = await StartAsync();
+		var (_, issue, _) = await FillSourceAsync(runtime);
+		var bundle = await CanonicalChainStore.ExportAsync(runtime, Source);
+		var headRevision = bundle.Entities.Single(candidate => candidate.Head.Id == issue.Id).Head.Revision;
+		static IReadOnlyList<CanonicalDelta> Cut(IReadOnlyList<CanonicalDelta> deltas) => [.. deltas.Where(delta => delta.Revision > 1)];
+		var cut = bundle with
+		{
+			Entities = [.. bundle.Entities.Select(chain => chain with { Deltas = Cut(chain.Deltas) })],
+			Contexts = [.. bundle.Contexts.Select(chain => chain with { Deltas = Cut(chain.Deltas) })],
+			ContextTerms = [.. bundle.ContextTerms.Select(chain => chain with { Deltas = Cut(chain.Deltas) })],
+			IssueComments = [.. bundle.IssueComments.Select(chain => chain with { Deltas = Cut(chain.Deltas) })],
+			PlanEntries = [.. bundle.PlanEntries.Select(chain => chain with { Deltas = Cut(chain.Deltas) })],
+		};
+
+		await CanonicalChainStore.ImportAsync(runtime, Target, cut);
+		var again = await CanonicalChainStore.ExportAsync(runtime, Target);
+
+		var chain = again.Entities.Single(candidate => candidate.Head.Id == issue.Id);
+		await Assert.That(chain.Head.Revision).IsEqualTo(headRevision);
+		await Assert.That(chain.Deltas.Select(delta => delta.Revision)).IsEquivalentTo(Enumerable.Range(2, headRevision - 1));
+		await Assert.That(again.Entities.Sum(candidate => candidate.Deltas.Count)).IsEqualTo(cut.Entities.Sum(candidate => candidate.Deltas.Count));
 	}
 }

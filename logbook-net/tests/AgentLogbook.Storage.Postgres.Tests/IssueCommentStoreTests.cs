@@ -1,5 +1,6 @@
 using AgentLogbook.Core.ContentHashes;
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage.Postgres.Entities;
 using Npgsql;
@@ -11,7 +12,7 @@ public class IssueCommentStoreTests
 	private const string Tenant = "tenant-comments";
 	private const string Project = "comment-project";
 
-	private sealed record Fixture(NpgsqlDataSource Runtime, EntitySummary Issue, EntitySummary First, EntitySummary Second);
+	private sealed record Fixture(NpgsqlDataSource Runtime, EntitySummary Issue, EntitySummary First, EntitySummary Second, TestDatabase Database);
 
 	private static async Task<Fixture> CreateAsync()
 	{
@@ -23,7 +24,7 @@ public class IssueCommentStoreTests
 		var issue = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "issue", Title = "Commented", ParentId = initiative.Id });
 		var first = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "issue", Title = "First reference", ParentId = initiative.Id });
 		var second = await EntityStore.CreateAsync(runtime, Tenant, Project, "alice", new CreateEntityRequest { Kind = "issue", Title = "Second reference", ParentId = initiative.Id });
-		return new Fixture(runtime, issue, first, second);
+		return new Fixture(runtime, issue, first, second, database);
 	}
 
 	private static Task<IssueCommentSummary> Add(Fixture fixture, string body, string actor = "alice", params string[] references) =>
@@ -123,6 +124,27 @@ public class IssueCommentStoreTests
 		await Assert.That(history.Select(entry => entry.Tombstone).ToArray()).IsEquivalentTo([false, false, true]);
 		await Assert.That(history.All(entry => entry.HeadRevision == 3)).IsTrue();
 		await Assert.That(unknown).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_history_with_a_patch_that_cannot_be_applied_gives_the_newer_versions_and_a_statement()
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		var comment = await Add(fixture, "One.");
+		var second = await Edit(fixture, comment, "Two.");
+		await EntityStore.UpdateIssueCommentAsync(
+			fixture.Runtime, Tenant, Project, "alice",
+			new UpdateIssueCommentRequest { CommentId = comment.Id, Body = "Three.", ExpectedRevision = second.Revision, ExpectedContentHash = second.ContentHash });
+		await fixture.Database.ExecuteAsync(
+			$"UPDATE revision_entries SET patch_format = 99 WHERE record_key = '{RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.IssueComment, comment.Id)}' AND revision = 2");
+
+		var history = await EntityStore.ListIssueCommentHistoryAsync(fixture.Runtime, Tenant, Project, comment.ShortReference);
+
+		await Assert.That(history.Select(entry => entry.TargetRevision).ToArray()).IsEquivalentTo([2, 3]);
+		await Assert.That(history.Select(entry => entry.Body).ToArray()).IsEquivalentTo(["Two.", "Three."]);
+		await Assert.That(history[0].OlderVersionsNote).StartsWith("Revision 1 and older versions are not available");
+		await Assert.That(history[1].OlderVersionsNote).IsNull();
 	}
 
 	[Test]

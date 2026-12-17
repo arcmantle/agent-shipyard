@@ -211,32 +211,34 @@ internal sealed partial class EntitySession
 		var patches = await Query<RevisionRow>(
 			"""
 			SELECT id::text AS Id, revision AS Revision, author AS Author, created_at AS CreatedAt, patch_format AS PatchFormat, reverse_patch AS ReversePatch,
-				source_hash AS SourceHash, target_hash AS TargetHash, restored_from_revision AS RestoredFromRevision
+				restored_from_revision AS RestoredFromRevision
 			FROM revision_entries
 			WHERE tenant_id = @tenantId AND project_id = @projectId::uuid AND record_kind = 'issue-comment' AND record_key = @recordKey
 			ORDER BY revision
 			""",
 			new { tenantId, projectId, recordKey = RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.IssueComment, comment.Id) });
 		var patchByRevision = patches.ToDictionary(patch => patch.Revision);
-		var registry = ReversePatchRegistry.For(RevisionPatchRecordKind.IssueComment);
+		var replay = HistoryReplay.Replay(
+			JsonOf(headState), comment.Revision, patches.Select(patch => new HistoryPatch(patch.Revision, patch.ToTransition())),
+			ReversePatchRegistry.For(RevisionPatchRecordKind.IssueComment));
 		var history = new List<IssueCommentHistoryEntry>();
-		foreach (var patch in patches)
+		foreach (var version in replay.Versions.Reverse())
 		{
-			var state = JsonOf(headState);
-			for (var revision = comment.Revision; revision > patch.Revision; revision--)
+			if (!patchByRevision.TryGetValue(version.Revision, out var patch))
 			{
-				if (!patchByRevision.TryGetValue(revision, out var step))
-				{
-					throw new EntityException($"Broken delta chain for issue comment: delta for revision {revision} is missing.");
-				}
-
-				state = ApplyPatch(state, step, registry);
+				continue;
 			}
 
+			var state = version.State;
 			history.Add(new IssueCommentHistoryEntry(
-				comment.Id, patch.Revision, comment.Revision, state["body"]!.GetValue<string>(),
+				comment.Id, version.Revision, comment.Revision, state["body"]!.GetValue<string>(),
 				[.. state["referencedIssueIds"]!.AsArray().Select(node => node!.GetValue<string>())], state["tombstone"]!.GetValue<bool>(),
 				patch.Author, patch.CreatedAt, patch.RestoredFromRevision));
+		}
+
+		if (replay.UnavailableMessage is not null && history.Count > 0)
+		{
+			history[0] = history[0] with { OlderVersionsNote = replay.UnavailableMessage };
 		}
 
 		return history;
@@ -326,8 +328,8 @@ internal sealed partial class EntitySession
 		var transition = ReverseFieldPatch.Create(JsonOf(successor), JsonOf(predecessor), ReversePatchRegistry.For(RevisionPatchRecordKind.IssueComment));
 		await Execute(
 			"""
-			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, source_hash, target_hash, restored_from_revision, created_at)
-			VALUES (@id, @tenantId, @projectId::uuid, 'issue-comment', @recordKey, @revision, @author, @patchFormat, @reversePatch, @sourceHash, @targetHash, NULL, @createdAt)
+			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, restored_from_revision, created_at)
+			VALUES (@id, @tenantId, @projectId::uuid, 'issue-comment', @recordKey, @revision, @author, @patchFormat, @reversePatch, NULL, @createdAt)
 			""",
 			new
 			{
@@ -339,8 +341,6 @@ internal sealed partial class EntitySession
 				author,
 				patchFormat = transition.PatchFormat,
 				reversePatch = transition.ReversePatch,
-				sourceHash = Convert.FromHexString(transition.SourceHash),
-				targetHash = Convert.FromHexString(transition.TargetHash),
 				createdAt,
 			});
 	}

@@ -194,8 +194,8 @@ internal sealed partial class EntitySession(
 		var transition = ReverseFieldPatch.Create(state, (JsonObject)state.DeepClone(), ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
 		await Execute(
 			"""
-			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, source_hash, target_hash, restored_from_revision, created_at)
-			VALUES (@id, @tenantId, @entityProjectId::uuid, 'entity', @recordKey, 1, @actorId, @patchFormat, @reversePatch, @sourceHash, @targetHash, NULL, @now)
+			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, restored_from_revision, created_at)
+			VALUES (@id, @tenantId, @entityProjectId::uuid, 'entity', @recordKey, 1, @actorId, @patchFormat, @reversePatch, NULL, @now)
 			""",
 			new
 			{
@@ -206,8 +206,6 @@ internal sealed partial class EntitySession(
 				actorId,
 				patchFormat = transition.PatchFormat,
 				reversePatch = transition.ReversePatch,
-				sourceHash = Convert.FromHexString(transition.SourceHash),
-				targetHash = Convert.FromHexString(transition.TargetHash),
 				now,
 			});
 	}

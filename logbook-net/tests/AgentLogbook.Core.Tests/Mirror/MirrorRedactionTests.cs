@@ -8,7 +8,7 @@ using AgentLogbook.Testing;
 
 namespace AgentLogbook.Core.Tests.Mirror;
 
-/// <summary>The redaction of the record model before the mirror is written: every text of every revision, with a valid hash chain after it.</summary>
+/// <summary>The redaction of the record model before the mirror is written: every text of every revision, with a valid history after it.</summary>
 public class MirrorRedactionTests
 {
 	private const string Secret = "ghp_0123456789abcdefghijklmnopqrstuvwxyz";
@@ -18,7 +18,7 @@ public class MirrorRedactionTests
 	private static CanonicalDelta Baseline(CanonicalDelta old, JsonObject state, RevisionPatchRecordKind kind)
 	{
 		var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(kind));
-		return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch, SourceHash = patch.SourceHash, TargetHash = patch.TargetHash };
+		return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch };
 	}
 
 	private static string Sha(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
@@ -109,7 +109,7 @@ public class MirrorRedactionTests
 	}
 
 	[Test]
-	public async Task Every_text_of_the_model_loses_its_secret_and_the_hash_chains_stay_valid()
+	public async Task Every_text_of_the_model_loses_its_secret_and_the_histories_stay_valid()
 	{
 		var bundle = WithSecretEverywhere(Fixture());
 		var projectId = bundle.Chains.Entities.Single(chain => chain.Head.Kind == "project").Head.Id;
@@ -143,5 +143,23 @@ public class MirrorRedactionTests
 
 		await Assert.That(ReferenceEquals(result.Bundle, bundle)).IsTrue();
 		await Assert.That(result.Findings).IsEmpty();
+	}
+
+	internal static TenantArchiveContent WithBrokenContextPatch(TenantArchiveContent content) =>
+		content with { Contexts = [.. content.Contexts.Select(chain => chain with { Deltas = [.. chain.Deltas.Select(delta => delta.Revision == 2 ? delta with { ReversePatch = [1, 1, 100] } : delta)] })] };
+
+	internal static TenantArchiveContent WithBrokenTermPatch(TenantArchiveContent content) =>
+		content with { ContextTerms = [.. content.ContextTerms.Select(chain => chain with { Deltas = [.. chain.Deltas.Select(delta => delta.Revision == 2 ? delta with { ReversePatch = [1, 1, 100] } : delta)] })] };
+
+	[Test]
+	public async Task A_tenant_level_context_or_term_with_a_patch_that_cannot_be_applied_gives_a_synchronize_error_that_names_the_record()
+	{
+		var withSecrets = TenantFixture.WithSecrets();
+
+		var context = Assert.Throws<SynchronizeException>(() => MirrorRedaction.RedactTenant(WithBrokenContextPatch(withSecrets)));
+		var term = Assert.Throws<SynchronizeException>(() => MirrorRedaction.RedactTenant(WithBrokenTermPatch(withSecrets)));
+
+		await Assert.That(context.Message).IsEqualTo("Malformed reverse field patch: payload is out of range. Record: CTX_SHARED, revision 2.");
+		await Assert.That(term.Message).IsEqualTo("Malformed reverse field patch: payload is out of range. Record: TERM_SHARED, revision 2.");
 	}
 }

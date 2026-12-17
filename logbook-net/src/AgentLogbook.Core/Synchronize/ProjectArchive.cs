@@ -6,7 +6,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Core.Identity;
-using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Core.Synchronize;
@@ -14,28 +13,29 @@ namespace AgentLogbook.Core.Synchronize;
 /// <summary>The files that a project archive export wrote. <see cref="Files"/> holds absolute paths, in ordinal order.</summary>
 public sealed record ProjectArchiveWriteResult(string Mode, string Scope, string OutputPath, IReadOnlyList<string> Files);
 
-/// <summary>One document of the manifest: the Markdown file that a user can edit, and the copy of the stored text.</summary>
-public sealed record ArchiveDocument(string Section, string Id, string File, string OriginalFile);
+/// <summary>One document of the manifest: the Markdown file that a user can edit, and the SHA-256 (lower-case hex) of the stored UTF-8 text. A plan entry shares its file with the other entries of its plan.</summary>
+public sealed record ArchiveDocument(string Section, string Id, string File, string OriginalHash);
 
-public sealed record ArchiveManifest(string ProjectId, bool InstructionsIncluded, IReadOnlyList<ArchiveDocument> Documents, int Version = 1);
+public sealed record ArchiveManifest(string ProjectId, bool InstructionsIncluded, IReadOnlyList<ArchiveDocument> Documents, int Version = ProjectArchive.Version);
 
 /// <summary>The bundle that an archive holds, with the references of the records that a Markdown edit changed.</summary>
 public sealed record ProjectArchiveContent(MigrationBundle Bundle, ArchiveManifest Manifest, IReadOnlyList<string> EditedReferences, TenantArchiveContent? Tenant = null);
 
 /// <summary>
-/// The project archive files, format versions 1 and 2: a directory with <c>manifest.json</c>, <c>structure.json</c>, the Markdown file of each record,
-/// the <c>history/</c> copies, and the optional <c>instructions/</c> files.
+/// The project archive files, format version 3: a directory with <c>manifest.json</c>, <c>structure.json</c>, the Markdown file of each record,
+/// and the optional <c>instructions/</c> files.
 /// The structure file holds the bundle without the texts; the texts are the Markdown files.
-/// Version 2 adds the optional tenant-level section in <c>tenant/</c> (see <see cref="TenantArchive"/>) and the manifest member <c>tenant</c>. A write without a tenant section gives version 1.
-/// A mirror write (the <c>mirror</c> parameter of <see cref="Write"/>) gives version 2 without <c>generatedAt</c> and without a tenant section, in a stable order, so the same data gives the same bytes.
+/// There is no copy of the texts: the manifest holds the hash of each stored text (<c>originalHash</c>), and a Markdown file whose text has another hash is an edit.
+/// A new revision from an edit has no older steps: the stored text that its reverse patch needs is not in the archive, so the history of an edited record before the edit is cut.
+/// The plan entries of one plan are one file (<c>planEntries/&lt;plan reference&gt;--&lt;slug&gt;.md</c>, see <see cref="PlanEntryFile"/>).
+/// The optional tenant-level section is in <c>tenant/</c> (see <see cref="TenantArchive"/>) with the manifest member <c>tenant</c>.
+/// A history step holds only its reverse patch (no hash). Versions 1 and 2 had a source hash and a target hash in each step; they are refused, and the user exports again from the database.
+/// A mirror write (the <c>mirror</c> parameter of <see cref="Write"/>) gives no <c>generatedAt</c> and no tenant section, in a stable order, so the same data gives the same bytes.
 /// </summary>
 public static partial class ProjectArchive
 {
 	public const string Format = "agent-logbook-project";
-	public const int Version = 1;
-
-	/// <summary>The version of an archive with a tenant-level section.</summary>
-	public const int TenantVersion = 2;
+	public const int Version = 3;
 
 	private static readonly string[] Sections = ["entities", "contexts", "contextTerms", "issueComments", "planEntries"];
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
@@ -120,28 +120,53 @@ public static partial class ProjectArchive
 		{
 			var wire = ArchiveSchema.ValidateStructure(Encode(bundle));
 			var documents = new JsonArray();
+			var plans = wire["chains"]!["entities"]!.AsArray().Select(chain => chain!["head"]!.AsObject()).ToDictionary(head => head["id"]!.GetValue<string>(), StringComparer.Ordinal);
+			// Only the plan entries share a file for now. A measurement of the shipyard project (3832 documents): 1654 plan entries in 45 plans, 311 comments on 182 issues,
+			// 367 terms in 36 contexts. Comments per issue would save 129 files and terms per context 331, which is small against the 1609 files that the plan files saved,
+			// so comments and terms keep one file each until a mirror is still too slow.
+			var planFiles = new SortedDictionary<string, List<(string Reference, string CreatedAt, string Text)>>(StringComparer.Ordinal);
 			foreach (var section in Sections)
 			{
 				foreach (var chain in wire["chains"]![section]!.AsArray())
 				{
 					var head = chain!["head"]!.AsObject();
-					var title = (head["title"] ?? head["term"] ?? head["role"])?.GetValue<string>() ?? "comment";
 					var reference = head["reference"]!.GetValue<string>();
-					var group = head["kind"] is { } kind ? $"entities/{kind.GetValue<string>()}" : section;
-					var file = $"{group}/{reference}--{Slug(title, mirror)}.md";
-					var originalFile = $"history/{reference}/r{head["revision"]!.GetValue<int>()}.md";
 					var text = HeadText(head);
-					WriteFile(file, text);
-					WriteFile(originalFile, text);
+					string file;
+					if (section == "planEntries")
+					{
+						var planId = head["planId"]!.GetValue<string>();
+						var plan = plans.GetValueOrDefault(planId);
+						file = $"planEntries/{plan?["reference"]?.GetValue<string>() ?? planId}--{Slug(plan?["title"]?.GetValue<string>() ?? "plan", mirror)}.md";
+						if (!planFiles.TryGetValue(file, out var entries))
+						{
+							planFiles[file] = entries = [];
+						}
+
+						entries.Add((reference, head["createdAt"]!.GetValue<string>(), text));
+					}
+					else
+					{
+						var title = (head["title"] ?? head["term"] ?? head["role"])?.GetValue<string>() ?? "comment";
+						var group = head["kind"] is { } kind ? $"entities/{kind.GetValue<string>()}" : section;
+						file = $"{group}/{reference}--{Slug(title, mirror)}.md";
+						WriteFile(file, text);
+					}
+
 					SetHeadText(head, "");
 					documents.Add((JsonNode)new JsonObject
 					{
 						["section"] = section,
 						["id"] = head["id"]!.GetValue<string>(),
 						["file"] = file,
-						["originalFile"] = originalFile,
+						["originalHash"] = HashText(text),
 					});
 				}
+			}
+
+			foreach (var (file, entries) in planFiles)
+			{
+				WriteFile(file, PlanEntryFile.Encode(entries.OrderBy(entry => entry.CreatedAt, StringComparer.Ordinal).ThenBy(entry => entry.Reference, StringComparer.Ordinal).Select(entry => (entry.Reference, entry.Text))));
 			}
 
 			foreach (var (group, records) in wire["instructions"]!.AsObject().ToList())
@@ -159,7 +184,7 @@ public static partial class ProjectArchive
 			var manifest = new JsonObject
 			{
 				["format"] = Format,
-				["version"] = tenant is null && !mirror ? Version : TenantVersion,
+				["version"] = Version,
 				["projectId"] = projectId,
 			};
 			if (!mirror)
@@ -220,7 +245,7 @@ public static partial class ProjectArchive
 	}
 
 	/// <summary>Reads and checks the archive in a directory. A Markdown file that differs from its history copy becomes a new revision.</summary>
-	/// <exception cref="ArchiveException">The archive is damaged, has an unsupported version (versions 1 and 2 are supported), or a path leaves the archive.</exception>
+	/// <exception cref="ArchiveException">The archive is damaged, has an unsupported version (only version 3 is supported), or a path leaves the archive.</exception>
 	/// <exception cref="SynchronizeException">The records break a rule of a project bundle.</exception>
 	public static ProjectArchiveContent Read(string inputPath)
 	{
@@ -234,40 +259,8 @@ public static partial class ProjectArchive
 			throw new ArchiveException($"The archive directory cannot be read: {inputPath}.");
 		}
 
-		byte[] ReadBytes(string file)
-		{
-			if (Path.IsPathRooted(file) || file.Contains('\\') || file.Split('/').Any(part => part is ".." or "" or "."))
-			{
-				throw new ArchiveException($"Invalid archive path: {file}.");
-			}
-
-			string resolved;
-			try
-			{
-				resolved = ArchivePaths.RealPath(Path.Combine(root, file));
-			}
-			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-			{
-				throw new ArchiveException($"The archive file cannot be read: {file}.");
-			}
-
-			var relative = Path.GetRelativePath(root, resolved);
-			if (relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || Path.IsPathRooted(relative))
-			{
-				throw new ArchiveException($"Archive path leaves the archive: {file}.");
-			}
-
-			try
-			{
-				return File.ReadAllBytes(resolved);
-			}
-			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-			{
-				throw new ArchiveException($"The archive file cannot be read: {file}.");
-			}
-		}
-
-		string ReadFile(string file) => Utf8.GetString(ReadBytes(file));
+		var readBytes = BytesReader(root);
+		string ReadFile(string file) => Utf8.GetString(readBytes(file));
 
 		var manifestNode = ParseJson(ReadFile("manifest.json"), "manifest.json");
 		if (manifestNode is not JsonObject header || header["format"]?.GetValue<object>() is not JsonElement { ValueKind: JsonValueKind.String } format || format.GetString() != Format
@@ -276,22 +269,78 @@ public static partial class ProjectArchive
 			throw new ArchiveException("Invalid project archive: manifest.json: expected the format \"agent-logbook-project\" and a positive integer version.");
 		}
 
-		if (version is not (Version or TenantVersion))
+		if (version < Version)
 		{
-			throw new ArchiveException($"Unsupported project archive version: {version}. Supported versions: {Version}, {TenantVersion}.");
+			throw new ArchiveException(
+				$"Unsupported project archive version: {version}. Archive versions 1 and 2 cannot be read: their history steps hold hashes that are no longer used. Export the project again from the database. Supported version: {Version}.");
 		}
 
-		var content = ReadVersion1(manifestNode, ReadFile);
-		if (version != TenantVersion)
+		if (version > Version)
 		{
-			return content;
+			throw new ArchiveException($"Unsupported project archive version: {version}. Supported version: {Version}.");
 		}
 
-		content = content with { Manifest = content.Manifest with { Version = TenantVersion } };
-		return ((JsonObject)manifestNode).ContainsKey("tenant") ? content with { Tenant = TenantArchive.Read(ReadBytes) } : content;
+		var content = ReadStructure(manifestNode, ReadFile);
+		return ((JsonObject)manifestNode).ContainsKey("tenant") ? content with { Tenant = TenantArchive.Read(readBytes) } : content;
 	}
 
-	private static ProjectArchiveContent ReadVersion1(JsonNode manifestNode, Func<string, string> read)
+	private static Func<string, byte[]> BytesReader(string root) => file =>
+	{
+		if (Path.IsPathRooted(file) || file.Contains('\\') || file.Split('/').Any(part => part is ".." or "" or "."))
+		{
+			throw new ArchiveException($"Invalid archive path: {file}.");
+		}
+
+		string resolved;
+		try
+		{
+			resolved = ArchivePaths.RealPath(Path.Combine(root, file));
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			throw new ArchiveException($"The archive file cannot be read: {file}.");
+		}
+
+		var relative = Path.GetRelativePath(root, resolved);
+		if (relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+		{
+			throw new ArchiveException($"Archive path leaves the archive: {file}.");
+		}
+
+		try
+		{
+			return File.ReadAllBytes(resolved);
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			throw new ArchiveException($"The archive file cannot be read: {file}.");
+		}
+	};
+
+	/// <summary>Reads and checks the tenant section from a folder named <c>tenant</c> (the folder <c>&lt;tenant-id&gt;/tenant/</c> of the Git mirror).</summary>
+	/// <exception cref="ArchiveException">The folder is not named tenant, is damaged, or breaks a rule of the tenant section.</exception>
+	public static TenantArchiveContent ReadTenantFolder(string tenantFolder)
+	{
+		string root;
+		try
+		{
+			var full = ArchivePaths.RealPath(tenantFolder);
+			if (!string.Equals(Path.GetFileName(full), TenantArchive.Folder, StringComparison.Ordinal) || Path.GetDirectoryName(full) is not { } parent)
+			{
+				throw new ArchiveException($"The tenant folder must be named {TenantArchive.Folder}: {tenantFolder}.");
+			}
+
+			root = parent;
+		}
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+		{
+			throw new ArchiveException($"The tenant folder cannot be read: {tenantFolder}.");
+		}
+
+		return TenantArchive.Read(BytesReader(root));
+	}
+
+	private static ProjectArchiveContent ReadStructure(JsonNode manifestNode, Func<string, string> read)
 	{
 		var manifest = ArchiveSchema.ValidateManifest(manifestNode);
 		var wire = ArchiveSchema.ValidateStructure(ParseJson(read("structure.json"), "structure.json"));
@@ -305,23 +354,52 @@ public static partial class ProjectArchive
 			throw new ArchiveException("Archive document index does not match its records.");
 		}
 
-		var paths = documents.SelectMany(document => new[] { document["file"]!.GetValue<string>(), document["originalFile"]!.GetValue<string>() }).ToList();
+		// A plan entry shares the file of its plan. Every other document has its own file.
+		var paths = documents.Where(document => document["section"]!.GetValue<string>() != "planEntries").Select(document => document["file"]!.GetValue<string>())
+			.Concat(documents.Where(document => document["section"]!.GetValue<string>() == "planEntries").Select(document => document["file"]!.GetValue<string>()).Distinct()).ToList();
 		if (paths.Distinct().Count() != paths.Count)
 		{
 			throw new ArchiveException("Duplicate archive document path.");
 		}
 
-		var edits = new List<(string Section, string Id, string Body)>();
+		var planTexts = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+		var claimed = new HashSet<(string File, string Reference)>();
+		var edits = new List<(string Section, string Id)>();
 		foreach (var document in documents)
 		{
 			var section = document["section"]!.GetValue<string>();
 			var id = document["id"]!.GetValue<string>();
+			var file = document["file"]!.GetValue<string>();
 			var head = wire["chains"]![section]!.AsArray().Select(chain => chain!["head"]!.AsObject()).First(candidate => candidate["id"]!.GetValue<string>() == id);
-			SetHeadText(head, read(document["originalFile"]!.GetValue<string>()));
-			var body = read(document["file"]!.GetValue<string>());
-			if (body != HeadText(head))
+			string body;
+			if (section == "planEntries")
 			{
-				edits.Add((section, id, body));
+				if (!planTexts.TryGetValue(file, out var texts))
+				{
+					planTexts[file] = texts = PlanEntryFile.Decode(file, read(file));
+				}
+
+				var reference = head["reference"]!.GetValue<string>();
+				body = texts.TryGetValue(reference, out var found) ? found : throw new ArchiveException($"Invalid plan entry file {file}: the entry {reference} is missing.");
+				claimed.Add((file, reference));
+			}
+			else
+			{
+				body = read(file);
+			}
+
+			SetHeadText(head, body);
+			if (HashText(body) != document["originalHash"]!.GetValue<string>())
+			{
+				edits.Add((section, id));
+			}
+		}
+
+		foreach (var (file, texts) in planTexts)
+		{
+			if (texts.Keys.FirstOrDefault(reference => !claimed.Contains((file, reference))) is { } unknown)
+			{
+				throw new ArchiveException($"Invalid plan entry file {file}: the entry {unknown} is not in the manifest.");
 			}
 		}
 
@@ -338,14 +416,13 @@ public static partial class ProjectArchive
 		}
 
 		var projectId = manifest["projectId"]!.GetValue<string>();
-		var bundle = Decode(wire);
-		ProjectBundle.Validate(bundle, projectId);
-		var edited = ApplyEdits(bundle, edits);
+		// An edited record has no stored original text to check, so the edit seals its new head before the check.
+		var edited = ApplyEdits(Decode(wire), edits);
 		ProjectBundle.Validate(edited.Bundle, projectId);
 		return new ProjectArchiveContent(
 			edited.Bundle,
 			new ArchiveManifest(projectId, instructionsIncluded, [.. documents.Select(document => new ArchiveDocument(
-				document["section"]!.GetValue<string>(), document["id"]!.GetValue<string>(), document["file"]!.GetValue<string>(), document["originalFile"]!.GetValue<string>()))]),
+				document["section"]!.GetValue<string>(), document["id"]!.GetValue<string>(), document["file"]!.GetValue<string>(), document["originalHash"]!.GetValue<string>()))]),
 			edited.References);
 	}
 
@@ -373,16 +450,17 @@ public static partial class ProjectArchive
 				By(instructions.History, item => $"{item.ItemKey}|{item.Revision:D9}|{item.IsDefault}|{item.Kind}")));
 	}
 
-	/// <summary>Turns each edited text into a new revision that the archive editor user wrote. The stored history stays as it was.</summary>
-	private static (MigrationBundle Bundle, List<string> References) ApplyEdits(MigrationBundle bundle, List<(string Section, string Id, string Body)> edits)
+	/// <summary>
+	/// Turns each edited record (its head already holds the edited text) into a new revision that the archive editor user wrote. The reverse patch to the
+	/// older text needs that text, and the archive does not hold it, so the record keeps no older steps: its history before the edit is cut (see the
+	/// remark at the end of the chain check in <see cref="ProjectBundle"/>).
+	/// </summary>
+	private static (MigrationBundle Bundle, List<string> References) ApplyEdits(MigrationBundle bundle, List<(string Section, string Id)> edits)
 	{
 		var editor = StableIdentity.DeriveUser("archive:markdown-edit");
 		var now = Timestamp(DateTime.UtcNow);
 		var references = new List<string>();
 		var chains = bundle.Chains;
-
-		CanonicalDelta Delta(int revision, ReverseFieldPatchTransition patch) =>
-			new(Guid.NewGuid().ToString(), revision, editor.Id, now, patch.PatchFormat, patch.ReversePatch, patch.SourceHash, patch.TargetHash);
 
 		foreach (var edit in edits)
 		{
@@ -393,11 +471,10 @@ public static partial class ProjectArchive
 					{
 						Entities = Replace(chains.Entities, chain => chain.Head.Id == edit.Id, chain =>
 						{
-							var head = chain.Head with { Body = edit.Body, BodySource = "authored", Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
+							var head = chain.Head with { BodySource = "authored", Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
 							head = head with { ContentHash = ProjectBundle.HeadHash(head) };
 							references.Add(head.Reference);
-							var patch = ReverseFieldPatch.Create(ProjectBundle.EntityState(head), ProjectBundle.EntityState(chain.Head), ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-							return new CanonicalEntityChain(head, [.. chain.Deltas, Delta(head.Revision, patch)]);
+							return new CanonicalEntityChain(head, []);
 						}),
 					};
 					break;
@@ -406,11 +483,10 @@ public static partial class ProjectArchive
 					{
 						Contexts = Replace(chains.Contexts, chain => chain.Head.Id == edit.Id, chain =>
 						{
-							var head = chain.Head with { Summary = edit.Body, Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
+							var head = chain.Head with { Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
 							head = head with { ContentHash = ProjectBundle.HeadHash(head) };
 							references.Add(head.Reference);
-							var patch = ReverseFieldPatch.Create(ProjectBundle.ContextState(head), ProjectBundle.ContextState(chain.Head), ReversePatchRegistry.For(RevisionPatchRecordKind.Context));
-							return new CanonicalContextChain(head, [.. chain.Deltas, Delta(head.Revision, patch)]);
+							return new CanonicalContextChain(head, []);
 						}),
 					};
 					break;
@@ -419,11 +495,10 @@ public static partial class ProjectArchive
 					{
 						ContextTerms = Replace(chains.ContextTerms, chain => chain.Head.Id == edit.Id, chain =>
 						{
-							var head = chain.Head with { Definition = edit.Body, Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
+							var head = chain.Head with { Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
 							head = head with { ContentHash = ProjectBundle.HeadHash(head) };
 							references.Add(head.Reference);
-							var patch = ReverseFieldPatch.Create(ProjectBundle.TermState(head), ProjectBundle.TermState(chain.Head), ReversePatchRegistry.For(RevisionPatchRecordKind.ContextTerm));
-							return new CanonicalContextTermChain(head, [.. chain.Deltas, Delta(head.Revision, patch)]);
+							return new CanonicalContextTermChain(head, []);
 						}),
 					};
 					break;
@@ -432,11 +507,10 @@ public static partial class ProjectArchive
 					{
 						IssueComments = Replace(chains.IssueComments, chain => chain.Head.Id == edit.Id, chain =>
 						{
-							var head = chain.Head with { Body = edit.Body, Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
+							var head = chain.Head with { Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
 							head = head with { ContentHash = ProjectBundle.HeadHash(head) };
 							references.Add(head.Reference);
-							var patch = ReverseFieldPatch.Create(ProjectBundle.CommentState(head), ProjectBundle.CommentState(chain.Head), ReversePatchRegistry.For(RevisionPatchRecordKind.IssueComment));
-							return new CanonicalIssueCommentChain(head, [.. chain.Deltas, Delta(head.Revision, patch)]);
+							return new CanonicalIssueCommentChain(head, []);
 						}),
 					};
 					break;
@@ -445,11 +519,10 @@ public static partial class ProjectArchive
 					{
 						PlanEntries = Replace(chains.PlanEntries, chain => chain.Head.Id == edit.Id, chain =>
 						{
-							var head = chain.Head with { Body = edit.Body, Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
+							var head = chain.Head with { Revision = chain.Head.Revision + 1, UpdatedAt = now, UpdatedBy = editor.Id };
 							head = head with { ContentHash = ProjectBundle.HeadHash(head) };
 							references.Add(head.Reference);
-							var patch = ReverseFieldPatch.Create(ProjectBundle.PlanEntryState(head), ProjectBundle.PlanEntryState(chain.Head), ReversePatchRegistry.For(RevisionPatchRecordKind.PlanEntry));
-							return new CanonicalPlanEntryChain(head, [.. chain.Deltas, Delta(head.Revision, patch)]);
+							return new CanonicalPlanEntryChain(head, []);
 						}),
 					};
 					break;
@@ -546,6 +619,9 @@ public static partial class ProjectArchive
 		value = 0;
 		return node is JsonValue json && json.GetValueKind() == JsonValueKind.Number && json.TryGetValue(out value) && value > 0;
 	}
+
+	/// <summary>The lower-case hexadecimal SHA-256 of the UTF-8 text: the <c>originalHash</c> of a document.</summary>
+	internal static string HashText(string text) => Convert.ToHexStringLower(SHA256.HashData(Utf8.GetBytes(text)));
 
 	private static string Timestamp(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 

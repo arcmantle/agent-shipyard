@@ -116,6 +116,23 @@ public class ExportImportCommandTests
 	}
 
 	[Test]
+	public async Task An_import_of_an_archive_with_an_edited_file_names_the_edited_records_and_the_cut_history()
+	{
+		var (bundle, manifest) = FixtureArchive();
+		await using var source = await FakeLocalHost.StartAsync(ArchiveStores(bundle, manifest.ProjectId));
+		var archiveFolder = Printed(Run(NewWorkspace("edit-source"), source, "export", "project", "--output", "archive", "--json")).GetProperty("outputPath").GetString()!;
+		var term = Directory.GetFiles(Path.Combine(archiveFolder, "contextTerms"), "*.md").Single();
+		File.WriteAllText(term, "An edited definition.\n");
+		var reference = Path.GetFileName(term).Split("--")[0];
+
+		await using var destination = await FakeLocalHost.StartAsync(ArchiveStores(bundle, manifest.ProjectId));
+		var text = Run(NewWorkspace("edit-destination"), destination, "import", archiveFolder);
+
+		await Assert.That(text.Exit).IsEqualTo(0);
+		await Assert.That(text.Out).Contains($"1 records edited; their older history is cut: {reference}");
+	}
+
+	[Test]
 	public async Task A_refusal_of_the_store_for_an_import_is_printed_and_the_command_fails()
 	{
 		var (bundle, manifest) = FixtureArchive();

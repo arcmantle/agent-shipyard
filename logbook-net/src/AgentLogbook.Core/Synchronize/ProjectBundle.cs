@@ -11,7 +11,7 @@ namespace AgentLogbook.Core.Synchronize;
 
 /// <summary>
 /// Selects one project out of a migration bundle and checks a project bundle. A
-/// project bundle holds exactly one project with its records, relations, drafts and settings, and every chain must replay to its first revision.
+/// project bundle holds exactly one project with its records, relations, drafts and settings, and every chain must replay down to its oldest step.
 /// </summary>
 public static class ProjectBundle
 {
@@ -72,7 +72,7 @@ public static class ProjectBundle
 			[.. bundle.ProjectSettings.Where(record => record.ProjectId == projectId)],
 			includeInstructions ? bundle.Instructions : MigrationInstructions.Empty);
 		var canonical = MigrationBundles.AssignAuthorship(selected);
-		Validate(canonical, projectId);
+		Validate(canonical, projectId, bundle);
 		return canonical;
 	}
 
@@ -80,13 +80,16 @@ public static class ProjectBundle
 	/// <exception cref="SynchronizeException">A chain is damaged.</exception>
 	internal static void ValidateTenantChains(IReadOnlyList<CanonicalContextChain> contexts, IReadOnlyList<CanonicalContextTermChain> terms)
 	{
-		foreach (var chain in contexts) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), ContextState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Context);
-		foreach (var chain in terms) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), TermState(chain.Head), chain.Deltas, RevisionPatchRecordKind.ContextTerm);
+		foreach (var chain in contexts) ValidateChain(chain.Head.Reference, "context", chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), ContextState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Context);
+		foreach (var chain in terms) ValidateChain(chain.Head.Reference, "contextTerm", chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), TermState(chain.Head), chain.Deltas, RevisionPatchRecordKind.ContextTerm);
 	}
 
 	/// <summary>Checks that a bundle is one complete project with consistent records and chains.</summary>
+	/// <param name="source">
+	/// The bundle that the records came from, or <see langword="null"/>. It only helps to name the other end of a relation in the error message: it does not change what is checked.
+	/// </param>
 	/// <exception cref="SynchronizeException">The bundle breaks a rule of a project bundle.</exception>
-	public static void Validate(MigrationBundle bundle, string projectId)
+	public static void Validate(MigrationBundle bundle, string projectId, MigrationBundle? source = null)
 	{
 		MigrationBundles.Require(bundle);
 		var chains = bundle.Chains;
@@ -135,7 +138,7 @@ public static class ProjectBundle
 			entities.TryGetValue(relation.ToId, out var to);
 			if (from is null || to is null || !EntityRules.IsAllowedRelation(from.Kind, to.Kind, relation.Type))
 			{
-				throw new SynchronizeException($"Invalid or external project relation: {relation.FromId} {relation.Type} {relation.ToId}.");
+				throw new SynchronizeException($"Invalid or external project relation: {relation.FromId} {relation.Type} {relation.ToId}. {DescribeRelationEnd("From", relation.FromId, from, source)} {DescribeRelationEnd("To", relation.ToId, to, source)}");
 			}
 
 			if (EntityRules.IsStructuralRelationType(relation.Type) && to.ParentId != relation.FromId)
@@ -158,11 +161,11 @@ public static class ProjectBundle
 			throw new SynchronizeException("Duplicate archive record ID.");
 		}
 
-		foreach (var chain in chains.Entities) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), EntityState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Entity);
-		foreach (var chain in chains.Contexts) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), ContextState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Context);
-		foreach (var chain in chains.ContextTerms) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), TermState(chain.Head), chain.Deltas, RevisionPatchRecordKind.ContextTerm);
-		foreach (var chain in chains.IssueComments) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), CommentState(chain.Head), chain.Deltas, RevisionPatchRecordKind.IssueComment);
-		foreach (var chain in chains.PlanEntries) ValidateChain(chain.Head.Reference, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), PlanEntryState(chain.Head), chain.Deltas, RevisionPatchRecordKind.PlanEntry);
+		foreach (var chain in chains.Entities) ValidateChain(chain.Head.Reference, chain.Head.Kind, chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), EntityState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Entity);
+		foreach (var chain in chains.Contexts) ValidateChain(chain.Head.Reference, "context", chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), ContextState(chain.Head), chain.Deltas, RevisionPatchRecordKind.Context);
+		foreach (var chain in chains.ContextTerms) ValidateChain(chain.Head.Reference, "contextTerm", chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), TermState(chain.Head), chain.Deltas, RevisionPatchRecordKind.ContextTerm);
+		foreach (var chain in chains.IssueComments) ValidateChain(chain.Head.Reference, "issueComment", chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), CommentState(chain.Head), chain.Deltas, RevisionPatchRecordKind.IssueComment);
+		foreach (var chain in chains.PlanEntries) ValidateChain(chain.Head.Reference, "planEntry", chain.Head.Revision, chain.Head.ContentHash, HeadHash(chain.Head), PlanEntryState(chain.Head), chain.Deltas, RevisionPatchRecordKind.PlanEntry);
 
 		if (bundle.ProjectSettings.Any(record => record.ProjectId != projectId) || bundle.IssueBreakdownDrafts.Any(record => !entities.ContainsKey(record.TargetId)))
 		{
@@ -289,7 +292,7 @@ public static class ProjectBundle
 		var head = chain.Head with { CreatedBy = author, UpdatedBy = chain.Head.UpdatedBy ?? MigrationBundles.ReservedSystemAuthor, ContentHash = HeadHash(chain.Head) };
 		var state = EntityState(head);
 		var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-		return new CanonicalEntityChain(head, [new CanonicalDelta(BaselineDeltaId(head.Id), 1, author, head.CreatedAt, patch.PatchFormat, patch.ReversePatch, patch.SourceHash, patch.TargetHash)]);
+		return new CanonicalEntityChain(head, [new CanonicalDelta(BaselineDeltaId(head.Id), 1, author, head.CreatedAt, patch.PatchFormat, patch.ReversePatch)]);
 	}
 
 	/// <summary>A GUID that depends only on the record, so that two exports of the same bootstrap record give the same files.</summary>
@@ -299,12 +302,30 @@ public static class ProjectBundle
 		return new Guid(bytes).ToString();
 	}
 
+	/// <summary>Names one end of a refused relation: the reference, kind and project of the record, or only the ID when no record is known.</summary>
+	private static string DescribeRelationEnd(string label, string id, CanonicalEntityHead? head, MigrationBundle? source)
+	{
+		head ??= source?.Chains.Entities.Select(chain => chain.Head).FirstOrDefault(candidate => candidate.Id == id);
+		if (head is null)
+		{
+			return $"{label}: record {id} is not in the bundle.";
+		}
+
+		var project = head.Kind == "project" ? head.Id : head.ProjectId;
+		return $"{label}: {head.Reference} ({head.Kind}, project {project ?? "none"}).";
+	}
+
 	private static void ValidateChain(
-		string reference, int headRevision, string storedHash, string computedHash, JsonObject headState, IReadOnlyList<CanonicalDelta> deltas, RevisionPatchRecordKind kind)
+		string reference, string recordKind, int headRevision, string storedHash, string computedHash, JsonObject headState, IReadOnlyList<CanonicalDelta> deltas, RevisionPatchRecordKind kind)
 	{
 		if (storedHash != computedHash)
 		{
 			throw new SynchronizeException($"Archive content hash mismatch: {reference}.");
+		}
+
+		if (deltas.Any(delta => delta.Revision < 1))
+		{
+			throw new SynchronizeException($"Archive revision below 1: {reference}.");
 		}
 
 		var registry = ReversePatchRegistry.For(kind);
@@ -319,17 +340,15 @@ public static class ProjectBundle
 
 			try
 			{
-				state = ReverseFieldPatch.Apply(state, new ReverseFieldPatchTransition(delta.PatchFormat, delta.ReversePatch, delta.SourceHash, delta.TargetHash), registry);
+				state = ReverseFieldPatch.Apply(state, new ReverseFieldPatchTransition(delta.PatchFormat, delta.ReversePatch), registry);
 			}
 			catch (ReversePatchException exception)
 			{
-				throw new SynchronizeException(exception.Message);
+				throw new SynchronizeException($"{exception.Message} Record: {reference} ({recordKind}), revision {delta.Revision}.");
 			}
 		}
 
-		if (revision != 0)
-		{
-			throw new SynchronizeException($"Archive history is incomplete: {reference}.");
-		}
+		// The steps must be contiguous from the head down to the oldest step. A history that ends above revision 1 is valid: it means that older
+		// versions are not available (a cut history, or a record that never had a step for its first revisions).
 	}
 }

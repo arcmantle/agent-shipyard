@@ -16,6 +16,9 @@ namespace AgentLogbook.Cli.Tests.Serve;
 /// </summary>
 public class MirrorRestoreCommandTests
 {
+	[Before(Class)]
+	public static void IsolateGit() => GitTestIsolation.Apply();
+
 	private const string TenantId = "tenant-1";
 	private const string Secret = "ghp_0123456789abcdefghijklmnopqrstuvwxyz";
 	private const string SecondSecret = "ghp_zyxwvutsrqponmlkjihgfedcba9876543210";
@@ -40,8 +43,8 @@ public class MirrorRestoreCommandTests
 			Git(Root, "init", "--bare", "--quiet", "-b", "main", Bare);
 		}
 
-		public Task<GitMirrorResult> MirrorAsync(MigrationBundle bundle) =>
-			new GitMirror(new ProcessRunner()).RunAsync(new GitMirrorRequest(Bare, Clone, TenantId, _ => Task.FromResult(bundle)), CancellationToken.None);
+		public Task<GitMirrorResult> MirrorAsync(MigrationBundle bundle, TenantArchiveContent? tenant = null) =>
+			new GitMirror(new ProcessRunner()).RunAsync(new GitMirrorRequest(Bare, Clone, TenantId, _ => Task.FromResult(bundle), tenant is null ? null : _ => Task.FromResult<TenantArchiveContent?>(tenant)), CancellationToken.None);
 
 		public string Head() => Git(Root, "--git-dir", Bare, "rev-parse", "main").Trim();
 
@@ -56,15 +59,20 @@ public class MirrorRestoreCommandTests
 
 		public static string ProjectFolder(string checkout, string projectId) => Path.Combine(checkout, TenantId, "projects", projectId);
 
-		/// <summary>Another tool version pushes a commit with a version 1 project folder that the normal export wrote.</summary>
-		public string CommitVersion1(string projectId)
+		public static string TenantFolder(string checkout) => Path.Combine(checkout, TenantId, "tenant");
+
+		/// <summary>An older tool version pushed a commit with a version 2 project folder (the history steps still held hashes).</summary>
+		public string CommitVersion2(string projectId)
 		{
 			var seed = Path.Combine(Root, "seed");
 			Git(Root, "clone", "--quiet", Bare, seed);
 			Git(seed, "checkout", "--quiet", "-B", "main");
-			CopyDirectory(ProjectArchiveFixture.Unpack(), Path.Combine(seed, TenantId, "projects", projectId));
+			var folder = Path.Combine(seed, TenantId, "projects", projectId);
+			CopyDirectory(ProjectArchiveFixture.Unpack(), folder);
+			var manifest = Path.Combine(folder, "manifest.json");
+			File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"version\": 3", "\"version\": 2", StringComparison.Ordinal));
 			Git(seed, "add", "-A");
-			Git(seed, "-c", "user.name=old", "-c", "user.email=old@example.com", "commit", "--quiet", "-m", "version 1 era");
+			Git(seed, "-c", "user.name=old", "-c", "user.email=old@example.com", "commit", "--quiet", "-m", "version 2 era");
 			Git(seed, "push", "--quiet", "origin", "HEAD:refs/heads/main");
 			return Head();
 		}
@@ -89,7 +97,7 @@ public class MirrorRestoreCommandTests
 	private static CanonicalDelta Baseline(CanonicalDelta old, System.Text.Json.Nodes.JsonObject state)
 	{
 		var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-		return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch, SourceHash = patch.SourceHash, TargetHash = patch.TargetHash };
+		return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch };
 	}
 
 	/// <summary>The first issue gets this body as its only revision (the fixture chains have one revision each).</summary>
@@ -111,7 +119,7 @@ public class MirrorRestoreCommandTests
 		var second = first with { Body = $"token {SecondSecret}", Revision = first.Revision + 1 };
 		second = second with { ContentHash = ProjectBundle.HeadHash(second) };
 		var patch = ReverseFieldPatch.Create(ProjectBundle.EntityState(second), ProjectBundle.EntityState(first), ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-		var delta = new CanonicalDelta(Guid.NewGuid().ToString(), second.Revision, chain.Deltas[0].Author, chain.Deltas[0].CreatedAt, patch.PatchFormat, patch.ReversePatch, patch.SourceHash, patch.TargetHash);
+		var delta = new CanonicalDelta(Guid.NewGuid().ToString(), second.Revision, chain.Deltas[0].Author, chain.Deltas[0].CreatedAt, patch.PatchFormat, patch.ReversePatch);
 		var changed = new CanonicalEntityChain(second, [Baseline(chain.Deltas[0], ProjectBundle.EntityState(first)) with { Revision = first.Revision }, delta]);
 		return bundle with { Chains = bundle.Chains with { Entities = [.. bundle.Chains.Entities.Select(item => item.Head.Id == second.Id ? changed : item)] } };
 	}
@@ -141,7 +149,7 @@ public class MirrorRestoreCommandTests
 	}
 
 	/// <summary>The store that receives the import. It checks the bundle as the real store does, and keeps what it received.</summary>
-	private static ScriptedStores EmptyTenantStores(MigrationBundle identity, List<MigrationBundle> received)
+	private static ScriptedStores EmptyTenantStores(MigrationBundle identity, List<MigrationBundle> received, List<TenantArchiveContent>? tenants = null, List<string>? order = null)
 	{
 		var projectId = ProjectId(identity);
 		var chain = identity.Chains.Entities.Single(item => item.Head.Id == projectId).Head;
@@ -153,7 +161,21 @@ public class MirrorRestoreCommandTests
 			var bundle = (MigrationBundle)arguments[1]!;
 			ProjectBundle.Validate(bundle, ProjectId(bundle));
 			received.Add(bundle);
+			order?.Add("project");
 			return ProjectBundle.ExpectedCounts(bundle);
+		});
+		stores.MigrationScript.On(nameof(IMigrationBundleStore.CheckTenantContentAsync), arguments =>
+		{
+			var tenant = (TenantArchiveContent)arguments[2]!;
+			order?.Add("check");
+			return TenantContentCounts.Of(tenant);
+		});
+		stores.MigrationScript.On(nameof(IMigrationBundleStore.RestoreTenantContentAsync), arguments =>
+		{
+			var tenant = (TenantArchiveContent)arguments[2]!;
+			tenants?.Add(tenant);
+			order?.Add("tenant");
+			return TenantContentCounts.Of(tenant);
 		});
 		return stores;
 	}
@@ -194,30 +216,31 @@ public class MirrorRestoreCommandTests
 	}
 
 	[Test]
-	public async Task A_version_1_era_folder_and_a_later_version_2_mirror_folder_both_import()
+	public async Task A_version_2_era_folder_is_refused_with_a_clear_message_and_a_later_version_3_mirror_folder_imports()
 	{
 		using var repo = new Repo();
 		var bundle = Fixture();
-		var version1Commit = repo.CommitVersion1(ProjectId(bundle));
+		var version2Commit = repo.CommitVersion2(ProjectId(bundle));
 		await repo.MirrorAsync(bundle with { });
 		var result = await repo.MirrorAsync(WithIssueBody(bundle, "Changed after the old era."));
-		var version2Commit = repo.Head();
+		var version3Commit = repo.Head();
 		var received = new List<MigrationBundle>();
 		await using var host = await FakeLocalHost.StartAsync(EmptyTenantStores(bundle, received));
 
-		var v1Folder = Repo.ProjectFolder(repo.Checkout(version1Commit), ProjectId(bundle));
 		var v2Folder = Repo.ProjectFolder(repo.Checkout(version2Commit), ProjectId(bundle));
-		var v1 = Import(host, v1Folder, "--json");
-		var v2 = Import(host, v2Folder, "--include-instructions", "--json");
+		var v3Folder = Repo.ProjectFolder(repo.Checkout(version3Commit), ProjectId(bundle));
+		var v2 = Import(host, v2Folder, "--json");
+		var v3 = Import(host, v3Folder, "--include-instructions", "--json");
 
 		await Assert.That(result.Succeeded).IsTrue();
-		await Assert.That(JsonElement.Parse(File.ReadAllText(Path.Combine(v1Folder, "manifest.json"))).GetProperty("version").GetInt32()).IsEqualTo(1);
 		await Assert.That(JsonElement.Parse(File.ReadAllText(Path.Combine(v2Folder, "manifest.json"))).GetProperty("version").GetInt32()).IsEqualTo(2);
-		await Assert.That(File.ReadAllText(Path.Combine(v2Folder, "manifest.json"))).DoesNotContain("generatedAt");
-		await Assert.That(v1.Exit).IsEqualTo(0).Because(v1.Err);
-		await Assert.That(v2.Exit).IsEqualTo(0).Because(v2.Err);
-		await Assert.That(Records(received[0])).IsEqualTo(Records(Mirrored(bundle)));
-		await Assert.That(Records(received[1])).IsEqualTo(Records(Mirrored(WithIssueBody(bundle, "Changed after the old era."))));
+		await Assert.That(JsonElement.Parse(File.ReadAllText(Path.Combine(v3Folder, "manifest.json"))).GetProperty("version").GetInt32()).IsEqualTo(3);
+		await Assert.That(File.ReadAllText(Path.Combine(v3Folder, "manifest.json"))).DoesNotContain("generatedAt");
+		await Assert.That(v2.Exit).IsNotEqualTo(0);
+		await Assert.That(v2.Out + v2.Err).Contains("Export the project again from the database");
+		await Assert.That(v3.Exit).IsEqualTo(0).Because(v3.Err);
+		await Assert.That(received.Count).IsEqualTo(1);
+		await Assert.That(Records(received[0])).IsEqualTo(Records(Mirrored(WithIssueBody(bundle, "Changed after the old era."))));
 	}
 
 	[Test]
@@ -235,7 +258,7 @@ public class MirrorRestoreCommandTests
 		var chain = received.Single().Chains.Entities.Single(item => item.Head.Body == "token [REDACTED:github-token]" && item.Head.Revision == 2);
 		await Assert.That(chain.Deltas.Count).IsEqualTo(2);
 		// Both revisions have the same redacted text, so the reverse patch changes nothing.
-		await Assert.That(chain.Deltas.Single(delta => delta.Revision == 2).SourceHash).IsEqualTo(chain.Deltas.Single(delta => delta.Revision == 2).TargetHash);
+		await Assert.That(chain.Deltas.Single(delta => delta.Revision == 2).ReversePatch.Length).IsEqualTo(0);
 		await Assert.That(Records(received.Single())).IsEqualTo(Records(Mirrored(bundle)));
 	}
 
@@ -270,5 +293,155 @@ public class MirrorRestoreCommandTests
 		await Assert.That(run.Exit).IsEqualTo(1);
 		await Assert.That(run.Err).Contains("--include-instructions");
 		await Assert.That(received).IsEmpty();
+	}
+
+	private static string Content(TenantArchiveContent tenant) => JsonSerializer.Serialize(tenant, RpcWire.JsonOptions);
+
+	[Test]
+	public async Task The_tenant_folder_of_an_older_commit_restores_after_the_project_with_its_placeholders()
+	{
+		using var repo = new Repo();
+		var bundle = Fixture();
+		await repo.MirrorAsync(bundle, TenantFixture.WithSecrets());
+		var olderCommit = repo.Head();
+		await repo.MirrorAsync(bundle, TenantFixture.Clean("Day"));
+		var newerCommit = repo.Head();
+		var received = new List<MigrationBundle>();
+		var tenants = new List<TenantArchiveContent>();
+		var order = new List<string>();
+		await using var host = await FakeLocalHost.StartAsync(EmptyTenantStores(bundle, received, tenants, order));
+		var older = repo.Checkout(olderCommit);
+		var newer = repo.Checkout(newerCommit);
+
+		var first = Import(host, Repo.ProjectFolder(older, ProjectId(bundle)), "--include-instructions", "--tenant-folder", Repo.TenantFolder(older), "--json");
+		var second = Import(host, Repo.ProjectFolder(newer, ProjectId(bundle)), "--include-instructions", "--tenant-folder", Repo.TenantFolder(newer), "--json");
+
+		await Assert.That(first.Exit).IsEqualTo(0).Because(first.Err);
+		await Assert.That(second.Exit).IsEqualTo(0).Because(second.Err);
+		await Assert.That(string.Join(",", order)).IsEqualTo("check,project,tenant,check,project,tenant");
+		// The data is what the mirror redacted at that commit: the placeholders stay, and the newer commit has the newer data.
+		await Assert.That(Content(tenants[0])).IsEqualTo(Content(MirrorRedaction.RedactTenant(TenantFixture.WithSecrets()).Tenant));
+		await Assert.That(Content(tenants[1])).IsEqualTo(Content(TenantFixture.Clean("Day")));
+		await Assert.That(tenants[0].Themes.Single().Name).IsEqualTo("Night [REDACTED:github-token]");
+		await Assert.That(tenants[0].BackgroundImages.Single().Data).IsEquivalentTo(TenantFixture.ImageBytes);
+		await Assert.That(first.Out).Contains("\"tenantCounts\"").And.Contains("\"themes\":1").And.DoesNotContain(Secret).And.DoesNotContain(TenantFixture.OlderSecret);
+		await Assert.That(Content(tenants[0]).Contains(Secret[4..], StringComparison.Ordinal)).IsFalse();
+	}
+
+	[Test]
+	public async Task A_damaged_or_wrongly_named_tenant_folder_stops_the_import_before_the_project_is_written()
+	{
+		using var repo = new Repo();
+		var bundle = Fixture();
+		await repo.MirrorAsync(bundle, TenantFixture.Clean());
+		var checkout = repo.Checkout(repo.Head());
+		var received = new List<MigrationBundle>();
+		var tenants = new List<TenantArchiveContent>();
+		await using var host = await FakeLocalHost.StartAsync(EmptyTenantStores(bundle, received, tenants));
+		var project = Repo.ProjectFolder(checkout, ProjectId(bundle));
+
+		File.WriteAllText(Path.Combine(Repo.TenantFolder(checkout), "tenant.json"), "{ not json");
+		var damaged = Import(host, project, "--include-instructions", "--tenant-folder", Repo.TenantFolder(checkout));
+		var misnamed = Import(host, project, "--include-instructions", "--tenant-folder", Path.Combine(checkout, TenantId, "projects"));
+		var missing = Import(host, project, "--include-instructions", "--tenant-folder", Path.Combine(checkout, "no-such-folder", "tenant"));
+
+		foreach (var run in new[] { damaged, misnamed, missing })
+		{
+			await Assert.That(run.Exit).IsEqualTo(1);
+			await Assert.That(run.Out).IsEmpty();
+		}
+
+		await Assert.That(damaged.Err).Contains("tenant");
+		await Assert.That(misnamed.Err).Contains("must be named tenant");
+		await Assert.That(received).IsEmpty();
+		await Assert.That(tenants).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_tenant_that_already_has_tenant_data_is_refused_by_the_dry_run_before_the_project_is_written()
+	{
+		using var repo = new Repo();
+		var bundle = Fixture();
+		await repo.MirrorAsync(bundle, TenantFixture.Clean());
+		var checkout = repo.Checkout(repo.Head());
+		var received = new List<MigrationBundle>();
+		var tenants = new List<TenantArchiveContent>();
+		var stores = EmptyTenantStores(bundle, received, tenants);
+		stores.MigrationScript.On(nameof(IMigrationBundleStore.CheckTenantContentAsync), _ => throw new SynchronizeException("The tenant already has tenant-level data. Restore it only into a tenant that has none."));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+
+		var run = Import(host, Repo.ProjectFolder(checkout, ProjectId(bundle)), "--include-instructions", "--tenant-folder", Repo.TenantFolder(checkout));
+
+		await Assert.That(run.Exit).IsEqualTo(1);
+		await Assert.That(run.Out).IsEmpty();
+		await Assert.That(received).IsEmpty();
+		await Assert.That(tenants).IsEmpty();
+		await Assert.That(run.Err).Contains("already has tenant-level data").And.Contains("Nothing was written");
+	}
+
+	[Test]
+	public async Task A_tenant_folder_alone_restores_only_the_tenant_data_after_the_dry_run_and_a_refusal_writes_nothing()
+	{
+		using var repo = new Repo();
+		var bundle = Fixture();
+		await repo.MirrorAsync(bundle, TenantFixture.WithSecrets());
+		var checkout = repo.Checkout(repo.Head());
+		var received = new List<MigrationBundle>();
+		var tenants = new List<TenantArchiveContent>();
+		var order = new List<string>();
+		await using var host = await FakeLocalHost.StartAsync(EmptyTenantStores(bundle, received, tenants, order));
+		var refusing = EmptyTenantStores(bundle, [], tenants, order);
+		refusing.MigrationScript.On(nameof(IMigrationBundleStore.CheckTenantContentAsync), _ => throw new SynchronizeException("The tenant already has tenant-level data."));
+		await using var refusingHost = await FakeLocalHost.StartAsync(refusing);
+
+		var run = Import(host, "--tenant-folder", Repo.TenantFolder(checkout), "--json");
+		var none = Import(host, "--json");
+		var refused = Import(refusingHost, "--tenant-folder", Repo.TenantFolder(checkout));
+
+		await Assert.That(run.Exit).IsEqualTo(0).Because(run.Err);
+		await Assert.That(string.Join(",", order)).IsEqualTo("check,tenant");
+		await Assert.That(received).IsEmpty();
+		await Assert.That(tenants.Single().Themes.Single().Name).IsEqualTo("Night [REDACTED:github-token]");
+		await Assert.That(run.Out).Contains("\"tenantCounts\"").And.Contains("\"themes\":1").And.DoesNotContain(Secret);
+		await Assert.That(none.Exit).IsEqualTo(1);
+		await Assert.That(none.Err).Contains("archive-directory");
+		await Assert.That(refused.Exit).IsEqualTo(1);
+		await Assert.That(refused.Err).Contains("already has tenant-level data").And.Contains("Nothing was written");
+	}
+
+	[Test]
+	public async Task A_tenant_that_gains_tenant_data_between_the_dry_run_and_the_restore_says_that_the_project_was_restored_and_the_tenant_data_was_not()
+	{
+		using var repo = new Repo();
+		var bundle = Fixture();
+		await repo.MirrorAsync(bundle, TenantFixture.Clean());
+		var checkout = repo.Checkout(repo.Head());
+		var received = new List<MigrationBundle>();
+		var stores = EmptyTenantStores(bundle, received);
+		stores.MigrationScript.On(nameof(IMigrationBundleStore.RestoreTenantContentAsync), _ => throw new SynchronizeException("The tenant already has tenant-level data. Restore it only into a tenant that has none."));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+
+		var run = Import(host, Repo.ProjectFolder(checkout, ProjectId(bundle)), "--include-instructions", "--tenant-folder", Repo.TenantFolder(checkout));
+
+		await Assert.That(run.Exit).IsEqualTo(1);
+		await Assert.That(received.Count).IsEqualTo(1);
+		await Assert.That(run.Err).Contains("was restored, but the tenant-level data was not").And.Contains("already has tenant-level data");
+	}
+
+	[Test]
+	public async Task An_import_without_the_tenant_folder_option_does_not_touch_the_tenant_data_and_prints_the_same_json_as_before()
+	{
+		using var repo = new Repo();
+		var bundle = Fixture();
+		await repo.MirrorAsync(bundle, TenantFixture.Clean());
+		var received = new List<MigrationBundle>();
+		var tenants = new List<TenantArchiveContent>();
+		await using var host = await FakeLocalHost.StartAsync(EmptyTenantStores(bundle, received, tenants));
+
+		var run = Import(host, Repo.ProjectFolder(repo.Checkout(repo.Head()), ProjectId(bundle)), "--include-instructions", "--json");
+
+		await Assert.That(run.Exit).IsEqualTo(0).Because(run.Err);
+		await Assert.That(tenants).IsEmpty();
+		await Assert.That(run.Out).DoesNotContain("tenantCounts");
 	}
 }

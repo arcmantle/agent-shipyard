@@ -5,13 +5,17 @@ namespace AgentLogbook.Cli.Commands;
 /// <summary>
 /// The streams, workspace, and environment that one command run uses. <paramref name="ProjectIdentity"/> is the value of the
 /// <c>--project-identity</c> option. It replaces the identity of the workspace when a command opens the store.
+/// <paramref name="StderrIsTerminal"/> says that standard error is an interactive terminal: only then does a long command draw a spinner line.
+/// <paramref name="Clock"/> is the clock of the spinner (a test gives a fake one). It is <see langword="null"/> for the system clock.
 /// </summary>
 public sealed record CliRuntime(
 	TextWriter Stdout,
 	TextWriter Stderr,
 	string WorkingDirectory,
 	Func<string, string?> GetEnvironmentVariable,
-	string? ProjectIdentity = null);
+	string? ProjectIdentity = null,
+	bool StderrIsTerminal = false,
+	TimeProvider? Clock = null);
 
 /// <summary>One parsed command run.</summary>
 public sealed record CliInvocation(

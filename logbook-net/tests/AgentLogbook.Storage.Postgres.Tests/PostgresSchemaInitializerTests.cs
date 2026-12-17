@@ -101,7 +101,7 @@ public class PostgresSchemaInitializerTests
 		var constraints = await database.ColumnAsync(
 			"""
 			SELECT conname FROM pg_constraint WHERE conrelid IN ('entities'::regclass, 'relations'::regclass, 'revision_entries'::regclass)
-				AND conname IN ('entities_pkey', 'relations_pkey', 'revision_entries_record_kind', 'revision_entries_source_hash_length')
+				AND conname IN ('entities_pkey', 'relations_pkey', 'revision_entries_record_kind', 'revision_entries_patch_format_positive')
 			ORDER BY conname
 			""");
 
@@ -109,7 +109,7 @@ public class PostgresSchemaInitializerTests
 			"context_terms_search_idx", "context_terms_search_trgm_idx", "contexts_search_idx", "contexts_search_trgm_idx", "entities_search_idx", "entities_search_trgm_idx",
 			"entities_title_trgm_idx", "issue_comments_search_idx", "issue_comments_search_trgm_idx", "plan_entries_search_idx", "plan_entries_search_trgm_idx",
 		]);
-		await Assert.That(constraints).IsEquivalentTo(["entities_pkey", "relations_pkey", "revision_entries_record_kind", "revision_entries_source_hash_length"]);
+		await Assert.That(constraints).IsEquivalentTo(["entities_pkey", "relations_pkey", "revision_entries_patch_format_positive", "revision_entries_record_kind"]);
 	}
 
 	[Test]

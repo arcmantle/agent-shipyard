@@ -56,6 +56,39 @@ public class SiteHostingTests
 	}
 
 	[Test]
+	public async Task The_embedded_site_serves_a_valid_pwa_manifest_icons_and_service_worker()
+	{
+		await using var host = await StartAsync();
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		using var manifestResponse = await client.GetAsync("/manifest.webmanifest");
+		await Assert.That(manifestResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(manifestResponse.Content.Headers.ContentType!.ToString()).IsEqualTo("application/manifest+json; charset=utf-8");
+
+		var manifest = JsonElement.Parse(await manifestResponse.Content.ReadAsStringAsync());
+		await Assert.That(manifest.GetProperty("name").GetString()).IsEqualTo("Agent Logbook");
+		await Assert.That(manifest.GetProperty("start_url").GetString()).IsEqualTo("/");
+		await Assert.That(manifest.GetProperty("display").GetString()).IsEqualTo("standalone");
+		var displayOverride = manifest.GetProperty("display_override").EnumerateArray().Select(item => item.GetString()!).ToArray();
+		await Assert.That(displayOverride).IsEquivalentTo(["window-controls-overlay", "standalone"]);
+
+		var icons = manifest.GetProperty("icons");
+		await Assert.That(icons.GetArrayLength()).IsGreaterThanOrEqualTo(2);
+		foreach (var icon in icons.EnumerateArray())
+		{
+			var src = icon.GetProperty("src").GetString()!;
+			using var iconResponse = await client.GetAsync(src);
+			await Assert.That(iconResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+			await Assert.That(iconResponse.Content.Headers.ContentType!.MediaType).IsEqualTo(icon.GetProperty("type").GetString());
+		}
+
+		using var swResponse = await client.GetAsync("/sw.js");
+		await Assert.That(swResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(swResponse.Content.Headers.ContentType!.ToString()).IsEqualTo("text/javascript; charset=utf-8");
+		await Assert.That(string.Join(",", swResponse.Headers.GetValues("Cache-Control"))).IsEqualTo("no-store");
+	}
+
+	[Test]
 	public async Task A_path_that_names_no_file_keeps_the_answer_for_an_unknown_path()
 	{
 		await using var host = await StartAsync();

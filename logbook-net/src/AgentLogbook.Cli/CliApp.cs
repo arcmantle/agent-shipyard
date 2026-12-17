@@ -169,7 +169,8 @@ public static class CliApp
 			stdout,
 			stderr,
 			workingDirectory ?? Directory.GetCurrentDirectory(),
-			getEnvironmentVariable ?? Environment.GetEnvironmentVariable);
+			getEnvironmentVariable ?? Environment.GetEnvironmentVariable,
+			StderrIsTerminal: ReferenceEquals(stderr, Console.Error) && !Console.IsErrorRedirected);
 		var parse = catalog.Root.Parse(args);
 		var command = parse.CommandResult.Command;
 		var top = command;

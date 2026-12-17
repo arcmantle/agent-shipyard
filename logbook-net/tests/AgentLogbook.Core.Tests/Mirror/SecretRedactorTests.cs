@@ -192,4 +192,27 @@ public class SecretRedactorTests
 		await Assert.That(twice.Text).IsEqualTo(once.Text);
 		await Assert.That(twice.Changed).IsFalse();
 	}
+
+	// The credential pattern ignores case with the regex case table: U+212A (Kelvin sign) counts as k, and U+0130 counts as i. The cheap pre-check that skips
+	// texts without a keyword must keep every one of these spellings, or a secret would stay in the mirror.
+	public static IEnumerable<string> CredentialKeywords()
+	{
+		foreach (var word in new[] { "password", "passwd", "pwd", "secret", "client_secret", "client-secret", "clientsecret", "token", "auth_token", "authtoken", "api_key", "api-key", "apikey", "access_key", "access-key", "accesskey" })
+		{
+			yield return word;
+			yield return word.ToUpperInvariant();
+			yield return word.Replace("k", "\u212A", StringComparison.Ordinal);
+			yield return word.Replace("i", "\u0130", StringComparison.Ordinal);
+			yield return word.Replace("k", "\u212A", StringComparison.Ordinal).Replace("i", "\u0130", StringComparison.Ordinal).ToUpperInvariant();
+		}
+	}
+
+	[Test]
+	[MethodDataSource(nameof(CredentialKeywords))]
+	public async Task Credential_assignment_finds_every_spelling_of_a_keyword(string keyword)
+	{
+		var result = SecretRedactor.Redact("a.md", $"x {keyword}: hunter2hunter2 y");
+
+		await Assert.That(result.Text).IsEqualTo($"x {keyword}: [REDACTED:credential-assignment] y");
+	}
 }

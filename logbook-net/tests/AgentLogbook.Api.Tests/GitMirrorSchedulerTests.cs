@@ -2,7 +2,10 @@ using System.Net;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Api.Mirror;
 using AgentLogbook.Core.Mirror;
+using AgentLogbook.Core.Processes;
+using AgentLogbook.Core.Synchronize;
 using AgentLogbook.Core.ShipyardData;
+using AgentLogbook.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -59,8 +62,23 @@ public class GitMirrorSchedulerTests : IDisposable
 
 	private static DateTimeOffset At(int day, int hour, int minute) => new(2026, 12, day, hour, minute, 0, TimeSpan.Zero);
 
-	private GitMirrorScheduler Create(FakeClock clock, Func<string, CancellationToken, Task<RecordedGitMirrorRun>>? run = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<bool>? moreThanOneTenant = null) =>
-		new(new GitMirrorScheduleOptions { Settings = settings, Clock = clock, Run = run ?? Succeed(clock), Delay = delay, HasMoreThanOneTenant = moreThanOneTenant }, logger);
+	private GitMirrorScheduler Create(FakeClock clock, Func<string, CancellationToken, Task<RecordedGitMirrorRun>>? run = null, Func<TimeSpan, CancellationToken, Task>? delay = null) =>
+		new(new GitMirrorScheduleOptions { Settings = settings, Clock = clock, Run = run ?? Succeed(clock), Delay = delay }, logger);
+
+	/// <summary>A clock that fails when the scheduler reads the time zone. The scheduler reads it in each check that finds a repository.</summary>
+	private sealed class BrokenClock(Action onRead) : TimeProvider
+	{
+		public override DateTimeOffset GetUtcNow() => At(16, 12, 0);
+
+		public override TimeZoneInfo LocalTimeZone
+		{
+			get
+			{
+				onRead();
+				throw new IOException("The time zone data is broken.");
+			}
+		}
+	}
 
 	private const string RawSlashRepo = "https://user:tok123/SECRET@example.invalid/backup.git";
 
@@ -68,10 +86,13 @@ public class GitMirrorSchedulerTests : IDisposable
 	private Func<string, CancellationToken, Task<RecordedGitMirrorRun>> Succeed(FakeClock clock, GitMirrorOutcome outcome = GitMirrorOutcome.Pushed) => (repo, _) =>
 	{
 		runs.Add(repo);
-		var result = new GitMirrorResult(outcome, outcome == GitMirrorOutcome.Failed ? "The push failed." : "Done.", 1, []);
+		var result = new GitMirrorResult(outcome, outcome == GitMirrorOutcome.Failed ? "The push failed." : "Done.", 1, [])
+		{
+			ProjectFailures = outcome == GitMirrorOutcome.PartialFailure ? [new MirrorTenantProjectFailure("default", "project-1", "Project project-1 cannot be mirrored: broken.")] : [],
+		};
 		if (outcome != GitMirrorOutcome.Busy)
 		{
-			settings.WriteBackupGitLastResult(new BackupGitRunResult(clock.GetLocalNow(), result.Succeeded, result.Message));
+			settings.WriteBackupGitLastResult(BackupGitRunResult.From(result, clock.GetLocalNow()));
 		}
 
 		return Task.FromResult(new RecordedGitMirrorRun(result, null));
@@ -225,6 +246,41 @@ public class GitMirrorSchedulerTests : IDisposable
 	}
 
 	[Test]
+	public async Task A_failed_run_by_hand_after_a_success_of_the_same_day_gives_no_second_scheduled_run_that_day()
+	{
+		settings.SetBackupGit(Repo, "12:00");
+		var clock = new FakeClock(At(16, 12, 0));
+		using var scheduler = Create(clock);
+		await scheduler.CheckAsync(CancellationToken.None);
+		await Assert.That(runs).Count().IsEqualTo(1);
+
+		// alog backup git --now fails in the CLI process and writes the file.
+		new UserSettings(folder).WriteBackupGitLastResult(new BackupGitRunResult(At(16, 14, 0), false, "The push failed."));
+		clock.Now = At(16, 14, 1);
+		using var restarted = Create(clock);
+		await restarted.CheckAsync(CancellationToken.None);
+		clock.Now = At(17, 12, 0);
+		await restarted.CheckAsync(CancellationToken.None);
+
+		await Assert.That(runs).Count().IsEqualTo(2);
+		await Assert.That(settings.BackupGitLastSuccess).IsEqualTo(At(17, 12, 0));
+	}
+
+	[Test]
+	public async Task A_damaged_last_result_does_not_stop_the_host()
+	{
+		settings.SetBackupGit(Repo, "12:00");
+		File.WriteAllText(folder.UserSettingsFile, "{ \"backupGitRepo\": \"" + Repo + "\", \"backupGitLastResult\": 5, \"backupGitLastSuccess\": \"garbage\" }");
+		var clock = new FakeClock(At(16, 12, 0));
+		using var scheduler = Create(clock);
+
+		await scheduler.CheckAsync(CancellationToken.None);
+
+		await Assert.That(runs).Count().IsEqualTo(1);
+		await Assert.That(logger.Lines.Any(line => line.StartsWith("Warning", StringComparison.Ordinal))).IsFalse();
+	}
+
+	[Test]
 	public async Task A_record_from_a_later_day_after_the_clock_went_back_blocks_a_run()
 	{
 		settings.SetBackupGit(Repo, "12:00");
@@ -319,7 +375,7 @@ public class GitMirrorSchedulerTests : IDisposable
 	public async Task Invalid_settings_do_not_stop_the_service_and_are_logged_once()
 	{
 		settings.SetBackupGit(Repo, "12:00");
-		File.WriteAllText(folder.UserSettingsFile, "{ \"backupGitRepo\": \"" + SecretRepo + "\", \"backupGitLastResult\": 5 }");
+		File.WriteAllText(folder.UserSettingsFile, "{ \"backupGitRepo\": \"" + SecretRepo + "\", \"backupGitTime\": \"24:00\" }");
 		var clock = new FakeClock(At(16, 13, 0));
 		using var scheduler = Create(clock);
 
@@ -414,7 +470,7 @@ public class GitMirrorSchedulerTests : IDisposable
 	[Test]
 	public async Task The_same_problem_is_logged_again_only_after_24_hours()
 	{
-		File.WriteAllText(folder.UserSettingsFile, "{ \"backupGitLastResult\": 5 }");
+		File.WriteAllText(folder.UserSettingsFile, "{ \"backupGitRepo\": \"" + Repo + "\", \"backupGitTime\": \"24:00\" }");
 		var clock = new FakeClock(At(16, 12, 0));
 		using var scheduler = Create(clock);
 
@@ -432,22 +488,23 @@ public class GitMirrorSchedulerTests : IDisposable
 	public async Task An_exception_in_a_check_is_logged_and_the_loop_goes_on()
 	{
 		settings.SetBackupGit(Repo, "12:00");
-		var clock = new FakeClock(At(16, 12, 0));
 		var checks = 0;
 		using var stop = new CancellationTokenSource();
-		using var scheduler = Create(clock, moreThanOneTenant: () =>
+		using var scheduler = new GitMirrorScheduler(new GitMirrorScheduleOptions
 		{
-			checks++;
-			throw new IOException("The tenant list is broken.");
-		}, delay: (_, _) =>
-		{
-			if (checks == 3)
+			Settings = settings,
+			Clock = new BrokenClock(() => checks++),
+			Run = Succeed(new FakeClock(At(16, 12, 0))),
+			Delay = (_, _) =>
 			{
-				stop.Cancel();
-			}
+				if (checks == 3)
+				{
+					stop.Cancel();
+				}
 
-			return Task.CompletedTask;
-		});
+				return Task.CompletedTask;
+			},
+		}, logger);
 
 		await scheduler.StartAsync(stop.Token);
 		await scheduler.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10));
@@ -476,20 +533,6 @@ public class GitMirrorSchedulerTests : IDisposable
 	}
 
 	[Test]
-	public async Task More_than_one_tenant_logs_one_warning_a_day_that_only_the_default_tenant_is_mirrored()
-	{
-		settings.SetBackupGit(Repo, "12:00");
-		var clock = new FakeClock(At(16, 12, 0));
-		using var scheduler = Create(clock, Succeed(clock, GitMirrorOutcome.Busy), moreThanOneTenant: () => true);
-
-		await scheduler.CheckAsync(CancellationToken.None);
-		await scheduler.CheckAsync(CancellationToken.None);
-
-		await Assert.That(logger.Lines).Count().IsEqualTo(1);
-		await Assert.That(logger.Lines[0]).Contains("default tenant only");
-	}
-
-	[Test]
 	public async Task The_local_host_run_exports_the_tenant_of_the_local_user_under_the_clone_folder_and_records_the_result()
 	{
 		var seen = new List<(string Tenant, string? User, bool CloneLockHeld)>();
@@ -499,14 +542,12 @@ public class GitMirrorSchedulerTests : IDisposable
 			seen.Add(((string)arguments[0]!, (string?)arguments[1], File.Exists(Path.Combine(folder.Path, GitMirror.CloneFolderName + ".lock"))));
 			throw new InvalidOperationException("Stop before git.");
 		});
-		File.WriteAllText(folder.SettingsFile, "{ \"tenants\": [ { \"name\": \"other\", \"database\": \"agent_logbook_other\" } ] }");
 		var options = GitMirrorScheduleOptions.ForLocalHost(folder, stores, new ApiIdentity("local-alice", "alice"));
 		settings.SetBackupGit(Repo, "00:00");
 		using var scheduler = new GitMirrorScheduler(new GitMirrorScheduleOptions
 		{
 			Settings = options.Settings,
 			Run = options.Run,
-			HasMoreThanOneTenant = options.HasMoreThanOneTenant,
 		}, logger);
 
 		await scheduler.CheckAsync(CancellationToken.None);
@@ -518,7 +559,175 @@ public class GitMirrorSchedulerTests : IDisposable
 		var recorded = settings.BackupGitLastResult;
 		await Assert.That(recorded is { Succeeded: false }).IsTrue();
 		await Assert.That(recorded!.Message).Contains("could not be read");
-		await Assert.That(logger.Lines.Any(line => line.Contains("default tenant only", StringComparison.Ordinal))).IsTrue();
+	}
+
+	[Test]
+	public async Task The_local_host_run_reads_the_tenant_data_for_the_same_tenant_and_user_as_the_bundle()
+	{
+		var seen = new List<(string Tenant, string? User)>();
+		var stores = new FakeStores();
+		stores.Migration.Returns("ExportAsync", new MigrationBundle(new CanonicalChainBundle([], [], [], [], [], null, []), [], [], [], MigrationInstructions.Empty));
+		stores.Migration.On("ExportTenantContentAsync", arguments =>
+		{
+			seen.Add(((string)arguments[0]!, (string?)arguments[1]));
+			// The seam is read before the first git step, so a failure here stops the run before git starts.
+			throw new InvalidOperationException("Stop before git.");
+		});
+		var options = GitMirrorScheduleOptions.ForLocalHost(folder, stores, new ApiIdentity("local-alice", "alice"));
+		settings.SetBackupGit(Repo, "00:00");
+		using var scheduler = new GitMirrorScheduler(new GitMirrorScheduleOptions { Settings = options.Settings, Run = options.Run }, logger);
+
+		await scheduler.CheckAsync(CancellationToken.None);
+
+		await Assert.That(seen).Count().IsEqualTo(1);
+		await Assert.That(seen[0].Tenant).IsEqualTo("local-alice");
+		await Assert.That(seen[0].User).IsEqualTo("alice");
+		await Assert.That(settings.BackupGitLastResult!.Message).Contains("could not be read");
+		await Assert.That(Directory.Exists(Path.Combine(folder.Path, GitMirror.CloneFolderName, ".git"))).IsFalse();
+	}
+
+	private static MigrationBundle EmptyBundle() => new(new CanonicalChainBundle([], [], [], [], [], null, []), [], [], [], MigrationInstructions.Empty);
+
+	[Test]
+	public async Task The_run_request_has_one_tenant_for_each_registered_name_with_its_own_folder_and_reads_each_in_its_own_tenant_scope()
+	{
+		var scopes = new List<string>();
+		var stores = new FakeStores();
+		stores.Migration.On("ExportAsync", _ =>
+		{
+			scopes.Add("bundle:" + TenantRouteContext.Current);
+			return EmptyBundle();
+		});
+		stores.Migration.On("ExportTenantContentAsync", _ =>
+		{
+			scopes.Add("content:" + TenantRouteContext.Current);
+			throw new InvalidOperationException("No tenant content in this test.");
+		});
+		var ready = new List<string>();
+
+		var request = GitMirrorScheduleOptions.CreateRequest(
+			Repo,
+			Path.Combine(folderPath, "backup-repo"),
+			new ApiIdentity("local-alice", "alice"),
+			stores,
+			["default", "work"],
+			(name, _) =>
+			{
+				ready.Add(name);
+				return Task.CompletedTask;
+			});
+		await request.Tenants[0].Bundle(CancellationToken.None);
+		await request.Tenants[1].Bundle(CancellationToken.None);
+		await Assert.ThrowsAsync<InvalidOperationException>(async () => await request.Tenants[1].TenantContent!(CancellationToken.None));
+
+		await Assert.That(request.Tenants.Select(tenant => tenant.Folder)).IsEquivalentTo(["local-alice", "local-alice.work"]);
+		await Assert.That(request.Tenants.Select(tenant => tenant.Label)).IsEquivalentTo(["default", "work"]);
+		await Assert.That(scopes).IsEquivalentTo(["bundle:default", "bundle:work", "content:work"]);
+		await Assert.That(ready).IsEquivalentTo(["default", "work", "work"]);
+		await Assert.That(TenantRouteContext.Current).IsEqualTo("default");
+	}
+
+	[Test]
+	public async Task A_tenant_database_that_cannot_open_fails_its_own_tenant_with_a_message_that_holds_no_connection_string()
+	{
+		var stores = new FakeStores();
+		stores.Migration.Returns("ExportAsync", EmptyBundle());
+		var runner = new NoGitRunner();
+		var request = GitMirrorScheduleOptions.CreateRequest(
+			Repo,
+			Path.Combine(folderPath, "backup-repo"),
+			new ApiIdentity("local-alice", "alice"),
+			stores,
+			["default", "work"],
+			(name, _) => Task.FromException(new InvalidOperationException($"Cannot open {name}: Host=db.internal;Port=5432;Database=agent_logbook_{name};Username=alice;Password=hunter2hunter2;")));
+
+		var result = await new GitMirror(runner, delay: (_, _) => Task.CompletedTask).RunAsync(request, CancellationToken.None);
+
+		await Assert.That(result.Outcome).IsEqualTo(GitMirrorOutcome.Failed);
+		await Assert.That(result.Message).Contains("Tenant default:").And.Contains("Tenant work:");
+		await Assert.That(result.Message).DoesNotContain("hunter2").And.DoesNotContain("db.internal").And.DoesNotContain("agent_logbook_work");
+		await Assert.That(result.TenantFailures.Select(failure => failure.Label)).IsEquivalentTo(["default", "work"]);
+		await Assert.That(runner.Calls).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task A_partial_run_that_pushed_is_not_a_success_but_is_done_for_the_day_so_neither_the_service_nor_a_host_restart_runs_it_again_that_day_and_the_next_day_runs()
+	{
+		settings.SetBackupGit(Repo, "12:00");
+		var clock = new FakeClock(At(16, 12, 0));
+		using var scheduler = Create(clock, Succeed(clock, GitMirrorOutcome.PartialFailure));
+
+		await scheduler.CheckAsync(CancellationToken.None);
+		await scheduler.CheckAsync(CancellationToken.None);
+
+		await Assert.That(runs).Count().IsEqualTo(1);
+		await Assert.That(settings.BackupGitLastSuccess).IsNull();
+		await Assert.That(settings.BackupGitLastDone).IsEqualTo(At(16, 12, 0));
+		await Assert.That(settings.BackupGitLastResult!.Succeeded).IsFalse();
+		await Assert.That(settings.BackupGitLastResult!.SkippedProjects).IsEquivalentTo(["project-1"]);
+
+		using var restarted = Create(clock, Succeed(clock, GitMirrorOutcome.PartialFailure));
+		await restarted.CheckAsync(CancellationToken.None);
+		await Assert.That(runs).Count().IsEqualTo(1);
+		clock.Now = At(17, 12, 0);
+		await scheduler.CheckAsync(CancellationToken.None);
+
+		await Assert.That(runs).Count().IsEqualTo(2);
+		await Assert.That(settings.BackupGitLastSuccess).IsNull();
+	}
+
+	[Test]
+	public async Task A_failed_run_is_not_done_so_a_host_restart_runs_again_that_day()
+	{
+		settings.SetBackupGit(Repo, "12:00");
+		var clock = new FakeClock(At(16, 12, 0));
+		using var scheduler = Create(clock, Succeed(clock, GitMirrorOutcome.Failed));
+
+		await scheduler.CheckAsync(CancellationToken.None);
+		await scheduler.CheckAsync(CancellationToken.None);
+		await Assert.That(runs).Count().IsEqualTo(1);
+		await Assert.That(settings.BackupGitLastDone).IsNull();
+
+		using var restarted = Create(clock, Succeed(clock, GitMirrorOutcome.Failed));
+		await restarted.CheckAsync(CancellationToken.None);
+
+		await Assert.That(runs).Count().IsEqualTo(2);
+	}
+
+	private sealed class StopGitRunner : IProcessRunner
+	{
+		public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken) =>
+			throw new ProcessStartException("Could not run git: stopped by the test.");
+	}
+
+	[Test]
+	public async Task The_local_host_run_reads_the_tenant_list_at_every_run_so_a_tenant_added_between_two_runs_is_in_the_second_request()
+	{
+		var stores = new FakeStores();
+		stores.Migration.Returns("ExportAsync", EmptyBundle());
+		stores.Migration.On("ExportTenantContentAsync", _ => throw new InvalidOperationException("No tenant content in this test."));
+		List<string> registry = ["default"];
+		var readyByRun = new List<List<string>> { new(), new() };
+		var run = 0;
+		var options = GitMirrorScheduleOptions.ForLocalHost(
+			folder,
+			stores,
+			new ApiIdentity("local-alice", "alice"),
+			() => [.. registry],
+			(name, _) =>
+			{
+				readyByRun[run].Add(name);
+				return Task.CompletedTask;
+			},
+			new StopGitRunner());
+
+		await options.Run(Repo, CancellationToken.None);
+		registry.Add("work");
+		run = 1;
+		await options.Run(Repo, CancellationToken.None);
+
+		await Assert.That(readyByRun[0].Distinct()).IsEquivalentTo(["default"]);
+		await Assert.That(readyByRun[1].Distinct()).IsEquivalentTo(["default", "work"]);
 	}
 
 	[Test]
@@ -614,5 +823,42 @@ public class GitMirrorSchedulerTests : IDisposable
 
 		await Assert.That(host.Services.GetServices<IHostedService>().OfType<GitMirrorScheduler>().Count()).IsEqualTo(1);
 		await host.StopAsync();
+	}
+
+	private sealed class NoGitRunner : IProcessRunner
+	{
+		public int Calls { get; private set; }
+
+		public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken)
+		{
+			Calls++;
+			throw new ProcessStartException($"Could not run git: No such file or directory ({Repo})");
+		}
+	}
+
+	[Test]
+	public async Task A_missing_git_stores_a_failed_result_logs_no_stack_trace_and_the_service_keeps_running()
+	{
+		settings.SetBackupGit(Repo, "12:00");
+		var clock = new FakeClock(At(16, 12, 0));
+		var runner = new NoGitRunner();
+		using var scheduler = Create(clock, (repo, token) => GitMirrorRecorder.RunAsync(
+			new GitMirror(runner, clock, (_, _) => Task.CompletedTask),
+			new GitMirrorRequest(repo, Path.Combine(folderPath, "backup-repo"), "tenant-1", _ => Task.FromResult(EmptyBundle())),
+			settings,
+			clock,
+			token));
+
+		await scheduler.CheckAsync(CancellationToken.None);
+		await scheduler.CheckAsync(CancellationToken.None);
+		var saved = settings.BackupGitLastResult!;
+		clock.Now = At(17, 12, 0);
+		await scheduler.CheckAsync(CancellationToken.None);
+
+		await Assert.That(saved.Succeeded).IsFalse();
+		await Assert.That(saved.Message).Contains("Git could not be started").And.Contains("Install git");
+		await Assert.That(runner.Calls).IsEqualTo(2);
+		await Assert.That(logger.Lines.Count).IsEqualTo(2);
+		await Assert.That(logger.Lines.All(line => line.Contains("Git could not be started", StringComparison.Ordinal) && !line.Contains("   at ", StringComparison.Ordinal) && !line.Contains("Exception", StringComparison.Ordinal) && !line.Contains(Repo, StringComparison.Ordinal))).IsTrue();
 	}
 }

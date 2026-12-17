@@ -106,7 +106,8 @@ public class RpcChangeEventsTests
 			.Returns("ImportAsync", Wire.Read<CanonicalChainImportResult>("""{"entitiesCreated":[],"entitiesAdvanced":[]}"""));
 		stores.Migration
 			.Returns("ImportAsync", Wire.Read<MigrationRecordCounts>("""{"entities":1,"relations":0}"""))
-			.Returns("RestoreProjectAsync", Wire.Read<MigrationRecordCounts>("""{"entities":1,"relations":0}"""));
+			.Returns("RestoreProjectAsync", Wire.Read<MigrationRecordCounts>("""{"entities":1,"relations":0}"""))
+			.Returns("RestoreTenantContentAsync", Wire.Read<TenantContentCounts>("""{"themes":0,"canvasScripts":0,"backgroundImages":0,"contexts":0,"contextTerms":0}"""));
 		var orchestrationRun = new OrchestrationRunRecord(
 			"run-1",
 			"ORUN_1",
@@ -377,6 +378,7 @@ public class RpcChangeEventsTests
 	[Arguments(SynchronizeRpc.ImportCanonicalChainsMethod, """{"bundle":{"entities":[],"contexts":[],"contextTerms":[],"issueComments":[],"planEntries":[],"users":[]}}""", null, "bulk", null)]
 	[Arguments(MigrationRpc.ImportMigrationBundleMethod, """{"bundle":{"chains":{"entities":[],"contexts":[],"contextTerms":[],"issueComments":[],"planEntries":[],"users":[]},"relations":[],"issueBreakdownDrafts":[],"projectSettings":[],"instructions":{"overrides":[],"personalFragments":[],"history":[]}}}""", null, "bulk", null)]
 	[Arguments(MigrationRpc.RestoreProjectBundleMethod, """{"bundle":{"chains":{"entities":[],"contexts":[],"contextTerms":[],"issueComments":[],"planEntries":[],"users":[]},"relations":[],"issueBreakdownDrafts":[],"projectSettings":[],"instructions":{"overrides":[],"personalFragments":[],"history":[]}}}""", null, "bulk", null)]
+	[Arguments(MigrationRpc.RestoreTenantContentMethod, """{"tenant":{"themes":[],"canvasScripts":[],"backgroundImages":[],"contexts":[],"contextTerms":[],"users":[]}}""", null, "bulk", null)]
 	public async Task Tenant_wide_rpc_write_methods_broadcast_without_project_id_and_refresh_project_summary(
 		string method,
 		string paramsJson,

@@ -1074,4 +1074,26 @@ agent-logbook-nav-rail {
 	padding: 0 8px;
 	border: 0;
 }
+@media (display-mode: window-controls-overlay) {
+	.rail.rail-medium,
+	.rail.rail-narrow {
+		box-sizing: border-box;
+		padding-left: env(titlebar-area-x, 0px);
+		padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+		background: var(--surface-chrome, var(--surface));
+		-webkit-app-region: drag;
+		app-region: drag;
+	}
+	.rail.rail-medium button,
+	.rail.rail-medium a,
+	.rail.rail-medium input,
+	.rail.rail-medium .menu,
+	.rail.rail-narrow button,
+	.rail.rail-narrow a,
+	.rail.rail-narrow input,
+	.rail.rail-narrow .menu {
+		-webkit-app-region: no-drag;
+		app-region: no-drag;
+	}
+}
 `;

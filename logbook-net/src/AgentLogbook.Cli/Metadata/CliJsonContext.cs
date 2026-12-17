@@ -23,6 +23,7 @@ namespace AgentLogbook.Cli.Metadata;
 [JsonSerializable(typeof(AgentLogbook.Cli.Export.DirectoryExportResult))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Export.ExportOutput), TypeInfoPropertyName = "ExportExportOutput")]
 [JsonSerializable(typeof(AgentLogbook.Cli.Export.ImportOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Export.ImportTenantOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Export.InitiativeMarkdownExport))]
 [JsonSerializable(typeof(AgentLogbook.Core.Synchronize.ProjectArchiveContent))]
 [JsonSerializable(typeof(AgentLogbook.Core.Synchronize.ProjectArchiveWriteResult))]

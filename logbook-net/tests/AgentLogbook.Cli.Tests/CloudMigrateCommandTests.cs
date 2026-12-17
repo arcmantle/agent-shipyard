@@ -201,7 +201,7 @@ public class CloudMigrateCommandTests
 		var (exit, output, error) = session.Run("cloud", "migrate", "--json");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEmpty();
+		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nSending the data to the cloud\n");
 		using var json = JsonDocument.Parse(output);
 		var root = json.RootElement;
 		await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("cloud migrate");
@@ -234,7 +234,7 @@ public class CloudMigrateCommandTests
 		var (exit, _, error) = session.Run("cloud", "migrate", "--tenant", "work", "--json");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEmpty();
+		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nSending the data to the cloud\n");
 		await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
 		await Assert.That(cloud.Calls.Single().Tenant).IsNull();
 
@@ -309,7 +309,7 @@ public class CloudMigrateCommandTests
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).IsEmpty();
 		await Assert.That(error).IsEqualTo(
-			"alog cloud migrate: Synchronization requires an active remote saved login. Run \"alog auth switch <name>\" or \"alog auth login\" first.\n");
+			"Checking the saved login\nalog cloud migrate: Synchronization requires an active remote saved login. Run \"alog auth switch <name>\" or \"alog auth login\" first.\n");
 		await Assert.That(local.Calls).IsEmpty();
 	}
 
@@ -347,7 +347,7 @@ public class CloudMigrateCommandTests
 			var exit = CliApp.Run(["cloud", "migrate", "--json"], stdout, stderr, boundFolder, env);
 
 			await Assert.That(exit).IsEqualTo(0);
-			await Assert.That(stderr.ToString()).IsEmpty();
+			await Assert.That(stderr.ToString()).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nSending the data to the cloud\n");
 			await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
 			await Assert.That(cloud.Calls.Single().Tenant).IsNull();
 		}

@@ -194,11 +194,63 @@ internal static partial class RpcEndpoint
 
 	private static IResult Malformed() => Results.Json(new { error = MalformedRequest }, statusCode: StatusCodes.Status400BadRequest);
 
-	private static IResult Result(JsonElement? id, object? result) => Json(new RpcSuccess(id, result));
+	private static RpcJsonResult Result(JsonElement? id, object? result) => Json(new RpcSuccess(id, result));
 
-	private static IResult Error(JsonElement? id, int code, string message, object? data = null) =>
+	private static RpcJsonResult Error(JsonElement? id, int code, string message, object? data = null) =>
 		Json(new RpcFailure(id, new RpcErrorObject(code, message, data is null ? null : JsonSerializer.SerializeToElement(data, RpcWire.JsonOptions))));
 
-	private static IResult Json(RpcResponse response) =>
-		Results.Text(JsonSerializer.Serialize(response, RpcWire.JsonOptions), "application/json; charset=utf-8");
+	private static RpcJsonResult Json(RpcResponse response) => new(response);
+
+	/// <summary>
+	/// Writes the answer to the response as the serializer produces it. A string or a byte array of the whole answer would be a copy of it in memory:
+	/// for the export of a whole tenant that is several times the size of the data, and the garbage collector that works on it stops every other request of the host.
+	/// The converter of <see cref="RpcResponse"/> cannot stream, because the serializer holds all output of a custom converter until it returns. So a success writes
+	/// the same bytes as that converter does (<c>jsonrpc</c>, <c>id</c>, <c>result</c>) in three parts, and the result goes through the stream writer of the serializer.
+	/// If the serializer fails after the first bytes went out, the status cannot change any more, so the connection ends and the client sees a transport failure, not a cut answer with status 200.
+	/// </summary>
+	private sealed class RpcJsonResult(RpcResponse response) : IResult
+	{
+		private static readonly byte[] Open = "{\"jsonrpc\":\"2.0\""u8.ToArray();
+
+		public async Task ExecuteAsync(HttpContext httpContext)
+		{
+			httpContext.Response.ContentType = "application/json; charset=utf-8";
+			var body = httpContext.Response.Body;
+			var cancellationToken = httpContext.RequestAborted;
+			try
+			{
+				if (response is RpcSuccess { Result: not null and not JsonElement } success)
+				{
+					await body.WriteAsync(Open, cancellationToken);
+					if (success.Id is { } id)
+					{
+						using var idBuffer = new MemoryStream();
+						await using (var writer = new Utf8JsonWriter(idBuffer))
+						{
+							writer.WriteStartObject();
+							writer.WritePropertyName("id");
+							id.WriteTo(writer);
+							writer.WriteEndObject();
+						}
+
+						// The object is {"id":<value>}: the comma, then the member without the braces.
+						await body.WriteAsync(","u8.ToArray(), cancellationToken);
+						await body.WriteAsync(idBuffer.GetBuffer().AsMemory(1, (int)idBuffer.Length - 2), cancellationToken);
+					}
+
+					await body.WriteAsync(",\"result\":"u8.ToArray(), cancellationToken);
+					await JsonSerializer.SerializeAsync(body, success.Result, RpcWire.JsonOptions.GetTypeInfo(success.Result.GetType()), cancellationToken);
+					await body.WriteAsync("}"u8.ToArray(), cancellationToken);
+					return;
+				}
+
+				await JsonSerializer.SerializeAsync(body, response, RpcWire.JsonOptions, cancellationToken);
+			}
+			catch (Exception exception) when (exception is not OperationCanceledException)
+			{
+				httpContext.Abort();
+				throw;
+			}
+		}
+	}
 }

@@ -6,21 +6,47 @@ using AgentLogbook.Core.Synchronize;
 
 namespace AgentLogbook.Core.Mirror;
 
+/// <summary>One tenant of a mirror run: where its data comes from and the first folder level that it writes to.</summary>
+/// <param name="Label">The name of the tenant in messages (the registered tenant name). It is a safe short name, never a secret.</param>
+/// <param name="Folder">The first folder level of the mirror for this tenant. Use <see cref="TenantMirror.FolderFor"/>. Two tenants must not share it.</param>
+/// <param name="Bundle">Gives the migration bundle of the tenant. The run calls it once, before the first git step.</param>
+/// <param name="TenantContent">
+/// The seam for the tenant folder (<c>&lt;folder&gt;/tenant/</c>). It gives the tenant-level data, or <see langword="null"/> when no source exists.
+/// When it is <see langword="null"/>, or it gives <see langword="null"/>, the run does not create, change or delete the tenant folder.
+/// The seam gives the live data: the run redacts it (<see cref="MirrorRedaction.RedactTenant"/>) before it writes a file.
+/// </param>
+public sealed record MirrorTenant(
+	string Label,
+	string Folder,
+	Func<CancellationToken, Task<MigrationBundle>> Bundle,
+	Func<CancellationToken, Task<TenantArchiveContent?>>? TenantContent = null);
+
 /// <summary>What one mirror run needs.</summary>
 /// <param name="RepoUrl">The Git repository URL. It can hold credentials, so it is never shown: use <c>UserSettings.MaskRepo</c> for a display.</param>
 /// <param name="CloneFolder">The persistent clone. The feature owns it: the run resets it to the remote branch.</param>
-/// <param name="TenantId">The first folder level of the mirror.</param>
-/// <param name="Bundle">Gives the migration bundle of the tenant. The run calls it once, before the first git step.</param>
-/// <param name="TenantContent">
-/// The seam for the tenant folder (<c>&lt;tenant-id&gt;/tenant/</c>). It gives the tenant-level data, or <see langword="null"/> when no source exists.
-/// When it is <see langword="null"/>, or it gives <see langword="null"/>, the run does not create, change or delete the tenant folder.
+/// <param name="Tenants">
+/// The tenants to mirror, in one commit and one push. A failure in one tenant does not stop the others: the folder of a failed tenant stays as the last
+/// commit has it, and the failure is in the result. A tenant that is not in the list keeps its folder.
 /// </param>
-public sealed record GitMirrorRequest(
-	string RepoUrl,
-	string CloneFolder,
-	string TenantId,
-	Func<CancellationToken, Task<MigrationBundle>> Bundle,
-	Func<CancellationToken, Task<TenantArchiveContent?>>? TenantContent = null);
+public sealed record GitMirrorRequest(string RepoUrl, string CloneFolder, IReadOnlyList<MirrorTenant> Tenants)
+{
+	/// <summary>
+	/// Optional. Called with a short text for each step of the run (reading a project, writing, committing, pushing, a retry wait). The text holds no secret:
+	/// it is cleaned like a message of the result. The call must be fast and must not throw. When it is <see langword="null"/>, the run is silent.
+	/// </summary>
+	public Action<string>? Progress { get; init; }
+
+	/// <summary>One tenant, with <paramref name="tenantId"/> as its folder.</summary>
+	public GitMirrorRequest(
+		string repoUrl,
+		string cloneFolder,
+		string tenantId,
+		Func<CancellationToken, Task<MigrationBundle>> bundle,
+		Func<CancellationToken, Task<TenantArchiveContent?>>? tenantContent = null)
+		: this(repoUrl, cloneFolder, [new MirrorTenant("default", tenantId, bundle, tenantContent)])
+	{
+	}
+}
 
 public enum GitMirrorOutcome
 {
@@ -33,6 +59,12 @@ public enum GitMirrorOutcome
 	/// <summary>The run failed. <see cref="GitMirrorResult.Message"/> has the cause.</summary>
 	Failed,
 
+	/// <summary>
+	/// At least one tenant or one project failed and something was mirrored. What was mirrored is committed and pushed (or had no change).
+	/// This is not a success: <see cref="GitMirrorResult.TenantFailures"/>, <see cref="GitMirrorResult.ProjectFailures"/> and the message name the failures.
+	/// </summary>
+	PartialFailure,
+
 	/// <summary>Another run uses the clone. Nothing was done.</summary>
 	Busy,
 }
@@ -40,14 +72,32 @@ public enum GitMirrorOutcome
 /// <summary>The result of one run. The message has no secret and no URL credentials.</summary>
 /// <param name="Attempts">The number of tries, also those that failed.</param>
 /// <param name="Redactions">The redactions in the mirror files: file names and detector names, never a secret.</param>
-public sealed record GitMirrorResult(GitMirrorOutcome Outcome, string Message, int Attempts, IReadOnlyList<RedactionFinding> Redactions)
+/// <param name="TenantFailures">The tenants that failed in a run that went on with the other tenants. The messages have no secret.</param>
+public sealed record GitMirrorResult(
+	GitMirrorOutcome Outcome,
+	string Message,
+	int Attempts,
+	IReadOnlyList<RedactionFinding> Redactions,
+	IReadOnlyList<MirrorTenantFailure>? TenantFailures = null)
 {
 	public bool Succeeded => Outcome is GitMirrorOutcome.NoChange or GitMirrorOutcome.Pushed;
+
+	public IReadOnlyList<MirrorTenantFailure> TenantFailures { get; init; } = TenantFailures ?? [];
+
+	/// <summary>The projects that cannot be exported and were skipped. The other projects of the tenant are mirrored. The messages name the broken record and have no secret.</summary>
+	public IReadOnlyList<MirrorTenantProjectFailure> ProjectFailures { get; init; } = [];
 }
 
+/// <summary>One project that cannot be exported, with the tenant that holds it. The message names the project and the broken record, and has no secret.</summary>
+public sealed record MirrorTenantProjectFailure(string TenantLabel, string ProjectId, string Message);
+
+/// <summary>One tenant that failed in a mirror run. The message has no secret and no connection string.</summary>
+public sealed record MirrorTenantFailure(string Label, string Message);
+
 /// <summary>
-/// Mirrors all projects of a tenant to a Git repository: one persistent clone, the folders from <see cref="TenantMirror"/> replaced as a whole,
-/// secrets redacted, one commit when something changed, and a fast-forward push. The run never forces a push.
+/// Mirrors all projects of every given tenant to a Git repository: one persistent clone, the folders from <see cref="TenantMirror"/> replaced as a whole
+/// (each tenant in its own first-level folder), secrets redacted, one commit for all tenants when something changed, and a fast-forward push.
+/// The run never forces a push. A tenant that fails does not stop the others.
 /// A failure of the network is tried again; a rejected push, an authentication failure and every other failure stop the run.
 /// </summary>
 public sealed partial class GitMirror
@@ -71,6 +121,9 @@ public sealed partial class GitMirror
 	private readonly TimeProvider _clock;
 	private readonly Func<TimeSpan, CancellationToken, Task> _delay;
 	private readonly IReadOnlyList<TimeSpan> _waits;
+
+	/// <summary>The redaction of one project. A test gives one that fails for a project; the default is the real redaction.</summary>
+	internal Func<MigrationBundle, MirrorRedaction.Result> RedactProject { get; init; } = MirrorRedaction.Redact;
 
 	/// <param name="delay">Waits between tries. Tests give a function that does not sleep.</param>
 	/// <param name="retryWaits">One wait for each retry. Its count is the number of retries.</param>
@@ -105,59 +158,152 @@ public sealed partial class GitMirror
 			return new GitMirrorResult(GitMirrorOutcome.Busy, "Another mirror run uses the clone. Nothing was done.", 0, []);
 		}
 
-		MigrationBundle bundle;
-		TenantArchiveContent? tenant;
-		try
+		var loaded = new List<LoadedTenant>();
+		var failures = new List<TenantFailure>();
+		var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		if (request.Tenants.Count == 0)
 		{
-			bundle = await request.Bundle(cancellationToken);
-			tenant = request.TenantContent is null ? null : await request.TenantContent(cancellationToken);
+			return Failed("There is no tenant to mirror.", 0, []);
 		}
-		catch (Exception exception) when (exception is not OperationCanceledException)
+
+		foreach (var tenant in request.Tenants)
 		{
-			return Failed($"The data to mirror could not be read: {Clean(exception.Message, request.RepoUrl)}", 0, []);
+			if (!folders.Add(tenant.Folder))
+			{
+				failures.Add(new TenantFailure(tenant.Label, "The mirror folder of this tenant has the same name as the folder of another tenant. Nothing was written for it.", []));
+				continue;
+			}
+
+			try
+			{
+				Report(request, request.Tenants.Count == 1 ? "Reading the data" : $"Reading the data of tenant {tenant.Label}");
+					var bundle = await tenant.Bundle(cancellationToken);
+				var content = tenant.TenantContent is null ? null : await tenant.TenantContent(cancellationToken);
+				// Every project is checked before git starts. A project that cannot be exported is named and skipped.
+				var prepared = TenantMirror.Prepare(bundle, tenant.Folder, RedactProject, request.Progress is null ? null : text => Report(request, text));
+				if (prepared.AllProjectsFailed)
+				{
+					var named = prepared.Failures.Select(failure => new MirrorTenantProjectFailure(tenant.Label, failure.ProjectId, Clean(failure.Message, request.RepoUrl, ProjectMessageLimit))).ToList();
+					failures.Add(new TenantFailure(
+						tenant.Label,
+						$"None of the {named.Count} projects of this tenant can be exported. Nothing was written for it. {string.Join(" ", named.Select(failure => failure.Message))}",
+						[],
+						named));
+					continue;
+				}
+
+				loaded.Add(new LoadedTenant(tenant, bundle, content, prepared));
+			}
+			catch (ArchiveException exception)
+			{
+				failures.Add(new TenantFailure(tenant.Label, $"The mirror files could not be written: {Clean(exception.Message, request.RepoUrl)}", []));
+			}
+			catch (Exception exception) when (exception is not OperationCanceledException)
+			{
+				failures.Add(new TenantFailure(tenant.Label, $"The data to mirror could not be read: {Clean(exception.Message, request.RepoUrl)}", []));
+			}
+		}
+
+		if (loaded.Count == 0)
+		{
+			return Failed(AllFailedMessage(failures, request.Tenants.Count), 0, [], failures);
 		}
 
 		for (var attempt = 1; ; attempt++)
 		{
 			try
 			{
-				var done = await AttemptAsync(request, clone, bundle, tenant, cancellationToken);
+									var done = await AttemptAsync(request, clone, loaded, failures, attempt, cancellationToken);
 				return done with { Attempts = attempt };
 			}
 			catch (GitStepException exception) when (exception.Transient && attempt <= _waits.Count)
 			{
-				await _delay(_waits[attempt - 1], cancellationToken);
+									Report(request, $"Network error, retry in {(int)Math.Ceiling(_waits[attempt - 1].TotalSeconds)} s (attempt {attempt + 1} of {_waits.Count + 1})");
+					await _delay(_waits[attempt - 1], cancellationToken);
 			}
 			catch (GitStepException exception)
 			{
 				var suffix = exception.Transient ? $" The run stopped after {attempt} tries. The next scheduled day tries again." : string.Empty;
-				return Failed(exception.Message + suffix, attempt, exception.Redactions);
+				var others = failures.Count == 0 ? string.Empty : $" Other failures: {FailureList(failures)}";
+				return Failed(exception.Message + suffix + others, attempt, exception.Redactions, failures);
 			}
 		}
 	}
 
-	private static GitMirrorResult Failed(string message, int attempts, IReadOnlyList<RedactionFinding> redactions) =>
-		new(GitMirrorOutcome.Failed, message, attempts, redactions);
+	private sealed record LoadedTenant(MirrorTenant Tenant, MigrationBundle Bundle, TenantArchiveContent? Content, PreparedTenantMirror Prepared);
 
-	private async Task<GitMirrorResult> AttemptAsync(GitMirrorRequest request, string clone, MigrationBundle bundle, TenantArchiveContent? tenant, CancellationToken cancellationToken)
+	private sealed record TenantFailure(string Label, string Message, IReadOnlyList<RedactionFinding> Redactions, IReadOnlyList<MirrorTenantProjectFailure>? ProjectFailures = null);
+
+	/// <summary>A message about one project is longer than other messages: it names the record and, for a relation, both ends.</summary>
+	private const int ProjectMessageLimit = 700;
+
+	private sealed record TenantDone(MirrorTenant Tenant, TenantMirrorResult Exported, IReadOnlyList<RedactionFinding> Findings);
+
+	private static GitMirrorResult Failed(string message, int attempts, IReadOnlyList<RedactionFinding> redactions, IReadOnlyList<TenantFailure>? failures = null) =>
+		new(GitMirrorOutcome.Failed, message, attempts, redactions, [.. (failures ?? []).Select(failure => new MirrorTenantFailure(failure.Label, failure.Message))])
+		{
+			ProjectFailures = [.. (failures ?? []).SelectMany(failure => failure.ProjectFailures ?? [])],
+		};
+
+	/// <summary>One tenant: that message as it is. More tenants: every tenant with its message.</summary>
+	private static string AllFailedMessage(IReadOnlyList<TenantFailure> failures, int tenantCount) =>
+		tenantCount == 1 ? failures[0].Message : $"The mirror failed for all {tenantCount} tenants. {FailureList(failures)}";
+
+	private static string FailureList(IEnumerable<TenantFailure> failures) => string.Join(" ", failures.Select(failure => $"Tenant {failure.Label}: {failure.Message}"));
+
+	private async Task<GitMirrorResult> AttemptAsync(GitMirrorRequest request, string clone, IReadOnlyList<LoadedTenant> loaded, IReadOnlyList<TenantFailure> readFailures, int attempt, CancellationToken cancellationToken)
 	{
 		var git = new GitCommands(_runner, request.RepoUrl, clone);
+		Report(request, "Cloning or fetching the repository");
 		var branch = await git.PrepareCloneAsync(cancellationToken);
 
-		TenantMirrorResult exported;
+		var done = new List<TenantDone>();
+		var projectFailures = new List<MirrorTenantProjectFailure>();
+		var failures = new List<TenantFailure>(readFailures);
+				foreach (var item in loaded)
+		{
+			Report(request, loaded.Count == 1 ? "Writing files" : $"Writing files of tenant {item.Tenant.Label}");
+			// One tenant at a time. A failure undoes the folder of this tenant only, and the other tenants go on.
+			try
+			{
+				var exported = TenantMirror.Export(item.Prepared, clone, request.Progress is null ? null : text => Report(request, text));
+				// The seam gives the live data. The tenant section is redacted in the record model, as the projects are, before any file is written.
+									Report(request, "Redacting secrets");
+					var tenantRedaction = item.Content is null ? null : MirrorRedaction.RedactTenant(item.Content);
+				WriteTenantFolder(clone, item.Tenant.Folder, tenantRedaction?.Tenant);
+				// The records were redacted before they were written. The scan of the files is the second guard: it must find nothing in the project folders.
+				List<RedactionFinding> findings = [.. exported.Redactions, .. tenantRedaction?.Findings ?? [], .. RedactAndCheck(Path.Combine(clone, item.Tenant.Folder), clone)];
+				done.Add(new TenantDone(item.Tenant, exported, findings));
+				projectFailures.AddRange(exported.SkippedProjects.Select(skipped => new MirrorTenantProjectFailure(item.Tenant.Label, skipped.ProjectId, Clean(skipped.Message, request.RepoUrl, ProjectMessageLimit))));
+			}
+			catch (Exception exception) when (exception is ArchiveException or SynchronizeException or IOException or UnauthorizedAccessException)
+			{
+				failures.Add(new TenantFailure(item.Tenant.Label, $"The mirror files could not be written: {Clean(exception.Message, request.RepoUrl)}", []));
+				await git.RestoreFolderAsync(item.Tenant.Folder, cancellationToken);
+			}
+			catch (GitStepException exception) when (!exception.Transient)
+			{
+				failures.Add(new TenantFailure(item.Tenant.Label, exception.Message, exception.Redactions));
+				await git.RestoreFolderAsync(item.Tenant.Folder, cancellationToken);
+			}
+		}
+
+		if (done.Count == 0)
+		{
+			return Failed(AllFailedMessage(failures, request.Tenants.Count), 1, [.. failures.SelectMany(failure => failure.Redactions)], failures);
+		}
+
 		try
 		{
-			exported = TenantMirror.Export(bundle, request.TenantId, clone);
-			WriteTenantFolder(clone, request.TenantId, tenant);
 			File.WriteAllText(Path.Combine(clone, ".gitattributes"), "* -text\n", Utf8);
 		}
-		catch (Exception exception) when (exception is ArchiveException or SynchronizeException or IOException or UnauthorizedAccessException)
+		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{
 			throw new GitStepException($"The mirror files could not be written: {Clean(exception.Message, request.RepoUrl)}", transient: false);
 		}
 
-		// The records were redacted before they were written. The scan of the files is the second guard: it must find nothing in the project folders.
-		List<RedactionFinding> redactions = [.. exported.Redactions, .. RedactAndCheck(Path.Combine(clone, request.TenantId), clone)];
+		List<RedactionFinding> redactions = [.. done.SelectMany(item => item.Findings)];
+				Report(request, "Committing");
 		await git.RunAsync(["add", "-A"], LocalTimeout, cancellationToken);
 		var changes = (await git.RunAsync(["status", "--porcelain"], LocalTimeout, cancellationToken)).Output.Trim();
 		var committed = changes.Length > 0;
@@ -170,14 +316,63 @@ public sealed partial class GitMirror
 				cancellationToken);
 		}
 
+		var projects = done.Sum(item => item.Exported.ProjectIds.Count);
+		var inTenants = request.Tenants.Count == 1 ? string.Empty : $" in {done.Count} tenants";
 		// A first push that failed leaves a commit that the remote does not have. Push it, also when this run has no change.
-		if (!committed && !await git.HasUnpushedCommitsAsync(branch, cancellationToken))
+		var pushed = committed || await git.HasUnpushedCommitsAsync(branch, cancellationToken);
+		if (pushed)
 		{
-			return new GitMirrorResult(GitMirrorOutcome.NoChange, $"No change in {exported.ProjectIds.Count} projects. There is nothing to commit." + Summary(redactions), 1, redactions);
+						Report(request, $"Pushing (attempt {attempt})");
+			await git.PushAsync(branch, redactions, cancellationToken);
 		}
 
-		await git.PushAsync(branch, redactions, cancellationToken);
-		return new GitMirrorResult(GitMirrorOutcome.Pushed, $"Pushed the mirror of {exported.ProjectIds.Count} projects to branch {branch}." + Summary(redactions), 1, redactions);
+		var core = pushed
+			? $"Pushed the mirror of {projects} projects{inTenants} to branch {branch}."
+			: $"No change in {projects} projects{inTenants}. There is nothing to commit.";
+		if (failures.Count == 0 && projectFailures.Count == 0)
+		{
+			return new GitMirrorResult(pushed ? GitMirrorOutcome.Pushed : GitMirrorOutcome.NoChange, core + Summary(redactions), 1, redactions);
+		}
+
+		var reasons = new List<string>();
+		if (failures.Count > 0)
+		{
+			reasons.Add($"{failures.Count} of {request.Tenants.Count} tenants failed and the other {done.Count} are done.");
+		}
+
+		if (projectFailures.Count > 0)
+		{
+			var projectCount = done.Sum(item => item.Exported.ProjectIds.Count + item.Exported.SkippedProjects.Count);
+			reasons.Add($"{projectFailures.Count} of {projectCount} projects could not be exported and were skipped. Their folders keep the files of the last commit.");
+		}
+
+		var tenantList = failures.Count == 0 ? string.Empty : $" {FailureList(failures)}";
+		var projectList = projectFailures.Count == 0
+			? string.Empty
+			: " " + string.Join(" ", projectFailures.Select(failure => request.Tenants.Count == 1 ? failure.Message : $"Tenant {failure.TenantLabel}: {failure.Message}"));
+		var message = $"Partial failure: {string.Join(" ", reasons)} {core}{tenantList}{projectList}{Summary(redactions)}";
+		return new GitMirrorResult(GitMirrorOutcome.PartialFailure, message, 1, redactions, [.. failures.Select(failure => new MirrorTenantFailure(failure.Label, failure.Message))])
+		{
+			ProjectFailures = projectFailures,
+		};
+	}
+
+		/// <summary>Tells the caller of the run about one step. The text is cleaned, because a project title is data of the user. A failing callback never stops the run.</summary>
+	private static void Report(GitMirrorRequest request, string text)
+	{
+		if (request.Progress is null)
+		{
+			return;
+		}
+
+		try
+		{
+			request.Progress(Clean(text, request.RepoUrl, 120));
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			// Progress is only a display. It must not change the result of the mirror.
+		}
 	}
 
 	private static string Summary(List<RedactionFinding> redactions) =>
@@ -223,30 +418,61 @@ public sealed partial class GitMirror
 			return findings;
 		}
 
-		var broken = new List<string>();
-		foreach (var file in Directory.EnumerateFiles(tenantFolder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+		// The files are independent, so a few are read, redacted and written at the same time. Each file writes only its own slot, and the slots are read in the
+		// ordinal order of the file paths, so the findings, the broken list and the first exception are the same as for a sequential run.
+		var paths = Directory.EnumerateFiles(tenantFolder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+		var slots = new (IReadOnlyList<RedactionFinding>? Findings, string? Broken, Exception? Error)[paths.Length];
+		Parallel.For(0, paths.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4) }, index =>
 		{
-			var name = Path.GetRelativePath(clone, file).Replace('\\', '/');
-			string text;
+			var file = paths[index];
 			try
 			{
-				text = StrictUtf8.GetString(File.ReadAllBytes(file));
-			}
-			catch (DecoderFallbackException)
-			{
-				continue; // An image or other binary file: nothing to redact.
-			}
+				var name = Path.GetRelativePath(clone, file).Replace('\\', '/');
+				string text;
+				try
+				{
+					text = StrictUtf8.GetString(File.ReadAllBytes(file));
+				}
+				catch (DecoderFallbackException)
+				{
+					return; // An image or other binary file: nothing to redact.
+				}
 
-			var result = SecretRedactor.Redact(name, text);
-			if (result.Changed)
-			{
+				var result = SecretRedactor.Redact(name, text);
+				if (!result.Changed)
+				{
+					return;
+				}
+
 				File.WriteAllBytes(file, Utf8.GetBytes(result.Text));
-				findings.AddRange(result.Findings);
+				slots[index].Findings = result.Findings;
+				if (file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !IsJson(result.Text))
+				{
+					slots[index].Broken = name;
+				}
+			}
+			catch (Exception exception)
+			{
+				slots[index].Error = exception;
+			}
+		});
+
+		var broken = new List<string>();
+		foreach (var slot in slots)
+		{
+			if (slot.Error is { } error)
+			{
+				System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
 			}
 
-			if (result.Changed && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !IsJson(result.Text))
+			if (slot.Findings is not null)
 			{
-				broken.Add(name);
+				findings.AddRange(slot.Findings);
+			}
+
+			if (slot.Broken is not null)
+			{
+				broken.Add(slot.Broken);
 			}
 		}
 
@@ -289,21 +515,40 @@ public sealed partial class GitMirror
 	}
 
 	/// <summary>Text for a message: URL credentials and secret-like strings removed, the repository URL removed, one line, short.</summary>
-	internal static string Clean(string text, string repoUrl)
+	internal static string Clean(string text, string repoUrl, int maxLength = 300)
 	{
 		if (repoUrl.Length > 0)
 		{
 			text = text.Replace(repoUrl, "<repository>", StringComparison.Ordinal);
 		}
 
+		text = DatabaseUrl().Replace(text, "<database-url>");
 		text = Credentials().Replace(text, "${scheme}***@");
+		text = ConnectionStringPart().Replace(text, "${key}=<hidden>");
+		text = QuotedIdentity().Replace(text, "${key} <hidden>");
 		text = SecretRedactor.Redact("git-output", text).Text;
 		text = Whitespace().Replace(text, " ").Trim();
-		return text.Length > 300 ? text[..300] + "..." : text;
+		return text.Length > maxLength ? text[..maxLength] + "..." : text;
 	}
 
 	[GeneratedRegex(@"(?<scheme>[A-Za-z][A-Za-z0-9+.-]*://)[^/\s]*@")]
 	private static partial Regex Credentials();
+
+	/// <summary>
+	/// A key of a database connection string with its value, as <c>key=value</c> or <c>key: value</c>. A value in double or single quotes ends at the closing quote
+	/// (a doubled quote is a quote in the value, and a semicolon inside is part of the value). A quote that is never closed hides the rest of the line.
+	/// An unquoted value ends at the next semicolon or line end. A failure of a tenant database can quote one.
+	/// </summary>
+	[GeneratedRegex(@"\b(?<key>password|pwd|user\s?id|uid|username|host|server|data source|port|database|initial catalog)\s*[=:]\s*(?:""(?:[^""]|"""")*""|'(?:[^']|'')*'|[""'][^\r\n]*|[^;\r\n]*)", RegexOptions.IgnoreCase)]
+	private static partial Regex ConnectionStringPart();
+
+	/// <summary>A database URL: the whole text up to the next space goes, not only the user info.</summary>
+	[GeneratedRegex(@"\bpostgres(?:ql)?://\S*", RegexOptions.IgnoreCase)]
+	private static partial Regex DatabaseUrl();
+
+	/// <summary>The quoted name of a user, role, host or database in a server message, for example <c>password authentication failed for user "alice"</c>.</summary>
+	[GeneratedRegex(@"\b(?<key>for user|user|role|host|database)\s+(?:""[^""]*""|'[^']*')", RegexOptions.IgnoreCase)]
+	private static partial Regex QuotedIdentity();
 
 	[GeneratedRegex(@"\s+")]
 	private static partial Regex Whitespace();
@@ -328,6 +573,11 @@ public sealed partial class GitMirror
 
 		private static readonly string[] Prefix = ["-c", "credential.interactive=never", "-c", "core.autocrlf=false", "-c", "core.quotepath=off"];
 
+		/// <summary>The helper that reads the token of <c>gh auth login</c>. Git starts it and reads the token from it. The tool never holds the token.</summary>
+		internal const string GitHubHelper = "credential.helper=!gh auth git-credential";
+
+		private string[] _prefix = Prefix;
+
 		private static readonly string[] NotTransient =
 		[
 			"permission denied", "authentication failed", "could not read username", "could not read password", "terminal prompts disabled",
@@ -349,7 +599,7 @@ public sealed partial class GitMirror
 			ProcessResult result;
 			try
 			{
-				result = await runner.RunAsync(new ProcessRequest("git", [.. Prefix, .. arguments], directory ?? clone, Environment, timeout), cancellationToken);
+				result = await runner.RunAsync(new ProcessRequest("git", [.. _prefix, .. arguments], directory ?? clone, Environment, timeout), cancellationToken);
 			}
 			catch (ProcessStartException exception)
 			{
@@ -402,6 +652,7 @@ public sealed partial class GitMirror
 		{
 			var parent = Path.GetDirectoryName(clone)!;
 			Directory.CreateDirectory(parent);
+			await UseGitHubHelperAsync(parent, cancellationToken);
 			if (Directory.Exists(Path.Combine(clone, ".git")))
 			{
 				var current = await TryAsync(["config", "--get", "remote.origin.url"], cancellationToken);
@@ -443,6 +694,39 @@ public sealed partial class GitMirror
 			return branch;
 		}
 
+		/// <summary>
+		/// For a github.com http or https URL with no credential helper in the git config, git gets the <c>gh auth git-credential</c> helper for this run only.
+		/// A helper of the user (or of the system) and an ssh URL are left as they are. Nothing is written to a file.
+		/// </summary>
+		private async Task UseGitHubHelperAsync(string directory, CancellationToken cancellationToken)
+		{
+			if (!Uri.TryCreate(repoUrl, UriKind.Absolute, out var uri)
+				|| (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+				|| !string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)
+				|| uri.UserInfo.Length > 0)
+			{
+				return;
+			}
+
+			var existing = await TryAsync(["config", "--get-urlmatch", "credential.helper", $"{uri.Scheme}://{uri.Host}"], cancellationToken, directory);
+			if (existing is null || existing.Output.Trim().Length == 0)
+			{
+				_prefix = [.. Prefix, "-c", GitHubHelper];
+			}
+		}
+
+		/// <summary>Undoes the files of one first-level folder: the folder is removed, then the tracked files of the last commit come back. A folder that is not in the last commit stays removed.</summary>
+		public async Task RestoreFolderAsync(string folder, CancellationToken cancellationToken)
+		{
+			var path = Path.Combine(clone, folder);
+			if (Directory.Exists(path))
+			{
+				DeleteTree(path);
+			}
+
+			await TryAsync(["checkout", "--", folder], cancellationToken);
+		}
+
 		public async Task<bool> HasUnpushedCommitsAsync(string branch, CancellationToken cancellationToken)
 		{
 			if (await TryAsync(["rev-parse", "--verify", "--quiet", "HEAD"], cancellationToken) is null)
@@ -472,11 +756,11 @@ public sealed partial class GitMirror
 		}
 
 		// A failure that is a normal answer (a missing ref, no config key) gives null.
-		private async Task<ProcessResult?> TryAsync(string[] arguments, CancellationToken cancellationToken)
+		private async Task<ProcessResult?> TryAsync(string[] arguments, CancellationToken cancellationToken, string? directory = null)
 		{
 			try
 			{
-				var result = await runner.RunAsync(new ProcessRequest("git", [.. Prefix, .. arguments], clone, Environment, LocalTimeout), cancellationToken);
+				var result = await runner.RunAsync(new ProcessRequest("git", [.. _prefix, .. arguments], directory ?? clone, Environment, LocalTimeout), cancellationToken);
 				return result.ExitCode == 0 && !result.TimedOut ? result : null;
 			}
 			catch (ProcessStartException exception)

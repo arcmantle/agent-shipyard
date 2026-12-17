@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.RegularExpressions;
 
 namespace AgentLogbook.Core.Mirror;
@@ -25,7 +26,30 @@ public static partial class SecretRedactor
 {
 	private delegate string Replacer(Match match, string placeholder);
 
-	private sealed record Detector(string Name, Regex Pattern, Replacer Replace);
+	private sealed record Detector(string Name, Regex Pattern, Replacer Replace, SearchValues<string> Trigger);
+
+	// Every trigger is a literal that each match of its pattern must contain, so a text without it cannot match and the regex is skipped.
+	// The scan with SearchValues is vectorized; the credential pattern alone cost about 80 percent of the redaction time before.
+	private static SearchValues<string> Literals(StringComparison comparison, params string[] values) => SearchValues.Create(values, comparison);
+
+	// The pattern ignores case, and the regex case table maps k to the Kelvin sign (U+212A) and i to U+0130 as well. Ordinal ignore-case does not,
+	// so the keywords list these variants too. Without them a text like "to\u212Aen=..." would pass the pattern but not the trigger.
+	private static SearchValues<string> CredentialTrigger()
+	{
+		var words = new List<string> { "password", "passwd", "pwd", "secret", "token", "to\u212Aen" };
+		foreach (var first in new[] { "api", "ap\u0130", "access" })
+		{
+			foreach (var separator in new[] { "", "_", "-" })
+			{
+				foreach (var last in new[] { "key", "\u212Aey" })
+				{
+					words.Add(first + separator + last);
+				}
+			}
+		}
+
+		return Literals(StringComparison.OrdinalIgnoreCase, [.. words]);
+	}
 
 	private static string WholeMatch(Match match, string placeholder) => placeholder;
 
@@ -35,14 +59,14 @@ public static partial class SecretRedactor
 	// Order matters: a specific detector runs before the generic one.
 	private static readonly Detector[] Detectors =
 	[
-		new("private-key", PrivateKeyPattern(), WholeMatch),
-		new("aws-access-key", AwsAccessKeyPattern(), WholeMatch),
-		new("github-token", GitHubTokenPattern(), WholeMatch),
-		new("slack-token", SlackTokenPattern(), WholeMatch),
-		new("api-key", ApiKeyPattern(), WholeMatch),
-		new("bearer-token", BearerTokenPattern(), WholeMatch),
-		new("jwt", JwtPattern(), WholeMatch),
-		new("credential-assignment", CredentialAssignmentPattern(), ValueOnly),
+		new("private-key", PrivateKeyPattern(), WholeMatch, Literals(StringComparison.Ordinal, "-----BEGIN ")),
+		new("aws-access-key", AwsAccessKeyPattern(), WholeMatch, Literals(StringComparison.Ordinal, "AKIA", "ASIA")),
+		new("github-token", GitHubTokenPattern(), WholeMatch, Literals(StringComparison.Ordinal, "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_")),
+		new("slack-token", SlackTokenPattern(), WholeMatch, Literals(StringComparison.Ordinal, "xoxa-", "xoxb-", "xoxp-", "xoxr-", "xoxs-")),
+		new("api-key", ApiKeyPattern(), WholeMatch, Literals(StringComparison.Ordinal, "sk-")),
+		new("bearer-token", BearerTokenPattern(), WholeMatch, Literals(StringComparison.OrdinalIgnoreCase, "bearer")),
+		new("jwt", JwtPattern(), WholeMatch, Literals(StringComparison.Ordinal, "eyJ")),
+		new("credential-assignment", CredentialAssignmentPattern(), ValueOnly, CredentialTrigger()),
 	];
 
 	/// <summary>The names of all detectors, in the order that they run.</summary>
@@ -58,6 +82,9 @@ public static partial class SecretRedactor
 		var current = text;
 		foreach (var detector in Detectors)
 		{
+			if (!current.AsSpan().ContainsAny(detector.Trigger))
+				continue;
+
 			var count = 0;
 			var placeholder = $"[REDACTED:{detector.Name}]";
 			var next = detector.Pattern.Replace(current, match =>

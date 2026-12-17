@@ -152,6 +152,10 @@
 		root.style.setProperty("--text", resolved["--text-primary"]);
 		root.style.setProperty("--muted", resolved["--text-muted"]);
 		root.dataset.hasBackdrop = hasBackdrop ? "true" : "false";
+		var themeColorMetas = document.querySelectorAll('meta[name="theme-color"]');
+		for (var k = 0; k < themeColorMetas.length; k++) {
+			themeColorMetas[k].setAttribute("content", resolved["--bg-surface"]);
+		}
 	} catch (_err) {
 		// Keep default stylesheet fallbacks if bootstrap fails.
 	}

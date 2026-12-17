@@ -188,6 +188,21 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<MigrationRecordCounts>(MigrationRpc.CopyMigrationBundleMethod, new MigrationBundleRequest(bundle), cancellationToken)
 		?? throw new HttpStoreProtocolException(MigrationRpc.CopyMigrationBundleMethod, "the result is empty.");
 
+	/// <summary>The tenant-level data of the Git mirror: themes, canvas scripts, background images, and the tenant-level contexts with their terms.</summary>
+	public async Task<TenantArchiveContent> ExportTenantContentAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantArchiveContent>(MigrationRpc.ExportTenantContentMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.ExportTenantContentMethod, "the result is empty.");
+
+	/// <summary>A dry run of the restore of the tenant-level data: the same checks and writes, rolled back. It throws the error that the restore would throw.</summary>
+	public async Task<TenantContentCounts> CheckTenantContentAsync(TenantArchiveContent tenant, CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantContentCounts>(MigrationRpc.CheckTenantContentMethod, new TenantContentRequest(tenant), cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.CheckTenantContentMethod, "the result is empty.");
+
+	/// <summary>Restores the tenant-level data into a tenant that has none and returns the counts.</summary>
+	public async Task<TenantContentCounts> RestoreTenantContentAsync(TenantArchiveContent tenant, CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantContentCounts>(MigrationRpc.RestoreTenantContentMethod, new TenantContentRequest(tenant), cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.RestoreTenantContentMethod, "the result is empty.");
+
 	/// <summary>The record count of every feature.</summary>
 	public async Task<MigrationRecordCounts> CountMigrationRecordsAsync(CancellationToken cancellationToken = default) =>
 		await CallAsync<MigrationRecordCounts>(MigrationRpc.CountMigrationRecordsMethod, null, cancellationToken)

@@ -99,7 +99,8 @@ public sealed record HistoryEntryRecord(
 	string? Type,
 	string Status,
 	string? ParentId,
-	string CreatedAt);
+	string CreatedAt,
+	string? OlderVersionsNote = null);
 
 /// <summary>An entity as it was at one revision, with the head revision it was read against.</summary>
 public sealed record MaterializedEntityRevision(

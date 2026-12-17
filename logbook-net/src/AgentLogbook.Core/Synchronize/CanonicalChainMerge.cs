@@ -469,6 +469,11 @@ public static class CanonicalChainMerge
 	private static JsonObject Walk(
 		JsonObject headState, int headRevision, int targetRevision, IReadOnlyList<CanonicalDelta> deltas, RevisionPatchRecordKind kind, string label)
 	{
+		if (deltas.Any(delta => delta.Revision < 1))
+		{
+			throw new SynchronizeException($"Broken delta chain for {label}: a delta has a revision below 1.");
+		}
+
 		var registry = ReversePatchRegistry.For(kind);
 		var byRevision = deltas.GroupBy(delta => delta.Revision).ToDictionary(group => group.Key, group => group.First());
 		var state = headState;
@@ -481,7 +486,7 @@ public static class CanonicalChainMerge
 
 			try
 			{
-				state = ReverseFieldPatch.Apply(state, new ReverseFieldPatchTransition(delta.PatchFormat, delta.ReversePatch, delta.SourceHash, delta.TargetHash), registry);
+				state = ReverseFieldPatch.Apply(state, new ReverseFieldPatchTransition(delta.PatchFormat, delta.ReversePatch), registry);
 			}
 			catch (ReversePatchException exception)
 			{
@@ -489,9 +494,17 @@ public static class CanonicalChainMerge
 			}
 		}
 
-		if (targetRevision > 1 && !byRevision.ContainsKey(targetRevision))
+		// The step of the target revision itself is not needed: the state of the target revision is built from the steps above it.
+		// A history that ends above revision 1 is valid, but a gap between the head and the oldest step is not.
+		if (byRevision.Count > 0)
 		{
-			throw new SynchronizeException($"Broken delta chain for {label}: delta for revision {targetRevision} is missing.");
+			for (var revision = byRevision.Keys.Min(); revision <= headRevision; revision++)
+			{
+				if (!byRevision.ContainsKey(revision))
+				{
+					throw new SynchronizeException($"Broken delta chain for {label}: delta for revision {revision} is missing.");
+				}
+			}
 		}
 
 		return state;

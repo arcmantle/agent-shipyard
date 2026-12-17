@@ -169,7 +169,7 @@ public sealed class LocalApiHost : IForegroundHost
 				new ApiHostOptions
 				{
 					AuthProvider = auth,
-					GitMirror = mirrorStores is null ? null : Mirror.GitMirrorScheduleOptions.ForLocalHost(folder, mirrorStores, auth.Identity),
+					GitMirror = mirrorStores is null ? null : Mirror.GitMirrorScheduleOptions.ForLocalHost(folder, mirrorStores, auth.Identity, tenantRouter),
 					DataSource = tenantRouter?.DefaultDataSource,
 					Stores = tenantRouter?.Stores ?? backend?.Stores,
 					DirectQueryStore = tenantRouter?.DirectQueryStore ?? backend?.DirectQueryStore,

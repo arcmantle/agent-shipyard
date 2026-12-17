@@ -55,6 +55,36 @@ public class PostgresMigrationTests
 	}
 
 	[Test]
+	public async Task The_migration_that_drops_the_hash_columns_keeps_the_old_rows_readable()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		var before = new PostgresMigrationChain([.. Current.TakeWhile(migration => migration.Id != PostgresSchemaInitializer.DropRevisionHashesId)]);
+		await database.InitializeAsync(before);
+		await database.ExecuteAsync(
+			"""
+			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, source_hash, target_hash, restored_from_revision, created_at)
+			VALUES ('old-2', 'tenant-old', '11111111-1111-4111-8111-111111111111', 'entity', 'entity:22222222-2222-4222-8222-222222222222', 2, 'alice', 1, '\x0102'::bytea,
+				decode(repeat('ab', 32), 'hex'), decode(repeat('cd', 32), 'hex'), NULL, '2026-01-02T00:00:00.000Z'),
+				('old-1', 'tenant-old', '11111111-1111-4111-8111-111111111111', 'entity', 'entity:22222222-2222-4222-8222-222222222222', 1, 'alice', 1, '\x'::bytea,
+				decode(repeat('cd', 32), 'hex'), decode(repeat('cd', 32), 'hex'), NULL, '2026-01-01T00:00:00.000Z')
+			""");
+
+		var result = await database.InitializeAsync();
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		await Assert.That(await database.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_name = 'revision_entries' AND column_name LIKE '%hash%'")).IsEmpty();
+		await Assert.That(await database.ColumnAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'revision_entries'::regclass AND conname LIKE '%hash%'")).IsEmpty();
+		await Assert.That(await database.ColumnAsync("SELECT id || ':' || revision || ':' || author || ':' || patch_format || ':' || encode(reverse_patch, 'hex') FROM revision_entries ORDER BY revision"))
+			.IsEquivalentTo(["old-1:1:alice:1:", "old-2:2:alice:1:0102"]);
+		await Assert.That(await database.LedgerAsync()).Contains(PostgresSchemaInitializer.DropRevisionHashesId);
+		await database.ExecuteAsync(
+			"""
+			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, restored_from_revision, created_at)
+			VALUES ('new-3', 'tenant-old', '11111111-1111-4111-8111-111111111111', 'entity', 'entity:22222222-2222-4222-8222-222222222222', 3, 'alice', 1, '\x'::bytea, NULL, '2026-01-03T00:00:00.000Z')
+			""");
+	}
+
+	[Test]
 	public async Task An_upgrade_from_a_middle_ledger_applies_only_the_missing_migrations()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();

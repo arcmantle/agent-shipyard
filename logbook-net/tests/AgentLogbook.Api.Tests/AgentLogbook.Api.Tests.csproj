@@ -7,6 +7,7 @@
     <PackageReference Include="TUnit" />
     <Compile Include="../Shared/Snapshot.cs" Link="Shared/Snapshot.cs" />
     <Compile Include="../Shared/SnapshotOrphanTests.cs" Link="Shared/SnapshotOrphanTests.cs" />
+    <Compile Include="../Shared/TenantFixture.cs" Link="Shared/TenantFixture.cs" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <ProjectReference Include="../../src/AgentLogbook.Api/AgentLogbook.Api.csproj" />
   </ItemGroup>

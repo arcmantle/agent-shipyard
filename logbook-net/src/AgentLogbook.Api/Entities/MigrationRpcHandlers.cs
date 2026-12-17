@@ -23,6 +23,19 @@ internal static class MigrationRpcHandlers
 			var bundle = MigrationBundles.Require(RelationRpcHandlers.Read<MigrationBundleRequest>(call, MigrationRpc.RestoreProjectBundleMethod).Bundle);
 			return await call.Stores.Migrations.RestoreProjectAsync(call.Identity.TenantId, MigrationBundles.AssignAuthorship(bundle), call.Identity.UserName, call.CancellationToken);
 		})
+		.Add(MigrationRpc.ExportTenantContentMethod, async call => await call.Stores.Migrations.ExportTenantContentAsync(call.Identity.TenantId, call.Identity.UserName, call.CancellationToken))
+		.Add(MigrationRpc.CheckTenantContentMethod, async call =>
+		{
+			var tenant = RelationRpcHandlers.Read<TenantContentRequest>(call, MigrationRpc.CheckTenantContentMethod).Tenant
+				?? throw new SynchronizeException($"Invalid parameters for {MigrationRpc.CheckTenantContentMethod}.");
+			return await call.Stores.Migrations.CheckTenantContentAsync(call.Identity.TenantId, call.Identity.UserName, tenant, call.CancellationToken);
+		})
+		.Add(MigrationRpc.RestoreTenantContentMethod, async call =>
+		{
+			var tenant = RelationRpcHandlers.Read<TenantContentRequest>(call, MigrationRpc.RestoreTenantContentMethod).Tenant
+				?? throw new SynchronizeException($"Invalid parameters for {MigrationRpc.RestoreTenantContentMethod}.");
+			return await call.Stores.Migrations.RestoreTenantContentAsync(call.Identity.TenantId, call.Identity.UserName, tenant, call.CancellationToken);
+		})
 		.Add(MigrationRpc.CopyMigrationBundleMethod, async call =>
 		{
 			var bundle = MigrationBundles.Require(RelationRpcHandlers.Read<MigrationBundleRequest>(call, MigrationRpc.CopyMigrationBundleMethod).Bundle);

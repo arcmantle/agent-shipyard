@@ -63,7 +63,8 @@ public sealed record IssueCommentHistoryEntry(
 	bool Tombstone,
 	string Author,
 	string CreatedAt,
-	int? RestoredFromRevision);
+	int? RestoredFromRevision,
+	string? OlderVersionsNote = null);
 
 public sealed record CreateIssueCommentRequest
 {

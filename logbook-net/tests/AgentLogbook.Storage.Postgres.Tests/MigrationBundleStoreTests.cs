@@ -206,7 +206,8 @@ public class MigrationBundleStoreTests
 
 		await Assert.That(Assert.Throws<SynchronizeException>(() => ProjectBundle.Validate(tamperedHash, projectId))!.Message).StartsWith("Archive content hash mismatch: ");
 		await Assert.That(Assert.Throws<SynchronizeException>(() => ProjectBundle.Validate(gap, projectId))!.Message).StartsWith("Archive revision gap: ");
-		await Assert.That(Assert.Throws<SynchronizeException>(() => ProjectBundle.Validate(missingBaseline, projectId))!.Message).StartsWith("Archive history is incomplete: ");
+		// A record with no history steps is valid: older versions are not available.
+		ProjectBundle.Validate(missingBaseline, projectId);
 		await Assert.That(Assert.Throws<SynchronizeException>(() => ProjectBundle.Validate(badRelation, projectId))!.Message).StartsWith("Invalid or external project relation: ");
 		await Assert.That(Assert.Throws<SynchronizeException>(() => ProjectBundle.Validate(foreignSettings, projectId))!.Message).IsEqualTo("Archive settings or drafts belong to another project.");
 		await Assert.That(two!.Message).IsEqualTo("A project archive must contain exactly one project.");

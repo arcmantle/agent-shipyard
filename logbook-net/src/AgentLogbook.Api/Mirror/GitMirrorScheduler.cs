@@ -27,52 +27,84 @@ internal sealed class GitMirrorScheduleOptions
 	/// <summary>The time between two checks. Each check reads the settings again.</summary>
 	public TimeSpan CheckInterval { get; init; } = TimeSpan.FromSeconds(30);
 
-	/// <summary>
-	/// Tells whether the host has more than one local tenant. The scheduler exports the default tenant only (it runs outside any request),
-	/// so it logs a warning once a day when this gives true. Null means one tenant.
-	/// </summary>
-	public Func<bool>? HasMoreThanOneTenant { get; init; }
-
 	/// <summary>Waits between checks. Null uses <see cref="Clock"/>. A test gives a function that moves its fake clock.</summary>
 	public Func<TimeSpan, CancellationToken, Task>? Delay { get; init; }
 
-	/// <summary>The options for the Local API host: the run exports the tenant of the single-tenant path and mirrors it with git.</summary>
-	public static GitMirrorScheduleOptions ForLocalHost(ShipyardLogbookFolder folder, ILogbookStores stores, ApiIdentity identity)
+	/// <summary>
+	/// The options for the Local API host: each run exports every registered local tenant and mirrors them with git, in one commit.
+	/// The list of tenants is read at the start of each run, so a tenant that was added or removed between two runs counts at once.
+	/// Without a <paramref name="router"/> (a host with one database) the run mirrors the one tenant.
+	/// </summary>
+	public static GitMirrorScheduleOptions ForLocalHost(ShipyardLogbookFolder folder, ILogbookStores stores, ApiIdentity identity, LocalTenantRouter? router = null) =>
+		ForLocalHost(
+			folder,
+			stores,
+			identity,
+			() => router is null ? [LocalTenantRegistry.DefaultTenantName] : router.Registry.Tenants.Select(tenant => tenant.Name).ToList(),
+			router is null ? null : router.EnsureReadyAsync);
+
+	/// <summary><paramref name="tenantNames"/> is called at the start of every run, never once for the host. <paramref name="runner"/> starts git; a test gives its own.</summary>
+	internal static GitMirrorScheduleOptions ForLocalHost(
+		ShipyardLogbookFolder folder,
+		ILogbookStores stores,
+		ApiIdentity identity,
+		Func<IReadOnlyList<string>> tenantNames,
+		Func<string, CancellationToken, Task>? ensureReady,
+		IProcessRunner? runner = null)
 	{
 		var settings = new UserSettings(folder);
 		return new GitMirrorScheduleOptions
 		{
 			Settings = settings,
-			HasMoreThanOneTenant = () => MoreThanOneTenant(folder),
 			Run = (repo, cancellationToken) =>
 			{
-				var request = new GitMirrorRequest(
-					repo,
-					Path.Combine(folder.Path, GitMirror.CloneFolderName),
-					identity.TenantId,
-					token => stores.Migrations.ExportAsync(identity.TenantId, identity.UserName, token));
-				return GitMirrorRecorder.RunAsync(new GitMirror(new ProcessRunner()), request, settings, TimeProvider.System, cancellationToken);
+				var request = CreateRequest(repo, Path.Combine(folder.Path, GitMirror.CloneFolderName), identity, stores, tenantNames(), ensureReady);
+				return GitMirrorRecorder.RunAsync(new GitMirror(runner ?? new ProcessRunner()), request, settings, TimeProvider.System, cancellationToken);
 			},
 		};
 	}
 
-	/// <summary>Reads the tenant list of the Local API settings file, read-only. A file that cannot be read counts as one tenant: the host start already checked it.</summary>
-	private static bool MoreThanOneTenant(ShipyardLogbookFolder folder)
+	/// <summary>
+	/// The request for one run: one <see cref="MirrorTenant"/> for each name. The scheduler runs outside any request, so each read enters the tenant scope
+	/// (the same scope that a request header sets) and first makes the tenant database ready. A database that cannot open fails its own tenant only.
+	/// </summary>
+	internal static GitMirrorRequest CreateRequest(
+		string repo,
+		string cloneFolder,
+		ApiIdentity identity,
+		ILogbookStores stores,
+		IReadOnlyList<string> tenantNames,
+		Func<string, CancellationToken, Task>? ensureReady)
 	{
-		try
-		{
-			return LocalTenantRegistry.Read(folder, LocalTenantRegistry.DefaultTenantName).Tenants.Count > 1;
-		}
-		catch (LocalPostgresSettingsException)
-		{
-			return false;
-		}
+		var tenants = tenantNames.Select(name => new MirrorTenant(
+			name,
+			TenantMirror.FolderFor(identity.TenantId, name),
+			async token =>
+			{
+				await EnsureAsync(name, ensureReady, token);
+				using (TenantRouteContext.Enter(name))
+				{
+					return await stores.Migrations.ExportAsync(identity.TenantId, identity.UserName, token);
+				}
+			},
+			async token =>
+			{
+				await EnsureAsync(name, ensureReady, token);
+				using (TenantRouteContext.Enter(name))
+				{
+					return await stores.Migrations.ExportTenantContentAsync(identity.TenantId, identity.UserName, token);
+				}
+			})).ToList();
+		return new GitMirrorRequest(repo, cloneFolder, tenants);
 	}
+
+	private static Task EnsureAsync(string name, Func<string, CancellationToken, Task>? ensureReady, CancellationToken token) =>
+		ensureReady is null ? Task.CompletedTask : ensureReady(name, token);
 }
 
 /// <summary>
 /// Runs the Git mirror once a day at the local time of the user settings, and catches up after a host start (ADR: scheduler in the Local API host).
-/// A run starts when all of these are true: a repository is set, the scheduled time of today has passed, no run succeeded today (local date),
+/// A run starts when all of these are true: a repository is set, the scheduled time of today has passed, no run is done today (a success, or a partial run that pushed something; local date),
 /// and this service has not already tried today at this scheduled time. A failed run is not tried again today, because the mirror already
 /// retried and said to wait for the next day. A host restart tries again. A change of the scheduled time allows a new try.
 /// </summary>
@@ -122,12 +154,12 @@ internal sealed partial class GitMirrorScheduler(GitMirrorScheduleOptions option
 
 		string? repo;
 		TimeOnly time;
-		BackupGitRunResult? last;
+		DateTimeOffset? lastDone;
 		try
 		{
 			repo = options.Settings.BackupGitRepo;
 			time = options.Settings.BackupGitTime;
-			last = options.Settings.BackupGitLastResult;
+			lastDone = options.Settings.BackupGitLastDone;
 		}
 		catch (UserSettingsException exception)
 		{
@@ -142,14 +174,10 @@ internal sealed partial class GitMirrorScheduler(GitMirrorScheduleOptions option
 
 		var zone = clock.LocalTimeZone;
 		var now = clock.GetUtcNow();
-		var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-		if (now < ScheduledInstant(today, time, zone))
-		{
-			return;
-		}
-
-		// A record of today or of a later day (the clock went back) counts as done.
-		if (last is { Succeeded: true } && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(last.At, zone).DateTime) >= today)
+		var today = GitMirrorSchedule.LocalDay(now, zone);
+		// The last done time decides, not the last result: a failed run by hand does not hide a run of today.
+		// A success, or a partial run that pushed something, counts as done for its day (also a later day, when the clock went back).
+		if (!GitMirrorSchedule.IsDue(now, time, lastDone, zone))
 		{
 			return;
 		}
@@ -157,11 +185,6 @@ internal sealed partial class GitMirrorScheduler(GitMirrorScheduleOptions option
 		if (lastAttempt is { } attempt && attempt.Day >= today && attempt.Time == time)
 		{
 			return;
-		}
-
-		if (options.HasMoreThanOneTenant?.Invoke() == true)
-		{
-			ReportProblem("More than one local tenant is configured. The daily Git mirror in the host exports the default tenant only. A run of alog backup git --now for another tenant writes to the same clone, and the next run of the other side replaces it.");
 		}
 
 		running = true;
@@ -248,20 +271,4 @@ internal sealed partial class GitMirrorScheduler(GitMirrorScheduleOptions option
 
 	[GeneratedRegex(@"://\S*@")]
 	private static partial Regex UrlUserInfo();
-
-	/// <summary>
-	/// The instant of <paramref name="time"/> on <paramref name="day"/> in <paramref name="zone"/>. A time that does not exist (the clock jumps
-	/// forward) moves to the first minute that exists, so the day is not skipped. A time that occurs twice (the clock goes back) is the first one.
-	/// </summary>
-	internal static DateTimeOffset ScheduledInstant(DateOnly day, TimeOnly time, TimeZoneInfo zone)
-	{
-		var local = day.ToDateTime(time, DateTimeKind.Unspecified);
-		while (zone.IsInvalidTime(local))
-		{
-			local = local.AddMinutes(1);
-		}
-
-		var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
-		return new DateTimeOffset(local, offset);
-	}
 }

@@ -67,4 +67,16 @@ public partial class LocalPostgresComposeTests
 
 		await Assert.That(async () => await PostgresSchemaInitializer.InitializeAsync(dataSource)).Throws<NpgsqlException>();
 	}
+
+	[Test]
+	public async Task Pool_drops_idle_connections_and_detects_dead_sockets_so_the_first_call_after_a_pause_does_not_hang()
+	{
+		var builder = LocalPostgresConnection.Parse(LocalPostgresSelection.DefaultUrl).ToConnectionStringBuilder();
+
+		await Assert.That(builder.ConnectionIdleLifetime).IsLessThanOrEqualTo(60);
+		await Assert.That(builder.ConnectionPruningInterval).IsLessThanOrEqualTo(10);
+		await Assert.That(builder.KeepAlive).IsGreaterThan(0).And.IsLessThanOrEqualTo(30);
+		await Assert.That(builder.TcpKeepAlive).IsTrue();
+		await Assert.That(builder.Timeout).IsLessThanOrEqualTo(5);
+	}
 }

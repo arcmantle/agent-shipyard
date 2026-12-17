@@ -86,34 +86,82 @@ public class EntityStoreTests
 		// The first revision is a patch from the entity to itself, so the chain has a row for every revision.
 		await Assert.That(await database.ScalarAsync<long>($"SELECT count(*) FROM revision_entries WHERE record_key = '{RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, issue.Id)}'")).IsEqualTo(1L);
 		await Assert.That(await database.ScalarAsync<long>(
-			$"SELECT count(*) FROM revision_entries WHERE record_kind = 'entity' AND revision = 1 AND author = '{user.Id}' AND patch_format = 1 AND octet_length(reverse_patch) = 0 AND source_hash = target_hash AND project_id = '{DefaultWorkspace.Project.StableId}' AND restored_from_revision IS NULL")).IsEqualTo(2L);
+			$"SELECT count(*) FROM revision_entries WHERE record_kind = 'entity' AND revision = 1 AND author = '{user.Id}' AND patch_format = 1 AND octet_length(reverse_patch) = 0 AND project_id = '{DefaultWorkspace.Project.StableId}' AND restored_from_revision IS NULL")).IsEqualTo(2L);
 	}
 
 	[Test]
-	public async Task The_first_revision_hash_is_the_hash_of_the_canonical_state_with_the_structural_parent()
+	public async Task The_first_revision_patch_rebuilds_the_state_with_the_structural_parent_and_no_hash_is_stored()
 	{
 		var (database, runtime) = await NewDatabaseAsync();
 		await using var _ = runtime;
 		var initiative = await CreateAsync(runtime, Entity("initiative", "Initiative"));
 		var issue = await CreateAsync(runtime, new CreateEntityRequest { Kind = "issue", Title = "Issue", ParentId = initiative.Id, Body = "Body", Priority = "high", Category = "technical" });
-
-		var state = new System.Text.Json.Nodes.JsonObject
+		var head = (await EntityStore.GetDetailsAsync(runtime, Tenant, null, issue.Id)).Entity;
+		await EntityStore.UpdateAsync(runtime, Tenant, null, "alice", new UpdateEntityRequest
 		{
-			["title"] = "Issue",
-			["body"] = "Body",
-			["bodySource"] = "authored",
-			["category"] = "technical",
-			["priority"] = "high",
-			["type"] = null,
-			["status"] = "todo",
-			["parentId"] = initiative.Id,
-			["tombstone"] = false,
-		};
-		var expected = ReverseFieldPatch.ComputeCanonicalStateHash(state, ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-		var stored = await database.ScalarAsync<string>(
-			$"SELECT encode(target_hash, 'hex') FROM revision_entries WHERE record_key = '{RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, issue.Id)}'");
+			EntityId = issue.Id,
+			Title = "Renamed",
+			Body = "Changed",
+			ExpectedRevision = head.Revision,
+			ExpectedContentHash = head.ContentHash,
+		});
 
-		await Assert.That(stored).IsEqualTo(expected);
+		var first = await EntityStore.MaterializeAsync(runtime, Tenant, null, new MaterializeEntityRevisionRequest(issue.Id, 1));
+
+		await Assert.That(first.Title).IsEqualTo("Issue");
+		await Assert.That(first.Body).IsEqualTo("Body");
+		await Assert.That(first.BodySource).IsEqualTo("authored");
+		await Assert.That(first.Priority).IsEqualTo("high");
+		await Assert.That(first.Category).IsEqualTo("technical");
+		await Assert.That(first.Status).IsEqualTo("todo");
+		await Assert.That(first.ParentId).IsEqualTo(initiative.Id);
+		await Assert.That(await database.ScalarAsync<long>(
+			"SELECT count(*) FROM information_schema.columns WHERE table_name = 'revision_entries' AND column_name IN ('source_hash', 'target_hash')")).IsEqualTo(0L);
+	}
+
+	[Test]
+	public async Task A_history_with_a_patch_that_cannot_be_applied_gives_the_newer_versions_and_a_statement()
+	{
+		var (database, runtime) = await NewDatabaseAsync();
+		await using var _ = runtime;
+		var issue = await CreateAsync(runtime, new CreateEntityRequest { Kind = "issue", Title = "One" });
+		var head = (await EntityStore.GetDetailsAsync(runtime, Tenant, null, issue.Id)).Entity;
+		for (var index = 2; index <= 4; index++)
+		{
+			head = await EntityStore.UpdateAsync(runtime, Tenant, null, "alice", new UpdateEntityRequest
+			{
+				EntityId = issue.Id,
+				Title = $"Title {index}",
+				ExpectedRevision = head.Revision,
+				ExpectedContentHash = head.ContentHash,
+			});
+		}
+
+		// The patch of revision 2 turns revision 2 into revision 1. A format that no code knows makes it unusable.
+		await database.ExecuteAsync(
+			$"UPDATE revision_entries SET patch_format = 99 WHERE record_key = '{RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.Entity, issue.Id)}' AND revision = 2");
+
+		var history = await EntityStore.ListHistoryAsync(runtime, Tenant, null, issue.Id);
+
+		await Assert.That(history.Select(entry => entry.Version).ToArray()).IsEquivalentTo([2, 3, 4]);
+		await Assert.That(history.Select(entry => entry.Title).ToArray()).IsEquivalentTo(["Title 2", "Title 3", "Title 4"]);
+		await Assert.That(history[0].OlderVersionsNote).StartsWith("Revision 1 and older versions are not available");
+		await Assert.That(history.Skip(1).All(entry => entry.OlderVersionsNote is null)).IsTrue();
+	}
+
+	[Test]
+	public async Task A_complete_history_has_no_statement_about_older_versions()
+	{
+		var (_, runtime) = await NewDatabaseAsync();
+		await using var _ = runtime;
+		var issue = await CreateAsync(runtime, new CreateEntityRequest { Kind = "issue", Title = "One" });
+		var head = (await EntityStore.GetDetailsAsync(runtime, Tenant, null, issue.Id)).Entity;
+		await EntityStore.UpdateAsync(runtime, Tenant, null, "alice", new UpdateEntityRequest { EntityId = issue.Id, Title = "Two", ExpectedRevision = head.Revision, ExpectedContentHash = head.ContentHash });
+
+		var history = await EntityStore.ListHistoryAsync(runtime, Tenant, null, issue.Id);
+
+		await Assert.That(history.Select(entry => entry.Version).ToArray()).IsEquivalentTo([1, 2]);
+		await Assert.That(history.All(entry => entry.OlderVersionsNote is null)).IsTrue();
 	}
 
 	[Test]

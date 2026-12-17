@@ -16,8 +16,8 @@ public class SynchronizeRpcTests
 
 	private static CanonicalChainBundle Chains() => Wire.Read<CanonicalChainBundle>($$"""
 		{"entities":[{"head":{"id":"e1","reference":"ISS1","kind":"issue","title":"Wire"},
-		"deltas":[{"id":"d2","revision":2,"author":"a","createdAt":"t","patchFormat":1,"reversePatch":"AQID","sourceHash":"s","targetHash":"t"},
-		{"id":"d1","revision":1,"author":"a","createdAt":"t","patchFormat":1,"reversePatch":"BAU=","sourceHash":"s","targetHash":"t"}]}],
+		"deltas":[{"id":"d2","revision":2,"author":"a","createdAt":"t","patchFormat":1,"reversePatch":"AQID"},
+		{"id":"d1","revision":1,"author":"a","createdAt":"t","patchFormat":1,"reversePatch":"BAU="}]}],
 		"contexts":{{Empty}},"contextTerms":{{Empty}},"issueComments":{{Empty}},"planEntries":{{Empty}},"users":{{Empty}}}
 		""");
 

@@ -9,8 +9,8 @@ using AgentLogbook.Core.Synchronize;
 namespace AgentLogbook.Core.Mirror;
 
 /// <summary>
-/// Redacts the record model of one project before the mirror archive is written, and builds the hash chain again for the redacted text.
-/// The mirror is a derived copy, so its hashes can differ from the live hashes. Live data and the normal export do not use this class.
+/// Redacts the record model of one project before the mirror archive is written, and builds the reverse patches again for the redacted text.
+/// The mirror is a derived copy, so its patches can differ from the live patches. Live data and the normal export do not use this class.
 /// </summary>
 /// <remarks>
 /// What is redacted (with <see cref="SecretRedactor"/>):
@@ -21,7 +21,7 @@ namespace AgentLogbook.Core.Mirror;
 /// the keys and string values of the issue breakdown drafts and of the project settings (JSON text; the structure stays).
 /// Not redacted: IDs, references, enums, times, relations and the user directory.
 /// A chain whose text has no secret is returned as it is. For a chain that changes, every state is redacted, the reverse patches are made again
-/// with <see cref="ReverseFieldPatch.Create"/>, and the content hash of the head is computed again with <see cref="ProjectBundle.HeadHash(CanonicalEntityHead)"/>,
+/// with <see cref="ReverseFieldPatch.Create"/> (a patch holds no hash), and the content hash of the head is computed again with <see cref="ProjectBundle.HeadHash(CanonicalEntityHead)"/>,
 /// so <see cref="ProjectBundle.Validate"/> accepts the result. An instruction hash is the SHA-256 of the redacted body.
 /// </remarks>
 public static class MirrorRedaction
@@ -92,6 +92,67 @@ public static class MirrorRedaction
 			Instructions = redactedInstructions,
 		};
 		return new Result(redacted, findings.ToList());
+	}
+
+	/// <summary>The redacted tenant-level data and what was replaced. A finding names a record by its ID (never by its text) and a detector.</summary>
+	public sealed record TenantResult(TenantArchiveContent Tenant, IReadOnlyList<RedactionFinding> Findings);
+
+	/// <summary>
+	/// Redacts the tenant-level data (see <see cref="TenantContent"/>) in the same way as a project: the tenant-level context and term chains are redacted in
+	/// every revision with the patches built again, and the text of the rows is redacted: theme name, slug, tokens and canvas script parameters (JSON text, keys
+	/// and string values); canvas script name, slug, description and source; background image file name; user display name. A slug that is the same
+	/// after redaction gets <c>~2</c>, <c>~3</c> and so on (the number is never derived from the secret), so the slugs stay unique.
+	/// Not redacted: IDs, enums, numbers, times, the authentication subject of a user, and the bytes of a background image (an image is binary and no detector reads it).
+	/// </summary>
+	public static TenantResult RedactTenant(TenantArchiveContent tenant)
+	{
+		ArgumentNullException.ThrowIfNull(tenant);
+		var findings = new Counter();
+		var chains = Redact(new MigrationBundle(new CanonicalChainBundle([], tenant.Contexts, tenant.ContextTerms, [], [], [], []), [], [], [], MigrationInstructions.Empty));
+
+		string Unique(HashSet<string> used, string value)
+		{
+			var unique = value;
+			for (var number = 2; !used.Add(unique); number++)
+			{
+				unique = $"{value}~{number}";
+			}
+
+			return unique;
+		}
+
+		var scriptSlugs = new HashSet<string>(StringComparer.Ordinal);
+		var scripts = tenant.CanvasScripts.OrderBy(item => item.Id, StringComparer.Ordinal).Select(item =>
+		{
+			var name = $"canvas script {item.Id}";
+			return item with
+			{
+				Name = Plain(name, item.Name, findings)!, Slug = Unique(scriptSlugs, Plain(name, item.Slug, findings)!),
+				Description = Plain(name, item.Description, findings)!, SourceTs = Plain(name, item.SourceTs, findings)!,
+			};
+		}).ToList();
+		var themeSlugs = new HashSet<string>(StringComparer.Ordinal);
+		var themes = tenant.Themes.OrderBy(item => item.Id, StringComparer.Ordinal).Select(item =>
+		{
+			var name = $"theme {item.Id}";
+			return item with
+			{
+				Name = Plain(name, item.Name, findings)!, Slug = Unique(themeSlugs, Plain(name, item.Slug, findings)!),
+				TokensJson = Json(name, item.TokensJson, findings), CanvasScriptParamsJson = Json(name, item.CanvasScriptParamsJson, findings),
+			};
+		}).ToList();
+		var images = tenant.BackgroundImages.OrderBy(item => item.Id, StringComparer.Ordinal)
+			.Select(item => item with { FileName = Plain($"background image {item.Id}", item.FileName, findings)! }).ToList();
+		var users = tenant.Users.OrderBy(item => item.Id, StringComparer.Ordinal)
+			.Select(item => item with { DisplayName = Plain($"user {item.Id}", item.DisplayName, findings) }).ToList();
+
+		if (findings.Total == 0 && chains.Findings.Count == 0)
+		{
+			return new TenantResult(tenant, []);
+		}
+
+		var redacted = tenant with { Themes = themes, CanvasScripts = scripts, BackgroundImages = images, Contexts = chains.Bundle.Chains.Contexts, ContextTerms = chains.Bundle.Chains.ContextTerms, Users = users };
+		return new TenantResult(redacted, [.. chains.Findings, .. findings.ToList()]);
 	}
 
 	/// <summary>
@@ -167,7 +228,14 @@ public static class MirrorRedaction
 		var states = new List<JsonObject> { headState };
 		foreach (var delta in ordered)
 		{
-			states.Add(ReverseFieldPatch.Apply(states[^1], new ReverseFieldPatchTransition(delta.PatchFormat, delta.ReversePatch, delta.SourceHash, delta.TargetHash), registry));
+			try
+			{
+				states.Add(ReverseFieldPatch.Apply(states[^1], new ReverseFieldPatchTransition(delta.PatchFormat, delta.ReversePatch), registry));
+			}
+			catch (ReversePatchException exception)
+			{
+				throw new SynchronizeException($"{exception.Message} Record: {reference}, revision {delta.Revision}.");
+			}
 		}
 
 		var changed = false;
@@ -216,7 +284,7 @@ public static class MirrorRedaction
 		for (var index = 0; index < ordered.Count; index++)
 		{
 			var patch = ReverseFieldPatch.Create(redacted[index], redacted[index + 1], registry);
-			rebuilt.Add(ordered[index] with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch, SourceHash = patch.SourceHash, TargetHash = patch.TargetHash });
+			rebuilt.Add(ordered[index] with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch });
 		}
 
 		return (redacted[0], rebuilt);

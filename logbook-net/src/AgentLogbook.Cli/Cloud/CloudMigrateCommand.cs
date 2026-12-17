@@ -71,6 +71,7 @@ internal sealed class CloudMigrateCommand : EntityCommand
 			?? (identity is not null ? new ProjectMap(folder).TenantOf(identity) : null)
 			?? LocalTenantRegistry.DefaultTenantName;
 
+		using var progress = Rendering.CliProgress.Start(invocation, "Checking the saved login");
 		var savedLogins = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
 		var remote = await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken)
 			?? throw new SynchronizeException(
@@ -88,7 +89,9 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		using var local = new HttpStore(new HttpStoreOptions { BaseUrl = source.BaseUrl, BearerToken = source.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = source.Tenant });
 		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
 
+		progress.Report("Reading the data of the local tenant");
 		var bundle = await local.ExportMigrationBundleAsync(cancellationToken);
+		progress.Report("Counting the local records");
 		var localCounts = await local.CountMigrationRecordsAsync(cancellationToken);
 		var bytes = JsonTypes.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions).LongLength;
 		if (bytes > MaximumMigrationBytes)
@@ -99,14 +102,17 @@ internal sealed class CloudMigrateCommand : EntityCommand
 
 		if (dryRun)
 		{
+			progress.Dispose();
 			var preview = new CloudMigrateOutput("cloud migrate", true, destination.ServiceUrl, destination.TenantId, bytes, localCounts, null, []);
 			Print(invocation, preview, Render(preview));
 			return 0;
 		}
 
+		progress.Report("Sending the data to the cloud");
 		var cloudCounts = await cloud.ImportMigrationBundleAsync(bundle, cancellationToken);
 		var result = new CloudMigrateOutput(
 			"cloud migrate", false, destination.ServiceUrl, destination.TenantId, bytes, localCounts, cloudCounts, MigrationRecordCounts.Differences(localCounts, cloudCounts));
+		progress.Dispose();
 		PrintInline(invocation, result, Render(result));
 		return result.Mismatched.Count == 0 ? 0 : 1;
 	}

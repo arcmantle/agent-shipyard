@@ -55,9 +55,6 @@ public static partial class CanonicalChainStore
 		return CanonicalChainMerge.MeasureHistory(bundle, depths.Entity, depths.Context, depths.ContextTerm);
 	}
 
-	[GeneratedRegex("^[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
-	private static partial Regex HashPattern();
-
 	[GeneratedRegex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
 	private static partial Regex UuidPattern();
 
@@ -164,8 +161,6 @@ public static partial class CanonicalChainStore
 		public string Author { get; init; } = "";
 		public int PatchFormat { get; init; }
 		public byte[] ReversePatch { get; init; } = [];
-		public byte[] SourceHash { get; init; } = [];
-		public byte[] TargetHash { get; init; } = [];
 		public int? RestoredFromRevision { get; init; }
 		public string CreatedAt { get; init; } = "";
 	}
@@ -252,7 +247,7 @@ public static partial class CanonicalChainStore
 			var ledger = (await Query<LedgerRow>(
 				"""
 				SELECT id AS Id, record_kind AS RecordKind, record_key AS RecordKey, revision AS Revision, author AS Author, patch_format AS PatchFormat,
-					reverse_patch AS ReversePatch, source_hash AS SourceHash, target_hash AS TargetHash, restored_from_revision AS RestoredFromRevision, created_at AS CreatedAt
+					reverse_patch AS ReversePatch, restored_from_revision AS RestoredFromRevision, created_at AS CreatedAt
 				FROM revision_entries WHERE tenant_id = @tenantId ORDER BY project_id, record_kind, record_key, revision
 				""",
 				new { tenantId })).ToLookup(row => (row.RecordKind, row.RecordKey));
@@ -321,7 +316,7 @@ public static partial class CanonicalChainStore
 		}
 
 		private static CanonicalDelta ToDelta(LedgerRow row) => new(
-			row.Id, row.Revision, row.Author, row.CreatedAt, row.PatchFormat, row.ReversePatch, Convert.ToHexStringLower(row.SourceHash), Convert.ToHexStringLower(row.TargetHash))
+			row.Id, row.Revision, row.Author, row.CreatedAt, row.PatchFormat, row.ReversePatch)
 		{
 			RestoredFromRevision = row.RestoredFromRevision,
 		};
@@ -783,22 +778,17 @@ public static partial class CanonicalChainStore
 		{
 			foreach (var delta in deltas)
 			{
-				if (!HashPattern().IsMatch(delta.SourceHash) || !HashPattern().IsMatch(delta.TargetHash))
-				{
-					throw new SynchronizeException("Revision patch hash must be a lowercase 64-character hexadecimal string.");
-				}
-
 				await Execute(
 					"""
-					INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, source_hash, target_hash,
+					INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch,
 						restored_from_revision, created_at)
-					VALUES (@id, @tenantId, @projectId::uuid, @recordKind, @recordKey, @revision, @author, @patchFormat, @reversePatch, @sourceHash, @targetHash, @restoredFromRevision, @createdAt)
+					VALUES (@id, @tenantId, @projectId::uuid, @recordKind, @recordKey, @revision, @author, @patchFormat, @reversePatch, @restoredFromRevision, @createdAt)
 					ON CONFLICT (tenant_id, project_id, record_kind, record_key, revision) DO NOTHING
 					""",
 					new
 					{
 						id = delta.Id, tenantId, projectId, recordKind, recordKey, revision = delta.Revision, author = delta.Author, patchFormat = delta.PatchFormat,
-						reversePatch = delta.ReversePatch, sourceHash = Convert.FromHexString(delta.SourceHash), targetHash = Convert.FromHexString(delta.TargetHash),
+						reversePatch = delta.ReversePatch,
 						restoredFromRevision = delta.RestoredFromRevision, createdAt = delta.CreatedAt,
 					});
 			}

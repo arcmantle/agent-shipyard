@@ -8,7 +8,7 @@ using AgentLogbook.Testing;
 
 namespace AgentLogbook.Core.Tests.Synchronize;
 
-/// <summary>Archive version 2: the tenant-level section next to the project, and a reader for versions 1 and 2.</summary>
+/// <summary>Archive version 3: the tenant-level section next to the project, history steps without hashes, and the refusal of versions 1 and 2.</summary>
 public class ArchiveVersion2Tests
 {
 	private const string ScriptId = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0001";
@@ -23,7 +23,7 @@ public class ArchiveVersion2Tests
 	private static CanonicalDelta Baseline(System.Text.Json.Nodes.JsonObject state, RevisionPatchRecordKind kind)
 	{
 		var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(kind));
-		return new CanonicalDelta("5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0010", 1, UserId, Stamp, patch.PatchFormat, patch.ReversePatch, patch.SourceHash, patch.TargetHash);
+		return new CanonicalDelta("5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0010", 1, UserId, Stamp, patch.PatchFormat, patch.ReversePatch);
 	}
 
 	private static CanonicalContextChain ContextChain()
@@ -59,7 +59,7 @@ public class ArchiveVersion2Tests
 	}
 
 	[Test]
-	public async Task A_tenant_section_round_trips_themes_scripts_images_and_terms_as_version_2()
+	public async Task A_tenant_section_round_trips_themes_scripts_images_and_terms_as_version_3()
 	{
 		var output = WriteWithTenant(out var source);
 
@@ -68,8 +68,8 @@ public class ArchiveVersion2Tests
 		await Assert.That(again.Tenant).IsNotNull();
 		await Assert.That(Json(again.Tenant!)).IsEqualTo(Json(Tenant()));
 		await Assert.That(again.Tenant!.BackgroundImages.Single().Data).IsEquivalentTo(ImageBytes);
-		await Assert.That(again.Manifest.Version).IsEqualTo(2);
-		await Assert.That(JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!["version"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(again.Manifest.Version).IsEqualTo(3);
+		await Assert.That(JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!["version"]!.GetValue<int>()).IsEqualTo(3);
 		await Assert.That(JsonSerializer.Serialize(again.Bundle, RpcWire.JsonOptions)).IsEqualTo(JsonSerializer.Serialize(source.Bundle, RpcWire.JsonOptions));
 	}
 
@@ -90,7 +90,7 @@ public class ArchiveVersion2Tests
 	}
 
 	[Test]
-	public async Task A_write_without_a_tenant_section_stays_version_1()
+	public async Task A_write_without_a_tenant_section_is_version_3_with_no_tenant()
 	{
 		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		var output = Path.Combine(Directory.CreateTempSubdirectory("logbook-archive-v1-").FullName, "written");
@@ -98,28 +98,28 @@ public class ArchiveVersion2Tests
 		ProjectArchive.Write(source.Bundle, source.Manifest.ProjectId, output, Path.GetTempPath(), includeInstructions: false, force: false);
 		var again = ProjectArchive.Read(output);
 
-		await Assert.That(JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!["version"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!["version"]!.GetValue<int>()).IsEqualTo(3);
 		await Assert.That(again.Tenant).IsNull();
-		await Assert.That(again.Manifest.Version).IsEqualTo(1);
+		await Assert.That(again.Manifest.Version).IsEqualTo(3);
 		await Assert.That(Directory.Exists(Path.Combine(output, "tenant"))).IsFalse();
 	}
 
 	[Test]
-	public async Task The_version_1_fixture_imports_without_error()
+	public async Task The_version_3_fixture_imports_without_error()
 	{
 		var archive = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 
-		await Assert.That(archive.Manifest.Version).IsEqualTo(1);
+		await Assert.That(archive.Manifest.Version).IsEqualTo(3);
 		await Assert.That(archive.Tenant).IsNull();
 		await Assert.That(archive.Bundle.Chains.Entities.Count).IsEqualTo(4);
 	}
 
 	[Test]
-	public async Task The_version_2_fixture_imports_without_error()
+	public async Task The_version_3_fixture_with_a_tenant_section_imports_without_error()
 	{
-		var archive = ProjectArchive.Read(ProjectArchiveFixture.Unpack("project-archive-v2.json"));
+		var archive = ProjectArchive.Read(ProjectArchiveFixture.Unpack("project-archive-tenant.json"));
 
-		await Assert.That(archive.Manifest.Version).IsEqualTo(2);
+		await Assert.That(archive.Manifest.Version).IsEqualTo(3);
 		await Assert.That(archive.Bundle.Chains.Entities.Count).IsEqualTo(4);
 		await Assert.That(archive.Tenant!.Themes.Count).IsEqualTo(1);
 		await Assert.That(archive.Tenant.CanvasScripts.Single().SourceTs).IsEqualTo("export default () => {};\n");
@@ -129,9 +129,9 @@ public class ArchiveVersion2Tests
 
 	[Test]
 	[Arguments(0)]
-	[Arguments(3)]
+	[Arguments(4)]
 	[Arguments(99)]
-	public async Task An_unknown_version_is_refused_with_the_supported_versions(int version)
+	public async Task An_unknown_version_is_refused_with_the_supported_version(int version)
 	{
 		var root = Directory.CreateTempSubdirectory("logbook-archive-unknown-").FullName;
 		File.WriteAllText(Path.Combine(root, "manifest.json"), $$"""{"format":"agent-logbook-project","version":{{version}}}""");
@@ -140,7 +140,21 @@ public class ArchiveVersion2Tests
 
 		await Assert.That(failure.Message).IsEqualTo(version < 1
 			? "Invalid project archive: manifest.json: expected the format \"agent-logbook-project\" and a positive integer version."
-			: $"Unsupported project archive version: {version}. Supported versions: 1, 2.");
+			: $"Unsupported project archive version: {version}. Supported version: 3.");
+	}
+
+	[Test]
+	[Arguments(1)]
+	[Arguments(2)]
+	public async Task An_archive_of_version_1_or_2_is_refused_with_a_message_that_says_to_export_again_from_the_database(int version)
+	{
+		var root = Directory.CreateTempSubdirectory("logbook-archive-old-").FullName;
+		File.WriteAllText(Path.Combine(root, "manifest.json"), $$"""{"format":"agent-logbook-project","version":{{version}}}""");
+
+		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(root));
+
+		await Assert.That(failure.Message).IsEqualTo(
+			$"Unsupported project archive version: {version}. Archive versions 1 and 2 cannot be read: their history steps hold hashes that are no longer used. Export the project again from the database. Supported version: 3.");
 	}
 
 	[Test]
@@ -200,22 +214,18 @@ public class ArchiveVersion2Tests
 	}
 
 	[Test]
-	public async Task The_tenant_member_is_refused_in_version_1_and_optional_in_version_2()
+	public async Task The_tenant_member_is_optional_in_version_3()
 	{
 		var output = WriteWithTenant(out _);
 		var path = Path.Combine(output, "manifest.json");
 		var manifest = JsonNode.Parse(File.ReadAllText(path))!;
-		manifest["version"] = 1;
-		File.WriteAllText(path, manifest.ToJsonString());
-		var withTenantInV1 = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output));
-		manifest["version"] = 2;
 		manifest.AsObject().Remove("tenant");
 		File.WriteAllText(path, manifest.ToJsonString());
-		var v2WithoutTenant = ProjectArchive.Read(output);
 
-		await Assert.That(withTenantInV1.Message).IsEqualTo("Invalid project archive: manifest.json.tenant: unrecognized member.");
-		await Assert.That(v2WithoutTenant.Tenant).IsNull();
-		await Assert.That(v2WithoutTenant.Manifest.Version).IsEqualTo(2);
+		var withoutTenant = ProjectArchive.Read(output);
+
+		await Assert.That(withoutTenant.Tenant).IsNull();
+		await Assert.That(withoutTenant.Manifest.Version).IsEqualTo(3);
 	}
 
 	private static (string Output, string Path, JsonNode Tenant) Tampered()
@@ -249,15 +259,15 @@ public class ArchiveVersion2Tests
 	}
 
 	[Test]
-	public async Task A_term_with_a_missing_history_is_refused()
+	public async Task A_term_with_no_history_steps_is_accepted_because_older_versions_are_only_not_available()
 	{
 		var (output, path, tenant) = Tampered();
 		tenant["chains"]!["contextTerms"]![0]!["deltas"] = new JsonArray();
 		File.WriteAllText(path, tenant.ToJsonString());
 
-		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output));
+		var archive = ProjectArchive.Read(output);
 
-		await Assert.That(failure.Message).IsEqualTo("Invalid tenant archive: Archive history is incomplete: TERM_SHARED.");
+		await Assert.That(archive.Tenant!.ContextTerms.Single().Deltas.Count).IsEqualTo(0);
 	}
 
 	[Test]

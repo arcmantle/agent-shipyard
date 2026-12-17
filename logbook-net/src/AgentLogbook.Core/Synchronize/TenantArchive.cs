@@ -34,7 +34,7 @@ public sealed record ArchiveCanvasScript(string Id, string Name, string Slug, st
 public sealed record ArchiveBackgroundImage(string Id, string FileName, string ContentType, string CreatedAt, byte[] Data);
 
 /// <summary>
-/// The tenant-level section of archive version 2: themes, canvas scripts, background images, and the tenant-level context terms with their contexts.
+/// The tenant-level section of archive version 3: themes, canvas scripts, background images, and the tenant-level context terms with their contexts.
 /// Settings of a user and the list of projects are not part of it.
 /// </summary>
 public sealed record TenantArchiveContent(
@@ -53,6 +53,11 @@ public static class TenantArchive
 {
 	public const string Folder = "tenant";
 	public const string IndexFile = "tenant/tenant.json";
+
+	/// <summary>The size limits of the Theme Studio tables (the same values as <c>ThemeStudio.ThemeLimits</c>). A read of a folder refuses a larger or an empty file, so a restore does not fail in the database.</summary>
+	public const int MaxImageBytes = 5 * 1024 * 1024;
+
+	public const int MaxScriptBytes = 512 * 1024;
 
 	private const string ScriptFolder = "tenant/canvasScripts/";
 	private const string ImageFolder = "tenant/backgrounds/";
@@ -257,6 +262,19 @@ public static class TenantArchive
 			if (!ImageExtensions.ContainsKey(image.ContentType))
 			{
 				throw new ArchiveException($"Unsupported background image type: {image.ContentType}.");
+			}
+
+			if (image.Data.Length == 0 || image.Data.Length > MaxImageBytes)
+			{
+				throw new ArchiveException($"The background image {image.Id} must have 1 to {MaxImageBytes} bytes.");
+			}
+		}
+
+		foreach (var script in tenant.CanvasScripts)
+		{
+			if (Utf8.GetByteCount(script.SourceTs) > MaxScriptBytes)
+			{
+				throw new ArchiveException($"The canvas script {script.Id} is larger than {MaxScriptBytes} bytes.");
 			}
 		}
 

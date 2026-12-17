@@ -460,8 +460,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "",
-					"sourceHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -508,8 +506,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0101080102050301540104",
-					"sourceHash": "11168984b80b18e0b2fe6fc51460368da0a38e16b0ce709c079e3916c659f8f8",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -556,8 +552,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0201050101040206",
-					"sourceHash": "441b68a2759421d6bf5bdba0488e36447412bdd91c36921550124579381a6d7b",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -604,8 +598,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "04020622746f646f22",
-					"sourceHash": "f125b826a4eaf092868c7d4672dd8c535c4218b61b26a56aa08a0eb7072a4d8b",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -652,8 +644,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0502046e756c6c",
-					"sourceHash": "5b953df68f3ed61cd406810193b11a7d7bdc648ff429f2643c69bb41d17a4733",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -700,8 +690,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "06020566616c7365",
-					"sourceHash": "78456f3efb8f61e041c8d9d8d60374fab2376ceb5e79aa783e5a3ab7f04377f8",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -748,8 +736,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0702046e756c6c0802046e756c6c0902046e756c6c",
-					"sourceHash": "fc51a64d68e2f315f94bcf5857eeb3a7d4e29a442eeb5c887070960d0e1cf7dc",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -796,8 +782,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0101080104055469746c65020107010404426f647903020a22617574686f7265642204020622746f646f220502046e756c6c06020566616c73650702046e756c6c0802046e756c6c0902046e756c6c",
-					"sourceHash": "17ff641dd2e5cba5b4e35feda4c79688a08313a9cadb932e8e033ab944f9f49e",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -844,8 +828,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "01010501010902050201050101020202",
-					"sourceHash": "ac751ef338bf3cb7bfcd289b3654ccca2edaa74096b7796ad3db0fb269234cf4",
-					"targetHash": "4d98f65783ce08afe48c88f73b47d0b050a2b489caf03dccfa84e371ff60a25a",
 					"applied": {
 						"title": "日本語",
 						"body": "é",
@@ -892,8 +874,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0101080103055469746c65020107010304426f6479",
-					"sourceHash": "2caec2c6d8d40056e9e2fc2b7809d5e2b9c0c9cd69f441ff2e3b7b4693736aa8",
-					"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96",
 					"applied": {
 						"title": "Title",
 						"body": "Body",
@@ -940,8 +920,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "020106010188270201",
-					"sourceHash": "40a741acfbed0d31ba986120437b018f6e4b82b2dafbf7466cb2176fc35e316d",
-					"targetHash": "233e69611e8bf8cb1b8e5003dcfe0196e4703192ad2061318213ad740743caa5",
 					"applied": {
 						"title": "Title",
 						"body": "line of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of text\nline of ",
@@ -974,8 +952,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "02010a010108020303036f6e65",
-					"sourceHash": "d4fa3234754af4fb3b708619df3987e0dc280f698f0f52932e995802b4032a7f",
-					"targetHash": "f8ed2690b39a694264af9c945443af625986bc1e03c5bcc7bb814235be0230f2",
 					"applied": {
 						"title": "T",
 						"summary": "Summary one"
@@ -1001,8 +977,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "010105010402543102010401030153",
-					"sourceHash": "2736b1e9831ba22a096a93a374b152e95c2470e1c52491d796ce54567ad954b0",
-					"targetHash": "13079cfc185cc585daf989a01907adbfd00992171076dd1528efa85515d6b329",
 					"applied": {
 						"title": "T1",
 						"summary": "S"
@@ -1032,8 +1006,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0101060104036f6c64",
-					"sourceHash": "5361375c67ab8bb62fbcc2bd14b5369ce0001e9b821e8ec5750e8cd5f2c7a3eb",
-					"targetHash": "dcfdf44335beda7171deb960c7b500b70a4b00ead98556d55c819595253b33ab",
 					"applied": {
 						"term": "t",
 						"definition": "old",
@@ -1070,8 +1042,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0202055b2261225d",
-					"sourceHash": "0ca31af528ba2880e57e895c2ae508ecd96de9da3251306b5a71414e7840b4b9",
-					"targetHash": "0217604b57faf0a5fda437b53be7ecf2d43fba01bd022e6e6a627edeaa90e233",
 					"applied": {
 						"term": "t",
 						"definition": "d",
@@ -1105,8 +1075,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "03020566616c73650401060104036f6c64",
-					"sourceHash": "4c421b9c69436e5ea26af711de57f06ee071ea2cb494343b27097c6b277f7a57",
-					"targetHash": "aaa3edbee038aef91faa9f230e0fb236174052671a9e38f778f0c348e91fe2b8",
 					"applied": {
 						"term": "old",
 						"definition": "d",
@@ -1138,8 +1106,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "01010501040262310202025b5d",
-					"sourceHash": "3166a1c8a1f34e8eb1457fee05c566641dea591945bd41cea7c3349177f7111d",
-					"targetHash": "26d6a5097686480449ad98751c10cd064e30f387d0317a3c65ea56845e6a080e",
 					"applied": {
 						"body": "b1",
 						"referencedIssueIds": [],
@@ -1168,8 +1134,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "03020566616c7365",
-					"sourceHash": "1b5d0c384703de12be5ed0e836ae18471a165fcf621e84bb787aa1a43562db19",
-					"targetHash": "d78cac0add2a9a6284ce0e80595c7dd2bafed745d1c69bd5c613bcbe20ed3de4",
 					"applied": {
 						"body": "b",
 						"referencedIssueIds": [],
@@ -1204,8 +1168,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0201060104036f6c6403020422696e22",
-					"sourceHash": "a9d8963871aacfee551f740de557bb78c1a638c134bed74d34afffa5939c8d7f",
-					"targetHash": "cf6db67875e4ea2242864ea2e665c1217ee3ed04341b20921d41eca6deeb6cb2",
 					"applied": {
 						"role": "scope",
 						"body": "old",
@@ -1248,8 +1210,6 @@
 				"value": {
 					"patchFormat": 1,
 					"reversePatch": "0102072273636f70652203020422696e220402025b5d0502025b5d06020566616c7365",
-					"sourceHash": "664fafbb4b7a507cb068c5c8a6372915c856aa1a0117441bca7903a96b06c458",
-					"targetHash": "973e31c69f6f22f6baaf593b28fc983190b70a3f04207dafd96ed3072e2e480b",
 					"applied": {
 						"role": "scope",
 						"body": "b",
@@ -1259,56 +1219,6 @@
 						"tombstone": false
 					}
 				}
-			}
-		},
-		{
-			"name": "source hash mismatch",
-			"behavior": "apply-reverse-field-patch",
-			"input": {
-				"registry": "entity",
-				"successor": {
-					"title": "New",
-					"body": "Body",
-					"bodySource": "authored",
-					"status": "todo",
-					"parentId": null,
-					"tombstone": false,
-					"category": null,
-					"priority": null,
-					"type": null
-				},
-				"patchFormat": 1,
-				"reversePatch": "0101080104055469746c65",
-				"sourceHash": "0000000000000000000000000000000000000000000000000000000000000000",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
-			},
-			"expected": {
-				"error": "Broken reverse field patch chain: source hash mismatch."
-			}
-		},
-		{
-			"name": "target hash mismatch",
-			"behavior": "apply-reverse-field-patch",
-			"input": {
-				"registry": "entity",
-				"successor": {
-					"title": "New",
-					"body": "Body",
-					"bodySource": "authored",
-					"status": "todo",
-					"parentId": null,
-					"tombstone": false,
-					"category": null,
-					"priority": null,
-					"type": null
-				},
-				"patchFormat": 1,
-				"reversePatch": "0101080104055469746c65",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0000000000000000000000000000000000000000000000000000000000000000"
-			},
-			"expected": {
-				"error": "Broken reverse field patch chain: target hash mismatch."
 			}
 		},
 		{
@@ -1328,41 +1238,14 @@
 					"type": null
 				},
 				"patchFormat": 2,
-				"reversePatch": "0101080104055469746c65",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
+				"reversePatch": "0101080104055469746c65"
 			},
 			"expected": {
 				"error": "Unsupported reverse field patch format 2."
 			}
 		},
 		{
-			"name": "successor does not match source hash",
-			"behavior": "apply-reverse-field-patch",
-			"input": {
-				"registry": "entity",
-				"successor": {
-					"title": "Other",
-					"body": "Body",
-					"bodySource": "authored",
-					"status": "todo",
-					"parentId": null,
-					"tombstone": false,
-					"category": null,
-					"priority": null,
-					"type": null
-				},
-				"patchFormat": 1,
-				"reversePatch": "0101080104055469746c65",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
-			},
-			"expected": {
-				"error": "Broken reverse field patch chain: source hash mismatch."
-			}
-		},
-		{
-			"name": "unknown field id",
+			"name": "unknown field id is ignored",
 			"behavior": "apply-reverse-field-patch",
 			"input": {
 				"registry": "entity",
@@ -1378,12 +1261,20 @@
 					"type": null
 				},
 				"patchFormat": 1,
-				"reversePatch": "630100",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
+				"reversePatch": "630100"
 			},
 			"expected": {
-				"error": "Malformed reverse field patch: unknown field 99."
+				"value": {
+					"title": "New",
+					"body": "Body",
+					"bodySource": "authored",
+					"status": "todo",
+					"parentId": null,
+					"tombstone": false,
+					"category": null,
+					"priority": null,
+					"type": null
+				}
 			}
 		},
 		{
@@ -1403,9 +1294,7 @@
 					"type": null
 				},
 				"patchFormat": 1,
-				"reversePatch": "0101080104055469746c650101080104055469746c65",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
+				"reversePatch": "0101080104055469746c650101080104055469746c65"
 			},
 			"expected": {
 				"error": "Malformed reverse field patch: duplicate field 1."
@@ -1428,9 +1317,7 @@
 					"type": null
 				},
 				"patchFormat": 1,
-				"reversePatch": "040209",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
+				"reversePatch": "040209"
 			},
 			"expected": {
 				"error": "Malformed reverse field patch: payload is out of range."
@@ -1453,12 +1340,93 @@
 					"type": null
 				},
 				"patchFormat": 1,
-				"reversePatch": "010900",
-				"sourceHash": "28cbde80d510849d38575a5167f13764f2ee83626193f1affea3e2ddfd049b01",
-				"targetHash": "0bd93e1aacb62fd504e89430040c37d6e6341deef9a87e72afa4f99a088e6c96"
+				"reversePatch": "010900"
 			},
 			"expected": {
 				"error": "Malformed reverse field patch: unknown encoding 9."
+			}
+		},
+		{
+			"name": "old step of a 6-field state: new fields stay empty",
+			"behavior": "apply-reverse-field-patch",
+			"input": {
+				"registry": "entity",
+				"successor": {
+					"title": "New title",
+					"body": "Body",
+					"bodySource": "authored",
+					"status": "todo",
+					"parentId": null,
+					"tombstone": false
+				},
+				"patchFormat": 1,
+				"reversePatch": "0101080102050301540104"
+			},
+			"expected": {
+				"value": {
+					"title": "Title",
+					"body": "Body",
+					"bodySource": "authored",
+					"status": "todo",
+					"parentId": null,
+					"tombstone": false
+				}
+			}
+		},
+		{
+			"name": "old patch with an unknown text field and a known field",
+			"behavior": "apply-reverse-field-patch",
+			"input": {
+				"registry": "entity",
+				"successor": {
+					"title": "New title",
+					"body": "Body",
+					"bodySource": "authored",
+					"status": "todo",
+					"parentId": null,
+					"tombstone": false,
+					"category": null,
+					"priority": null,
+					"type": null
+				},
+				"patchFormat": 1,
+				"reversePatch": "630102ffff0101080102050301540104"
+			},
+			"expected": {
+				"value": {
+					"title": "Title",
+					"body": "Body",
+					"bodySource": "authored",
+					"status": "todo",
+					"parentId": null,
+					"tombstone": false,
+					"category": null,
+					"priority": null,
+					"type": null
+				}
+			}
+		},
+		{
+			"name": "a patch that cannot apply: text patch reads out of range",
+			"behavior": "apply-reverse-field-patch",
+			"input": {
+				"registry": "entity",
+				"successor": {
+					"title": "New title",
+					"body": "Body",
+					"bodySource": "authored",
+					"status": "todo",
+					"parentId": null,
+					"tombstone": false,
+					"category": null,
+					"priority": null,
+					"type": null
+				},
+				"patchFormat": 1,
+				"reversePatch": "010103010163"
+			},
+			"expected": {
+				"error": "Malformed reverse text patch: source read is out of range."
 			}
 		}
 	]

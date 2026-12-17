@@ -9,7 +9,7 @@ namespace AgentLogbook.Core.Synchronize;
 public sealed class ArchiveException(string message) : Exception(message);
 
 /// <summary>
-/// The schema of the project archive format versions 1 and 2: the manifest and the structure file. A strict object refuses a member that the schema does not name. The message of a failure names the member
+/// The schema of the project archive format version 3: the manifest and the structure file. A strict object refuses a member that the schema does not name. The message of a failure names the member
 /// by its path.
 /// </summary>
 public static partial class ArchiveSchema
@@ -37,30 +37,29 @@ public static partial class ArchiveSchema
 
 	private delegate void Rule(JsonNode? value, string path);
 
-	/// <summary>Checks the manifest of a version 1 or version 2 archive and returns it. Version 2 adds the optional member <c>tenant</c>: a mirror archive has no tenant section. Only a version 2 manifest may omit <c>generatedAt</c>.</summary>
+	/// <summary>Checks the manifest of a version 3 archive and returns it. The member <c>tenant</c> is optional: a mirror archive has no tenant section. A mirror manifest omits <c>generatedAt</c>.</summary>
 	/// <exception cref="ArchiveException">The manifest does not follow the schema.</exception>
 	public static JsonObject ValidateManifest(JsonNode? manifest)
 	{
-		var version = manifest is JsonObject { } header && IsInteger(header["version"], out var number) ? number : 1;
-		var common = new[]
-		{
+		Member[] members =
+		[
 			Field("format", Literal("agent-logbook-project")),
-			Field("version", LiteralNumber(version == 2 ? 2 : 1)),
+			Field("version", LiteralNumber(3)),
 			Field("projectId", Uuid),
-			Field("generatedAt", Time, Optional: version == 2),
+			Field("generatedAt", Time, Optional: true),
 			Field("instructionsIncluded", Bool),
 			Field("documents", Arr(Obj(
 				Field("section", OneOf(Sections)),
 				Field("id", Uuid),
 				Field("file", Text(minimum: 1)),
-				Field("originalFile", Text(minimum: 1))))),
-		};
-		Member[] members = version == 2 ? [.. common, Field("tenant", Obj(Field("file", Literal("tenant/tenant.json"))), Optional: true)] : common;
+				Field("originalHash", Hash)))),
+			Field("tenant", Obj(Field("file", Literal("tenant/tenant.json"))), Optional: true),
+		];
 		Obj(members)(manifest, "manifest.json");
 		return (JsonObject)manifest!;
 	}
 
-	/// <summary>Checks the tenant file (<c>tenant/tenant.json</c>) of a version 2 archive and returns it.</summary>
+	/// <summary>Checks the tenant file (<c>tenant/tenant.json</c>) of an archive and returns it.</summary>
 	/// <exception cref="ArchiveException">The tenant file does not follow the schema.</exception>
 	public static JsonObject ValidateTenant(JsonNode? tenant)
 	{
@@ -84,7 +83,7 @@ public static partial class ArchiveSchema
 		return (JsonObject)tenant!;
 	}
 
-	/// <summary>Checks the structure file of a version 1 archive and returns it.</summary>
+	/// <summary>Checks the structure file of an archive and returns it.</summary>
 	/// <exception cref="ArchiveException">The structure does not follow the schema.</exception>
 	public static JsonObject ValidateStructure(JsonNode? structure)
 	{
@@ -142,7 +141,7 @@ public static partial class ArchiveSchema
 		};
 		var delta = Obj(
 			Field("id", Uuid), Field("revision", PositiveInt), Field("author", Text(minimum: 1)), Field("createdAt", Time), Field("patchFormat", LiteralNumber(1)),
-			Field("reversePatch", Base64), Field("sourceHash", Hash), Field("targetHash", Hash), Field("restoredFromRevision", PositiveInt, Optional: true));
+			Field("reversePatch", Base64), Field("restoredFromRevision", PositiveInt, Optional: true));
 		return Obj(Field("head", Obj([.. identity, .. head])), Field("deltas", Arr(delta)));
 	}
 

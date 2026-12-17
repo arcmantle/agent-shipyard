@@ -214,7 +214,8 @@
       "name": "import",
       "summary": "Restore a project archive to an empty destination.",
       "usage": [
-        "alog import \u003Carchive-directory\u003E [--tenant \u003Cname\u003E] [--include-instructions]"
+        "alog import \u003Carchive-directory\u003E [--tenant \u003Cname\u003E] [--include-instructions] [--tenant-folder \u003Cpath\u003E]",
+        "alog import --tenant-folder \u003Cpath\u003E [--tenant \u003Cname\u003E]"
       ]
     },
     {

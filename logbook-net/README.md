@@ -63,10 +63,110 @@ The resolver is `AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver` and 
 ## User settings and skill self-improvement
 
 - `alog settings get [name]` and `alog settings set <name> <on|off>` read and change the settings of the user. They are in `user-settings.json` in the Logbook subfolder of the Shipyard data folder, replaced in one step on each write. They follow the user across projects. A missing file or value gives the default. A broken file is reported and never replaced.
-- `alog backup git set [--repo <url>] [--time <HH:mm>]` and `alog backup git status` set up the daily Git mirror of the local data. They store `backupGitRepo` (text) and `backupGitTime` (`HH:mm`, local time, default 12:00) in `user-settings.json`; the Local API host reads the file on each check. `status` shows the settings and the last result (`backupGitLastResult`, written by the mirror run; `no run yet` until then). With no repository the mirror is off and `status` prints a suggested `gh repo create --private` line. The tool never creates the repository. `alog settings get` still lists only the on or off settings.
+- `alog backup git` sets up the daily Git mirror of the local data. See **Git mirror backup** below. `alog settings get` still lists only the on or off settings.
 - The one setting is `skillImprovement`. It is `on` by default. When it is on, the shared operating contract tells an agent that finished a skill to review the run and, if the run showed a real lesson, save one small improvement of that skill with `instruction_update` (a personal override of `skill/<name>`, with the revision check) and tell the user how to undo it. The tool does not run the review: the agent runs it as the last step of the skill, and the contract is the source of the rules. See **Skill self-improvement** in `plugin/skills/agent-logbook-operating-contract.md`.
 - `alog hook agent-stop` makes the review reliable. It is the command of an agent `Stop` hook: the host sends the event as JSON on standard input (`session_id`, `transcript_path`, `stop_hook_active`, `last_assistant_message`; camelCase names also work). The command prints `{}` (the agent finishes) or `{"decision":"block","reason":"..."}` (the agent takes one more turn and runs the review). It blocks only when `skillImprovement` is on and the transcript has a `tool_use` entry that loaded a skill (`instruction_retrieve` with key `skill/<name>`, or `alog tool instruction_retrieve` in a shell command). Text in tool results or user messages never counts. A shell command counts only when a shell would run `alog` (`ShellCommands.cs` reads quotes, comments, here-documents, pipes, `$(...)`, `bash -c` and `eval`). Text in `echo`, `grep`, a here-document or a comment does not count. It does not block when the last agent message ends with a question mark (the agent waits for the user). If the agent answers `SKILL-NOT-FINISHED` to the review prompt, the skill is asked for again at a later stop. The command remembers each skill it asked for in `hook-state/<hash>.txt` in the Logbook folder, keyed by the transcript path, and reads only the new lines of the transcript at each stop; state files older than 30 days are deleted. Any fault gives `{}` and a message on standard error, so the hook never stops the agent. The plugin ships it as `hooks/hooks.json` for Claude Code. For GitHub Copilot, add `.github/hooks/alog.json`: `{"version":1,"hooks":{"agentStop":[{"type":"command","command":"alog hook agent-stop","timeoutSec":10}]}}`. The transcript format of Copilot is not checked, so the hook can do nothing there.
 - A personal override stays when a new release ships a new default of that skill. Use the tool `instruction_inspect` with `action: "compare"` (`alog tool instruction_inspect '{"request":{"requests":[{"action":"compare","key":"<key>"}]}}'`) to see the difference, and `instruction_reset` to go back to the default.
+
+## Git mirror backup
+
+`alog backup git` keeps a daily copy of your local Agent Logbook data in a Git repository that you own. The copy is derived and redacted: text that looks like a secret is replaced before it is written (see Redaction). Use it as a second, readable backup of your projects, the shared contexts and terms, your personal instructions, and your themes, canvas scripts and background images. It is not a replacement for a database backup: it does not hold the settings of a user, and secrets are not in it. To restore from it, see "Restore from the Git mirror" in [docs/database.md](docs/database.md).
+
+### Set up
+
+```sh
+alog backup git set --repo git@github.com:me/logbook-backup.git --time 12:00
+alog backup git --now      # test the setup once
+alog backup git status
+```
+
+| Setting | Command | Notes |
+|---|---|---|
+| Repository (`backupGitRepo`) | `alog backup git set --repo <url>` | The tool never creates the repository. Create a private one first, for example `gh repo create agent-logbook-backup --private`. |
+| Time (`backupGitTime`) | `alog backup git set --time <HH:mm>` | Local time, 24 hours, two digits each. The default is `12:00`. |
+
+- Give at least one option. A value that you leave out stays as it is. The values are in `user-settings.json` in the Logbook subfolder of the Shipyard data folder.
+- There is no on or off command. The mirror is off while no repository is set, and `alog backup git set --repo` does not accept an empty value. To switch it off, remove `backupGitRepo` from `user-settings.json`.
+- Accepted repository URLs: ssh and scp style (`git@github.com:me/logbook-backup.git`, `ssh://git@host/me/repo.git`), https with no credentials (`https://github.com/me/logbook-backup.git`), and a path to a local or bare repository.
+- A URL with a user, password or token in it (for example `https://token@github.com/me/repo.git`) is refused, because the URL is stored in clear text in `user-settings.json`. Use a plain URL and let Git give the credentials. If a hand-edited value holds a credential, every output shows it masked.
+- Sign-in: an ssh URL uses your ssh key. An https URL uses your Git credential helper. For a `github.com` https URL, when your Git config has no credential helper for it, the run uses the helper of `gh auth login` (`gh auth git-credential`) for that run only, and writes nothing to your Git config. A background host needs `gh` on its `PATH`.
+
+### Daily run and manual run
+
+- The daily run is part of the Local API host (`alog start`). It works only while the host runs, and only in the local mode with no sign-in (the default local login). Nothing runs when the host is stopped.
+- The host reads the settings on each check, so a change applies with no restart. The first check is 60 seconds after the host starts, and the next checks are every 30 seconds.
+- A run starts when a repository is set, the time of today has passed, and no run is done today (local date). A run is done when it succeeded, or when it was partial (it pushed what it could and skipped a project or a tenant). So a host that starts after the time catches up at once. A missed day is not made up: there is one run for each day.
+- If the time does not exist on a day (the clock jumps forward), the run is at the first minute that exists. If the time occurs twice (the clock goes back), it is the first one.
+- A partial run that pushed something counts as done for the day: the host does not run it again that day. The next run is the next day. A run that pushed nothing (all projects failed, or git failed) is a failure: the host does not retry it the same day, but tries again the next day, after a restart of the host, or after you change `--time`.
+- `alog backup git --now` runs the mirror once, now, and is the same run as the daily one. It needs a running host and a set repository. It exits with a code that is not 0 when the run fails and also when the run is partial. Add `--json` for `command`, `outcome`, `succeeded`, `message`, `attempts`, `redactions` and `recordError`.
+- Long commands (`alog backup git --now`, `export`, `import`, `import-legacy`, `cloud migrate`) show what they do on standard error, never on standard output: on an interactive terminal one spinner line with the latest step (for example `Reading project 2 of 5: <name>`, `Pushing (attempt 1)`, `Network error, retry in 5 s (attempt 2 of 4)`) and the elapsed time. With `--json`, in a pipe, with `CI` set or `TERM=dumb`, each step is one plain line instead. A step text never holds a secret or a repository URL.
+
+### Status
+
+`alog backup git status` (add `--json` for machine-readable output) shows:
+
+| Field | Meaning |
+|---|---|
+| Git mirror | `on` or `off`. |
+| Repository | The URL. `not set` when off. With no repository, status also prints a `gh repo create --private` line. |
+| Time | The daily time. `(default)` when you did not set it. |
+| Last run | Time, the state, and the message of the latest run. The state is `succeeded`, `succeeded with N skipped projects (<project ids>)` for a partial run, or `failed`. `no run yet` until the first run. |
+| Last success | Local time of the last run with no skipped project and no failed tenant. A partial run or a failed run does not change it. |
+| Next run | Local time of the next run, or `due now` when the host starts a run at its next check. |
+| Redacted | One line for each file and detector name of the last run, with the count. It never shows the secret. |
+
+`status` cannot see a failed host run of today. It can say `due now` while the host waits for the next day.
+
+### What is in the repository
+
+```text
+<login>/projects/<project-id>/     one project archive for each project
+<login>/tenant/                    tenant.json, canvasScripts/, backgrounds/
+<login>.<tenant name>/...          the same layout for each other tenant
+```
+
+- `<login>` is `local-<OS user name>`. The `default` tenant keeps `<login>/`. Every other registered local tenant (see `alog tenant list`) uses `<login>.<tenant name>/`.
+- A project folder has the format of the project archive of `alog export project`, with your personal instructions and the history of each record.
+- `tenant/` holds the themes, canvas scripts and background images of your login, the shared contexts and terms (not project ones) with their history, and the users who wrote them (in `tenant.json`, with the login name of each user). It does not hold user settings or the list of projects.
+- One run mirrors all registered tenants, with one commit and one push. There is no option for one tenant. A run makes no commit when nothing changed.
+- If one tenant fails (for example its database does not open), the other tenants are still committed and pushed. The run is a partial failure: the message names each failed tenant, `--now` exits with a code that is not 0, and it does not count as a success. The folder of a failed tenant keeps the data of the last commit, so it is stale.
+- If one project cannot be exported (for example a reverse patch of a record that cannot be applied, or a relation to a record of another project), only that project is skipped. The other projects of the tenant, and the other tenants, are still committed and pushed. The run is a partial failure: the message names each skipped project and the broken record (reference, kind and revision), `--now` exits with a code that is not 0, and it does not count as a success. The folder of a skipped project keeps the data of the last commit, so it is stale. If no project of a tenant can be exported, that tenant fails as a whole. If this holds for all tenants, the run fails and Git does not start. The live data does not change: repair the record that the message names, and the next run mirrors the project again.
+
+### Redaction
+
+Each text that matches a detector is replaced with `[REDACTED:<detector>]`. The detectors are `private-key`, `aws-access-key`, `github-token`, `slack-token`, `api-key`, `bearer-token`, `jwt` and `credential-assignment` (a value after `password`, `secret`, `token`, `api_key` and similar names, 8 or more characters when it has no quotes). Your live data does not change.
+
+- The reverse patches are built again for a record that had a secret, so its text, its content hash and its revision patches in the mirror differ from the live ones. A record with no secret stays as it is. The mirror writes archive version 3: a history step holds only its reverse patch, with no source hash and no target hash. The mirror folder of a project has no `history/` folder: the manifest holds the `originalHash` of each text (the hash of the text after redaction), and a restore from the mirror finds a user edit of a Markdown file by that hash. A change that the scan after the write makes to a Markdown file is read back as an edit.
+- Limits: a secret directly after a letter, digit or underscore is not matched. A password in a URL inside free text has no detector. Image bytes are not scanned. In project folders, user display names and context keys are not redacted. The login name of each user is written to `tenant.json`.
+- The mirror is only as safe as these rules. Keep the repository private.
+
+### Push rules and failures
+
+- The clone is `backup-repo` in the Logbook subfolder of the Shipyard data folder, next to a lock (`backup-repo.lock`). Do not use it for your own work: each run resets it to the remote branch. If you change the repository, the clone starts again.
+- One run holds the lock. A second run at the same time does nothing and says that the clone is in use.
+- The push is never forced. If the remote has changes that the clone does not have, the run fails with a rejected-push message.
+- A network failure (host name not found, timeout, connection reset or refused, a 5xx answer) is tried again 3 times, after 5 seconds, 30 seconds and 2 minutes. Other failures stop at once.
+- Messages that you can see: `Git could not be started ... Install git and check that it is on the PATH.`, and `Git could not sign in. Check the git credential helper or the ssh key.` A message never holds a secret or the URL.
+- The result of the last run is in `alog backup git status`.
+
+### Restore
+
+Clone the repository to a new folder, check out a commit, and restore with `alog import`:
+
+```sh
+alog import <project-folder> --include-instructions --tenant-folder <tenant-folder>
+alog import --tenant-folder <tenant-folder>      # tenant-level data only
+```
+
+The placeholders `[REDACTED:...]` stay in the restored data, so enter the secrets again. Read "Restore from the Git mirror" in [docs/database.md](docs/database.md) for the rules (empty tenant, new clone, limits).
+
+### Known limits
+
+- A project or tenant that you remove keeps its folder in the mirror. Delete it from the repository by hand.
+- The folder of a failed tenant is stale until it works again. Only the last result names the tenant.
+- Two logins that share one repository can clash (`local-bob.work` is the folder of tenant `work` for login `local-bob`, and also a login named `local-bob.work`).
+- A tenant that always fails makes every run a partial failure, and the last success does not advance.
+- A user who resets the Git credential helper with an empty value still gets the `gh` helper for `github.com`.
 
 ## help, schema, capabilities
 
@@ -232,7 +332,7 @@ The basic entity records. Five RPC methods, all through `HttpStore`. The CLI has
 `EntityStore` (`AgentLogbook.Storage.Postgres/Entities`) holds the SQL of the entity methods. Every call is one transaction that is scoped to the tenant for row-level security and acts in the project that `x-agent-logbook-project-identity` names (`TenantWorkspace` resolves it, as `init` does; no identity means the default project).
 
 - **Rules.** `EntityRules` reads the workflow schema (kinds, status flows, allowed parent relations, categories, priorities); entity types are `pioneer-map` and `pioneer-ticket` for issues. The checks run in this order: kind, title (trimmed), status, category, priority, type, debt metadata, parent, then the Plan, `pioneer-map` and `pioneer-ticket` parent rules. A parent-less initiative joins the epic of the current project.
-- **Stored record.** The entity keeps the literal content hash of title and body, `created_by` and `updated_by` of the user of the login (`StableIdentity.DeriveUser` of the login name), revision 1, and a first row in `revision_entries`: a reverse patch from the entity to itself (empty patch, equal source and target hash) with the canonical state that includes the structural parent. A plan always starts as `draft`.
+- **Stored record.** The entity keeps the literal content hash of title and body, `created_by` and `updated_by` of the user of the login (`StableIdentity.DeriveUser` of the login name), revision 1, and a first row in `revision_entries`: a reverse patch from the entity to itself (empty patch) with the canonical state that includes the structural parent. A plan always starts as `draft`.
 - **Derived status.** `EntityStatusDerivation` derives the status of an entity: an issue with open sub-issues is `blocked`, a user story follows its fixing issues, a PRD its user stories, a draft initiative becomes `active` or `done` with its tracked issues and PRDs, and a superseded ADR, PRD or user story reads as `superseded`. `getEntityDetails`, `listEntities` and `queryEntities` report derived statuses; `createEntity` reports the stored one. The map is built from the whole project (one entity query and one relation query).
 - **Project scope.** With a project identity, `getEntityDetails` only shows entities of that project (`Entity not found: <id>`, or `Entity not found in current project "<title>" (<reference>): <id>` for an issue of another project), and a project identity that is a stable ID or reference keeps the parent of `createEntity` inside that project. Without one, nothing is scoped to a project.
 
@@ -311,8 +411,8 @@ The command `alog sql <statement>` is in `SqlCommand.cs` and calls `HttpStore.Di
 
 The RPC methods `exportCanonicalChains`, `importCanonicalChains` and `getHistoryDiagnostics` are in `CanonicalChainStore.cs` (storage), `CanonicalChainMerge.cs` and `CanonicalChains.cs` (rules and wire) and `SynchronizeRpcHandlers.cs` (API). They act on the whole tenant of the login and use no project identity.
 
-- The export lists the head and the reverse deltas of every entity, glossary, term, comment and Plan entry, with the completion observations and the users. A reverse patch is a base64 string; a hash is 64 lowercase hexadecimal characters. `completionObservations` may be absent in a bundle that is imported (a bundle from before completion observations).
-- The import reads the stored chains first and merges. A record that only the bundle has is written. A record at the same revision must match. A longer chain must lead back to the stored head through its reverse deltas, with equal content hashes; an older chain changes nothing. Anything else answers `SynchronizeConflictError` data (`recordKind`, `recordId`, `currentRevision`, `currentContentHash`) and writes nothing. A bundle that breaks a format rule (a reference that does not match its ID, a missing parent, a broken hash chain) fails with a message that names the rule. Then the import rebuilds the structural parents of all entities.
+- The export lists the head and the reverse deltas of every entity, glossary, term, comment and Plan entry, with the completion observations and the users. A reverse patch is a base64 string; a history step holds only the patch, with no hash. A head hash is 64 lowercase hexadecimal characters. `completionObservations` may be absent in a bundle that is imported (a bundle from before completion observations).
+- The import reads the stored chains first and merges. A record that only the bundle has is written. A record at the same revision must match. A longer chain must lead back to the stored head through its reverse deltas: the replay must give the head fields and the head content hash of the stored record. An older chain changes nothing. Anything else answers `SynchronizeConflictError` data (`recordKind`, `recordId`, `currentRevision`, `currentContentHash`) and writes nothing. A bundle that breaks a format rule (a reference that does not match its ID, a missing parent, a reverse patch that cannot be applied, a head hash that does not match) fails with a message that names the rule. Then the import rebuilds the structural parents of all entities.
 - `getHistoryDiagnostics` counts the bytes of the reverse patches and the deltas of the stored chains, and reports the deepest reconstruction that this host process has done for the tenant (`materializeEntityRevision`, the context and term reads, and the restores; an ordinary read does not count). A restore counts the distance from the head that the caller saw.
 - The host drops the recorded depth when the tenant has no stored delta.
 - The export lists the rows of each table by creation time and ID.
@@ -323,7 +423,7 @@ The RPC methods `exportCanonicalChains`, `importCanonicalChains` and `getHistory
 The RPC methods `exportMigrationBundle`, `importMigrationBundle`, `restoreProjectBundle` and `countMigrationRecords` are in `MigrationBundleStore.cs` (storage), `MigrationBundle.cs` and `ProjectBundle.cs` (wire and rules) and `MigrationRpcHandlers.cs` (API). They act on the whole tenant of the login and use no project identity.
 
 - The bundle holds the canonical chains, the relations, the issue-breakdown drafts, the project settings (the stored JSON text, not parsed) and the instruction rows of one owner. The import takes an empty tenant only (the default project and epic do not count) and fails with `The migration target already contains records. Migrate only into an empty tenant.` The import gives the records of `local:` users, and the `system` author, to the login (`MigrationBundles.AssignAuthorship`). A failure writes nothing.
-- The restore of a project checks the bundle with `ProjectBundle.Validate` first: exactly one project, no record of another project, valid statuses, no parent cycle, allowed relations that match the parent data, context scope, unique IDs, and every chain must replay to its first revision with equal content hashes. It then removes the default project and epic of an otherwise untouched tenant (a context, an edited or deleted entity, or another relation makes it fail), imports with the project ID of the bundle, and compares the counts with the bundle. `ProjectBundle.Select` takes one project from a full bundle and gives the bootstrap project and epic of old databases a baseline delta.
+- The restore of a project checks the bundle with `ProjectBundle.Validate` first: exactly one project, no record of another project, valid statuses, no parent cycle, allowed relations that match the parent data, context scope, unique IDs, every chain must replay down to its oldest step (steps must be contiguous from the head, and a history that ends above revision 1 is valid: older versions are not available; a patch that cannot be applied fails the restore and names the record), and the head hash of every record must match its fields. It then removes the default project and epic of an otherwise untouched tenant (a context, an edited or deleted entity, or another relation makes it fail), imports with the project ID of the bundle, and compares the counts with the bundle. `ProjectBundle.Select` takes one project from a full bundle and gives the bootstrap project and epic of old databases a baseline delta.
 - The instruction owner is the authentication subject of the login (`MigrationRpcHandlers.cs` passes it to `MigrationBundleStore`, which sets `app.instruction_user_id`). An export and a count show the instruction rows of the caller only; an import or a restore writes the instructions of the bundle for the caller. A store call without an owner reads and counts no instruction row and refuses to import one (`Importing personal instructions requires an authenticated owner.`).
 - A call without a bundle, or with a missing section, fails with `Invalid migration bundle: <section> must be ...`. A project bundle with a missing parent entity fails with `Archive parent is missing: <reference>.`.
 - `MigrationBundleStoreTests` and `MigrationRpcTests` cover the move between two tenants, the rollback, the owner rule, the restore and the validation rules.
@@ -334,8 +434,8 @@ The RPC methods `exportMigrationBundle`, `importMigrationBundle`, `restoreProjec
 The archive files are in `src/AgentLogbook.Cli/Export/` (`ProjectArchive.cs` writes and reads the directory, `ArchiveSchema.cs` checks `manifest.json` and `structure.json`, `ArchivePaths.cs` resolves symbolic links) and the commands are in `ExportCommands.cs`.
 
 - `export project [--output <path>] [--force] [--include-instructions]` takes the project of the workspace (`initializeWorkspace`), selects it from the migration bundle (`ProjectBundle.Select`), checks it, and writes the archive. The default output folder is `agent-logbook-export/project`. Without `--force` an existing path fails; with `--force` only a folder that has a valid `manifest.json` is replaced, and the old folder stays until the new one is in place. An export cannot replace the current directory or a parent of it.
-- The archive (format `agent-logbook-project`, version 1) holds `manifest.json`, `structure.json` (the bundle without the texts), one Markdown file for each record (`entities/<kind>/`, `contexts/`, `contextTerms/`, `issueComments/`, `planEntries/`), a copy of each text in `history/<reference>/r<revision>.md`, and with `--include-instructions` the files in `instructions/`.
-- `import <archive-directory> [--include-instructions]` reads the archive, refuses a path that leaves the folder (also through a symbolic link), checks the manifest, the structure schema, the document index and the project bundle, and turns a Markdown file that differs from its history copy into a new revision by the archive editor user. It then restores the bundle into an empty tenant with `restoreProjectBundle`. The call sets no project identity, so it registers no workspace project before the empty-tenant check.
+- The archive (format `agent-logbook-project`, version 3; a history step holds only its reverse patch, and versions 1 and 2 are refused) holds `manifest.json`, `structure.json` (the bundle without the texts), one Markdown file for each record (`entities/<kind>/`, `contexts/`, `contextTerms/`, `issueComments/`), one file for each plan with all of its plan entries (`planEntries/<plan reference>--<slug>.md`: each entry follows a line `<!-- logbook-plan-entry <reference> -->`, in the order of creation; a text line that starts with that marker, after any number of backslashes, gets one more backslash, so every text round-trips), and with `--include-instructions` the files in `instructions/`.
+- `import <archive-directory> [--include-instructions]` reads the archive, refuses a path that leaves the folder (also through a symbolic link), checks the manifest, the structure schema, the document index and the project bundle, and turns a Markdown file whose text has another SHA-256 than the `originalHash` of its manifest document into a new revision by the archive editor user (an edit of one plan entry in the shared plan file changes only that entry; an edited delimiter line is an error that names the file). The archive has no copy of the old text, so the older history steps of an edited record are cut: the record keeps its new head only. It then restores the bundle into an empty tenant with `restoreProjectBundle`. The call sets no project identity, so it registers no workspace project before the empty-tenant check.
 - The message of a damaged structure file names the member by its path.
 - `export <initiativeId> [--output <path>] [--force]` and `export <initiativeId> --single-file [--output <file>]` use the initiative bundle (`getInitiativeBundle`), the glossary of the initiative (`getContextDetails`), every comment of each issue (`listIssueComments` with `all`) and the relations, Plan entries and users of the database snapshot. `ExportMarkdown.cs` renders the report (headings, metadata lines and YAML front matter), and `InitiativeDirectoryExport.cs` writes the folder (`initiative.md`, `context.md`, one file for each PRD, user story, ADR, issue and other entity, and `relations/<type>.md`). Without `--output` a folder goes to `agent-logbook-export/<initiativeId>` and a report goes to standard output. The JSON of a report has `initiativeId`, `markdown`, `mode` and `scope`, and `outputPath` when the report is written to a file.
 - The report lists the records of the bundle and the relations in order of creation (then ID). `--force` replaces an existing folder only when it is a folder of an earlier initiative export (`initiative.md` with the initiative-export front matter) and not the current directory or a parent. The files are rendered before anything is deleted.

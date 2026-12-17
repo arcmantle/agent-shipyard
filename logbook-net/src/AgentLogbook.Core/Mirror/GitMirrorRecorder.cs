@@ -22,7 +22,7 @@ public static class GitMirrorRecorder
 
 		try
 		{
-			settings.WriteBackupGitLastResult(new BackupGitRunResult(clock.GetLocalNow(), result.Succeeded, result.Message));
+			settings.WriteBackupGitLastResult(BackupGitRunResult.From(result, clock.GetLocalNow()));
 			return new RecordedGitMirrorRun(result, null);
 		}
 		catch (UserSettingsException exception)

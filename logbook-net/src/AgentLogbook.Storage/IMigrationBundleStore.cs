@@ -10,4 +10,16 @@ public interface IMigrationBundleStore
 	Task<MigrationRecordCounts> ImportAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> RestoreProjectAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> CopyAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
+
+	/// <summary>The tenant-level data that the Git mirror writes to <c>tenant/</c>: the themes, canvas scripts and background images of the login, and the tenant-level contexts with their terms. A store with no source throws.</summary>
+	Task<TenantArchiveContent> ExportTenantContentAsync(string tenantId, string userName, CancellationToken cancellationToken = default) =>
+		throw new NotSupportedException("This store cannot export the tenant-level data.");
+
+	/// <summary>A dry run of <see cref="RestoreTenantContentAsync"/>: the same checks and the same writes, rolled back. It gives the counts or throws the error that the restore would throw. Nothing stays in the store.</summary>
+	Task<TenantContentCounts> CheckTenantContentAsync(string tenantId, string userName, TenantArchiveContent tenant, CancellationToken cancellationToken = default) =>
+		throw new NotSupportedException("This store cannot check the tenant-level data.");
+
+	/// <summary>Writes the tenant-level data into a tenant that has none, and returns the counts. A failure writes nothing.</summary>
+	Task<TenantContentCounts> RestoreTenantContentAsync(string tenantId, string userName, TenantArchiveContent tenant, CancellationToken cancellationToken = default) =>
+		throw new NotSupportedException("This store cannot restore the tenant-level data.");
 }

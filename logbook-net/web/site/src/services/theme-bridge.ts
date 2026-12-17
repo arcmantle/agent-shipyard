@@ -134,5 +134,12 @@ export function applyLogbookTokenBridge(context: ThemeTokenBridgeContext): reado
 		context.root.style.setProperty(key, mapped[key]!);
 	}
 	context.root.dataset.hasBackdrop = context.hasBackdrop ? "true" : "false";
+	const doc = context.root.ownerDocument;
+	if (doc) {
+		const themeColor = context.tokens["--bg-surface"];
+		for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) {
+			meta.setAttribute("content", themeColor);
+		}
+	}
 	return keys;
 }

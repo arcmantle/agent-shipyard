@@ -20,12 +20,12 @@ public partial class TenantMirrorTests
 	[GeneratedRegex("([A-Z]+_)([0-9A-Z]{6,26})")]
 	private static partial Regex References();
 
-	private static MigrationBundle Fixture() => ProjectArchive.Read(ProjectArchiveFixture.Unpack()).Bundle;
+	internal static MigrationBundle Fixture() => ProjectArchive.Read(ProjectArchiveFixture.Unpack()).Bundle;
 
 	private static string Json(MigrationBundle bundle) => JsonSerializer.Serialize(bundle, RpcWire.JsonOptions);
 
 	// Every ID and reference gets a new value, and the content hashes stay valid because they cover only the text.
-	private static MigrationBundle Copy(MigrationBundle bundle, string seed)
+	internal static MigrationBundle Copy(MigrationBundle bundle, string seed)
 	{
 		var text = Guids().Replace(Json(bundle), match => new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed + match.Value))[..16]).ToString());
 		text = References().Replace(text, match => match.Groups[1].Value + seed.ToUpperInvariant() + match.Groups[2].Value[seed.Length..]);
@@ -34,7 +34,7 @@ public partial class TenantMirrorTests
 		CanonicalDelta Baseline(CanonicalDelta old, System.Text.Json.Nodes.JsonObject state)
 		{
 			var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
-			return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch, SourceHash = patch.SourceHash, TargetHash = patch.TargetHash };
+			return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch };
 		}
 
 		var chains = copy.Chains;
@@ -67,7 +67,7 @@ public partial class TenantMirrorTests
 	private static CanonicalDelta Baseline(CanonicalDelta old, System.Text.Json.Nodes.JsonObject state, RevisionPatchRecordKind kind)
 	{
 		var patch = ReverseFieldPatch.Create(state, state, ReversePatchRegistry.For(kind));
-		return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch, SourceHash = patch.SourceHash, TargetHash = patch.TargetHash };
+		return old with { PatchFormat = patch.PatchFormat, ReversePatch = patch.ReversePatch };
 	}
 
 	// Two records of every list kind in the project, so that each sort rule has something to sort. A clone of a record has a new ID and reference and the same text.
@@ -125,14 +125,14 @@ public partial class TenantMirrorTests
 		};
 	}
 
-	private static MigrationBundle Tenant(bool reversed = false)
+	internal static MigrationBundle Tenant(bool reversed = false)
 	{
 		var first = WithBootstrapProject(WithTwoOfEachList(WithInstructions(Fixture())));
 		var second = Copy(first, "b1");
 		return reversed ? Merge(second, first, reverse: true) : Merge(first, second, reverse: false);
 	}
 
-	private static MigrationBundle Merge(MigrationBundle left, MigrationBundle right, bool reverse)
+	internal static MigrationBundle Merge(MigrationBundle left, MigrationBundle right, bool reverse)
 	{
 		IReadOnlyList<T> Both<T>(IEnumerable<T> a, IEnumerable<T> b) => reverse ? [.. a.Concat(b).Reverse()] : [.. a.Concat(b)];
 		var l = left.Chains;
@@ -155,6 +155,87 @@ public partial class TenantMirrorTests
 
 	private static string ProjectFolder(string root, string projectId) => Path.Combine(root, TenantId, "projects", projectId);
 
+	/// <summary>Breaks the history of the first issue of a project: its newest patch is cut off, so it cannot be applied.</summary>
+	internal static MigrationBundle WithBrokenChain(MigrationBundle bundle, string projectId, out string reference)
+	{
+		var target = bundle.Chains.Entities.First(chain => chain.Head.Kind == "issue" && chain.Head.ProjectId == projectId);
+		reference = target.Head.Reference;
+		var newest = target.Deltas.MaxBy(delta => delta.Revision)!;
+		var broken = new CanonicalEntityChain(target.Head, [.. target.Deltas.Select(delta => delta == newest ? delta with { ReversePatch = [1, 1, 100] } : delta)]);
+		return bundle with { Chains = bundle.Chains with { Entities = [.. bundle.Chains.Entities.Select(chain => chain.Head.Id == target.Head.Id ? broken : chain)] } };
+	}
+
+	/// <summary>Changes the body of the first issue of a project and leaves its content hash as it was, so the stored hash no longer matches the text.</summary>
+	internal static MigrationBundle WithStaleContentHash(MigrationBundle bundle, string projectId, out string reference)
+	{
+		var target = bundle.Chains.Entities.First(chain => chain.Head.Kind == "issue" && chain.Head.ProjectId == projectId);
+		reference = target.Head.Reference;
+		var stale = new CanonicalEntityChain(target.Head with { Body = target.Head.Body + "\nChanged without a new hash." }, target.Deltas);
+		return bundle with { Chains = bundle.Chains with { Entities = [.. bundle.Chains.Entities.Select(chain => chain.Head.Id == target.Head.Id ? stale : chain)] } };
+	}
+
+	internal static IReadOnlyList<string> ProjectIdsOf(MigrationBundle bundle) =>
+		[.. bundle.Chains.Entities.Where(chain => chain.Head.Kind == "project").Select(chain => chain.Head.Id).Order(StringComparer.Ordinal)];
+
+	[Test]
+	public async Task A_project_that_cannot_be_exported_is_named_with_the_broken_record_and_the_other_projects_are_still_prepared_and_written()
+	{
+		var tenant = Tenant();
+		var ids = ProjectIdsOf(tenant);
+		var broken = WithBrokenChain(tenant, ids[1], out var reference);
+		var root = NewFolder();
+
+		var prepared = TenantMirror.Prepare(broken, TenantId);
+		var result = TenantMirror.Export(prepared, root);
+
+		await Assert.That(prepared.Failures.Select(failure => failure.ProjectId)).IsEquivalentTo([ids[1]]);
+		await Assert.That(prepared.Failures[0].Message).StartsWith($"Project {ids[1]} cannot be mirrored: Malformed reverse field patch: payload is out of range.")
+			.And.Contains($"Record: {reference} (issue), revision ");
+		await Assert.That(prepared.AllProjectsFailed).IsFalse();
+		await Assert.That(result.ProjectIds).IsEquivalentTo([ids[0]]);
+		await Assert.That(result.SkippedProjects.Select(failure => failure.ProjectId)).IsEquivalentTo([ids[1]]);
+		await Assert.That(Directory.Exists(ProjectFolder(root, ids[0]))).IsTrue();
+		await Assert.That(Directory.Exists(ProjectFolder(root, ids[1]))).IsFalse();
+		var strict = Assert.Throws<ArchiveException>(() => TenantMirror.Export(broken, TenantId, NewFolder()));
+		await Assert.That(strict.Message).IsEqualTo(prepared.Failures[0].Message);
+	}
+
+	[Test]
+	public async Task A_redaction_that_fails_for_one_project_skips_that_project_alone_and_names_it()
+	{
+		var tenant = Tenant();
+		var ids = ProjectIdsOf(tenant);
+		var prepared = TenantMirror.Prepare(tenant, TenantId, project =>
+			project.Chains.Entities.Any(chain => chain.Head.ProjectId == ids[1] || chain.Head.Id == ids[1])
+				? throw new SynchronizeException("The redaction refused a record. Record: ISS_TEST, revision 2.")
+				: MirrorRedaction.Redact(project));
+
+		await Assert.That(prepared.Failures.Select(failure => failure.ProjectId)).IsEquivalentTo([ids[1]]);
+		await Assert.That(prepared.Failures[0].Message).IsEqualTo($"Project {ids[1]} cannot be mirrored: The redaction refused a record. Record: ISS_TEST, revision 2.");
+		await Assert.That(prepared.Selected.Select(item => item.Id)).IsEquivalentTo([ids[0]]);
+		await Assert.That(prepared.AllProjectsFailed).IsFalse();
+	}
+
+	[Test]
+	public async Task A_relation_to_a_record_of_another_project_names_both_ends_with_reference_kind_and_project()
+	{
+		var tenant = Tenant();
+		var ids = ProjectIdsOf(tenant);
+		var inFirst = tenant.Chains.Entities.First(chain => chain.Head.ProjectId == ids[0] && chain.Head.Kind == "issue").Head;
+		var secondIds = tenant.Chains.Entities.Where(chain => chain.Head.ProjectId == ids[1]).Select(chain => chain.Head.Id).ToHashSet();
+		var relation = tenant.Relations.First(item => secondIds.Contains(item.FromId) && item.Type == "tracks");
+		var crossed = tenant with { Relations = [.. tenant.Relations.Select(item => item == relation ? item with { ToId = inFirst.Id } : item)] };
+		var from = tenant.Chains.Entities.First(chain => chain.Head.Id == relation.FromId).Head;
+
+		var prepared = TenantMirror.Prepare(crossed, TenantId);
+
+		// A relation between two projects breaks both of them: each project sees one end only.
+		await Assert.That(prepared.Failures.Select(failure => failure.ProjectId)).IsEquivalentTo([ids[0], ids[1]]);
+		await Assert.That(prepared.Failures.Single(failure => failure.ProjectId == ids[1]).Message).Contains("Invalid or external project relation: ")
+			.And.Contains($"From: {from.Reference} ({from.Kind}, project {ids[1]}).")
+			.And.Contains($"To: {inFirst.Reference} ({inFirst.Kind}, project {ids[0]}).");
+	}
+
 	[Test]
 	public async Task Two_exports_of_the_same_tenant_in_two_folders_have_the_same_bytes_in_every_file()
 	{
@@ -173,6 +254,10 @@ public partial class TenantMirrorTests
 		{
 			await Assert.That(right[name].SequenceEqual(bytes)).IsTrue();
 		}
+
+		// A history step holds only its reverse patch: no file has a hash member in a step.
+		var jsonText = left.Where(file => file.Key.EndsWith(".json", StringComparison.Ordinal)).Select(file => System.Text.Encoding.UTF8.GetString(file.Value)).ToList();
+		await Assert.That(jsonText.Any(text => text.Contains("sourceHash", StringComparison.Ordinal) || text.Contains("targetHash", StringComparison.Ordinal))).IsFalse();
 	}
 
 	[Test]
@@ -191,13 +276,12 @@ public partial class TenantMirrorTests
 			var folder = ProjectFolder(root, project.Head.Id);
 			var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "manifest.json")))!.AsObject();
 			await Assert.That(manifest.ContainsKey("generatedAt")).IsFalse();
-			await Assert.That(manifest["version"]!.GetValue<int>()).IsEqualTo(2);
+			await Assert.That(manifest["version"]!.GetValue<int>()).IsEqualTo(3);
 			await Assert.That(manifest["instructionsIncluded"]!.GetValue<bool>()).IsTrue();
 			await Assert.That(Directory.GetFiles(Path.Combine(folder, "instructions"), "*.md", SearchOption.AllDirectories).Length).IsEqualTo(6);
-			// A history copy of the project record, and of its issue.
-			await Assert.That(File.Exists(Path.Combine(folder, "history", project.Head.Reference, "r1.md"))).IsTrue();
-			var issue = tenant.Chains.Entities.Single(chain => chain.Head.Kind == "issue" && chain.Head.ProjectId == project.Head.Id);
-			await Assert.That(File.Exists(Path.Combine(folder, "history", issue.Head.Reference, "r1.md"))).IsTrue();
+			// No copy of the texts: the manifest holds a hash for each document, and the plan entries of one plan share one file.
+			await Assert.That(Directory.Exists(Path.Combine(folder, "history"))).IsFalse();
+			await Assert.That(manifest["documents"]!.AsArray().All(document => document!["originalHash"]!.GetValue<string>().Length == 64)).IsTrue();
 		}
 	}
 
@@ -211,7 +295,7 @@ public partial class TenantMirrorTests
 
 		var archive = ProjectArchive.Read(ProjectFolder(root, projectId));
 
-		await Assert.That(archive.Manifest.Version).IsEqualTo(2);
+		await Assert.That(archive.Manifest.Version).IsEqualTo(3);
 		await Assert.That(archive.Manifest.ProjectId).IsEqualTo(projectId);
 		await Assert.That(archive.EditedReferences).IsEmpty();
 		await Assert.That(archive.Tenant).IsNull();
@@ -303,7 +387,7 @@ public partial class TenantMirrorTests
 	}
 
 	[Test]
-	public async Task The_normal_export_still_writes_generated_at_and_version_1()
+	public async Task The_normal_export_writes_generated_at_and_version_3()
 	{
 		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
 		var output = Path.Combine(NewFolder(), "written");
@@ -312,23 +396,7 @@ public partial class TenantMirrorTests
 
 		var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!;
 		await Assert.That(manifest["generatedAt"]!.GetValue<string>()).Matches("^\\d{4}-\\d{2}-\\d{2}T.*Z$");
-		await Assert.That(manifest["version"]!.GetValue<int>()).IsEqualTo(1);
-	}
-
-	[Test]
-	public async Task A_version_1_manifest_without_generated_at_is_still_refused()
-	{
-		var output = Path.Combine(NewFolder(), "written");
-		var source = ProjectArchive.Read(ProjectArchiveFixture.Unpack());
-		ProjectArchive.Write(source.Bundle, source.Manifest.ProjectId, output, Path.GetTempPath(), includeInstructions: false, force: false);
-		var path = Path.Combine(output, "manifest.json");
-		var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-		manifest.Remove("generatedAt");
-		File.WriteAllText(path, manifest.ToJsonString());
-
-		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output));
-
-		await Assert.That(failure.Message).IsEqualTo("Invalid project archive: manifest.json.generatedAt: required.");
+		await Assert.That(manifest["version"]!.GetValue<int>()).IsEqualTo(3);
 	}
 
 	[Test]
@@ -339,7 +407,7 @@ public partial class TenantMirrorTests
 		TenantMirror.Export(tenant, TenantId, root);
 		var before = Snapshot(root);
 		var ids = tenant.Chains.Entities.Where(chain => chain.Head.Kind == "project").Select(chain => chain.Head.Id).Order(StringComparer.Ordinal).ToList();
-		// The first project changes, and the second project breaks the hash of its issue.
+		// The first project changes, and the second project breaks the history of its issue.
 		var firstIds = tenant.Chains.Entities.Where(chain => chain.Head.ProjectId == ids[0]).Select(chain => chain.Head.Id).ToHashSet();
 		var changed = tenant with
 		{

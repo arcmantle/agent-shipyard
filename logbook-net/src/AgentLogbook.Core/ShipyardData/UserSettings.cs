@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AgentLogbook.Core.Mirror;
 
 namespace AgentLogbook.Core.ShipyardData;
 
@@ -7,7 +8,30 @@ namespace AgentLogbook.Core.ShipyardData;
 public sealed class UserSettingsException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>The outcome of one Git mirror run.</summary>
-public sealed record BackupGitRunResult(DateTimeOffset At, bool Succeeded, string Message);
+/// <param name="Succeeded">True only for a run with no failure at all (pushed or no change). A partial run is not a success.</param>
+/// <param name="Redactions">The file names and detector names that the run redacted, never secret text. Null means none.</param>
+/// <param name="Partial">True for a run that mirrored and pushed something but skipped a project or a tenant. It counts as done for the day.</param>
+/// <param name="SkippedProjects">The IDs of the projects that the run skipped (with the tenant name when it is not the default tenant). IDs only, no secret. Null means none.</param>
+public sealed record BackupGitRunResult(
+	DateTimeOffset At,
+	bool Succeeded,
+	string Message,
+	IReadOnlyList<RedactionFinding>? Redactions = null,
+	bool Partial = false,
+	IReadOnlyList<string>? SkippedProjects = null)
+{
+	/// <summary>The run counts as done for its day: a success, or a partial run that pushed something. A failed run does not.</summary>
+	public bool CountsAsDone => Succeeded || Partial;
+
+	/// <summary>The result to save for a mirror run.</summary>
+	public static BackupGitRunResult From(GitMirrorResult result, DateTimeOffset at) => new(
+		at,
+		result.Succeeded,
+		result.Message,
+		result.Redactions,
+		result.Outcome == GitMirrorOutcome.PartialFailure,
+		[.. result.ProjectFailures.Select(failure => failure.TenantLabel == "default" ? failure.ProjectId : $"{failure.TenantLabel}/{failure.ProjectId}")]);
+}
 
 /// <summary>
 /// The settings of one user, in <c>user-settings.json</c> in the Logbook folder of the Shipyard data folder. They follow the user across projects.
@@ -30,6 +54,18 @@ public sealed partial class UserSettings(ShipyardLogbookFolder folder)
 	/// The mirror run writes it with <see cref="WriteBackupGitLastResult"/> after each run; status only reads it. Missing means no run yet.
 	/// </summary>
 	public const string BackupGitLastResultName = "backupGitLastResult";
+
+	/// <summary>
+	/// The time of the last successful Git mirror run (ISO 8601). <see cref="WriteBackupGitLastResult"/> writes it on each success and keeps it on a failure,
+	/// so a failed run by hand does not hide a success. The host scheduler decides "done today" from this key. Missing or not valid means no success.
+	/// </summary>
+	public const string BackupGitLastSuccessName = "backupGitLastSuccess";
+
+	/// <summary>
+	/// The time of the last run that counts as done for its day (ISO 8601): a success, or a partial run that pushed something.
+	/// <see cref="WriteBackupGitLastResult"/> writes it, and the host scheduler decides "done today" from it. A failed run keeps it.
+	/// </summary>
+	public const string BackupGitLastDoneName = "backupGitLastDone";
 
 	public const string DefaultBackupGitTime = "12:00";
 
@@ -80,9 +116,48 @@ public sealed partial class UserSettings(ShipyardLogbookFolder folder)
 		null => null,
 		JsonObject result when result["at"] is JsonValue { } atValue && atValue.TryGetValue<string>(out var at)
 			&& DateTimeOffset.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var time)
-			=> new BackupGitRunResult(time, result["succeeded"] is JsonValue ok && ok.TryGetValue<bool>(out var flag) && flag, result["message"] is JsonValue text && text.TryGetValue<string>(out var message) ? message : string.Empty),
+			=> new BackupGitRunResult(time, result["succeeded"] is JsonValue ok && ok.TryGetValue<bool>(out var flag) && flag, result["message"] is JsonValue text && text.TryGetValue<string>(out var message) ? message : string.Empty, ReadRedactions(result["redactions"]), result["partial"] is JsonValue partial && partial.TryGetValue<bool>(out var isPartial) && isPartial, ReadStrings(result["skippedProjects"])),
 		_ => throw new UserSettingsException($"The user settings {folder.UserSettingsFile} cannot be read: \"{BackupGitLastResultName}\" is not valid."),
 	};
+
+	/// <summary>
+	/// The time of the last run that counts as done for its day, or null. It is the later of the stored done time and the last success
+	/// (a file from an older release has only the success). A value that is not valid gives null.
+	/// </summary>
+	public DateTimeOffset? BackupGitLastDone
+	{
+		get
+		{
+			var document = Read();
+			var done = ReadTime(document, BackupGitLastDoneName);
+			var success = ReadTime(document, BackupGitLastSuccessName);
+			return done is { } d && success is { } s ? (d >= s ? d : s) : done ?? success;
+		}
+	}
+
+	private static DateTimeOffset? ReadTime(JsonObject document, string name) =>
+		document[name] is JsonValue value && value.TryGetValue<string>(out var text)
+			&& DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var time)
+			? time
+			: null;
+
+	/// <summary>The time of the last successful mirror run, or null when there is none. A value that is not valid gives null, so status and the host go on.</summary>
+	public DateTimeOffset? BackupGitLastSuccess =>
+		Read()[BackupGitLastSuccessName] is JsonValue value && value.TryGetValue<string>(out var text)
+			&& DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var time)
+			? time
+			: null;
+
+	private static List<string> ReadStrings(JsonNode? node) =>
+		node is JsonArray items ? [.. items.OfType<JsonValue>().Select(item => item.TryGetValue<string>(out var text) ? text : null).OfType<string>()] : [];
+
+	private static List<RedactionFinding> ReadRedactions(JsonNode? node) =>
+		node is JsonArray items
+			? [.. items.OfType<JsonObject>().Select(item => item["file"] is JsonValue file && file.TryGetValue<string>(out var fileName)
+				&& item["detector"] is JsonValue detector && detector.TryGetValue<string>(out var detectorName)
+				? new RedactionFinding(fileName, detectorName, item["count"] is JsonValue count && count.TryGetValue<int>(out var number) ? number : 0)
+				: null).OfType<RedactionFinding>()]
+			: [];
 
 	/// <summary>True when the user never set a time, so the default applies.</summary>
 	public bool IsDefaultBackupGitTime => ReadString(Read(), BackupGitTimeName) is null;
@@ -144,7 +219,7 @@ public sealed partial class UserSettings(ShipyardLogbookFolder folder)
 	{
 		if (repo is not null && (repo.Length == 0 || repo.StartsWith('-') || repo.Any(char.IsWhiteSpace)))
 		{
-			throw new UserSettingsException($"The repository \"{repo}\" is not valid. Use a git URL without spaces, for example git@github.com:me/logbook-backup.git.");
+			throw new UserSettingsException($"The repository is not valid (the value is not shown, because it can hold a secret). Use a git URL without spaces, for example git@github.com:me/logbook-backup.git.");
 		}
 
 		if (repo is not null && HasCredential(repo))
@@ -167,7 +242,10 @@ public sealed partial class UserSettings(ShipyardLogbookFolder folder)
 		Write(document);
 	}
 
-	/// <summary>Saves the result of a mirror run, for <c>alog backup git status</c>.</summary>
+	/// <summary>
+	/// Saves the result of a mirror run, for <c>alog backup git status</c>, with the file and detector names of its redactions.
+	/// A success also saves <see cref="BackupGitLastSuccessName"/>. A success or a partial run also saves <see cref="BackupGitLastDoneName"/>. A failure keeps both times.
+	/// </summary>
 	public void WriteBackupGitLastResult(BackupGitRunResult result)
 	{
 		var document = Read();
@@ -176,7 +254,25 @@ public sealed partial class UserSettings(ShipyardLogbookFolder folder)
 			["at"] = result.At.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
 			["succeeded"] = result.Succeeded,
 			["message"] = result.Message,
+			["redactions"] = new JsonArray([.. (result.Redactions ?? []).Select(finding => (JsonNode)new JsonObject { ["file"] = finding.FileName, ["detector"] = finding.DetectorName, ["count"] = finding.Count })]),
 		};
+		if (result.Partial)
+		{
+			((JsonObject)document[BackupGitLastResultName]!)["partial"] = true;
+			((JsonObject)document[BackupGitLastResultName]!)["skippedProjects"] = new JsonArray([.. (result.SkippedProjects ?? []).Select(id => (JsonNode)JsonValue.Create(id)!)]);
+		}
+
+		var at = result.At.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+		if (result.Succeeded)
+		{
+			document[BackupGitLastSuccessName] = at;
+		}
+
+		if (result.CountsAsDone)
+		{
+			document[BackupGitLastDoneName] = at;
+		}
+
 		Write(document);
 	}
 

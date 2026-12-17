@@ -1,4 +1,5 @@
 using AgentLogbook.Cli;
+using AgentLogbook.Core.Mirror;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Tests;
@@ -132,7 +133,8 @@ public class BackupGitCommandTests
 		"https://:SECRET@host", "https://a@b:SECRET@host", "https://host:SECRET@host2", "https://user:SEC#RET@host", "https://user:SEC?RET@host",
 		"https://host\\@evil", "https://host\\:SECRET@evil", "https://u:SE@CRET@host/x", "user:SECRET@host:path",
 		"https://user:tok123/SECRET@host/x", "https://host/a:b@c", "https://host/x?u=a:b@c", "https://host/x#a:b@c", "https://@host", "http://host/x/SECRET@y", "HTTPS://host/SECRET@y",
-		"https://tok/x:SECRET@host",
+		"https://tok/x:SECRET@host", "https://host\nhttps://u:SECRET@h", "https://u:SECRET@host x", "https://host\thttps://u:SECRET@h", "https://u:SECRET@h\nhttps://host",
+		"https://host x https://u:SECRET@h", "ssh://host\nuser:SECRET@h", "git@host:p ghp_SECRET", "\n", " ",
 	];
 
 	private static readonly string[] Leaks = ["SECRET", "SEC#RET", "SEC?RET", "CRET@", "pw@", "p%40ss", "ghp", "tok@", "tok%40", "u:p@", "evil", "tok123", "a:b@c", "a:b"];
@@ -198,4 +200,144 @@ public class BackupGitCommandTests
 		await Assert.That(masked).IsEqualTo("https://***@host/x");
 		await Assert.That(AgentLogbook.Core.ShipyardData.UserSettings.MaskRepo("https://github.com/x/y.git")).IsEqualTo("https://github.com/x/y.git");
 	}
+
+	private static UserSettings SettingsOf(string home) => new(ShipyardLogbookFolder.Resolve(name => name == "AGENT_SHIPYARD_HOME" ? home : null, home));
+
+	[Test]
+	public Task Status_shows_the_last_success_and_the_next_run_in_local_time_and_a_later_failure_keeps_the_success() => WithHome(async home =>
+	{
+		Run(home, "backup", "git", "set", "--repo", "https://example.com/a.git", "--time", "07:30");
+		var success = DateTimeOffset.Now;
+		SettingsOf(home).WriteBackupGitLastResult(new BackupGitRunResult(success, true, "Pushed."));
+		SettingsOf(home).WriteBackupGitLastResult(new BackupGitRunResult(success.AddMinutes(1), false, "The push failed."));
+		var tomorrow = DateOnly.FromDateTime(success.LocalDateTime).AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+		var human = Run(home, "backup", "git", "status");
+		var json = Run(home, "backup", "git", "status", "--json");
+
+		await Assert.That(human.Out).Contains("Last success: " + success.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+		await Assert.That(human.Out).Contains("Last run: ").And.Contains("failed: The push failed.");
+		await Assert.That(human.Out).Contains("Next run: " + tomorrow + " 07:30:00");
+		await Assert.That(json.Out).Contains("\"lastSuccess\":\"" + success.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).And.Contains("\"nextRun\":\"" + tomorrow + " 07:30:00");
+	});
+
+	[Test]
+	public Task Status_after_a_partial_run_says_succeeded_with_skipped_projects_names_them_has_no_last_success_and_the_next_run_is_tomorrow() => WithHome(async home =>
+	{
+		Run(home, "backup", "git", "set", "--repo", "https://example.com/a.git", "--time", "07:30");
+		var now = DateTimeOffset.Now;
+		var result = new GitMirrorResult(GitMirrorOutcome.PartialFailure, "Partial failure: 2 of 5 projects could not be exported.", 1, [])
+		{
+			ProjectFailures = [new MirrorTenantProjectFailure("default", "aaaa-1", "Project aaaa-1 cannot be mirrored: x."), new MirrorTenantProjectFailure("default", "bbbb-2", "Project bbbb-2 cannot be mirrored: y.")],
+		};
+		SettingsOf(home).WriteBackupGitLastResult(BackupGitRunResult.From(result, now));
+		var tomorrow = DateOnly.FromDateTime(now.LocalDateTime).AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+		var human = Run(home, "backup", "git", "status");
+
+		await Assert.That(human.Out).Contains("Last run: ").And.Contains("succeeded with 2 skipped projects (aaaa-1, bbbb-2): Partial failure");
+		await Assert.That(human.Out).Contains("Last success: none yet");
+		await Assert.That(human.Out).Contains("Next run: " + tomorrow + " 07:30:00");
+	});
+
+	[Test]
+	public Task Status_without_a_success_says_none_yet_and_a_past_time_is_due_now_and_a_future_time_is_today() => WithHome(async home =>
+	{
+		var now = DateTimeOffset.Now;
+		var earlier = now.AddMinutes(-2);
+		var later = now.AddMinutes(2);
+		Run(home, "backup", "git", "set", "--repo", "https://example.com/a.git", "--time", earlier.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+		var due = Run(home, "backup", "git", "status");
+		Run(home, "backup", "git", "set", "--time", later.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+		var today = Run(home, "backup", "git", "status");
+
+		await Assert.That(due.Out).Contains("Last success: none yet");
+		if (earlier.Date == now.Date && later.Date == now.Date)
+		{
+			await Assert.That(due.Out).Contains("Next run: due now");
+			await Assert.That(today.Out).Contains("Next run: " + later.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+		}
+	});
+
+	[Test]
+	public Task Status_shows_the_redaction_file_and_detector_names_and_never_the_secret() => WithHome(async home =>
+	{
+		const string Secret = "ghp_SECRETSECRETSECRET1234567890";
+		Run(home, "backup", "git", "set", "--repo", "https://example.com/a.git");
+		var findings = new[] { new AgentLogbook.Core.Mirror.RedactionFinding("issue-1.md", "github-token", 2) };
+		SettingsOf(home).WriteBackupGitLastResult(new BackupGitRunResult(DateTimeOffset.Now, true, "Pushed.", findings));
+
+		var human = Run(home, "backup", "git", "status");
+		var json = Run(home, "backup", "git", "status", "--json");
+
+		await Assert.That(human.Out).Contains("Redacted 2 x github-token in issue-1.md");
+		await Assert.That(json.Out).Contains("\"redactions\":[{\"fileName\":\"issue-1.md\",\"detectorName\":\"github-token\",\"count\":2}]");
+		await Assert.That(human.Out + json.Out + human.Err + File.ReadAllText(Path.Combine(home, "logbook", "user-settings.json"))).DoesNotContain(Secret);
+	});
+
+	[Test]
+	public Task A_damaged_last_result_or_last_success_does_not_stop_status() => WithHome(async home =>
+	{
+		Run(home, "backup", "git", "set", "--repo", "https://example.com/a.git");
+		File.WriteAllText(Path.Combine(home, "logbook", "user-settings.json"), "{ \"backupGitRepo\": \"https://example.com/a.git\", \"backupGitLastResult\": 5, \"backupGitLastSuccess\": \"garbage\" }");
+
+		var status = Run(home, "backup", "git", "status");
+
+		await Assert.That(status.Exit).IsEqualTo(0);
+		await Assert.That(status.Out).Contains("Last run: not readable").And.Contains("Last success: none yet").And.Contains("Next run: ");
+	});
+
+	[Test]
+	public Task Without_a_repository_status_has_no_next_run() => WithHome(async home =>
+	{
+		var json = Run(home, "backup", "git", "status", "--json");
+
+		await Assert.That(Run(home, "backup", "git", "status").Out).Contains("Next run: none");
+		await Assert.That(json.Out).DoesNotContain("nextRun");
+	});
+
+	[Test]
+	public Task Set_with_a_repository_prints_one_hint_line_for_the_test_run_and_json_stays_pure() => WithHome(async home =>
+	{
+		var human = Run(home, "backup", "git", "set", "--repo", "https://github.com/me/logbook-backup.git");
+		var timeOnly = Run(home, "backup", "git", "set", "--time", "08:00");
+		var json = Run(home, "backup", "git", "set", "--time", "09:00", "--json");
+		var status = Run(home, "backup", "git", "status");
+
+		await Assert.That(human.Out.Split('\n').Count(line => line.Trim() == "To test the setup, run: alog backup git --now")).IsEqualTo(1);
+		await Assert.That(timeOnly.Out).Contains("alog backup git --now");
+		await Assert.That(json.Out).DoesNotContain("To test the setup");
+		await Assert.That(status.Out).DoesNotContain("To test the setup");
+	});
+
+	[Test]
+	[Arguments("https://user:SECRET@github.com/me/r.git")]
+	[Arguments("https://ghp_SECRET@github.com/me/r.git")]
+	public Task A_rejected_set_prints_no_hint_and_no_secret(string repo) => WithHome(async home =>
+	{
+		var (exit, output, error) = Run(home, "backup", "git", "set", "--repo", repo);
+
+		await Assert.That(exit).IsNotEqualTo(0);
+		await Assert.That(output).DoesNotContain("To test the setup");
+		await Assert.That(output + error).DoesNotContain("SECRET");
+		await Assert.That(File.Exists(Path.Combine(home, "logbook", "user-settings.json"))).IsFalse();
+	});
+
+	[Test]
+	public Task Set_with_only_a_time_and_no_repository_prints_no_hint() => WithHome(async home =>
+	{
+		var (exit, output, _) = Run(home, "backup", "git", "set", "--time", "08:00");
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(output).DoesNotContain("To test the setup").And.Contains("08:00");
+	});
+
+	[Test]
+	public Task The_help_of_set_tells_about_the_gh_auth_login_helper_and_the_no_token_rule() => WithHome(async home =>
+	{
+		var (exit, output, _) = Run(home, "backup", "git", "set", "--help");
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(output).Contains("gh auth login").And.Contains("gh auth git-credential").And.Contains("password or token");
+	});
 }

@@ -63,20 +63,25 @@ internal sealed class LegacyImportCommand : EntityCommand
 			throw new CommandInputException("Usage: import-legacy <bundle-file> [--dry-run].");
 		}
 
+		using var progress = Rendering.CliProgress.Start(invocation, "Reading the bundle file");
 		var bundle = await ReadBundleAsync(path, cancellationToken);
 		var bytes = new FileInfo(path).Length;
 		var expected = MigrationRecordCounts.Of(bundle);
 		if (dryRun)
 		{
+			progress.Dispose();
 			var preview = new LegacyImportOutput("import-legacy", true, path, bytes, expected, null, []);
 			Print(invocation, preview, Render(preview));
 			return 0;
 		}
 
 		// An empty selector keeps the call from registering the workspace project before the empty-tenant check.
+		progress.Report("Opening the store");
 		using var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, projectIdentity: "");
+		progress.Report("Writing the records");
 		var imported = await store.ImportMigrationBundleAsync(bundle, cancellationToken);
 		var result = new LegacyImportOutput("import-legacy", false, path, bytes, expected, imported, MigrationRecordCounts.Differences(expected, imported));
+		progress.Dispose();
 		PrintInline(invocation, result, Render(result));
 		return result.Mismatched.Count == 0 ? 0 : 1;
 	}

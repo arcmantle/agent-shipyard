@@ -12,7 +12,7 @@ public static class SynchronizeRpc
 }
 
 /// <summary>One reverse delta of a canonical chain. The reverse patch is a base64 string on the wire.</summary>
-public sealed record CanonicalDelta(string Id, int Revision, string Author, string CreatedAt, int PatchFormat, byte[] ReversePatch, string SourceHash, string TargetHash)
+public sealed record CanonicalDelta(string Id, int Revision, string Author, string CreatedAt, int PatchFormat, byte[] ReversePatch)
 {
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public int? RestoredFromRevision { get; init; }

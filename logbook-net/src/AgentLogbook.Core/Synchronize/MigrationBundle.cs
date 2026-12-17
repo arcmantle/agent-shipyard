@@ -3,7 +3,7 @@ using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Core.Synchronize;
 
-/// <summary>The wire contract of the migration bundle and the project restore.</summary>
+/// <summary>The wire contract of the migration bundle, the project restore, and the tenant-level data of the Git mirror.</summary>
 public static class MigrationRpc
 {
 	public const string ExportMigrationBundleMethod = "exportMigrationBundle";
@@ -11,6 +11,9 @@ public static class MigrationRpc
 	public const string RestoreProjectBundleMethod = "restoreProjectBundle";
 	public const string CopyMigrationBundleMethod = "copyMigrationBundle";
 	public const string CountMigrationRecordsMethod = "countMigrationRecords";
+	public const string ExportTenantContentMethod = "exportTenantContent";
+	public const string CheckTenantContentMethod = "checkTenantContent";
+	public const string RestoreTenantContentMethod = "restoreTenantContent";
 }
 
 /// <summary>A stored issue-breakdown draft row. The snapshot stays opaque JSON text.</summary>

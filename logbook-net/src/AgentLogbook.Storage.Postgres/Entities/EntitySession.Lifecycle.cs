@@ -57,14 +57,10 @@ internal sealed partial class EntitySession
 
 		public byte[] ReversePatch { get; init; } = [];
 
-		public byte[] SourceHash { get; init; } = [];
-
-		public byte[] TargetHash { get; init; } = [];
-
 		public int? RestoredFromRevision { get; init; }
 
 		public ReverseFieldPatchTransition ToTransition() =>
-			new(PatchFormat, ReversePatch, Convert.ToHexStringLower(SourceHash), Convert.ToHexStringLower(TargetHash));
+			new(PatchFormat, ReversePatch);
 	}
 
 	// ---- status ----
@@ -595,22 +591,24 @@ internal sealed partial class EntitySession
 		var summary = row.ToRecord();
 		var headState = StateOf(summary, await GetTombstoneAsync(row.Id));
 		var parentIds = (await GetStructuralParentRelationsAsync(row.Id)).Select(relation => relation.FromId).ToList();
-		var state = (JsonObject)headState.DeepClone();
-		state["parentId"] = ResolveRevisionHeadParentId(row.Id, headState, parentIds, patchByRevision.GetValueOrDefault(headRevision)?.SourceHash);
+		headState["parentId"] = ResolveRevisionHeadParentId(parentIds);
 
+		// A history that cannot be replayed to revision 1 gives the newer usable versions and a statement, not an error.
+		var replay = HistoryReplay.Replay(
+			headState, headRevision, patches.Select(patch => new HistoryPatch(patch.Revision, patch.ToTransition())), ReversePatchRegistry.For(RevisionPatchRecordKind.Entity));
 		var entries = new List<HistoryEntryRecord>();
-		var registry = ReversePatchRegistry.For(RevisionPatchRecordKind.Entity);
-		for (var revision = headRevision; revision >= 1; revision--)
+		foreach (var version in replay.Versions)
 		{
-			if (!patchByRevision.TryGetValue(revision, out var patch))
+			if (!patchByRevision.TryGetValue(version.Revision, out var patch))
 			{
-				throw new EntityRevisionError(row.Id, "broken-chain", $"Missing revision_entries row for entity {row.Id} at revision {revision}", headRevision);
+				continue;
 			}
 
+			var state = version.State;
 			entries.Add(new HistoryEntryRecord(
 				patch.Id,
 				row.Id,
-				revision,
+				version.Revision,
 				patch.Author,
 				state["title"]!.GetValue<string>(),
 				state["body"]!.GetValue<string>(),
@@ -619,13 +617,14 @@ internal sealed partial class EntitySession
 				state["status"]!.GetValue<string>(),
 				state["parentId"]?.GetValue<string>(),
 				patch.CreatedAt));
-			if (revision > 1)
-			{
-				state = ApplyPatch(state, patch, registry);
-			}
 		}
 
 		entries.Reverse();
+		if (replay.UnavailableMessage is not null && entries.Count > 0)
+		{
+			entries[0] = entries[0] with { OlderVersionsNote = replay.UnavailableMessage };
+		}
+
 		return entries;
 	}
 
@@ -647,7 +646,7 @@ internal sealed partial class EntitySession
 		var headState = StateOf(record, tombstone);
 		var parentIds = (await GetStructuralParentRelationsAsync(record.Id)).Select(relation => relation.FromId).ToList();
 		var state = (JsonObject)headState.DeepClone();
-		state["parentId"] = ResolveRevisionHeadParentId(record.Id, headState, parentIds, patchByRevision.GetValueOrDefault(headRevision)?.SourceHash);
+		state["parentId"] = ResolveRevisionHeadParentId(parentIds);
 
 		if (targetRevision < 1)
 		{
@@ -849,8 +848,8 @@ internal sealed partial class EntitySession
 		var entityProjectId = row.ProjectId ?? throw new InvalidOperationException($"Cannot append reverse patch for entity {entityId} without a project.");
 		await Execute(
 			"""
-			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, source_hash, target_hash, restored_from_revision, created_at)
-			VALUES (@id, @tenantId, @entityProjectId::uuid, 'entity', @recordKey, @newRevision, @author, @patchFormat, @reversePatch, @sourceHash, @targetHash, @restoredFromRevision, @createdAt)
+			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, restored_from_revision, created_at)
+			VALUES (@id, @tenantId, @entityProjectId::uuid, 'entity', @recordKey, @newRevision, @author, @patchFormat, @reversePatch, @restoredFromRevision, @createdAt)
 			""",
 			new
 			{
@@ -862,8 +861,6 @@ internal sealed partial class EntitySession
 				author = string.IsNullOrWhiteSpace(author) ? ReservedSystemAuthor : author.Trim(),
 				patchFormat = transition.PatchFormat,
 				reversePatch = transition.ReversePatch,
-				sourceHash = Convert.FromHexString(transition.SourceHash),
-				targetHash = Convert.FromHexString(transition.TargetHash),
 				restoredFromRevision = prior.RestoredFromRevision,
 				createdAt,
 			});
@@ -873,7 +870,7 @@ internal sealed partial class EntitySession
 		Query<RevisionRow>(
 			"""
 			SELECT id AS Id, revision AS Revision, author AS Author, created_at AS CreatedAt, patch_format AS PatchFormat, reverse_patch AS ReversePatch,
-				source_hash AS SourceHash, target_hash AS TargetHash, restored_from_revision AS RestoredFromRevision
+				restored_from_revision AS RestoredFromRevision
 			FROM revision_entries
 			WHERE tenant_id = @tenantId AND record_kind = 'entity' AND record_key = @recordKey
 			ORDER BY revision DESC
@@ -883,34 +880,8 @@ internal sealed partial class EntitySession
 	private static JsonObject ApplyPatch(JsonObject state, RevisionRow patch, IReadOnlyList<ReversePatchField> registry) =>
 		ReverseFieldPatch.Apply(state, patch.ToTransition(), registry);
 
-	/// <summary>
-	/// The structural parent of the head state. The newest patch records the hash of the head state, so the parent that makes the head
-	/// hash match is the parent that the head had, even when a later change to the relations has moved it.
-	/// </summary>
-	private static string? ResolveRevisionHeadParentId(string entityId, JsonObject state, List<string> parentIds, byte[]? sourceHash)
-	{
-		if (sourceHash is null)
-		{
-			return parentIds.Count > 0 ? parentIds[0] : null;
-		}
-
-		var expected = Convert.ToHexStringLower(sourceHash);
-		var registry = ReversePatchRegistry.For(RevisionPatchRecordKind.Entity);
-		var matches = new List<string?>();
-		foreach (var candidate in new string?[] { null }.Concat(parentIds).Distinct())
-		{
-			var withParent = (JsonObject)state.DeepClone();
-			withParent["parentId"] = candidate;
-			if (ReverseFieldPatch.ComputeCanonicalStateHash(withParent, registry) == expected)
-			{
-				matches.Add(candidate);
-			}
-		}
-
-		return matches.Count == 1
-			? matches[0]
-			: throw new EntityRevisionError(entityId, "broken-chain", $"Cannot uniquely resolve revision head parent for entity {entityId}");
-	}
+	/// <summary>The parent of an old revision is the current structural parent. No hash is used.</summary>
+	private static string? ResolveRevisionHeadParentId(List<string> parentIds) => parentIds.Count > 0 ? parentIds[0] : null;
 
 	private static JsonObject StateOf(EntityRecord record, bool tombstone) =>
 		StateOf(record.Title, record.Body, record.BodySource, record.Category, record.Priority, record.Type, record.Status, null, tombstone);

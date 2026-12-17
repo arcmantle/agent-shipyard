@@ -24,4 +24,21 @@ public class RpcMethodAccessTests
 		RpcMethodAccess.Require(new ApiIdentity("t", "u"), "saveInstructionSource");
 		await Assert.That(() => RpcMethodAccess.Require(new ApiIdentity("t", "u", Roles: ["Logbook.Writer"]), "unknownNewMethod")).Throws<RpcAccessDeniedException>();
 	}
+
+	[Test]
+	public async Task The_tenant_level_restore_and_its_dry_run_need_the_admin_level_and_the_export_needs_only_the_read_level()
+	{
+		var reader = new ApiIdentity("t", "u", Roles: ["Logbook.Reader"]);
+		var writer = new ApiIdentity("t", "u", Roles: ["Logbook.Writer"]);
+		var admin = new ApiIdentity("t", "u", Roles: ["Logbook.Admin"]);
+
+		foreach (var method in new[] { "restoreTenantContent", "checkTenantContent" })
+		{
+			await Assert.That(() => RpcMethodAccess.Require(reader, method)).Throws<RpcAccessDeniedException>();
+			await Assert.That(() => RpcMethodAccess.Require(writer, method)).Throws<RpcAccessDeniedException>();
+			RpcMethodAccess.Require(admin, method);
+		}
+
+		RpcMethodAccess.Require(reader, "exportTenantContent");
+	}
 }

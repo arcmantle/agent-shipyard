@@ -51,7 +51,10 @@ public class ProjectArchiveTests
 		await Assert.That(result.Mode).IsEqualTo("directory");
 		await Assert.That(result.Scope).IsEqualTo("project");
 		await Assert.That(result.Files).IsEquivalentTo(result.Files.Order(StringComparer.Ordinal));
-		await Assert.That(result.Files.Count).IsEqualTo(7 * 2 + 2);
+		await Assert.That(result.Files.Count).IsEqualTo(7 + 2);
+		await Assert.That(Directory.Exists(Path.Combine(output, "history"))).IsFalse();
+		var manifestDocuments = JsonNode.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")))!["documents"]!.AsArray();
+		await Assert.That(manifestDocuments.All(document => document!["originalFile"] is null && document["originalHash"]!.GetValue<string>().Length == 64)).IsTrue();
 		await Assert.That(File.Exists(Path.Combine(output, "manifest.json"))).IsTrue();
 		var structure = JsonNode.Parse(File.ReadAllText(Path.Combine(output, "structure.json")))!;
 		// The structure file holds no text: the head texts are empty and the Markdown files hold them.
@@ -61,7 +64,7 @@ public class ProjectArchiveTests
 	}
 
 	[Test]
-	public async Task An_edited_Markdown_file_becomes_a_new_revision_of_the_archive_editor_and_keeps_the_history()
+	public async Task An_edited_Markdown_file_becomes_a_new_revision_of_the_archive_editor_and_cuts_the_older_history()
 	{
 		var folder = ProjectArchiveFixture.Unpack();
 		var issueFile = Section(folder, "entities/issue");
@@ -77,20 +80,59 @@ public class ProjectArchiveTests
 		await Assert.That(issue.Head.Body).IsEqualTo("# Edited\n\n---\n\nExact body.\n\n");
 		await Assert.That(issue.Head.Revision).IsEqualTo(2);
 		await Assert.That(issue.Head.BodySource).IsEqualTo("authored");
-		await Assert.That(issue.Deltas.Select(delta => delta.Revision)).IsEquivalentTo([1, 2]);
+		// The older text is not in the archive, so the steps below the edit are cut.
+		await Assert.That(issue.Deltas).IsEmpty();
 		await Assert.That(archive.Bundle.UsersNamed("Archive Markdown edit")).IsEqualTo(1);
 		await Assert.That(archive.Bundle.Chains.ContextTerms.Single().Head.Definition).IsEqualTo("The new definition.\n");
+	}
+
+	[Test]
+	[Arguments("entities/issue")]
+	[Arguments("entities/initiative")]
+	[Arguments("contexts")]
+	[Arguments("contextTerms")]
+	[Arguments("issueComments")]
+	public async Task An_unchanged_file_is_no_edit_and_a_changed_file_is_one_edit_by_its_hash(string folder)
+	{
+		var unchanged = ProjectArchiveFixture.Unpack();
+		await Assert.That(ProjectArchive.Read(unchanged).EditedReferences).IsEmpty();
+
+		var changed = ProjectArchiveFixture.Unpack();
+		var file = Section(changed, folder);
+		File.WriteAllText(file, File.ReadAllText(file) + "More.\n", Utf8);
+		var archive = ProjectArchive.Read(changed);
+
+		await Assert.That(archive.EditedReferences.Count).IsEqualTo(1);
+		await Assert.That(Path.GetFileName(file).StartsWith(archive.EditedReferences[0], StringComparison.Ordinal)).IsTrue();
+	}
+
+	[Test]
+	public async Task An_originalHash_that_hides_an_edit_is_caught_by_the_content_hash_of_the_head()
+	{
+		var folder = ProjectArchiveFixture.Unpack();
+		var file = Section(folder, "contextTerms");
+		var text = "Hidden edit.\n";
+		File.WriteAllText(file, text, Utf8);
+		var manifestPath = Path.Combine(folder, "manifest.json");
+		var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+		var document = manifest["documents"]!.AsArray().Single(item => item!["section"]!.GetValue<string>() == "contextTerms")!;
+		document["originalHash"] = Convert.ToHexStringLower(SHA256.HashData(Utf8.GetBytes(text)));
+		File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+		var failure = Assert.Throws<SynchronizeException>(() => ProjectArchive.Read(folder));
+
+		await Assert.That(failure.Message).StartsWith("Archive content hash mismatch: ");
 	}
 
 	[Test]
 	public async Task An_unsupported_version_is_refused_before_the_version_files_are_read()
 	{
 		var root = Directory.CreateTempSubdirectory("logbook-archive-version-").FullName;
-		File.WriteAllText(Path.Combine(root, "manifest.json"), """{"format":"agent-logbook-project","version":3,"futureMetadata":{"layout":"another-format"}}""");
+		File.WriteAllText(Path.Combine(root, "manifest.json"), """{"format":"agent-logbook-project","version":4,"futureMetadata":{"layout":"another-format"}}""");
 
 		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(root));
 
-		await Assert.That(failure.Message).IsEqualTo("Unsupported project archive version: 3. Supported versions: 1, 2.");
+		await Assert.That(failure.Message).IsEqualTo("Unsupported project archive version: 4. Supported version: 3.");
 	}
 
 	[Test]
@@ -132,18 +174,21 @@ public class ProjectArchiveTests
 	}
 
 	[Test]
-	public async Task A_missing_document_file_and_a_damaged_history_copy_are_refused()
+	public async Task A_missing_document_file_and_an_old_originalFile_member_are_refused()
 	{
 		var missing = ProjectArchiveFixture.Unpack();
 		File.Delete(Section(missing, "entities/issue"));
-		var damaged = ProjectArchiveFixture.Unpack();
-		File.WriteAllText(Directory.GetFiles(Path.Combine(damaged, "history"), "r1.md", SearchOption.AllDirectories).First(), "Changed original.\n", Utf8);
+		var old = ProjectArchiveFixture.Unpack();
+		var manifestPath = Path.Combine(old, "manifest.json");
+		var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+		manifest["documents"]![0]!["originalFile"] = "history/X/r1.md";
+		File.WriteAllText(manifestPath, manifest.ToJsonString());
 
 		var missingFailure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(missing));
-		var damagedFailure = Assert.Throws<SynchronizeException>(() => ProjectArchive.Read(damaged));
+		var oldFailure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(old));
 
 		await Assert.That(missingFailure.Message).StartsWith("The archive file cannot be read: entities/issue/");
-		await Assert.That(damagedFailure.Message).StartsWith("Archive content hash mismatch: ");
+		await Assert.That(oldFailure.Message).Contains("originalFile: unrecognized member");
 	}
 
 	[Test]

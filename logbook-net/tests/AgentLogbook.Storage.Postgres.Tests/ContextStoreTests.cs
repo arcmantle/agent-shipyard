@@ -152,6 +152,24 @@ public class ContextStoreTests
 	}
 
 	[Test]
+	public async Task A_term_edit_from_an_old_revision_is_refused_and_the_head_stays()
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		var first = (await Define(fixture, "Order", "A purchase.")).Term;
+		var second = (await Define(fixture, "Order", "A confirmed purchase.", first)).Term;
+
+		var stale = await Assert.ThrowsAsync<ContextTermConflictError>(() => Define(fixture, "Order", "From the old head.", first));
+		var wrongHash = await Assert.ThrowsAsync<ContextTermConflictError>(() =>
+			EntityStore.DefineContextTermAsync(
+				fixture.Runtime, Tenant, "ctx-project", "alice",
+				new DefineContextTermRequest(fixture.Initiative.Id, "Order", "Wrong hash.", null, null, second.Revision, first.ContentHash)));
+
+		await Assert.That(stale!.Message).Contains("current revision is 2");
+		await Assert.That(wrongHash!.Message).Contains("current revision is 2");
+	}
+
+	[Test]
 	public async Task An_entity_inside_an_initiative_uses_the_glossary_of_its_initiative()
 	{
 		var fixture = await CreateAsync();

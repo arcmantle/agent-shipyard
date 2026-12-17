@@ -169,4 +169,37 @@ export const consoleShellStyles = css`
 .console.narrow .master .pane-collapse {
 	display: none;
 }
+@media (display-mode: window-controls-overlay) {
+	.console {
+		grid-template-rows: env(titlebar-area-height, 0px) minmax(0, 1fr);
+	}
+	.console::before {
+		content: "";
+		grid-column: 1 / -1;
+		grid-row: 1;
+		background: var(--surface-chrome, var(--surface));
+		backdrop-filter: var(--surface-backdrop);
+		border-bottom: 1px solid var(--border);
+		-webkit-app-region: drag;
+		app-region: drag;
+	}
+	.console .rail,
+	.console > .master,
+	.console > .detail {
+		grid-row: 2;
+	}
+	.console.medium,
+	.console.narrow,
+	.console.narrow.wide {
+		grid-template-rows: max(52px, env(titlebar-area-height, 52px)) minmax(0, 1fr);
+	}
+	.console.medium::before,
+	.console.narrow::before {
+		display: none;
+	}
+	.console.medium .rail,
+	.console.narrow .rail {
+		grid-row: 1;
+	}
+}
 `;

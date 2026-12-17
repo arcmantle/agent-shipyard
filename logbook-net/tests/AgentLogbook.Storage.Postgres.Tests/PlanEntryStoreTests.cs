@@ -1,4 +1,5 @@
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage.Postgres.Entities;
 using Npgsql;
@@ -9,7 +10,7 @@ public class PlanEntryStoreTests
 {
 	private const string Tenant = "tenant-plans";
 
-	private sealed record Fixture(NpgsqlDataSource Runtime, EntitySummary Initiative, EntitySummary Plan);
+	private sealed record Fixture(NpgsqlDataSource Runtime, EntitySummary Initiative, EntitySummary Plan, TestDatabase Database);
 
 	private static async Task<Fixture> CreateAsync()
 	{
@@ -19,7 +20,7 @@ public class PlanEntryStoreTests
 		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "other-project");
 		var initiative = await EntityStore.CreateAsync(runtime, Tenant, null, "alice", new CreateEntityRequest { Kind = "initiative", Title = "Owner" });
 		var plan = await EntityStore.CreateAsync(runtime, Tenant, null, "alice", new CreateEntityRequest { Kind = "plan", Title = "Plan", ParentId = initiative.Id, Body = "## Goal\n\nShip.\n\n## Context\n\nWhy." });
-		return new Fixture(runtime, initiative, plan);
+		return new Fixture(runtime, initiative, plan, database);
 	}
 
 	private static Task<PlanEntrySummary> Add(Fixture fixture, string role, string body, string? direction = null, string[]? references = null, string[]? supersedes = null) =>
@@ -172,6 +173,26 @@ public class PlanEntryStoreTests
 		await Assert.That(history.Select(item => item.Tombstone)).IsEquivalentTo([false, false, true]);
 		await Assert.That(history.All(item => item.HeadRevision == 3 && item.EntryId == created.Id)).IsTrue();
 		await Assert.That(unknown).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_history_with_a_patch_that_cannot_be_applied_gives_the_newer_versions_and_a_statement()
+	{
+		var fixture = await CreateAsync();
+		await using var _ = fixture.Runtime;
+		var created = await Add(fixture, "question", "One?");
+		var first = await EntityStore.GetPlanEntryAsync(fixture.Runtime, Tenant, null, created.Id);
+		var second = await Update(fixture, first, "Two.");
+		await Update(fixture, second, "Three.");
+		await fixture.Database.ExecuteAsync(
+			$"UPDATE revision_entries SET patch_format = 99 WHERE record_key = '{RevisionPatchRecordKey.Encode(RevisionPatchRecordKind.PlanEntry, created.Id)}' AND revision = 2");
+
+		var history = await EntityStore.ListPlanEntryHistoryAsync(fixture.Runtime, Tenant, null, created.Reference);
+
+		await Assert.That(history.Select(item => item.TargetRevision)).IsEquivalentTo([2, 3]);
+		await Assert.That(history.Select(item => item.Body)).IsEquivalentTo(["Two.", "Three."]);
+		await Assert.That(history[0].OlderVersionsNote).StartsWith("Revision 1 and older versions are not available");
+		await Assert.That(history[1].OlderVersionsNote).IsNull();
 	}
 
 	[Test]

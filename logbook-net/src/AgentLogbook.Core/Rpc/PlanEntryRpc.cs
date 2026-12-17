@@ -77,7 +77,8 @@ public sealed record PlanEntryHistoryEntry(
 	bool Tombstone,
 	string Author,
 	string CreatedAt,
-	int? RestoredFromRevision);
+	int? RestoredFromRevision,
+	string? OlderVersionsNote = null);
 
 /// <summary>The result of <see cref="PlanEntryRpc.ConfirmPlanMethod"/>. <see cref="Confirmed"/> is false when the Plan was ready already.</summary>
 public sealed record PlanConfirmationResult(EntitySummary Entity, string PreviousStatus, bool Confirmed);

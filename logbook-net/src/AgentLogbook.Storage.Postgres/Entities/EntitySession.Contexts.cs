@@ -536,8 +536,8 @@ internal sealed partial class EntitySession
 		string key, string recordKind, string recordKey, int revision, string author, ReverseFieldPatchTransition transition, int? restoredFromRevision, string createdAt) =>
 		await Execute(
 			"""
-			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, source_hash, target_hash, restored_from_revision, created_at)
-			VALUES (@id, @tenantId, @revisionProjectId::uuid, @recordKind, @recordKey, @revision, @author, @patchFormat, @reversePatch, @sourceHash, @targetHash, @restoredFromRevision, @createdAt)
+			INSERT INTO revision_entries (id, tenant_id, project_id, record_kind, record_key, revision, author, patch_format, reverse_patch, restored_from_revision, created_at)
+			VALUES (@id, @tenantId, @revisionProjectId::uuid, @recordKind, @recordKey, @revision, @author, @patchFormat, @reversePatch, @restoredFromRevision, @createdAt)
 			""",
 			new
 			{
@@ -550,8 +550,6 @@ internal sealed partial class EntitySession
 				author,
 				patchFormat = transition.PatchFormat,
 				reversePatch = transition.ReversePatch,
-				sourceHash = Convert.FromHexString(transition.SourceHash),
-				targetHash = Convert.FromHexString(transition.TargetHash),
 				restoredFromRevision,
 				createdAt,
 			});
@@ -599,7 +597,7 @@ internal sealed partial class EntitySession
 		await Query<RevisionRow>(
 			"""
 			SELECT id::text AS Id, revision AS Revision, author AS Author, created_at AS CreatedAt, patch_format AS PatchFormat, reverse_patch AS ReversePatch,
-				source_hash AS SourceHash, target_hash AS TargetHash, restored_from_revision AS RestoredFromRevision
+				restored_from_revision AS RestoredFromRevision
 			FROM revision_entries
 			WHERE tenant_id = @tenantId AND project_id = @revisionProjectId::uuid AND record_kind = @recordKind AND record_key = @recordKey
 			ORDER BY revision DESC
