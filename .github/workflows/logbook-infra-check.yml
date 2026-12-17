@@ -3,14 +3,14 @@ name: Terraform - Validate
 on:
   pull_request:
     paths:
-      - 'logbook/infra/**'
+      - 'infra/**'
       - '.github/workflows/logbook-infra-*.yml'
       - '.github/workflows/logbook-setup-approve.yml'
       - '.github/scripts/initial-setup*'
   push:
     branches: [main]
     paths:
-      - 'logbook/infra/**'
+      - 'infra/**'
       - '.github/workflows/logbook-infra-*.yml'
       - '.github/workflows/logbook-setup-approve.yml'
       - '.github/scripts/initial-setup*'
@@ -33,14 +33,14 @@ jobs:
       - name: Verify initial setup approval
         run: node --test .github/scripts/initial-setup.test.mjs
       - name: Check formatting
-        run: terraform -chdir=logbook/infra/terraform fmt -check -recursive
+        run: terraform -chdir=infra/terraform fmt -check -recursive
       - name: Validate Terraform roots
         shell: bash
         run: |
           set -euo pipefail
           for root in bootstrap examples/logbook-backend modules/logbook-backend; do
-            terraform -chdir="logbook/infra/terraform/$root" init -backend=false -input=false -lockfile=readonly
-            terraform -chdir="logbook/infra/terraform/$root" validate
+            terraform -chdir="infra/terraform/$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="infra/terraform/$root" validate
           done
       - name: Test the Logbook backend module
-        run: terraform -chdir=logbook/infra/terraform/modules/logbook-backend test
+        run: terraform -chdir=infra/terraform/modules/logbook-backend test

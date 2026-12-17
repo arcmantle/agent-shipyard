@@ -20,7 +20,7 @@ const migration = "agent_logbook_migration";
 const password = "role-check-only";
 
 // The Terraform module must declare the same names as this check.
-const terraform = readFileSync(new URL("../../logbook/infra/terraform/modules/logbook-backend/main.tf", import.meta.url), "utf8");
+const terraform = readFileSync(new URL("../../infra/terraform/modules/logbook-backend/main.tf", import.meta.url), "utf8");
 for (const name of [database, owner, runtime, migration]) {
 	if (!new RegExp(`=\\s*"${name}"`).test(terraform)) throw new Error(`The Terraform module does not declare ${name}.`);
 }
