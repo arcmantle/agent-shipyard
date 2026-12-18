@@ -980,9 +980,10 @@ internal sealed partial class EntitySession
 	private async Task RefreshProjectAssignmentsAsync()
 	{
 		var all = await Query<StatusEntityRow>("SELECT id::text AS Id, kind AS Kind, status AS Status FROM entities WHERE tenant_id = @tenantId ORDER BY id", new { tenantId });
-		var relations = (await Query<RelationRow>(
+		var allRelations = (await Query<RelationRow>(
 			"SELECT from_id::text AS FromId, to_id::text AS ToId, type AS Type FROM relations WHERE tenant_id = @tenantId ORDER BY from_id, to_id, type",
-			new { tenantId })).Where(relation => EntityRules.IsStructuralRelationType(relation.Type)).ToList();
+			new { tenantId })).ToList();
+		var relations = allRelations.Where(relation => EntityRules.IsStructuralRelationType(relation.Type)).ToList();
 		var projectIds = all.Where(entity => entity.Kind == "project").Select(entity => entity.Id).ToList();
 		var assignment = new Dictionary<string, string>();
 		foreach (var project in projectIds)
@@ -990,6 +991,15 @@ internal sealed partial class EntitySession
 			foreach (var reachable in CollectReachable(relations, project))
 			{
 				assignment.TryAdd(reachable, project);
+			}
+		}
+
+		// Handoffs point to the entities they hand off via handsOff, so follow the reverse edge to keep them in the same project.
+		foreach (var handoffLink in allRelations.Where(relation => relation.Type == "handsOff"))
+		{
+			if (assignment.TryGetValue(handoffLink.ToId, out var targetProjectId))
+			{
+				assignment.TryAdd(handoffLink.FromId, targetProjectId);
 			}
 		}
 
@@ -1021,6 +1031,19 @@ internal sealed partial class EntitySession
 			WHERE entities.tenant_id = @tenantId AND entities.id = data.id
 			""",
 			new { tenantId, ids = ids.ToArray(), projects = projects.ToArray() });
+
+		await Execute(
+			"""
+			UPDATE orchestration_runs AS runs
+			SET project_id = init.project_id
+			FROM entities AS init
+			WHERE runs.tenant_id = @tenantId
+				AND init.tenant_id = @tenantId
+				AND init.id = runs.initiative_id
+				AND init.project_id IS NOT NULL
+				AND runs.project_id <> init.project_id
+			""",
+			new { tenantId });
 	}
 
 	// ---- project scope ----

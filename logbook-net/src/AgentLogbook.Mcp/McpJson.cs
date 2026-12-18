@@ -150,4 +150,10 @@ internal static class McpJson
 [JsonSerializable(typeof(List<JsonElement>), TypeInfoPropertyName = "ListJsonElement")]
 [JsonSerializable(typeof(IReadOnlyList<JsonElement>), TypeInfoPropertyName = "IReadOnlyListJsonElement")]
 // </collections>
+[JsonSerializable(typeof(AgentLogbook.Mcp.CodeMode.CodeModeCallRecord))]
+[JsonSerializable(typeof(AgentLogbook.Mcp.CodeMode.CodeModeConsoleEntry))]
+[JsonSerializable(typeof(AgentLogbook.Mcp.CodeMode.CodeModeError))]
+[JsonSerializable(typeof(AgentLogbook.Mcp.CodeMode.CodeModeExecutionResult))]
+[JsonSerializable(typeof(IReadOnlyList<AgentLogbook.Mcp.CodeMode.CodeModeCallRecord>), TypeInfoPropertyName = "IReadOnlyListCodeModeCallRecord")]
+[JsonSerializable(typeof(IReadOnlyList<AgentLogbook.Mcp.CodeMode.CodeModeConsoleEntry>), TypeInfoPropertyName = "IReadOnlyListCodeModeConsoleEntry")]
 internal sealed partial class McpJsonContext : JsonSerializerContext;

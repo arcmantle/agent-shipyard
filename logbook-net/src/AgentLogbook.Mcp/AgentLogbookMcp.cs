@@ -12,10 +12,6 @@ public static class AgentLogbookMcp
 	private const string FileNote = " A result above 2048 bytes is written to a file in .agent-logbook/out/ of the workspace, and the tool returns {file:{path,bytes,lines,format}} instead. Read the file with a file tool; search it before you read all of it.";
 	private const string BatchNote = "Set request.requests to an array of 1 to 20 items; each item has the fields that this description names. The result is {results:[...]} with one item for each request in the same order: ok and result (a large result is a file), or ok false and error. A failed item does not fail the others. ";
 
-	/// <summary>The UI resource that the Plan preview tool names. The address is fixed, so hosts that know it keep working.</summary>
-	public const string PlanPreviewResourceUri = UiResources.PlanPreviewUri;
-	public const string IssuePreviewResourceUri = UiResources.IssuePreviewUri;
-
 	/// <summary>Runs the server on the standard input and output until the host closes the input or <paramref name="cancellationToken"/> is cancelled.</summary>
 	public static Task RunStdioAsync(AgentLogbookMcpOptions options, CancellationToken cancellationToken) =>
 		RunAsync(options, new StdioServerTransport(ServerName), cancellationToken);
@@ -29,9 +25,48 @@ public static class AgentLogbookMcp
 		await using var server = McpServer.Create(transport, new McpServerOptions
 		{
 			ServerInfo = new Implementation { Name = ServerName, Version = options.ToolVersion },
-			ResourceCollection = [.. UiResources.Create()],
-			ToolCollection =
-			[
+			ToolCollection = options.IncludeCodeModeTools
+				? CreateAllTools(tools)
+				: options.CodeMode
+					? CreateCodeModeTools(tools)
+					: CreateClassicTools(tools),
+		});
+		await server.RunAsync(cancellationToken);
+	}
+
+	private static McpServerPrimitiveCollection<McpServerTool> CreateAllTools(AgentLogbookTools tools) =>
+		[.. CreateClassicTools(tools), .. CreateCodeModeTools(tools)];
+
+	private static McpServerPrimitiveCollection<McpServerTool> CreateCodeModeTools(AgentLogbookTools tools) =>
+		[
+			McpSchemas.CreateTool(
+				AgentLogbookTools.SearchApiAsync,
+				new McpServerToolCreateOptions
+				{
+					Name = "search_api",
+					Description = "Discover domain-grouped logbook.* operations and TypeScript input/output contracts for Code Mode scripts. Filter by optional query, namespace (entities, plans, context, relations, instructions, orchestration), and mode (read, write, all). Call with no filters for a compact overview of all namespaces and methods.",
+					ReadOnly = true,
+				}),
+			McpSchemas.CreateTool(
+				tools.RunCodeReadAsync,
+				new McpServerToolCreateOptions
+				{
+					Name = "run_code_read",
+					Description = "Execute a read-only async JavaScript script against domain-grouped logbook.* APIs (use search_api to discover methods). Supports await and Promise.all, returns full in-memory data to internal logbook.* calls, rejects mutating operations before touching storage, and always includes calls and console diagnostics." + FileNote,
+					ReadOnly = true,
+				}),
+			McpSchemas.CreateTool(
+				tools.RunCodeWriteAsync,
+				new McpServerToolCreateOptions
+				{
+					Name = "run_code_write",
+					Description = "Execute a read-and-write async JavaScript script against domain-grouped logbook.* APIs (use search_api to discover methods). Supports await and Promise.all, returns full in-memory data to internal logbook.* calls, enforces the two-step confirmation flow by rejecting same-run confirmation token redemption for destructive operations, and always includes calls and console diagnostics on both success and partial failure." + FileNote,
+					ReadOnly = false,
+				}),
+		];
+
+	private static McpServerPrimitiveCollection<McpServerTool> CreateClassicTools(AgentLogbookTools tools) =>
+		[
 				McpSchemas.CreateTool(
 					tools.InstructionRetrieveAsync,
 					new McpServerToolCreateOptions
@@ -140,11 +175,6 @@ public static class AgentLogbookMcp
 					{
 						Name = "plan_preview",
 						Description = "Get a Proposed Plan for review.",
-						Meta = new System.Text.Json.Nodes.JsonObject
-						{
-							["ui"] = new System.Text.Json.Nodes.JsonObject { ["resourceUri"] = PlanPreviewResourceUri },
-							["ui/resourceUri"] = PlanPreviewResourceUri,
-						},
 					}),
 				McpSchemas.CreateTool(
 					tools.IssueBreakdownCreateAsync,
@@ -155,11 +185,6 @@ public static class AgentLogbookMcp
 					{
 						Name = "issue_breakdown_preview",
 						Description = "Get a proposed issue breakdown for review.",
-						Meta = new System.Text.Json.Nodes.JsonObject
-						{
-							["ui"] = new System.Text.Json.Nodes.JsonObject { ["resourceUri"] = IssuePreviewResourceUri },
-							["ui/resourceUri"] = IssuePreviewResourceUri,
-						},
 					}),
 				McpSchemas.CreateTool(
 					tools.IssueBreakdownApproveAsync,
@@ -244,8 +269,5 @@ public static class AgentLogbookMcp
 						Description = BatchNote + "Read live and recent orchestration runs without changes. Set action to list (optional initiativeId, statuses, limit) for project or initiative run lists, or show (required runId) for one run with its sub-runs." + FileNote,
 						ReadOnly = true,
 					}),
-			],
-		});
-		await server.RunAsync(cancellationToken);
-	}
+		];
 }

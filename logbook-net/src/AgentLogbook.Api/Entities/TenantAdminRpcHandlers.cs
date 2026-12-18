@@ -70,6 +70,16 @@ internal static class TenantAdminRpcHandlers
 				}
 
 				return await call.Stores.Tenants.DeleteProjectAsync(call.Identity.TenantId, preview.ProjectId, call.CancellationToken);
+			})
+			.Add(TenantAdminRpc.InspectInitiativeMoveMethod, async call =>
+			{
+				var request = RelationRpcHandlers.Read<InspectInitiativeMoveRequest>(call, TenantAdminRpc.InspectInitiativeMoveMethod);
+				return await call.Stores.Tenants.InspectInitiativeMoveAsync(call.Identity.TenantId, request, call.CancellationToken);
+			})
+			.Add(TenantAdminRpc.MoveInitiativesMethod, async call =>
+			{
+				var request = RelationRpcHandlers.Read<MoveInitiativesRequest>(call, TenantAdminRpc.MoveInitiativesMethod);
+				return await call.Stores.Tenants.MoveInitiativesAsync(call.Identity.TenantId, call.Identity.UserName, request, call.CancellationToken);
 			});
 	}
 

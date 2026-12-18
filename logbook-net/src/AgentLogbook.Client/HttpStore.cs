@@ -789,6 +789,14 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<DeleteProjectResult>(TenantAdminRpc.DeleteProjectMethod, new DeleteProjectRequest(project, confirmationToken), cancellationToken)
 		?? throw new HttpStoreProtocolException(TenantAdminRpc.DeleteProjectMethod, "the result is empty.");
 
+	public async Task<InspectInitiativeMoveResult> InspectInitiativeMoveAsync(InspectInitiativeMoveRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<InspectInitiativeMoveResult>(TenantAdminRpc.InspectInitiativeMoveMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.InspectInitiativeMoveMethod, "the result is empty.");
+
+	public async Task<MoveInitiativesResult> MoveInitiativesAsync(MoveInitiativesRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<MoveInitiativesResult>(TenantAdminRpc.MoveInitiativesMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(TenantAdminRpc.MoveInitiativesMethod, "the result is empty.");
+
 	/// <summary>Starts an orchestration run for an initiative.</summary>
 	/// <exception cref="OrchestrationConflictRpcException">A fresh running orchestration run already exists for the initiative and <c>Force</c> is false.</exception>
 	public async Task<OrchestrationRunRecord> StartOrchestrationRunAsync(StartOrchestrationRunRequest request, CancellationToken cancellationToken = default) =>

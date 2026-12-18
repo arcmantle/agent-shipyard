@@ -22,4 +22,10 @@ public sealed class PostgresTenantAdmin(NpgsqlDataSource dataSource) : ITenantAd
 
 	public Task<DeleteProjectResult> DeleteProjectAsync(string ownTenantId, string? project, CancellationToken cancellationToken) =>
 		TenantAdmin.DeleteProjectAsync(dataSource, ownTenantId, project, cancellationToken);
+
+	public Task<InspectInitiativeMoveResult> InspectInitiativeMoveAsync(string ownTenantId, InspectInitiativeMoveRequest request, CancellationToken cancellationToken) =>
+		TenantAdmin.InspectInitiativeMoveAsync(dataSource, ownTenantId, request, cancellationToken);
+
+	public Task<MoveInitiativesResult> MoveInitiativesAsync(string ownTenantId, string actorSubject, MoveInitiativesRequest request, CancellationToken cancellationToken) =>
+		TenantAdmin.MoveInitiativesAsync(dataSource, ownTenantId, actorSubject, request, cancellationToken);
 }

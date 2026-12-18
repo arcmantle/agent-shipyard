@@ -11,6 +11,8 @@ public static partial class TenantAdminRpc
 	public const string RenameMethod = "renameTenant";
 	public const string InspectProjectDeleteMethod = "inspectProjectDelete";
 	public const string DeleteProjectMethod = "deleteProject";
+	public const string InspectInitiativeMoveMethod = "inspectInitiativeMove";
+	public const string MoveInitiativesMethod = "moveInitiatives";
 
 	/// <summary>The display name of a tenant ID: the 12-digit hash suffix is dropped and each word starts with an upper-case letter.</summary>
 	public static string FormatDisplayName(string tenantId)
@@ -106,6 +108,55 @@ public sealed record DeleteProjectResult(
 	string ProjectTitle,
 	ProjectDeleteCounts Counts,
 	bool Removed);
+
+public sealed record InitiativeMoveItem(
+	string InitiativeId,
+	string InitiativeReference,
+	string? InitiativeShortReference,
+	string InitiativeTitle,
+	string SourceProjectId,
+	string SourceProjectTitle,
+	int DescendantCount,
+	int HandoffCount,
+	int ContextCount,
+	int OrchestrationRunCount,
+	int CrossProjectRelationCount,
+	bool AlreadyInTarget);
+
+public sealed record InspectInitiativeMoveRequest(
+	IReadOnlyList<string>? Initiatives,
+	string? TargetProject,
+	bool CreateProject = false);
+
+public sealed record InspectInitiativeMoveResult(
+	string? TargetProjectId,
+	string? TargetProjectReference,
+	string TargetProjectTitle,
+	string? TargetEpicId,
+	bool TargetProjectExists,
+	bool WillCreateProject,
+	IReadOnlyList<InitiativeMoveItem> Items,
+	int TotalEntitiesToMove,
+	int TotalContextsToMove,
+	int TotalOrchestrationRunsToMove,
+	int TotalRevisionEntriesToMove);
+
+public sealed record MoveInitiativesRequest(
+	IReadOnlyList<string>? Initiatives,
+	string? TargetProject,
+	bool CreateProject = false);
+
+public sealed record MoveInitiativesResult(
+	string TargetProjectId,
+	string TargetProjectReference,
+	string TargetProjectTitle,
+	string TargetEpicId,
+	bool CreatedProject,
+	IReadOnlyList<InitiativeMoveItem> Items,
+	int MovedInitiativeCount,
+	int MovedEntityCount,
+	int MovedOrchestrationRunCount,
+	int MovedRevisionEntryCount);
 
 /// <summary>A tenant-administration request that the rules refuse. The message is safe to show to the caller.</summary>
 public sealed class TenantAdminException(string message) : RpcDomainException(message);

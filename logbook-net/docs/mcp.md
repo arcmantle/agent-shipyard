@@ -101,7 +101,25 @@ To use one project for every workspace of the server, add the argument:
 alog --mcp --project <project>
 ```
 
-The server accepts only `--project` (or its old name `--project-identity`) with a name. Other arguments cause a usage message and an exit code of 1.
+The server accepts only `--project` (or its old name `--project-identity`) with a name, and `--code-mode`. Other arguments cause a usage message and an exit code of 1.
+
+## Code Mode
+
+To replace the individual tracker tools with the three-tool Code Mode surface, start the MCP server with `--code-mode`:
+
+```sh
+alog --mcp --code-mode
+```
+
+In this mode, `tools/list` returns only `search_api`, `run_code_read`, and `run_code_write`.
+
+- `search_api` lists and filters the domain-grouped `logbook.*` JavaScript APIs and their TypeScript input and output types.
+- `run_code_read` runs read-only async JavaScript scripts against `logbook.*`.
+- `run_code_write` runs read-and-write async JavaScript scripts against `logbook.*`.
+
+`run_code_read` and `run_code_write` run scripts in an external JavaScript child process. The server requires `bun` or `node` in `PATH`. It prefers `bun` when available and falls back to `node`. If neither runtime is in `PATH`, script execution fails with an error.
+
+All three Code Mode tools are also available through `alog tool` (`alog tool --list`, `alog tool <name> --schema`, and `alog tool <name> <json>`) together with the classic tracker tools.
 
 ## Check the server
 

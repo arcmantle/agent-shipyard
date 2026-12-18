@@ -42,7 +42,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_server_reports_its_info_and_lists_only_the_implemented_tools()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("info"), ServeProcess.NewShipyardHome(), []);
+		await using var mcp = McpProcess.Start(NewWorkspace("info"), ServeProcess.NewShipyardHome(), ["--no-code-mode"]);
 
 		var initialized = await mcp.InitializeAsync();
 		var tools = (await mcp.RequestAsync("tools/list", new JsonObject()))["result"]!["tools"]!.AsArray();
@@ -53,9 +53,129 @@ public class McpServerTests
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "resource_show")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "orchestration_read")!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "project_identity")!["inputSchema"]!["properties"]!.AsObject().Count).IsEqualTo(0);
+		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "plan_preview")!.AsObject().ContainsKey("_meta")).IsFalse();
+		await Assert.That(tools.Single(tool => tool!["name"]!.GetValue<string>() == "issue_breakdown_preview")!.AsObject().ContainsKey("_meta")).IsFalse();
+		await Assert.That(initialized["capabilities"]!.AsObject().ContainsKey("resources")).IsFalse();
 		var statusEnum = tools.Single(tool => tool!["name"]!.GetValue<string>() == "entity_status")!["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
 		await Assert.That(statusEnum).Contains("in-progress").And.Contains("done").And.Contains("todo");
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
+	}
+
+	[Test]
+	public async Task Code_mode_starts_cleanly_and_separates_its_tool_surface_from_classic_tools()
+	{
+		await using var mcp = McpProcess.Start(NewWorkspace("code-mode"), ServeProcess.NewShipyardHome(), []);
+
+		var initialized = await mcp.InitializeAsync();
+		var tools = (await mcp.RequestAsync("tools/list", new JsonObject()))["result"]!["tools"]!.AsArray();
+
+		await Assert.That(initialized["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("agent-logbook");
+		await Assert.That(initialized["serverInfo"]!["version"]!.GetValue<string>()).IsEqualTo(CliApp.Version);
+		await Assert.That(initialized["capabilities"]!.AsObject().ContainsKey("resources")).IsFalse();
+		await Assert.That(tools.Select(tool => tool!["name"]!.GetValue<string>()).ToArray()).IsEquivalentTo(["search_api", "run_code_read", "run_code_write"]);
+		var searchApi = tools.Single(tool => tool!["name"]!.GetValue<string>() == "search_api")!;
+		await Assert.That(searchApi["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
+		var properties = searchApi["inputSchema"]!["properties"]!.AsObject();
+		await Assert.That(properties.ContainsKey("query")).IsTrue();
+		await Assert.That(properties.ContainsKey("namespace")).IsTrue();
+		await Assert.That(properties.ContainsKey("mode")).IsTrue();
+
+		var runCodeRead = tools.Single(tool => tool!["name"]!.GetValue<string>() == "run_code_read")!;
+		await Assert.That(runCodeRead["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
+		var runReadProps = runCodeRead["inputSchema"]!["properties"]!.AsObject();
+		await Assert.That(runReadProps.ContainsKey("code")).IsTrue();
+		await Assert.That(runReadProps.ContainsKey("timeoutMs")).IsTrue();
+
+		var runCodeWrite = tools.Single(tool => tool!["name"]!.GetValue<string>() == "run_code_write")!;
+		await Assert.That(runCodeWrite["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsFalse();
+		var runWriteProps = runCodeWrite["inputSchema"]!["properties"]!.AsObject();
+		await Assert.That(runWriteProps.ContainsKey("code")).IsTrue();
+		await Assert.That(runWriteProps.ContainsKey("timeoutMs")).IsTrue();
+		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
+	}
+
+	[Test]
+	public async Task Code_mode_and_alog_tool_share_identical_JSON_contracts_while_MCP_modes_stay_isolated()
+	{
+		var issue = Fixtures.Record("issue", "Parity Issue", status: "todo", serial: 1, body: "Parity body.");
+		var updatedIssue = issue with { Status = "in-progress", Revision = 2 };
+		var stores = StoresWith(issue);
+		stores.EntityScript.On(nameof(IEntityStore.UpdateStatusAsync), _ => new StatusUpdateResult(updatedIssue.ToSummary(), "todo"));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		var workspace = NewWorkspace("code-mode-parity");
+		Func<string, string?> cliEnvironment = name => host.Environment(name) ?? (name is "PATH" or "PATHEXT" ? Environment.GetEnvironmentVariable(name) : null);
+
+		await using var codeModeMcp = McpProcess.Start(workspace, host.ShipyardHome, ["--code-mode"]);
+		await codeModeMcp.InitializeAsync();
+		await using var classicMcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
+		await classicMcp.InitializeAsync();
+
+		var classicUnderCodeMode = await codeModeMcp.RequestAsync("tools/call", new JsonObject
+		{
+			["name"] = "resource_show",
+			["arguments"] = new JsonObject(),
+		});
+		var codeModeUnderClassic = await classicMcp.RequestAsync("tools/call", new JsonObject
+		{
+			["name"] = "search_api",
+			["arguments"] = new JsonObject(),
+		});
+
+		await Assert.That(classicUnderCodeMode["error"] is not null || classicUnderCodeMode["result"]?["isError"]?.GetValue<bool>() == true).IsTrue();
+		await Assert.That(codeModeUnderClassic["error"] is not null || codeModeUnderClassic["result"]?["isError"]?.GetValue<bool>() == true).IsTrue();
+
+		var mcpSearch = Text(await codeModeMcp.CallToolAsync("search_api", new JsonObject { ["namespace"] = "entities", ["mode"] = "read" }));
+		var cliSearchOut = new StringWriter();
+		var cliSearchExit = await CliApp.RunAsync(
+			["tool", "search_api", """{"namespace":"entities","mode":"read"}"""],
+			cliSearchOut,
+			new StringWriter(),
+			CancellationToken.None,
+			workspace,
+			cliEnvironment,
+			new StringReader(""));
+
+		await Assert.That(cliSearchExit).IsEqualTo(0);
+		await Assert.That(JsonNode.Parse(cliSearchOut.ToString())!.ToJsonString()).IsEqualTo(mcpSearch.ToJsonString());
+
+		var readCode = $$"""const r = await logbook.entities.show({ reference: "{{issue.Reference}}" }); return { ref: r.entity.reference, title: r.entity.title };""";
+		var mcpRead = Text(await codeModeMcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = readCode }));
+		var cliReadOut = new StringWriter();
+		var cliReadExit = await CliApp.RunAsync(
+			["tool", "run_code_read", new JsonObject { ["code"] = readCode }.ToJsonString()],
+			cliReadOut,
+			new StringWriter(),
+			CancellationToken.None,
+			workspace,
+			cliEnvironment,
+			new StringReader(""));
+
+		await Assert.That(cliReadExit).IsEqualTo(0);
+		var cliRead = JsonNode.Parse(cliReadOut.ToString())!;
+		await Assert.That(cliRead["ok"]!.GetValue<bool>()).IsEqualTo(mcpRead["ok"]!.GetValue<bool>());
+		await Assert.That(cliRead["value"]!.ToJsonString()).IsEqualTo(mcpRead["value"]!.ToJsonString());
+		await Assert.That(cliRead["calls"]![0]!["operation"]!.GetValue<string>())
+			.IsEqualTo(mcpRead["calls"]![0]!["operation"]!.GetValue<string>());
+
+		var writeCode = $$"""const u = await logbook.entities.status({ entityId: "{{issue.Reference}}", status: "in-progress" }); return u.entity.status;""";
+		var mcpWrite = Text(await codeModeMcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = writeCode }));
+		var cliWriteOut = new StringWriter();
+		var cliWriteExit = await CliApp.RunAsync(
+			["tool", "run_code_write", new JsonObject { ["code"] = writeCode }.ToJsonString()],
+			cliWriteOut,
+			new StringWriter(),
+			CancellationToken.None,
+			workspace,
+			cliEnvironment,
+			new StringReader(""));
+
+		await Assert.That(cliWriteExit).IsEqualTo(0);
+		var cliWrite = JsonNode.Parse(cliWriteOut.ToString())!;
+		await Assert.That(cliWrite["ok"]!.GetValue<bool>()).IsEqualTo(mcpWrite["ok"]!.GetValue<bool>());
+		await Assert.That(cliWrite["value"]!.ToJsonString()).IsEqualTo(mcpWrite["value"]!.ToJsonString());
+		await Assert.That(cliWrite["calls"]![0]!["operation"]!.GetValue<string>())
+			.IsEqualTo(mcpWrite["calls"]![0]!["operation"]!.GetValue<string>());
 	}
 
 	[Test]
@@ -66,7 +186,7 @@ public class McpServerTests
 		AgentLogbook.Instructions.PluginInstaller.Install(AgentLogbook.Instructions.PluginPackage.Create("0.0.1-old"), plugin);
 		var manifest = Path.Combine(plugin, "plugin.json");
 		var before = File.ReadAllText(manifest);
-		await using var mcp = McpProcess.Start(NewWorkspace("version-warning"), home, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("version-warning"), home, ["--no-code-mode"]);
 
 		await mcp.InitializeAsync();
 
@@ -79,7 +199,7 @@ public class McpServerTests
 	{
 		var workspace = NewWorkspace("fallback-folder");
 		var home = MapHome(("fallback-folder", workspace));
-		await using var mcp = McpProcess.Start(workspace, home, []);
+		await using var mcp = McpProcess.Start(workspace, home, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("project_identity", new JsonObject());
@@ -98,7 +218,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(
 			NewWorkspace("process-folder"),
 			home,
-			[],
+			["--no-code-mode"],
 			method => method == "roots/list"
 				? new JsonObject { ["roots"] = new JsonArray(
 					new JsonObject { ["uri"] = "https://example.com/not-a-file" },
@@ -120,7 +240,7 @@ public class McpServerTests
 		var sessionFolder = NewWorkspace("session-folder");
 		var processFolder = NewWorkspace("plugin-like-folder");
 		var home = MapHome(("from-the-host", sessionFolder));
-		await using var mcp = McpProcess.Start(processFolder, home, [], null, null, (variable, sessionFolder));
+		await using var mcp = McpProcess.Start(processFolder, home, ["--no-code-mode"], null, null, (variable, sessionFolder));
 		await mcp.InitializeAsync();
 
 		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
@@ -139,7 +259,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(
 			home,
 			mapHome,
-			[],
+			["--no-code-mode"],
 			method => method == "roots/list"
 				? new JsonObject { ["roots"] = new JsonArray(
 					new JsonObject { ["uri"] = new Uri(home).AbsoluteUri },
@@ -164,7 +284,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(
 			NewWorkspace("process-folder"),
 			home,
-			[],
+			["--no-code-mode"],
 			method => method == "roots/list"
 				? new JsonObject { ["roots"] = new JsonArray(
 					new JsonObject { ["uri"] = new Uri(first).AbsoluteUri },
@@ -200,7 +320,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_project_argument_names_the_project_without_the_map()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("not-in-a-map"), null, ["--project", "Chosen Project"]);
+		await using var mcp = McpProcess.Start(NewWorkspace("not-in-a-map"), null, ["--no-code-mode", "--project", "Chosen Project"]);
 		await mcp.InitializeAsync();
 
 		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
@@ -211,7 +331,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_project_identity_argument_replaces_the_identity_of_the_workspace()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("ignored-name"), null, ["--project-identity", "Chosen Identity"]);
+		await using var mcp = McpProcess.Start(NewWorkspace("ignored-name"), null, ["--no-code-mode", "--project-identity", "Chosen Identity"]);
 		await mcp.InitializeAsync();
 
 		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
@@ -235,7 +355,7 @@ public class McpServerTests
 	{
 		var record = Fixtures.Record("initiative", "Shown over MCP", body: "A body that the summary leaves out.");
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-shown"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-shown"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", record.Reference)));
@@ -264,7 +384,7 @@ public class McpServerTests
 		var unknown = NewWorkspace("unknown-folder");
 		var home = MapHome(("shipyard", known));
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(), home);
-		await using var mcp = McpProcess.Start(unknown, home, []);
+		await using var mcp = McpProcess.Start(unknown, home, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var identity = await mcp.CallToolAsync("project_identity", new JsonObject());
@@ -284,7 +404,7 @@ public class McpServerTests
 		var blocked = NewWorkspace("blocked-folder");
 		var home = MapHome(("shipyard", NewWorkspace("known-folder")));
 		AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver.OpenMap(name => name == "AGENT_SHIPYARD_HOME" ? home : null).Block(blocked);
-		await using var mcp = McpProcess.Start(blocked, home, []);
+		await using var mcp = McpProcess.Start(blocked, home, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var identity = await mcp.CallToolAsync("project_identity", new JsonObject());
@@ -303,7 +423,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(
 			processFolder,
 			home,
-			[],
+			["--no-code-mode"],
 			method => method == "roots/list"
 				? new JsonObject { ["roots"] = new JsonArray(new JsonObject { ["uri"] = new Uri(other).AbsoluteUri }) }
 				: null);
@@ -318,7 +438,7 @@ public class McpServerTests
 	public async Task Resource_show_reports_a_missing_entity_as_a_tool_error()
 	{
 		await using var host = await FakeLocalHost.StartAsync(StoresWith());
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-missing"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-missing"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_NOSUCHENTITY")));
@@ -333,7 +453,7 @@ public class McpServerTests
 		await using var mcp = McpProcess.Start(
 			NewWorkspace("mcp-no-host"),
 			ServeProcess.NewShipyardHome(),
-			[]);
+			["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var noHost = await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_ANY")));
@@ -348,7 +468,7 @@ public class McpServerTests
 	[Test]
 	public async Task A_session_writes_only_protocol_messages_to_standard_output_and_ends_when_the_host_closes_the_input()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("clean-stdout"), ServeProcess.NewShipyardHome(), []);
+		await using var mcp = McpProcess.Start(NewWorkspace("clean-stdout"), ServeProcess.NewShipyardHome(), ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 		await mcp.CallToolAsync("project_identity", new JsonObject());
 		await mcp.CallToolAsync("resource_show", OneRead(("resource", "entity"), ("reference", "ISS_ANY")));
@@ -372,7 +492,7 @@ public class McpServerTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(stdout.ToString()).IsEqualTo(string.Empty);
-		await Assert.That(stderr.ToString()).IsEqualTo("alog: Usage: --mcp [--project <project>]\n".ReplaceLineEndings());
+		await Assert.That(stderr.ToString()).IsEqualTo("alog: Usage: --mcp [--project <project>] [--code-mode|--no-code-mode]\n".ReplaceLineEndings());
 		await Assert.That(missingValue).IsEqualTo(1);
 	}
 
@@ -390,14 +510,54 @@ public class McpServerTests
 	}
 
 	[Test]
-	public async Task Launch_arguments_accept_nothing_or_one_project_identity()
+	public async Task Launch_arguments_accept_optional_project_identity_and_code_mode()
 	{
-		await Assert.That(McpLaunch.TryParse([], out var none, out _)).IsTrue();
+		await Assert.That(McpLaunch.TryParse([], out var none, out var noneCodeMode, out _)).IsTrue();
 		await Assert.That(none).IsNull();
-		await Assert.That(McpLaunch.TryParse(["--project-identity", "x"], out var identity, out _)).IsTrue();
+		await Assert.That(noneCodeMode).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--no-code-mode"], out var noCodeModeProject, out var noCodeMode, out _)).IsTrue();
+		await Assert.That(noCodeModeProject).IsNull();
+		await Assert.That(noCodeMode).IsFalse();
+
+		await Assert.That(McpLaunch.TryParse(["--code-mode"], out var codeModeOnlyProject, out var codeModeOnly, out _)).IsTrue();
+		await Assert.That(codeModeOnlyProject).IsNull();
+		await Assert.That(codeModeOnly).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--project", "x"], out var project, out var projectCodeMode, out _)).IsTrue();
+		await Assert.That(project).IsEqualTo("x");
+		await Assert.That(projectCodeMode).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--project-identity", "x"], out var identity, out var identityCodeMode, out _)).IsTrue();
 		await Assert.That(identity).IsEqualTo("x");
-		await Assert.That(McpLaunch.TryParse(["--project-identity", ""], out _, out _)).IsFalse();
-		await Assert.That(McpLaunch.TryParse(["x"], out _, out var usage)).IsFalse();
+		await Assert.That(identityCodeMode).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--code-mode", "--project", "x"], out var codeFirstProject, out var codeFirst, out _)).IsTrue();
+		await Assert.That(codeFirstProject).IsEqualTo("x");
+		await Assert.That(codeFirst).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--project", "x", "--code-mode"], out var projectFirst, out var projectFirstCodeMode, out _)).IsTrue();
+		await Assert.That(projectFirst).IsEqualTo("x");
+		await Assert.That(projectFirstCodeMode).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--code-mode", "--project-identity", "x"], out var codeFirstIdentity, out var codeFirstIdentityMode, out _)).IsTrue();
+		await Assert.That(codeFirstIdentity).IsEqualTo("x");
+		await Assert.That(codeFirstIdentityMode).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--project-identity", "x", "--code-mode"], out var identityFirst, out var identityFirstCodeMode, out _)).IsTrue();
+		await Assert.That(identityFirst).IsEqualTo("x");
+		await Assert.That(identityFirstCodeMode).IsTrue();
+
+		await Assert.That(McpLaunch.TryParse(["--project-identity", ""], out _, out _, out _)).IsFalse();
+		await Assert.That(McpLaunch.TryParse(["--code-mode", "--code-mode"], out _, out _, out _)).IsFalse();
+		await Assert.That(McpLaunch.TryParse(["--no-code-mode", "--no-code-mode"], out _, out _, out _)).IsFalse();
+		await Assert.That(McpLaunch.TryParse(["--code-mode", "--no-code-mode"], out _, out _, out _)).IsFalse();
+		await Assert.That(McpLaunch.TryParse(["--project", "x", "--project-identity", "y"], out _, out _, out _)).IsFalse();
+		await Assert.That(McpLaunch.TryParse(["--code-mode", "--project"], out var failedProject, out var failedCodeMode, out var missingProjectUsage)).IsFalse();
+		await Assert.That(failedProject).IsNull();
+		await Assert.That(failedCodeMode).IsFalse();
+		await Assert.That(missingProjectUsage).IsEqualTo(McpLaunch.Usage);
+		await Assert.That(McpLaunch.TryParse(["x"], out _, out _, out var usage)).IsFalse();
 		await Assert.That(usage).IsEqualTo(McpLaunch.Usage);
 	}
 
@@ -427,7 +587,7 @@ public class McpServerTests
 	[Test]
 	public async Task Resource_show_of_an_entity_and_resource_list_of_a_Plan_reject_fields_that_the_resource_does_not_take()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-stray"), ServeProcess.NewShipyardHome(), []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-stray"), ServeProcess.NewShipyardHome(), ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 		(string Name, JsonNode? Value)[] strays = [("scopeRef", "X"), ("term", "X"), ("entryId", "X"), ("view", "summary"), ("revision", 1), ("action", "show"), ("draftId", "X"), ("targetId", "X")];
 
@@ -456,7 +616,7 @@ public class McpServerTests
 			.On(nameof(IEntityStore.ArchiveAsync), _ => new StatusUpdateResult(Fixtures.Record("issue", "Lifecycle issue", "done", serial: 2).ToSummary(), "in-progress"))
 			.On(nameof(IEntityStore.UpdateAsync), _ => throw new EntityConflictError(issue.Reference, 2, issue.ContentHash));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-lifecycle"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-lifecycle"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var status = Text(await mcp.CallToolAsync("entity_status", Arguments(("entityId", issue.Reference), ("status", "in-progress"))));
@@ -482,7 +642,7 @@ public class McpServerTests
 				? new RenameTenantResult(1, new TenantRecordCounts(2, 0, 3, 0, 0), (string)arguments[2]!, (string)arguments[2]!, (string)arguments[1]!, (string)arguments[1]!, true)
 				: throw new TenantAdminException("A user can rename only their own tenant."));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-tenant-rename"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-tenant-rename"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 		var tenant = $"local-{Environment.UserName}";
 
@@ -519,7 +679,7 @@ public class McpServerTests
 				nameof(IEntityStore.QueryRelationsAsync),
 				new EntityRelations(second.ToSummary(), [new EntityRelationLink("blocks", first.ToSummary())], [], []));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-relations"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-relations"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var linked = Text(await mcp.CallToolAsync("relation_link", Arguments(("fromId", first.Reference), ("relationType", "blocks"), ("toId", second.Reference))));
@@ -558,7 +718,7 @@ public class McpServerTests
 				nameof(IEntityStore.QueryAsync),
 				new QueryEntitiesResult([], 0) { OpenBlockers = new Dictionary<string, IReadOnlyList<string>> { [parent.Reference] = [blocker.Reference] } });
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var answer = ReadResult(await mcp.CallToolAsync("entity_next_work", OneRead(("scopeId", initiative.Reference), ("limit", 1))));
@@ -608,7 +768,7 @@ public class McpServerTests
 					},
 				});
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work-waves"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-next-work-waves"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var answer = ReadResult(await mcp.CallToolAsync("entity_next_work", OneRead(("scopeId", initiative.Reference), ("limit", 1), ("waves", true))));
@@ -640,7 +800,7 @@ public class McpServerTests
 			new QueryContextDirectoryResult(shared, [], [new ContextDirectoryTerm("Order", [source], true, false, false)], [], "order", "all", false));
 		await using var host = await FakeLocalHost.StartAsync(stores);
 		var workspace = NewWorkspace("mcp-context-terms-only");
-		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var full = ReadResult(await mcp.CallToolAsync("context_search", OneRead(("query", "order"))));
@@ -664,7 +824,7 @@ public class McpServerTests
 		var stores = StoresWith(doomed, other);
 		stores.EntityScript.Returns(nameof(IEntityStore.DeleteAsync), new DeleteResult(doomed.ToSummary(), true));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-confirmation"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-confirmation"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 		var reference = doomed.Reference;
 
@@ -694,7 +854,7 @@ public class McpServerTests
 		stores.EntityScript.Returns(nameof(IEntityStore.ListOrphansAsync), (IReadOnlyList<EntityRecord>)records);
 		await using var host = await FakeLocalHost.StartAsync(stores);
 		var workspace = NewWorkspace("mcp-large");
-		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_list", OneRead(("resource", "orphanEntity")));
@@ -718,7 +878,7 @@ public class McpServerTests
 			nameof(IEntityStore.ListOrphansAsync),
 			arguments => (IReadOnlyList<EntityRecord>)((string?)arguments[2] is null ? [second, first] : []));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orphans"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orphans"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var all = await mcp.CallToolAsync("resource_list", OneRead(("resource", "orphanEntity")));
@@ -739,7 +899,7 @@ public class McpServerTests
 	public async Task The_tools_refuse_a_bad_digest_a_draft_without_fields_an_empty_id_or_a_limit_over_the_bound_before_they_ask_the_store()
 	{
 		await using var host = await FakeLocalHost.StartAsync(new ScriptedStores());
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-bad-input"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-bad-input"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var badPlanDigest = await mcp.CallToolAsync("plan_confirm", Arguments(("planId", "PLAN_ANY"), ("snapshotDigest", "NOT-A-DIGEST")));
@@ -759,7 +919,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_lifecycle_tools_refuse_the_resources_that_are_not_ported()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-not-ported"), ServeProcess.NewShipyardHome(), []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-not-ported"), ServeProcess.NewShipyardHome(), ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var edit = await mcp.CallToolAsync("resource_edit", Request(("resource", "tenant"), ("entityId", "x"), ("expectedRevision", 1), ("expectedContentHash", "h")));
@@ -779,7 +939,7 @@ public class McpServerTests
 		var record = Fixtures.Record("issue", "Small body", body: "A short body.");
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
 		var workspace = NewWorkspace("mcp-small-body");
-		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_body", BodyRequest(BodyItem("entity", "entityId", record.Reference)));
@@ -799,7 +959,7 @@ public class McpServerTests
 		var record = Fixtures.Record("issue", "Large body", body: body);
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(record));
 		var workspace = NewWorkspace("mcp-large-body");
-		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_body", BodyRequest(BodyItem("entity", "entityId", record.Reference)));
@@ -820,7 +980,7 @@ public class McpServerTests
 		var second = Fixtures.Record("issue", "Second", body: largeBody, serial: 2);
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(first, second));
 		var workspace = NewWorkspace("mcp-batch-body");
-		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_body", BodyRequest(
@@ -844,7 +1004,7 @@ public class McpServerTests
 	public async Task An_empty_list_of_reads_is_an_input_error()
 	{
 		await using var host = await FakeLocalHost.StartAsync(StoresWith());
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-empty-body"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-empty-body"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("resource_body", BodyRequest());
@@ -858,7 +1018,7 @@ public class McpServerTests
 		var first = Fixtures.Record("issue", "First", serial: 1);
 		var second = Fixtures.Record("issue", "Second", serial: 2);
 		await using var host = await FakeLocalHost.StartAsync(StoresWith(first, second));
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-show-batch"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-show-batch"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 		JsonObject Item(string reference) => new() { ["resource"] = "entity", ["reference"] = reference };
 
@@ -958,7 +1118,7 @@ public class McpServerTests
 			.Returns(nameof(IOrchestrationStore.StartSubRunAsync), startedSubRun)
 			.Returns(nameof(IOrchestrationStore.FinishSubRunAsync), finishedSubRun);
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orch-run"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orch-run"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var start = await mcp.CallToolAsync("orchestration_run", Request(
@@ -1023,7 +1183,7 @@ public class McpServerTests
 					: throw new OrchestrationException($"Orchestration run not found: {runId}");
 			});
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orch-read"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-orch-read"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var batch = await mcp.CallToolAsync("orchestration_read", new JsonObject

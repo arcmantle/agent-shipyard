@@ -54,6 +54,7 @@ public partial class EmbeddedInstructionTests
 		var skill = InstructionGraph.Assemble(bundle.Version, bundle.Items, "skill/tdd");
 		await Assert.That(skill.Fragments).Contains("fragment/agent-logbook-language");
 		await Assert.That(skill.Fragments).Contains("fragment/agent-logbook-operating-contract");
+		await Assert.That(skill.Body).Contains("## Code Mode").And.Contains("search_api").And.Contains("run_code_read").And.Contains("run_code_write").And.Contains("alog tool");
 	}
 
 	[Test]

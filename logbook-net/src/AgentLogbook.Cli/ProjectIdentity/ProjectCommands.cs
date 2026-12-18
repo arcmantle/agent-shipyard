@@ -44,6 +44,37 @@ internal sealed record ProjectDeleteApplyOutput(
 	ProjectDeleteCounts Counts,
 	bool Removed);
 
+internal sealed record ProjectMoveInitiativeInspectOutput(
+	string Command,
+	bool Applied,
+	string Tenant,
+	string? TargetProjectId,
+	string? TargetProjectReference,
+	string TargetProjectTitle,
+	string? TargetEpicId,
+	bool TargetProjectExists,
+	bool WillCreateProject,
+	IReadOnlyList<InitiativeMoveItem> Items,
+	int TotalEntitiesToMove,
+	int TotalContextsToMove,
+	int TotalOrchestrationRunsToMove,
+	int TotalRevisionEntriesToMove);
+
+internal sealed record ProjectMoveInitiativeApplyOutput(
+	string Command,
+	bool Applied,
+	string Tenant,
+	string TargetProjectId,
+	string TargetProjectReference,
+	string TargetProjectTitle,
+	string TargetEpicId,
+	bool CreatedProject,
+	IReadOnlyList<InitiativeMoveItem> Items,
+	int MovedInitiativeCount,
+	int MovedEntityCount,
+	int MovedOrchestrationRunCount,
+	int MovedRevisionEntryCount);
+
 /// <summary>The help text of the project map commands: project add, project bind, project list and project remove.</summary>
 internal static class ProjectSpecs
 {
@@ -174,6 +205,39 @@ internal static class ProjectSpecs
 		Output: new OutputSpec(
 			Human: ["Record counts and confirmation token on inspect, or deleted record counts on apply"],
 			Json: ["command", "applied", "tenant", "projectId", "projectReference", "projectTitle", "counts", "confirmationToken", "expiresAt", "removed"]));
+
+	public static CommandSpec MoveInitiative { get; } = new(
+		"project move-initiative",
+		"Move one or more initiatives and their full subtrees to another project.",
+		[
+			"alog project move-initiative <initiative...> --to <project> [--tenant <name>] [--create-project]",
+			"alog project move-initiative <initiative...> --to <project> [--tenant <name>] [--create-project] --apply",
+		],
+		Positionals:
+		[
+			new PositionalSpec("initiative", "One or more initiative IDs, references, or short references to move.", Required: true),
+		],
+		Options:
+		[
+			new OptionSpec("--to <project>", "Target project name, reference, short reference, or ID."),
+			new OptionSpec("--tenant <name>", "The registered local tenant database. Defaults to 'default'."),
+			new OptionSpec("--create-project", "Create the target project and its default epic if it does not exist yet."),
+			new OptionSpec("--apply", "Apply the move. Without --apply, prints a dry-run preview without changing any data."),
+		],
+		Examples:
+		[
+			"alog project move-initiative INIT_QBY0DD INIT_QJ89QF --to clientflex",
+			"alog project move-initiative INIT_QBY0DD INIT_QJ89QF --to clientflex --apply",
+			"alog project move-initiative INIT_700Q5V INIT_S230G5 INIT_T3BS47 --to beelink --create-project --apply",
+		],
+		Notes:
+		[
+			"Without --apply, inspects the initiatives and reports every entity, handoff, context, orchestration run, and revision entry that would move.",
+			"With --apply, reparents each initiative under the target project's default epic and updates project_id across entities, handoffs, orchestration runs, and revision entries in one transaction.",
+		],
+		Output: new OutputSpec(
+			Human: ["Move preview table without --apply, or applied move summary with --apply"],
+			Json: ["command", "applied", "tenant", "targetProjectId", "targetProjectReference", "targetProjectTitle", "targetEpicId", "items"]));
 }
 
 internal abstract class ProjectMapCommand : EntityCommand
@@ -454,4 +518,118 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 		$"  projectSettings: {counts.ProjectSettings}",
 		$"  orchestrationRuns: {counts.OrchestrationRuns}",
 	];
+}
+
+internal sealed class ProjectMoveInitiativeCommand : ProjectMapCommand
+{
+	public override CommandSpec Spec => ProjectSpecs.MoveInitiative;
+
+	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var initiatives = invocation.Positionals.Where(value => !string.IsNullOrWhiteSpace(value)).ToList();
+		if (initiatives.Count == 0)
+		{
+			throw new CommandInputException("Missing required initiative reference(s). Usage: alog project move-initiative <initiative...> --to <project> [--tenant <name>] [--create-project] [--apply]");
+		}
+
+		var targetProject = Option(invocation, "--to");
+		if (string.IsNullOrWhiteSpace(targetProject))
+		{
+			throw new CommandInputException("Missing required option --to <project>. Usage: alog project move-initiative <initiative...> --to <project> [--tenant <name>] [--create-project] [--apply]");
+		}
+
+		var map = OpenMap(invocation);
+		var tenantOption = Option(invocation, "--tenant");
+		var tenant = tenantOption is null
+			? LocalTenantRegistry.DefaultTenantName
+			: map.EnsureTenantRegistered(tenantOption);
+
+		var createProject = invocation.Parse.GetValue<bool>("--create-project");
+		var apply = invocation.Parse.GetValue<bool>("--apply");
+
+		var runtime = invocation.Runtime;
+		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+		var route = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: tenant, cancellationToken: cancellationToken);
+		using var store = new HttpStore(new HttpStoreOptions
+		{
+			BaseUrl = route.BaseUrl,
+			BearerToken = route.BearerToken,
+			WorkspaceRoot = runtime.WorkingDirectory,
+			Tenant = route.Tenant,
+		});
+
+		if (!apply)
+		{
+			var preview = await store.InspectInitiativeMoveAsync(new InspectInitiativeMoveRequest(initiatives, targetProject, createProject), cancellationToken);
+			var output = new ProjectMoveInitiativeInspectOutput(
+				"project-move-initiative",
+				Applied: false,
+				tenant,
+				preview.TargetProjectId,
+				preview.TargetProjectReference,
+				preview.TargetProjectTitle,
+				preview.TargetEpicId,
+				preview.TargetProjectExists,
+				preview.WillCreateProject,
+				preview.Items,
+				preview.TotalEntitiesToMove,
+				preview.TotalContextsToMove,
+				preview.TotalOrchestrationRunsToMove,
+				preview.TotalRevisionEntriesToMove);
+			PrintInline(invocation, output, RenderPreview(output));
+			return 0;
+		}
+
+		var moved = await store.MoveInitiativesAsync(new MoveInitiativesRequest(initiatives, targetProject, createProject), cancellationToken);
+		var applied = new ProjectMoveInitiativeApplyOutput(
+			"project-move-initiative",
+			Applied: true,
+			tenant,
+			moved.TargetProjectId,
+			moved.TargetProjectReference,
+			moved.TargetProjectTitle,
+			moved.TargetEpicId,
+			moved.CreatedProject,
+			moved.Items,
+			moved.MovedInitiativeCount,
+			moved.MovedEntityCount,
+			moved.MovedOrchestrationRunCount,
+			moved.MovedRevisionEntryCount);
+		PrintInline(invocation, applied, RenderApplied(applied));
+		return 0;
+	}
+
+	private static string RenderPreview(ProjectMoveInitiativeInspectOutput output)
+	{
+		var targetLabel = output.TargetProjectExists
+			? $"\"{output.TargetProjectTitle}\" ({output.TargetProjectReference})"
+			: $"\"{output.TargetProjectTitle}\" (will be created)";
+		var lines = new List<string>
+		{
+			$"Preview: move {output.Items.Count} initiative(s) to project {targetLabel} in tenant '{output.Tenant}'. No records were changed.",
+		};
+		lines.AddRange(output.Items.Select(FormatItemLine));
+		lines.Add($"Totals to move: {output.TotalEntitiesToMove} entities, {output.TotalContextsToMove} contexts, {output.TotalOrchestrationRunsToMove} orchestration runs, {output.TotalRevisionEntriesToMove} revision entries.");
+		lines.Add("Pass --apply to execute this move.");
+		return string.Join('\n', lines);
+	}
+
+	private static string RenderApplied(ProjectMoveInitiativeApplyOutput output)
+	{
+		var lines = new List<string>
+		{
+			$"Moved {output.MovedInitiativeCount} initiative(s) to project \"{output.TargetProjectTitle}\" ({output.TargetProjectReference}) in tenant '{output.Tenant}'{(output.CreatedProject ? " (created project)" : string.Empty)}.",
+		};
+		lines.AddRange(output.Items.Select(FormatItemLine));
+		lines.Add($"Updated: {output.MovedEntityCount} entities, {output.MovedOrchestrationRunCount} orchestration runs, {output.MovedRevisionEntryCount} revision entries.");
+		return string.Join('\n', lines);
+	}
+
+	private static string FormatItemLine(InitiativeMoveItem item)
+	{
+		var reference = item.InitiativeShortReference ?? item.InitiativeReference;
+		var state = item.AlreadyInTarget ? " [already in target]" : string.Empty;
+		var cross = item.CrossProjectRelationCount > 0 ? $", {item.CrossProjectRelationCount} cross-links" : string.Empty;
+		return $"  {reference} \"{item.InitiativeTitle}\" ({item.SourceProjectTitle} -> target): {item.DescendantCount} descendants, {item.HandoffCount} handoffs, {item.ContextCount} contexts{cross}{state}";
+	}
 }

@@ -61,6 +61,7 @@ public static class CliApp
 		new ProjectListCommand(),
 		new ProjectRemoveCommand(),
 		new ProjectDeleteCommand(),
+		new ProjectMoveInitiativeCommand(),
 		new ProjectBlockCommand(),
 		new ProjectUnblockCommand(),
 		new SettingsGetCommand(),
@@ -120,7 +121,7 @@ public static class CliApp
 		Func<string, string?>? getEnvironmentVariable,
 		CancellationToken shutdown)
 	{
-		if (!McpLaunch.TryParse(arguments, out var projectIdentity, out var usage))
+		if (!McpLaunch.TryParse(arguments, out var projectIdentity, out var codeMode, out var usage))
 		{
 			HumanConsole.WriteLine(stderr, $"{CommandName}: {usage}");
 			return 1;
@@ -144,7 +145,8 @@ public static class CliApp
 				workingDirectory ?? Directory.GetCurrentDirectory(),
 				getEnvironmentVariable ?? Environment.GetEnvironmentVariable,
 				Version,
-				projectIdentity),
+				projectIdentity,
+				CodeMode: codeMode),
 			shutdown);
 		return 0;
 	}

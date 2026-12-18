@@ -21,6 +21,15 @@ Issue comments use complete `COM_` references. They are issue discussion, not tr
 
 Every read tool takes `request.requests`, an array of 1 to 20 items: `instruction_retrieve`, `instruction_inspect`, `resource_show`, `resource_list`, `resource_history`, `resource_body`, `relation_query`, `entity_next_work`, `initiative_bundle`, `context_search`, `context_conflicts`, and `orchestration_read`. Each item has the fields of the single read. When you need several reads of the same tool, send them in one call and not in many calls. The result is `{ "results": [...] }` with one item for each request in the same order. A good item has `ok: true` and `result`. A failed item has `ok: false` and `error`, and it does not fail the other items. `resource_body` writes every text to its own file. For the other tools, a large item result is a result file. The examples in this document show one item.
 
+## Code Mode
+
+When the MCP server runs with `--code-mode`, it exposes only three MCP tools: `search_api`, `run_code_read`, and `run_code_write`. Individual MCP tracker tools are not in `tools/list`.
+
+- Call `search_api` to find domain-grouped JavaScript operations (`logbook.entities.*`, `logbook.plans.*`, `logbook.context.*`, `logbook.relations.*`, `logbook.instructions.*`, `logbook.orchestration.*`) and their TypeScript input and output types.
+- Call `run_code_read` for read-only recipes and multi-step read scripts. It rejects write operations before storage access.
+- Call `run_code_write` for write recipes and scripts that change tracker data. Destructive operations keep the two-step confirmation token flow, and `run_code_write` rejects a token that the same script run created.
+- If a recipe or fallback needs an individual tool call, run `alog tool <tool_name> '<json>'`. `alog tool` exposes all classic tracker tools together with `search_api`, `run_code_read`, and `run_code_write`.
+
 ## Ask questions in the chat
 
 Write every question to the user as plain Markdown text in your reply. Do not use a question tool, form, picker, or option list that your host offers, such as `askQuestions`, `vscode_askQuestions`, `AskUserQuestion`, or `request_user_input`. These tools change the layout of a question and break the flow of an interview.

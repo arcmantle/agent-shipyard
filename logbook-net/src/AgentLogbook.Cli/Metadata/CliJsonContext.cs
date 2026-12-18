@@ -46,6 +46,8 @@ namespace AgentLogbook.Cli.Metadata;
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectBindOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectDeleteApplyOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectDeleteInspectOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectMoveInitiativeApplyOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectMoveInitiativeInspectOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectListOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectRemoveOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.ProjectIdentity.ProjectBlockOutput))]

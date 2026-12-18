@@ -295,7 +295,7 @@ public class StartCommandTests
 		try
 		{
 			var workspace = NewWorkspace("mcp");
-			await using var mcp = McpProcess.Start(workspace, home, []);
+			await using var mcp = McpProcess.Start(workspace, home, ["--no-code-mode"]);
 			await mcp.InitializeAsync();
 
 			var without = await mcp.CallToolAsync("resource_show", Request());

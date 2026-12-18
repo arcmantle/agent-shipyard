@@ -122,6 +122,8 @@ public static class RpcMethodAccess
 		["renameTenant"] = RpcAccess.Admin,
 		["inspectProjectDelete"] = RpcAccess.Read,
 		["deleteProject"] = RpcAccess.Admin,
+		["inspectInitiativeMove"] = RpcAccess.Read,
+		["moveInitiatives"] = RpcAccess.Write,
 		["startOrchestrationRun"] = RpcAccess.Write,
 		["updateOrchestrationRun"] = RpcAccess.Write,
 		["finishOrchestrationRun"] = RpcAccess.Write,

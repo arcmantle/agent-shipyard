@@ -1,0 +1,419 @@
+using System.Text.Json.Nodes;
+using AgentLogbook.Cli.FakeHost;
+using AgentLogbook.Cli.Tests.Serve;
+using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.Rpc;
+using AgentLogbook.Mcp.CodeMode;
+using AgentLogbook.Storage;
+
+namespace AgentLogbook.Cli.Tests.Mcp;
+
+public class CodeModeRunCodeReadTests
+{
+	private static string NewWorkspace(string name)
+	{
+		var root = Path.Combine(Directory.CreateTempSubdirectory("logbook-run-read-").FullName, name);
+		Directory.CreateDirectory(root);
+		return root;
+	}
+
+	private static JsonNode Text(JsonNode result) => JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!;
+
+	private static ScriptedStores StoresWith(params EntityRecord[] records)
+	{
+		var stores = new ScriptedStores();
+		stores.EntityScript.On(
+			nameof(IEntityStore.GetDetailsAsync),
+			arguments => records.SingleOrDefault(record => record.Reference == (string?)arguments[2] || record.Id == (string?)arguments[2]) is { } found
+				? Fixtures.Details(found)
+				: throw new EntityException($"Entity not found: {arguments[2]}"));
+		return stores;
+	}
+
+	[Test]
+	public async Task Run_code_read_executes_multi_step_async_script_with_await_and_promise_all_and_returns_diagnostics()
+	{
+		var initiative = Fixtures.Record("initiative", "Code Mode Initiative", serial: 1, body: "Initiative body text.");
+		var issueA = Fixtures.Record("issue", "Issue A", status: "todo", serial: 2, body: "Body of issue A.");
+		var issueB = Fixtures.Record("issue", "Issue B", status: "in-progress", serial: 3, body: "Body of issue B.");
+
+		var stores = StoresWith(initiative, issueA, issueB);
+		stores.EntityScript.On(
+			nameof(IEntityStore.QueryAsync),
+			_ => new QueryEntitiesResult([issueA.ToSummary(), issueB.ToSummary()], 2));
+		stores.EntityScript.On(
+			nameof(IEntityStore.QueryRelationsAsync),
+			_ => new EntityRelations(initiative.ToSummary(), [], [new EntityRelationLink("tracks", issueA.ToSummary())], []));
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("multi-step"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = $$"""
+			console.log("loading initiative", "{{initiative.Reference}}");
+			const [shown, listed, relations] = await Promise.all([
+				logbook.entities.show({ reference: "{{initiative.Reference}}" }),
+				logbook.entities.list({ kind: "issue" }),
+				logbook.relations.query({ entityId: "{{initiative.Reference}}" }),
+			]);
+			const bodies = await Promise.all(
+				listed.entities.map(e => logbook.entities.body({ entityId: e.reference }))
+			);
+			console.info("loaded", bodies.length);
+			return {
+				initiativeTitle: shown.entity.title,
+				issueCount: listed.total,
+				outgoingCount: relations.outgoing.length,
+				bodies: bodies.map(b => ({ reference: b.reference, body: b.body })),
+			};
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(payload["value"]!["initiativeTitle"]!.GetValue<string>()).IsEqualTo("Code Mode Initiative");
+		await Assert.That(payload["value"]!["issueCount"]!.GetValue<int>()).IsEqualTo(2);
+		await Assert.That(payload["value"]!["outgoingCount"]!.GetValue<int>()).IsEqualTo(1);
+		await Assert.That(payload["value"]!["bodies"]!.AsArray().Count).IsEqualTo(2);
+
+		var calls = payload["calls"]!.AsArray();
+		await Assert.That(calls.Count).IsEqualTo(5);
+		await Assert.That(calls.All(c => c!["ok"]!.GetValue<bool>() && c["durationMs"]!.GetValue<long>() >= 0)).IsTrue();
+		await Assert.That(calls.Select(c => c!["operation"]!.GetValue<string>()).ToArray())
+			.Contains("entities.show")
+			.And.Contains("entities.list")
+			.And.Contains("relations.query")
+			.And.Contains("entities.body");
+
+		var console = payload["console"]!.AsArray();
+		await Assert.That(console.Count).IsEqualTo(2);
+		await Assert.That(console[0]!["level"]!.GetValue<string>()).IsEqualTo("log");
+		await Assert.That(console[0]!["message"]!.GetValue<string>()).Contains("loading initiative");
+		await Assert.That(console[1]!["level"]!.GetValue<string>()).IsEqualTo("info");
+		await Assert.That(console[1]!["message"]!.GetValue<string>()).IsEqualTo("loaded 2");
+	}
+
+	[Test]
+	public async Task Run_code_read_rejects_mutating_operations_before_touching_storage_and_returns_diagnostics()
+	{
+		var stores = new ScriptedStores();
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("write-reject"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = """
+			console.log("attempting write");
+			await logbook.entities.create({ kind: "issue", title: "Should not be created" });
+			return "unreachable";
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		await Assert.That(raw["isError"]!.GetValue<bool>()).IsTrue();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(payload["error"]!["message"]!.GetValue<string>()).IsNotEmpty();
+		await Assert.That(payload["calls"]!.AsArray()).IsEmpty();
+		await Assert.That(payload["console"]!.AsArray().Count).IsEqualTo(1);
+		await Assert.That(payload["console"]![0]!["message"]!.GetValue<string>()).IsEqualTo("attempting write");
+
+		// Storage must never have been touched (neither workspace init nor entity creation).
+		await Assert.That(stores.EntityScript.CallsOf(nameof(IEntityStore.CreateAsync)).Count).IsEqualTo(0);
+		await Assert.That(stores.WorkspaceScript.CallsOf(nameof(IWorkspaceInitializer.InitializeAsync)).Count).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Run_code_read_returns_full_in_memory_bodies_over_2048_bytes_without_creating_intermediate_output_files()
+	{
+		var workspace = NewWorkspace("in-memory-bodies");
+		var largeEntityBody = "ENTITY_START:" + new string('E', 4096) + ":ENTITY_END";
+		var largePlanBody = "PLAN_START:" + new string('P', 3500) + ":PLAN_END";
+		var largeContextSummary = "CTX_START:" + new string('C', 3200) + ":CTX_END";
+		var largeTermDef = "TERM_START:" + new string('T', 3100) + ":TERM_END";
+		var largeCommentBody = "COM_START:" + new string('M', 3000) + ":COM_END";
+		var largeInstructionBody = "INSTR_START:" + new string('I', 3300) + ":INSTR_END";
+
+		var entity = Fixtures.Record("issue", "Large Body Issue", serial: 1, body: largeEntityBody);
+		var planEntry = new PlanEntryRecord(
+			Id: "00000000-0000-0000-0000-000000000101",
+			Reference: "PLAN_ENTRY_00000000000000000000000101",
+			ShortReference: "PLAN_ENTRY_000101",
+			PlanId: "00000000-0000-0000-0000-000000000010",
+			CreatedBy: "user-1",
+			UpdatedBy: "user-1",
+			Role: "decision",
+			ScopeDirection: null,
+			Body: largePlanBody,
+			ReferencedEntityIds: [],
+			SupersededEntryIds: [],
+			Tombstone: false,
+			Revision: 1,
+			ContentHash: "hash-plan-entry",
+			CreatedAt: Fixtures.Timestamp,
+			UpdatedAt: Fixtures.Timestamp);
+		var contextRecord = new ContextRecord(
+			Id: "00000000-0000-0000-0000-000000000201",
+			Reference: "CTX_00000000000000000000000201",
+			ShortReference: "CTX_000201",
+			CreatedBy: "user-1",
+			UpdatedBy: "user-1",
+			Key: "global",
+			ScopeKind: "global",
+			ScopeEntityId: null,
+			ScopeLabel: "Shared",
+			Title: "Shared Glossary",
+			Summary: largeContextSummary,
+			Revision: 1,
+			ContentHash: "hash-ctx",
+			CreatedAt: Fixtures.Timestamp,
+			UpdatedAt: Fixtures.Timestamp,
+			Exists: true);
+		var contextTerm = new ContextTermRecord(
+			Id: "00000000-0000-0000-0000-000000000202",
+			Reference: "TERM_00000000000000000000000202",
+			ShortReference: "TERM_000202",
+			CreatedBy: "user-1",
+			UpdatedBy: "user-1",
+			Term: "CodeMode",
+			Definition: largeTermDef,
+			Avoid: [],
+			Revision: 1,
+			ContentHash: "hash-term",
+			CreatedAt: Fixtures.Timestamp,
+			UpdatedAt: Fixtures.Timestamp);
+		var commentHistory = new IssueCommentHistoryEntry(
+			"00000000-0000-0000-0000-000000000301",
+			1,
+			1,
+			largeCommentBody,
+			[],
+			false,
+			"user-1",
+			Fixtures.Timestamp,
+			null,
+			null);
+
+		var stores = StoresWith(entity);
+		stores.EntityScript.On(nameof(IEntityStore.GetPlanEntryAsync), _ => planEntry);
+		stores.EntityScript.On(nameof(IEntityStore.GetContextDetailsAsync), _ => new ContextDetails(contextRecord, [contextTerm]));
+		stores.EntityScript.On(nameof(IEntityStore.ListIssueCommentHistoryAsync), _ => new[] { commentHistory });
+		stores.InstructionScript.On(
+			nameof(IInstructionStore.RetrieveAsync),
+			_ => new RetrievedInstruction(
+				"skill/test",
+				"skill",
+				largeInstructionBody,
+				new InstructionSource("default", 1, "hash-instr", "1.0.0"),
+				"1.0.0",
+				[]));
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = $$"""
+			const [eBody, pBody, cBody, tBody, mBody, iBody] = await Promise.all([
+				logbook.entities.body({ entityId: "{{entity.Reference}}" }),
+				logbook.plans.entryBody({ entryId: "{{planEntry.Reference}}" }),
+				logbook.context.body(),
+				logbook.context.termBody({ term: "CodeMode" }),
+				logbook.entities.commentBody({ commentId: "{{commentHistory.CommentId}}" }),
+				logbook.instructions.retrieve({ key: "skill/test" }),
+			]);
+			return {
+				entityLen: eBody.body.length,
+				entityMatch: eBody.body.startsWith("ENTITY_START:") && eBody.body.endsWith(":ENTITY_END"),
+				planLen: pBody.body.length,
+				planMatch: pBody.body.startsWith("PLAN_START:") && pBody.body.endsWith(":PLAN_END"),
+				contextLen: cBody.body.length,
+				contextMatch: cBody.body.startsWith("CTX_START:") && cBody.body.endsWith(":CTX_END"),
+				termLen: tBody.body.length,
+				termMatch: tBody.body.startsWith("TERM_START:") && tBody.body.endsWith(":TERM_END"),
+				commentLen: mBody.body.length,
+				commentMatch: mBody.body.startsWith("COM_START:") && mBody.body.endsWith(":COM_END"),
+				instructionLen: iBody.body.length,
+				instructionMatch: iBody.body.startsWith("INSTR_START:") && iBody.body.endsWith(":INSTR_END"),
+				hadFilePointer: [eBody, pBody, cBody, tBody, mBody, iBody].some(x => x.file !== undefined),
+			};
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(payload.AsObject().ContainsKey("file")).IsFalse();
+		var val = payload["value"]!;
+		await Assert.That(val["entityLen"]!.GetValue<int>()).IsEqualTo(largeEntityBody.Length);
+		await Assert.That(val["entityMatch"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["planLen"]!.GetValue<int>()).IsEqualTo(largePlanBody.Length);
+		await Assert.That(val["planMatch"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["contextLen"]!.GetValue<int>()).IsEqualTo(largeContextSummary.Length);
+		await Assert.That(val["contextMatch"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["termLen"]!.GetValue<int>()).IsEqualTo(largeTermDef.Length);
+		await Assert.That(val["termMatch"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["commentLen"]!.GetValue<int>()).IsEqualTo(largeCommentBody.Length);
+		await Assert.That(val["commentMatch"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["instructionLen"]!.GetValue<int>()).IsEqualTo(largeInstructionBody.Length);
+		await Assert.That(val["instructionMatch"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["hadFilePointer"]!.GetValue<bool>()).IsFalse();
+
+		// No intermediate files should have been written to .agent-logbook/out/.
+		var outFolder = Path.Combine(workspace, ".agent-logbook", "out");
+		var outFiles = Directory.Exists(outFolder)
+			? Directory.GetFiles(outFolder).Where(f => !Path.GetFileName(f).StartsWith('.')).ToArray()
+			: [];
+		await Assert.That(outFiles).IsEmpty();
+	}
+
+	[Test]
+	public async Task Run_code_read_overflows_only_final_output_above_2048_bytes_to_output_file_while_keeping_diagnostics_inline()
+	{
+		var workspace = NewWorkspace("final-overflow");
+		var entity = Fixtures.Record("issue", "Overflow Test", serial: 1, body: "Short body.");
+		var stores = StoresWith(entity);
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = $$"""
+			console.log("generating large output");
+			const shown = await logbook.entities.show({ reference: "{{entity.Reference}}" });
+			return {
+				reference: shown.entity.reference,
+				payload: "X".repeat(3000),
+			};
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(payload.AsObject().ContainsKey("value")).IsFalse();
+
+		var file = payload["file"]!;
+		var filePath = file["path"]!.GetValue<string>();
+		await Assert.That(file["bytes"]!.GetValue<long>()).IsGreaterThan(2048);
+		await Assert.That(file["format"]!.GetValue<string>()).IsEqualTo("json");
+		await Assert.That(File.Exists(filePath)).IsTrue();
+		await Assert.That(filePath).Contains(Path.Combine(".agent-logbook", "out"));
+
+		var written = JsonNode.Parse(await File.ReadAllTextAsync(filePath))!;
+		await Assert.That(written["reference"]!.GetValue<string>()).IsEqualTo(entity.Reference);
+		await Assert.That(written["payload"]!.GetValue<string>().Length).IsEqualTo(3000);
+
+		// Diagnostics stay inline alongside the file pointer.
+		var calls = payload["calls"]!.AsArray();
+		await Assert.That(calls.Count).IsEqualTo(1);
+		await Assert.That(calls[0]!["operation"]!.GetValue<string>()).IsEqualTo("entities.show");
+		await Assert.That(calls[0]!["ok"]!.GetValue<bool>()).IsTrue();
+		var console = payload["console"]!.AsArray();
+		await Assert.That(console.Count).IsEqualTo(1);
+		await Assert.That(console[0]!["message"]!.GetValue<string>()).IsEqualTo("generating large output");
+	}
+
+	[Test]
+	public async Task Run_code_read_returns_calls_and_console_diagnostics_when_script_fails_mid_execution()
+	{
+		var entity = Fixtures.Record("issue", "Existing Issue", serial: 1);
+		var stores = StoresWith(entity);
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("error-diag"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = $$"""
+			console.log("step 1");
+			await logbook.entities.show({ reference: "{{entity.Reference}}" });
+			console.warn("step 2");
+			await logbook.entities.show({ reference: "ISS_MISSING" });
+			return "unreachable";
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		await Assert.That(raw["isError"]!.GetValue<bool>()).IsTrue();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(payload["error"]!["message"]!.GetValue<string>()).Contains("Entity not found");
+
+		var calls = payload["calls"]!.AsArray();
+		await Assert.That(calls.Count).IsEqualTo(2);
+		await Assert.That(calls[0]!["operation"]!.GetValue<string>()).IsEqualTo("entities.show");
+		await Assert.That(calls[0]!["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(calls[1]!["operation"]!.GetValue<string>()).IsEqualTo("entities.show");
+		await Assert.That(calls[1]!["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(calls[1]!["error"]!.GetValue<string>()).Contains("Entity not found");
+
+		var console = payload["console"]!.AsArray();
+		await Assert.That(console.Count).IsEqualTo(2);
+		await Assert.That(console[0]!["message"]!.GetValue<string>()).IsEqualTo("step 1");
+		await Assert.That(console[1]!["level"]!.GetValue<string>()).IsEqualTo("warn");
+		await Assert.That(console[1]!["message"]!.GetValue<string>()).IsEqualTo("step 2");
+	}
+
+	[Test]
+	public async Task Run_code_read_dispatches_across_plans_context_orchestration_and_project_identity_namespaces()
+	{
+		var plan = Fixtures.Record("plan", "Code Mode Plan", status: "in-progress", serial: 10, body: "## Goal\nShip Code Mode.");
+		var contextRecord = new ContextRecord(
+			Id: "00000000-0000-0000-0000-000000000401",
+			Reference: "CTX_00000000000000000000000401",
+			ShortReference: "CTX_000401",
+			CreatedBy: "user-1",
+			UpdatedBy: "user-1",
+			Key: "global",
+			ScopeKind: "global",
+			ScopeEntityId: null,
+			ScopeLabel: "Shared",
+			Title: "Shared Glossary",
+			Summary: "Shared summary.",
+			Revision: 1,
+			ContentHash: "hash-ctx",
+			CreatedAt: Fixtures.Timestamp,
+			UpdatedAt: Fixtures.Timestamp,
+			Exists: true);
+		var run = new OrchestrationRunRecord(
+			"run-1", "ORUN_READ1", "init-1", "INIT_READ1", "running", false, "executing", 3, "Running wave 3",
+			null, null, null, "roen", Fixtures.Timestamp, Fixtures.Timestamp, null, null, null, []);
+
+		var stores = StoresWith(plan);
+		stores.EntityScript.On(nameof(IEntityStore.ListPlanEntriesAsync), _ => Array.Empty<PlanEntryRecord>());
+		stores.EntityScript.On(nameof(IEntityStore.GetContextDetailsAsync), _ => new ContextDetails(contextRecord, []));
+		stores.OrchestrationScript.Returns(nameof(IOrchestrationStore.GetRunAsync), run);
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("all-namespaces"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = $$"""
+			const [identity, planPreview, ctx, orch] = await Promise.all([
+				logbook.entities.projectIdentity(),
+				logbook.plans.preview({ planId: "{{plan.Reference}}" }),
+				logbook.context.show(),
+				logbook.orchestration.read({ action: "show", runId: "ORUN_READ1" }),
+			]);
+			return {
+				project: identity.projectIdentity,
+				planTitle: planPreview.plan.title,
+				contextTitle: ctx.context.title,
+				runPhase: orch.run.phase,
+			};
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(payload["value"]!["project"]!.GetValue<string>()).IsEqualTo("test-project");
+		await Assert.That(payload["value"]!["planTitle"]!.GetValue<string>()).IsEqualTo("Code Mode Plan");
+		await Assert.That(payload["value"]!["contextTitle"]!.GetValue<string>()).IsEqualTo("Shared Glossary");
+		await Assert.That(payload["value"]!["runPhase"]!.GetValue<string>()).IsEqualTo("executing");
+		await Assert.That(payload["calls"]!.AsArray().Count).IsEqualTo(4);
+	}
+}

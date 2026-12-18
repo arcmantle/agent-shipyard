@@ -10,7 +10,7 @@ namespace AgentLogbook.Storage.Postgres;
 /// login: row-level security shows one tenant, so another tenant is refused with a message instead of an empty result. Rename briefly points
 /// row-level security at the new tenant, because one statement cannot read the old tenant and write the new one.
 /// </summary>
-public static class TenantAdmin
+public static partial class TenantAdmin
 {
 	// Parent tables come before the tables that have a foreign key to them. Every table is copied with all its columns.
 	private static readonly string[] CopyOrder =

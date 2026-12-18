@@ -65,7 +65,7 @@ public class McpInstructionToolTests
 			.Returns(nameof(IInstructionStore.ListHistoryAsync), new InstructionHistory(CliApp.Version, Key, [Mine(2, "\n# Two\n"), Mine(1, "\n# One\n")]))
 			.Returns(nameof(IInstructionStore.ReadRevisionAsync), Mine(1, "\n# One\n"));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-history"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-history"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var listed = await mcp.CallToolAsync("resource_history", OneRead(("resource", "instructionSource"), ("action", "list"), ("key", Key)));
@@ -93,7 +93,7 @@ public class McpInstructionToolTests
 			? InstructionFixtures.Retrieved(Key, "# Test-Driven Development\nExpanded.\n", CliApp.Version, Fragment)
 			: throw new InstructionRpcException($"Instruction not found: {arguments[3]}"));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-batch"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-batch"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var result = await mcp.CallToolAsync("instruction_retrieve", new JsonObject
@@ -126,7 +126,7 @@ public class McpInstructionToolTests
 				nameof(IInstructionStore.PreviewAsync),
 				new InstructionPreview(Key, "skill", "---\nname: tdd\ndescription: Pending.\n---\n", "Pending text.\n", InstructionFixtures.DefaultSource(), CliApp.Version, [], true, [Key]));
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-reads"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-reads"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var retrieved = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
@@ -206,7 +206,7 @@ public class McpInstructionToolTests
 				? throw new InstructionResetAllException("Stale revisions.", "revision-conflict", AllInspection(1))
 				: ResetAll());
 		await using var host = await FakeLocalHost.StartAsync(stores);
-		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-writes"), host.ShipyardHome, []);
+		await using var mcp = McpProcess.Start(NewWorkspace("mcp-instruction-writes"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
 
 		var saved = Text(await mcp.CallToolAsync("instruction_update", Request(("action", "save"), ("key", Key), ("body", Body), ("expectedRevision", 1))));

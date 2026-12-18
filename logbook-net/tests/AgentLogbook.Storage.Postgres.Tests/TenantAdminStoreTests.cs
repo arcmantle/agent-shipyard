@@ -213,4 +213,90 @@ public class TenantAdminStoreTests
 		var missing = await Assert.ThrowsAsync<TenantAdminException>(() => TenantAdmin.InspectProjectDeleteAsync(runtime, Tenant, "alpha"));
 		await Assert.That(missing!.Message).Contains("was not found");
 	}
+
+	[Test]
+	public async Task Moving_an_initiative_across_projects_moves_descendants_handoffs_contexts_orchestration_runs_and_revision_entries()
+	{
+		var (database, runtime) = await StartAsync();
+		await using var _ = runtime;
+		var source = await WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "source-proj");
+		var target = await WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "target-proj");
+
+		var initiative = await EntityStore.CreateAsync(runtime, Tenant, "source-proj", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Movable Initiative", ParentId = source.Epic.Id, Body = "Body" });
+		var issue = await EntityStore.CreateAsync(runtime, Tenant, "source-proj", "alice", new CreateEntityRequest { Kind = "issue", Title = "Child Issue", ParentId = initiative.Id, Body = "Issue body" });
+		var handoff = await EntityStore.CreateAsync(runtime, Tenant, "source-proj", "alice", new CreateEntityRequest
+		{
+			Kind = "handoff",
+			Title = "Active Handoff",
+			Body = "Handoff body",
+			Links = [new EntityLinkRequest("handsOff", issue.Id)],
+		});
+		await EntityStore.UpsertContextAsync(runtime, Tenant, "source-proj", "alice", new UpsertContextRequest(initiative.Id, "Init Ctx", "Init summary", null, null, null));
+		await EntityStore.DefineContextTermAsync(runtime, Tenant, "source-proj", "alice", new DefineContextTermRequest(initiative.Id, "Widget", "A widget", null, null, null, null));
+		var orchestration = new PostgresOrchestrationStore(runtime);
+		var run = await orchestration.StartRunAsync(Tenant, "source-proj", "alice", new StartOrchestrationRunRequest { InitiativeId = initiative.Id });
+
+		var preview = await TenantAdmin.InspectInitiativeMoveAsync(runtime, Tenant, new InspectInitiativeMoveRequest([initiative.Reference], "target-proj"));
+		await Assert.That(preview.TargetProjectExists).IsTrue();
+		await Assert.That(preview.TargetProjectId).IsEqualTo(target.Project.Id);
+		await Assert.That(preview.Items.Count).IsEqualTo(1);
+		await Assert.That(preview.Items[0].DescendantCount).IsEqualTo(2);
+		await Assert.That(preview.Items[0].HandoffCount).IsEqualTo(1);
+		await Assert.That(preview.Items[0].ContextCount).IsEqualTo(1);
+		await Assert.That(preview.Items[0].OrchestrationRunCount).IsEqualTo(1);
+		await Assert.That(preview.TotalEntitiesToMove).IsEqualTo(3);
+		await Assert.That(preview.TotalRevisionEntriesToMove).IsGreaterThan(0);
+
+		var moved = await TenantAdmin.MoveInitiativesAsync(runtime, Tenant, "alice", new MoveInitiativesRequest([initiative.Reference], "target-proj"));
+		await Assert.That(moved.CreatedProject).IsFalse();
+		await Assert.That(moved.MovedInitiativeCount).IsEqualTo(1);
+		await Assert.That(moved.MovedEntityCount).IsEqualTo(3);
+		await Assert.That(moved.MovedOrchestrationRunCount).IsEqualTo(1);
+		await Assert.That(moved.MovedRevisionEntryCount).IsGreaterThan(0);
+
+		// Initiative, issue, and handoff must all belong to target-proj (handoff must NOT fall back to Default Project).
+		await Assert.That(await database.ScalarAsync<string>($"SELECT project_id::text FROM entities WHERE id = '{initiative.Id}'")).IsEqualTo(target.Project.Id);
+		await Assert.That(await database.ScalarAsync<string>($"SELECT project_id::text FROM entities WHERE id = '{issue.Id}'")).IsEqualTo(target.Project.Id);
+		await Assert.That(await database.ScalarAsync<string>($"SELECT project_id::text FROM entities WHERE id = '{handoff.Id}'")).IsEqualTo(target.Project.Id);
+		await Assert.That(await database.ScalarAsync<string>($"SELECT project_id::text FROM orchestration_runs WHERE id = '{run.Id}'")).IsEqualTo(target.Project.Id);
+
+		// Deleting source-proj must leave the moved initiative, its handoff, its context, and its full revision history intact.
+		await TenantAdmin.DeleteProjectAsync(runtime, Tenant, source.Project.Id);
+		var details = await EntityStore.GetDetailsAsync(runtime, Tenant, "target-proj", initiative.Id);
+		await Assert.That(details.Entity.Title).IsEqualTo("Movable Initiative");
+		await Assert.That(details.Incoming.Select(link => link.Entity.Id)).Contains(target.Epic.Id);
+		var history = await EntityStore.ListHistoryAsync(runtime, Tenant, "target-proj", initiative.Id);
+		await Assert.That(history.Count).IsEqualTo(2);
+		var ctx = await EntityStore.GetContextDetailsAsync(runtime, Tenant, "target-proj", new GetContextDetailsRequest(initiative.Id));
+		await Assert.That(ctx.Terms.Select(term => term.Term)).Contains("Widget");
+	}
+
+	[Test]
+	public async Task Moving_initiatives_with_create_project_creates_the_target_project_and_refuses_non_initiatives()
+	{
+		var (database, runtime) = await StartAsync();
+		await using var _ = runtime;
+		var source = await WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "source-proj");
+		var initiative = await EntityStore.CreateAsync(runtime, Tenant, "source-proj", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Homelab VPN", ParentId = source.Epic.Id, Body = "Body" });
+		var issue = await EntityStore.CreateAsync(runtime, Tenant, "source-proj", "alice", new CreateEntityRequest { Kind = "issue", Title = "Setup task", ParentId = initiative.Id, Body = "Task" });
+
+		var missingTarget = await Assert.ThrowsAsync<TenantAdminException>(() =>
+			TenantAdmin.InspectInitiativeMoveAsync(runtime, Tenant, new InspectInitiativeMoveRequest([initiative.Reference], "beelink", CreateProject: false)));
+		await Assert.That(missingTarget!.Message).Contains("--create-project");
+
+		var notInitiative = await Assert.ThrowsAsync<TenantAdminException>(() =>
+			TenantAdmin.InspectInitiativeMoveAsync(runtime, Tenant, new InspectInitiativeMoveRequest([issue.Reference], "beelink", CreateProject: true)));
+		await Assert.That(notInitiative!.Message).Contains("not an initiative");
+
+		var preview = await TenantAdmin.InspectInitiativeMoveAsync(runtime, Tenant, new InspectInitiativeMoveRequest([initiative.Reference], "beelink", CreateProject: true));
+		await Assert.That(preview.TargetProjectExists).IsFalse();
+		await Assert.That(preview.WillCreateProject).IsTrue();
+
+		var moved = await TenantAdmin.MoveInitiativesAsync(runtime, Tenant, "alice", new MoveInitiativesRequest([initiative.Reference], "beelink", CreateProject: true));
+		await Assert.That(moved.CreatedProject).IsTrue();
+		await Assert.That(moved.TargetProjectTitle).IsEqualTo("beelink");
+		await Assert.That(moved.MovedInitiativeCount).IsEqualTo(1);
+		await Assert.That(await database.ScalarAsync<string>($"SELECT project_id::text FROM entities WHERE id = '{initiative.Id}'")).IsEqualTo(moved.TargetProjectId);
+		await Assert.That(await database.ScalarAsync<string>($"SELECT project_id::text FROM entities WHERE id = '{issue.Id}'")).IsEqualTo(moved.TargetProjectId);
+	}
 }
