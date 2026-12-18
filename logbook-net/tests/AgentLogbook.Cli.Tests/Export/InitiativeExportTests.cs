@@ -123,6 +123,26 @@ public class InitiativeExportTests
 	}
 
 	[Test]
+	[Arguments(@"D:\exports\init", @"C:\repo", false)]
+	[Arguments(@"\\server1\share\out", @"\\server2\share\repo", false)]
+	[Arguments(@"\\server\share1\out", @"\\server\share2\repo", false)]
+	[Arguments(@"C:\repo-export", @"C:\repo", false)]
+	[Arguments(@"C:\repo\out", @"C:\repo", false)]
+	[Arguments(@"C:\repo", @"C:\repo", true)]
+	[Arguments(@"c:\repo", @"C:\REPO\sub", true)]
+	[Arguments(@"C:\", @"C:\repo", true)]
+	[Arguments(@"\\server\share", @"\\server\share\repo", true)]
+	[Arguments(@"\\?\D:\exports\init", @"\\?\C:\repo", false)]
+	[Arguments(@"\\?\C:\repo", @"C:\repo\sub", true)]
+	public async Task Windows_path_containment_allows_other_roots_and_blocks_same_or_parent_directories(
+		string outputPath,
+		string currentDirectory,
+		bool expectedContained)
+	{
+		await Assert.That(InitiativeDirectoryExport.ContainsDirectory(outputPath, currentDirectory, isWindows: true)).IsEqualTo(expectedContained);
+	}
+
+	[Test]
 	public async Task A_front_matter_string_is_quoted_as_JSON_stringify_writes_it()
 	{
 		await Assert.That(ExportMarkdown.QuoteJavaScript("a \"b\" \\ c\n\t\u0001 é <>&")).IsEqualTo("\"a \\\"b\\\" \\\\ c\\n\\t\\u0001 é <>&\"");

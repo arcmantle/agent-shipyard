@@ -9,4 +9,7 @@
     <PackageReference Include="Npgsql" />
     <InternalsVisibleTo Include="ThemeStudio.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\web\canvases\animations\*.ts" Exclude="..\..\web\canvases\animations\*.d.ts" LogicalName="ThemeStudio.BuiltInCanvases.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

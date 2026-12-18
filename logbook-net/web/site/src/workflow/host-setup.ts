@@ -15,6 +15,7 @@ const netRoot = path.resolve(import.meta.dirname, "../../../..");
 const startTimeout = 90_000;
 
 let host: ChildProcess | undefined;
+let hostUrl: string | undefined;
 
 /** An unused loopback port, so the test host never meets a host that the user runs on the default port. */
 const freePort = () => new Promise<number>((resolve, reject) => {
@@ -81,19 +82,42 @@ export default async function setup(project: TestProject): Promise<() => Promise
 		await teardown();
 		throw error;
 	}
+	hostUrl = url;
 	project.provide("apiUrl", url);
 	return teardown;
+}
+
+async function requestGracefulStop(url: string): Promise<boolean> {
+	try {
+		const response = await fetch(`${url}/local/host/stop`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{}",
+			signal: AbortSignal.timeout(3_000)
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
 }
 
 async function teardown() {
 	if (host && host.exitCode === null) {
 		const running = host;
 		const ended = new Promise<void>((resolve) => running.once("exit", () => resolve()));
-		running.kill("SIGTERM");
 		const timer = setTimeout(() => running.kill("SIGKILL"), 10_000);
+		const stopped = hostUrl ? await requestGracefulStop(hostUrl) : false;
+		if (!stopped && running.exitCode === null) {
+			running.kill("SIGTERM");
+		}
 		await ended;
 		clearTimeout(timer);
 	}
+	host = undefined;
+	hostUrl = undefined;
 
-	if (shipyardHome) rmSync(shipyardHome, { recursive: true, force: true });
+	if (shipyardHome) {
+		rmSync(shipyardHome, { recursive: true, force: true });
+		shipyardHome = undefined;
+	}
 }

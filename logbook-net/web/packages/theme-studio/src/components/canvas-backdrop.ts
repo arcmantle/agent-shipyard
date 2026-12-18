@@ -1,7 +1,8 @@
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { when } from "lit/directives/when.js";
 import type { CanvasParameterEntry } from "../canvas-parameters.js";
-import { buildCanvasWorkerSource } from "../canvas-worker-source.js";
+import { buildCanvasWorkerSource, scriptUsesThree } from "../canvas-worker-source.js";
+import { loadThreeBundleSource } from "../three-loader.js";
 import { DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS } from "../theme-engine.js";
 import type {
 	CanvasParamValues,
@@ -218,6 +219,7 @@ export class ThemeCanvasBackdrop extends LitElement {
 	protected failedSignature = "";
 	protected lastThemeSignature = "";
 	protected lastParamsSignature = "";
+	protected startGeneration = 0;
 	protected reducedMotionQuery: MediaQueryList | null = null;
 	protected prefersReducedMotion = false;
 	protected activeStateSignature = "";
@@ -385,11 +387,43 @@ export class ThemeCanvasBackdrop extends LitElement {
 
 	protected startCanvas(sourceTs: string): void {
 		this.stopCanvas();
+		const generation = ++this.startGeneration;
 
+		if (scriptUsesThree(sourceTs)) {
+			this.compiledSignature = sourceTs;
+			void this.startCanvasWithThree(sourceTs, generation);
+			return;
+		}
+
+		this.launchCanvasWorker(sourceTs);
+	}
+
+	protected async startCanvasWithThree(sourceTs: string, generation: number): Promise<void> {
+		let threeBundleSource: string;
+		try {
+			threeBundleSource = await loadThreeBundleSource();
+		} catch (error) {
+			if (!this.isConnected || generation !== this.startGeneration) {
+				return;
+			}
+			this.compiledSignature = "";
+			this.failedSignature = sourceTs;
+			this.reportError(error);
+			return;
+		}
+
+		if (!this.isConnected || generation !== this.startGeneration) {
+			return;
+		}
+		this.launchCanvasWorker(sourceTs, threeBundleSource);
+	}
+
+	protected launchCanvasWorker(sourceTs: string, threeBundleSource?: string): void {
 		let workerSource: string;
 		try {
-			workerSource = buildCanvasWorkerSource(sourceTs);
+			workerSource = buildCanvasWorkerSource(sourceTs, threeBundleSource ? { threeBundleSource } : undefined);
 		} catch (error) {
+			this.compiledSignature = "";
 			this.failedSignature = sourceTs;
 			this.reportError(error);
 			return;
@@ -557,6 +591,7 @@ export class ThemeCanvasBackdrop extends LitElement {
 	}
 
 	protected stopCanvas(): void {
+		this.startGeneration++;
 		if (this.worker && this.workerReady) {
 			this.persistCurrentState(true);
 		}

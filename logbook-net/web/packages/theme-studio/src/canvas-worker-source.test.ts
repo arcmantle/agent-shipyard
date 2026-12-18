@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCanvasWorkerSource, validateCanvasScript } from "./index.js";
+import { buildCanvasWorkerSource, scriptUsesThree, validateCanvasScript, type BuildCanvasWorkerOptions } from "./index.js";
 
 interface HarnessMessage {
 	type?: string;
@@ -10,8 +10,8 @@ interface HarnessMessage {
 	parameters?: Array<{ key: string; type: string; default: unknown }>;
 }
 
-function runWorkerScript(sourceTs: string) {
-	const workerSource = buildCanvasWorkerSource(sourceTs);
+function runWorkerScript(sourceTs: string, options?: BuildCanvasWorkerOptions) {
+	const workerSource = buildCanvasWorkerSource(sourceTs, options);
 	const posted: HarnessMessage[] = [];
 	const listeners: Array<(event: { data: unknown }) => void> = [];
 	const rafCallbacks: Array<{ id: number; cb: (now: number) => void }> = [];
@@ -268,5 +268,128 @@ describe("canvas-worker-source", () => {
 		setupOnly.send({ type: "stop" });
 		const setupState = [...setupOnly.posted].reverse().find((m) => m.type === "state");
 		expect(setupState?.state).toEqual(["#111111", "#222222"]);
+	});
+
+	it("detects THREE usage and lazily injects Three.js into the worker only when supplied", () => {
+		expect(scriptUsesThree("export function render() {}")).toBe(false);
+		expect(scriptUsesThree("export function render() { return new THREE.Scene(); }")).toBe(true);
+
+		const harness = runWorkerScript(
+			`
+			let seenRevision = '';
+			export function render() { seenRevision = THREE.REVISION; }
+			export function saveState() { return seenRevision; }
+			`,
+			{ threeBundleSource: "globalThis.__THEME_STUDIO_THREE__ = { REVISION: '187-test' };" }
+		);
+		harness.send({
+			type: "init",
+			canvas: makeFakeCanvas(),
+			width: 320,
+			height: 240,
+			dpr: 1,
+			reducedMotion: false,
+			hidden: false
+		});
+		harness.tickFrame(1016);
+		harness.send({ type: "stop" });
+		const stateMsg = [...harness.posted].reverse().find((m) => m.type === "state");
+		expect(stateMsg?.state).toBe("187-test");
+	});
+
+	it("acquires a direct webgl2 context when contextType is 'webgl2' and falls back to 2d when unavailable", () => {
+		const fakeGl = { isWebGl2Mock: true };
+		const webglCanvas = {
+			width: 0,
+			height: 0,
+			getContext: (kind: string) => (kind === "webgl2" ? fakeGl : null)
+		};
+
+		const harness = runWorkerScript(`
+			export const contextType = 'webgl2';
+			let seen: string[] = [];
+			export function setup(api: { gl?: unknown; ctx: unknown }) {
+				seen.push('setup:' + Boolean(api.gl) + ':' + Boolean(api.ctx));
+			}
+			export function render(frame: { gl?: unknown; ctx: unknown }) {
+				seen.push('render:' + Boolean(frame.gl) + ':' + Boolean(frame.ctx));
+			}
+			export function saveState() { return seen; }
+		`);
+
+		harness.send({
+			type: "init",
+			canvas: webglCanvas,
+			width: 640,
+			height: 480,
+			dpr: 2,
+			reducedMotion: false,
+			hidden: false
+		});
+		harness.tickFrame(1016);
+		harness.send({ type: "stop" });
+		const glState = [...harness.posted].reverse().find((m) => m.type === "state");
+		expect(glState?.state).toEqual(["setup:true:false", "render:true:false"]);
+
+		// Fallback to 2d when webgl2 context returns null.
+		const fallbackHarness = runWorkerScript(`
+			export const contextType = 'webgl2';
+			let seen = '';
+			export function setup(api: { gl?: unknown; ctx: unknown }) {
+				seen = Boolean(api.gl) + ':' + Boolean(api.ctx);
+			}
+			export function saveState() { return seen; }
+		`);
+		fallbackHarness.send({
+			type: "init",
+			canvas: makeFakeCanvas(),
+			width: 320,
+			height: 240,
+			dpr: 1
+		});
+		fallbackHarness.send({ type: "stop" });
+		const fbState = [...fallbackHarness.posted].reverse().find((m) => m.type === "state");
+		expect(fbState?.state).toBe("false:true");
+	});
+
+	it("exposes CanvasKit base classes and helpers inside canvas worker scripts", () => {
+		const harness = runWorkerScript(`
+			class DemoAnim extends CanvasKit.CanvasAnimation<string> {
+				private palette = new CanvasKit.ThemePalette();
+				private pointer = new CanvasKit.SmoothPointer();
+				private result = '';
+
+				override render(frame: { width: number; height: number; dt: number; theme: { accent: string; bgCanvas: string; baseMode: 'dark' | 'light' }; pointer: { x: number; y: number; active: boolean } }) {
+					const rand = CanvasKit.createRng(42);
+					const p = this.palette.resolve(frame.theme.accent, frame.theme.bgCanvas, frame.theme.baseMode === 'dark');
+					this.pointer.update(frame.pointer, frame.width, frame.height, frame.dt, true);
+					this.result = (rand() > 0 && p.accent.length === 3 && this.pointer.active > 0) ? 'ok' : 'fail';
+				}
+
+				override saveState() {
+					return this.result;
+				}
+			}
+
+			const anim = new DemoAnim();
+			export function render(frame: any) { anim.render(frame); }
+			export function saveState() { return anim.saveState(); }
+		`);
+
+		harness.send({
+			type: "init",
+			canvas: makeFakeCanvas(),
+			width: 400,
+			height: 300,
+			dpr: 1,
+			pointer: { x: 200, y: 150, active: true },
+			reducedMotion: false,
+			hidden: false
+		});
+		harness.tickFrame(1016);
+		harness.send({ type: "stop" });
+
+		const stateMsg = [...harness.posted].reverse().find((m) => m.type === "state");
+		expect(stateMsg?.state).toBe("ok");
 	});
 });

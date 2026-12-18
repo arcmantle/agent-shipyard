@@ -1,7 +1,60 @@
 import { css } from "lit";
-import type { OrchestrationRunRecord } from "../models.js";
+import type { OrchestrationRunRecord, OrchestrationSubRunRecord } from "../models.js";
 
 export const TRACKER_ONLY_STOP_NOTICE = "Tracker-only stop: updates tracker state only and does not kill a running agent process.";
+
+export type OrchestrationSubRunWaveGroup = {
+	key: string;
+	wave: number | null;
+	label: string;
+	subRuns: OrchestrationSubRunRecord[];
+	runningCount: number;
+};
+
+export function groupSubRunsByWave(subRuns: readonly OrchestrationSubRunRecord[]): OrchestrationSubRunWaveGroup[] {
+	const groupsByWave = new Map<number | null, OrchestrationSubRunRecord[]>();
+	for (const subRun of subRuns) {
+		const wave = subRun.wave ?? null;
+		const existing = groupsByWave.get(wave);
+		if (existing) {
+			existing.push(subRun);
+		} else {
+			groupsByWave.set(wave, [subRun]);
+		}
+	}
+
+	const orderedWaves = [...groupsByWave.keys()].sort((left, right) => {
+		if (left === null && right === null) {
+			return 0;
+		}
+		if (left === null) {
+			return 1;
+		}
+		if (right === null) {
+			return -1;
+		}
+		return left - right;
+	});
+
+	return orderedWaves.map((wave) => {
+		const waveSubRuns = groupsByWave.get(wave) ?? [];
+		return {
+			key: wave === null ? "unassigned" : `wave-${wave}`,
+			label: wave === null ? "Unassigned wave" : `Wave ${wave}`,
+			runningCount: waveSubRuns.filter((subRun) => subRun.status === "running").length,
+			subRuns: waveSubRuns,
+			wave
+		};
+	});
+}
+
+export function formatWaveGroupCount(group: OrchestrationSubRunWaveGroup): string {
+	const totalLabel = group.subRuns.length === 1 ? "1 sub-run" : `${group.subRuns.length} sub-runs`;
+	if (group.runningCount > 0) {
+		return `${group.runningCount} running · ${totalLabel}`;
+	}
+	return totalLabel;
+}
 
 export function runStatusTone(run: OrchestrationRunRecord): string {
 	if (run.status === "running") {
@@ -94,5 +147,41 @@ export const orchestrationSharedStyles = css`
 	color: var(--muted);
 	font-size: 12px;
 	line-height: 1.4;
+}
+.orch-wave-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.orch-wave-group {
+	padding: 10px 12px;
+	border: 1px solid var(--border-muted);
+	border-radius: 8px;
+	background: var(--surface);
+}
+.orch-wave-group.is-current {
+	border-color: var(--accent);
+}
+.orch-wave-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+.orch-wave-title-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.orch-wave-title {
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 700;
+}
+.orch-wave-counts {
+	color: var(--muted);
+	font-size: 11px;
 }
 `;

@@ -121,7 +121,7 @@ public class ShipyardLogbookFolderTests
 	{
 		var legacy = Directory.CreateDirectory(Under("linkhome", ".agent-issues")).FullName;
 		var shipyard = Directory.CreateDirectory(Under("linkshipyard")).FullName;
-		Directory.CreateSymbolicLink(Path.Combine(shipyard, "logbook"), legacy);
+		CreateDirectorySymbolicLinkOrSkip(Path.Combine(shipyard, "logbook"), legacy);
 
 		var folder = ShipyardLogbookFolder.Resolve(Env(shipyard), Under("home"));
 		await Assert.That(() => folder.EnsureExists()).Throws<ShipyardDataFolderException>();
@@ -151,6 +151,19 @@ public class ShipyardLogbookFolderTests
 		finally
 		{
 			File.SetUnixFileMode(logbook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
+	}
+
+	private static void CreateDirectorySymbolicLinkOrSkip(string path, string pathToTarget)
+	{
+		try
+		{
+			Directory.CreateSymbolicLink(path, pathToTarget);
+		}
+		catch (Exception exception) when (OperatingSystem.IsWindows()
+			&& (exception is UnauthorizedAccessException || (exception is IOException && (exception.HResult & 0xFFFF) == 1314)))
+		{
+			Skip.Test("Symbolic link creation requires Developer Mode or Administrator privileges on Windows.");
 		}
 	}
 }

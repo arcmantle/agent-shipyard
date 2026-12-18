@@ -117,24 +117,8 @@ internal sealed class KanbanCommand : ICliCommand
 		TimeSpan timeout,
 		CancellationToken cancellationToken)
 	{
-		// The Kanban server starts the same program with its own words.
-		var arguments = launch.Arguments.Concat([Name, "--serve", "--port", port.ToString(CultureInfo.InvariantCulture)]).ToList();
-		var startInfo = new ProcessStartInfo(launch.FileName)
-		{
-			UseShellExecute = false,
-			CreateNoWindow = true,
-			RedirectStandardInput = true,
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-		};
-		foreach (var argument in arguments)
-		{
-			startInfo.ArgumentList.Add(argument);
-		}
-
+		var startInfo = CreateBackgroundStartInfo(port, launch, OperatingSystem.IsWindows());
 		using var process = Process.Start(startInfo) ?? throw new KanbanStartupException("The Kanban server process did not start.");
-		// The detached server runs on its own. The command does not read its output, so close the pipes it holds.
-		process.StandardInput.Close();
 
 		var url = $"http://{KanbanEndpoint.Host}:{port}";
 		using var client = new HttpClient { Timeout = TimeSpan.FromMilliseconds(500) };
@@ -159,6 +143,56 @@ internal sealed class KanbanCommand : ICliCommand
 		}
 
 		throw new KanbanStartupException($"Kanban server did not start at {url}.");
+	}
+
+	/// <summary>
+	/// Builds the detached process start info for <c>kanban --serve</c>, binding standard streams to the OS null device
+	/// so no unread redirected pipes remain attached when the parent CLI exits.
+	/// </summary>
+	internal static ProcessStartInfo CreateBackgroundStartInfo(int port, LocalApiLaunch launch, bool isWindows)
+	{
+		// The Kanban server starts the same program with its own words.
+		var arguments = launch.Arguments.Concat([Name, "--serve", "--port", port.ToString(CultureInfo.InvariantCulture)]).ToList();
+		if (isWindows)
+		{
+			var parts = new List<string> { launch.FileName };
+			parts.AddRange(arguments);
+			var command = string.Join(' ', parts.Select(QuoteForCommandShell)) + " > NUL 2>&1 < NUL";
+
+			// "/s" removes the outer quotes, so the quotes of the parts stay as they are.
+			return new ProcessStartInfo("cmd.exe")
+			{
+				Arguments = "/d /s /c \"" + command + "\"",
+				UseShellExecute = false,
+				CreateNoWindow = true,
+			};
+		}
+
+		var info = new ProcessStartInfo("/bin/sh")
+		{
+			UseShellExecute = false,
+			CreateNoWindow = true,
+		};
+		info.ArgumentList.Add("-c");
+		info.ArgumentList.Add("trap '' INT HUP; exec \"$@\" >/dev/null 2>&1 </dev/null");
+		info.ArgumentList.Add("alog-kanban");
+		info.ArgumentList.Add(launch.FileName);
+		foreach (var argument in arguments)
+		{
+			info.ArgumentList.Add(argument);
+		}
+
+		return info;
+	}
+
+	private static string QuoteForCommandShell(string value)
+	{
+		if (value.IndexOfAny(['"', '%', '\r', '\n']) >= 0)
+		{
+			throw new KanbanStartupException($"The value '{value}' cannot be passed to the Kanban server: it has a quote, a percent sign, or a line break.");
+		}
+
+		return "\"" + value + "\"";
 	}
 
 	private static void Cancel(PosixSignalContext context, CancellationTokenSource shutdown)

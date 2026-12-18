@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Text;
 using AgentLogbook.Client.SavedLogins;
@@ -412,45 +413,34 @@ public class SavedLoginTests
 	}
 
 	[Test]
-	public async Task The_Windows_credential_branch_keeps_the_secret_out_of_the_command_line_and_splits_a_large_secret()
+	public async Task The_Windows_credential_branch_splits_a_large_secret_and_cleans_up_extra_parts()
 	{
-		if (!FakeCredentialTools.IsSupported)
-		{
-			return;
-		}
-
-		using var folder = new FakeToolFolder();
-		folder.Write("powershell.exe", FakeToolFolder.FakePowerShell(folder.Path));
-		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Windows);
+		var api = new FakeWindowsCredentialApi();
+		var store = new OsCredentialStore(_ => null, OsCredentialStore.OsPlatform.Windows, api);
 		var secret = string.Concat(Enumerable.Range(0, 5000).Select(index => (char)('a' + (index % 26)))) + "åø \U0001F600";
 
 		await store.SetAsync("svc", "acct", secret);
 
 		await Assert.That(await store.GetAsync("svc", "acct")).IsEqualTo(secret);
-		await Assert.That(folder.Read("calls.log")).DoesNotContain(secret[..40]);
-		await Assert.That(Directory.GetFiles(folder.Path, "target_*").Length).IsEqualTo(6);
+		await Assert.That(api.Entries.Count).IsEqualTo(6);
+		await Assert.That(Encoding.Unicode.GetString(api.Entries["svc:acct"])).StartsWith("6|");
+		await Assert.That(api.Entries.ContainsKey("part5:svc:acct")).IsTrue();
 
 		await store.SetAsync("svc", "acct", "short");
 
 		await Assert.That(await store.GetAsync("svc", "acct")).IsEqualTo("short");
-		await Assert.That(Directory.GetFiles(folder.Path, "target_*").Length).IsEqualTo(1);
+		await Assert.That(api.Entries.Keys).IsEquivalentTo(["svc:acct"]);
 		await store.DeleteAsync("svc", "acct");
 		await store.DeleteAsync("svc", "acct");
 		await Assert.That(await store.GetAsync("svc", "acct")).IsNull();
-		await Assert.That(Directory.GetFiles(folder.Path, "target_*")).IsEmpty();
+		await Assert.That(api.Entries).IsEmpty();
 	}
 
 	[Test]
 	public async Task The_Windows_credential_branch_keeps_a_login_named_like_a_part_apart()
 	{
-		if (!FakeCredentialTools.IsSupported)
-		{
-			return;
-		}
-
-		using var folder = new FakeToolFolder();
-		folder.Write("powershell.exe", FakeToolFolder.FakePowerShell(folder.Path));
-		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Windows);
+		var api = new FakeWindowsCredentialApi();
+		var store = new OsCredentialStore(_ => null, OsCredentialStore.OsPlatform.Windows, api);
 		var big = new string('x', 2500);
 		await store.SetAsync("svc", "login:x", big);
 		await store.SetAsync("svc", "login:x#1", "other");
@@ -463,20 +453,41 @@ public class SavedLoginTests
 	[Test]
 	public async Task The_Windows_credential_branch_reports_a_missing_part()
 	{
-		if (!FakeCredentialTools.IsSupported)
-		{
-			return;
-		}
-
-		using var folder = new FakeToolFolder();
-		folder.Write("powershell.exe", FakeToolFolder.FakePowerShell(folder.Path));
-		var store = new OsCredentialStore(ToolFolder(folder.Path), OsCredentialStore.OsPlatform.Windows);
+		var api = new FakeWindowsCredentialApi();
+		var store = new OsCredentialStore(_ => null, OsCredentialStore.OsPlatform.Windows, api);
 		await store.SetAsync("svc", "acct", new string('x', 2500));
-		File.Delete(Directory.GetFiles(folder.Path, "target_*").Single(path => System.IO.Path.GetFileName(path).StartsWith("target_part2_", StringComparison.Ordinal)));
+		api.Entries.Remove("part2:svc:acct");
 
 		var exception = await Assert.That(async () => await store.GetAsync("svc", "acct")).Throws<SavedLoginException>();
 
 		await Assert.That(exception!.Message).Contains("part 2 of 3 is missing");
+	}
+
+	[Test]
+	public async Task The_Windows_credential_branch_reports_a_stored_value_without_a_part_header()
+	{
+		var api = new FakeWindowsCredentialApi();
+		api.Entries["svc:acct"] = Encoding.Unicode.GetBytes("raw-value-without-header");
+		var store = new OsCredentialStore(_ => null, OsCredentialStore.OsPlatform.Windows, api);
+
+		var exception = await Assert.That(async () => await store.GetAsync("svc", "acct")).Throws<SavedLoginException>();
+
+		await Assert.That(exception!.Message).Contains("the stored value has no part header");
+	}
+
+	[Test]
+	public async Task The_Windows_credential_branch_reports_win32_failures()
+	{
+		var api = new FakeWindowsCredentialApi { FailureCode = 5 };
+		var store = new OsCredentialStore(_ => null, OsCredentialStore.OsPlatform.Windows, api);
+
+		var setError = await Assert.That(async () => await store.SetAsync("svc", "acct", "secret")).Throws<SavedLoginException>();
+		var getError = await Assert.That(async () => await store.GetAsync("svc", "acct")).Throws<SavedLoginException>();
+		var deleteError = await Assert.That(async () => await store.DeleteAsync("svc", "acct")).Throws<SavedLoginException>();
+
+		await Assert.That(setError!.Message).StartsWith("Failed to store credential \"svc\"/\"acct\": ");
+		await Assert.That(getError!.Message).StartsWith("Failed to read credential \"svc\"/\"acct\": ");
+		await Assert.That(deleteError!.Message).StartsWith("Failed to delete credential \"svc\"/\"acct\": ");
 	}
 
 	[Test]
@@ -566,30 +577,50 @@ public class SavedLoginTests
 		public string Read(string name) => File.ReadAllText(System.IO.Path.Combine(Path, name));
 
 		public void Dispose() => Directory.Delete(Path, recursive: true);
+	}
 
-		/// <summary>
-		/// A fake <c>powershell.exe</c>. It logs its arguments, decodes the script of -EncodedCommand, takes the credential target and the action from the script,
-		/// and keeps the standard input of <c>set</c> in a file for the target. A credential of more than 2560 bytes fails like the real store.
-		/// </summary>
-		public static string FakePowerShell(string folder) => $$"""
-			#!/bin/sh
-			PATH="$PATH:/usr/bin:/bin"
-			printf '%s\n' "$*" >> "{{folder}}/calls.log"
-			script=$(printf '%s' "$4" | base64 -d | iconv -f UTF-16LE -t UTF-8)
-			target=$(printf '%s' "$script" | sed -n "s/^\$target = '\(.*\)'$/\1/p")
-			file="{{folder}}/target_$(printf '%s' "$target" | tr -c 'A-Za-z0-9' '_')"
-			if printf '%s' "$script" | grep -qF 'CredWrite([ref]'; then
-			  data=$(cat)
-			  size=$(printf '%s' "$data" | base64 -d | iconv -f UTF-8 -t UTF-16LE | wc -c)
-			  [ "$size" -le 2560 ] || exit 1
-			  printf '%s' "$data" > "$file"
-			elif printf '%s' "$script" | grep -qF 'CredRead($target'; then
-			  [ -f "$file" ] || exit 44
-			  cat "$file"
-			else
-			  [ -f "$file" ] || exit 44
-			  rm "$file"
-			fi
-			""";
+	/// <summary>An in-memory stand-in for <c>advapi32.dll</c> that enforces the 2560-byte credential blob limit.</summary>
+	private sealed class FakeWindowsCredentialApi : IWindowsCredentialApi
+	{
+		private const int MaxBlobBytes = 2560;
+
+		public Dictionary<string, byte[]> Entries { get; } = [];
+
+		public int? FailureCode { get; set; }
+
+		public void Write(string target, byte[] blob)
+		{
+			if (FailureCode is { } code)
+			{
+				throw new Win32Exception(code);
+			}
+
+			if (blob.Length > MaxBlobBytes)
+			{
+				throw new Win32Exception(87);
+			}
+
+			Entries[target] = [.. blob];
+		}
+
+		public byte[]? Read(string target)
+		{
+			if (FailureCode is { } code)
+			{
+				throw new Win32Exception(code);
+			}
+
+			return Entries.TryGetValue(target, out var blob) ? [.. blob] : null;
+		}
+
+		public bool Delete(string target)
+		{
+			if (FailureCode is { } code)
+			{
+				throw new Win32Exception(code);
+			}
+
+			return Entries.Remove(target);
+		}
 	}
 }

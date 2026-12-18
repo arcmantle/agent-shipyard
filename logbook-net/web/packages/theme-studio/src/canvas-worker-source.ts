@@ -1,4 +1,5 @@
 import { transform } from "sucrase";
+import { CANVAS_KIT_WORKER_SOURCE } from "./canvas-kit-source.js";
 
 export interface CanvasScriptDiagnostic {
 	ok: false;
@@ -49,16 +50,41 @@ export function validateCanvasScript(sourceTs: string): CanvasScriptValidationRe
 	}
 }
 
+export interface BuildCanvasWorkerOptions {
+	threeBundleSource?: string;
+}
+
+const THREE_USAGE_REGEX = /\bTHREE\b/;
+
+export function scriptUsesThree(sourceTs: string): boolean {
+	return THREE_USAGE_REGEX.test(sourceTs);
+}
+
 /**
  * Transpiles user TypeScript/JavaScript canvas code via sucrase and wraps it in a
  * self-contained dedicated Web Worker script that drives an OffscreenCanvas 2D context.
  * Network, storage, and worker-spawning globals are disabled before user code runs.
+ * When `options.threeBundleSource` is supplied, Three.js is injected lazily as `THREE`.
  */
-export function buildCanvasWorkerSource(sourceTs: string): string {
+export function buildCanvasWorkerSource(sourceTs: string, options: BuildCanvasWorkerOptions = {}): string {
 	const transformed = transform(sourceTs, {
 		transforms: ["typescript", "imports"],
 		disableESTransforms: true
 	});
+	const threeBootstrap = options.threeBundleSource
+		? `
+	let __THREE = undefined;
+	try {
+${options.threeBundleSource}
+		__THREE = globalThis.__THEME_STUDIO_THREE__;
+	} catch (err) {
+		__postMessage({ type: 'error', error: err instanceof Error ? err.message : String(err) });
+		return;
+	}
+`
+		: `
+	const __THREE = undefined;
+`;
 
 	return `"use strict";
 (function __themeStudioCanvasWorkerBootstrap() {
@@ -103,10 +129,14 @@ export function buildCanvasWorkerSource(sourceTs: string): string {
 		}
 	}
 
+${threeBootstrap}
+${CANVAS_KIT_WORKER_SOURCE}
 	const __userExports = {};
 	try {
 		(function (
 			exports,
+			THREE,
+			CanvasKit,
 			fetch,
 			XMLHttpRequest,
 			WebSocket,
@@ -122,6 +152,8 @@ export function buildCanvasWorkerSource(sourceTs: string): string {
 ${transformed.code}
 		})(
 			__userExports,
+			__THREE,
+			__CanvasKit,
 			__blocked,
 			__blocked,
 			__blocked,
@@ -139,6 +171,7 @@ ${transformed.code}
 		return;
 	}
 
+	const __requestedContextType = __userExports.contextType === 'webgl2' ? 'webgl2' : '2d';
 	const __setup = typeof __userExports.setup === 'function' ? __userExports.setup : undefined;
 	const __resize = typeof __userExports.resize === 'function' ? __userExports.resize : undefined;
 	const __onParamsChange = typeof __userExports.onParamsChange === 'function' ? __userExports.onParamsChange : undefined;
@@ -274,6 +307,7 @@ ${transformed.code}
 
 	let __canvas = null;
 	let __ctx = null;
+	let __gl = null;
 	let __width = 1;
 	let __height = 1;
 	let __dpr = 1;
@@ -331,10 +365,11 @@ ${transformed.code}
 	}
 
 	function __buildBaseApi() {
-		if (!__canvas || !__ctx) return null;
+		if (!__canvas || (!__ctx && !__gl)) return null;
 		return {
 			canvas: __canvas,
 			ctx: __ctx,
+			gl: __gl,
 			width: __width,
 			height: __height,
 			dpr: __dpr,
@@ -345,20 +380,25 @@ ${transformed.code}
 	}
 
 	function __configureCanvas() {
-		if (!__canvas || !__ctx) return null;
-		__canvas.width = Math.max(1, Math.floor(__width * __dpr));
-		__canvas.height = Math.max(1, Math.floor(__height * __dpr));
-		__ctx.setTransform(__dpr, 0, 0, __dpr, 0, 0);
+		if (!__canvas || (!__ctx && !__gl)) return null;
+		if (__ctx) {
+			__canvas.width = Math.max(1, Math.floor(__width * __dpr));
+			__canvas.height = Math.max(1, Math.floor(__height * __dpr));
+			__ctx.setTransform(__dpr, 0, 0, __dpr, 0, 0);
+		}
 		return __buildBaseApi();
 	}
 
 	function __renderFrame(time, dt) {
-		if (__stopped || !__canvas || !__ctx || !__render) return true;
-		__ctx.setTransform(__dpr, 0, 0, __dpr, 0, 0);
+		if (__stopped || !__canvas || (!__ctx && !__gl) || !__render) return true;
+		if (__ctx) {
+			__ctx.setTransform(__dpr, 0, 0, __dpr, 0, 0);
+		}
 		try {
 			__render({
 				canvas: __canvas,
 				ctx: __ctx,
+				gl: __gl,
 				width: __width,
 				height: __height,
 				dpr: __dpr,
@@ -415,9 +455,28 @@ ${transformed.code}
 			__elapsedTime = Number.isFinite(initialTime) && initialTime >= 0 ? initialTime : 0;
 			const initialSavedState = msg.savedState !== undefined ? msg.savedState : null;
 			__renderedFirstFrame = false;
-			__ctx = __canvas ? __canvas.getContext('2d') : null;
-			if (!__ctx) {
-				__reportError(new Error('OffscreenCanvas 2D context is unavailable.'));
+			__ctx = null;
+			__gl = null;
+			if (__requestedContextType === 'webgl2') {
+				__gl = __canvas
+					? __canvas.getContext('webgl2', {
+						alpha: true,
+						antialias: false,
+						depth: false,
+						stencil: false,
+						premultipliedAlpha: true,
+						preserveDrawingBuffer: false,
+						powerPreference: 'default',
+					})
+					: null;
+				if (!__gl) {
+					__ctx = __canvas ? __canvas.getContext('2d') : null;
+				}
+			} else {
+				__ctx = __canvas ? __canvas.getContext('2d') : null;
+			}
+			if (!__ctx && !__gl) {
+				__reportError(new Error('OffscreenCanvas context is unavailable.'));
 				return;
 			}
 			const api = __configureCanvas();

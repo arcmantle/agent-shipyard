@@ -6,7 +6,15 @@ import { when } from "lit/directives/when.js";
 import type { OrchestrationRunRecord, OrchestrationSubRunRecord } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { renderIcon } from "./icons.js";
-import { TRACKER_ONLY_STOP_NOTICE, orchestrationSharedStyles, runStatusTone, subRunStatusTone } from "./orchestration-ui.js";
+import {
+	TRACKER_ONLY_STOP_NOTICE,
+	formatWaveGroupCount,
+	groupSubRunsByWave,
+	orchestrationSharedStyles,
+	runStatusTone,
+	subRunStatusTone,
+	type OrchestrationSubRunWaveGroup
+} from "./orchestration-ui.js";
 
 const RECENT_PROJECT_RUNS_LIMIT = 50;
 
@@ -106,11 +114,6 @@ export class OrchestrationView extends SignalWatcher(LitElement) {
 					),
 					() => nothing
 				)}
-				${when(
-					subRun.wave !== null,
-					() => html`<span class="meta-chip">Wave ${subRun.wave}</span>`,
-					() => nothing
-				)}
 				<span class="subrun-time">${store.formatElapsedDuration(subRun.startedAt, subRun.endedAt)} · ${store.formatTimestamp(subRun.startedAt)}</span>
 			</div>
 			${when(
@@ -119,6 +122,34 @@ export class OrchestrationView extends SignalWatcher(LitElement) {
 				() => nothing
 			)}
 		</li>
+		`;
+	}
+
+	protected renderSubRunWaveGroup(group: OrchestrationSubRunWaveGroup, currentWave: number | null) {
+		const isCurrent = group.wave !== null && group.wave === currentWave;
+		const waveAttr = group.wave === null ? "unassigned" : String(group.wave);
+		const countText = formatWaveGroupCount(group);
+
+		return html`
+		<div
+			class=${classMap({ "is-current": isCurrent, "orch-wave-group": true })}
+			data-wave-group=${waveAttr}
+		>
+			<div class="orch-wave-head">
+				<div class="orch-wave-title-group">
+					<span class="orch-wave-title">${group.label}</span>
+					${when(
+						isCurrent,
+						() => html`<span class="orch-pill tone-running">Current</span>`,
+						() => nothing
+					)}
+				</div>
+				<span class="orch-wave-counts">${countText}</span>
+			</div>
+			<ul class="subruns-list">
+				${repeat(group.subRuns, (subRun) => subRun.id, (subRun) => this.renderSubRun(subRun))}
+			</ul>
+		</div>
 		`;
 	}
 
@@ -204,11 +235,17 @@ export class OrchestrationView extends SignalWatcher(LitElement) {
 				<div class="subruns-label">Live sub-runs (${run.subRuns.length})</div>
 				${when(
 					run.subRuns.length > 0,
-					() => html`
-					<ul class="subruns-list" data-orchestration-subruns>
-						${repeat(run.subRuns, (subRun) => subRun.id, (subRun) => this.renderSubRun(subRun))}
-					</ul>
-					`,
+					() => {
+						const waveGroups = groupSubRunsByWave(run.subRuns);
+						return html`
+						<div
+							class="orch-wave-groups"
+							data-orchestration-subruns
+						>
+							${repeat(waveGroups, (group) => group.key, (group) => this.renderSubRunWaveGroup(group, run.currentWave))}
+						</div>
+						`;
+					},
 					() => html`<p class="empty-inline">No sub-runs recorded for this run yet.</p>`
 				)}
 			</div>
@@ -604,7 +641,7 @@ export class OrchestrationView extends SignalWatcher(LitElement) {
 		padding: 8px 10px;
 		border: 1px solid var(--border-muted);
 		border-radius: 8px;
-		background: var(--surface);
+		background: var(--surface-muted);
 	}
 	.subrun-head {
 		display: flex;

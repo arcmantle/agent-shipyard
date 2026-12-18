@@ -192,6 +192,188 @@ public class CodeModeSandboxRunnerTests
 	}
 
 	[Test]
+	public async Task Runtime_resolver_supports_windows_cmd_and_bat_shims_and_prefers_exe_in_same_directory()
+	{
+		var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		{
+			Path.Combine(@"C:\Program Files\Bun", "bun.cmd"),
+			Path.Combine(@"C:\Program Files\Bun", "bun.exe"),
+			Path.Combine(@"C:\Shims", "node.bat"),
+		};
+
+		var resolvedBun = CodeModeRuntimeResolver.TryResolveFromPath(
+			"\"C:\\Program Files\\Bun\";\"C:\\Shims\"",
+			isWindows: true,
+			pathSeparator: ';',
+			existing.Contains,
+			out var bunRuntime);
+
+		await Assert.That(resolvedBun).IsTrue();
+		await Assert.That(bunRuntime.Kind).IsEqualTo(CodeModeRuntimeKind.Bun);
+		await Assert.That(bunRuntime.ExecutablePath).IsEqualTo(Path.Combine(@"C:\Program Files\Bun", "bun.exe"));
+
+		var shimOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		{
+			Path.Combine(@"C:\Shims", "bun.cmd"),
+			Path.Combine(@"C:\Node", "node.bat"),
+		};
+
+		var resolvedBunShim = CodeModeRuntimeResolver.TryResolveFromPath(
+			" \"C:\\Shims\" ; \"C:\\Node\" ",
+			isWindows: true,
+			pathSeparator: ';',
+			shimOnly.Contains,
+			out var bunShimRuntime);
+
+		await Assert.That(resolvedBunShim).IsTrue();
+		await Assert.That(bunShimRuntime.Kind).IsEqualTo(CodeModeRuntimeKind.Bun);
+		await Assert.That(bunShimRuntime.ExecutablePath).IsEqualTo(Path.Combine(@"C:\Shims", "bun.cmd"));
+
+		var nodeOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		{
+			Path.Combine(@"C:\Node", "node.bat"),
+		};
+
+		var resolvedNodeShim = CodeModeRuntimeResolver.TryResolveFromPath(
+			@"C:\Node",
+			isWindows: true,
+			pathSeparator: ';',
+			nodeOnly.Contains,
+			out var nodeShimRuntime);
+
+		await Assert.That(resolvedNodeShim).IsTrue();
+		await Assert.That(nodeShimRuntime.Kind).IsEqualTo(CodeModeRuntimeKind.Node);
+		await Assert.That(nodeShimRuntime.ExecutablePath).IsEqualTo(Path.Combine(@"C:\Node", "node.bat"));
+	}
+
+	[Test]
+	[Arguments(@"C:\Users\Jane Doe\shims\bun.cmd")]
+	[Arguments(@"C:\Users\Jane Doe (x86)\shims\node.bat")]
+	public async Task Probe_start_info_wraps_windows_cmd_and_bat_shims_via_comspec(string shimPath)
+	{
+		var withComSpec = CodeModeSandboxRunner.CreateProbeStartInfo(
+			shimPath,
+			isWindows: true,
+			name => name.Equals("ComSpec", StringComparison.OrdinalIgnoreCase) ? @"C:\Windows\System32\cmd.exe" : null);
+
+		await Assert.That(withComSpec.FileName).IsEqualTo(@"C:\Windows\System32\cmd.exe");
+		await Assert.That(withComSpec.UseShellExecute).IsFalse();
+		await Assert.That(withComSpec.CreateNoWindow).IsTrue();
+		await Assert.That(withComSpec.RedirectStandardInput).IsTrue();
+		await Assert.That(withComSpec.ArgumentList).IsEmpty();
+		await Assert.That(withComSpec.Arguments).IsEqualTo(
+			$"/d /s /c \"\"{shimPath}\" -e \"process.stdout.write(process.execPath)\"\"");
+
+		var withoutComSpec = CodeModeSandboxRunner.CreateProbeStartInfo(
+			shimPath,
+			isWindows: true,
+			_ => null);
+
+		await Assert.That(withoutComSpec.FileName).IsEqualTo("cmd.exe");
+
+		var directExe = CodeModeSandboxRunner.CreateProbeStartInfo(
+			@"C:\Users\Jane Doe\.bun\bin\bun.exe",
+			isWindows: true,
+			name => name.Equals("ComSpec", StringComparison.OrdinalIgnoreCase) ? @"C:\Windows\System32\cmd.exe" : null);
+
+		await Assert.That(directExe.FileName).IsEqualTo(@"C:\Users\Jane Doe\.bun\bin\bun.exe");
+		await Assert.That(directExe.Arguments).IsEmpty();
+		await Assert.That(directExe.ArgumentList).IsEquivalentTo(["-e", "process.stdout.write(process.execPath)"]);
+	}
+
+	[Test]
+	public async Task Child_start_info_uses_temp_harness_file_and_minimal_safe_env_for_windows_batch_fallback()
+	{
+		var fakeEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+		{
+			["SystemRoot"] = @"C:\Windows",
+			["ComSpec"] = @"C:\Windows\System32\cmd.exe",
+			["PATH"] = @"C:\Windows\System32;C:\Users\Jane Doe\.bun\bin",
+			["PATHEXT"] = ".COM;.EXE;.BAT;.CMD",
+			["WINDIR"] = @"C:\Windows",
+			["CODE_MODE_TEST_SECRET"] = "top-secret-value",
+			["GITHUB_TOKEN"] = "ghp_secret",
+		};
+
+		var shimPath = @"C:\Users\Jane Doe\shims\bun.cmd";
+		var harnessPath = @"C:\Users\Jane Doe\AppData\Local\Temp\agent-logbook-code-mode-test.cjs";
+		var batchInfo = CodeModeSandboxRunner.CreateChildStartInfo(
+			shimPath,
+			harnessPath,
+			isWindows: true,
+			name => fakeEnv.GetValueOrDefault(name));
+
+		await Assert.That(batchInfo.FileName).IsEqualTo(@"C:\Windows\System32\cmd.exe");
+		await Assert.That(batchInfo.ArgumentList).IsEmpty();
+		await Assert.That(batchInfo.Arguments).IsEqualTo($"/d /s /c \"\"{shimPath}\" \"{harnessPath}\"\"");
+		await Assert.That(batchInfo.Arguments).DoesNotContain("\n");
+		await Assert.That(batchInfo.Environment["SystemRoot"]).IsEqualTo(@"C:\Windows");
+		await Assert.That(batchInfo.Environment["ComSpec"]).IsEqualTo(@"C:\Windows\System32\cmd.exe");
+		await Assert.That(batchInfo.Environment["PATH"]).IsEqualTo(@"C:\Windows\System32;C:\Users\Jane Doe\.bun\bin");
+		await Assert.That(batchInfo.Environment["PATHEXT"]).IsEqualTo(".COM;.EXE;.BAT;.CMD");
+		await Assert.That(batchInfo.Environment["WINDIR"]).IsEqualTo(@"C:\Windows");
+		await Assert.That(batchInfo.Environment.ContainsKey("CODE_MODE_TEST_SECRET")).IsFalse();
+		await Assert.That(batchInfo.Environment.ContainsKey("GITHUB_TOKEN")).IsFalse();
+
+		var exeInfo = CodeModeSandboxRunner.CreateChildStartInfo(
+			@"C:\Users\Jane Doe\.bun\bin\bun.exe",
+			harnessFilePath: null,
+			isWindows: true,
+			name => fakeEnv.GetValueOrDefault(name));
+
+		await Assert.That(exeInfo.FileName).IsEqualTo(@"C:\Users\Jane Doe\.bun\bin\bun.exe");
+		await Assert.That(exeInfo.ArgumentList).IsEquivalentTo(["-e", CodeModeHarness.Script]);
+		await Assert.That(exeInfo.Environment["SystemRoot"]).IsEqualTo(@"C:\Windows");
+		await Assert.That(exeInfo.Environment.ContainsKey("PATH")).IsFalse();
+		await Assert.That(exeInfo.Environment.ContainsKey("CODE_MODE_TEST_SECRET")).IsFalse();
+
+		var unixInfo = CodeModeSandboxRunner.CreateChildStartInfo(
+			"/usr/local/bin/bun",
+			harnessFilePath: null,
+			isWindows: false,
+			name => fakeEnv.GetValueOrDefault(name));
+
+		await Assert.That(unixInfo.FileName).IsEqualTo("/usr/local/bin/bun");
+		await Assert.That(unixInfo.ArgumentList).IsEquivalentTo(["-e", CodeModeHarness.Script]);
+		await Assert.That(unixInfo.Environment.Count).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Resolved_executable_parser_handles_windows_batch_output_and_rejects_batch_targets()
+	{
+		var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		{
+			@"C:\Program Files\nodejs\node.exe",
+			@"C:\Shims\node.cmd",
+		};
+
+		var parsedMultiLine = CodeModeSandboxRunner.TryParseResolvedExecutablePath(
+			"\uFEFFC:\\Users\\dev>node -e \"...\"\r\nC:\\Program Files\\nodejs\\node.exe\r\n",
+			isWindows: true,
+			existing.Contains,
+			out var resolved);
+
+		await Assert.That(parsedMultiLine).IsTrue();
+		await Assert.That(resolved).IsEqualTo(@"C:\Program Files\nodejs\node.exe");
+
+		var rejectedBatch = CodeModeSandboxRunner.TryParseResolvedExecutablePath(
+			@"C:\Shims\node.cmd",
+			isWindows: true,
+			existing.Contains,
+			out _);
+
+		await Assert.That(rejectedBatch).IsFalse();
+
+		var rejectedMissing = CodeModeSandboxRunner.TryParseResolvedExecutablePath(
+			@"C:\Missing\node.exe",
+			isWindows: true,
+			existing.Contains,
+			out _);
+
+		await Assert.That(rejectedMissing).IsFalse();
+	}
+
+	[Test]
 	public async Task Runner_clears_environment_variables_on_child_process()
 	{
 		const string secretKey = "CODE_MODE_TEST_SECRET";
@@ -202,15 +384,32 @@ public class CodeModeSandboxRunnerTests
 		try
 		{
 			var bun = FindRuntimeExecutable(CodeModeRuntimeKind.Bun);
-			var probePath = Path.Combine(root.FullName, "probe-env.sh");
+			var probeScriptPath = Path.Combine(root.FullName, "probe-env.cjs");
 			await File.WriteAllTextAsync(
-				probePath,
-				$$$"""
-				#!/bin/sh
-				exec "{{{bun.ExecutablePath}}}" -e 'const hasSecret = process.env.{{{secretKey}}} !== undefined; process.stdout.write(JSON.stringify({jsonrpc:"2.0",method:"complete",params:{ok:true,value:{hasSecret},console:[]}})+"\n");'
+				probeScriptPath,
+				$$"""
+				const hasSecret = process.env.{{secretKey}} !== undefined;
+				process.stdout.write(JSON.stringify({
+				  jsonrpc: "2.0",
+				  method: "complete",
+				  params: { ok: true, value: { hasSecret }, console: [] },
+				}) + "\n");
 				""");
-			if (!OperatingSystem.IsWindows())
+
+			string probePath;
+			if (OperatingSystem.IsWindows())
 			{
+				probePath = Path.Combine(root.FullName, "probe-env.cmd");
+				await File.WriteAllTextAsync(
+					probePath,
+					$"@echo off\r\ncall \"{bun.ExecutablePath}\" \"{probeScriptPath}\"\r\n");
+			}
+			else
+			{
+				probePath = Path.Combine(root.FullName, "probe-env.sh");
+				await File.WriteAllTextAsync(
+					probePath,
+					$"#!/bin/sh\nexec \"{bun.ExecutablePath}\" \"{probeScriptPath}\"\n");
 				File.SetUnixFileMode(
 					probePath,
 					UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -228,6 +427,64 @@ public class CodeModeSandboxRunnerTests
 		finally
 		{
 			Environment.SetEnvironmentVariable(secretKey, previous);
+			root.Delete(recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Runner_executes_scripts_through_bun_shim_and_fallback_wrapper()
+	{
+		var root = Directory.CreateTempSubdirectory("logbook-shim-");
+		try
+		{
+			var bun = FindRuntimeExecutable(CodeModeRuntimeKind.Bun);
+			string bunShimPath;
+			string customWrapperPath;
+
+			if (OperatingSystem.IsWindows())
+			{
+				bunShimPath = Path.Combine(root.FullName, "bun.cmd");
+				customWrapperPath = Path.Combine(root.FullName, "custom-runner.cmd");
+				var batchBody = $"@echo off\r\ncall \"{bun.ExecutablePath}\" %*\r\n";
+				await File.WriteAllTextAsync(bunShimPath, batchBody);
+				await File.WriteAllTextAsync(customWrapperPath, batchBody);
+			}
+			else
+			{
+				bunShimPath = Path.Combine(root.FullName, "bun");
+				customWrapperPath = Path.Combine(root.FullName, "custom-runner.sh");
+				var shellBody = $"#!/bin/sh\nexec \"{bun.ExecutablePath}\" \"$@\"\n";
+				await File.WriteAllTextAsync(bunShimPath, shellBody);
+				await File.WriteAllTextAsync(customWrapperPath, shellBody);
+				var mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+				File.SetUnixFileMode(bunShimPath, mode);
+				File.SetUnixFileMode(customWrapperPath, mode);
+			}
+
+			var shimResult = await CodeModeSandboxRunner.ExecuteAsync(
+				"const r = await logbook.entities.show({ id: 'shim' }); return { answer: 40 + 2, id: r.id };",
+				(_, args, _) => Task.FromResult<System.Text.Json.Nodes.JsonNode?>(
+					new System.Text.Json.Nodes.JsonObject { ["id"] = args?["id"]?.GetValue<string>() }),
+				new CodeModeExecutionOptions(RuntimeOverride: new CodeModeRuntime(CodeModeRuntimeKind.Bun, bunShimPath)),
+				CancellationToken.None);
+
+			await Assert.That(shimResult.Ok).IsTrue();
+			await Assert.That(shimResult.Value?["answer"]?.GetValue<int>()).IsEqualTo(42);
+			await Assert.That(shimResult.Value?["id"]?.GetValue<string>()).IsEqualTo("shim");
+
+			var fallbackResult = await CodeModeSandboxRunner.ExecuteAsync(
+				"const r = await logbook.entities.show({ id: 'fallback' }); return { answer: 20 + 1, id: r.id };",
+				(_, args, _) => Task.FromResult<System.Text.Json.Nodes.JsonNode?>(
+					new System.Text.Json.Nodes.JsonObject { ["id"] = args?["id"]?.GetValue<string>() }),
+				new CodeModeExecutionOptions(RuntimeOverride: new CodeModeRuntime(CodeModeRuntimeKind.Bun, customWrapperPath)),
+				CancellationToken.None);
+
+			await Assert.That(fallbackResult.Ok).IsTrue();
+			await Assert.That(fallbackResult.Value?["answer"]?.GetValue<int>()).IsEqualTo(21);
+			await Assert.That(fallbackResult.Value?["id"]?.GetValue<string>()).IsEqualTo("fallback");
+		}
+		finally
+		{
 			root.Delete(recursive: true);
 		}
 	}
@@ -418,17 +675,26 @@ public class CodeModeSandboxRunnerTests
 
 	private static CodeModeRuntime FindRuntimeExecutable(CodeModeRuntimeKind kind)
 	{
-		var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-		var name = kind == CodeModeRuntimeKind.Bun
-			? (OperatingSystem.IsWindows() ? "bun.exe" : "bun")
-			: (OperatingSystem.IsWindows() ? "node.exe" : "node");
+		var path = Environment.GetEnvironmentVariable("PATH") ?? Environment.GetEnvironmentVariable("Path") ?? string.Empty;
+		string[] names = kind == CodeModeRuntimeKind.Bun
+			? (OperatingSystem.IsWindows() ? ["bun.exe", "bun.cmd", "bun.bat"] : ["bun"])
+			: (OperatingSystem.IsWindows() ? ["node.exe", "node.cmd", "node.bat"] : ["node"]);
 
 		foreach (var dir in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
 		{
-			var candidate = Path.Combine(dir.Trim('"'), name);
-			if (File.Exists(candidate))
+			var cleanDir = dir.Trim().Trim('"').Trim();
+			if (cleanDir.Length == 0)
 			{
-				return new CodeModeRuntime(kind, candidate);
+				continue;
+			}
+
+			foreach (var name in names)
+			{
+				var candidate = Path.Combine(cleanDir, name);
+				if (File.Exists(candidate))
+				{
+					return new CodeModeRuntime(kind, candidate);
+				}
 			}
 		}
 

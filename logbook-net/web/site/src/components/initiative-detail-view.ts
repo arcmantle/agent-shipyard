@@ -15,7 +15,15 @@ import "./relationship-graph-filters.js";
 import type { Entity, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProjectGraphKind } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
-import { TRACKER_ONLY_STOP_NOTICE, orchestrationSharedStyles, runStatusTone, subRunStatusTone } from "./orchestration-ui.js";
+import {
+	TRACKER_ONLY_STOP_NOTICE,
+	formatWaveGroupCount,
+	groupSubRunsByWave,
+	orchestrationSharedStyles,
+	runStatusTone,
+	subRunStatusTone,
+	type OrchestrationSubRunWaveGroup
+} from "./orchestration-ui.js";
 
 type IssueTreeNode = {
 	issue: Entity;
@@ -744,11 +752,6 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 					),
 					() => nothing
 				)}
-				${when(
-					subRun.wave !== null,
-					() => html`<span class="orch-meta-chip">Wave ${subRun.wave}</span>`,
-					() => nothing
-				)}
 				<span
 					class="orch-subrun-elapsed"
 					data-subrun-elapsed="true"
@@ -762,6 +765,34 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				() => nothing
 			)}
 		</li>
+		`;
+	}
+
+	protected renderRunSubRunWaveGroup(group: OrchestrationSubRunWaveGroup, currentWave: number | null) {
+		const isCurrent = group.wave !== null && group.wave === currentWave;
+		const waveAttr = group.wave === null ? "unassigned" : String(group.wave);
+		const countText = formatWaveGroupCount(group);
+
+		return html`
+		<div
+			class=${classMap({ "is-current": isCurrent, "orch-wave-group": true })}
+			data-wave-group=${waveAttr}
+		>
+			<div class="orch-wave-head">
+				<div class="orch-wave-title-group">
+					<span class="orch-wave-title">${group.label}</span>
+					${when(
+						isCurrent,
+						() => html`<span class="orch-pill tone-running">Current</span>`,
+						() => nothing
+					)}
+				</div>
+				<span class="orch-wave-counts">${countText}</span>
+			</div>
+			<ul class="orch-subruns-list">
+				${repeat(group.subRuns, (subRun) => subRun.id, (subRun) => this.renderRunSubRun(subRun))}
+			</ul>
+		</div>
 		`;
 	}
 
@@ -880,14 +911,17 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 							<div class="orch-subruns-label">Sub-runs (${run.subRuns.length})</div>
 							${when(
 								run.subRuns.length > 0,
-								() => html`
-								<ul
-									class="orch-subruns-list"
-									data-initiative-subruns="true"
-								>
-									${repeat(run.subRuns, (subRun) => subRun.id, (subRun) => this.renderRunSubRun(subRun))}
-								</ul>
-								`,
+								() => {
+									const waveGroups = groupSubRunsByWave(run.subRuns);
+									return html`
+									<div
+										class="orch-wave-groups"
+										data-initiative-subruns="true"
+									>
+										${repeat(waveGroups, (group) => group.key, (group) => this.renderRunSubRunWaveGroup(group, run.currentWave))}
+									</div>
+									`;
+								},
 								() => html`<div class="empty-children">No sub-runs recorded for this run yet.</div>`
 							)}
 						</div>

@@ -2,6 +2,7 @@ export * from "./types.js";
 export * from "./theme-api.js";
 export * from "./theme-engine.js";
 export * from "./canvas-worker-source.js";
+export * from "./three-loader.js";
 export * from "./canvas-parameters.js";
 export * from "./screen-hide.js";
 export * from "./styles/studio-styles.js";

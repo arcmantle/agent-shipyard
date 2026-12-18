@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace ThemeStudio.Tests;
 
 public class CanvasScriptEditorBridgeTests
@@ -125,5 +127,110 @@ public class CanvasScriptEditorBridgeTests
 		{
 			Directory.Delete(folder, true);
 		}
+	}
+
+	[Test]
+	[Arguments(CanvasEditorKind.VsCode, "code", "code.cmd")]
+	[Arguments(CanvasEditorKind.Zed, "zed", "zed.cmd")]
+	public async Task ProcessCanvasEditorLauncher_starts_windows_cmd_editors_via_cmd_exe_with_quoted_paths(
+		CanvasEditorKind editor, string bareCommand, string fileName)
+	{
+		var root = TempFolder();
+		var posixBin = Path.Combine(root, "POSIX Bin");
+		var editorBin = Path.Combine(root, "Microsoft VS Code", "bin");
+		var workspace = Path.Combine(root, "Jane Doe Scripts");
+		Directory.CreateDirectory(posixBin);
+		Directory.CreateDirectory(editorBin);
+		Directory.CreateDirectory(workspace);
+		try
+		{
+			// An extensionless POSIX shim in an earlier PATH folder must not shadow the Windows .cmd file.
+			await File.WriteAllTextAsync(Path.Combine(posixBin, bareCommand), "#!/bin/sh\n");
+			var expectedCmd = Path.Combine(editorBin, fileName);
+			await File.WriteAllTextAsync(expectedCmd, "@echo off\r\n");
+
+			var started = new List<ProcessStartInfo>();
+			var launcher = new ProcessCanvasEditorLauncher(
+				info =>
+				{
+					started.Add(info);
+					return true;
+				},
+				name => name switch
+				{
+					"PATH" => $"\"{posixBin}\";\"{editorBin}\";\"\"",
+					"ComSpec" => @"C:\Windows\System32\cmd.exe",
+					_ => null,
+				},
+				isWindows: true,
+				isMacOs: false);
+
+			var scriptFile = Path.Combine(workspace, "wave show.ts");
+			await launcher.LaunchAsync(editor, workspace, scriptFile, CancellationToken.None);
+
+			await Assert.That(started.Count).IsEqualTo(1);
+			var info = started[0];
+			await Assert.That(info.FileName).IsEqualTo(@"C:\Windows\System32\cmd.exe");
+			await Assert.That(info.UseShellExecute).IsFalse();
+			await Assert.That(info.CreateNoWindow).IsTrue();
+			await Assert.That(info.ArgumentList).IsEmpty();
+			await Assert.That(info.Arguments).IsEqualTo($"/d /s /c \"\"{expectedCmd}\" \"{workspace}\" \"{scriptFile}\"\"");
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[Test]
+	public async Task ProcessCanvasEditorLauncher_starts_windows_exe_directly_without_cmd_exe()
+	{
+		var root = TempFolder();
+		var editorBin = Path.Combine(root, "Zed Bin");
+		var workspace = Path.Combine(root, "Jane Doe Scripts");
+		Directory.CreateDirectory(editorBin);
+		Directory.CreateDirectory(workspace);
+		try
+		{
+			var expectedExe = Path.Combine(editorBin, "zed.exe");
+			await File.WriteAllTextAsync(expectedExe, string.Empty);
+
+			var started = new List<ProcessStartInfo>();
+			var launcher = new ProcessCanvasEditorLauncher(
+				info =>
+				{
+					started.Add(info);
+					return true;
+				},
+				name => name == "PATH" ? $"\"{editorBin}\"" : @"C:\Windows\System32\cmd.exe",
+				isWindows: true,
+				isMacOs: false);
+
+			var scriptFile = Path.Combine(workspace, "wave.ts");
+			await launcher.LaunchAsync(CanvasEditorKind.Zed, workspace, scriptFile, CancellationToken.None);
+
+			await Assert.That(started.Count).IsEqualTo(1);
+			var info = started[0];
+			await Assert.That(info.FileName).IsEqualTo(expectedExe);
+			await Assert.That(info.Arguments).IsEmpty();
+			await Assert.That(info.ArgumentList).IsEquivalentTo([workspace, scriptFile]);
+		}
+		finally
+		{
+			Directory.Delete(root, true);
+		}
+	}
+
+	[Test]
+	public async Task ProcessCanvasEditorLauncher_throws_when_editor_cannot_start_on_windows()
+	{
+		var launcher = new ProcessCanvasEditorLauncher(
+			_ => false,
+			_ => string.Empty,
+			isWindows: true,
+			isMacOs: false);
+
+		await Assert.That(async () => await launcher.LaunchAsync(CanvasEditorKind.VsCode, "work", Path.Combine("work", "a.ts"), CancellationToken.None))
+			.Throws<CanvasEditorLaunchException>();
 	}
 }

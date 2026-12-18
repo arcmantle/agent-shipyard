@@ -75,6 +75,40 @@ public sealed class PostgresThemeStore(NpgsqlDataSource source, TimeProvider? cl
 			}
 		}
 
+		if (ThemeDefaults.RetiredSystemScriptSlugs.Count > 0)
+		{
+			var retiredSlugs = ThemeDefaults.RetiredSystemScriptSlugs.ToArray();
+			await using (var reassignThemes = new NpgsqlCommand("""
+				UPDATE theme_studio_themes
+				SET canvas_script_id = (
+					SELECT id FROM theme_studio_canvas_scripts
+					WHERE owner_id = $1 AND slug = $3
+					LIMIT 1
+				),
+					updated_at = $4
+				WHERE owner_id = $1
+					AND canvas_script_id IN (
+						SELECT id FROM theme_studio_canvas_scripts
+						WHERE owner_id = $1 AND is_system = true AND slug = ANY($2)
+					)
+				""", connection, transaction))
+			{
+				reassignThemes.Parameters.AddWithValue(normalizedOwner);
+				reassignThemes.Parameters.AddWithValue(retiredSlugs);
+				reassignThemes.Parameters.AddWithValue(ThemeDefaults.DefaultCanvasScriptSlug);
+				reassignThemes.Parameters.AddWithValue(now);
+				await reassignThemes.ExecuteNonQueryAsync(cancellationToken);
+			}
+
+			await using var deleteRetired = new NpgsqlCommand("""
+				DELETE FROM theme_studio_canvas_scripts
+				WHERE owner_id = $1 AND is_system = true AND slug = ANY($2)
+				""", connection, transaction);
+			deleteRetired.Parameters.AddWithValue(normalizedOwner);
+			deleteRetired.Parameters.AddWithValue(retiredSlugs);
+			await deleteRetired.ExecuteNonQueryAsync(cancellationToken);
+		}
+
 		await using (var checkThemes = new NpgsqlCommand(
 			"SELECT COUNT(*) FROM theme_studio_themes WHERE owner_id = $1",
 			connection,

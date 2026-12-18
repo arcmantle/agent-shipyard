@@ -11,6 +11,7 @@
 	},
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
+		"build:three": "bun build scripts/three-entry.ts --outfile src/vendor/three.iife.min.js --format=iife --target=browser --minify",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
 		"test:watch": "vitest"

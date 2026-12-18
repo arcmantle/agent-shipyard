@@ -86,17 +86,18 @@ public static class CodeModeSandboxRunner
 			}
 		}
 
-		using var process = StartChildProcess(executablePath);
-		var stderrTask = process.StandardError.ReadToEndAsync(CancellationToken.None);
+		var (process, tempHarnessPath) = StartChildProcess(executablePath);
+		using var childProcess = process;
+		var stderrTask = childProcess.StandardError.ReadToEndAsync(CancellationToken.None);
 		using var stdinLock = new SemaphoreSlim(1, 1);
 		var activeCalls = new ConcurrentBag<Task>();
 
 		try
 		{
-			await WriteLineAsync(process.StandardInput.BaseStream, stdinLock, executeBytes, abortCts.Token);
+			await WriteLineAsync(childProcess.StandardInput.BaseStream, stdinLock, executeBytes, abortCts.Token);
 
 			CodeModeExecutionResult? completedResult = null;
-			var lineReader = new BoundedLineReader(process.StandardOutput.BaseStream, options.MaxPayloadBytes);
+			var lineReader = new BoundedLineReader(childProcess.StandardOutput.BaseStream, options.MaxPayloadBytes);
 
 			while (!abortCts.IsCancellationRequested)
 			{
@@ -158,7 +159,7 @@ public static class CodeModeSandboxRunner
 						arguments,
 						hostCallHandler,
 						calls,
-						process.StandardInput.BaseStream,
+						childProcess.StandardInput.BaseStream,
 						stdinLock,
 						options.MaxPayloadBytes,
 						TriggerFatalError,
@@ -175,14 +176,14 @@ public static class CodeModeSandboxRunner
 			if (completedResult is not null && fatalError is null)
 			{
 				CancelQuietly(abortCts);
-				await WaitForExitQuietlyAsync(process, TimeSpan.FromSeconds(2));
+				await WaitForExitQuietlyAsync(childProcess, TimeSpan.FromSeconds(2));
 				await WaitForActiveCallsQuietlyAsync(activeCalls);
 				return completedResult;
 			}
 
 			CancelQuietly(abortCts);
-			KillProcessTreeQuietly(process);
-			await WaitForExitQuietlyAsync(process, TimeSpan.FromSeconds(2));
+			KillProcessTreeQuietly(childProcess);
+			await WaitForExitQuietlyAsync(childProcess, TimeSpan.FromSeconds(2));
 			await WaitForActiveCallsQuietlyAsync(activeCalls);
 
 			if (fatalError is not null)
@@ -211,8 +212,8 @@ public static class CodeModeSandboxRunner
 
 			var stderr = await ReadStderrQuietlyAsync(stderrTask);
 			var crashMessage = string.IsNullOrWhiteSpace(stderr)
-				? $"JavaScript runtime exited unexpectedly with code {process.ExitCode}."
-				: $"JavaScript runtime exited unexpectedly with code {process.ExitCode}: {stderr.Trim()}";
+				? $"JavaScript runtime exited unexpectedly with code {childProcess.ExitCode}."
+				: $"JavaScript runtime exited unexpectedly with code {childProcess.ExitCode}: {stderr.Trim()}";
 
 			return new CodeModeExecutionResult(
 				Ok: false,
@@ -225,8 +226,8 @@ public static class CodeModeSandboxRunner
 		catch (OperationCanceledException) when (fatalError is not null)
 		{
 			CancelQuietly(abortCts);
-			KillProcessTreeQuietly(process);
-			await WaitForExitQuietlyAsync(process, TimeSpan.FromSeconds(2));
+			KillProcessTreeQuietly(childProcess);
+			await WaitForExitQuietlyAsync(childProcess, TimeSpan.FromSeconds(2));
 			await WaitForActiveCallsQuietlyAsync(activeCalls);
 
 			return new CodeModeExecutionResult(
@@ -240,8 +241,8 @@ public static class CodeModeSandboxRunner
 		catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
 		{
 			CancelQuietly(abortCts);
-			KillProcessTreeQuietly(process);
-			await WaitForExitQuietlyAsync(process, TimeSpan.FromSeconds(2));
+			KillProcessTreeQuietly(childProcess);
+			await WaitForExitQuietlyAsync(childProcess, TimeSpan.FromSeconds(2));
 			await WaitForActiveCallsQuietlyAsync(activeCalls);
 
 			return new CodeModeExecutionResult(
@@ -255,9 +256,10 @@ public static class CodeModeSandboxRunner
 		finally
 		{
 			CancelQuietly(abortCts);
-			KillProcessTreeQuietly(process);
-			await WaitForExitQuietlyAsync(process, TimeSpan.FromSeconds(2));
+			KillProcessTreeQuietly(childProcess);
+			await WaitForExitQuietlyAsync(childProcess, TimeSpan.FromSeconds(2));
 			await WaitForActiveCallsQuietlyAsync(activeCalls);
+			TryDeleteFileQuietly(tempHarnessPath);
 		}
 	}
 
@@ -280,9 +282,132 @@ public static class CodeModeSandboxRunner
 		return effective;
 	}
 
-	private static Process StartChildProcess(string executablePath)
+	private static (Process Process, string? TempHarnessPath) StartChildProcess(string executablePath)
 	{
-		var startInfo = new ProcessStartInfo
+		var isWindows = OperatingSystem.IsWindows();
+		string? tempHarnessPath = null;
+		if (isWindows && CodeModeRuntimeResolver.IsWindowsBatchFile(executablePath))
+		{
+			tempHarnessPath = Path.Combine(
+				Path.GetTempPath(),
+				$"agent-logbook-code-mode-{Guid.NewGuid():N}.cjs");
+			File.WriteAllText(tempHarnessPath, CodeModeHarness.Script, Utf8NoBom);
+		}
+
+		var startInfo = CreateChildStartInfo(
+			executablePath,
+			tempHarnessPath,
+			isWindows,
+			Environment.GetEnvironmentVariable);
+
+		var process = new Process { StartInfo = startInfo };
+		try
+		{
+			if (!process.Start())
+			{
+				throw new InvalidOperationException($"Failed to start JavaScript runtime process '{executablePath}'.");
+			}
+
+			return (process, tempHarnessPath);
+		}
+		catch
+		{
+			process.Dispose();
+			TryDeleteFileQuietly(tempHarnessPath);
+			throw;
+		}
+	}
+
+	internal static ProcessStartInfo CreateChildStartInfo(
+		string executablePath,
+		string? harnessFilePath,
+		bool isWindows,
+		Func<string, string?>? getEnvironmentVariable = null)
+	{
+		getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
+		var isWindowsBatch = isWindows && CodeModeRuntimeResolver.IsWindowsBatchFile(executablePath);
+
+		ProcessStartInfo startInfo;
+		if (isWindowsBatch)
+		{
+			if (string.IsNullOrWhiteSpace(harnessFilePath))
+			{
+				throw new ArgumentException("A temporary harness file path is required for Windows batch runtimes.", nameof(harnessFilePath));
+			}
+
+			startInfo = new ProcessStartInfo
+			{
+				FileName = ResolveWindowsCommandShell(getEnvironmentVariable),
+				Arguments = BuildWindowsBatchArguments(executablePath, [harnessFilePath]),
+				UseShellExecute = false,
+				RedirectStandardInput = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				CreateNoWindow = true,
+				StandardInputEncoding = Utf8NoBom,
+				StandardOutputEncoding = Utf8NoBom,
+				StandardErrorEncoding = Utf8NoBom,
+			};
+		}
+		else
+		{
+			startInfo = new ProcessStartInfo
+			{
+				FileName = executablePath,
+				UseShellExecute = false,
+				RedirectStandardInput = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				CreateNoWindow = true,
+				StandardInputEncoding = Utf8NoBom,
+				StandardOutputEncoding = Utf8NoBom,
+				StandardErrorEncoding = Utf8NoBom,
+			};
+			startInfo.ArgumentList.Add("-e");
+			startInfo.ArgumentList.Add(CodeModeHarness.Script);
+		}
+
+		startInfo.Environment.Clear();
+		if (isWindows)
+		{
+			CopyEnvironmentVariableIfPresent(startInfo.Environment, "SystemRoot", getEnvironmentVariable, "SystemRoot", "SYSTEMROOT");
+			if (isWindowsBatch)
+			{
+				CopyEnvironmentVariableIfPresent(startInfo.Environment, "ComSpec", getEnvironmentVariable, "ComSpec", "COMSPEC");
+				CopyEnvironmentVariableIfPresent(startInfo.Environment, "PATH", getEnvironmentVariable, "PATH", "Path");
+				CopyEnvironmentVariableIfPresent(startInfo.Environment, "PATHEXT", getEnvironmentVariable, "PATHEXT", "PathExt");
+				CopyEnvironmentVariableIfPresent(startInfo.Environment, "WINDIR", getEnvironmentVariable, "WINDIR", "windir");
+			}
+		}
+
+		return startInfo;
+	}
+
+	internal static ProcessStartInfo CreateProbeStartInfo(
+		string executablePath,
+		bool isWindows,
+		Func<string, string?>? getEnvironmentVariable = null)
+	{
+		getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
+		const string probeExpression = "process.stdout.write(process.execPath)";
+
+		if (isWindows && CodeModeRuntimeResolver.IsWindowsBatchFile(executablePath))
+		{
+			return new ProcessStartInfo
+			{
+				FileName = ResolveWindowsCommandShell(getEnvironmentVariable),
+				Arguments = BuildWindowsBatchArguments(executablePath, ["-e", probeExpression]),
+				UseShellExecute = false,
+				RedirectStandardInput = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				CreateNoWindow = true,
+				StandardOutputEncoding = Utf8NoBom,
+				StandardErrorEncoding = Utf8NoBom,
+			};
+		}
+
+		var probeInfo = new ProcessStartInfo
 		{
 			FileName = executablePath,
 			UseShellExecute = false,
@@ -290,29 +415,52 @@ public static class CodeModeSandboxRunner
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
 			CreateNoWindow = true,
-			StandardInputEncoding = Utf8NoBom,
 			StandardOutputEncoding = Utf8NoBom,
 			StandardErrorEncoding = Utf8NoBom,
 		};
-
-		startInfo.ArgumentList.Add("-e");
-		startInfo.ArgumentList.Add(CodeModeHarness.Script);
-
-		var windowsSystemRoot = OperatingSystem.IsWindows() ? Environment.GetEnvironmentVariable("SystemRoot") : null;
-		startInfo.Environment.Clear();
-		if (!string.IsNullOrEmpty(windowsSystemRoot))
-		{
-			startInfo.Environment["SystemRoot"] = windowsSystemRoot;
-		}
-
-		var process = new Process { StartInfo = startInfo };
-		if (!process.Start())
-		{
-			throw new InvalidOperationException($"Failed to start JavaScript runtime process '{executablePath}'.");
-		}
-
-		return process;
+		probeInfo.ArgumentList.Add("-e");
+		probeInfo.ArgumentList.Add(probeExpression);
+		return probeInfo;
 	}
+
+	internal static bool TryParseResolvedExecutablePath(
+		string? output,
+		bool isWindows,
+		Func<string, bool> fileExists,
+		out string resolvedPath)
+	{
+		if (string.IsNullOrWhiteSpace(output))
+		{
+			resolvedPath = string.Empty;
+			return false;
+		}
+
+		var trimmed = output.Trim().Trim('\uFEFF');
+		if (IsValidDirectExecutable(trimmed, isWindows, fileExists))
+		{
+			resolvedPath = trimmed;
+			return true;
+		}
+
+		var lines = trimmed.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		for (var i = lines.Length - 1; i >= 0; i--)
+		{
+			var candidate = lines[i].Trim('\uFEFF').Trim('"');
+			if (IsValidDirectExecutable(candidate, isWindows, fileExists))
+			{
+				resolvedPath = candidate;
+				return true;
+			}
+		}
+
+		resolvedPath = string.Empty;
+		return false;
+	}
+
+	private static bool IsValidDirectExecutable(string candidate, bool isWindows, Func<string, bool> fileExists) =>
+		candidate.Length > 0
+		&& (!isWindows || !CodeModeRuntimeResolver.IsWindowsBatchFile(candidate))
+		&& fileExists(candidate);
 
 	private static async Task<string> ResolveDirectExecutableAsync(CodeModeRuntime runtime, CancellationToken cancellationToken)
 	{
@@ -328,41 +476,214 @@ public static class CodeModeSandboxRunner
 			return runtime.ExecutablePath;
 		}
 
+		var isWindows = OperatingSystem.IsWindows();
+		Process? probe = null;
 		try
 		{
 			using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 			probeCts.CancelAfter(TimeSpan.FromSeconds(3));
 
-			var probeInfo = new ProcessStartInfo
-			{
-				FileName = runtime.ExecutablePath,
-				UseShellExecute = false,
-				RedirectStandardOutput = true,
-				RedirectStandardError = true,
-				CreateNoWindow = true,
-			};
-			probeInfo.ArgumentList.Add("-e");
-			probeInfo.ArgumentList.Add("process.stdout.write(process.execPath)");
-
-			using var probe = Process.Start(probeInfo);
+			var probeInfo = CreateProbeStartInfo(runtime.ExecutablePath, isWindows, Environment.GetEnvironmentVariable);
+			probe = Process.Start(probeInfo);
 			if (probe is not null)
 			{
-				var output = (await probe.StandardOutput.ReadToEndAsync(probeCts.Token)).Trim();
+				probe.StandardInput.Close();
+				var stdoutTask = probe.StandardOutput.ReadToEndAsync(probeCts.Token);
+				var stderrTask = probe.StandardError.ReadToEndAsync(CancellationToken.None);
+				var output = await stdoutTask;
 				await probe.WaitForExitAsync(probeCts.Token);
-				if (probe.ExitCode == 0 && output.Length > 0 && File.Exists(output))
+				_ = await ReadStderrQuietlyAsync(stderrTask);
+
+				if (probe.ExitCode == 0 && TryParseResolvedExecutablePath(output, isWindows, File.Exists, out var resolvedPath))
 				{
-					ResolvedExecutables[runtime.ExecutablePath] = output;
-					return output;
+					ResolvedExecutables[runtime.ExecutablePath] = resolvedPath;
+					return resolvedPath;
 				}
 			}
 		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		{
+			if (probe is not null)
+			{
+				KillProcessTreeQuietly(probe);
+			}
+
+			throw;
+		}
 		catch
 		{
+			if (probe is not null)
+			{
+				KillProcessTreeQuietly(probe);
+			}
 			// Fall back to the resolved path on PATH if the shim probe does not apply.
+		}
+		finally
+		{
+			probe?.Dispose();
 		}
 
 		ResolvedExecutables[runtime.ExecutablePath] = runtime.ExecutablePath;
 		return runtime.ExecutablePath;
+	}
+
+	private static string ResolveWindowsCommandShell(Func<string, string?> getEnvironmentVariable)
+	{
+		var comSpec = getEnvironmentVariable("ComSpec") ?? getEnvironmentVariable("COMSPEC");
+		return string.IsNullOrWhiteSpace(comSpec) ? "cmd.exe" : comSpec;
+	}
+
+	private static void CopyEnvironmentVariableIfPresent(
+		IDictionary<string, string?> target,
+		string targetKey,
+		Func<string, string?> getEnvironmentVariable,
+		params string[] sourceKeys)
+	{
+		foreach (var key in sourceKeys)
+		{
+			var value = getEnvironmentVariable(key);
+			if (!string.IsNullOrEmpty(value))
+			{
+				target[targetKey] = value;
+				return;
+			}
+		}
+	}
+
+	internal static string BuildWindowsBatchArguments(string command, IReadOnlyList<string> arguments)
+	{
+		var builder = new StringBuilder("/d /s /c \"");
+		builder.Append(QuoteWindowsCmdArgument(command, alwaysQuote: true));
+		foreach (var argument in arguments)
+		{
+			builder.Append(' ');
+			builder.Append(QuoteWindowsCmdArgument(argument));
+		}
+
+		builder.Append('"');
+		return builder.ToString();
+	}
+
+	private static string QuoteWindowsCmdArgument(string argument, bool alwaysQuote = false)
+	{
+		if (argument.Length == 0)
+		{
+			return "\"\"";
+		}
+
+		if (!alwaysQuote && !NeedsWindowsCmdQuoting(argument))
+		{
+			return argument;
+		}
+
+		var builder = new StringBuilder(argument.Length + 2);
+		var inQuotes = false;
+		var backslashes = 0;
+
+		void OpenQuotes()
+		{
+			if (!inQuotes)
+			{
+				builder.Append('"');
+				inQuotes = true;
+			}
+		}
+
+		void CloseQuotes()
+		{
+			if (inQuotes)
+			{
+				builder.Append('"');
+				inQuotes = false;
+			}
+		}
+
+		foreach (var character in argument)
+		{
+			if (character == '\\')
+			{
+				backslashes++;
+				continue;
+			}
+
+			if (character == '"')
+			{
+				if (backslashes > 0)
+				{
+					OpenQuotes();
+					builder.Append('\\', backslashes * 2);
+					backslashes = 0;
+				}
+
+				CloseQuotes();
+				builder.Append(@"\^""");
+				continue;
+			}
+
+			if (character is '%' or '!')
+			{
+				if (backslashes > 0)
+				{
+					OpenQuotes();
+					builder.Append('\\', backslashes * 2);
+					backslashes = 0;
+				}
+
+				CloseQuotes();
+				builder.Append('^').Append(character);
+				continue;
+			}
+
+			OpenQuotes();
+			if (backslashes > 0)
+			{
+				builder.Append('\\', backslashes);
+				backslashes = 0;
+			}
+
+			builder.Append(character);
+		}
+
+		if (backslashes > 0)
+		{
+			OpenQuotes();
+			builder.Append('\\', backslashes * 2);
+		}
+
+		CloseQuotes();
+		return builder.ToString();
+	}
+
+	private static bool NeedsWindowsCmdQuoting(string argument)
+	{
+		foreach (var character in argument)
+		{
+			if (char.IsWhiteSpace(character) || character is '"' or '&' or '|' or '<' or '>' or '(' or ')' or '^' or '%' or '!' or ',' or ';' or '=')
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static void TryDeleteFileQuietly(string? path)
+	{
+		if (string.IsNullOrEmpty(path))
+		{
+			return;
+		}
+
+		try
+		{
+			if (File.Exists(path))
+			{
+				File.Delete(path);
+			}
+		}
+		catch
+		{
+		}
 	}
 
 	private static JsonObject BuildExecuteMessage(string code, TimeSpan timeout, CodeModeExecutionOptions options)

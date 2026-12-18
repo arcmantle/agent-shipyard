@@ -11,22 +11,41 @@ This guide is for people who change the code in `logbook-net`. To only use the t
 
 ## Build and test
 
-Run the commands from the `logbook-net` folder. The `/tmp` paths below are for macOS and Linux. On Windows, use a folder of your choice.
+Run the commands from the `logbook-net` folder.
 
 ```sh
 dotnet build AgentLogbook.slnx
 dotnet test --solution AgentLogbook.slnx
-tests/verify-packed-tool.sh
+bun tests/verify-packed-tool.ts
 ```
 
 - The tests use TUnit on Microsoft.Testing.Platform.
 - Some tests start PostgreSQL with Testcontainers. They need Docker.
-- `tests/verify-packed-tool.sh` packs the tool, installs it in an isolated folder, runs it, and removes it. It is a required gate.
+- `bun tests/verify-packed-tool.ts` packs the tool, installs it in an isolated folder, runs it, and removes it. It runs on Windows, macOS, and Linux, and it is a required gate. On macOS and Linux, `tests/verify-packed-tool.sh` runs the same checks with Bash.
+- `bun tests/verify-packed-skeleton.ts` runs the PostgreSQL walking-skeleton verification on Windows, macOS, and Linux (set `AGENT_LOGBOOK_LOCAL_PG_URL` first).
 - `dotnet build` and `dotnet pack` need neither Bun nor pnpm.
 
 ## Run the CLI from source
 
 To get an `alog` command that always runs the current code of this checkout, install the developer shim once: `bun tools/install-dev-shim.ts`. The shim builds a managed (not native AOT) version with the same split of program and host, and builds again only when a source file changed. It shows a spinner while it builds. On Windows the shim is `alog.cmd`, and it runs the Bun launcher `tools/dev-alog.ts`.
+
+On Windows PowerShell, add `%USERPROFILE%\.dotnet\tools` to your user `PATH` if `alog` is not found:
+
+```powershell
+$tools = Join-Path $HOME ".dotnet\tools"
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (-not ($userPath -split ";" | Where-Object { $_ -eq $tools })) {
+	[Environment]::SetEnvironmentVariable("Path", "$userPath;$tools", "User")
+}
+```
+
+Open a new PowerShell window after you update `PATH`.
+
+Note on Windows `alog.cmd` quoting: `alog.cmd` passes arguments through `cmd.exe`, which can strip or alter double quotes inside inline JSON arguments. When you pass JSON to `alog tool <name>` through `alog.cmd`, pass `-` and send the JSON on standard input instead:
+
+```powershell
+'{"request":{"resource":"entity","kind":"initiative"}}' | alog tool resource_list -
+```
 
 ```sh
 dotnet run --project src/AgentLogbook.LocalHost -- --version
@@ -42,7 +61,9 @@ Two limits apply to `dotnet run`:
 
 ### Run an isolated copy of the installed tool
 
-Use a separate Shipyard data folder, so you do not change your own state:
+Use a separate Shipyard data folder, so you do not change your own state.
+
+macOS and Linux:
 
 ```sh
 export AGENT_SHIPYARD_HOME=/tmp/logbook-dev-home
@@ -51,7 +72,18 @@ dotnet tool install Arcmantle.AgentLogbook --tool-path /tmp/logbook-tools --add-
 /tmp/logbook-tools/alog --version
 ```
 
-Replace `<version>` with the version in the name of the file in `/tmp/logbook-feed`. Remove the folders when you finish.
+Windows PowerShell:
+
+```powershell
+$env:AGENT_SHIPYARD_HOME = Join-Path $env:TEMP "logbook-dev-home"
+$feed = Join-Path $env:TEMP "logbook-feed"
+$tools = Join-Path $env:TEMP "logbook-tools"
+dotnet pack src/AgentLogbook.Tool/AgentLogbook.Tool.csproj -c Release -o $feed
+dotnet tool install Arcmantle.AgentLogbook --tool-path $tools --add-source $feed --version <version>
+& (Join-Path $tools "alog.exe") --version
+```
+
+Replace `<version>` with the version in the name of the `.nupkg` file in the feed folder. Remove the temporary folders when you finish.
 
 ## Local PostgreSQL
 
@@ -93,6 +125,13 @@ The Development API host is not the Local API host:
 
 ```sh
 AGENT_LOGBOOK_API_URL=<url of logbook-api> dotnet run --project src/AgentLogbook.LocalHost -- list initiative
+```
+
+Windows PowerShell:
+
+```powershell
+$env:AGENT_LOGBOOK_API_URL = "<url of logbook-api>"
+dotnet run --project src/AgentLogbook.LocalHost -- list initiative
 ```
 
 Press `Ctrl+C` in the AppHost terminal to stop all resources.

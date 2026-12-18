@@ -57,7 +57,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	protected globalSearchTrigger: HTMLElement | null = null;
 	protected screenHide = new ScreenHideController({
 		host: this,
-		canAutoHide: () => !this.store.globalSearchOpen.get(),
+		canAutoHide: () => false,
 		onFocusRestoreButton: () => {
 			this.renderRoot.querySelector<ThemeScreenHideRestore>("theme-screen-hide-restore")?.focusButton();
 		}

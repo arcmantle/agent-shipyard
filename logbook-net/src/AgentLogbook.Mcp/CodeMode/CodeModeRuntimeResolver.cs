@@ -82,12 +82,16 @@ public static class CodeModeRuntimeResolver
 		return false;
 	}
 
+	internal static bool IsWindowsBatchFile(string executablePath) =>
+		executablePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
+		|| executablePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
 	private static List<string> ParsePathDirectories(string pathValue, char pathSeparator)
 	{
 		var directories = new List<string>();
 		foreach (var segment in pathValue.Split(pathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
 		{
-			var trimmed = segment.Trim('"');
+			var trimmed = segment.Trim().Trim('"').Trim();
 			if (trimmed.Length > 0)
 			{
 				directories.Add(trimmed);

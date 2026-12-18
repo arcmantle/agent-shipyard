@@ -28,13 +28,27 @@ alog --version
 
 The command prints the installed tool version.
 
-If your shell prints `command not found`, the global tool folder is not in `PATH`. Add `~/.dotnet/tools` to `PATH`, then open a new shell and run `alog --version` again.
+If your shell prints `command not found` (or PowerShell prints that `alog` is not recognized), the global tool folder is not in `PATH`. Add the global tool folder to `PATH`, then open a new shell and run `alog --version` again.
+
+macOS and Linux (`~/.dotnet/tools`):
 
 ```sh
 export PATH="$PATH:$HOME/.dotnet/tools"
 ```
 
 Put that line in your shell profile to keep it.
+
+Windows PowerShell (`%USERPROFILE%\.dotnet\tools`):
+
+```powershell
+$tools = Join-Path $HOME ".dotnet\tools"
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (-not ($userPath -split ";" | Where-Object { $_ -eq $tools })) {
+	[Environment]::SetEnvironmentVariable("Path", "$userPath;$tools", "User")
+}
+```
+
+Open a new PowerShell window, then run `alog --version` again.
 
 ## What the package does not include
 

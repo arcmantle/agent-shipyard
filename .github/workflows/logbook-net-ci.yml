@@ -134,7 +134,7 @@ jobs:
         working-directory: logbook-net
         run: |
           $failed = 0
-          foreach ($project in 'Core', 'Client', 'Instructions') {
+          foreach ($project in 'Core', 'Client', 'Instructions', 'Cli') {
             dotnet test --project "tests/AgentLogbook.$project.Tests" --nologo
             if ($LASTEXITCODE -ne 0) { $failed = 1 }
           }
@@ -157,11 +157,15 @@ jobs:
           $feed = Join-Path $env:RUNNER_TEMP 'feed'
           $tools = Join-Path $env:RUNNER_TEMP 'tools'
           dotnet pack logbook-net/src/AgentLogbook.Tool/AgentLogbook.Tool.csproj -c Release -o $feed --nologo -v quiet `
-            -p:ToolPackageRuntimeIdentifiers=win-x64 -p:RuntimeIdentifiers=win-x64
+            -p:ToolPackageRuntimeIdentifiers=win-x64%3Bwin-arm64 -p:RuntimeIdentifiers=win-x64%3Bwin-arm64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $package = Get-ChildItem $feed -Filter 'Arcmantle.AgentLogbook.*.nupkg' | Where-Object { $_.Name -match '^Arcmantle\.AgentLogbook\.[0-9]' } | Select-Object -First 1
           if (-not $package) { Get-ChildItem $feed; throw 'No pointer package was packed.' }
           $version = $package.BaseName.Substring('Arcmantle.AgentLogbook.'.Length)
+          foreach ($rid in 'win-x64', 'win-arm64') {
+            $ridPackage = Join-Path $feed "Arcmantle.AgentLogbook.$rid.$version.nupkg"
+            if (-not (Test-Path $ridPackage)) { Get-ChildItem $feed; throw "No package was packed for $rid." }
+          }
           dotnet tool install Arcmantle.AgentLogbook --tool-path $tools --add-source $feed --version $version --ignore-failed-sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "$tools" | Out-File -Append -FilePath $env:GITHUB_PATH -Encoding utf8

@@ -167,6 +167,55 @@ public partial class KanbanTests
 	}
 
 	[Test]
+	public async Task The_background_start_detaches_standard_streams_without_redirected_pipes_on_Windows_and_Unix()
+	{
+		var windowsLaunch = new LocalApiLaunch(@"C:\Program Files\dotnet\dotnet.exe", [@"C:\tools\host dir\AgentLogbook.LocalHost.dll"]);
+		var windowsInfo = KanbanCommand.CreateBackgroundStartInfo(4174, windowsLaunch, isWindows: true);
+
+		await Assert.That(windowsInfo.FileName).IsEqualTo("cmd.exe");
+		await Assert.That(windowsInfo.UseShellExecute).IsFalse();
+		await Assert.That(windowsInfo.CreateNoWindow).IsTrue();
+		await Assert.That(windowsInfo.RedirectStandardInput).IsFalse();
+		await Assert.That(windowsInfo.RedirectStandardOutput).IsFalse();
+		await Assert.That(windowsInfo.RedirectStandardError).IsFalse();
+		await Assert.That(windowsInfo.Arguments).IsEqualTo(
+			"/d /s /c \"\"C:\\Program Files\\dotnet\\dotnet.exe\" \"C:\\tools\\host dir\\AgentLogbook.LocalHost.dll\" \"kanban\" \"--serve\" \"--port\" \"4174\" > NUL 2>&1 < NUL\"");
+
+		var unixLaunch = new LocalApiLaunch("/usr/local/bin/dotnet", ["/opt/logbook/AgentLogbook.LocalHost.dll"]);
+		var unixInfo = KanbanCommand.CreateBackgroundStartInfo(4174, unixLaunch, isWindows: false);
+
+		await Assert.That(unixInfo.FileName).IsEqualTo("/bin/sh");
+		await Assert.That(unixInfo.UseShellExecute).IsFalse();
+		await Assert.That(unixInfo.CreateNoWindow).IsTrue();
+		await Assert.That(unixInfo.RedirectStandardInput).IsFalse();
+		await Assert.That(unixInfo.RedirectStandardOutput).IsFalse();
+		await Assert.That(unixInfo.RedirectStandardError).IsFalse();
+		await Assert.That(unixInfo.ArgumentList).IsEquivalentTo([
+			"-c",
+			"trap '' INT HUP; exec \"$@\" >/dev/null 2>&1 </dev/null",
+			"alog-kanban",
+			"/usr/local/bin/dotnet",
+			"/opt/logbook/AgentLogbook.LocalHost.dll",
+			"kanban",
+			"--serve",
+			"--port",
+			"4174",
+		]);
+	}
+
+	[Test]
+	[Arguments("C:\\a\"b\\host.dll")]
+	[Arguments("C:\\%PATH%\\host.dll")]
+	[Arguments("C:\\a\nb\\host.dll")]
+	public async Task The_Windows_background_start_refuses_unsafe_command_shell_characters(string argument)
+	{
+		var launch = new LocalApiLaunch("dotnet.exe", [argument]);
+
+		await Assert.That(() => KanbanCommand.CreateBackgroundStartInfo(4174, launch, isWindows: true))
+			.Throws<KanbanStartupException>();
+	}
+
+	[Test]
 	public async Task The_default_command_starts_a_background_server_that_a_stop_ends()
 	{
 		var port = FreePort();

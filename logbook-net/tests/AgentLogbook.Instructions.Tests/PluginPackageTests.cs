@@ -243,7 +243,7 @@ public partial class PluginPackageTests
 		var package = PluginPackage.Create(Version);
 		PluginInstaller.Install(package, folder.Path);
 		File.WriteAllText(Path.Combine(outside.Path, "precious.txt"), "keep me");
-		Directory.CreateSymbolicLink(Path.Combine(folder.Path, "skills", "linked"), outside.Path);
+		CreateDirectorySymbolicLinkOrSkip(Path.Combine(folder.Path, "skills", "linked"), outside.Path);
 
 		PluginInstaller.Install(package, folder.Path);
 
@@ -269,6 +269,19 @@ public partial class PluginPackageTests
 	private static Dictionary<string, string> Snapshot(string folder) =>
 		Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
 			.ToDictionary(path => Path.GetRelativePath(folder, path).Replace('\\', '/'), File.ReadAllText);
+
+	private static void CreateDirectorySymbolicLinkOrSkip(string path, string pathToTarget)
+	{
+		try
+		{
+			Directory.CreateSymbolicLink(path, pathToTarget);
+		}
+		catch (Exception exception) when (OperatingSystem.IsWindows()
+			&& (exception is UnauthorizedAccessException || (exception is IOException && (exception.HResult & 0xFFFF) == 1314)))
+		{
+			Skip.Test("Symbolic link creation requires Developer Mode or Administrator privileges on Windows.");
+		}
+	}
 
 	[GeneratedRegex(@"^---\r?\n[\s\S]*?\r?\n---\r?\n")]
 	private static partial Regex FrontmatterPattern();

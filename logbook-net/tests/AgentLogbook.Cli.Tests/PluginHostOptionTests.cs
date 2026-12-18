@@ -307,4 +307,85 @@ public class PluginHostOptionTests
 			Directory.Delete(home, recursive: true);
 		}
 	}
+
+	[Test]
+	[Arguments("copilot", "copilot.exe")]
+	[Arguments("claude", "claude.cmd")]
+	[Arguments("codex", "codex.bat")]
+	[Arguments("antigravity", "agy.cmd")]
+	public async Task Windows_path_resolution_agrees_between_IsInstalled_and_ProcessRunner_for_exe_cmd_and_bat(string host, string fileName)
+	{
+		var root = Directory.CreateTempSubdirectory("agent-logbook-win-path-").FullName;
+		var bin = Path.Combine(root, "Host Tools");
+		Directory.CreateDirectory(bin);
+		try
+		{
+			var expected = Path.Combine(bin, fileName);
+			await File.WriteAllTextAsync(expected, string.Empty);
+			// Also place an extensionless POSIX shim alongside .cmd/.bat to verify Windows prefers executable extensions.
+			var bare = Path.Combine(bin, PluginHosts.Command(host));
+			if (!string.Equals(bare, expected, StringComparison.OrdinalIgnoreCase))
+			{
+				await File.WriteAllTextAsync(bare, "#!/bin/sh\n");
+			}
+
+			var quotedPath = $" \"{bin}\" ;\"\"";
+
+			await Assert.That(PluginHosts.IsInstalled(host, quotedPath, isWindows: true)).IsTrue();
+			await Assert.That(ProcessRunner.ResolveCommand(PluginHosts.Command(host), quotedPath, isWindows: true)).IsEqualTo(expected);
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Windows_path_resolution_ignores_extensionless_shims_in_earlier_path_folders()
+	{
+		var root = Directory.CreateTempSubdirectory("agent-logbook-win-shim-").FullName;
+		var posixBin = Path.Combine(root, "POSIX Bin");
+		var winBin = Path.Combine(root, "Windows Bin");
+		Directory.CreateDirectory(posixBin);
+		Directory.CreateDirectory(winBin);
+		try
+		{
+			await File.WriteAllTextAsync(Path.Combine(posixBin, "claude"), "#!/bin/sh\n");
+			var cmdFile = Path.Combine(winBin, "claude.cmd");
+			await File.WriteAllTextAsync(cmdFile, "@echo off\r\n");
+
+			await Assert.That(PluginHosts.IsInstalled("claude", $"\"{posixBin}\"", isWindows: true)).IsFalse();
+			await Assert.That(ProcessRunner.FindOnPath("claude", $"\"{posixBin}\"", isWindows: true)).IsNull();
+
+			var combinedPath = $"\"{posixBin}\";\"{winBin}\"";
+			await Assert.That(PluginHosts.IsInstalled("claude", combinedPath, isWindows: true)).IsTrue();
+			await Assert.That(ProcessRunner.ResolveCommand("claude", combinedPath, isWindows: true)).IsEqualTo(cmdFile);
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Path_resolution_handles_missing_commands_explicit_paths_and_non_windows_platforms()
+	{
+		var bin = Directory.CreateTempSubdirectory("agent-logbook-posix-path-").FullName;
+		try
+		{
+			await File.WriteAllTextAsync(Path.Combine(bin, "copilot.cmd"), string.Empty);
+
+			await Assert.That(PluginHosts.IsInstalled("copilot", string.Empty, isWindows: true)).IsFalse();
+			await Assert.That(ProcessRunner.ResolveCommand("copilot", string.Empty, isWindows: true)).IsEqualTo("copilot");
+			await Assert.That(ProcessRunner.ResolveCommand(@"C:\tools\copilot", $"\"{bin}\"", isWindows: true)).IsEqualTo(@"C:\tools\copilot");
+
+			// On non-Windows, a .cmd file does not satisfy bare "copilot" and ResolveCommand keeps the bare command.
+			await Assert.That(PluginHosts.IsInstalled("copilot", bin, isWindows: false)).IsFalse();
+			await Assert.That(ProcessRunner.ResolveCommand("copilot", bin, isWindows: false)).IsEqualTo("copilot");
+		}
+		finally
+		{
+			Directory.Delete(bin, recursive: true);
+		}
+	}
 }

@@ -71,8 +71,7 @@ internal static class InitiativeDirectoryExport
 			}
 
 			// A replaced folder is deleted with all its content, so it must not hold the current directory.
-			var relative = Path.GetRelativePath(ArchivePaths.RealPath(output), ArchivePaths.RealPath(currentDirectory));
-			if (!relative.Split(Path.DirectorySeparatorChar)[0].Equals("..", StringComparison.Ordinal))
+			if (ContainsDirectory(ArchivePaths.RealPath(output), ArchivePaths.RealPath(currentDirectory)))
 			{
 				throw new ArchiveException("An export cannot replace the current directory or its parent.");
 			}
@@ -88,6 +87,112 @@ internal static class InitiativeDirectoryExport
 		}
 
 		Directory.CreateDirectory(output);
+	}
+
+	internal static bool ContainsDirectory(string containerPath, string targetPath) =>
+		ContainsDirectory(containerPath, targetPath, OperatingSystem.IsWindows());
+
+	internal static bool ContainsDirectory(string containerPath, string targetPath, bool isWindows)
+	{
+		if (!isWindows)
+		{
+			var relative = Path.GetRelativePath(containerPath, targetPath);
+			return !Path.IsPathRooted(relative)
+				&& !relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0].Equals("..", StringComparison.Ordinal);
+		}
+
+		var (containerRoot, containerSegments) = SplitWindowsPath(containerPath);
+		var (targetRoot, targetSegments) = SplitWindowsPath(targetPath);
+		if (!containerRoot.Equals(targetRoot, StringComparison.OrdinalIgnoreCase) || containerSegments.Count > targetSegments.Count)
+		{
+			return false;
+		}
+
+		for (var i = 0; i < containerSegments.Count; i++)
+		{
+			if (!containerSegments[i].Equals(targetSegments[i], StringComparison.OrdinalIgnoreCase))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static (string Root, List<string> Segments) SplitWindowsPath(string path)
+	{
+		var value = path;
+		var isUnc = false;
+		if (value.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+		{
+			value = value[8..];
+			isUnc = true;
+		}
+		else if (value.StartsWith(@"\\?\", StringComparison.Ordinal))
+		{
+			value = value[4..];
+		}
+
+		string root;
+		string remainder;
+		if (isUnc || (value.Length >= 2 && IsWindowsSeparator(value[0]) && IsWindowsSeparator(value[1])))
+		{
+			var uncBody = isUnc ? value : value[2..];
+			var uncParts = uncBody.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
+			if (uncParts.Length >= 2)
+			{
+				root = $@"\\{uncParts[0]}\{uncParts[1]}";
+				return (root, NormalizeSegments(uncParts.Skip(2)));
+			}
+
+			root = @"\\";
+			remainder = uncBody;
+		}
+		else if (value.Length >= 2 && char.IsAsciiLetter(value[0]) && value[1] == ':')
+		{
+			root = value[..2];
+			remainder = value[2..];
+		}
+		else if (value.Length >= 1 && IsWindowsSeparator(value[0]))
+		{
+			root = @"\";
+			remainder = value[1..];
+		}
+		else
+		{
+			root = string.Empty;
+			remainder = value;
+		}
+
+		return (root, NormalizeSegments(remainder.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries)));
+	}
+
+	private static bool IsWindowsSeparator(char ch) => ch is '\\' or '/';
+
+	private static List<string> NormalizeSegments(IEnumerable<string> rawSegments)
+	{
+		var segments = new List<string>();
+		foreach (var segment in rawSegments)
+		{
+			if (segment == ".")
+			{
+				continue;
+			}
+
+			if (segment == "..")
+			{
+				if (segments.Count > 0)
+				{
+					segments.RemoveAt(segments.Count - 1);
+				}
+
+				continue;
+			}
+
+			segments.Add(segment);
+		}
+
+		return segments;
 	}
 
 	private static string RenderEntity(

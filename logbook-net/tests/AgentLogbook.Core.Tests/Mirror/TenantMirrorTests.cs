@@ -472,12 +472,12 @@ public partial class TenantMirrorTests
 		var tenantFolder = Path.Combine(root, TenantId);
 		if (linked == "tenant")
 		{
-			Directory.CreateSymbolicLink(tenantFolder, outside);
+			CreateDirectorySymbolicLinkOrSkip(tenantFolder, outside);
 		}
 		else
 		{
 			Directory.CreateDirectory(tenantFolder);
-			Directory.CreateSymbolicLink(Path.Combine(tenantFolder, "projects"), outside);
+			CreateDirectorySymbolicLinkOrSkip(Path.Combine(tenantFolder, "projects"), outside);
 		}
 
 		var failure = Assert.Throws<ArchiveException>(() => TenantMirror.Export(Tenant(), TenantId, root));
@@ -494,7 +494,7 @@ public partial class TenantMirrorTests
 		var outside = NewFolder();
 		var projectId = tenant.Chains.Entities.First(chain => chain.Head.Kind == "project").Head.Id;
 		Directory.CreateDirectory(Path.Combine(root, TenantId, "projects"));
-		Directory.CreateSymbolicLink(ProjectFolder(root, projectId), outside);
+		CreateDirectorySymbolicLinkOrSkip(ProjectFolder(root, projectId), outside);
 
 		var failure = Assert.Throws<ArchiveException>(() => TenantMirror.Export(tenant, TenantId, root));
 
@@ -544,5 +544,18 @@ public partial class TenantMirrorTests
 		var failure = Assert.Throws<ArchiveException>(() => TenantMirror.Export(Tenant(), TenantId, root));
 
 		await Assert.That(failure.Message).IsEqualTo("The mirror folder cannot be created.");
+	}
+
+	private static void CreateDirectorySymbolicLinkOrSkip(string path, string pathToTarget)
+	{
+		try
+		{
+			Directory.CreateSymbolicLink(path, pathToTarget);
+		}
+		catch (Exception exception) when (OperatingSystem.IsWindows()
+			&& (exception is UnauthorizedAccessException || (exception is IOException && (exception.HResult & 0xFFFF) == 1314)))
+		{
+			Skip.Test("Symbolic link creation requires Developer Mode or Administrator privileges on Windows.");
+		}
 	}
 }

@@ -26,9 +26,9 @@ public class PostgresThemeStoreTests
 		var bobScripts = await storeB.ListCanvasScriptsAsync("bob");
 
 		await Assert.That(aliceThemes.Count).IsEqualTo(2);
-		await Assert.That(aliceScripts.Count).IsEqualTo(10);
+		await Assert.That(aliceScripts.Count).IsEqualTo(5);
 		await Assert.That(bobThemes.Count).IsEqualTo(2);
-		await Assert.That(bobScripts.Count).IsEqualTo(10);
+		await Assert.That(bobScripts.Count).IsEqualTo(5);
 
 		var aliceActive = await storeA.GetActiveThemeAsync("alice");
 		await Assert.That(aliceActive).IsNotNull();

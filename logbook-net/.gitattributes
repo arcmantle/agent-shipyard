@@ -5,3 +5,10 @@ logbook-net/contract/test-vectors/*.json text eol=lf
 
 # Instruction sources are embedded and hashed, so every checkout must hold the same bytes.
 plugin/** text eol=lf
+
+# Generated TypeScript types and embedded web assets keep LF so --check matches on Windows.
+web/core/src/generated/api.ts text eol=lf
+src/AgentLogbook.SiteAssets/Site/** text eol=lf
+src/AgentLogbook.Kanban.Assets/Assets/** text eol=lf
+src/AgentLogbook.SiteAssets/Site/**/*.png binary -eol
+src/AgentLogbook.Kanban.Assets/Assets/**/*.png binary -eol

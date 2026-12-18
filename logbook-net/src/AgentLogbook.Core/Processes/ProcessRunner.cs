@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 
 namespace AgentLogbook.Core.Processes;
 
@@ -33,19 +34,83 @@ public interface IProcessRunner
 /// <summary>Starts the process with no terminal input. It kills the process tree on a timeout or a cancel.</summary>
 public sealed class ProcessRunner : IProcessRunner
 {
-	public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken)
+	private static readonly string[] WindowsSuffixes = [".exe", ".cmd", ".bat"];
+	private static readonly string[] DirectSuffixes = [string.Empty];
+
+	/// <summary>Finds a bare command in <paramref name="pathValue"/>. Quotes around each entry are trimmed, and Windows checks <c>.exe</c>, <c>.cmd</c>, and <c>.bat</c> for extensionless names.</summary>
+	public static string? FindOnPath(string command, string? pathValue, bool isWindows)
 	{
-		var info = new ProcessStartInfo(request.Command)
+		if (string.IsNullOrWhiteSpace(command) || HasDirectorySeparator(command))
 		{
-			RedirectStandardOutput = true,
-			RedirectStandardError = true,
-			RedirectStandardInput = true,
-			UseShellExecute = false,
-			CreateNoWindow = true,
-		};
-		foreach (var argument in request.Arguments)
+			return null;
+		}
+
+		var separator = isWindows ? ';' : ':';
+		var suffixes = GetSuffixes(command, isWindows);
+		foreach (var entry in (pathValue ?? string.Empty).Split(separator, StringSplitOptions.RemoveEmptyEntries))
 		{
-			info.ArgumentList.Add(argument);
+			var folder = entry.Trim().Trim('"').Trim();
+			if (folder.Length == 0)
+			{
+				continue;
+			}
+
+			foreach (var suffix in suffixes)
+			{
+				var candidate = Path.Combine(folder, command + suffix);
+				if (File.Exists(candidate))
+				{
+					return candidate;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/// <summary>Resolves a bare command to its full path on Windows so <c>.cmd</c> and <c>.bat</c> shims can be started reliably.</summary>
+	public static string ResolveCommand(string command, string? pathValue, bool isWindows) =>
+		isWindows ? FindOnPath(command, pathValue, isWindows: true) ?? command : command;
+
+	internal static ProcessStartInfo CreateStartInfo(
+		ProcessRequest request,
+		bool isWindows,
+		Func<string, string?>? getEnvironmentVariable = null)
+	{
+		getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
+		var command = isWindows
+			? ResolveCommand(request.Command, GetEnvironmentValue(request.Environment, "PATH", isWindows: true, getEnvironmentVariable), isWindows: true)
+			: request.Command;
+
+		ProcessStartInfo info;
+		if (isWindows && IsWindowsBatchFile(command))
+		{
+			var comSpec = GetEnvironmentValue(request.Environment, "ComSpec", isWindows: true, getEnvironmentVariable);
+			var shell = string.IsNullOrWhiteSpace(comSpec) ? "cmd.exe" : comSpec;
+			info = new ProcessStartInfo(shell)
+			{
+				Arguments = BuildWindowsBatchArguments(command, request.Arguments),
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				RedirectStandardInput = true,
+				UseShellExecute = false,
+				CreateNoWindow = true,
+			};
+		}
+		else
+		{
+			info = new ProcessStartInfo(command)
+			{
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				RedirectStandardInput = true,
+				UseShellExecute = false,
+				CreateNoWindow = true,
+			};
+			foreach (var argument in request.Arguments)
+			{
+				info.ArgumentList.Add(argument);
+			}
 		}
 
 		if (request.WorkingDirectory is not null)
@@ -67,6 +132,13 @@ public sealed class ProcessRunner : IProcessRunner
 				}
 			}
 		}
+
+		return info;
+	}
+
+	public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken)
+	{
+		var info = CreateStartInfo(request, OperatingSystem.IsWindows());
 
 		Process process;
 		try
@@ -193,6 +265,154 @@ public sealed class ProcessRunner : IProcessRunner
 				}
 			}
 		}
+	}
+
+	private static bool HasDirectorySeparator(string command) =>
+		command.Contains('/') || command.Contains('\\');
+
+	private static bool IsWindowsBatchFile(string command) =>
+		command.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
+		|| command.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
+	private static string[] GetSuffixes(string command, bool isWindows) =>
+		!isWindows || Path.HasExtension(command) ? DirectSuffixes : WindowsSuffixes;
+
+	private static string? GetEnvironmentValue(
+		IReadOnlyDictionary<string, string?>? environment,
+		string variableName,
+		bool isWindows,
+		Func<string, string?> getEnvironmentVariable)
+	{
+		if (environment is not null)
+		{
+			var comparison = isWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+			foreach (var (name, value) in environment)
+			{
+				if (string.Equals(name, variableName, comparison))
+				{
+					return value;
+				}
+			}
+		}
+
+		return getEnvironmentVariable(variableName);
+	}
+
+	internal static string BuildWindowsBatchArguments(string command, IReadOnlyList<string> arguments)
+	{
+		var builder = new StringBuilder("/d /s /c \"");
+		builder.Append(QuoteWindowsCmdArgument(command, alwaysQuote: true));
+		foreach (var argument in arguments)
+		{
+			builder.Append(' ');
+			builder.Append(QuoteWindowsCmdArgument(argument));
+		}
+
+		builder.Append('"');
+		return builder.ToString();
+	}
+
+	private static string QuoteWindowsCmdArgument(string argument, bool alwaysQuote = false)
+	{
+		if (argument.Length == 0)
+		{
+			return "\"\"";
+		}
+
+		if (!alwaysQuote && !NeedsWindowsCmdQuoting(argument))
+		{
+			return argument;
+		}
+
+		var builder = new StringBuilder(argument.Length + 2);
+		var inQuotes = false;
+		var backslashes = 0;
+
+		void OpenQuotes()
+		{
+			if (!inQuotes)
+			{
+				builder.Append('"');
+				inQuotes = true;
+			}
+		}
+
+		void CloseQuotes()
+		{
+			if (inQuotes)
+			{
+				builder.Append('"');
+				inQuotes = false;
+			}
+		}
+
+		foreach (var character in argument)
+		{
+			if (character == '\\')
+			{
+				backslashes++;
+				continue;
+			}
+
+			if (character == '"')
+			{
+				if (backslashes > 0)
+				{
+					OpenQuotes();
+					builder.Append('\\', backslashes * 2);
+					backslashes = 0;
+				}
+
+				CloseQuotes();
+				builder.Append(@"\^""");
+				continue;
+			}
+
+			if (character is '%' or '!')
+			{
+				if (backslashes > 0)
+				{
+					OpenQuotes();
+					builder.Append('\\', backslashes * 2);
+					backslashes = 0;
+				}
+
+				CloseQuotes();
+				builder.Append('^').Append(character);
+				continue;
+			}
+
+			OpenQuotes();
+			if (backslashes > 0)
+			{
+				builder.Append('\\', backslashes);
+				backslashes = 0;
+			}
+
+			builder.Append(character);
+		}
+
+		if (backslashes > 0)
+		{
+			OpenQuotes();
+			builder.Append('\\', backslashes * 2);
+		}
+
+		CloseQuotes();
+		return builder.ToString();
+	}
+
+	private static bool NeedsWindowsCmdQuoting(string argument)
+	{
+		foreach (var character in argument)
+		{
+			if (char.IsWhiteSpace(character) || character is '"' or '&' or '|' or '<' or '>' or '(' or ')' or '^' or '%' or '!' or ',' or ';' or '=')
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static void Kill(Process process)

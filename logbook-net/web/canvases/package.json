@@ -1,0 +1,22 @@
+{
+	"name": "@agent-logbook/canvases",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite --host 127.0.0.1",
+		"build": "vite build",
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p animations/tsconfig.json",
+		"test": "vitest run",
+		"test:watch": "vitest"
+	},
+	"dependencies": {
+		"lit": "catalog:",
+		"theme-studio": "workspace:*"
+	},
+	"devDependencies": {
+		"happy-dom": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

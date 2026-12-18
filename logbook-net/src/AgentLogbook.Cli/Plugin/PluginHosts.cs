@@ -35,14 +35,12 @@ internal static class PluginHosts
 	public static string Plugin => $"{PluginPackage.PluginName}@{PluginPackage.PluginName}";
 
 	/// <summary>True when the command of the host is a file in a folder of <c>PATH</c>.</summary>
-	public static bool IsInstalled(string host)
-	{
-		var command = Command(host);
-		var suffixes = OperatingSystem.IsWindows() ? new[] { ".exe", ".cmd", ".bat", string.Empty } : [string.Empty];
-		return (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-			.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-			.Any(folder => suffixes.Any(suffix => File.Exists(Path.Combine(folder, command + suffix))));
-	}
+	public static bool IsInstalled(string host) =>
+		IsInstalled(host, Environment.GetEnvironmentVariable("PATH"), OperatingSystem.IsWindows());
+
+	/// <summary>True when the command of the host resolves to a file in <paramref name="pathValue"/>.</summary>
+	internal static bool IsInstalled(string host, string? pathValue, bool isWindows) =>
+		ProcessRunner.FindOnPath(Command(host), pathValue, isWindows) is not null;
 
 	/// <summary>The program that a host runs. Antigravity has the command <c>agy</c>.</summary>
 	public static string Command(string host) => host == Antigravity ? "agy" : host;

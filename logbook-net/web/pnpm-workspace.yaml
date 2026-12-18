@@ -1,4 +1,5 @@
 packages:
+  - canvases
   - core
   - kanban
   - packages/theme-studio

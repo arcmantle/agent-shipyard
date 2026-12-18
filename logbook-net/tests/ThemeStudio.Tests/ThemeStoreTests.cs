@@ -5,7 +5,7 @@ namespace ThemeStudio.Tests;
 public class ThemeStoreTests
 {
 	[Test]
-	public async Task EnsureSeeded_seeds_quartermaster_themes_and_all_ten_builtin_scripts_idempotently()
+	public async Task EnsureSeeded_seeds_quartermaster_themes_and_all_five_builtin_scripts_idempotently()
 	{
 		var store = new InMemoryThemeStore();
 
@@ -17,7 +17,7 @@ public class ThemeStoreTests
 		var active = await store.GetActiveThemeAsync("alice");
 
 		await Assert.That(themes.Count).IsEqualTo(2);
-		await Assert.That(scripts.Count).IsEqualTo(10);
+		await Assert.That(scripts.Count).IsEqualTo(5);
 		await Assert.That(active).IsNotNull();
 		await Assert.That(active!.Slug).IsEqualTo("dark");
 		await Assert.That(active.Name).IsEqualTo("Quartermaster Dark");
@@ -44,16 +44,11 @@ public class ThemeStoreTests
 
 		string[] expectedSlugs =
 		[
-			"aurora-drift",
 			"constellation-mesh",
-			"curl-flow-ribbons",
-			"liquid-silk",
 			"milky-way-constellations",
-			"ocean-caustics",
 			"slime-simulation",
 			"solar-system",
 			"topographic-contours",
-			"voronoi-glass",
 		];
 		await Assert.That(scripts.Select(script => script.Slug).Order().ToArray()).IsEquivalentTo(expectedSlugs);
 		await Assert.That(scripts.All(script => script.IsSystem && !string.IsNullOrWhiteSpace(script.SourceTs))).IsTrue();

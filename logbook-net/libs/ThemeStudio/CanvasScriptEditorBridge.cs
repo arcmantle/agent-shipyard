@@ -37,6 +37,31 @@ public interface ICanvasEditorLauncher
 /// <summary>Starts Zed or VS Code with the command line tool of the editor. On macOS it falls back to <c>open -a</c>.</summary>
 public sealed class ProcessCanvasEditorLauncher : ICanvasEditorLauncher
 {
+	private static readonly string[] WindowsSuffixes = [".exe", ".cmd", ".bat"];
+	private static readonly string[] DirectSuffixes = [string.Empty];
+
+	private readonly Func<ProcessStartInfo, bool> tryStart;
+	private readonly Func<string, string?> getEnvironmentVariable;
+	private readonly bool isWindows;
+	private readonly bool isMacOs;
+
+	public ProcessCanvasEditorLauncher()
+		: this(TryStartProcess, Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())
+	{
+	}
+
+	internal ProcessCanvasEditorLauncher(
+		Func<ProcessStartInfo, bool> tryStart,
+		Func<string, string?> getEnvironmentVariable,
+		bool isWindows,
+		bool isMacOs)
+	{
+		this.tryStart = tryStart;
+		this.getEnvironmentVariable = getEnvironmentVariable;
+		this.isWindows = isWindows;
+		this.isMacOs = isMacOs;
+	}
+
 	public Task LaunchAsync(CanvasEditorKind editor, string folder, string scriptFile, CancellationToken cancellationToken)
 	{
 		var (command, application) = editor switch
@@ -46,12 +71,13 @@ public sealed class ProcessCanvasEditorLauncher : ICanvasEditorLauncher
 			_ => throw new ArgumentOutOfRangeException(nameof(editor)),
 		};
 
-		if (TryStart(command, [folder, scriptFile]))
+		var executable = isWindows ? ResolveWindowsCommand(command, getEnvironmentVariable("PATH")) : command;
+		if (tryStart(CreateStartInfo(executable, [folder, scriptFile], isWindows, getEnvironmentVariable)))
 		{
 			return Task.CompletedTask;
 		}
 
-		if (OperatingSystem.IsMacOS() && TryStart("open", ["-a", application, folder, scriptFile]))
+		if (isMacOs && tryStart(CreateStartInfo("open", ["-a", application, folder, scriptFile], isWindows: false, getEnvironmentVariable)))
 		{
 			return Task.CompletedTask;
 		}
@@ -59,14 +85,185 @@ public sealed class ProcessCanvasEditorLauncher : ICanvasEditorLauncher
 		throw new CanvasEditorLaunchException($"Cannot start {application}. Install it and make its '{command}' command available on the PATH.");
 	}
 
-	private static bool TryStart(string fileName, string[] arguments)
+	internal static ProcessStartInfo CreateStartInfo(
+		string fileName,
+		IReadOnlyList<string> arguments,
+		bool isWindows,
+		Func<string, string?>? getEnvironmentVariable = null)
 	{
+		if (isWindows && IsWindowsBatchFile(fileName))
+		{
+			var comSpec = (getEnvironmentVariable ?? Environment.GetEnvironmentVariable)("ComSpec");
+			var shell = string.IsNullOrWhiteSpace(comSpec) ? "cmd.exe" : comSpec;
+			return new ProcessStartInfo(shell)
+			{
+				Arguments = BuildWindowsBatchArguments(fileName, arguments),
+				UseShellExecute = false,
+				CreateNoWindow = true,
+			};
+		}
+
 		var info = new ProcessStartInfo(fileName) { UseShellExecute = false, CreateNoWindow = true };
 		foreach (var argument in arguments)
 		{
 			info.ArgumentList.Add(argument);
 		}
 
+		return info;
+	}
+
+	private static string ResolveWindowsCommand(string command, string? pathValue)
+	{
+		if (string.IsNullOrWhiteSpace(command) || command.Contains('/') || command.Contains('\\'))
+		{
+			return command;
+		}
+
+		var suffixes = Path.HasExtension(command) ? DirectSuffixes : WindowsSuffixes;
+		foreach (var entry in (pathValue ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+		{
+			var folder = entry.Trim().Trim('"').Trim();
+			if (folder.Length == 0)
+			{
+				continue;
+			}
+
+			foreach (var suffix in suffixes)
+			{
+				var candidate = Path.Combine(folder, command + suffix);
+				if (File.Exists(candidate))
+				{
+					return candidate;
+				}
+			}
+		}
+
+		return command;
+	}
+
+	private static bool IsWindowsBatchFile(string fileName) =>
+		fileName.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
+		|| fileName.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
+	private static string BuildWindowsBatchArguments(string fileName, IReadOnlyList<string> arguments)
+	{
+		var builder = new StringBuilder("/d /s /c \"");
+		builder.Append(QuoteWindowsCmdArgument(fileName, alwaysQuote: true));
+		foreach (var argument in arguments)
+		{
+			builder.Append(' ');
+			builder.Append(QuoteWindowsCmdArgument(argument));
+		}
+
+		builder.Append('"');
+		return builder.ToString();
+	}
+
+	private static string QuoteWindowsCmdArgument(string argument, bool alwaysQuote = false)
+	{
+		if (argument.Length == 0)
+		{
+			return "\"\"";
+		}
+
+		if (!alwaysQuote && !NeedsWindowsCmdQuoting(argument))
+		{
+			return argument;
+		}
+
+		var builder = new StringBuilder(argument.Length + 2);
+		var inQuotes = false;
+		var backslashes = 0;
+
+		void OpenQuotes()
+		{
+			if (!inQuotes)
+			{
+				builder.Append('"');
+				inQuotes = true;
+			}
+		}
+
+		void CloseQuotes()
+		{
+			if (inQuotes)
+			{
+				builder.Append('"');
+				inQuotes = false;
+			}
+		}
+
+		foreach (var character in argument)
+		{
+			if (character == '\\')
+			{
+				backslashes++;
+				continue;
+			}
+
+			if (character == '"')
+			{
+				if (backslashes > 0)
+				{
+					OpenQuotes();
+					builder.Append('\\', backslashes * 2);
+					backslashes = 0;
+				}
+
+				CloseQuotes();
+				builder.Append(@"\^""");
+				continue;
+			}
+
+			if (character is '%' or '!')
+			{
+				if (backslashes > 0)
+				{
+					OpenQuotes();
+					builder.Append('\\', backslashes * 2);
+					backslashes = 0;
+				}
+
+				CloseQuotes();
+				builder.Append('^').Append(character);
+				continue;
+			}
+
+			OpenQuotes();
+			if (backslashes > 0)
+			{
+				builder.Append('\\', backslashes);
+				backslashes = 0;
+			}
+
+			builder.Append(character);
+		}
+
+		if (backslashes > 0)
+		{
+			OpenQuotes();
+			builder.Append('\\', backslashes * 2);
+		}
+
+		CloseQuotes();
+		return builder.ToString();
+	}
+
+	private static bool NeedsWindowsCmdQuoting(string argument)
+	{
+		foreach (var character in argument)
+		{
+			if (char.IsWhiteSpace(character) || character is '"' or '&' or '|' or '<' or '>' or '(' or ')' or '^' or '%' or '!' or ',' or ';' or '=')
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static bool TryStartProcess(ProcessStartInfo info)
+	{
 		try
 		{
 			using var process = Process.Start(info);

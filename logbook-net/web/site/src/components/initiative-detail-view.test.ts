@@ -962,6 +962,19 @@ describe("initiative detail orchestration banner, Runs tab, and tracker-only sto
 					status: "running",
 					summary: "Checking acceptance criteria",
 					wave: 3
+				},
+				{
+					endedAt: "2026-12-16T15:00:45.000Z",
+					id: "sub-0",
+					issueId: null,
+					issueReference: "ISS_0",
+					reference: "OSUB_0",
+					role: "builder",
+					runId: "run-active",
+					startedAt: "2026-12-16T15:00:10.000Z",
+					status: "completed",
+					summary: "Completed earlier wave",
+					wave: 1
 				}
 			]
 		});
@@ -988,6 +1001,11 @@ describe("initiative detail orchestration banner, Runs tab, and tracker-only sto
 		const activeSection = view.shadowRoot?.querySelector("[data-initiative-active-run]");
 		expect(activeSection?.textContent).toContain("gap-check");
 		expect(activeSection?.textContent).toContain("Wave 3");
+		const waveGroups = [...activeSection?.querySelectorAll<HTMLElement>("[data-wave-group]") ?? []];
+		expect(waveGroups.map((group) => group.dataset.waveGroup)).toEqual(["1", "3"]);
+		expect(waveGroups[0]?.querySelector('[data-subrun-ref="OSUB_0"]')).not.toBeNull();
+		expect(waveGroups[1]?.classList.contains("is-current")).toBe(true);
+		expect(waveGroups[1]?.querySelectorAll("[data-subrun-ref]").length).toBe(2);
 
 		const subRun1 = view.shadowRoot?.querySelector('[data-subrun-ref="OSUB_1"]');
 		expect(subRun1?.textContent).toContain("builder");

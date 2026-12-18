@@ -243,7 +243,7 @@ public sealed class ThemeEndpointsTests
 		var listJson = await listResp.Content.ReadAsStringAsync();
 		using (var doc = JsonDocument.Parse(listJson))
 		{
-			await Assert.That(doc.RootElement.GetArrayLength()).IsEqualTo(10);
+			await Assert.That(doc.RootElement.GetArrayLength()).IsEqualTo(5);
 			await Assert.That(doc.RootElement[0].TryGetProperty("ownerId", out _)).IsFalse();
 		}
 

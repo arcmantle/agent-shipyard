@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { resetThemeEngineForTest, type ThemeApiClient, type ThemeItem } from "theme-studio";
+import { IDLE_HIDE_TIMEOUT_MS, resetThemeEngineForTest, type ThemeApiClient, type ThemeItem } from "theme-studio";
 
 import "./agent-logbook-app.js";
 import { graphNodeButtons, graphNodeById } from "./components/relationship-graph.test-support.js";
@@ -2058,6 +2058,24 @@ describe("project context section", () => {
 		await app.updateComplete;
 		expect(app.shadowRoot?.querySelector(".app-shell")?.classList.contains("screen-hidden")).toBe(false);
 	});
+
+	it("does not auto-hide the UI shell after inactivity", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal("innerWidth", 1280);
+			const store = makeStore(makeConfig(), makeSnapshot());
+			const app = await mountApp(store);
+
+			vi.advanceTimersByTime(IDLE_HIDE_TIMEOUT_MS + 60_000);
+			await app.updateComplete;
+
+			expect(app.shadowRoot?.querySelector(".app-shell")?.classList.contains("screen-hidden")).toBe(false);
+			expect(document.body.classList.contains("screen-hidden")).toBe(false);
+			expect(app.shadowRoot?.querySelector("theme-screen-hide-restore")).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 
@@ -2333,6 +2351,7 @@ describe("Live orchestration shell indicator, Orchestration section, and initiat
 		expect(app.shadowRoot?.querySelector("[data-live-orchestration-indicator]")).toBeNull();
 
 		const activeRun = makeRun({
+			currentWave: 2,
 			id: "run-live",
 			initiativeId: "INIT1",
 			initiativeReference: "INIT_1",
@@ -2342,6 +2361,32 @@ describe("Live orchestration shell indicator, Orchestration section, and initiat
 			subRuns: [
 				{
 					endedAt: null,
+					id: "sub-2",
+					issueId: "ISS2",
+					issueReference: "ISS_LIVE2",
+					reference: "OSUB_LIVE2",
+					role: "gap-checker",
+					runId: "run-live",
+					startedAt: "2026-12-16T15:03:00.000Z",
+					status: "running",
+					summary: "Reviewing wave 2",
+					wave: 2
+				},
+				{
+					endedAt: null,
+					id: "sub-unassigned",
+					issueId: null,
+					issueReference: null,
+					reference: "OSUB_UNASSIGNED",
+					role: "planner",
+					runId: "run-live",
+					startedAt: "2026-12-16T15:00:30.000Z",
+					status: "completed",
+					summary: "Planned waves",
+					wave: null
+				},
+				{
+					endedAt: "2026-12-16T15:02:00.000Z",
 					id: "sub-1",
 					issueId: "ISS1",
 					issueReference: "ISS_LIVE1",
@@ -2349,7 +2394,7 @@ describe("Live orchestration shell indicator, Orchestration section, and initiat
 					role: "builder",
 					runId: "run-live",
 					startedAt: "2026-12-16T15:01:00.000Z",
-					status: "running",
+					status: "completed",
 					summary: "Implementing store",
 					wave: 1
 				}
@@ -2398,8 +2443,17 @@ describe("Live orchestration shell indicator, Orchestration section, and initiat
 		expect(store.activeSection.get()).toBe("orchestration");
 		expect(view).not.toBeNull();
 		expect(view?.shadowRoot?.querySelectorAll("[data-active-run]").length).toBe(2);
-		expect(view?.shadowRoot?.querySelector('[data-active-run="ORUN_LIVE"] [data-subrun-ref="OSUB_LIVE1"]')?.textContent).toContain("builder");
-		expect(view?.shadowRoot?.querySelector('[data-active-run="ORUN_LIVE"] [data-subrun-ref="OSUB_LIVE1"]')?.textContent).toContain("ISS_LIVE1");
+		const waveGroups = [...view?.shadowRoot?.querySelectorAll<HTMLElement>('[data-active-run="ORUN_LIVE"] [data-wave-group]') ?? []];
+		expect(waveGroups.map((group) => group.dataset.waveGroup)).toEqual(["1", "2", "unassigned"]);
+		expect(waveGroups[0]?.textContent).toContain("Wave 1");
+		expect(waveGroups[0]?.querySelector('[data-subrun-ref="OSUB_LIVE1"]')?.textContent).toContain("builder");
+		expect(waveGroups[0]?.querySelector('[data-subrun-ref="OSUB_LIVE1"]')?.textContent).toContain("ISS_LIVE1");
+		expect(waveGroups[1]?.classList.contains("is-current")).toBe(true);
+		expect(waveGroups[1]?.textContent).toContain("Wave 2");
+		expect(waveGroups[1]?.textContent).toContain("Current");
+		expect(waveGroups[1]?.querySelector('[data-subrun-ref="OSUB_LIVE2"]')).not.toBeNull();
+		expect(waveGroups[2]?.textContent).toContain("Unassigned wave");
+		expect(waveGroups[2]?.querySelector('[data-subrun-ref="OSUB_UNASSIGNED"]')).not.toBeNull();
 		expect(view?.shadowRoot?.querySelector('[data-active-run="ORUN_STALE"] [data-stale-indicator="true"]')).not.toBeNull();
 		// Recent project runs list is capped at latest 50.
 		expect(view?.shadowRoot?.querySelectorAll("[data-recent-run]").length).toBe(50);

@@ -11,6 +11,8 @@
 		"api:types:check": "bun ../tools/api-types.ts --check"
 	},
 	"devDependencies": {
-		"openapi-typescript": "catalog:"
+		"@types/three": "^0.187.0",
+		"openapi-typescript": "catalog:",
+		"three": "^0.187.0"
 	}
 }
