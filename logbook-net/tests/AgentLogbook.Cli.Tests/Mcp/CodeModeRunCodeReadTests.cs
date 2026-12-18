@@ -68,7 +68,7 @@ public class CodeModeRunCodeReadTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);
@@ -109,7 +109,7 @@ public class CodeModeRunCodeReadTests
 			return "unreachable";
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]!.GetValue<bool>()).IsTrue();
 
 		var payload = Text(raw);
@@ -239,7 +239,7 @@ public class CodeModeRunCodeReadTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);
@@ -288,7 +288,7 @@ public class CodeModeRunCodeReadTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);
@@ -334,7 +334,7 @@ public class CodeModeRunCodeReadTests
 			return "unreachable";
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]!.GetValue<bool>()).IsTrue();
 
 		var payload = Text(raw);
@@ -405,7 +405,7 @@ public class CodeModeRunCodeReadTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);
@@ -415,5 +415,75 @@ public class CodeModeRunCodeReadTests
 		await Assert.That(payload["value"]!["contextTitle"]!.GetValue<string>()).IsEqualTo("Shared Glossary");
 		await Assert.That(payload["value"]!["runPhase"]!.GetValue<string>()).IsEqualTo("executing");
 		await Assert.That(payload["calls"]!.AsArray().Count).IsEqualTo(4);
+	}
+
+	[Test]
+	public async Task Run_code_read_resolves_subfolder_projects_by_name_or_path_and_writes_overflow_to_the_target_project()
+	{
+		var umbrella = NewWorkspace("umbrella");
+		var alpha = Path.Combine(umbrella, "alpha");
+		var alphaNested = Path.Combine(alpha, "src");
+		var beta = Path.Combine(umbrella, "beta");
+		Directory.CreateDirectory(alphaNested);
+		Directory.CreateDirectory(beta);
+
+		var home = Directory.CreateTempSubdirectory("logbook-codemode-map-").FullName;
+		var map = AgentLogbook.Core.ProjectIdentity.ProjectIdentityResolver.OpenMap(name => name == "AGENT_SHIPYARD_HOME" ? home : null);
+		map.Add("project-alpha", alpha);
+		map.Add("project-beta", beta);
+		map.Block(umbrella);
+
+		await using var host = await FakeLocalHost.StartAsync(StoresWith(), home);
+		await using var mcp = McpProcess.Start(umbrella, host.ShipyardHome, []);
+		await mcp.InitializeAsync();
+
+		// 1. By registered project name: resolves project-alpha and writes overflow inside alpha/.agent-logbook/out/.
+		var alphaResult = Text(await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = "project-alpha",
+			["code"] = """const id = await logbook.entities.projectIdentity(); return { project: id.projectIdentity, pad: "A".repeat(3000) };""",
+		}));
+		await Assert.That(alphaResult["ok"]!.GetValue<bool>()).IsTrue();
+		var alphaFile = alphaResult["file"]!["path"]!.GetValue<string>();
+		await Assert.That(Path.GetFullPath(alphaFile).Replace("/private/var/", "/var/", StringComparison.Ordinal))
+			.StartsWith(Path.GetFullPath(Path.Combine(alpha, ".agent-logbook", "out")).Replace("/private/var/", "/var/", StringComparison.Ordinal));
+		await Assert.That(JsonNode.Parse(await File.ReadAllTextAsync(alphaFile))!["project"]!.GetValue<string>()).IsEqualTo("project-alpha");
+
+		// 2. By relative subfolder path: resolves project-beta and writes overflow inside beta/.agent-logbook/out/.
+		var betaResult = Text(await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = "beta",
+			["code"] = """const id = await logbook.entities.projectIdentity(); return { project: id.projectIdentity, pad: "B".repeat(3000) };""",
+		}));
+		await Assert.That(betaResult["ok"]!.GetValue<bool>()).IsTrue();
+		var betaFile = betaResult["file"]!["path"]!.GetValue<string>();
+		await Assert.That(Path.GetFullPath(betaFile).Replace("/private/var/", "/var/", StringComparison.Ordinal))
+			.StartsWith(Path.GetFullPath(Path.Combine(beta, ".agent-logbook", "out")).Replace("/private/var/", "/var/", StringComparison.Ordinal));
+		await Assert.That(JsonNode.Parse(await File.ReadAllTextAsync(betaFile))!["project"]!.GetValue<string>()).IsEqualTo("project-beta");
+
+		// 3. By nested absolute path below alpha: resolves project-alpha.
+		var nestedResult = Text(await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = alphaNested,
+			["code"] = """return (await logbook.entities.projectIdentity()).projectIdentity;""",
+		}));
+		await Assert.That(nestedResult["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(nestedResult["value"]!.GetValue<string>()).IsEqualTo("project-alpha");
+
+		// Overflow files never leaked into the unregistered umbrella folder.
+		await Assert.That(Directory.Exists(Path.Combine(umbrella, ".agent-logbook", "out"))).IsFalse();
+
+		// 4. Unknown project name and blocked umbrella folder both fail with invalid_project and list registered projects.
+		var unknownRaw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "no-such-project", ["code"] = "return 1;" });
+		await Assert.That(unknownRaw["isError"]!.GetValue<bool>()).IsTrue();
+		var unknownPayload = Text(unknownRaw);
+		await Assert.That(unknownPayload["error"]!["code"]!.GetValue<string>()).IsEqualTo("invalid_project");
+		await Assert.That(unknownPayload["error"]!["message"]!.GetValue<string>()).Contains("project-alpha").And.Contains("project-beta");
+
+		var blockedRaw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = ".", ["code"] = "return 1;" });
+		await Assert.That(blockedRaw["isError"]!.GetValue<bool>()).IsTrue();
+		var blockedPayload = Text(blockedRaw);
+		await Assert.That(blockedPayload["error"]!["code"]!.GetValue<string>()).IsEqualTo("invalid_project");
+		await Assert.That(blockedPayload["error"]!["message"]!.GetValue<string>()).Contains("blocked").And.Contains("project-alpha").And.Contains("project-beta");
 	}
 }

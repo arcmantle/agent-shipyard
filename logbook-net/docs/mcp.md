@@ -114,8 +114,10 @@ alog --mcp --code-mode
 In this mode, `tools/list` returns only `search_api`, `run_code_read`, and `run_code_write`.
 
 - `search_api` lists and filters the domain-grouped `logbook.*` JavaScript APIs and their TypeScript input and output types.
-- `run_code_read` runs read-only async JavaScript scripts against `logbook.*`.
-- `run_code_write` runs read-and-write async JavaScript scripts against `logbook.*`.
+- `run_code_read` runs read-only async JavaScript scripts against `logbook.*`. Requires `project` (a registered project name or a folder path resolved against the project map) and `code`.
+- `run_code_write` runs read-and-write async JavaScript scripts against `logbook.*`. Requires `project` and `code`.
+
+Overflow output files (`.agent-logbook/out/`) are written inside the resolved project folder.
 
 `run_code_read` and `run_code_write` run scripts in an external JavaScript child process. The server requires `bun` or `node` in `PATH`. It prefers `bun` when available and falls back to `node`. If neither runtime is in `PATH`, script execution fails with an error.
 

@@ -52,7 +52,7 @@ public static class AgentLogbookMcp
 				new McpServerToolCreateOptions
 				{
 					Name = "run_code_read",
-					Description = "Execute a read-only async JavaScript script against domain-grouped logbook.* APIs (use search_api to discover methods). Supports await and Promise.all, returns full in-memory data to internal logbook.* calls, rejects mutating operations before touching storage, and always includes calls and console diagnostics." + FileNote,
+					Description = "Execute a read-only async JavaScript script against domain-grouped logbook.* APIs (use search_api to discover methods). Requires project (registered project name or folder path resolved against the project map). Supports await and Promise.all, returns full in-memory data to internal logbook.* calls, rejects mutating operations before touching storage, and always includes calls and console diagnostics." + FileNote,
 					ReadOnly = true,
 				}),
 			McpSchemas.CreateTool(
@@ -60,7 +60,7 @@ public static class AgentLogbookMcp
 				new McpServerToolCreateOptions
 				{
 					Name = "run_code_write",
-					Description = "Execute a read-and-write async JavaScript script against domain-grouped logbook.* APIs (use search_api to discover methods). Supports await and Promise.all, returns full in-memory data to internal logbook.* calls, enforces the two-step confirmation flow by rejecting same-run confirmation token redemption for destructive operations, and always includes calls and console diagnostics on both success and partial failure." + FileNote,
+					Description = "Execute a read-and-write async JavaScript script against domain-grouped logbook.* APIs (use search_api to discover methods). Requires project (registered project name or folder path resolved against the project map). Supports await and Promise.all, returns full in-memory data to internal logbook.* calls, enforces the two-step confirmation flow by rejecting same-run confirmation token redemption for destructive operations, and always includes calls and console diagnostics on both success and partial failure." + FileNote,
 					ReadOnly = false,
 				}),
 		];

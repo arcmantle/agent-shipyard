@@ -18,12 +18,11 @@ namespace AgentLogbook.Mcp;
 /// </summary>
 internal sealed partial class AgentLogbookTools
 {
-	/// <summary>Per-script execution state: lazily resolves workspace scope, shares one <see cref="HttpStore"/> safely across concurrent <c>Promise.all</c> calls, and tracks confirmation tokens minted during this run.</summary>
-	internal sealed class CodeModeRunContext(AgentLogbookTools tools, McpServer server, AgentLogbookMcpOptions options) : IDisposable
+	/// <summary>Per-script execution state: holds the resolved project scope, shares one <see cref="HttpStore"/> safely across concurrent <c>Promise.all</c> calls, and tracks confirmation tokens minted during this run.</summary>
+	internal sealed class CodeModeRunContext(Scope scope, AgentLogbookMcpOptions options) : IDisposable
 	{
 		private readonly SemaphoreSlim gate = new(1, 1);
 		private readonly ConcurrentDictionary<string, byte> mintedConfirmationTokens = new(StringComparer.OrdinalIgnoreCase);
-		private Scope? scope;
 		private HttpStore? store;
 
 		public void RecordMintedConfirmationToken(string token) =>
@@ -32,23 +31,8 @@ internal sealed partial class AgentLogbookTools
 		public bool WasMintedInCurrentRun(string token) =>
 			mintedConfirmationTokens.ContainsKey(token.Trim());
 
-		public async Task<Scope> GetScopeAsync(CancellationToken cancellationToken)
-		{
-			if (scope is not null)
-			{
-				return scope;
-			}
-
-			await gate.WaitAsync(cancellationToken);
-			try
-			{
-				return scope ??= await tools.ResolveNewScopeAsync(server, cancellationToken);
-			}
-			finally
-			{
-				gate.Release();
-			}
-		}
+		public Task<Scope> GetScopeAsync(CancellationToken cancellationToken) =>
+			Task.FromResult(scope);
 
 		public async Task<HttpStore> GetStoreAsync(CancellationToken cancellationToken)
 		{
@@ -65,7 +49,6 @@ internal sealed partial class AgentLogbookTools
 					return store;
 				}
 
-				scope ??= await tools.ResolveNewScopeAsync(server, cancellationToken);
 				store = await WorkspaceStore.OpenAsync(
 					scope.WorkspaceRoot,
 					options.GetEnvironmentVariable,

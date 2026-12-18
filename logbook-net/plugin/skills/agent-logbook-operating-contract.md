@@ -26,8 +26,8 @@ Every read tool takes `request.requests`, an array of 1 to 20 items: `instructio
 When the MCP server runs with `--code-mode`, it exposes only three MCP tools: `search_api`, `run_code_read`, and `run_code_write`. Individual MCP tracker tools are not in `tools/list`.
 
 - Call `search_api` to find domain-grouped JavaScript operations (`logbook.entities.*`, `logbook.plans.*`, `logbook.context.*`, `logbook.relations.*`, `logbook.instructions.*`, `logbook.orchestration.*`) and their TypeScript input and output types.
-- Call `run_code_read` for read-only recipes and multi-step read scripts. It rejects write operations before storage access.
-- Call `run_code_write` for write recipes and scripts that change tracker data. Destructive operations keep the two-step confirmation token flow, and `run_code_write` rejects a token that the same script run created.
+- Call `run_code_read` for read-only recipes and multi-step read scripts. Pass `project` (a registered project name or a folder path inside a registered project) and `code`. It rejects write operations before storage access.
+- Call `run_code_write` for write recipes and scripts that change tracker data. Pass `project` and `code`. Destructive operations keep the two-step confirmation token flow, and `run_code_write` rejects a token that the same script run created.
 - If a recipe or fallback needs an individual tool call, run `alog tool <tool_name> '<json>'`. `alog tool` exposes all classic tracker tools together with `search_api`, `run_code_read`, and `run_code_write`.
 
 ## Ask questions in the chat

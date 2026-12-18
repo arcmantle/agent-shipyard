@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
 using AgentLogbook.Core.Json;
 using AgentLogbook.Core.Output;
+using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Mcp.CodeMode;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -36,16 +37,22 @@ internal sealed partial class AgentLogbookTools
 	public Task<CallToolResult> RunCodeReadAsync(
 		McpServer server,
 		[NonEmpty]
+		[Description("Required target project name or folder path (resolved against the Agent Logbook project map).")]
+		string project,
+		[NonEmpty]
 		[Description("Async JavaScript body to execute inside the read-only Code Mode sandbox. Use await and Promise.all with read-only logbook.* APIs and return the final value.")]
 		string code,
 		CancellationToken cancellationToken,
 		[Range(1, 120_000)]
 		[Description("Optional execution timeout in milliseconds (1 to 120000). Default: 30000.")]
 		int? timeoutMs = null) =>
-		ExecuteCodeModeAsync(server, "run_code_read", code, timeoutMs, allowWrites: false, cancellationToken);
+		ExecuteCodeModeAsync(server, "run_code_read", project, code, timeoutMs, allowWrites: false, cancellationToken);
 
 	public Task<CallToolResult> RunCodeWriteAsync(
 		McpServer server,
+		[NonEmpty]
+		[Description("Required target project name or folder path (resolved against the Agent Logbook project map).")]
+		string project,
 		[NonEmpty]
 		[Description("Async JavaScript body to execute inside the read-and-write Code Mode sandbox. Use await and Promise.all with read and write logbook.* APIs and return the final value.")]
 		string code,
@@ -53,16 +60,31 @@ internal sealed partial class AgentLogbookTools
 		[Range(1, 120_000)]
 		[Description("Optional execution timeout in milliseconds (1 to 120000). Default: 30000.")]
 		int? timeoutMs = null) =>
-		ExecuteCodeModeAsync(server, "run_code_write", code, timeoutMs, allowWrites: true, cancellationToken);
+		ExecuteCodeModeAsync(server, "run_code_write", project, code, timeoutMs, allowWrites: true, cancellationToken);
 
 	private async Task<CallToolResult> ExecuteCodeModeAsync(
 		McpServer server,
 		string toolName,
+		string project,
 		string code,
 		int? timeoutMs,
 		bool allowWrites,
 		CancellationToken cancellationToken)
 	{
+		if (string.IsNullOrWhiteSpace(project))
+		{
+			return FormatCodeModeResult(
+				new CodeModeExecutionResult(
+					Ok: false,
+					Value: null,
+					Error: new CodeModeError("invalid_input", $"Invalid {toolName} input: project must not be empty."),
+					Calls: [],
+					Console: [],
+					Runtime: null),
+				toolName,
+				resultRoot);
+		}
+
 		if (string.IsNullOrWhiteSpace(code))
 		{
 			return FormatCodeModeResult(
@@ -73,7 +95,8 @@ internal sealed partial class AgentLogbookTools
 					Calls: [],
 					Console: [],
 					Runtime: null),
-				toolName);
+				toolName,
+				resultRoot);
 		}
 
 		TimeSpan? timeout = null;
@@ -93,11 +116,32 @@ internal sealed partial class AgentLogbookTools
 						Calls: [],
 						Console: [],
 						Runtime: null),
-					toolName);
+					toolName,
+					resultRoot);
 			}
 		}
 
-		using var context = new CodeModeRunContext(this, server, options);
+		Scope resolvedScope;
+		try
+		{
+			resolvedScope = await ResolveCodeModeScopeAsync(server, project, cancellationToken);
+		}
+		catch (Exception exception) when (exception is ProjectNotRegisteredException or ProjectMapException)
+		{
+			return FormatCodeModeResult(
+				new CodeModeExecutionResult(
+					Ok: false,
+					Value: null,
+					Error: new CodeModeError("invalid_project", exception.Message),
+					Calls: [],
+					Console: [],
+					Runtime: null),
+				toolName,
+				resultRoot);
+		}
+
+		var outputRoot = resolvedScope.WorkspaceRoot;
+		using var context = new CodeModeRunContext(resolvedScope, options);
 		var execution = await CodeModeSandboxRunner.ExecuteAsync(
 			code,
 			(operation, arguments, ct) => DispatchCodeModeOperationAsync(context, operation, arguments, allowWrites, ct),
@@ -107,10 +151,173 @@ internal sealed partial class AgentLogbookTools
 				Operations: allowWrites ? CodeModeApiCatalog.AllOperationNames : CodeModeApiCatalog.ReadOperationNames),
 			cancellationToken);
 
-		return FormatCodeModeResult(execution, toolName);
+		return FormatCodeModeResult(execution, toolName, outputRoot);
 	}
 
-	private CallToolResult FormatCodeModeResult(CodeModeExecutionResult execution, string toolName)
+	private async Task<Scope> ResolveCodeModeScopeAsync(McpServer server, string project, CancellationToken cancellationToken)
+	{
+		var trimmed = project.Trim();
+		var sessionRoots = await SessionCandidateRootsAsync(server, cancellationToken);
+		var map = ProjectIdentityResolver.OpenMap(options.GetEnvironmentVariable);
+		var entries = map.LoadEntries();
+
+		// 1. Exact registered project name (case-insensitive) in the project map.
+		foreach (var (name, entry) in entries)
+		{
+			if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
+			{
+				var workspaceRoot = SelectProjectFolder(entry.Paths, sessionRoots);
+				return new Scope(name, workspaceRoot);
+			}
+		}
+
+		// 2. Folder path (absolute or relative to the session's workspace roots) resolved through the project map.
+		var pathCandidates = ExpandProjectPathCandidates(trimmed, sessionRoots);
+		string? blockedCandidate = null;
+		foreach (var candidate in pathCandidates)
+		{
+			if (map.Find(candidate) is { } match)
+			{
+				return new Scope(match.Project, match.Path);
+			}
+
+			if (blockedCandidate is null && map.IsBlocked(candidate))
+			{
+				blockedCandidate = ProjectMap.Normalize(candidate);
+			}
+		}
+
+		if (blockedCandidate is not null)
+		{
+			throw new ProjectBlockedException(
+				$"The folder \"{blockedCandidate}\" is blocked: it is never a project.{FormatRegisteredProjects(entries)}");
+		}
+
+		// 3. Explicit override (--project / environment variable) when the project is not in the map.
+		var overrideIdentity = ExplicitProjectOverride();
+		if (overrideIdentity is not null)
+		{
+			if (string.Equals(overrideIdentity, trimmed, StringComparison.OrdinalIgnoreCase))
+			{
+				return new Scope(overrideIdentity, sessionRoots[0]);
+			}
+
+			foreach (var candidate in pathCandidates)
+			{
+				if (Directory.Exists(candidate))
+				{
+					return new Scope(overrideIdentity, ProjectMap.Normalize(candidate));
+				}
+			}
+		}
+
+		throw new ProjectMapException(
+			$"Unknown project or unregistered folder \"{trimmed}\". Pass a registered project name or a folder path inside a registered project.{FormatRegisteredProjects(entries)}");
+	}
+
+	private async Task<List<string>> SessionCandidateRootsAsync(McpServer server, CancellationToken cancellationToken)
+	{
+		var candidates = (await ClientWorkspaceRootsAsync(server, cancellationToken))
+			.Concat([HostWorkspaceFolder()])
+			.OfType<string>()
+			.DistinctBy(ProjectMap.Normalize)
+			.ToList();
+		if (candidates.Count == 0)
+		{
+			candidates.Add(options.WorkspaceRoot);
+		}
+
+		return candidates;
+	}
+
+	private static string SelectProjectFolder(List<string> projectPaths, List<string> sessionRoots)
+	{
+		var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+		foreach (var root in sessionRoots)
+		{
+			var normalizedRoot = ProjectMap.Normalize(root);
+			foreach (var registered in projectPaths)
+			{
+				if (string.Equals(normalizedRoot, registered, comparison)
+					|| normalizedRoot.StartsWith(registered + Path.DirectorySeparatorChar, comparison))
+				{
+					return registered;
+				}
+			}
+		}
+
+		return projectPaths.FirstOrDefault(Directory.Exists)
+			?? (projectPaths.Count > 0 ? projectPaths[0] : sessionRoots[0]);
+	}
+
+	private static List<string> ExpandProjectPathCandidates(string input, List<string> sessionRoots)
+	{
+		if (input == "~" || input.StartsWith("~/", StringComparison.Ordinal) || input.StartsWith("~\\", StringComparison.Ordinal))
+		{
+			var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+			if (!string.IsNullOrEmpty(home))
+			{
+				input = input.Length == 1 ? home : Path.Combine(home, input[2..]);
+			}
+		}
+
+		if (Path.IsPathRooted(input))
+		{
+			return [input];
+		}
+
+		var results = new List<string>(sessionRoots.Count);
+		var seen = new HashSet<string>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+		foreach (var root in sessionRoots)
+		{
+			try
+			{
+				var combined = Path.GetFullPath(Path.Combine(root, input));
+				if (seen.Add(combined))
+				{
+					results.Add(combined);
+				}
+			}
+			catch (ArgumentException)
+			{
+			}
+		}
+
+		return results;
+	}
+
+	private string? ExplicitProjectOverride()
+	{
+		if (!string.IsNullOrWhiteSpace(options.ProjectIdentity))
+		{
+			return options.ProjectIdentity.Trim();
+		}
+
+		foreach (var variable in ProjectIdentityResolver.EnvironmentVariables)
+		{
+			var value = options.GetEnvironmentVariable(variable);
+			if (!string.IsNullOrWhiteSpace(value))
+			{
+				return value.Trim();
+			}
+		}
+
+		return null;
+	}
+
+	private static string FormatRegisteredProjects(IReadOnlyDictionary<string, ProjectMapEntry> entries)
+	{
+		if (entries.Count == 0)
+		{
+			return " No projects are registered yet. Register one with `alog project add <project>`.";
+		}
+
+		var listed = string.Join(", ", entries.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+			.Select(pair => pair.Value.Paths.Count > 0 ? $"{pair.Key} ({pair.Value.Paths[0]})" : pair.Key));
+		return $" Registered projects: {listed}.";
+	}
+
+	private static CallToolResult FormatCodeModeResult(CodeModeExecutionResult execution, string toolName, string outputRoot)
 	{
 		var callsNode = JsonTypes.SerializeToNode(execution.Calls, Json) ?? new JsonArray();
 		var consoleNode = JsonTypes.SerializeToNode(execution.Console, Json) ?? new JsonArray();
@@ -119,7 +326,7 @@ internal sealed partial class AgentLogbookTools
 		{
 			var payload = new JsonObject { ["ok"] = true };
 			var valueJson = execution.Value?.ToJsonString(Json) ?? "null";
-			if (ResultFile.WriteIfLarge(resultRoot, toolName, valueJson, "json") is { } file)
+			if (ResultFile.WriteIfLarge(outputRoot, toolName, valueJson, "json") is { } file)
 			{
 				payload["file"] = new JsonObject
 				{

@@ -68,7 +68,7 @@ public class CodeModeRunCodeWriteTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);
@@ -122,7 +122,7 @@ public class CodeModeRunCodeWriteTests
 			return "unreachable";
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]!.GetValue<bool>()).IsTrue();
 
 		var payload = Text(raw);
@@ -176,7 +176,7 @@ public class CodeModeRunCodeWriteTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);
@@ -216,7 +216,7 @@ public class CodeModeRunCodeWriteTests
 			return "unreachable";
 			""";
 
-		var sameRunRaw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = sameRunScript });
+		var sameRunRaw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = sameRunScript });
 		await Assert.That(sameRunRaw["isError"]!.GetValue<bool>()).IsTrue();
 		var sameRunPayload = Text(sameRunRaw);
 		await Assert.That(sameRunPayload["ok"]!.GetValue<bool>()).IsFalse();
@@ -229,6 +229,7 @@ public class CodeModeRunCodeWriteTests
 		// Uppercase token in the same run must also be rejected (case-insensitive guard).
 		var sameRunUpperRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				const inspected = await logbook.entities.deleteInspect({ entityId: "{{doomed.Reference}}" });
 				return await logbook.entities.delete({ entityId: "{{doomed.Reference}}", confirmationToken: inspected.confirmationToken.toUpperCase() });
@@ -241,6 +242,7 @@ public class CodeModeRunCodeWriteTests
 		// Cross-turn redemption: inspect in run 1, redeem in run 2.
 		var inspectRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""return await logbook.entities.deleteInspect({ entityId: "{{doomed.Reference}}" });""",
 		});
 		await Assert.That(inspectRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
@@ -248,6 +250,7 @@ public class CodeModeRunCodeWriteTests
 
 		var deleteRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""return await logbook.entities.delete({ entityId: "{{doomed.Reference}}", confirmationToken: "{{token}}" });""",
 		});
 		await Assert.That(deleteRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
@@ -277,6 +280,7 @@ public class CodeModeRunCodeWriteTests
 
 		var sameRunRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				const inspected = await logbook.entities.restoreInspect({ entityId: "{{issue.Reference}}", revision: 1 });
 				return await logbook.entities.restore({ entityId: "{{issue.Reference}}", revision: 1, confirmationToken: inspected.confirmationToken });
@@ -289,12 +293,14 @@ public class CodeModeRunCodeWriteTests
 		// Cross-turn redemption.
 		var inspectRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""return await logbook.entities.restoreInspect({ entityId: "{{issue.Reference}}", revision: 1 });""",
 		});
 		var token = Text(inspectRaw)["value"]!["confirmationToken"]!.GetValue<string>();
 
 		var restoreRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""return await logbook.entities.restore({ entityId: "{{issue.Reference}}", revision: 1, confirmationToken: "{{token}}" });""",
 		});
 		await Assert.That(restoreRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
@@ -318,6 +324,7 @@ public class CodeModeRunCodeWriteTests
 
 		var sameRunRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = """
 				const inspected = await logbook.entities.bodyBackfillInspect({ kinds: ["issue"] });
 				return await logbook.entities.bodyBackfill({ kinds: ["issue"], confirmationToken: inspected.confirmationToken });
@@ -330,12 +337,14 @@ public class CodeModeRunCodeWriteTests
 		// Cross-turn redemption.
 		var inspectRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = """return await logbook.entities.bodyBackfillInspect({ kinds: ["issue"] });""",
 		});
 		var token = Text(inspectRaw)["value"]!["confirmationToken"]!.GetValue<string>();
 
 		var applyRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""return await logbook.entities.bodyBackfill({ kinds: ["issue"], confirmationToken: "{{token}}" });""",
 		});
 		await Assert.That(applyRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
@@ -384,6 +393,7 @@ public class CodeModeRunCodeWriteTests
 		// Scope one: same-run rejection.
 		var sameRunOneRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				const inspected = await logbook.instructions.resetInspect({ scope: "one", key: "{{Key}}" });
 				return await logbook.instructions.reset({
@@ -401,11 +411,13 @@ public class CodeModeRunCodeWriteTests
 		// Scope one: cross-turn redemption.
 		var inspectOneRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""return await logbook.instructions.resetInspect({ scope: "one", key: "{{Key}}" });""",
 		});
 		var oneToken = Text(inspectOneRaw)["value"]!["confirmationToken"]!.GetValue<string>();
 		var applyOneRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				return await logbook.instructions.reset({
 					scope: "one",
@@ -421,6 +433,7 @@ public class CodeModeRunCodeWriteTests
 		// Scope all: same-run rejection.
 		var sameRunAllRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				const inspected = await logbook.instructions.resetInspect({ scope: "all" });
 				return await logbook.instructions.reset({
@@ -437,11 +450,13 @@ public class CodeModeRunCodeWriteTests
 		// Scope all: cross-turn redemption.
 		var inspectAllRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = """return await logbook.instructions.resetInspect({ scope: "all" });""",
 		});
 		var allToken = Text(inspectAllRaw)["value"]!["confirmationToken"]!.GetValue<string>();
 		var applyAllRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				return await logbook.instructions.reset({
 					scope: "all",
@@ -467,6 +482,7 @@ public class CodeModeRunCodeWriteTests
 
 		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject
 		{
+			["project"] = "test-project",
 			["code"] = $$"""
 				return await logbook.entities.delete({
 					entityId: "{{doomed.Reference}}",
@@ -586,7 +602,7 @@ public class CodeModeRunCodeWriteTests
 			};
 			""";
 
-		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = script });
+		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = script });
 		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
 
 		var payload = Text(raw);

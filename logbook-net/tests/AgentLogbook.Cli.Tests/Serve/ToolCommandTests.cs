@@ -151,8 +151,8 @@ public class ToolCommandTests
 
 		var searchOverview = await RunAsync(workspace, environment, "", "tool", "search_api");
 		var searchPlans = await RunAsync(workspace, environment, "", "tool", "search_api", """{"namespace":"plans","mode":"read"}""");
-		var readScript = JsonSerializer.Serialize(new { code = $$"""const shown = await logbook.entities.show({ reference: "{{issue.Reference}}" }); return shown.entity.title;""" });
-		var writeScript = JsonSerializer.Serialize(new { code = $$"""const updated = await logbook.entities.status({ entityId: "{{issue.Reference}}", status: "in-progress" }); return updated.entity.status;""" });
+		var readScript = JsonSerializer.Serialize(new { project = "test-project", code = $$"""const shown = await logbook.entities.show({ reference: "{{issue.Reference}}" }); return shown.entity.title;""" });
+		var writeScript = JsonSerializer.Serialize(new { project = "test-project", code = $$"""const updated = await logbook.entities.status({ entityId: "{{issue.Reference}}", status: "in-progress" }); return updated.entity.status;""" });
 		var read = await RunAsync(workspace, environment, "", "tool", "run_code_read", readScript);
 		var write = await RunAsync(workspace, environment, "", "tool", "run_code_write", writeScript);
 		var missingCode = await RunAsync(workspace, environment, "", "tool", "run_code_read", "{}");

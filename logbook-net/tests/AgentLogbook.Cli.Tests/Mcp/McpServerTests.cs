@@ -83,14 +83,20 @@ public class McpServerTests
 		var runCodeRead = tools.Single(tool => tool!["name"]!.GetValue<string>() == "run_code_read")!;
 		await Assert.That(runCodeRead["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
 		var runReadProps = runCodeRead["inputSchema"]!["properties"]!.AsObject();
+		await Assert.That(runReadProps.ContainsKey("project")).IsTrue();
 		await Assert.That(runReadProps.ContainsKey("code")).IsTrue();
 		await Assert.That(runReadProps.ContainsKey("timeoutMs")).IsTrue();
+		var runReadRequired = runCodeRead["inputSchema"]!["required"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
+		await Assert.That(runReadRequired).Contains("project").And.Contains("code");
 
 		var runCodeWrite = tools.Single(tool => tool!["name"]!.GetValue<string>() == "run_code_write")!;
 		await Assert.That(runCodeWrite["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsFalse();
 		var runWriteProps = runCodeWrite["inputSchema"]!["properties"]!.AsObject();
+		await Assert.That(runWriteProps.ContainsKey("project")).IsTrue();
 		await Assert.That(runWriteProps.ContainsKey("code")).IsTrue();
 		await Assert.That(runWriteProps.ContainsKey("timeoutMs")).IsTrue();
+		var runWriteRequired = runCodeWrite["inputSchema"]!["required"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
+		await Assert.That(runWriteRequired).Contains("project").And.Contains("code");
 		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
 		await Assert.That(mcp.Error).IsEqualTo(string.Empty);
 	}
@@ -140,10 +146,10 @@ public class McpServerTests
 		await Assert.That(JsonNode.Parse(cliSearchOut.ToString())!.ToJsonString()).IsEqualTo(mcpSearch.ToJsonString());
 
 		var readCode = $$"""const r = await logbook.entities.show({ reference: "{{issue.Reference}}" }); return { ref: r.entity.reference, title: r.entity.title };""";
-		var mcpRead = Text(await codeModeMcp.CallToolAsync("run_code_read", new JsonObject { ["code"] = readCode }));
+		var mcpRead = Text(await codeModeMcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = readCode }));
 		var cliReadOut = new StringWriter();
 		var cliReadExit = await CliApp.RunAsync(
-			["tool", "run_code_read", new JsonObject { ["code"] = readCode }.ToJsonString()],
+			["tool", "run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = readCode }.ToJsonString()],
 			cliReadOut,
 			new StringWriter(),
 			CancellationToken.None,
@@ -159,10 +165,10 @@ public class McpServerTests
 			.IsEqualTo(mcpRead["calls"]![0]!["operation"]!.GetValue<string>());
 
 		var writeCode = $$"""const u = await logbook.entities.status({ entityId: "{{issue.Reference}}", status: "in-progress" }); return u.entity.status;""";
-		var mcpWrite = Text(await codeModeMcp.CallToolAsync("run_code_write", new JsonObject { ["code"] = writeCode }));
+		var mcpWrite = Text(await codeModeMcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = writeCode }));
 		var cliWriteOut = new StringWriter();
 		var cliWriteExit = await CliApp.RunAsync(
-			["tool", "run_code_write", new JsonObject { ["code"] = writeCode }.ToJsonString()],
+			["tool", "run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = writeCode }.ToJsonString()],
 			cliWriteOut,
 			new StringWriter(),
 			CancellationToken.None,
