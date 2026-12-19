@@ -105,13 +105,9 @@ The server accepts only `--project` (or its old name `--project-identity`) with 
 
 ## Code Mode
 
-To replace the individual tracker tools with the three-tool Code Mode surface, start the MCP server with `--code-mode`:
+Code Mode is the default MCP surface (`alog --mcp`). Use `alog --mcp --no-code-mode` to expose the classic individual tools instead.
 
-```sh
-alog --mcp --code-mode
-```
-
-In this mode, `tools/list` returns only `search_api`, `run_code_read`, and `run_code_write`.
+In Code Mode, `tools/list` returns only `search_api`, `run_code_read`, and `run_code_write`.
 
 - `search_api` lists and filters the domain-grouped `logbook.*` JavaScript APIs and their TypeScript input and output types.
 - `run_code_read` runs read-only async JavaScript scripts against `logbook.*`. Requires `project` (a registered project name or a folder path resolved against the project map) and `code`.

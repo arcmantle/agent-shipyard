@@ -205,10 +205,12 @@ internal static partial class SiteRoutes
 		MapProjectMutation(endpoints, authProvider, stores, registry, logger, tenantRouter);
 		MapInstructionRoutes(endpoints, authProvider, stores, registry, logger, toolVersion, tenantRouter);
 		MapOrchestrationStop(endpoints, authProvider, stores, registry, logger, tenantRouter);
+		MapExternalTrackerWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
 
 		MapSearchReads(MapRead);
 		MapProjectReads(MapRead);
 		MapOrchestrationReads(MapRead);
+		MapExternalTrackerReads(MapRead);
 	}
 
 	[LoggerMessage(Level = LogLevel.Error, Message = "Site route {Path} failed.")]

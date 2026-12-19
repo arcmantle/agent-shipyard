@@ -2215,6 +2215,442 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/external-tracker/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads the External-tracker link status for one initiative of the selected project. */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description The initiative ID, reference, or short reference. */
+                    initiative: string;
+                    /** @description The external tracker provider. Defaults to asana. */
+                    provider?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalTrackerLinkShowResult"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Links an initiative to a verified external parent task. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExternalTrackerLinkSiteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalTrackerLinkResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-tracker/relink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Relinks an already linked initiative to a new verified external parent task. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExternalTrackerLinkSiteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalTrackerLinkResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-tracker/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlinks an initiative from an external tracker without modifying the external tracker. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExternalTrackerInitiativeSiteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalTrackerUnlinkResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-tracker/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pushes the initiative Progress summary to its Managed tracker subtask in the external tracker. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExternalTrackerInitiativeSiteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalTrackerProgressPushResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/capability": {
         parameters: {
             query?: never;
@@ -2837,6 +3273,98 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-tracker/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Previews the projected Progress summary for one initiative in dry-run mode without writing to the external tracker. */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description The initiative ID, reference, or short reference. */
+                    initiative: string;
+                    /** @description The external tracker provider. Defaults to asana. */
+                    provider?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExternalTrackerProgressPreviewResult"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteExternalTrackerError"];
                     };
                 };
                 /** @description Internal Server Error */
@@ -3939,6 +4467,68 @@ export interface components {
             epic: components["schemas"]["EntitySummary"];
             initiatives: components["schemas"]["InitiativeRollup"][];
         };
+        ExternalTrackerInitiativeSiteRequest: {
+            initiativeId: string;
+            provider?: null | string;
+        };
+        ExternalTrackerLinkRecord: {
+            id: string;
+            initiativeId: string;
+            initiativeReference: string;
+            provider: string;
+            parentExternalId: string;
+            managedSubtaskId: null | string;
+            lastPushAt: null | string;
+            lastPushHash: null | string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        ExternalTrackerLinkResult: {
+            link: components["schemas"]["ExternalTrackerLinkRecord"];
+            verifiedTask: components["schemas"]["ExternalTrackerVerifiedTask"];
+        };
+        ExternalTrackerLinkShowResult: {
+            linked: boolean;
+            link: null | components["schemas"]["ExternalTrackerLinkRecord"];
+        };
+        ExternalTrackerLinkSiteRequest: {
+            initiativeId: string;
+            target: string;
+            provider?: null | string;
+        };
+        ExternalTrackerProgressPreviewResult: {
+            dryRun: boolean;
+            provider: string;
+            linked: boolean;
+            link: null | components["schemas"]["ExternalTrackerLinkRecord"];
+            summary: components["schemas"]["InitiativeProgressSummary"];
+            htmlNotes: string;
+            contentHash: string;
+            lastUpdatedAt: string;
+        };
+        ExternalTrackerProgressPushResult: {
+            provider: string;
+            link: components["schemas"]["ExternalTrackerLinkRecord"];
+            subtask: components["schemas"]["ExternalTrackerVerifiedTask"];
+            created: boolean;
+            recreated: boolean;
+            completed: boolean;
+            summary: components["schemas"]["InitiativeProgressSummary"];
+            htmlNotes: string;
+            contentHash: string;
+            lastUpdatedAt: string;
+        };
+        ExternalTrackerUnlinkResult: {
+            unlinked: boolean;
+            initiativeId: string;
+            provider: string;
+        };
+        ExternalTrackerVerifiedTask: {
+            gid: string;
+            name: string;
+            completed: boolean;
+            permalinkUrl: null | string;
+        };
         /** Format: binary */
         IFormFile: string;
         InitiativeAdrs: {
@@ -3972,6 +4562,18 @@ export interface components {
         InitiativeFixLink: {
             issue: components["schemas"]["EntityRecord"];
             userStory: components["schemas"]["EntityRecord"];
+        };
+        InitiativeProgressSummary: {
+            initiativeId: string;
+            initiativeReference: string;
+            initiativeShortReference: string;
+            initiativeTitle: string;
+            initiativeStatus: string;
+            counts: components["schemas"]["ProgressSummaryCounts"];
+            done: components["schemas"]["ProgressSummaryIssue"][];
+            inProgressAndBlocked: components["schemas"]["ProgressSummaryIssue"][];
+            remaining: components["schemas"]["ProgressSummaryIssue"][];
+            shouldCompleteSubtask?: boolean;
         };
         InitiativeRollup: {
             initiative: components["schemas"]["EntitySummary"];
@@ -4213,6 +4815,29 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        ProgressSummaryCounts: {
+            /** Format: int32 */
+            activeTotal: number;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: int32 */
+            blocked: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: int32 */
+            deferred: number;
+            /** Format: int32 */
+            inProgressAndBlocked?: number;
+        };
+        ProgressSummaryIssue: {
+            id: string;
+            reference: string;
+            shortReference: string;
+            title: string;
+            status: string;
+        };
         ProjectAdrsResponse: {
             initiativeAdrs: components["schemas"]["InitiativeAdrs"][];
             projectAdrs: components["schemas"]["EntityRecord"][];
@@ -4354,6 +4979,10 @@ export interface components {
         };
         SiteError: {
             error: string;
+        };
+        SiteExternalTrackerError: {
+            error: string;
+            data?: unknown;
         };
         SiteInstructionCatalog: {
             version: string;

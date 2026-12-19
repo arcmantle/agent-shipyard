@@ -119,6 +119,21 @@ public static class CodeModeApiCatalog
 		["OrchestrationRun"] = (
 			"""interface OrchestrationRun { id: string; reference: string; initiativeId: string; initiativeReference: string; status: string; stale: boolean; phase: string; currentWave: number | null; summary: string; stopReason: string | null; hostLabel: string | null; workspaceLabel: string | null; startedBy: string; startedAt: string; lastActivityAt: string; endedAt: string | null; endedBy: string | null; stoppedBy: string | null; subRuns: OrchestrationSubRun[]; }""",
 			["OrchestrationSubRun"]),
+		["ExternalTrackerLink"] = (
+			"""interface ExternalTrackerLink { id: string; initiativeId: string; initiativeReference: string; provider: string; parentExternalId: string; managedSubtaskId: string | null; lastPushAt: string | null; lastPushHash: string | null; createdAt: string; updatedAt: string; }""",
+			[]),
+		["ExternalTrackerVerifiedTask"] = (
+			"""interface ExternalTrackerVerifiedTask { gid: string; name: string; completed: boolean; permalinkUrl: string | null; }""",
+			[]),
+		["ProgressSummaryIssue"] = (
+			"""interface ProgressSummaryIssue { id: string; reference: string; shortReference: string; title: string; status: string; }""",
+			[]),
+		["ProgressSummaryCounts"] = (
+			"""interface ProgressSummaryCounts { activeTotal: number; done: number; inProgress: number; blocked: number; remaining: number; deferred: number; inProgressAndBlocked: number; }""",
+			[]),
+		["InitiativeProgressSummary"] = (
+			"""interface InitiativeProgressSummary { initiativeId: string; initiativeReference: string; initiativeShortReference: string; initiativeTitle: string; initiativeStatus: string; counts: ProgressSummaryCounts; done: ProgressSummaryIssue[]; inProgressAndBlocked: ProgressSummaryIssue[]; remaining: ProgressSummaryIssue[]; shouldCompleteSubtask: boolean; }""",
+			["ProgressSummaryCounts", "ProgressSummaryIssue"]),
 	};
 
 	public static IReadOnlyList<CodeModeApiOperation> Operations { get; } =
@@ -226,6 +241,18 @@ public static class CodeModeApiCatalog
 			"interface PreviewIssueBreakdownInput { draftId: string; }",
 			"interface PreviewIssueBreakdownResult { draft: IssueBreakdownDraft; }",
 			["IssueBreakdownDraft"]),
+		Op("entities", "asanaShow", ModeRead, "asana_show",
+			"Show the current Asana External-tracker link for an initiative without calling Asana.",
+			"logbook.entities.asanaShow(input: AsanaShowInput): Promise<AsanaShowResult>",
+			"interface AsanaShowInput { initiativeId: string; }",
+			"interface AsanaShowResult { linked: boolean; link: ExternalTrackerLink | null; }",
+			["ExternalTrackerLink"]),
+		Op("entities", "asanaPreview", ModeRead, "asana_preview",
+			"Preview the rendered Asana Progress summary and html_notes for an initiative in dry-run mode without sending any requests to Asana.",
+			"logbook.entities.asanaPreview(input: AsanaPreviewInput): Promise<AsanaPreviewResult>",
+			"interface AsanaPreviewInput { initiativeId: string; }",
+			"interface AsanaPreviewResult { dryRun: boolean; provider: string; linked: boolean; link: ExternalTrackerLink | null; summary: InitiativeProgressSummary; htmlNotes: string; contentHash: string; lastUpdatedAt: string; }",
+			["ExternalTrackerLink", "InitiativeProgressSummary"]),
 
 		// ---- entities (write) ----
 		Op("entities", "create", ModeWrite, "resource_create",
@@ -312,6 +339,30 @@ public static class CodeModeApiCatalog
 			"interface BodyBackfillInput { confirmationToken: string; kinds?: EntityKind[]; force?: boolean; }",
 			"type BodyBackfillResult = Record<string, unknown>;",
 			["EntityKind"]),
+		Op("entities", "asanaLink", ModeWrite, "asana_link",
+			"Link an initiative to a verified parent Asana task by URL or raw GID without modifying the parent task.",
+			"logbook.entities.asanaLink(input: AsanaLinkInput): Promise<AsanaLinkResult>",
+			"interface AsanaLinkInput { initiativeId: string; target: string; }",
+			"interface AsanaLinkResult { link: ExternalTrackerLink; verifiedTask: ExternalTrackerVerifiedTask; }",
+			["ExternalTrackerLink", "ExternalTrackerVerifiedTask"]),
+		Op("entities", "asanaRelink", ModeWrite, "asana_relink",
+			"Explicitly relink an already linked initiative to a new verified parent Asana task by URL or raw GID.",
+			"logbook.entities.asanaRelink(input: AsanaRelinkInput): Promise<AsanaLinkResult>",
+			"interface AsanaRelinkInput { initiativeId: string; target: string; }",
+			"interface AsanaLinkResult { link: ExternalTrackerLink; verifiedTask: ExternalTrackerVerifiedTask; }",
+			["ExternalTrackerLink", "ExternalTrackerVerifiedTask"]),
+		Op("entities", "asanaUnlink", ModeWrite, "asana_unlink",
+			"Remove only the Asana External-tracker link record in Logbook without modifying Asana.",
+			"logbook.entities.asanaUnlink(input: AsanaUnlinkInput): Promise<AsanaUnlinkResult>",
+			"interface AsanaUnlinkInput { initiativeId: string; }",
+			"interface AsanaUnlinkResult { unlinked: boolean; initiativeId: string; provider: string; }",
+			[]),
+		Op("entities", "asanaPush", ModeWrite, "asana_push",
+			"Push an initiative's Progress summary on demand to its Managed tracker subtask in Asana with 404 recreation and completion-state sync.",
+			"logbook.entities.asanaPush(input: AsanaPushInput): Promise<AsanaPushResult>",
+			"interface AsanaPushInput { initiativeId: string; }",
+			"interface AsanaPushResult { provider: string; link: ExternalTrackerLink; subtask: ExternalTrackerVerifiedTask; created: boolean; recreated: boolean; completed: boolean; summary: InitiativeProgressSummary; htmlNotes: string; contentHash: string; lastUpdatedAt: string; }",
+			["ExternalTrackerLink", "ExternalTrackerVerifiedTask", "InitiativeProgressSummary"]),
 
 		// ---- plans (read) ----
 		Op("plans", "preview", ModeRead, "plan_preview",

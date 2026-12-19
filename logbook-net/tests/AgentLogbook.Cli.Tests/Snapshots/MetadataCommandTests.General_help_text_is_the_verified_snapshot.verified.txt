@@ -3,46 +3,56 @@ alog
 Structured workflow CLI for shared context, initiatives, PRDs, user stories, ADRs, and issues.
 
 Commands:
-  sql                  Run a read-only SQL query against the active local PostgreSQL database.
-  init                 Initialize the local data store.
-  current-tenant       Show which tenant the CLI would use from the current workspace.
-  tenant add           Create and register a new local tenant with its own PostgreSQL database.
-  tenant list          List all registered local tenants, their databases, and their state.
-  tenant remove        Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.
-  tenant copy          Copy a project, or a whole tenant, from one local tenant to another.
-  project add          Add a folder to a project in the project map. A new name makes a new project entry.
-  project bind         Bind an existing project in the project map to a registered local tenant.
-  project list         List the projects of the project map and their folders.
-  project remove       Remove a folder from a project, or a whole project, from the project map.
-  project delete       Delete all records of one project from one local tenant database in two steps.
-  project block        Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.
-  project unblock      Remove a folder from the block list.
-  settings get         Show one user setting, or all of them.
-  settings set         Change one user setting.
-  backup git           Run the Git mirror now: copy all projects to your private Git repository.
-  backup git set       Set the Git repository and the daily time of the local data mirror.
-  backup git status    Show the Git mirror settings and the result of the last run.
-  auth list            List saved logins in switching order and mark the active saved login.
-  auth login           Discover a remote service's Entra configuration and create or refresh a named saved login.
-  auth logout          Remove a remote saved login.
-  auth status          Show the active saved login and its destination and identity details.
-  auth switch          Activate a named saved login or advance to the next saved login.
-  cloud migrate        Move the whole local tenant into the empty tenant of the active remote saved login.
-  import-legacy        Import the data of the old SQLite tool into the empty tenant of the active login.
-  export               Export a project archive, or an initiative Markdown report.
-  import               Restore a project archive to an empty destination.
-  start                Start the Local API host and the live site in the background.
-  stop                 Stop the Local API host and the live site.
-  status               Show whether the Local API host and the live site run.
-  kanban               Open the Kanban board in the browser, or run or stop its local server.
-  orchestration list   List active and recent orchestration runs for the current project.
-  orchestration stop   Execute a tracker-only stop for a running orchestration run and close its open sub-runs.
-  plugin install       Write the local Agent Logbook plugin that the installed tool generates.
-  plugin export        Write the Agent Logbook plugin into a git repository, or check that the files there are current.
-  instruction propose  Propose your local skill, agent and fragment changes to the upstream repository as a pull request.
-  help                 Show general or command-specific help.
-  schema               Show machine-discoverable workflow schema and relation rules.
-  capabilities         Show combined help and schema data in one discovery payload.
+  sql                      Run a read-only SQL query against the active local PostgreSQL database.
+  init                     Initialize the local data store.
+  current-tenant           Show which tenant the CLI would use from the current workspace.
+  tenant add               Create and register a new local tenant with its own PostgreSQL database.
+  tenant list              List all registered local tenants, their databases, and their state.
+  tenant remove            Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.
+  tenant copy              Copy a project, or a whole tenant, from one local tenant to another.
+  project add              Add a folder to a project in the project map. A new name makes a new project entry.
+  project bind             Bind an existing project in the project map to a registered local tenant.
+  project list             List the projects of the project map and their folders.
+  project remove           Remove a folder from a project, or a whole project, from the project map.
+  project delete           Delete all records of one project from one local tenant database in two steps.
+  project move-initiative  Move one or more initiatives and their full subtrees to another project.
+  project block            Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.
+  project unblock          Remove a folder from the block list.
+  settings get             Show one user setting, or all of them.
+  settings set             Change one user setting.
+  backup git               Run the Git mirror now: copy all projects to your private Git repository.
+  backup git set           Set the Git repository and the daily time of the local data mirror.
+  backup git status        Show the Git mirror settings and the result of the last run.
+  auth list                List saved logins in switching order and mark the active saved login.
+  auth login               Discover a remote service's Entra configuration and create or refresh a named saved login.
+  auth logout              Remove a remote saved login.
+  auth status              Show the active saved login and its destination and identity details.
+  auth switch              Activate a named saved login or advance to the next saved login.
+  asana token set          Save the local Asana Personal Access Token credential file.
+  asana token status       Show whether an Asana Personal Access Token is configured and which source is active.
+  asana token clear        Remove the local Asana Personal Access Token credential file.
+  asana link               Link a Logbook initiative to a verified parent Asana task by URL or GID.
+  asana relink             Explicitly relink an already linked initiative to a new verified parent Asana task.
+  asana show               Show the current Asana External-tracker link for an initiative.
+  asana unlink             Remove the Asana External-tracker link record in Logbook without modifying Asana.
+  asana preview            Preview the rendered Asana Progress summary and html_notes for an initiative in dry-run mode without writing to Asana.
+  asana push               Push an initiative's Progress summary on demand to its Managed tracker subtask in Asana.
+  cloud migrate            Move the whole local tenant into the empty tenant of the active remote saved login.
+  import-legacy            Import the data of the old SQLite tool into the empty tenant of the active login.
+  export                   Export a project archive, or an initiative Markdown report.
+  import                   Restore a project archive to an empty destination.
+  start                    Start the Local API host and the live site in the background.
+  stop                     Stop the Local API host and the live site.
+  status                   Show whether the Local API host and the live site run.
+  kanban                   Open the Kanban board in the browser, or run or stop its local server.
+  orchestration list       List active and recent orchestration runs for the current project.
+  orchestration stop       Execute a tracker-only stop for a running orchestration run and close its open sub-runs.
+  plugin install           Write the local Agent Logbook plugin that the installed tool generates.
+  plugin export            Write the Agent Logbook plugin into a git repository, or check that the files there are current.
+  instruction propose      Propose your local skill, agent and fragment changes to the upstream repository as a pull request.
+  help                     Show general or command-specific help.
+  schema                   Show machine-discoverable workflow schema and relation rules.
+  capabilities             Show combined help and schema data in one discovery payload.
 
 Global options:
   --json             Print machine-readable JSON.

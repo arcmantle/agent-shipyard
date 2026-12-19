@@ -19,7 +19,7 @@ Your job is to keep work anchored to the active `agent-logbook` record instead o
 
 ## Required Workflow
 
-1. If the user prompt includes an `ISS` id, load `entity_show`, `relation_query`, and `context_show` for that issue. Use the `agent-logbook` MCP tools or `alog tool <name>`: both are equal.
+1. If the user prompt includes an `ISS` id, load the issue metadata, relations, and context in one `run_code_read` call using `Promise.all` (`logbook.entities.show`, `logbook.relations.query`, and `logbook.context.show`). Prefer the `agent-logbook` MCP Code Mode tools (`run_code_read`, `run_code_write`, and `search_api`) whenever MCP is available; use `alog tool <name>` only when MCP is not available.
 2. Read that issue context before proposing or making code changes.
 3. Keep the plan and edits scoped to the issue's stated outcome, dependencies, and terminology.
 4. Before the first edit, identify one local hypothesis and one cheap discriminating check.

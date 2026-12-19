@@ -126,37 +126,32 @@ export const instructionsStyles = [markdownProseStyles, issueBrowserTypographySt
 		right: 24px;
 	}
 	.item-actions {
-		position: relative;
 		flex-shrink: 0;
 	}
-	.set-actions summary, .item-actions summary {
+	.actions-trigger {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		box-sizing: border-box;
 		width: 40px;
 		height: 40px;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--surface);
-		cursor: pointer;
-		list-style: none;
+		padding: 0;
 	}
-	.set-actions summary::-webkit-details-marker, .item-actions summary::-webkit-details-marker {
-		display: none;
+	.actions-menu {
+		display: flex;
+		flex-direction: column;
+		padding: 4px;
+		gap: 4px;
 	}
-	.set-actions summary:focus-visible, .item-actions summary:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-	.set-actions button, .item-actions button {
-		position: absolute;
-		z-index: 2;
-		top: 44px;
-		right: 0;
+	.actions-menu button {
 		display: flex;
 		width: max-content;
 		max-width: calc(100vw - 48px);
+		border-color: transparent;
+		background: transparent;
+	}
+	.actions-menu button:hover:not(:disabled) {
+		background: var(--surface-muted);
 	}
 	input {
 		box-sizing: border-box;

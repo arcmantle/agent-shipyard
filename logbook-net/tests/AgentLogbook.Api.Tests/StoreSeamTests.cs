@@ -60,6 +60,8 @@ public class StoreSeamTests
 		public ITenantAdmin Tenants { get; } = DispatchProxy.Create<ITenantAdmin, UnusedStore>();
 
 		public IOrchestrationStore Orchestrations { get; } = DispatchProxy.Create<IOrchestrationStore, UnusedStore>();
+
+		public IExternalTrackerLinkStore ExternalTrackerLinks { get; } = DispatchProxy.Create<IExternalTrackerLinkStore, UnusedStore>();
 	}
 
 	[Test]

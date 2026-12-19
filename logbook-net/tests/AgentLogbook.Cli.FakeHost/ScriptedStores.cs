@@ -15,6 +15,7 @@ public sealed class ScriptedStores : ILogbookStores
 		(Instructions, InstructionScript) = ScriptedStore.Create<IInstructionStore>();
 		(Tenants, TenantScript) = ScriptedStore.Create<ITenantAdmin>();
 		(Orchestrations, OrchestrationScript) = ScriptedStore.Create<IOrchestrationStore>();
+		(ExternalTrackerLinks, ExternalTrackerLinkScript) = ScriptedStore.Create<IExternalTrackerLinkStore>();
 		(DirectQuery, DirectQueryScript) = ScriptedStore.Create<IDirectQueryStore>();
 
 		// Every command that reads the login tenant opens the workspace first: answer it with one fixed project.
@@ -44,6 +45,8 @@ public sealed class ScriptedStores : ILogbookStores
 
 	public IOrchestrationStore Orchestrations { get; }
 
+	public IExternalTrackerLinkStore ExternalTrackerLinks { get; }
+
 	public IDirectQueryStore DirectQuery { get; }
 
 	public ScriptedStore<IEntityStore> EntityScript { get; }
@@ -61,6 +64,8 @@ public sealed class ScriptedStores : ILogbookStores
 	public ScriptedStore<ITenantAdmin> TenantScript { get; }
 
 	public ScriptedStore<IOrchestrationStore> OrchestrationScript { get; }
+
+	public ScriptedStore<IExternalTrackerLinkStore> ExternalTrackerLinkScript { get; }
 
 	public ScriptedStore<IDirectQueryStore> DirectQueryScript { get; }
 }

@@ -146,3 +146,19 @@ internal sealed record OrchestrationStopResponse(ProjectChangeEvent Event, Orche
 internal sealed record SiteOrchestrationError(
 	string Error,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Data = null);
+
+/// <summary>The body of <c>POST /api/external-tracker/link</c> and <c>POST /api/external-tracker/relink</c>.</summary>
+internal sealed record ExternalTrackerLinkSiteRequest(
+	string InitiativeId,
+	string Target,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
+
+/// <summary>The body of <c>POST /api/external-tracker/unlink</c> and <c>POST /api/external-tracker/push</c>.</summary>
+internal sealed record ExternalTrackerInitiativeSiteRequest(
+	string InitiativeId,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
+
+/// <summary>The body of HTTP 409 or 422 for External-tracker sync routes.</summary>
+internal sealed record SiteExternalTrackerError(
+	string Error,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Data = null);

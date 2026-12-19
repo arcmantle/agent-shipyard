@@ -12,4 +12,5 @@ export * from "./components/code-editor.js";
 export * from "./components/themes-tab.js";
 export * from "./components/backgrounds-tab.js";
 export * from "./components/canvas-tab.js";
+export * from "./components/popover.js";
 export * from "./components/theme-studio.js";

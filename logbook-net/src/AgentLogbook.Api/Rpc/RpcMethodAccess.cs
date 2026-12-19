@@ -132,6 +132,12 @@ public static class RpcMethodAccess
 		["finishOrchestrationSubRun"] = RpcAccess.Write,
 		["getOrchestrationRun"] = RpcAccess.Read,
 		["listOrchestrationRuns"] = RpcAccess.Read,
+		["linkExternalTracker"] = RpcAccess.Write,
+		["relinkExternalTracker"] = RpcAccess.Write,
+		["getExternalTrackerLink"] = RpcAccess.Read,
+		["unlinkExternalTracker"] = RpcAccess.Write,
+		["previewExternalTrackerProgress"] = RpcAccess.Read,
+		["pushExternalTrackerProgress"] = RpcAccess.Write,
 		["withAuthenticatedIdentity"] = RpcAccess.Read,
 		["close"] = RpcAccess.Read,
 	};

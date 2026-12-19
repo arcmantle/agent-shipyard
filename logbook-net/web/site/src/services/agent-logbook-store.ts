@@ -5,7 +5,7 @@ import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayo
 import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
-import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type ViewMode } from "../models.js";
+import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type ViewMode } from "../models.js";
 
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const SHORT_CODE_LENGTH = 6;
@@ -127,6 +127,14 @@ type CachedProjectOrchestrationRuns = {
 };
 type OrchestrationRunsApiResponse = OrchestrationRunsResponse | { kind: "unavailable" };
 type OrchestrationRunApiResponse = OrchestrationRunRecord | { kind: "unavailable" };
+export type CachedExternalTrackerLink = {
+	data: ExternalTrackerLinkShowResult | null;
+	error: string | null;
+	loading: boolean;
+	stale?: boolean;
+};
+type ExternalTrackerLinkShowApiResponse = ExternalTrackerLinkShowResult | { kind: "unavailable" };
+type ExternalTrackerProgressPreviewApiResponse = ExternalTrackerProgressPreviewResult | { kind: "unavailable" };
 type CachedPlanEntryPage = {
 	data: PlanEntryPage | null;
 	error: string | null;
@@ -162,8 +170,8 @@ type PersonalInstructionCatalog = InstructionCatalog & {
 	owner: { type: "local" } | { type: "cloud"; tenantId: string; userId: string };
 };
 
-const INITIATIVE_TABS: readonly InitiativeTab[] = ["overview", "runs", "issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph"];
-const DEFERRED_INITIATIVE_TABS = INITIATIVE_TABS.filter((tab): tab is Exclude<InitiativeTab, "overview" | "runs"> => tab !== "overview" && tab !== "runs");
+const INITIATIVE_TABS: readonly InitiativeTab[] = ["overview", "runs", "issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph", "integrations"];
+const DEFERRED_INITIATIVE_TABS = INITIATIVE_TABS.filter((tab): tab is Exclude<InitiativeTab, "overview" | "runs" | "integrations"> => tab !== "overview" && tab !== "runs" && tab !== "integrations");
 
 type NestedRouteTarget = { scopeRef?: string } & (
 	| { type: "context"; id: null }
@@ -231,7 +239,7 @@ function relationsFromEntityDetails(details: EntityDetails): Relation[] {
 	];
 }
 
-function affectedInitiativeTabs(event: ProjectChangeEvent): Set<Exclude<InitiativeTab, "overview" | "runs">> {
+function affectedInitiativeTabs(event: ProjectChangeEvent): Set<Exclude<InitiativeTab, "overview" | "runs" | "integrations">> {
 	if (event.category === "relation") {
 		return new Set(["issues", "plans", "prds", "adrs", "context", "userStories", "debt", "graph"]);
 	}
@@ -245,7 +253,7 @@ function affectedInitiativeTabs(event: ProjectChangeEvent): Set<Exclude<Initiati
 		return new Set();
 	}
 
-	const tabByKind: Record<string, Exclude<InitiativeTab, "overview" | "runs">> = {
+	const tabByKind: Record<string, Exclude<InitiativeTab, "overview" | "runs" | "integrations">> = {
 		adr: "adrs",
 		debt: "debt",
 		issue: "issues",
@@ -637,6 +645,7 @@ export class AgentLogbookStore {
 	public projectOrchestrationRunsCache = signal<CachedProjectOrchestrationRuns>({ data: null, error: null, loading: false });
 	public initiativeOrchestrationRunsCache = signal<Map<string, CachedProjectOrchestrationRuns>>(new Map());
 	public stoppingOrchestrationRunIds = signal<ReadonlySet<string>>(new Set());
+	public externalTrackerLinksCache = signal<Map<string, CachedExternalTrackerLink>>(new Map());
 	public planEntryPages = signal<Map<string, CachedPlanEntryPage>>(new Map());
 	public issueCommentPages = signal<Map<string, CachedIssueCommentPage>>(new Map());
 	public initiativeDetails = signal<Map<string, CachedInitiativeDetail>>(new Map());
@@ -1880,6 +1889,27 @@ export class AgentLogbookStore {
 		this.activeRootTab.set(tab);
 	}
 
+	protected loadActiveSectionData(section: ConsoleSection) {
+		if (this.selectedProjectId.get() && this.projectSummary.get() === null && this.snapshot.get() === null) {
+			this.syncLabel.set("connecting");
+			void this.reloadProjectSummary().catch((error) => {
+				this.errorMessage.set(error instanceof Error ? error.message : String(error));
+				this.syncLabel.set("project unavailable");
+			});
+		}
+		if (section === "adrs") {
+			void this.loadProjectAdrs();
+		} else if (section === "debt") {
+			void this.loadProjectDebt();
+		} else if (section === "context") {
+			void this.loadProjectContext();
+		} else if (section === "graph") {
+			void this.loadProjectGraph();
+		} else if (section === "orchestration") {
+			void this.loadProjectOrchestrationRuns();
+		}
+	}
+
 	public selectSection(section: ConsoleSection) {
 		if (!this.allowInstructionNavigation(() => this.selectSection(section))) return;
 		this.activeSection.set(section);
@@ -1893,17 +1923,7 @@ export class AgentLogbookStore {
 		this.activePage.set("list");
 		this.ensureLiveUpdates();
 		this.writeRoute(this.currentRoute());
-		if (section === "adrs") {
-			void this.loadProjectAdrs();
-		} else if (section === "debt") {
-			void this.loadProjectDebt();
-		} else if (section === "context") {
-			void this.loadProjectContext();
-		} else if (section === "graph") {
-			void this.loadProjectGraph();
-		} else if (section === "orchestration") {
-			void this.loadProjectOrchestrationRuns();
-		}
+		this.loadActiveSectionData(section);
 	}
 
 	public setContextTab(tab: ContextPageTab) {
@@ -1952,6 +1972,10 @@ export class AgentLogbookStore {
 			void this.loadInitiativeOrchestrationRuns(initiativeId);
 			return;
 		}
+		if (tab === "integrations") {
+			void this.loadExternalTrackerLink(initiativeId);
+			return;
+		}
 		if (tab !== "overview" && this.projectSummaryInitiatives.get().some((rollup) => rollup.initiative.id === initiativeId)) {
 			void this.loadInitiativeTab(initiativeId, tab);
 		}
@@ -1964,6 +1988,10 @@ export class AgentLogbookStore {
 	public async retryInitiativeTab(initiativeId: string, tab: Exclude<InitiativeTab, "overview">) {
 		if (tab === "runs") {
 			await this.loadInitiativeOrchestrationRuns(initiativeId, true);
+			return;
+		}
+		if (tab === "integrations") {
+			await this.loadExternalTrackerLink(initiativeId, true);
 			return;
 		}
 		await this.loadInitiativeTab(initiativeId, tab, true);
@@ -2216,7 +2244,10 @@ export class AgentLogbookStore {
 	}
 
 	public toggleMaster() {
-		const masterCollapsed = !this.masterCollapsed.get();
+		this.setMasterCollapsed(!this.masterCollapsed.get());
+	}
+
+	public setMasterCollapsed(masterCollapsed: boolean) {
 		this.masterCollapsedOverride.set(masterCollapsed);
 		writeShellLayout({ masterCollapsed });
 	}
@@ -2402,7 +2433,18 @@ export class AgentLogbookStore {
 
 	public async selectProject(projectId: string, options: { preserveGlobalSearch?: boolean } = {}) {
 		const tenantId = this.selectedTenant.get();
-		if (!tenantId || !projectId || projectId === this.selectedProjectId.get()) {
+		if (!tenantId || !projectId) {
+			return;
+		}
+		if (projectId === this.selectedProjectId.get()) {
+			const page = this.activePage.get();
+			if (page === "instructions" || page === "themes") {
+				if (!this.allowInstructionNavigation(() => { void this.selectProject(projectId, options); })) return;
+				this.activePage.set("list");
+				this.ensureLiveUpdates();
+				this.writeRoute(this.currentRoute());
+				this.loadActiveSectionData(this.activeSection.get());
+			}
 			return;
 		}
 		if (!this.allowInstructionNavigation(() => { void this.selectProject(projectId, options); })) return;
@@ -3397,10 +3439,11 @@ export class AgentLogbookStore {
 		}
 		if (tab === "runs" && this.initTab.get() === "runs") {
 			await this.loadInitiativeOrchestrationRuns(initiativeId);
-		} else if (tab !== "overview" && tab !== "runs" && this.initTab.get() === tab) {
+		} else if (tab !== "overview" && tab !== "runs" && tab !== "integrations" && this.initTab.get() === tab) {
 			await this.loadInitiativeTab(initiativeId, tab);
 		}
 		if (this.selectedInitiativeId.get() === initiativeId) {
+			void this.loadExternalTrackerLink(initiativeId);
 			this.startInitiativeTabPrefetch(initiativeId);
 		}
 	}
@@ -3675,6 +3718,209 @@ export class AgentLogbookStore {
 		this.initiativeOrchestrationRunsCache.set(next);
 	}
 
+	public externalTrackerLinkForInitiative(initiativeId: string): CachedExternalTrackerLink | undefined {
+		return this.externalTrackerLinksCache.get().get(initiativeId);
+	}
+
+	protected setExternalTrackerLinkCache(initiativeId: string, entry: CachedExternalTrackerLink) {
+		const next = new Map(this.externalTrackerLinksCache.get());
+		next.set(initiativeId, entry);
+		this.externalTrackerLinksCache.set(next);
+	}
+
+	protected async readExternalTrackerError(response: Response, fallback: string): Promise<string> {
+		const text = await response.text();
+		if (text.trim().length > 0) {
+			try {
+				const parsed = JSON.parse(text) as { error?: string };
+				if (typeof parsed.error === "string" && parsed.error.trim().length > 0) {
+					return parsed.error.trim();
+				}
+			} catch {
+				// Fall back to the plain-text response body below.
+			}
+			return text.trim();
+		}
+		return `${fallback} (${response.status}).`;
+	}
+
+	public async loadExternalTrackerLink(
+		initiativeId: string,
+		force = false,
+		provider = "asana"
+	): Promise<ExternalTrackerLinkShowResult | null> {
+		const cached = this.externalTrackerLinksCache.get().get(initiativeId);
+		if (cached?.loading || (!force && cached?.data && !cached.stale)) {
+			return cached?.data ?? null;
+		}
+
+		const tenantId = this.selectedTenant.get();
+		const projectId = this.selectedProjectId.get();
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: cached?.data ?? null,
+			error: null,
+			loading: true,
+			stale: cached?.stale
+		});
+		try {
+			const response = await this.fetchWithTenant(
+				this.buildTenantScopedPath(
+					`/api/external-tracker/link?initiative=${encodeURIComponent(initiativeId)}&provider=${encodeURIComponent(provider)}`
+				),
+				{ cache: "no-store" }
+			);
+			if (!response.ok) {
+				throw new Error(await this.readExternalTrackerError(response, "Could not load External-tracker link"));
+			}
+
+			const payload = (await response.json()) as ExternalTrackerLinkShowApiResponse;
+			const result: ExternalTrackerLinkShowResult = "linked" in payload
+				? payload
+				: { link: null, linked: false };
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				this.setExternalTrackerLinkCache(initiativeId, { data: result, error: null, loading: false });
+			}
+			return result;
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const current = this.externalTrackerLinksCache.get().get(initiativeId);
+				this.setExternalTrackerLinkCache(initiativeId, {
+					data: current?.data ?? cached?.data ?? null,
+					error: message,
+					loading: false,
+					stale: current?.stale ?? cached?.stale
+				});
+			}
+			return null;
+		}
+	}
+
+	public async linkExternalTracker(
+		initiativeId: string,
+		target: string,
+		provider = "asana"
+	): Promise<ExternalTrackerLinkResult> {
+		const payload: ExternalTrackerLinkSiteRequest = { initiativeId, provider, target };
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/external-tracker/link"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not link Asana task"));
+		}
+
+		const result = (await response.json()) as ExternalTrackerLinkResult;
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: { link: result.link, linked: true },
+			error: null,
+			loading: false
+		});
+		return result;
+	}
+
+	public async relinkExternalTracker(
+		initiativeId: string,
+		target: string,
+		provider = "asana"
+	): Promise<ExternalTrackerLinkResult> {
+		const payload: ExternalTrackerLinkSiteRequest = { initiativeId, provider, target };
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/external-tracker/relink"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not relink Asana task"));
+		}
+
+		const result = (await response.json()) as ExternalTrackerLinkResult;
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: { link: result.link, linked: true },
+			error: null,
+			loading: false
+		});
+		return result;
+	}
+
+	public async unlinkExternalTracker(
+		initiativeId: string,
+		provider = "asana"
+	): Promise<ExternalTrackerUnlinkResult> {
+		const payload: ExternalTrackerInitiativeSiteRequest = { initiativeId, provider };
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/external-tracker/unlink"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not unlink Asana task"));
+		}
+
+		const result = (await response.json()) as ExternalTrackerUnlinkResult;
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: { link: null, linked: false },
+			error: null,
+			loading: false
+		});
+		return result;
+	}
+
+	public async previewExternalTrackerProgress(
+		initiativeId: string,
+		provider = "asana"
+	): Promise<ExternalTrackerProgressPreviewResult> {
+		const response = await this.fetchWithTenant(
+			this.buildTenantScopedPath(
+				`/api/external-tracker/preview?initiative=${encodeURIComponent(initiativeId)}&provider=${encodeURIComponent(provider)}`
+			),
+			{ cache: "no-store" }
+		);
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not preview Progress summary"));
+		}
+
+		const payload = (await response.json()) as ExternalTrackerProgressPreviewApiResponse;
+		if (!("dryRun" in payload)) {
+			throw new Error("Initiative is not available in the selected project.");
+		}
+
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: { link: payload.link, linked: payload.linked },
+			error: null,
+			loading: false
+		});
+		return payload;
+	}
+
+	public async pushExternalTrackerProgress(
+		initiativeId: string,
+		provider = "asana"
+	): Promise<ExternalTrackerProgressPushResult> {
+		const payload: ExternalTrackerInitiativeSiteRequest = { initiativeId, provider };
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/external-tracker/push"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not push Progress summary to Asana"));
+		}
+
+		const result = (await response.json()) as ExternalTrackerProgressPushResult;
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: { link: result.link, linked: true },
+			error: null,
+			loading: false
+		});
+		return result;
+	}
+
 	protected async loadProjectRecordData(
 		path: string,
 		cache: { get(): CachedProjectRecordData; set(value: CachedProjectRecordData): void },
@@ -3839,7 +4085,7 @@ export class AgentLogbookStore {
 		this.initiativeDetails.set(details);
 	}
 
-	protected async loadInitiativeTab(initiativeId: string, tab: Exclude<InitiativeTab, "overview" | "runs">, force = false) {
+	protected async loadInitiativeTab(initiativeId: string, tab: Exclude<InitiativeTab, "overview" | "runs" | "integrations">, force = false) {
 		const cacheKey = this.initiativeTabCacheKey(initiativeId, tab);
 		const cached = this.initiativeTabs.get().get(cacheKey);
 		if (cached?.loading || (!force && cached?.data && !cached.stale)) {
@@ -4034,6 +4280,7 @@ export class AgentLogbookStore {
 		this.projectGraphCache.set({ data: null, error: null, loading: false });
 		this.projectOrchestrationRunsCache.set({ data: null, error: null, loading: false });
 		this.initiativeOrchestrationRunsCache.set(new Map());
+		this.externalTrackerLinksCache.set(new Map());
 		this.pendingProjectOrchestrationRefresh = false;
 		this.pendingInitiativeOrchestrationRefresh.clear();
 		this.planEntryPages.set(new Map());
@@ -4312,7 +4559,7 @@ export class AgentLogbookStore {
 			}
 
 			for (const [cacheKey, cached] of this.initiativeTabs.get()) {
-				const tab = cacheKey.slice(`${initiativeId}:`.length) as Exclude<InitiativeTab, "overview" | "runs">;
+				const tab = cacheKey.slice(`${initiativeId}:`.length) as Exclude<InitiativeTab, "overview" | "runs" | "integrations">;
 				if (cacheKey.startsWith(`${initiativeId}:`) && affectedTabs.has(tab)) {
 					this.setInitiativeTabCache(cacheKey, { ...cached, stale: true });
 					handled = true;
@@ -4320,7 +4567,7 @@ export class AgentLogbookStore {
 			}
 
 			const currentTab = this.initTab.get();
-			if (this.selectedInitiativeId.get() === initiativeId && currentTab !== "overview" && currentTab !== "runs" && affectedTabs.has(currentTab)) {
+			if (this.selectedInitiativeId.get() === initiativeId && currentTab !== "overview" && currentTab !== "runs" && currentTab !== "integrations" && affectedTabs.has(currentTab)) {
 				void this.loadInitiativeTab(initiativeId, currentTab, true);
 				handled = true;
 			}

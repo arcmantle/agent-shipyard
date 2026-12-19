@@ -116,6 +116,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public StoreScript<IOrchestrationStore> Orchestration { get; } = new();
 
+	public StoreScript<IExternalTrackerLinkStore> ExternalTrackerLink { get; } = new();
+
 	IEntityStore ILogbookStores.Entities => Entity.Store;
 
 	ICanonicalChainStore ILogbookStores.CanonicalChains => Chains.Store;
@@ -131,6 +133,8 @@ internal sealed class FakeStores : ILogbookStores
 	ITenantAdmin ILogbookStores.Tenants => Tenant.Store;
 
 	IOrchestrationStore ILogbookStores.Orchestrations => Orchestration.Store;
+
+	IExternalTrackerLinkStore ILogbookStores.ExternalTrackerLinks => ExternalTrackerLink.Store;
 }
 
 /// <summary>Reads a value of the wire from JSON. A member that the JSON leaves out has its default, so a test names only the members that it needs.</summary>
@@ -150,7 +154,8 @@ internal static class TestApi
 		IAuthProvider? auth = null,
 		string toolVersion = ToolVersion,
 		RpcMethodRegistry? rpc = null,
-		Func<CancellationToken, Task>? readiness = null) =>
+		Func<CancellationToken, Task>? readiness = null,
+		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null) =>
 		ApiHost.StartAsync(new ApiHostOptions
 		{
 			AuthProvider = auth ?? LocalNoAuthProvider.Enable(user),
@@ -158,6 +163,7 @@ internal static class TestApi
 			ToolVersion = toolVersion,
 			ListenAddress = IPAddress.Loopback,
 			Rpc = rpc,
+			AsanaClient = asanaClient,
 			ReadinessCheck = readiness,
 		});
 

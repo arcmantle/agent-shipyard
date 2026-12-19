@@ -38,4 +38,5 @@ public sealed class RoutingLogbookStores : ILogbookStores
 	public IInstructionStore Instructions => Current().Instructions;
 	public ITenantAdmin Tenants => Current().Tenants;
 	public IOrchestrationStore Orchestrations => Current().Orchestrations;
+	public IExternalTrackerLinkStore ExternalTrackerLinks => Current().ExternalTrackerLinks;
 }

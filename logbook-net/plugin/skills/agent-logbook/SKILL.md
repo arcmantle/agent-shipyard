@@ -15,7 +15,7 @@ Do not start this skill only because the repository uses `agent-logbook`. Start 
 
 ## What to do
 
-Start from the named recipes in the shared operating contract before you guess. Each recipe specifies the tool, the required input fields, and the exact CLI command. Run a recipe with its MCP tool or with `alog tool`: the two are equal. When MCP is available, you can use its tool names, descriptions, and typed inputs to validate the recipe against the running server.
+Start from the named recipes in the shared operating contract before you guess. Each recipe specifies the `logbook.*` Code Mode call for `run_code_read` or `run_code_write`, its required input fields, and the `alog tool` fallback. Always prefer the `agent-logbook` MCP Code Mode tools (`run_code_read`, `run_code_write`, and `search_api`) when MCP is available. Use `search_api` to check full TypeScript signatures when needed. Use `alog tool` only when MCP is not available.
 
 Once you have this information, act. Do not keep explaining the task to yourself. Match the task to the smallest tracker action or Agent Logbook skill that moves the work forward.
 

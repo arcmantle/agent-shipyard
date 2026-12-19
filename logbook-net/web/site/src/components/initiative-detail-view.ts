@@ -12,9 +12,10 @@ import "./reference-copy-button.js";
 import "./record-browser-elements.js";
 import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
-import type { Entity, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProjectGraphKind } from "../models.js";
+import type { Entity, ExternalTrackerProgressPreviewResult, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProgressSummaryIssue, ProjectGraphKind } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { asanaSyncStyles, asanaTaskUrl, formatPushFeedback, type AsanaFeedbackState } from "./initiative-asana-sync.js";
 import {
 	TRACKER_ONLY_STOP_NOTICE,
 	formatWaveGroupCount,
@@ -50,7 +51,8 @@ const INITIATIVE_TAB_DETAILS: Array<[Exclude<InitiativeTab, "overview">, string]
 	["graph", "Graph"],
 	["context", "Context"],
 	["userStories", "User stories"],
-	["debt", "Debt"]
+	["debt", "Debt"],
+	["integrations", "Integrations"]
 ];
 
 class InitiativeDetailView extends SignalWatcher(LitElement) {
@@ -75,6 +77,12 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 	protected stopError: string | null = null;
 	protected stopNotice: string | null = null;
 	protected stopFeedbackInitiativeId: string | null = null;
+	protected asanaStateInitiativeId: string | null = null;
+	protected asanaTargetInput = "";
+	protected asanaRelinkOpen = false;
+	protected asanaBusyAction: "link" | "relink" | "unlink" | "preview" | "push" | null = null;
+	protected asanaFeedback: AsanaFeedbackState | null = null;
+	protected asanaPreview: ExternalTrackerProgressPreviewResult | null = null;
 
 	protected activeBundle() {
 		const store = this.store;
@@ -268,6 +276,539 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		}
 		this.requestUpdate();
 	};
+
+	protected syncAsanaScope(initiativeId: string) {
+		if (this.asanaStateInitiativeId === initiativeId) {
+			return;
+		}
+
+		this.asanaStateInitiativeId = initiativeId;
+		this.asanaTargetInput = "";
+		this.asanaRelinkOpen = false;
+		this.asanaBusyAction = null;
+		this.asanaFeedback = null;
+		this.asanaPreview = null;
+	}
+
+	protected onAsanaTargetInput = (event: Event) => {
+		const bundle = this.activeBundle();
+		if (bundle) {
+			this.syncAsanaScope(bundle.initiative.id);
+		}
+		const input = event.target as HTMLInputElement;
+		this.asanaTargetInput = input.value;
+		this.requestUpdate();
+	};
+
+	protected onAsanaOpenRelink = () => {
+		const bundle = this.activeBundle();
+		if (!bundle) {
+			return;
+		}
+
+		this.syncAsanaScope(bundle.initiative.id);
+		const currentLink = this.store?.externalTrackerLinkForInitiative(bundle.initiative.id)?.data?.link ?? null;
+		this.asanaTargetInput = currentLink?.parentExternalId ?? "";
+		this.asanaRelinkOpen = true;
+		this.asanaFeedback = null;
+		this.requestUpdate();
+	};
+
+	protected onAsanaCancelRelink = () => {
+		this.asanaRelinkOpen = false;
+		this.asanaTargetInput = "";
+		this.requestUpdate();
+	};
+
+	protected onAsanaRetryLoad = () => {
+		const bundle = this.activeBundle();
+		if (!bundle || !this.store) {
+			return;
+		}
+
+		void this.store.loadExternalTrackerLink(bundle.initiative.id, true);
+	};
+
+	protected onAsanaLinkSubmit = async (event: Event) => {
+		event.preventDefault();
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!store || !bundle) {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		this.syncAsanaScope(initiativeId);
+		if (this.asanaBusyAction !== null) {
+			return;
+		}
+		const target = this.asanaTargetInput.trim();
+		if (!target) {
+			this.asanaFeedback = { kind: "error", message: "Enter an Asana task URL or numeric GID." };
+			this.requestUpdate();
+			return;
+		}
+
+		const isLinked = store.externalTrackerLinkForInitiative(initiativeId)?.data?.linked === true;
+		const action = isLinked ? "relink" : "link";
+		this.asanaBusyAction = action;
+		this.asanaFeedback = null;
+		this.requestUpdate();
+		try {
+			const result = isLinked
+				? await store.relinkExternalTracker(initiativeId, target)
+				: await store.linkExternalTracker(initiativeId, target);
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaTargetInput = "";
+			this.asanaRelinkOpen = false;
+			this.asanaFeedback = {
+				kind: "success",
+				message: isLinked
+					? `Relinked initiative to Asana task ${result.verifiedTask.gid} (${result.verifiedTask.name}).`
+					: `Linked initiative to Asana task ${result.verifiedTask.gid} (${result.verifiedTask.name}).`
+			};
+		} catch (error) {
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaFeedback = {
+				kind: "error",
+				message: error instanceof Error ? error.message : String(error)
+			};
+		} finally {
+			if (this.asanaStateInitiativeId === initiativeId) {
+				this.asanaBusyAction = null;
+				this.requestUpdate();
+			}
+		}
+	};
+
+	protected onAsanaUnlink = async () => {
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!store || !bundle) {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		this.syncAsanaScope(initiativeId);
+		if (this.asanaBusyAction !== null) {
+			return;
+		}
+		this.asanaBusyAction = "unlink";
+		this.asanaFeedback = null;
+		this.requestUpdate();
+		try {
+			await store.unlinkExternalTracker(initiativeId);
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaRelinkOpen = false;
+			this.asanaTargetInput = "";
+			this.asanaFeedback = {
+				kind: "success",
+				message: "Unlinked Asana task from this initiative. No Asana tasks were modified."
+			};
+		} catch (error) {
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaFeedback = {
+				kind: "error",
+				message: error instanceof Error ? error.message : String(error)
+			};
+		} finally {
+			if (this.asanaStateInitiativeId === initiativeId) {
+				this.asanaBusyAction = null;
+				this.requestUpdate();
+			}
+		}
+	};
+
+	protected onAsanaPreview = async () => {
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!store || !bundle) {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		this.syncAsanaScope(initiativeId);
+		if (this.asanaBusyAction !== null) {
+			return;
+		}
+		this.asanaBusyAction = "preview";
+		this.asanaFeedback = null;
+		this.requestUpdate();
+		try {
+			const preview = await store.previewExternalTrackerProgress(initiativeId);
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaPreview = preview;
+		} catch (error) {
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaFeedback = {
+				kind: "error",
+				message: error instanceof Error ? error.message : String(error)
+			};
+		} finally {
+			if (this.asanaStateInitiativeId === initiativeId) {
+				this.asanaBusyAction = null;
+				this.requestUpdate();
+			}
+		}
+	};
+
+	protected onAsanaClosePreview = () => {
+		this.asanaPreview = null;
+		this.requestUpdate();
+	};
+
+	protected onAsanaPush = async () => {
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!store || !bundle) {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		this.syncAsanaScope(initiativeId);
+		if (this.asanaBusyAction !== null) {
+			return;
+		}
+		this.asanaBusyAction = "push";
+		this.asanaFeedback = null;
+		this.requestUpdate();
+		try {
+			const result = await store.pushExternalTrackerProgress(initiativeId);
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaFeedback = formatPushFeedback(result);
+		} catch (error) {
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaFeedback = {
+				kind: "error",
+				message: error instanceof Error ? error.message : String(error)
+			};
+		} finally {
+			if (this.asanaStateInitiativeId === initiativeId) {
+				this.asanaBusyAction = null;
+				this.requestUpdate();
+			}
+		}
+	};
+
+	protected renderAsanaPreviewList(title: string, issues: ProgressSummaryIssue[]) {
+		return html`
+		<div class="asana-preview-group">
+			<h4>${title} (${issues.length})</h4>
+			${when(
+				issues.length > 0,
+				() => html`
+				<ul class="asana-preview-list">
+					${repeat(issues, (issue) => issue.id, (issue) => html`
+					<li>${issue.shortReference || issue.reference}: ${issue.title} (${issue.status})</li>
+					`)}
+				</ul>
+				`,
+				() => html`<div class="empty-children">None</div>`
+			)}
+		</div>
+		`;
+	}
+
+	protected renderAsanaPreviewPanel(preview: ExternalTrackerProgressPreviewResult) {
+		const counts = preview.summary.counts;
+		return html`
+		<div
+			class="asana-preview"
+			data-asana-preview-panel="true"
+		>
+			<div class="asana-preview-head">
+				<div class="asana-panel-title-group">
+					<h3>Progress summary preview</h3>
+					<span class="asana-status-pill">Dry run — no Asana write</span>
+				</div>
+				<button
+					class="asana-button"
+					data-asana-action="close-preview"
+					type="button"
+					@click=${this.onAsanaClosePreview}
+				>
+					Close preview
+				</button>
+			</div>
+			<div class="asana-preview-counts">
+				<span><b>${counts.done}/${counts.activeTotal}</b> active issues done</span>
+				<span><b>${counts.inProgressAndBlocked}</b> in progress/blocked</span>
+				<span><b>${counts.remaining}</b> remaining</span>
+				${when(
+					counts.deferred > 0,
+					() => html`<span><b>${counts.deferred}</b> deferred</span>`,
+					() => nothing
+				)}
+				${when(
+					preview.summary.shouldCompleteSubtask,
+					() => html`<span>Subtask will be marked <b>complete</b></span>`,
+					() => nothing
+				)}
+			</div>
+			${this.renderAsanaPreviewList("Done", preview.summary.done)}
+			${this.renderAsanaPreviewList("In progress / blocked", preview.summary.inProgressAndBlocked)}
+			${this.renderAsanaPreviewList("Remaining", preview.summary.remaining)}
+			<details class="asana-preview-raw">
+				<summary>Asana html_notes payload</summary>
+				<pre>${preview.htmlNotes}</pre>
+			</details>
+		</div>
+		`;
+	}
+
+	protected renderAsanaSyncPanel(bundle: InitiativeBundle) {
+		const store = this.store;
+		if (!store) {
+			return nothing;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		const isCurrentScope = this.asanaStateInitiativeId === initiativeId;
+		const targetInput = isCurrentScope ? this.asanaTargetInput : "";
+		const relinkOpen = isCurrentScope && this.asanaRelinkOpen;
+		const busyAction = isCurrentScope ? this.asanaBusyAction : null;
+		const feedback = isCurrentScope ? this.asanaFeedback : null;
+		const preview = isCurrentScope ? this.asanaPreview : null;
+
+		const linkState = store.externalTrackerLinkForInitiative(initiativeId);
+		const loading = linkState?.loading === true;
+		const link = linkState?.data?.linked ? linkState.data.link : null;
+		const isLinked = link !== null;
+		const isBusy = busyAction !== null;
+
+		return html`
+		<section
+			class="asana-panel"
+			data-asana-sync-panel="true"
+		>
+			<div class="asana-panel-head">
+				<div class="asana-panel-title-group">
+					<h2>Asana sync</h2>
+					<span
+						class=${classMap({ "asana-status-pill": true, linked: isLinked })}
+						data-asana-link-status=${loading ? "loading" : isLinked ? "linked" : "unlinked"}
+					>
+						${when(
+							loading,
+							() => html`Loading`,
+							() => when(isLinked, () => html`Linked`, () => html`Not linked`)
+						)}
+					</span>
+				</div>
+				<div class="asana-actions">
+					<button
+						class="asana-button"
+						data-asana-action="preview"
+						?disabled=${isBusy}
+						type="button"
+						@click=${this.onAsanaPreview}
+					>
+						${when(busyAction === "preview", () => html`Loading preview...`, () => html`Preview summary`)}
+					</button>
+					${when(
+						isLinked,
+						() => html`
+						<button
+							class="asana-button asana-button-primary"
+							data-asana-action="push"
+							?disabled=${isBusy}
+							type="button"
+							@click=${this.onAsanaPush}
+						>
+							${when(busyAction === "push", () => html`Pushing...`, () => html`Push to Asana`)}
+						</button>
+						<button
+							class="asana-button"
+							data-asana-action="open-relink"
+							?disabled=${isBusy}
+							type="button"
+							@click=${this.onAsanaOpenRelink}
+						>
+							Relink
+						</button>
+						<button
+							class="asana-button"
+							data-asana-action="unlink"
+							?disabled=${isBusy}
+							type="button"
+							@click=${this.onAsanaUnlink}
+						>
+							${when(busyAction === "unlink", () => html`Unlinking...`, () => html`Unlink`)}
+						</button>
+						`,
+						() => nothing
+					)}
+				</div>
+			</div>
+			${when(
+				Boolean(linkState?.error),
+				() => html`
+				<div
+					class="asana-feedback error"
+					data-asana-feedback-kind="error"
+					role="alert"
+				>
+					<span>${linkState?.error}</span>
+					<button
+						class="asana-button"
+						data-asana-action="retry-load"
+						type="button"
+						@click=${this.onAsanaRetryLoad}
+					>
+						Retry
+					</button>
+				</div>
+				`,
+				() => nothing
+			)}
+			${when(
+				link,
+				(currentLink) => html`
+				<div
+					class="asana-meta-grid"
+					data-asana-link-meta="true"
+				>
+					<span class="asana-meta-item">
+						<span>Asana task:</span>
+						<a
+							class="asana-link-anchor"
+							data-asana-parent-id=${currentLink.parentExternalId}
+							href=${asanaTaskUrl(currentLink.parentExternalId)}
+							rel="noopener noreferrer"
+							target="_blank"
+						>
+							${currentLink.parentExternalId}
+						</a>
+					</span>
+					<span class="asana-meta-item">
+						<span>Managed tracker subtask:</span>
+						${when(
+							currentLink.managedSubtaskId,
+							(subtaskId) => html`
+							<a
+								class="asana-link-anchor"
+								data-asana-subtask-id=${subtaskId}
+								href=${asanaTaskUrl(subtaskId)}
+								rel="noopener noreferrer"
+								target="_blank"
+							>
+								${subtaskId}
+							</a>
+							`,
+							() => html`<span class="asana-meta-value" data-asana-subtask-id="">Not created yet</span>`
+						)}
+					</span>
+					<span class="asana-meta-item">
+						<span>Last push:</span>
+						<span
+							class="asana-meta-value"
+							data-asana-last-push=${currentLink.lastPushAt ?? ""}
+						>
+							${when(
+								currentLink.lastPushAt,
+								(lastPushAt) => html`${store.formatTimestamp(lastPushAt)}`,
+								() => html`Never pushed`
+							)}
+						</span>
+					</span>
+				</div>
+				`,
+				() => nothing
+			)}
+			${when(
+				!isLinked || relinkOpen,
+				() => html`
+				<form
+					class="asana-form"
+					data-asana-link-form=${isLinked ? "relink" : "link"}
+					@submit=${this.onAsanaLinkSubmit}
+				>
+					<input
+						aria-label="Asana task URL or GID"
+						class="asana-input"
+						data-asana-target-input="true"
+						?disabled=${isBusy}
+						placeholder="Asana task URL or GID"
+						type="text"
+						.value=${targetInput}
+						@input=${this.onAsanaTargetInput}
+					>
+					<button
+						class="asana-button asana-button-primary"
+						data-asana-action=${isLinked ? "relink" : "link"}
+						?disabled=${isBusy || targetInput.trim().length === 0}
+						type="submit"
+					>
+						${when(
+							busyAction === "link",
+							() => html`Linking...`,
+							() => when(
+								busyAction === "relink",
+								() => html`Relinking...`,
+								() => when(isLinked, () => html`Confirm relink`, () => html`Link Asana task`)
+							)
+						)}
+					</button>
+					${when(
+						relinkOpen,
+						() => html`
+						<button
+							class="asana-button"
+							data-asana-action="cancel-relink"
+							?disabled=${isBusy}
+							type="button"
+							@click=${this.onAsanaCancelRelink}
+						>
+							Cancel
+						</button>
+						`,
+						() => nothing
+					)}
+				</form>
+				`,
+				() => nothing
+			)}
+			${when(
+				feedback,
+				(currentFeedback) => html`
+				<div
+					class=${classMap({
+						"asana-feedback": true,
+						error: currentFeedback.kind === "error",
+						recreated: currentFeedback.kind === "recreated"
+					})}
+					data-asana-feedback-kind=${currentFeedback.kind}
+					role=${currentFeedback.kind === "error" ? "alert" : "status"}
+				>
+					${currentFeedback.message}
+				</div>
+				`,
+				() => nothing
+			)}
+			${when(
+				preview,
+				(currentPreview) => this.renderAsanaPreviewPanel(currentPreview),
+				() => nothing
+			)}
+		</section>
+		`;
+	}
 
 	protected renderBodySourceNotice() {
 		return html`
@@ -1015,6 +1556,8 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		const detailState = store.initiativeDetails.get().get(bundle.initiative.id);
 		const tabState = store.initiativeTabs.get().get(`${bundle.initiative.id}:${requestedTab}`);
 		const runsCache = store.initiativeOrchestrationRunsCache.get().get(bundle.initiative.id);
+		const asanaLinkState = store.externalTrackerLinkForInitiative(bundle.initiative.id);
+		const isAsanaLinked = asanaLinkState?.data?.linked === true;
 		const initiativeRuns = store.orchestrationRunsForInitiative(bundle.initiative.id);
 		const activeRun = store.activeOrchestrationRunForInitiative(bundle.initiative.id);
 		const body = (bundle.initiative.body ?? "").trim();
@@ -1036,6 +1579,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			adrs: rollup.adrCount ?? bundle.adrs.length,
 			context: rollup.contextTermCount ?? context?.terms.length ?? 0,
 			debt: rollup.debtCount ?? debtRecords.length,
+			...(isAsanaLinked ? { integrations: 1 } : {}),
 			issues: rollup.totalIssueCount ?? rollup.issueCount,
 			plans: rollup.planCount ?? plans.length,
 			prds: rollup.prdCount ?? bundle.prds.length,
@@ -1046,6 +1590,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			context: context?.terms.length ?? 0,
 			debt: debtRecords.length,
 			graph: baseGraph.nodes.length,
+			...(isAsanaLinked ? { integrations: 1 } : {}),
 			issues: bundle.issues.length,
 			plans: plans.length,
 			prds: bundle.prds.length,
@@ -1056,6 +1601,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			{ label: "Overview", tab: "overview" },
 			...INITIATIVE_TAB_DETAILS
 				.filter(([candidate]) => {
+					if (candidate === "integrations") return isAsanaLinked || requestedTab === "integrations";
 					if (candidate === "runs") return initiativeRuns.length > 0 || requestedTab === "runs";
 					if (candidate === "graph") return baseGraph.edges.length > 0;
 					if (candidate === "context") return context?.context.exists === true;
@@ -1071,12 +1617,16 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			? detailState?.loading === true
 			: tab === "runs"
 				? runsCache?.loading === true
-				: tabState?.loading === true;
+				: tab === "integrations"
+					? asanaLinkState?.loading === true
+					: tabState?.loading === true;
 		const tabError = tab === "runs"
 			? runsCache?.error ?? null
-			: requestedTab !== "overview"
-				? tabState?.error ?? null
-				: null;
+			: tab === "integrations"
+				? null
+				: requestedTab !== "overview"
+					? tabState?.error ?? null
+					: null;
 
 		return html`
 		<div class="detail-inner">
@@ -1085,6 +1635,21 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				${bundle.initiative.title}
 				<span class=${`badge ${store.badgeTone(bundle.initiative.status)}`}>${bundle.initiative.status}</span>
 				<agent-logbook-reference-copy .reference=${bundle.initiative.reference} .displayReference=${store.shortRef(bundle.initiative)}></agent-logbook-reference-copy>
+				<button
+					class=${classMap({
+						"asana-header-chip": true,
+						badge: true,
+						info: isAsanaLinked,
+						neutral: !isAsanaLinked
+					})}
+					data-asana-status-chip=${isAsanaLinked ? "linked" : "unlinked"}
+					data-tab="integrations"
+					title=${isAsanaLinked ? "Manage Asana sync in Integrations" : "Link Asana task in Integrations"}
+					type="button"
+					@click=${this.onSetTab}
+				>
+					${when(isAsanaLinked, () => html`Asana · Linked`, () => html`Asana`)}
+				</button>
 			</h1>
 
 			<div class="kpis">
@@ -1230,6 +1795,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 						treeTab: "userStories"
 					})],
 					["debt", () => this.renderRecordTab("Debt", debtRecords, "No debt recorded.", bundle)],
+					["integrations", () => this.renderAsanaSyncPanel(bundle)],
 					["graph", () => html`
 					<div class="ai-graph-wrap">
 						<div class="graph-scroll-content">
@@ -1267,6 +1833,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		issueBrowserTypographyStyles,
 		issueBrowserControlStyles,
 		orchestrationSharedStyles,
+		asanaSyncStyles,
 		css`
 		:host {
 			display: block;

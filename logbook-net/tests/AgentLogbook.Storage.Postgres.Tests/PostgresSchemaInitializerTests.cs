@@ -7,12 +7,12 @@ public class PostgresSchemaInitializerTests
 {
 	private static readonly string[] ExpectedTables =
 	[
-		"completion_observations", "context_terms", "contexts", "counters", "entities", "instruction_bundles",
-		"instruction_defaults", "instruction_history", "instruction_overrides", "instruction_personal_fragments",
-		"issue_breakdown_drafts", "issue_comment_references", "issue_comments", "orchestration_runs",
-		"orchestration_sub_runs", "plan_entries",
-		"plan_entry_references", "plan_entry_supersessions", "project_settings", "relations", "revision_entries",
-		"schema_migrations", "theme_studio_backgrounds", "theme_studio_canvas_scripts", "theme_studio_themes", "users",
+		"completion_observations", "context_terms", "contexts", "counters", "entities", "external_tracker_links",
+		"instruction_bundles", "instruction_defaults", "instruction_history", "instruction_overrides",
+		"instruction_personal_fragments", "issue_breakdown_drafts", "issue_comment_references", "issue_comments",
+		"orchestration_runs", "orchestration_sub_runs", "plan_entries", "plan_entry_references",
+		"plan_entry_supersessions", "project_settings", "relations", "revision_entries", "schema_migrations",
+		"theme_studio_backgrounds", "theme_studio_canvas_scripts", "theme_studio_themes", "users",
 	];
 
 	private const string TableList = "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname";
@@ -87,7 +87,7 @@ public class PostgresSchemaInitializerTests
 			"SELECT count(*) FROM pg_class relation WHERE relation.relnamespace = 'public'::regnamespace AND relation.relkind = 'r' AND relation.relrowsecurity");
 
 		await Assert.That(withoutIsolation).IsEmpty();
-		await Assert.That(tenantTables).IsEqualTo(20L);
+		await Assert.That(tenantTables).IsEqualTo(21L);
 	}
 
 	[Test]

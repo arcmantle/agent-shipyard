@@ -1044,6 +1044,19 @@ internal sealed partial class EntitySession
 				AND runs.project_id <> init.project_id
 			""",
 			new { tenantId });
+
+		await Execute(
+			"""
+			UPDATE external_tracker_links AS links
+			SET project_id = init.project_id
+			FROM entities AS init
+			WHERE links.tenant_id = @tenantId
+				AND init.tenant_id = @tenantId
+				AND init.id = links.initiative_id
+				AND init.project_id IS NOT NULL
+				AND links.project_id <> init.project_id
+			""",
+			new { tenantId });
 	}
 
 	// ---- project scope ----

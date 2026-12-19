@@ -1,6 +1,7 @@
 import { html } from "lit";
 import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
+import "theme-studio";
 import { instructionText } from "@agent-logbook/core/instructions";
 import type { InstructionSourceResult } from "@agent-logbook/core/instructions";
 import type { AgentLogbookStore } from "../../services/agent-logbook-store.js";
@@ -39,21 +40,31 @@ export class InstructionsToolbar extends InstructionsPart {
 			<p>Default version ${catalog?.version}</p>
 			`)}
 			${when(catalog, () => html`
-			<details class="set-actions">
-				<summary
-					title="Instruction-set actions"
+			<logbook-popover
+				class="set-actions"
+				placement="bottom-end"
+			>
+				<button
 					aria-label="Instruction-set actions"
+					class="actions-trigger"
+					slot="trigger"
+					title="Instruction-set actions"
+					type="button"
 				>
 					${renderIcon("more")}
-				</summary>
-				<button
-					data-reset-all
-					?disabled=${this.busy || store.instructionSaving.get() || store.instructionCatalogLoading.get()}
-					@click=${() => this.emit("toolbar-reset-all")}
-				>
-					${renderIcon("restore")} Reset All
 				</button>
-			</details>
+				<div class="actions-menu">
+					<button
+						data-popover-close
+						data-reset-all
+						?disabled=${this.busy || store.instructionSaving.get() || store.instructionCatalogLoading.get()}
+						type="button"
+						@click=${() => this.emit("toolbar-reset-all")}
+					>
+						${renderIcon("restore")} Reset All
+					</button>
+				</div>
+			</logbook-popover>
 			`)}
 		</header>
 		`;

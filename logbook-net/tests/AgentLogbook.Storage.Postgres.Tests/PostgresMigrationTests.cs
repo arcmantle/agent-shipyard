@@ -85,6 +85,27 @@ public class PostgresMigrationTests
 	}
 
 	[Test]
+	public async Task The_external_tracker_links_migration_upgrades_an_existing_schema_with_table_unique_constraint_and_rls()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		var before = new PostgresMigrationChain([.. Current.TakeWhile(migration => migration.Id != PostgresSchemaInitializer.ExternalTrackerLinksId)]);
+		await database.InitializeAsync(before);
+
+		var result = await database.InitializeAsync();
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		await Assert.That(await database.LedgerAsync()).Contains(PostgresSchemaInitializer.ExternalTrackerLinksId);
+		await Assert.That(await database.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_name = 'external_tracker_links' ORDER BY ordinal_position"))
+			.IsEquivalentTo([
+				"tenant_id", "id", "project_id", "initiative_id", "provider", "parent_external_id",
+				"managed_subtask_id", "last_push_at", "last_push_hash", "created_at", "updated_at",
+			]);
+		await Assert.That(await database.ColumnAsync(
+			"SELECT conname FROM pg_constraint WHERE conrelid = 'external_tracker_links'::regclass AND contype = 'u'"))
+			.IsEquivalentTo(["external_tracker_links_tenant_initiative_provider_key"]);
+	}
+
+	[Test]
 	public async Task An_upgrade_from_a_middle_ledger_applies_only_the_missing_migrations()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();

@@ -11,8 +11,14 @@ public partial class PluginPackageTests
 
 	private static JsonElement ReadJson(PluginPackage package, string path) => JsonElement.Parse(Read(package, path));
 
-	private static string KeyOf(string loader) =>
-		JsonElement.Parse(JsonBlock().Match(loader).Groups[1].Value).GetProperty("request").GetProperty("requests")[0].GetProperty("key").GetString()!;
+	private static string KeyOf(string loader)
+	{
+		var code = JsonElement.Parse(JsonBlock().Match(loader).Groups[1].Value).GetProperty("code").GetString()!;
+		return RetrieveKeyPattern().Match(code).Groups[1].Value;
+	}
+
+	[GeneratedRegex("""logbook\.instructions\.retrieve\(\{\s*key:\s*"([^"]+)"\s*\}\)""", RegexOptions.CultureInvariant)]
+	private static partial Regex RetrieveKeyPattern();
 
 	[Test]
 	public async Task Every_skill_and_agent_has_a_loader_with_the_frontmatter_of_its_source_and_its_key()
@@ -40,9 +46,11 @@ public partial class PluginPackageTests
 			await Assert.That(frontmatter).IsNotEmpty();
 			await Assert.That(content.StartsWith(frontmatter, StringComparison.Ordinal)).IsTrue();
 			await Assert.That(content).Contains($"This file is the loader for the `{name}` {kind}.");
-			await Assert.That(content).Contains($"Call the {PluginPackage.McpServerName} MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`.");
+			await Assert.That(content).Contains($"Call the `{PluginPackage.McpServerName}` MCP tool `run_code_read` with:");
+			await Assert.That(content).Contains("\"project\": \"<registered project name or current folder path>\"");
 			await Assert.That(KeyOf(content)).IsEqualTo(key);
-			await Assert.That(content).Contains("`result.file.path` names it");
+			await Assert.That(content).Contains("`file.path` when the document is large");
+			await Assert.That(content).Contains("Only if the MCP server is not available, run `alog tool instruction_retrieve");
 			await Assert.That(content).Contains("Do not read other local files to retrieve these instructions.");
 			await Assert.That(content).DoesNotContain("nextOffset");
 			await Assert.That(content).DoesNotContain("documentHash");
@@ -218,7 +226,7 @@ public partial class PluginPackageTests
 		await Assert.That(result.Removed).IsEqualTo(1);
 		await Assert.That(Directory.Exists(Path.Combine(folder.Path, "skills", "old-skill"))).IsFalse();
 		await Assert.That(ReadManifestVersion(folder.Path)).IsEqualTo("1.2.4");
-		await Assert.That(File.ReadAllText(Path.Combine(folder.Path, "skills", "tdd", "SKILL.md"))).Contains("`instruction_retrieve`");
+		await Assert.That(File.ReadAllText(Path.Combine(folder.Path, "skills", "tdd", "SKILL.md"))).Contains("`run_code_read`");
 	}
 
 	[Test]

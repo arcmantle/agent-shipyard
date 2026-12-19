@@ -15,6 +15,7 @@
     <EmbeddedResource Include="Schema/002-search-trigram.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.002-search-trigram.sql" />
     <EmbeddedResource Include="Schema/003-orchestration-runs.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.003-orchestration-runs.sql" />
     <EmbeddedResource Include="Schema/004-drop-revision-hashes.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.004-drop-revision-hashes.sql" />
+    <EmbeddedResource Include="Schema/005-external-tracker-links.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.005-external-tracker-links.sql" />
     <InternalsVisibleTo Include="AgentLogbook.Storage.Postgres.Tests" />
   </ItemGroup>
 </Project>

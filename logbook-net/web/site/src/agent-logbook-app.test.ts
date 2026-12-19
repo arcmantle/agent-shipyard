@@ -734,6 +734,82 @@ describe("three-pane console shell", () => {
 		expect(card?.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("75");
 	});
 
+	it("filters projects on the project chooser page with the search input", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		store.projectDiscovery.set(
+			makeProjectDiscovery([
+				{
+					completedInitiativeCount: 1,
+					epicCount: 1,
+					initiativeCount: 2,
+					project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Console Viewer" })
+				},
+				{
+					completedInitiativeCount: 0,
+					epicCount: 1,
+					initiativeCount: 1,
+					project: makeEntity({ id: "PROJ2", kind: "project", status: "active", title: "Billing Engine" })
+				}
+			])
+		);
+		const app = await mountApp(store);
+
+		const input = app.shadowRoot?.querySelector<HTMLInputElement>("[data-project-chooser-search]");
+		expect(input).not.toBeNull();
+		input!.value = "billing";
+		input!.dispatchEvent(new Event("input", { bubbles: true }));
+		await app.updateComplete;
+
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ1"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ2"]')).not.toBeNull();
+
+		input!.value = "nonexistent";
+		input!.dispatchEvent(new Event("input", { bubbles: true }));
+		await app.updateComplete;
+
+		expect(app.shadowRoot?.querySelectorAll("[data-project]").length).toBe(0);
+		expect(app.shadowRoot?.textContent).toContain('No projects match "nonexistent"');
+	});
+
+	it("filters projects inside the project switcher popout", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.projectDiscovery.set(
+			makeProjectDiscovery([
+				{
+					completedInitiativeCount: 1,
+					epicCount: 1,
+					initiativeCount: 2,
+					project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Console Viewer" })
+				},
+				{
+					completedInitiativeCount: 0,
+					epicCount: 1,
+					initiativeCount: 1,
+					project: makeEntity({ id: "PROJ2", kind: "project", status: "active", title: "Billing Engine" })
+				}
+			])
+		);
+		const app = await mountApp(store);
+		await settle(app);
+
+		const input = app.shadowRoot?.querySelector<HTMLInputElement>("[data-project-switcher-search]");
+		expect(input).not.toBeNull();
+		input!.value = "billing";
+		input!.dispatchEvent(new Event("input", { bubbles: true }));
+		await settle(app);
+
+		expect(app.shadowRoot?.querySelector('[data-project-switch="PROJ1"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project-switch="PROJ2"]')).not.toBeNull();
+
+		input!.value = "missing";
+		input!.dispatchEvent(new Event("input", { bubbles: true }));
+		await settle(app);
+
+		expect(app.shadowRoot?.querySelectorAll("[data-project-switch]").length).toBe(0);
+		expect(app.shadowRoot?.querySelector("[data-project-switcher-menu]")?.textContent).toContain("No matching projects.");
+	});
+
 	it("keeps empty and unavailable tenants distinct without offering a project to open", async () => {
 		const emptyStore = makeStore(makeConfig(), makeSnapshot());
 		emptyStore.selectedProjectId.set(null);
@@ -1365,17 +1441,80 @@ describe("collapse toggles", () => {
 		expect(app.shadowRoot?.querySelector(".console")?.classList.contains("rail-collapsed")).toBe(true);
 	});
 
-	it("collapses the master list when its collapse toggle is clicked", async () => {
+	it("collapses the master list via drag-past-minimum and re-opens it from the rail footer", async () => {
 		vi.stubGlobal("innerWidth", 1280);
 		const store = makeStore(makeConfig(), makeSnapshot());
 		const app = await mountApp(store);
+		await settle(app);
 
-		const toggle = app.shadowRoot?.querySelector<HTMLButtonElement>('[data-collapse="master"]');
-		toggle?.click();
-		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('[data-pane="master"] [data-collapse="master"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-pane="rail"] [data-collapse="master"]')).toBeNull();
+
+		const resizer = app.shadowRoot?.querySelector("agent-logbook-pane-resizer");
+		expect(resizer).not.toBeNull();
+		resizer?.dispatchEvent(new CustomEvent("pane-collapse", { detail: { previousWidth: 420 }, bubbles: true, composed: true }));
+		await settle(app);
 
 		expect(store.masterCollapsed.get()).toBe(true);
-		expect(app.shadowRoot?.querySelector(".console")?.classList.contains("master-collapsed")).toBe(true);
+		expect(store.masterWidth.get()).toBe(420);
+		const shell = app.shadowRoot?.querySelector<HTMLElement>(".console");
+		expect(shell?.classList.contains("master-collapsed")).toBe(true);
+		expect(shell?.style.getPropertyValue("--master-column")).toBe("0px");
+
+		const expandButton = app.shadowRoot?.querySelector<HTMLButtonElement>('[data-pane="rail"] [data-collapse="master"]');
+		expect(expandButton).not.toBeNull();
+		expandButton?.click();
+		await settle(app);
+
+		expect(store.masterCollapsed.get()).toBe(false);
+		expect(store.masterWidth.get()).toBe(420);
+		expect(shell?.classList.contains("master-collapsed")).toBe(false);
+	});
+
+	it("keeps project controls visible on Themes and Instructions, places Personal near the rail bottom, and returns to the project", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.projectDiscovery.set(
+			makeProjectDiscovery([
+				{
+					completedInitiativeCount: 1,
+					epicCount: 1,
+					initiativeCount: 1,
+					project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Console Viewer" })
+				}
+			])
+		);
+		const app = await mountApp(store);
+		await settle(app);
+
+		const rail = app.shadowRoot!.querySelector<HTMLElement>('[data-pane="rail"]')!;
+		const nav = rail.querySelector(".rail-nav")!;
+		const personal = rail.querySelector(".rail-personal")!;
+		const foot = rail.querySelector(".rail-foot")!;
+		expect(Boolean(nav.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+		expect(Boolean(personal.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+		rail.querySelector<HTMLButtonElement>("[data-open-themes]")?.click();
+		await settle(app);
+
+		expect(store.activePage.get()).toBe("themes");
+		expect(rail.querySelectorAll("[data-section]").length).toBe(6);
+		expect(rail.querySelector(".switcher-button .sw-name")?.textContent).toBe("Console Viewer");
+
+		// Re-selecting the active project in the switcher returns to the project console.
+		rail.querySelector<HTMLButtonElement>('[data-project-switch="PROJ1"]')?.click();
+		await settle(app);
+		expect(store.activePage.get()).toBe("list");
+
+		// Opening Themes again and clicking a project section returns directly to that section.
+		rail.querySelector<HTMLButtonElement>("[data-open-themes]")?.click();
+		await settle(app);
+		expect(store.activePage.get()).toBe("themes");
+
+		rail.querySelector<HTMLButtonElement>('[data-section="initiatives"]')?.click();
+		await settle(app);
+		expect(store.activePage.get()).toBe("list");
+		expect(store.activeSection.get()).toBe("initiatives");
 	});
 
 });

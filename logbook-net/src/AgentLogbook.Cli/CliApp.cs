@@ -1,6 +1,7 @@
 using AgentLogbook.Cli.Rendering;
 using System.CommandLine;
 using System.Reflection;
+using AgentLogbook.Cli.Asana;
 using AgentLogbook.Cli.Auth;
 using AgentLogbook.Cli.Cloud;
 using AgentLogbook.Cli.Commands;
@@ -75,6 +76,15 @@ public static class CliApp
 		new AuthLogoutCommand(),
 		new AuthStatusCommand(),
 		new AuthSwitchCommand(),
+		new AsanaTokenSetCommand(),
+		new AsanaTokenStatusCommand(),
+		new AsanaTokenClearCommand(),
+		new AsanaLinkCommand(),
+		new AsanaRelinkCommand(),
+		new AsanaShowCommand(),
+		new AsanaUnlinkCommand(),
+		new AsanaPreviewCommand(),
+		new AsanaPushCommand(),
 		new CloudMigrateCommand(),
 		new LegacyImportCommand(),
 		new ExportCommand(),
@@ -111,7 +121,7 @@ public static class CliApp
 			[McpLaunch.Flag, ..] => RunMcpAsync(args[1..], stderr, workingDirectory, getEnvironmentVariable, shutdown),
 			[Hook.HookCommand.Name, ..] => Hook.HookCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			[Tool.ToolCommand.Name, ..] => Tool.ToolCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
-			_ => Task.FromResult(Run(args, stdout, stderr, workingDirectory, getEnvironmentVariable)),
+			_ => Task.FromResult(Run(Catalog, args, stdout, stderr, workingDirectory, getEnvironmentVariable, stdin)),
 		};
 
 	private static async Task<int> RunMcpAsync(
@@ -165,14 +175,16 @@ public static class CliApp
 		TextWriter stdout,
 		TextWriter stderr,
 		string? workingDirectory = null,
-		Func<string, string?>? getEnvironmentVariable = null)
+		Func<string, string?>? getEnvironmentVariable = null,
+		TextReader? stdin = null)
 	{
 		var runtime = new CliRuntime(
 			stdout,
 			stderr,
 			workingDirectory ?? Directory.GetCurrentDirectory(),
 			getEnvironmentVariable ?? Environment.GetEnvironmentVariable,
-			StderrIsTerminal: ReferenceEquals(stderr, Console.Error) && !Console.IsErrorRedirected);
+			StderrIsTerminal: ReferenceEquals(stderr, Console.Error) && !Console.IsErrorRedirected,
+			Stdin: stdin);
 		var parse = catalog.Root.Parse(args);
 		var command = parse.CommandResult.Command;
 		var top = command;

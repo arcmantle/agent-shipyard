@@ -14,4 +14,5 @@ public sealed class PostgresLogbookStores(NpgsqlDataSource dataSource) : ILogboo
 	public IInstructionStore Instructions { get; } = new PostgresInstructionStore(dataSource);
 	public ITenantAdmin Tenants { get; } = new PostgresTenantAdmin(dataSource);
 	public IOrchestrationStore Orchestrations { get; } = new PostgresOrchestrationStore(dataSource);
+	public IExternalTrackerLinkStore ExternalTrackerLinks { get; } = new PostgresExternalTrackerLinkStore(dataSource);
 }

@@ -86,7 +86,25 @@ public class HookCommandTests
 
 	private static string McpRetrieve(string skill) => ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__instruction_retrieve", new { request = new { requests = new[] { new { key = $"skill/{skill}" } } } });
 
+	private static string CodeModeRetrieve(string skill) => ToolUse("mcp__com.arcmantle.shipyard/agent-logbook__run_code_read", new { code = $"return await logbook.instructions.retrieve({{ key: \"skill/{skill}\" }});" });
+
 	private static string ShellRetrieve(string command) => ToolUse("Bash", new { command });
+
+	[Test]
+	public async Task Blocks_once_for_a_skill_retrieved_through_code_mode_run_code_read()
+	{
+		using var sandbox = new Sandbox();
+		var transcript = sandbox.Transcript(CodeModeRetrieve("start-work"));
+
+		var first = sandbox.Stop(new { transcript_path = transcript });
+		var second = sandbox.Stop(new { transcript_path = transcript });
+
+		await Assert.That(first.Exit).IsEqualTo(0);
+		await Assert.That(first.Out["decision"]?.GetValue<string>()).IsEqualTo("block");
+		await Assert.That(first.Out["reason"]?.GetValue<string>()).Contains("skill/start-work");
+		await Assert.That(second.Exit).IsEqualTo(0);
+		await Assert.That(second.Out.Count).IsEqualTo(0);
+	}
 
 	[Test]
 	public async Task A_loaded_skill_makes_the_agent_run_one_review_and_a_second_stop_lets_it_finish()

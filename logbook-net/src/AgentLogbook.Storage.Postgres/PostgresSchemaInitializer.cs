@@ -37,6 +37,7 @@ public static class PostgresSchemaInitializer
 		new PostgresMigration(ThemeStudioId, ThemeSchema.CreateSchemaSql, ThemeStudioSignature),
 		new PostgresMigration(OrchestrationRunsId, ReadScript("003-orchestration-runs.sql"), OrchestrationRunsSignature),
 		new PostgresMigration(DropRevisionHashesId, ReadScript("004-drop-revision-hashes.sql"), DropRevisionHashesSignature),
+		new PostgresMigration(ExternalTrackerLinksId, ReadScript("005-external-tracker-links.sql"), ExternalTrackerLinksSignature),
 	]);
 
 	/// <summary>The ledger entry of the trigram search indexes.</summary>
@@ -51,6 +52,9 @@ public static class PostgresSchemaInitializer
 	/// <summary>The ledger entry that drops the hash columns of the revision entries.</summary>
 	public const string DropRevisionHashesId = "agent-logbook-drop-revision-hashes-1";
 
+	/// <summary>The ledger entry of the generic external-tracker link table.</summary>
+	public const string ExternalTrackerLinksId = "agent-logbook-external-tracker-links-1";
+
 	/// <summary>The signature of the schema after the trigram search migration.</summary>
 	internal const string SearchTrigramSignature = "1fa02096261a3af04a07f794cd463fc9d612805d59b5bcbd2a3e59abeebebda9";
 
@@ -62,6 +66,9 @@ public static class PostgresSchemaInitializer
 
 	/// <summary>The signature of the schema after the migration that drops the revision hash columns.</summary>
 	internal const string DropRevisionHashesSignature = "6239de389bb6e66f584b1fc718e7ec4eb88be13684e63083dcf9ba99666f41ba";
+
+	/// <summary>The signature of the schema after the external-tracker link migration.</summary>
+	internal const string ExternalTrackerLinksSignature = "4d1c160cfb9c921f1475b2fc1bbfc8c7386392ef84e98b27a5a70e7c47c6b4aa";
 
 	/// <summary>The signature of the schema that the baseline script creates.</summary>
 	internal const string BaselineSignature = "22367ba1b048aa18db5ff505027e3bb8c6583111eb5d3d3c4367db95c07332e0";

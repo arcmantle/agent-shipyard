@@ -6,6 +6,13 @@ namespace AgentLogbook.Cli.Metadata;
 /// The generated JSON metadata of the types that the commands print or read. The native client has no reflection-based JSON.
 /// The names, the null handling and the encoder come from the options that use this context (see <see cref="CliJson"/>).
 /// </summary>
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaTokenClearOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaTokenOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaLinkOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaShowOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaUnlinkOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaPreviewOutput))]
+[JsonSerializable(typeof(AgentLogbook.Cli.Asana.AsanaPushOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Auth.AuthListEntry))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Auth.AuthListOutput))]
 [JsonSerializable(typeof(AgentLogbook.Cli.Auth.AuthLoginOutput))]

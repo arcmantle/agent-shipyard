@@ -66,6 +66,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public IOrchestrationStore Orchestrations { get; } = HandlerStore.Create<IOrchestrationStore>([]);
 
+	public IExternalTrackerLinkStore ExternalTrackerLinks { get; } = HandlerStore.Create<IExternalTrackerLinkStore>([]);
+
 	private async Task<IReadOnlyList<EntitySummary>> ListAsync()
 	{
 		ListEntered.TrySetResult();

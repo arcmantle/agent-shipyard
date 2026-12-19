@@ -1,6 +1,7 @@
 import { html } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
+import "theme-studio";
 import type { InstructionSourceResult } from "@agent-logbook/core/instructions";
 import type { AgentLogbookStore } from "../../services/agent-logbook-store.js";
 import { renderIcon } from "../icons.js";
@@ -60,21 +61,31 @@ export class InstructionsItemHeader extends InstructionsPart {
 				${renderIcon("save")} ${when(this.editTogether, () => html`Save All`, () => html`Save`)}
 			</button>
 			${when(source?.source.type !== "personal", () => html`
-			<details class="item-actions">
-				<summary
-					title="Instruction actions"
+			<logbook-popover
+				class="item-actions"
+				placement="bottom-end"
+			>
+				<button
 					aria-label="Instruction actions"
+					class="actions-trigger"
+					slot="trigger"
+					title="Instruction actions"
+					type="button"
 				>
 					${renderIcon("more")}
-				</summary>
-				<button
-					data-reset-instruction
-					?disabled=${this.busy || store.instructionSaving.get()}
-					@click=${() => this.emit("item-reset")}
-				>
-					${renderIcon("restore")} Reset to Default
 				</button>
-			</details>
+				<div class="actions-menu">
+					<button
+						data-popover-close
+						data-reset-instruction
+						?disabled=${this.busy || store.instructionSaving.get()}
+						type="button"
+						@click=${() => this.emit("item-reset")}
+					>
+						${renderIcon("restore")} Reset to Default
+					</button>
+				</div>
+			</logbook-popover>
 			`)}
 			`)}
 		</header>

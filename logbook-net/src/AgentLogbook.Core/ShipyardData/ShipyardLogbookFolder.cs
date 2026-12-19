@@ -18,6 +18,7 @@ public sealed class ShipyardLogbookFolder
 	public const string LogFileName = "local-api.log";
 	public const string ProjectMapFileName = "projects.json";
 	public const string UserSettingsFileName = "user-settings.json";
+	public const string AsanaCredentialsFileName = "asana-credentials.json";
 	public const string CanvasScriptsFolderName = "canvas-scripts";
 
 	private static readonly string[] ForbiddenSegments = [".agent-issues", ".agent-wayfinder"];
@@ -40,6 +41,9 @@ public sealed class ShipyardLogbookFolder
 	public string ProjectMapFile => System.IO.Path.Combine(Path, ProjectMapFileName);
 
 	public string UserSettingsFile => System.IO.Path.Combine(Path, UserSettingsFileName);
+
+	/// <summary>The local user credential file for Asana Personal Access Token fallback.</summary>
+	public string AsanaCredentialsFile => System.IO.Path.Combine(Path, AsanaCredentialsFileName);
 
 	/// <summary>The folder where the Local API host writes canvas scripts for an external editor.</summary>
 	public string CanvasScriptsFolder => System.IO.Path.Combine(Path, CanvasScriptsFolderName);

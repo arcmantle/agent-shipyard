@@ -1098,3 +1098,324 @@ describe("initiative detail orchestration banner, Runs tab, and tracker-only sto
 		}
 	});
 });
+
+describe("initiative detail Asana sync panel", () => {
+	it("displays External-tracker link status, linked Asana task, Managed tracker subtask, and last push timestamp without any token inputs", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Asana sync" });
+		const store = makeStore(makeBundle(initiative));
+		store.externalTrackerLinksCache.set(new Map([
+			["INIT1", {
+				data: {
+					link: {
+						createdAt: "2026-12-19T00:00:00.000Z",
+						id: "link-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: "2026-12-19T01:30:00.000Z",
+						lastPushHash: "abc123",
+						managedSubtaskId: "999888777",
+						parentExternalId: "1209876543210987",
+						provider: "asana",
+						updatedAt: "2026-12-19T01:30:00.000Z"
+					},
+					linked: true
+				},
+				error: null,
+				loading: false
+			}]
+		]));
+
+		const view = await mountView(store);
+
+		// Overview stays quiet and shows a compact status chip that opens Integrations.
+		expect(view.shadowRoot?.querySelector("[data-asana-sync-panel]")).toBeNull();
+		const statusChip = view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-status-chip="linked"]');
+		expect(statusChip).not.toBeNull();
+		expect(statusChip?.textContent?.trim()).toBe("Asana · Linked");
+
+		statusChip?.click();
+		await view.updateComplete;
+
+		const panel = view.shadowRoot?.querySelector("[data-asana-sync-panel]");
+		expect(panel).not.toBeNull();
+		expect(panel?.querySelector('[data-asana-link-status="linked"]')?.textContent?.trim()).toBe("Linked");
+		expect(panel?.querySelector('[data-asana-parent-id="1209876543210987"]')?.textContent?.trim()).toBe("1209876543210987");
+		expect(panel?.querySelector('[data-asana-subtask-id="999888777"]')?.textContent?.trim()).toBe("999888777");
+		expect(panel?.querySelector("[data-asana-last-push]")?.textContent?.trim()).not.toBe("Never pushed");
+		expect(panel?.querySelector('input[type="password"]')).toBeNull();
+	});
+
+	it("links by Asana URL, relinks by GID, and unlinks from the initiative detail view", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Asana sync" });
+		const store = makeStore(makeBundle(initiative));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+
+		const fetchCalls: Array<{ body: unknown; method: string; url: string }> = [];
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			const method = init?.method ?? "GET";
+			const body = init?.body ? JSON.parse(String(init.body)) : null;
+			fetchCalls.push({ body, method, url });
+
+			if (url.includes("/api/external-tracker/link")) {
+				return new Response(JSON.stringify({
+					link: {
+						createdAt: "2026-12-19T00:00:00.000Z",
+						id: "link-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: null,
+						lastPushHash: null,
+						managedSubtaskId: null,
+						parentExternalId: "1209876543210987",
+						provider: "asana",
+						updatedAt: "2026-12-19T00:00:00.000Z"
+					},
+					verifiedTask: {
+						completed: false,
+						gid: "1209876543210987",
+						name: "Roadmap Task",
+						permalinkUrl: "https://app.asana.com/0/1/1209876543210987"
+					}
+				}), { status: 200 });
+			}
+			if (url.includes("/api/external-tracker/relink")) {
+				return new Response(JSON.stringify({
+					link: {
+						createdAt: "2026-12-19T00:00:00.000Z",
+						id: "link-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: null,
+						lastPushHash: null,
+						managedSubtaskId: null,
+						parentExternalId: "1209876543210999",
+						provider: "asana",
+						updatedAt: "2026-12-19T00:05:00.000Z"
+					},
+					verifiedTask: {
+						completed: false,
+						gid: "1209876543210999",
+						name: "Updated Roadmap Task",
+						permalinkUrl: "https://app.asana.com/0/1/1209876543210999"
+					}
+				}), { status: 200 });
+			}
+			if (url.includes("/api/external-tracker/unlink")) {
+				return new Response(JSON.stringify({
+					initiativeId: "INIT1",
+					provider: "asana",
+					unlinked: true
+				}), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		}) as typeof fetch;
+
+		try {
+			store.initTab.set("integrations");
+			const view = await mountView(store);
+
+			const targetInput = view.shadowRoot?.querySelector<HTMLInputElement>("[data-asana-target-input]");
+			expect(targetInput).not.toBeNull();
+			targetInput!.value = "https://app.asana.com/0/1/1209876543210987";
+			targetInput!.dispatchEvent(new Event("input", { bubbles: true }));
+			await view.updateComplete;
+
+			view.shadowRoot?.querySelector<HTMLFormElement>('[data-asana-link-form="link"]')?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			expect(view.shadowRoot?.querySelector('[data-asana-link-status="linked"]')).not.toBeNull();
+			expect(view.shadowRoot?.querySelector('[data-asana-parent-id="1209876543210987"]')).not.toBeNull();
+
+			// Open relink form and submit a new GID.
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="open-relink"]')?.click();
+			await view.updateComplete;
+			const relinkInput = view.shadowRoot?.querySelector<HTMLInputElement>("[data-asana-target-input]");
+			relinkInput!.value = "1209876543210999";
+			relinkInput!.dispatchEvent(new Event("input", { bubbles: true }));
+			await view.updateComplete;
+
+			view.shadowRoot?.querySelector<HTMLFormElement>('[data-asana-link-form="relink"]')?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			expect(view.shadowRoot?.querySelector('[data-asana-parent-id="1209876543210999"]')).not.toBeNull();
+
+			// Unlink the initiative.
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="unlink"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			expect(view.shadowRoot?.querySelector('[data-asana-link-status="unlinked"]')).not.toBeNull();
+			expect(fetchCalls.map((call) => `${call.method} ${new URL(call.url, "http://localhost").pathname}`)).toEqual([
+				"POST /api/external-tracker/link",
+				"POST /api/external-tracker/relink",
+				"POST /api/external-tracker/unlink"
+			]);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("opens a dry-run Progress summary preview without triggering any Asana push write", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Asana sync" });
+		const store = makeStore(makeBundle(initiative));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+
+		const fetchCalls: Array<{ method: string; url: string }> = [];
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			fetchCalls.push({ method: init?.method ?? "GET", url });
+			return new Response(JSON.stringify({
+				contentHash: "hash123",
+				dryRun: true,
+				htmlNotes: "<body><h1>Asana sync (INIT_1)</h1></body>",
+				lastUpdatedAt: "2026-12-19T02:00:00Z",
+				link: null,
+				linked: false,
+				provider: "asana",
+				summary: {
+					counts: { activeTotal: 2, blocked: 0, deferred: 1, done: 1, inProgress: 0, inProgressAndBlocked: 0, remaining: 1 },
+					done: [{ id: "ISS1", reference: "ISS_1", shortReference: "ISS_S1", status: "done", title: "Done issue" }],
+					inProgressAndBlocked: [],
+					initiativeId: "INIT1",
+					initiativeReference: "INIT_1",
+					initiativeShortReference: "INIT_S1",
+					initiativeStatus: "active",
+					initiativeTitle: "Asana sync",
+					remaining: [{ id: "ISS2", reference: "ISS_2", shortReference: "ISS_S2", status: "todo", title: "Remaining issue" }],
+					shouldCompleteSubtask: false
+				}
+			}), { status: 200 });
+		}) as typeof fetch;
+
+		try {
+			store.initTab.set("integrations");
+			const view = await mountView(store);
+
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="preview"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			const previewPanel = view.shadowRoot?.querySelector("[data-asana-preview-panel]");
+			expect(previewPanel).not.toBeNull();
+			expect(previewPanel?.textContent).toContain("Dry run — no Asana write");
+			expect(previewPanel?.textContent).toContain("1/2 active issues done");
+			expect(previewPanel?.textContent).toContain("1 deferred");
+			expect(previewPanel?.textContent).toContain("Done issue");
+			expect(previewPanel?.textContent).toContain("Remaining issue");
+			expect(fetchCalls.every((call) => call.method === "GET" && call.url.includes("/api/external-tracker/preview"))).toBe(true);
+
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="close-preview"]')?.click();
+			await view.updateComplete;
+			expect(view.shadowRoot?.querySelector("[data-asana-preview-panel]")).toBeNull();
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("shows clear success, subtask-recreated, and missing-token error feedback on manual push", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Asana sync" });
+		const store = makeStore(makeBundle(initiative));
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		store.externalTrackerLinksCache.set(new Map([
+			["INIT1", {
+				data: {
+					link: {
+						createdAt: "2026-12-19T00:00:00.000Z",
+						id: "link-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: null,
+						lastPushHash: null,
+						managedSubtaskId: "444333222",
+						parentExternalId: "1209876543210987",
+						provider: "asana",
+						updatedAt: "2026-12-19T00:00:00.000Z"
+					},
+					linked: true
+				},
+				error: null,
+				loading: false
+			}]
+		]));
+
+		let attempt = 0;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			attempt += 1;
+			if (attempt === 1) {
+				return new Response(JSON.stringify({
+					completed: false,
+					contentHash: "hash1",
+					created: false,
+					htmlNotes: "<body></body>",
+					lastUpdatedAt: "2026-12-19T02:10:00Z",
+					link: {
+						createdAt: "2026-12-19T00:00:00.000Z",
+						id: "link-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: "2026-12-19T02:10:00Z",
+						lastPushHash: "hash1",
+						managedSubtaskId: "555666777",
+						parentExternalId: "1209876543210987",
+						provider: "asana",
+						updatedAt: "2026-12-19T02:10:00Z"
+					},
+					provider: "asana",
+					recreated: true,
+					subtask: { completed: false, gid: "555666777", name: "Logbook Progress", permalinkUrl: null },
+					summary: {
+						counts: { activeTotal: 1, blocked: 0, deferred: 0, done: 0, inProgress: 0, inProgressAndBlocked: 0, remaining: 1 },
+						done: [],
+						inProgressAndBlocked: [],
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						initiativeShortReference: "INIT_S1",
+						initiativeStatus: "active",
+						initiativeTitle: "Asana sync",
+						remaining: [],
+						shouldCompleteSubtask: false
+					}
+				}), { status: 200 });
+			}
+			return new Response(JSON.stringify({
+				error: "No Asana Personal Access Token is configured. Set ASANA_ACCESS_TOKEN or run `alog asana token set`."
+			}), { status: 422 });
+		}) as typeof fetch;
+
+		try {
+			store.initTab.set("integrations");
+			const view = await mountView(store);
+
+			// First push: subtask recreated.
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="push"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			const recreatedFeedback = view.shadowRoot?.querySelector('[data-asana-feedback-kind="recreated"]');
+			expect(recreatedFeedback).not.toBeNull();
+			expect(recreatedFeedback?.textContent).toContain("Recreated Managed tracker subtask 555666777");
+			expect(view.shadowRoot?.querySelector('[data-asana-subtask-id="555666777"]')).not.toBeNull();
+
+			// Second push: missing token error.
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="push"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			const errorFeedback = view.shadowRoot?.querySelector('[data-asana-feedback-kind="error"]');
+			expect(errorFeedback).not.toBeNull();
+			expect(errorFeedback?.getAttribute("role")).toBe("alert");
+			expect(errorFeedback?.textContent).toContain("No Asana Personal Access Token is configured");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+});

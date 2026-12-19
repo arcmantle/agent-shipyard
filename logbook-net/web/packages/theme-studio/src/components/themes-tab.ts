@@ -1,4 +1,5 @@
 import "./canvas-params-form.js";
+import "./popover.js";
 
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { choose } from "lit/directives/choose.js";
@@ -18,6 +19,18 @@ import type {
 	ThemeItem
 } from "../types.js";
 import type { CanvasParamsChangeDetail } from "./canvas-params-form.js";
+import type { LogbookSelect, PopoverSelectOption } from "./popover.js";
+
+const BASE_MODE_OPTIONS: readonly PopoverSelectOption[] = [
+	{ value: "dark", label: "Dark Mode" },
+	{ value: "light", label: "Light Mode" }
+];
+
+const BACKGROUND_MODE_OPTIONS: readonly PopoverSelectOption[] = [
+	{ value: "none", label: "Solid Color (No Backdrop)" },
+	{ value: "image", label: "Uploaded Background Image" },
+	{ value: "canvas", label: "Animated TypeScript Canvas" }
+];
 
 export interface ThemeDraftState {
 	editingThemeId: string | null;
@@ -94,6 +107,25 @@ export class ThemeStudioThemesTab extends LitElement {
 		if (key) {
 			this.emit("theme-token-change", { key, value: input.value });
 		}
+	}
+
+	protected handleBaseModeChange(event: Event): void {
+		const val = (event.target as LogbookSelect).value;
+		this.handleFieldChange("baseMode", val === "light" ? "light" : "dark");
+	}
+
+	protected handleBackgroundModeChange(event: Event): void {
+		const val = (event.target as LogbookSelect).value;
+		const nextMode: ThemeBackgroundMode = val === "image" || val === "canvas" ? val : "none";
+		this.handleFieldChange("backgroundMode", nextMode);
+	}
+
+	protected handleBackgroundImageChange(event: Event): void {
+		this.handleFieldChange("backgroundImageId", (event.target as LogbookSelect).value || null);
+	}
+
+	protected handleCanvasScriptChange(event: Event): void {
+		this.handleFieldChange("canvasScriptId", (event.target as LogbookSelect).value || null);
 	}
 
 	protected handleCanvasParamsChange(event: CustomEvent<CanvasParamsChangeDetail>): void {
@@ -183,86 +215,80 @@ export class ThemeStudioThemesTab extends LitElement {
 							/>
 						</div>
 						<div>
-							<label class="field-label" for="theme-base-mode">Base Color Scheme</label>
-							<select
-								id="theme-base-mode"
-								class="select-input"
-								aria-label="Base Color Scheme"
-								.value=${live(draft.baseMode)}
-								@change=${(e: Event) => {
-									const val = (e.target as HTMLSelectElement).value;
-									this.handleFieldChange("baseMode", val === "light" ? "light" : "dark");
-								}}
+							<label
+								class="field-label"
+								for="theme-base-mode"
 							>
-								<option value="dark" ?selected=${draft.baseMode === "dark"}>Dark Mode</option>
-								<option value="light" ?selected=${draft.baseMode === "light"}>Light Mode</option>
-							</select>
+								Base Color Scheme
+							</label>
+							<logbook-select
+								aria-label="Base Color Scheme"
+								id="theme-base-mode"
+								.options=${BASE_MODE_OPTIONS}
+								.value=${live(draft.baseMode)}
+								@change=${this.handleBaseModeChange}
+							></logbook-select>
 						</div>
 						<div>
-							<label class="field-label" for="theme-bg-mode">Site-Wide Background Layer</label>
-							<select
-								id="theme-bg-mode"
-								class="select-input"
-								aria-label="Site-Wide Background Layer"
-								.value=${live(draft.backgroundMode)}
-								@change=${(e: Event) => {
-									const val = (e.target as HTMLSelectElement).value;
-									const nextMode: ThemeBackgroundMode = val === "image" || val === "canvas" ? val : "none";
-									this.handleFieldChange("backgroundMode", nextMode);
-								}}
+							<label
+								class="field-label"
+								for="theme-bg-mode"
 							>
-								<option value="none" ?selected=${draft.backgroundMode === "none"}>Solid Color (No Backdrop)</option>
-								<option value="image" ?selected=${draft.backgroundMode === "image"}>Uploaded Background Image</option>
-								<option value="canvas" ?selected=${draft.backgroundMode === "canvas"}>Animated TypeScript Canvas</option>
-							</select>
+								Site-Wide Background Layer
+							</label>
+							<logbook-select
+								aria-label="Site-Wide Background Layer"
+								id="theme-bg-mode"
+								.options=${BACKGROUND_MODE_OPTIONS}
+								.value=${live(draft.backgroundMode)}
+								@change=${this.handleBackgroundModeChange}
+							></logbook-select>
 						</div>
 						${choose(draft.backgroundMode, [
 							[
 								"image",
 								() => html`
-									<div>
-										<label class="field-label" for="theme-bg-image">Background Image</label>
-										<select
-											id="theme-bg-image"
-											class="select-input"
-											aria-label="Background Image"
-											.value=${live(draft.backgroundImageId ?? "")}
-											@change=${(e: Event) =>
-												this.handleFieldChange("backgroundImageId", (e.target as HTMLSelectElement).value || null)}
-										>
-											<option value="">(Choose an uploaded image)</option>
-											${map(
-												this.backgrounds,
-												(b) => html`
-													<option value=${b.id} ?selected=${b.id === draft.backgroundImageId}>${b.fileName}</option>
-												`
-											)}
-										</select>
-									</div>
+								<div>
+									<label
+										class="field-label"
+										for="theme-bg-image"
+									>
+										Background Image
+									</label>
+									<logbook-select
+										aria-label="Background Image"
+										id="theme-bg-image"
+										.options=${[
+											{ value: "", label: "(Choose an uploaded image)" },
+											...this.backgrounds.map((b) => ({ value: b.id, label: b.fileName }))
+										]}
+										.value=${live(draft.backgroundImageId ?? "")}
+										@change=${this.handleBackgroundImageChange}
+									></logbook-select>
+								</div>
 								`
 							],
 							[
 								"canvas",
 								() => html`
-									<div>
-										<label class="field-label" for="theme-canvas-script">Canvas Animation Script</label>
-										<select
-											id="theme-canvas-script"
-											class="select-input"
-											aria-label="Canvas Animation Script"
-											.value=${live(draft.canvasScriptId ?? "")}
-											@change=${(e: Event) =>
-												this.handleFieldChange("canvasScriptId", (e.target as HTMLSelectElement).value || null)}
-										>
-											<option value="">(Choose a TypeScript script)</option>
-											${map(
-												this.scripts,
-												(s) => html`
-													<option value=${s.id} ?selected=${s.id === draft.canvasScriptId}>${s.name}</option>
-												`
-											)}
-										</select>
-									</div>
+								<div>
+									<label
+										class="field-label"
+										for="theme-canvas-script"
+									>
+										Canvas Animation Script
+									</label>
+									<logbook-select
+										aria-label="Canvas Animation Script"
+										id="theme-canvas-script"
+										.options=${[
+											{ value: "", label: "(Choose a TypeScript script)" },
+											...this.scripts.map((s) => ({ value: s.id, label: s.name }))
+										]}
+										.value=${live(draft.canvasScriptId ?? "")}
+										@change=${this.handleCanvasScriptChange}
+									></logbook-select>
+								</div>
 								`
 							]
 						])}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { CanvasParameterEntry, CanvasParamsChangeDetail, ThemeCanvasParamsForm } from "../index.js";
+import type { CanvasParameterEntry, CanvasParamsChangeDetail, LogbookSelect, ThemeCanvasParamsForm } from "../index.js";
 import "../index.js";
 
 describe("theme-canvas-params-form", () => {
@@ -59,7 +59,7 @@ describe("theme-canvas-params-form", () => {
 		await form.updateComplete;
 		expect(changes.at(-1)?.values.seed).toBe(1);
 
-		const select = form.shadowRoot?.querySelector<HTMLSelectElement>('select[data-param-key="style"]');
+		const select = form.shadowRoot?.querySelector<LogbookSelect>('logbook-select[data-param-key="style"]');
 		expect(select).not.toBeNull();
 		select!.value = "sharp";
 		select!.dispatchEvent(new Event("change"));

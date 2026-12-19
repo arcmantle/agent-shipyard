@@ -15,7 +15,8 @@ public sealed record CliRuntime(
 	Func<string, string?> GetEnvironmentVariable,
 	string? ProjectIdentity = null,
 	bool StderrIsTerminal = false,
-	TimeProvider? Clock = null);
+	TimeProvider? Clock = null,
+	TextReader? Stdin = null);
 
 /// <summary>One parsed command run.</summary>
 public sealed record CliInvocation(

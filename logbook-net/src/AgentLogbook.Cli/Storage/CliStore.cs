@@ -6,6 +6,7 @@ using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Cli.ProjectIdentity;
+using AgentLogbook.Core.Asana;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
@@ -44,7 +45,7 @@ internal static class CliStore
 	public static bool IsReportable(Exception exception) => exception is ShipyardDataFolderException or InvalidBackendRouteException
 		or LocalApiUnavailableException or LocalPostgresSettingsException or HttpStoreTransportException or HttpStoreStatusException or HttpStoreProtocolException
 		or DirectQueryException or DirectQueryUnavailableException or RpcException or NextWorkException or BackfillKindException or JsonException or UriFormatException
-		or ArchiveException or SynchronizeException or SavedLoginException or ProjectNotRegisteredException or ProjectMapException or UserSettingsException;
+		or ArchiveException or SynchronizeException or SavedLoginException or ProjectNotRegisteredException or ProjectMapException or UserSettingsException or AsanaCredentialException;
 
 	/// <summary>Prints a failure and returns the exit code: <c>{"error":"..."}</c> with <c>--json</c>, else <c>alog &lt;command&gt;: ...</c>.</summary>
 	public static int Fail(CliInvocation invocation, string command, string message)

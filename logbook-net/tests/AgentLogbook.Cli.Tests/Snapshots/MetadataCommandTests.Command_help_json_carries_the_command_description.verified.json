@@ -103,6 +103,14 @@
       ]
     },
     {
+      "name": "project move-initiative",
+      "summary": "Move one or more initiatives and their full subtrees to another project.",
+      "usage": [
+        "alog project move-initiative \u003Cinitiative...\u003E --to \u003Cproject\u003E [--tenant \u003Cname\u003E] [--create-project]",
+        "alog project move-initiative \u003Cinitiative...\u003E --to \u003Cproject\u003E [--tenant \u003Cname\u003E] [--create-project] --apply"
+      ]
+    },
+    {
       "name": "project block",
       "summary": "Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.",
       "usage": [
@@ -185,6 +193,70 @@
       "summary": "Activate a named saved login or advance to the next saved login.",
       "usage": [
         "alog auth switch [name]"
+      ]
+    },
+    {
+      "name": "asana token set",
+      "summary": "Save the local Asana Personal Access Token credential file.",
+      "usage": [
+        "alog asana token set --token \u003Ctoken\u003E",
+        "alog asana token set --stdin"
+      ]
+    },
+    {
+      "name": "asana token status",
+      "summary": "Show whether an Asana Personal Access Token is configured and which source is active.",
+      "usage": [
+        "alog asana token status"
+      ]
+    },
+    {
+      "name": "asana token clear",
+      "summary": "Remove the local Asana Personal Access Token credential file.",
+      "usage": [
+        "alog asana token clear"
+      ]
+    },
+    {
+      "name": "asana link",
+      "summary": "Link a Logbook initiative to a verified parent Asana task by URL or GID.",
+      "usage": [
+        "alog asana link \u003CinitiativeRef\u003E \u003CtaskUrlOrGid\u003E"
+      ]
+    },
+    {
+      "name": "asana relink",
+      "summary": "Explicitly relink an already linked initiative to a new verified parent Asana task.",
+      "usage": [
+        "alog asana relink \u003CinitiativeRef\u003E \u003CtaskUrlOrGid\u003E"
+      ]
+    },
+    {
+      "name": "asana show",
+      "summary": "Show the current Asana External-tracker link for an initiative.",
+      "usage": [
+        "alog asana show \u003CinitiativeRef\u003E"
+      ]
+    },
+    {
+      "name": "asana unlink",
+      "summary": "Remove the Asana External-tracker link record in Logbook without modifying Asana.",
+      "usage": [
+        "alog asana unlink \u003CinitiativeRef\u003E"
+      ]
+    },
+    {
+      "name": "asana preview",
+      "summary": "Preview the rendered Asana Progress summary and html_notes for an initiative in dry-run mode without writing to Asana.",
+      "usage": [
+        "alog asana preview \u003CinitiativeRef\u003E [--dry-run]"
+      ]
+    },
+    {
+      "name": "asana push",
+      "summary": "Push an initiative\u0027s Progress summary on demand to its Managed tracker subtask in Asana.",
+      "usage": [
+        "alog asana push \u003CinitiativeRef\u003E [--dry-run]"
       ]
     },
     {

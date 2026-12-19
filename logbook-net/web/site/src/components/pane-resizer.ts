@@ -1,40 +1,45 @@
 import { LitElement, css, html } from "lit";
 
 export type PaneResizeDetail = { width: number };
+export type PaneCollapseDetail = { previousWidth: number };
 
 const KEY_STEP = 16;
 const KEY_STEP_LARGE = 64;
 
 /**
  * Vertical drag handle for the master pane. It reports width changes and leaves clamping and
- * persistence to its owner. Double-click resets, and the arrow, Home and End keys resize it.
+ * persistence to its owner. Double-click resets, dragging past min by collapseThreshold collapses,
+ * and the arrow, Home and End keys resize it.
  */
 export class PaneResizer extends LitElement {
 	static properties = {
 		value: { type: Number },
 		min: { type: Number },
 		max: { type: Number },
+		collapseThreshold: { type: Number },
 		label: { type: String },
 		dragging: { type: Boolean, reflect: true }
 	};
-
-	declare value: number;
-	declare min: number;
-	declare max: number;
-	declare label: string;
-	declare dragging: boolean;
-
-	protected startX = 0;
-	protected startValue = 0;
 
 	constructor() {
 		super();
 		this.value = 0;
 		this.min = 0;
 		this.max = 0;
+		this.collapseThreshold = 0;
 		this.label = "Resize list pane";
 		this.dragging = false;
 	}
+
+	declare value: number;
+	declare min: number;
+	declare max: number;
+	declare collapseThreshold: number;
+	declare label: string;
+	declare dragging: boolean;
+
+	protected startX = 0;
+	protected startValue = 0;
 
 	protected emitResize(width: number) {
 		const clamped = Math.min(this.max, Math.max(this.min, Math.round(width)));
@@ -60,7 +65,19 @@ export class PaneResizer extends LitElement {
 			return;
 		}
 
-		this.emitResize(this.startValue + event.clientX - this.startX);
+		const rawWidth = this.startValue + event.clientX - this.startX;
+		if (this.collapseThreshold > 0 && rawWidth <= this.min - this.collapseThreshold) {
+			this.dragging = false;
+			(event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+			this.dispatchEvent(new CustomEvent<PaneCollapseDetail>("pane-collapse", {
+				detail: { previousWidth: this.startValue },
+				bubbles: true,
+				composed: true
+			}));
+			return;
+		}
+
+		this.emitResize(rawWidth);
 	};
 
 	protected onPointerEnd = (event: PointerEvent) => {
@@ -79,7 +96,15 @@ export class PaneResizer extends LitElement {
 	protected onKeyDown = (event: KeyboardEvent) => {
 		const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
 		if (event.key === "ArrowLeft") {
-			this.emitResize(this.value - step);
+			if (this.collapseThreshold > 0 && this.value <= this.min) {
+				this.dispatchEvent(new CustomEvent<PaneCollapseDetail>("pane-collapse", {
+					detail: { previousWidth: this.value },
+					bubbles: true,
+					composed: true
+				}));
+			} else {
+				this.emitResize(this.value - step);
+			}
 		} else if (event.key === "ArrowRight") {
 			this.emitResize(this.value + step);
 		} else if (event.key === "Home") {
@@ -96,6 +121,10 @@ export class PaneResizer extends LitElement {
 	};
 
 	render() {
+		const title = this.collapseThreshold > 0
+			? "Drag to resize. Drag past minimum to collapse. Double-click to reset."
+			: "Drag to resize. Double-click to reset.";
+
 		return html`
 		<div
 			aria-label=${this.label}
@@ -106,7 +135,7 @@ export class PaneResizer extends LitElement {
 			class="handle"
 			role="separator"
 			tabindex="0"
-			title="Drag to resize. Double-click to reset."
+			title=${title}
 			@dblclick=${this.onDoubleClick}
 			@keydown=${this.onKeyDown}
 			@pointercancel=${this.onPointerEnd}

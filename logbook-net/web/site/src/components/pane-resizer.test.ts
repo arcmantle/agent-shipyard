@@ -66,4 +66,35 @@ describe("pane resizer", () => {
 		expect(resets).toBe(1);
 		expect(widths).toEqual([396, 316, 280, 640]);
 	});
+
+	it("emits pane-collapse with the previous width when dragged past min by collapseThreshold", async () => {
+		const resizer = await mountResizer(380);
+		resizer.collapseThreshold = 100;
+		await resizer.updateComplete;
+
+		const collapsed: number[] = [];
+		resizer.addEventListener("pane-collapse", (event) => collapsed.push((event as CustomEvent<{ previousWidth: number }>).detail.previousWidth));
+		const handle = resizer.shadowRoot!.querySelector<HTMLElement>(".handle")!;
+
+		handle.dispatchEvent(pointer("pointerdown", 400));
+		handle.dispatchEvent(pointer("pointermove", 250));
+		expect(collapsed).toEqual([]);
+
+		handle.dispatchEvent(pointer("pointermove", 200));
+		expect(collapsed).toEqual([380]);
+		expect(resizer.dragging).toBe(false);
+	});
+
+	it("emits pane-collapse when ArrowLeft is pressed at minimum width with collapseThreshold enabled", async () => {
+		const resizer = await mountResizer(280);
+		resizer.collapseThreshold = 100;
+		await resizer.updateComplete;
+
+		const collapsed: number[] = [];
+		resizer.addEventListener("pane-collapse", (event) => collapsed.push((event as CustomEvent<{ previousWidth: number }>).detail.previousWidth));
+		const handle = resizer.shadowRoot!.querySelector<HTMLElement>(".handle")!;
+
+		handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+		expect(collapsed).toEqual([280]);
+	});
 });

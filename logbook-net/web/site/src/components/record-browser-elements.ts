@@ -1,6 +1,8 @@
 import { LitElement, css, html } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { when } from "lit/directives/when.js";
+import "theme-studio";
+import type { LogbookSelect, PopoverSelectOption } from "theme-studio";
 
 import type { Entity } from "../models.js";
 import { issueBrowserControlStyles } from "../styles/issue-browser-shared-styles.js";
@@ -127,7 +129,7 @@ class RecordFilterToolbar extends LitElement {
 			new CustomEvent<{ status: string }>("record-status-change", {
 				bubbles: true,
 				composed: true,
-				detail: { status: (event.target as HTMLSelectElement).value }
+				detail: { status: (event.target as LogbookSelect).value }
 			})
 		);
 	};
@@ -147,6 +149,11 @@ class RecordFilterToolbar extends LitElement {
 
 	render() {
 		const title = this.title.toLowerCase();
+		const statusOptions: PopoverSelectOption[] = [
+			...(this.currentWorkFilter ? [{ value: "current-work", label: "Current work" }] : []),
+			{ value: "all", label: "All statuses" },
+			...this.statuses.map((status) => ({ value: status, label: status }))
+		];
 		return html`
 		<div class="toolbar">
 			<label class="filter">
@@ -160,16 +167,12 @@ class RecordFilterToolbar extends LitElement {
 			</label>
 			<label class="filter">
 				<span>Status</span>
-				<select
+				<logbook-select
+					aria-label="Status"
+					.options=${statusOptions}
 					.value=${this.status}
 					@change=${this.onStatusChange}
-				>
-					${when(this.currentWorkFilter, () => html`
-					<option value="current-work">Current work</option>
-					`)}
-					<option value="all">All statuses</option>
-					${this.statuses.map((status) => html`<option value=${status}>${status}</option>`)}
-				</select>
+				></logbook-select>
 			</label>
 			${when(
 				this.treeTab !== null,
@@ -229,8 +232,7 @@ class RecordFilterToolbar extends LitElement {
 		font-size: 12px;
 		font-weight: 600;
 	}
-	.filter input,
-	.filter select {
+	.filter input {
 		box-sizing: border-box;
 		min-height: 32px;
 		padding: 6px 8px;
@@ -239,6 +241,13 @@ class RecordFilterToolbar extends LitElement {
 		background: var(--surface);
 		color: var(--text);
 		font: inherit;
+	}
+	.filter logbook-select {
+		min-width: 140px;
+		--select-min-height: 32px;
+		--select-padding: 6px 8px;
+		--select-bg: var(--surface);
+		--select-font-size: inherit;
 	}
 	.view-toggle {
 		display: inline-flex;

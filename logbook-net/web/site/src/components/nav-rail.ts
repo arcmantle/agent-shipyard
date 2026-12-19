@@ -4,6 +4,8 @@ import { classMap } from "lit/directives/class-map.js";
 import { map } from "lit/directives/map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
+import "theme-studio";
+import type { PopoverToggleDetail } from "theme-studio";
 import type { ConsoleSection } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { getHostedSession } from "../services/hosted-session.js";
@@ -30,25 +32,31 @@ export class NavRail extends SignalWatcher(LitElement) {
 		page: { type: String },
 		layout: { type: String },
 		collapsed: { type: Boolean },
+		hasMaster: { type: Boolean },
 		theme: { type: String },
-		mobileMasterOpen: { type: Boolean }
+		mobileMasterOpen: { type: Boolean },
+		projectSearch: { state: true }
 	};
-
-	declare store: AgentLogbookStore;
-	declare page: ShellPage;
-	declare layout: ShellLayoutMode;
-	declare collapsed: boolean;
-	declare theme: RailTheme;
-	declare mobileMasterOpen: boolean;
 
 	constructor() {
 		super();
 		this.page = "console";
 		this.layout = "desktop";
 		this.collapsed = false;
+		this.hasMaster = false;
 		this.theme = "light";
 		this.mobileMasterOpen = false;
+		this.projectSearch = "";
 	}
+
+	declare store: AgentLogbookStore;
+	declare page: ShellPage;
+	declare layout: ShellLayoutMode;
+	declare collapsed: boolean;
+	declare hasMaster: boolean;
+	declare theme: RailTheme;
+	declare mobileMasterOpen: boolean;
+	declare projectSearch: string;
 
 	protected override createRenderRoot() {
 		return this;
@@ -61,6 +69,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 	protected onSelectTenant = (event: Event) => {
 		const tenantId = (event.currentTarget as HTMLElement).dataset.tenant;
 		if (tenantId) {
+			this.projectSearch = "";
 			void this.store.selectTenant(tenantId);
 			this.emit("rail-navigate");
 		}
@@ -69,8 +78,22 @@ export class NavRail extends SignalWatcher(LitElement) {
 	protected onSelectProject = (event: Event) => {
 		const projectId = (event.currentTarget as HTMLElement).dataset.projectSwitch;
 		if (projectId) {
+			this.projectSearch = "";
 			void this.store.selectProject(projectId);
 			this.emit("rail-navigate");
+		}
+	};
+
+	protected onProjectSearchInput = (event: Event) => {
+		this.projectSearch = (event.target as HTMLInputElement).value;
+	};
+
+	protected onProjectMenuToggle = (event: Event) => {
+		const open = (event as CustomEvent<PopoverToggleDetail>).detail?.open ?? false;
+		if (!open) {
+			this.projectSearch = "";
+		} else {
+			this.querySelector<HTMLInputElement>("[data-project-switcher-search]")?.focus();
 		}
 	};
 
@@ -88,6 +111,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 	};
 
 	protected onOpenProjectChooser = () => {
+		this.projectSearch = "";
 		void this.store.returnToProjectChooser();
 		this.emit("rail-navigate");
 	};
@@ -112,6 +136,10 @@ export class NavRail extends SignalWatcher(LitElement) {
 
 	protected onToggleCollapse = () => {
 		this.store.toggleRail();
+	};
+
+	protected onExpandMaster = () => {
+		this.store.setMasterCollapsed(false);
 	};
 
 	protected onToggleScreenHide = (event: Event) => {
@@ -224,9 +252,8 @@ export class NavRail extends SignalWatcher(LitElement) {
 					<button
 						aria-pressed=${tenant.id === selectedTenant ? "true" : "false"}
 						class=${classMap({ "menu-tenant-pill": true, active: tenant.id === selectedTenant })}
+						data-popover-close
 						data-tenant=${tenant.id}
-						popovertarget=${PROJECT_SWITCHER_MENU_ID}
-						popovertargetaction="hide"
 						title=${tenant.id === selectedTenant ? `${tenant.displayName} (current tenant)` : `Switch to ${tenant.displayName}`}
 						type="button"
 						@click=${this.onSelectTenant}
@@ -246,42 +273,63 @@ export class NavRail extends SignalWatcher(LitElement) {
 		const selectedProjectId = store.selectedProjectId.get();
 		const discovery = store.projectDiscovery.get();
 		const projects = store.availableProjects.get();
+		const query = this.projectSearch.trim().toLowerCase();
+		const filteredProjects = query
+			? projects.filter((entry) =>
+				`${entry.project.title} ${entry.project.id} ${store.shortRef(entry.project)}`.toLowerCase().includes(query)
+			)
+			: projects;
 
 		return html`
 		<div
 			class="menu"
 			data-project-switcher-menu
 			id=${PROJECT_SWITCHER_MENU_ID}
-			popover="auto"
 		>
 			${when(store.hasMultipleTenants.get(), () => this.renderTenantHeaderRow(), () => nothing)}
 			<div class="menu-section-label">Projects</div>
 			${when(
 				projects.length > 0,
 				() => html`
-				<div class="menu-project-list">
-					${repeat(
-						projects,
-						(entry) => entry.project.id,
-						(entry) => html`
-						<button
-							class="menu-item"
-							data-project-switch=${entry.project.id}
-							popovertarget=${PROJECT_SWITCHER_MENU_ID}
-							popovertargetaction="hide"
-							type="button"
-							@click=${this.onSelectProject}
-						>
-							<span class="check">${when(entry.project.id === selectedProjectId, () => renderIcon("check", { size: 14 }), () => nothing)}</span>
-							<span class="avatar small">${entry.project.title.charAt(0)}</span>
-							<span class="sw-text">
-								<span class="sw-name">${entry.project.title}</span>
-								<span class="sw-sub">${entry.project.id === selectedProjectId ? "current project" : store.shortRef(entry.project)}</span>
-							</span>
-						</button>
-						`
-					)}
+				<div class="menu-search-wrap">
+					<input
+						aria-label="Search projects"
+						class="menu-project-search"
+						data-project-switcher-search
+						placeholder="Search projects…"
+						type="search"
+						.value=${this.projectSearch}
+						@input=${this.onProjectSearchInput}
+					/>
 				</div>
+				${when(
+					filteredProjects.length > 0,
+					() => html`
+					<div class="menu-project-list">
+						${repeat(
+							filteredProjects,
+							(entry) => entry.project.id,
+							(entry) => html`
+							<button
+								class="menu-item"
+								data-popover-close
+								data-project-switch=${entry.project.id}
+								type="button"
+								@click=${this.onSelectProject}
+							>
+								<span class="check">${when(entry.project.id === selectedProjectId, () => renderIcon("check", { size: 14 }), () => nothing)}</span>
+								<span class="avatar small">${entry.project.title.charAt(0)}</span>
+								<span class="sw-text">
+									<span class="sw-name">${entry.project.title}</span>
+									<span class="sw-sub">${entry.project.id === selectedProjectId ? "current project" : store.shortRef(entry.project)}</span>
+								</span>
+							</button>
+							`
+						)}
+					</div>
+					`,
+					() => html`<div class="menu-empty">No matching projects.</div>`
+				)}
 				`,
 				() => when(
 					discovery?.kind === "unavailable",
@@ -293,8 +341,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 				<button
 					class="menu-item menu-footer-item"
 					data-open-project-chooser
-					popovertarget=${PROJECT_SWITCHER_MENU_ID}
-					popovertargetaction="hide"
+					data-popover-close
 					type="button"
 					@click=${this.onOpenProjectChooser}
 				>
@@ -310,28 +357,32 @@ export class NavRail extends SignalWatcher(LitElement) {
 
 	protected renderSwitcher() {
 		const store = this.store;
-		const inProject = this.page === "console";
+		const hasProject = this.page === "console" || (store.selectedProjectId.get() !== null && this.page !== "chooser");
 		const projectName = store.selectedProjectDisplayName.get() ?? "Project";
 		const tenantName = store.selectedTenantDisplayName.get() ?? "Tenant";
 
 		return html`
 		<div class="rail-switcher">
-			<div class="switcher-actions">
+			<logbook-popover
+				class="switcher-popover"
+				placement="bottom-start"
+				@popover-toggle=${this.onProjectMenuToggle}
+			>
 				<button
-					aria-label=${inProject ? `Switch project, current project ${projectName}` : "Projects"}
+					aria-label=${hasProject ? `Switch project, current project ${projectName}` : "Projects"}
 					class="switcher-button"
-					popovertarget=${PROJECT_SWITCHER_MENU_ID}
-					title=${inProject ? "Switch project" : "Projects"}
+					slot="trigger"
+					title=${hasProject ? "Switch project" : "Projects"}
 					type="button"
 				>
-					<span class="avatar">${when(inProject, () => html`${projectName.charAt(0)}`, () => renderIcon("projects", { size: 16 }))}</span>
+					<span class="avatar">${when(hasProject, () => html`${projectName.charAt(0)}`, () => renderIcon("projects", { size: 16 }))}</span>
 					<span class="sw-text">
-						<span class="sw-name">${inProject ? projectName : "Projects"}</span>
-						<span class="sw-sub">${inProject ? "Switch project" : tenantName}</span>
+						<span class="sw-name">${hasProject ? projectName : "Projects"}</span>
+						<span class="sw-sub">${hasProject ? "Switch project" : tenantName}</span>
 					</span>
 				</button>
-			</div>
-			${this.renderProjectSwitcherMenu()}
+				${this.renderProjectSwitcherMenu()}
+			</logbook-popover>
 		</div>
 		`;
 	}
@@ -417,6 +468,21 @@ export class NavRail extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected renderMasterExpandButton() {
+		return html`
+		<button
+			aria-label="Expand list"
+			class="pane-collapse master-expand"
+			data-collapse="master"
+			title="Expand list"
+			type="button"
+			@click=${this.onExpandMaster}
+		>
+			${renderIcon("expandPane", { size: 16 })}
+		</button>
+		`;
+	}
+
 	protected renderProjectNavigation() {
 		const store = this.store;
 		const section = store.activeSection.get();
@@ -483,7 +549,9 @@ export class NavRail extends SignalWatcher(LitElement) {
 	render() {
 		const desktop = this.layout === "desktop";
 		const placement = desktop ? "rail" : "header";
-		const showProjectNav = this.page === "console";
+		const hasProject = this.page === "console" || (this.store.selectedProjectId.get() !== null && this.page !== "chooser");
+		const showMobileMasterToggle = this.layout === "narrow" && this.page === "console";
+		const showMasterExpand = desktop && this.hasMaster && this.store.masterCollapsed.get();
 
 		return html`
 		<aside
@@ -496,7 +564,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 			data-pane="rail"
 		>
 			${when(
-				this.layout === "narrow" && showProjectNav,
+				showMobileMasterToggle,
 				() => html`
 				<button
 					aria-label=${this.mobileMasterOpen ? "Close record list" : "Open record list"}
@@ -513,9 +581,11 @@ export class NavRail extends SignalWatcher(LitElement) {
 			${this.renderSwitcher()}
 			${this.renderSearchTrigger()}
 			<nav aria-label="Primary" class="rail-nav">
-				${this.renderPersonalNavigation()}
-				${when(showProjectNav, () => this.renderProjectNavigation(), () => nothing)}
+				${when(hasProject, () => this.renderProjectNavigation(), () => nothing)}
 			</nav>
+			<div class="rail-personal">
+				${this.renderPersonalNavigation()}
+			</div>
 			<div class="rail-foot">
 				${this.renderLiveOrchestrationIndicator()}
 				<span class="rail-foot-spacer"></span>
@@ -523,6 +593,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 				${this.renderScreenHideButton(placement)}
 				${this.renderThemeToggle(placement)}
 				${when(desktop, () => this.renderCollapseButton(), () => nothing)}
+				${when(showMasterExpand, () => this.renderMasterExpandButton(), () => nothing)}
 			</div>
 		</aside>
 		`;
@@ -555,10 +626,10 @@ agent-logbook-nav-rail {
 	padding: 12px;
 	border-bottom: 1px solid var(--border-muted);
 }
-.switcher-actions {
-	display: flex;
-	gap: 6px;
-	anchor-name: --switcher-anchor;
+.switcher-popover {
+	display: block;
+	width: 100%;
+	--popover-max-height: none;
 }
 .switcher-button {
 	display: flex;
@@ -611,20 +682,9 @@ agent-logbook-nav-rail {
 	white-space: nowrap;
 }
 .menu {
-	position: fixed;
-	position-anchor: --switcher-anchor;
-	top: anchor(bottom);
-	left: anchor(left);
 	min-width: 260px;
 	max-width: 320px;
-	margin: 4px 0 0;
-	padding: 0;
-	z-index: 40;
 	overflow: hidden;
-	border: 1px solid var(--border);
-	border-radius: 10px;
-	background: linear-gradient(var(--surface), var(--surface)), var(--bg-base);
-	box-shadow: 0 12px 28px var(--shadow);
 	color: var(--text);
 }
 .menu-tenant-header {
@@ -686,6 +746,24 @@ agent-logbook-nav-rail {
 	font-weight: 700;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
+}
+.menu-search-wrap {
+	padding: 4px 10px 8px;
+}
+.menu-project-search {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 6px 10px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--surface-muted);
+	color: var(--text);
+	font: inherit;
+	font-size: 13px;
+}
+.menu-project-search:focus {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -1px;
 }
 .menu-project-list {
 	max-height: 280px;
@@ -773,6 +851,11 @@ agent-logbook-nav-rail {
 	min-height: 0;
 	overflow-y: auto;
 	padding: 12px 8px;
+}
+.rail-personal {
+	flex-shrink: 0;
+	padding: 8px;
+	border-top: 1px solid var(--border-muted);
 }
 .nav-group-label {
 	padding: 8px 12px 4px;
@@ -981,6 +1064,9 @@ agent-logbook-nav-rail {
 .rail.rail-compact .rail-nav {
 	padding: 8px 6px;
 }
+.rail.rail-compact .rail-personal {
+	padding: 8px 6px;
+}
 .rail.rail-compact .nav-group-label {
 	height: 1px;
 	margin: 8px 8px;
@@ -1058,6 +1144,15 @@ agent-logbook-nav-rail {
 	padding: 4px;
 	overflow-x: auto;
 	overflow-y: hidden;
+}
+.rail.rail-medium .rail-personal,
+.rail.rail-narrow .rail-personal {
+	display: flex;
+	flex: 0 0 auto;
+	gap: 2px;
+	align-items: center;
+	padding: 4px;
+	border-top: 0;
 }
 .rail.rail-medium .nav-item,
 .rail.rail-narrow .nav-item {

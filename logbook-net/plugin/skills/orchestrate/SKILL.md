@@ -58,7 +58,7 @@ Start one subagent for each issue with the subagent tool of the host. Start the 
 The subagent must use the `start-work` skill. The skill then hands the build to `tdd`, or to `implement` when the change has no fast test seam. Choose the way that the host allows, in this order:
 
 1. The subagent can start skills: tell it to start `start-work` with the issue.
-2. The subagent cannot start skills but can retrieve instructions: tell it to call `instruction_retrieve` once with the keys `skill/start-work`, `skill/tdd`, `skill/implement` and `skill/next-work`, and to follow `skill/start-work`.
+2. The subagent cannot start skills but can retrieve instructions: tell it to call `run_code_read` once with `Promise.all` on `logbook.instructions.retrieve` for the keys `skill/start-work`, `skill/tdd`, `skill/implement`, and `skill/next-work` (or `alog tool instruction_retrieve` only when MCP is not available), and to follow `skill/start-work`.
 3. The subagent can do neither: retrieve those four documents yourself, read them completely, and put their full text in the first prompt of the subagent.
 
 Write the prompt of each subagent so that it holds everything the subagent needs. A subagent does not see this conversation. Include:

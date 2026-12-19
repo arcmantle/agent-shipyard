@@ -4,7 +4,6 @@ import type { ShellLayoutMode, ShellPage } from "./nav-rail.js";
 
 export const RAIL_WIDTH = 256;
 export const RAIL_COMPACT_WIDTH = 56;
-export const MASTER_COLLAPSED_WIDTH = 44;
 
 export type ConsoleShellOptions = {
 	/** Marks the page in `data-page`, and optionally in `data-view`. */
@@ -30,7 +29,7 @@ export function renderConsoleShell(options: ConsoleShellOptions) {
 	const hasMaster = options.master !== null;
 	const compactRail = options.layout === "desktop" && options.railCollapsed;
 	const masterCollapsed = hasMaster && options.layout === "desktop" && options.masterCollapsed;
-	const masterColumn = !hasMaster ? "0px" : masterCollapsed ? `${MASTER_COLLAPSED_WIDTH}px` : `${options.masterWidth}px`;
+	const masterColumn = !hasMaster || masterCollapsed ? "0px" : `${options.masterWidth}px`;
 	const railColumn = `${compactRail ? RAIL_COMPACT_WIDTH : RAIL_WIDTH}px`;
 
 	return html`
@@ -83,13 +82,8 @@ export const consoleShellStyles = css`
 .console.wide > .detail {
 	grid-column: 2 / -1;
 }
-.console.master-collapsed .master-head,
-.console.master-collapsed .master-list,
-.console.master-collapsed .master-feedback {
+.console.master-collapsed > .master {
 	display: none;
-}
-.console.master-collapsed .master .pane-collapse {
-	align-self: center;
 }
 .master {
 	position: relative;
@@ -100,11 +94,6 @@ export const consoleShellStyles = css`
 	background: var(--surface);
 	backdrop-filter: var(--surface-backdrop);
 	border-right: 1px solid var(--border);
-}
-.master .pane-collapse {
-	flex-shrink: 0;
-	align-self: flex-end;
-	margin: 8px;
 }
 .detail {
 	overflow-x: hidden;
@@ -132,9 +121,6 @@ export const consoleShellStyles = css`
 }
 .console.medium.wide > .detail {
 	grid-column: 1 / -1;
-}
-.console.medium .master .pane-collapse {
-	display: none;
 }
 
 /* Narrow: header bar on top, one pane below. The record list opens over the detail pane. */
@@ -166,8 +152,11 @@ export const consoleShellStyles = css`
 .console.narrow.has-detail:not(.mobile-master-open) > .master {
 	display: none;
 }
-.console.narrow .master .pane-collapse {
-	display: none;
+@media (display-mode: standalone) {
+	.console {
+		box-sizing: border-box;
+		border-top: 1px solid var(--border);
+	}
 }
 @media (display-mode: window-controls-overlay) {
 	.console {

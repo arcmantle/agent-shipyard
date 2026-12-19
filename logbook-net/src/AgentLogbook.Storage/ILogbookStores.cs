@@ -14,4 +14,5 @@ public interface ILogbookStores
 	IInstructionStore Instructions { get; }
 	ITenantAdmin Tenants { get; }
 	IOrchestrationStore Orchestrations { get; }
+	IExternalTrackerLinkStore ExternalTrackerLinks { get; }
 }

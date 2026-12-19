@@ -409,6 +409,44 @@ internal sealed partial class AgentLogbookTools
 				return new JsonObject { ["draft"] = JsonTypes.SerializeToNode(draft, Json) };
 			}
 
+			case "entities.asanaShow":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.GetExternalTrackerLinkAsync(
+					new GetExternalTrackerLinkRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+					},
+					cancellationToken);
+				return McpJson.Object(("linked", result.Linked), ("link", result.Link));
+			}
+
+			case "entities.asanaPreview":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.PreviewExternalTrackerProgressAsync(
+					new PreviewExternalTrackerProgressRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+					},
+					cancellationToken);
+				return McpJson.Object(
+					("dryRun", result.DryRun),
+					("provider", result.Provider),
+					("linked", result.Linked),
+					("link", result.Link),
+					("summary", result.Summary),
+					("htmlNotes", result.HtmlNotes),
+					("contentHash", result.ContentHash),
+					("lastUpdatedAt", result.LastUpdatedAt));
+			}
+
 			// ---- plans (read) ----
 			case "plans.preview":
 			{
@@ -1172,6 +1210,80 @@ internal sealed partial class AgentLogbookTools
 				var store = await context.GetStoreAsync(cancellationToken);
 				var result = await BodyBackfill.RunAsync(store, selected, dryRun: false, force: force, cancellationToken);
 				return JsonTypes.SerializeToNode(result, Json);
+			}
+
+			case "entities.asanaLink":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var target = RequireString(args, "target", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.LinkExternalTrackerAsync(
+					new LinkExternalTrackerRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+						Target = target,
+					},
+					cancellationToken);
+				return McpJson.Object(("link", result.Link), ("verifiedTask", result.VerifiedTask));
+			}
+
+			case "entities.asanaRelink":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var target = RequireString(args, "target", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.RelinkExternalTrackerAsync(
+					new RelinkExternalTrackerRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+						Target = target,
+					},
+					cancellationToken);
+				return McpJson.Object(("link", result.Link), ("verifiedTask", result.VerifiedTask));
+			}
+
+			case "entities.asanaUnlink":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.UnlinkExternalTrackerAsync(
+					new UnlinkExternalTrackerRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+					},
+					cancellationToken);
+				return McpJson.Object(("unlinked", result.Unlinked), ("initiativeId", result.InitiativeId), ("provider", result.Provider));
+			}
+
+			case "entities.asanaPush":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.PushExternalTrackerProgressAsync(
+					new PushExternalTrackerProgressRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+					},
+					cancellationToken);
+				return McpJson.Object(
+					("provider", result.Provider),
+					("link", result.Link),
+					("subtask", result.Subtask),
+					("created", result.Created),
+					("recreated", result.Recreated),
+					("completed", result.Completed),
+					("summary", result.Summary),
+					("htmlNotes", result.HtmlNotes),
+					("contentHash", result.ContentHash),
+					("lastUpdatedAt", result.LastUpdatedAt));
 			}
 
 			// ---- plans (write) ----

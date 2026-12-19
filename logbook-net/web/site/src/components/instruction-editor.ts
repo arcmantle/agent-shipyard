@@ -3,6 +3,8 @@ import type { InstructionManagedItem, InstructionSourceResult } from "@agent-log
 import { LitElement, css, html, unsafeCSS, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
+import "theme-studio";
+import type { PopoverToggleDetail } from "theme-studio";
 import { createElement as reactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createElement, Puzzle, X } from "lucide";
@@ -101,15 +103,16 @@ export class InstructionEditor extends LitElement {
 		return this.documentModel.toMarkdown();
 	}
 
-	protected onTogglePicker() {
-		if (this.pickerOpen) {
-			this.onClosePicker();
-			return;
+	protected onPickerToggle = (event: Event) => {
+		const open = (event as CustomEvent<PopoverToggleDetail>).detail?.open ?? false;
+		if (open) {
+			this.pickerOpen = true;
+			this.search = "";
+			void this.updateComplete.then(() => this.shadowRoot?.querySelector<HTMLInputElement>("input[type=search]")?.focus());
+		} else {
+			this.pickerOpen = false;
 		}
-		this.pickerOpen = true;
-		this.search = "";
-		void this.updateComplete.then(() => this.shadowRoot?.querySelector<HTMLInputElement>("input[type=search]")?.focus());
-	}
+	};
 
 	protected onClosePicker() {
 		this.pickerOpen = false;
@@ -147,49 +150,59 @@ export class InstructionEditor extends LitElement {
 		</section>
 		`)}
 		<div class="tools">
-			<button
-				aria-expanded=${String(this.pickerOpen)}
-				data-insert-fragment
+			<logbook-popover
 				?disabled=${this.loading || this.busy || !!this.error}
-				@click=${this.onTogglePicker}
+				.open=${this.pickerOpen}
+				placement="bottom-start"
+				@popover-toggle=${this.onPickerToggle}
 			>
-				${this.insertIcon} Insert Fragment
-			</button>
-			${when(this.pickerOpen, () => html`
-			<div
-				class="picker"
-				role="dialog"
-				aria-label="Insert fragment"
-				@keydown=${this.onPickerKeyDown}
-			>
-				<div class="picker-search">
-					<input
-						aria-label="Search fragments"
-						type="search"
-						.value=${this.search}
-						@input=${this.onSearch}
-					>
-					<button
-						aria-label="Close fragment picker"
-						title="Close fragment picker"
-						@click=${this.onClosePicker}
-					>
-						${this.closeIcon}
-					</button>
+				<button
+					aria-expanded=${String(this.pickerOpen)}
+					data-insert-fragment
+					?disabled=${this.loading || this.busy || !!this.error}
+					slot="trigger"
+					type="button"
+				>
+					${this.insertIcon} Insert Fragment
+				</button>
+				${when(this.pickerOpen, () => html`
+				<div
+					aria-label="Insert fragment"
+					class="picker"
+					role="dialog"
+					@keydown=${this.onPickerKeyDown}
+				>
+					<div class="picker-search">
+						<input
+							aria-label="Search fragments"
+							type="search"
+							.value=${this.search}
+							@input=${this.onSearch}
+						>
+						<button
+							aria-label="Close fragment picker"
+							title="Close fragment picker"
+							type="button"
+							@click=${this.onClosePicker}
+						>
+							${this.closeIcon}
+						</button>
+					</div>
+					<div class="fragment-list">
+						${repeat(matches, (item) => item.key, (item) => html`
+						<button
+							data-fragment-key=${item.key}
+							type="button"
+							@click=${this.onInsert}
+						>
+							${item.key.slice("fragment/".length)}
+						</button>
+						`)}
+						${when(!matches.length, () => html`<p>No fragments found.</p>`)}
+					</div>
 				</div>
-				<div class="fragment-list">
-					${repeat(matches, (item) => item.key, (item) => html`
-					<button
-						data-fragment-key=${item.key}
-						@click=${this.onInsert}
-					>
-						${item.key.slice("fragment/".length)}
-					</button>
-					`)}
-					${when(!matches.length, () => html`<p>No fragments found.</p>`)}
-				</div>
-			</div>
-			`)}
+				`)}
+			</logbook-popover>
 		</div>
 		${when(this.loading, () => html`<p role="status">Loading editor...</p>`)}
 		${when(this.error, () => html`<p role="alert">${this.error}</p>`)}
@@ -255,17 +268,9 @@ export class InstructionEditor extends LitElement {
 		outline-offset: 2px;
 	}
 	.picker {
-		position: absolute;
-		z-index: 20;
-		top: 48px;
-		left: 0;
 		box-sizing: border-box;
-		width: min(360px, 100%);
+		width: min(360px, calc(100vw - 32px));
 		padding: 12px;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--surface);
-		box-shadow: 0 4px 16px var(--shadow);
 	}
 	.picker input {
 		width: 100%;

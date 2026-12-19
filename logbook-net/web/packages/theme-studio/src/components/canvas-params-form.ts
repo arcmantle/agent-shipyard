@@ -1,3 +1,5 @@
+import "./popover.js";
+
 import { LitElement, css, html, type TemplateResult } from "lit";
 import { choose } from "lit/directives/choose.js";
 import { live } from "lit/directives/live.js";
@@ -17,6 +19,7 @@ import {
 import { themeStudioBaseStyles } from "../styles/studio-styles.js";
 import { normalizeColorInput } from "../theme-engine.js";
 import type { CanvasParamValue, CanvasParamValues } from "../types.js";
+import type { LogbookSelect } from "./popover.js";
 
 export interface CanvasParamsChangeDetail {
 	values: CanvasParamValues;
@@ -108,7 +111,7 @@ export class ThemeCanvasParamsForm extends LitElement {
 	}
 
 	protected handleSelectChange(event: Event): void {
-		const select = event.target as HTMLSelectElement;
+		const select = event.target as LogbookSelect;
 		const key = select.dataset.paramKey;
 		if (!key) {
 			return;
@@ -229,26 +232,24 @@ export class ThemeCanvasParamsForm extends LitElement {
 	protected renderSelectField(def: CanvasSelectParameterEntry, value: string): TemplateResult {
 		const inputId = `canvas-param-${def.key}`;
 		return html`
-			<div class="param-field">
-				<label class="field-label" for=${inputId}>${def.label}</label>
-				<select
-					id=${inputId}
-					class="select-input"
-					aria-label=${def.label}
-					data-param-key=${def.key}
-					?disabled=${this.disabled}
-					.value=${live(value)}
-					@change=${this.handleSelectChange}
-				>
-					${map(
-						def.options,
-						(option) => html`
-							<option value=${option.value} ?selected=${option.value === value}>${option.label}</option>
-						`
-					)}
-				</select>
-				${when(Boolean(def.description), () => html`<div class="param-desc">${def.description}</div>`)}
-			</div>
+		<div class="param-field">
+			<label
+				class="field-label"
+				for=${inputId}
+			>
+				${def.label}
+			</label>
+			<logbook-select
+				aria-label=${def.label}
+				data-param-key=${def.key}
+				?disabled=${this.disabled}
+				id=${inputId}
+				.options=${def.options}
+				.value=${live(value)}
+				@change=${this.handleSelectChange}
+			></logbook-select>
+			${when(Boolean(def.description), () => html`<div class="param-desc">${def.description}</div>`)}
+		</div>
 		`;
 	}
 

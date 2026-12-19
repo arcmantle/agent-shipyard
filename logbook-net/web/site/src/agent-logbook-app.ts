@@ -13,6 +13,8 @@ import {
 	getThemeApiClient,
 	screenHideShellStyles,
 	type CanvasParamValues,
+	type LogbookSelect,
+	type PopoverSelectOption,
 	type PreviewCanvasScriptDetail,
 	type ThemeApiClient,
 	type ThemeItem,
@@ -28,7 +30,7 @@ import { renderConsoleShell, consoleShellStyles } from "./components/console-she
 import { renderIcon } from "./components/icons.js";
 import type { RailScreenHideDetail, ShellLayoutMode, ShellPage } from "./components/nav-rail.js";
 import { navRailStyles } from "./components/nav-rail.js";
-import type { PaneResizeDetail } from "./components/pane-resizer.js";
+import type { PaneCollapseDetail, PaneResizeDetail } from "./components/pane-resizer.js";
 import "./components/initiative-detail-view.js";
 import "./components/issue-detail-view.js";
 import "./components/instructions-view.js";
@@ -44,12 +46,19 @@ import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "./style
 
 type SiteTheme = "light" | "dark";
 
+const INITIATIVE_SORT_OPTIONS: readonly PopoverSelectOption[] = [
+	{ value: "changed", label: "Last changed" },
+	{ value: "created", label: "Date created" },
+	{ value: "title", label: "Title" }
+];
+
 class AgentLogbookApp extends SignalWatcher(LitElement) {
 	public store = new AgentLogbookStore();
 	public themeApiClient?: ThemeApiClient;
 	protected medium = false;
 	protected narrow = false;
 	protected mobileMasterOpen = false;
+	protected projectChooserSearch = "";
 	protected theme: SiteTheme = "light";
 	protected activeTheme: ThemeItem | null = null;
 	protected previewCanvasSource: string | null = null;
@@ -80,7 +89,13 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			return;
 		}
 
+		this.projectChooserSearch = "";
 		void this.store.selectProject(projectId);
+	};
+
+	protected onProjectChooserSearchInput = (event: Event) => {
+		this.projectChooserSearch = (event.target as HTMLInputElement).value;
+		this.requestUpdate();
 	};
 
 	protected onRestoreScreen = (event: CustomEvent<{ keyboard: boolean }>) => {
@@ -140,6 +155,17 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		this.store.setMasterWidth((event as CustomEvent<PaneResizeDetail>).detail.width);
 	};
 
+	protected onCollapseMaster = (event: Event) => {
+		if (this.layoutMode !== "desktop") {
+			return;
+		}
+		const previousWidth = (event as CustomEvent<PaneCollapseDetail>).detail?.previousWidth;
+		if (typeof previousWidth === "number") {
+			this.store.setMasterWidth(previousWidth);
+		}
+		this.store.setMasterCollapsed(true);
+	};
+
 	protected onResetMasterWidth = () => {
 		this.store.resetMasterWidth();
 	};
@@ -192,10 +218,6 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			? document.activeElement
 			: this.shadowRoot?.querySelector<HTMLElement>("[data-global-search-trigger]") ?? null;
 		this.store.openGlobalSearch();
-	};
-
-	protected onToggleMaster = () => {
-		this.store.toggleMaster();
 	};
 
 	protected onToggleMobileMaster = async () => {
@@ -253,7 +275,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	};
 
 	protected onSetInitiativeSort = (event: Event) => {
-		this.store.setInitiativeSort((event.currentTarget as HTMLSelectElement).value as InitiativeSortCriterion);
+		this.store.setInitiativeSort((event.currentTarget as LogbookSelect).value as InitiativeSortCriterion);
 	};
 
 	protected onSetDebtFilter = (event: Event) => {
@@ -388,10 +410,11 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		return this.narrow ? "narrow" : this.medium ? "medium" : "desktop";
 	}
 
-	protected renderRail(page: ShellPage) {
+	protected renderRail(page: ShellPage, hasMaster = false) {
 		return html`
 		<agent-logbook-nav-rail
 			.collapsed=${this.store.railCollapsed.get()}
+			.hasMaster=${hasMaster}
 			.layout=${this.layoutMode}
 			.mobileMasterOpen=${this.mobileMasterOpen}
 			.page=${page}
@@ -446,6 +469,12 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		const tenantName = store.selectedTenantDisplayName.get() ?? "Selected tenant";
 		const discovery = store.projectDiscovery.get();
 		const availableProjects = discovery?.kind === "available" ? discovery.projects : [];
+		const query = this.projectChooserSearch.trim().toLowerCase();
+		const filteredProjects = query
+			? availableProjects.filter((entry) =>
+				`${entry.project.title} ${entry.project.id} ${store.shortRef(entry.project)} ${entry.project.status}`.toLowerCase().includes(query)
+			)
+			: availableProjects;
 
 		return html`
 		<main class="detail project-chooser" data-view="project-chooser">
@@ -456,9 +485,24 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 					availableProjects.length > 0,
 					() => html`
 					<p class="project-chooser-copy">Choose a project to open its console.</p>
-					<div class="project-grid">
-						${repeat(availableProjects, (entry) => entry.project.id, (entry) => this.renderProjectCard(entry))}
-					</div>
+					<input
+						aria-label="Search projects"
+						class="project-chooser-search"
+						data-project-chooser-search
+						placeholder="Search projects…"
+						type="search"
+						.value=${this.projectChooserSearch}
+						@input=${this.onProjectChooserSearchInput}
+					/>
+					${when(
+						filteredProjects.length > 0,
+						() => html`
+						<div class="project-grid">
+							${repeat(filteredProjects, (entry) => entry.project.id, (entry) => this.renderProjectCard(entry))}
+						</div>
+						`,
+						() => html`<div class="project-state">No projects match "${this.projectChooserSearch.trim()}".</div>`
+					)}
 					`,
 					() => when(
 						discovery?.kind === "unavailable",
@@ -867,21 +911,10 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		const sectionFeedback = this.renderSectionFeedback(section);
 		const initiativesLoading = section === "initiatives" && store.selectedProjectId.get() !== null && store.projectSummary.get() === null && store.syncLabel.get() === "connecting";
 
-		const collapseLabel = store.masterCollapsed.get() ? "Expand list" : "Collapse list";
 		const showResizer = !(this.layoutMode === "desktop" && store.masterCollapsed.get()) && this.layoutMode !== "narrow";
 
 		return html`
 		<section class="master" data-pane="master">
-			<button
-				aria-label=${collapseLabel}
-				class="pane-collapse"
-				data-collapse="master"
-				title=${collapseLabel}
-				type="button"
-				@click=${this.onToggleMaster}
-			>
-				${renderIcon(store.masterCollapsed.get() ? "expandPane" : "collapsePane", { size: 16 })}
-			</button>
 			<div class="master-head">
 				<h1>${choose(section, [["adrs", () => html`Architecture decisions`], ["debt", () => html`Debt records`]], () => html`Initiatives`)}</h1>
 				<p>${when(
@@ -933,15 +966,13 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 						() => html`
 						<label class="master-sort-control">
 							<span>Sort by</span>
-							<select
+							<logbook-select
+								aria-label="Sort by"
 								data-initiative-sort
+								.options=${INITIATIVE_SORT_OPTIONS}
 								.value=${initiativeSort}
 								@change=${this.onSetInitiativeSort}
-							>
-								<option value="changed">Last changed</option>
-								<option value="created">Date created</option>
-								<option value="title">Title</option>
-							</select>
+							></logbook-select>
 						</label>
 						`,
 						() => nothing
@@ -969,9 +1000,11 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 				showResizer,
 				() => html`
 				<agent-logbook-pane-resizer
+					.collapseThreshold=${this.layoutMode === "desktop" ? 100 : 0}
 					.max=${MASTER_WIDTH_MAX}
 					.min=${MASTER_WIDTH_MIN}
 					.value=${store.masterWidth.get()}
+					@pane-collapse=${this.onCollapseMaster}
 					@pane-reset=${this.onResetMasterWidth}
 					@pane-resize=${this.onResizeMaster}
 				></agent-logbook-pane-resizer>
@@ -1222,7 +1255,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			hasDetail,
 			master: wide ? null : this.renderMaster(),
 			page: "console",
-			rail: this.renderRail("console")
+			rail: this.renderRail("console", !wide)
 		});
 	}
 
@@ -1359,14 +1392,12 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			color: var(--muted);
 			font-size: 12px;
 		}
-		.master-sort-control select {
+		.master-sort-control logbook-select {
 			min-width: 0;
-			padding: 5px 8px;
-			border: 1px solid var(--border);
-			border-radius: 6px;
-			background: var(--surface);
-			color: var(--text);
-			font: inherit;
+			--select-min-height: 30px;
+			--select-padding: 5px 8px;
+			--select-bg: var(--surface);
+			--select-font-size: inherit;
 		}
 		.master-list {
 			flex: 1;
@@ -1833,6 +1864,11 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		.project-chooser-copy {
 			margin: 10px 0 0;
 			color: var(--muted);
+		}
+		.project-chooser-search {
+			max-width: 360px;
+			margin-top: 16px;
+			background: var(--surface);
 		}
 		.project-grid {
 			display: grid;

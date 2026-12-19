@@ -561,6 +561,36 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<EntityRelations>(RelationRpc.QueryMethod, request, cancellationToken)
 		?? throw new HttpStoreProtocolException(RelationRpc.QueryMethod, "the result is empty.");
 
+	/// <summary>Links an initiative to a verified external parent task.</summary>
+	public async Task<ExternalTrackerLinkResult> LinkExternalTrackerAsync(LinkExternalTrackerRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerLinkResult>(ExternalTrackerLinkRpc.LinkMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.LinkMethod, "the result is empty.");
+
+	/// <summary>Explicitly relinks an already linked initiative to a new verified external parent task.</summary>
+	public async Task<ExternalTrackerLinkResult> RelinkExternalTrackerAsync(RelinkExternalTrackerRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerLinkResult>(ExternalTrackerLinkRpc.RelinkMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.RelinkMethod, "the result is empty.");
+
+	/// <summary>Shows the current External-tracker link for an initiative and provider.</summary>
+	public async Task<ExternalTrackerLinkShowResult> GetExternalTrackerLinkAsync(GetExternalTrackerLinkRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerLinkShowResult>(ExternalTrackerLinkRpc.GetMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.GetMethod, "the result is empty.");
+
+	/// <summary>Removes only the External-tracker link record in Logbook without modifying the external tracker.</summary>
+	public async Task<ExternalTrackerUnlinkResult> UnlinkExternalTrackerAsync(UnlinkExternalTrackerRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerUnlinkResult>(ExternalTrackerLinkRpc.UnlinkMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.UnlinkMethod, "the result is empty.");
+
+	/// <summary>Previews the projected Progress summary and html_notes for an initiative in dry-run mode without writing to the external tracker.</summary>
+	public async Task<ExternalTrackerProgressPreviewResult> PreviewExternalTrackerProgressAsync(PreviewExternalTrackerProgressRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerProgressPreviewResult>(ExternalTrackerLinkRpc.PreviewMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.PreviewMethod, "the result is empty.");
+
+	/// <summary>Pushes an initiative's Progress summary on demand to its Managed tracker subtask in the external tracker.</summary>
+	public async Task<ExternalTrackerProgressPushResult> PushExternalTrackerProgressAsync(PushExternalTrackerProgressRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerProgressPushResult>(ExternalTrackerLinkRpc.PushMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.PushMethod, "the result is empty.");
+
 	public void Dispose()
 	{
 		closed = true;

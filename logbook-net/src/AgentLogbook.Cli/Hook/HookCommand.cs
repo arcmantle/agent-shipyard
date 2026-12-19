@@ -334,6 +334,19 @@ internal static partial class HookCommand
 								}
 							}
 						}
+						else if ((name.EndsWith("run_code_read", StringComparison.Ordinal) || name.EndsWith("run_code_write", StringComparison.Ordinal))
+							&& input.ValueKind == JsonValueKind.Object
+							&& input.TryGetProperty("code", out var code)
+							&& code.ValueKind == JsonValueKind.String)
+						{
+							foreach (Match match in CodeModeSkillRetrievePattern().Matches(code.GetString() ?? ""))
+							{
+								if (SkillName(match.Groups[1].Value) is { } fromCode)
+								{
+									yield return fromCode;
+								}
+							}
+						}
 						else if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String)
 						{
 							foreach (var skill in ShellCommands.SkillRetrievals(command.GetString() ?? ""))
@@ -362,6 +375,9 @@ internal static partial class HookCommand
 
 		[GeneratedRegex("^[a-z0-9][a-z0-9-]*$", RegexOptions.CultureInvariant)]
 		private static partial Regex SkillNamePattern();
+
+		[GeneratedRegex("""logbook\.instructions\.retrieve\s*\([^)]*?["'](skill/[a-z0-9][a-z0-9-]*)["']""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+		private static partial Regex CodeModeSkillRetrievePattern();
 
 		private static void Prune(string directory)
 		{

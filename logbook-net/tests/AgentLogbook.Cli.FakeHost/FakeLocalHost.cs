@@ -44,14 +44,18 @@ public sealed class FakeLocalHost : IAsyncDisposable
 	public static string NewShipyardHome() => Directory.CreateTempSubdirectory("fake-shipyard-").FullName;
 
 	/// <summary>Starts the host with <paramref name="stores"/> as tool <paramref name="toolVersion"/> (the version of the CLI by default).</summary>
-	public static async Task<FakeLocalHost> StartAsync(ScriptedStores stores, string? shipyardHome = null, string? toolVersion = null)
+	public static async Task<FakeLocalHost> StartAsync(
+		ScriptedStores stores,
+		string? shipyardHome = null,
+		string? toolVersion = null,
+		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null)
 	{
 		shipyardHome ??= NewShipyardHome();
 		var host = await LocalApiHost.StartWithStoresAsync(
 			toolVersion ?? CliApp.Version,
 			name => name == ShipyardLogbookFolder.HomeVariable ? shipyardHome : null,
 			System.Environment.UserName,
-			new StoreBackend(stores, stores.DirectQuery));
+			new StoreBackend(stores, stores.DirectQuery, AsanaClient: asanaClient));
 		return new FakeLocalHost(host, shipyardHome, stores);
 	}
 

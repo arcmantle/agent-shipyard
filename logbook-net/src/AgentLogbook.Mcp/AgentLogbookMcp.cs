@@ -269,5 +269,55 @@ public static class AgentLogbookMcp
 						Description = BatchNote + "Read live and recent orchestration runs without changes. Set action to list (optional initiativeId, statuses, limit) for project or initiative run lists, or show (required runId) for one run with its sub-runs." + FileNote,
 						ReadOnly = true,
 					}),
+				McpSchemas.CreateTool(
+					tools.AsanaLinkAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "asana_link",
+						Description = "Link a Logbook initiative to a verified parent Asana task by URL or raw GID without modifying the parent task.",
+						ReadOnly = false,
+					}),
+				McpSchemas.CreateTool(
+					tools.AsanaRelinkAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "asana_relink",
+						Description = "Explicitly relink an already linked Logbook initiative to a new verified parent Asana task by URL or raw GID.",
+						ReadOnly = false,
+					}),
+				McpSchemas.CreateTool(
+					tools.AsanaShowAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "asana_show",
+						Description = "Inspect the current Asana External-tracker link for an initiative without calling Asana.",
+						ReadOnly = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.AsanaUnlinkAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "asana_unlink",
+						Description = "Remove only the Asana External-tracker link record in Logbook without modifying or deleting anything in Asana.",
+						ReadOnly = false,
+						Destructive = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.AsanaPreviewAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "asana_preview",
+						Description = "Preview the rendered Asana Progress summary and html_notes for an initiative in dry-run mode without sending any requests to Asana.",
+						ReadOnly = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.AsanaPushAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "asana_push",
+						Description = "Push an initiative's Progress summary on demand to its Managed tracker subtask in Asana with 404 recreation and completion-state sync.",
+						ReadOnly = false,
+						Destructive = false,
+					}),
 		];
 }

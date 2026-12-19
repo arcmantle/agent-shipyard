@@ -17,14 +17,14 @@ public static partial class TenantAdmin
 	[
 		"entities", "contexts", "relations", "context_terms", "issue_comments", "issue_comment_references", "plan_entries",
 		"plan_entry_references", "plan_entry_supersessions", "project_settings", "completion_observations", "issue_breakdown_drafts",
-		"revision_entries", "counters",
+		"external_tracker_links", "revision_entries", "counters",
 	];
 
 	// Children come before the tables that they reference.
 	private static readonly string[] DeleteOrder =
 	[
 		"revision_entries", "plan_entry_references", "plan_entry_supersessions", "plan_entries", "issue_comment_references", "issue_comments",
-		"context_terms", "relations", "contexts", "completion_observations", "issue_breakdown_drafts", "project_settings", "entities", "counters",
+		"context_terms", "relations", "contexts", "completion_observations", "issue_breakdown_drafts", "external_tracker_links", "project_settings", "entities", "counters",
 	];
 
 	private static readonly string[] ExistenceTables =

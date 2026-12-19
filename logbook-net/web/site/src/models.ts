@@ -1,7 +1,7 @@
 
-import type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, Relation, StopOrchestrationRunSiteRequest, UserDirectoryEntry } from "./contract.js";
+import type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, ExternalTrackerInitiativeSiteRequest, ExternalTrackerLinkRecord, ExternalTrackerLinkResult, ExternalTrackerLinkShowResult, ExternalTrackerLinkSiteRequest, ExternalTrackerProgressPreviewResult, ExternalTrackerProgressPushResult, ExternalTrackerUnlinkResult, ExternalTrackerVerifiedTask, InitiativeProgressSummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, ProgressSummaryCounts, ProgressSummaryIssue, Relation, StopOrchestrationRunSiteRequest, UserDirectoryEntry } from "./contract.js";
 
-export type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, Relation, StopOrchestrationRunSiteRequest, UserDirectoryEntry };
+export type { ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, ExternalTrackerInitiativeSiteRequest, ExternalTrackerLinkRecord, ExternalTrackerLinkResult, ExternalTrackerLinkShowResult, ExternalTrackerLinkSiteRequest, ExternalTrackerProgressPreviewResult, ExternalTrackerProgressPushResult, ExternalTrackerUnlinkResult, ExternalTrackerVerifiedTask, InitiativeProgressSummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, ProgressSummaryCounts, ProgressSummaryIssue, Relation, StopOrchestrationRunSiteRequest, UserDirectoryEntry };
 
 export type InitiativeOrchestrationBadgeKind = "orchestrating" | "blocked" | "stale";
 
@@ -190,7 +190,7 @@ export function isConsoleSection(value: string | null): value is ConsoleSection 
 
 export type DebtFilter = "lifecycle" | "category" | "priority";
 
-export type InitiativeTab = "overview" | "runs" | "issues" | "plans" | "prds" | "adrs" | "context" | "userStories" | "debt" | "graph";
+export type InitiativeTab = "overview" | "runs" | "issues" | "plans" | "prds" | "adrs" | "context" | "userStories" | "debt" | "graph" | "integrations";
 
 export type InitiativeTabData = {
 	tab: InitiativeTab;

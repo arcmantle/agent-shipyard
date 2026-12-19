@@ -5,22 +5,19 @@ description: "Use when working from an agent-logbook issue, an ISS id, or an iss
 
 This file is the loader for the `agent-logbook-claude` agent.
 
-Before you use this agent, retrieve its instructions. Call the com.arcmantle.shipyard/agent-logbook MCP tool `instruction_retrieve`, or run `alog tool instruction_retrieve '<arguments>'`. Both take the same arguments and give the same result. The arguments are:
+Before you use this agent, retrieve its instructions. Call the `com.arcmantle.shipyard/agent-logbook` MCP tool `run_code_read` with:
 
 ```json
 {
-  "request": {
-    "requests": [
-      {
-        "key": "agent/agent-logbook-claude"
-      }
-    ]
-  }
+  "project": "<registered project name or current folder path>",
+  "code": "return await logbook.instructions.retrieve({ key: \"agent/agent-logbook-claude\" });"
 }
 ```
 
-The result is JSON with `results`: one item for each key. The item has `ok`, and `result` with the `version`. A small document is in `text` as Markdown. A large document is a file: `result.file.path` names it. If `ok` is false, `error` tells why. Read the whole Markdown, or the whole file, before you use this agent.
+The result is JSON with `ok: true` and either `value` (`version` and `body` as Markdown) or `file.path` when the document is large. If `ok` is `false`, `error` tells why. Read the whole Markdown, or the whole file, before you use this agent.
 
-Follow the complete returned document as this agent's instructions. Required fragments are already included. Do not read separate fragment files. Use a file tool only for the file that `instruction_retrieve` names. Do not read other local files to retrieve these instructions.
+Only if the MCP server is not available, run `alog tool instruction_retrieve '{"request":{"requests":[{"key":"agent/agent-logbook-claude"}]}}'` instead (small text is in `results[0].result.text`; a large file is at `results[0].result.file.path`).
+
+Follow the complete returned document as this agent's instructions. Required fragments are already included. Do not read separate fragment files. Use a file tool only for the file that the result names. Do not read other local files to retrieve these instructions.
 
 If neither way works, or another retrieval failure occurs, stop and report the failure. Do not continue the task. Do not use cached, bundled, or older-default instructions as a fallback.
