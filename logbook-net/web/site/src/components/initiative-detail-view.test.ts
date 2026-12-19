@@ -1418,4 +1418,250 @@ describe("initiative detail Asana sync panel", () => {
 			globalThis.fetch = originalFetch;
 		}
 	});
+
+	it("places Push to board next to Link existing Asana task when unlinked and links to Project settings when unconfigured", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Board push" });
+		const store = makeStore(makeBundle(initiative));
+		store.projectSettingsCache.set({
+			data: {
+				projectId: "PROJ1",
+				revision: 0,
+				settings: { externalTrackers: { asana: null } },
+				updatedAt: null
+			},
+			error: null,
+			loading: false
+		});
+		store.externalTrackerLinksCache.set(new Map([
+			["INIT1", { data: { link: null, linked: false }, error: null, loading: false }]
+		]));
+		store.initTab.set("integrations");
+
+		const view = await mountView(store);
+
+		expect(view.shadowRoot?.querySelector("[data-asana-push-to-board-panel]")).not.toBeNull();
+		expect(view.shadowRoot?.querySelector("[data-asana-link-existing-panel]")).not.toBeNull();
+		const openSettingsButton = view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="open-project-settings"]');
+		expect(openSettingsButton).not.toBeNull();
+
+		openSettingsButton?.click();
+		expect(store.activeSection.get()).toBe("settings");
+	});
+
+	it("pushes an unlinked initiative to the configured Asana board with an optional column override", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Board push" });
+		const store = makeStore(makeBundle(initiative));
+		store.projectSettingsCache.set({
+			data: {
+				projectId: "PROJ1",
+				revision: 1,
+				settings: {
+					externalTrackers: {
+						asana: {
+							boardGid: "1200001",
+							boardName: "Engineering Roadmap",
+							defaultColumnGid: "2200001",
+							defaultColumnName: "Backlog",
+							workspaceGid: "1100001",
+							workspaceName: "Acme"
+						}
+					}
+				},
+				updatedAt: "2026-12-19T12:00:00Z"
+			},
+			error: null,
+			loading: false
+		});
+		store.externalTrackerLinksCache.set(new Map([
+			["INIT1", { data: { link: null, linked: false }, error: null, loading: false }]
+		]));
+
+		const originalFetch = globalThis.fetch;
+		const requests: Array<{ body?: Record<string, unknown>; url: string }> = [];
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
+			requests.push({ body, url });
+			if (url.includes("/api/external-tracker/sections")) {
+				return new Response(JSON.stringify({
+					board: {
+						archived: false,
+						gid: "1200001",
+						name: "Engineering Roadmap",
+						permalinkUrl: "https://app.asana.com/0/1200001/board",
+						workspaceGid: "1100001",
+						workspaceName: "Acme"
+					},
+					provider: "asana",
+					sections: [
+						{ gid: "2200001", name: "Backlog" },
+						{ gid: "2200002", name: "In Progress" }
+					]
+				}), { status: 200 });
+			}
+			if (url.includes("/api/external-tracker/push-to-board")) {
+				return new Response(JSON.stringify({
+					boardGid: "1200001",
+					boardName: "Engineering Roadmap",
+					columnGid: "2200002",
+					columnName: "In Progress",
+					completed: false,
+					contentHash: "hash-1",
+					htmlNotes: "<body><h1>Board push (INIT_1)</h1></body>",
+					lastUpdatedAt: "2026-12-19T12:05:00Z",
+					link: {
+						createdAt: "2026-12-19T12:05:00Z",
+						id: "link-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: "2026-12-19T12:05:00Z",
+						lastPushHash: "hash-1",
+						managedSubtaskId: "9900002",
+						parentExternalId: "9900001",
+						provider: "asana",
+						updatedAt: "2026-12-19T12:05:00Z"
+					},
+					parentTask: {
+						completed: false,
+						gid: "9900001",
+						name: "Board push",
+						permalinkUrl: "https://app.asana.com/0/1200001/9900001"
+					},
+					provider: "asana",
+					subtask: {
+						completed: false,
+						gid: "9900002",
+						name: "Progress summary",
+						permalinkUrl: "https://app.asana.com/0/1200001/9900002"
+					},
+					summary: {
+						counts: { blocked: 0, deferred: 0, done: 0, inProgress: 1, todo: 1, total: 2 },
+						done: [],
+						inProgressAndBlocked: [],
+						initiativeReference: "INIT_1",
+						initiativeTitle: "Board push",
+						remaining: []
+					}
+				}), { status: 200 });
+			}
+			return new Response(JSON.stringify({ kind: "unavailable" }), { status: 200 });
+		}) as typeof fetch;
+
+		try {
+			store.initTab.set("integrations");
+			const view = await mountView(store);
+
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="load-board-columns"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			const columnSelect = view.shadowRoot?.querySelector<HTMLElement & { value: string }>("[data-asana-push-column-select]");
+			expect(columnSelect?.tagName.toLowerCase()).toBe("logbook-select");
+			columnSelect!.value = "2200002";
+			columnSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+			await view.updateComplete;
+
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="push-to-board"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			const pushCall = requests.find((entry) => entry.url.includes("/api/external-tracker/push-to-board"));
+			expect(pushCall?.body).toEqual({
+				column: "2200002",
+				initiativeId: "INIT1",
+				provider: "asana"
+			});
+			expect(view.shadowRoot?.querySelector('[data-asana-link-status="linked"]')).not.toBeNull();
+			expect(view.shadowRoot?.querySelector('[data-asana-parent-id="9900001"]')).not.toBeNull();
+			const feedback = view.shadowRoot?.querySelector('[data-asana-feedback-kind="success"]');
+			expect(feedback?.textContent).toContain("Created parent Asana task 9900001");
+			expect(feedback?.textContent).toContain("In Progress");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("shows parent task GID/URL guidance and keeps the linked Push action on partial failure", async () => {
+		const initiative = makeEntity({ id: "INIT1", kind: "initiative", reference: "INIT_1", status: "active", title: "Board push" });
+		const store = makeStore(makeBundle(initiative));
+		store.projectSettingsCache.set({
+			data: {
+				projectId: "PROJ1",
+				revision: 1,
+				settings: {
+					externalTrackers: {
+						asana: {
+							boardGid: "1200001",
+							boardName: "Engineering Roadmap"
+						}
+					}
+				},
+				updatedAt: "2026-12-19T12:00:00Z"
+			},
+			error: null,
+			loading: false
+		});
+		store.externalTrackerLinksCache.set(new Map([
+			["INIT1", { data: { link: null, linked: false }, error: null, loading: false }]
+		]));
+
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/api/external-tracker/push-to-board")) {
+				return new Response(JSON.stringify({
+					data: {
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						linkId: "link-partial-1",
+						parentTaskGid: "9900777",
+						parentTaskName: "Board push",
+						parentTaskUrl: "https://app.asana.com/0/1200001/9900777",
+						partialFailure: true,
+						provider: "asana"
+					},
+					error: "Created Asana parent task 9900777, but pushing the Managed tracker subtask failed."
+				}), { status: 422 });
+			}
+			if (url.includes("/api/external-tracker/link")) {
+				return new Response(JSON.stringify({
+					link: {
+						createdAt: "2026-12-19T12:05:00Z",
+						id: "link-partial-1",
+						initiativeId: "INIT1",
+						initiativeReference: "INIT_1",
+						lastPushAt: null,
+						lastPushHash: null,
+						managedSubtaskId: null,
+						parentExternalId: "9900777",
+						provider: "asana",
+						updatedAt: "2026-12-19T12:05:00Z"
+					},
+					linked: true
+				}), { status: 200 });
+			}
+			return new Response(JSON.stringify({ kind: "unavailable" }), { status: 200 });
+		}) as typeof fetch;
+
+		try {
+			store.initTab.set("integrations");
+			const view = await mountView(store);
+
+			view.shadowRoot?.querySelector<HTMLButtonElement>('[data-asana-action="push-to-board"]')?.click();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			await view.updateComplete;
+
+			// Link was retained so the panel is now linked and offers normal Push to Asana.
+			expect(view.shadowRoot?.querySelector('[data-asana-link-status="linked"]')).not.toBeNull();
+			expect(view.shadowRoot?.querySelector('[data-asana-action="push"]')).not.toBeNull();
+			const partialBanner = view.shadowRoot?.querySelector('[data-asana-partial-failure="true"]');
+			expect(partialBanner).not.toBeNull();
+			expect(partialBanner?.getAttribute("data-asana-feedback-kind")).toBe("error");
+			const parentAnchor = partialBanner?.querySelector<HTMLAnchorElement>('[data-asana-partial-parent-gid="9900777"]');
+			expect(parentAnchor?.getAttribute("href")).toBe("https://app.asana.com/0/1200001/9900777");
+			expect(partialBanner?.textContent).toContain("Push to Asana");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
 });

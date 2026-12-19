@@ -94,6 +94,107 @@ internal static partial class SiteRoutes
 				}
 			},
 			null);
+
+		mapRead("/api/external-tracker/credential-status",
+			new SiteOperation(
+				"Reads non-secret credential configuration status for an external tracker provider without exposing any token value.",
+				typeof(ExternalTrackerCredentialStatusResult),
+				[typeof(SiteUnavailable)],
+				[new("provider", false, "The external tracker provider. Defaults to asana.")],
+				Failure: typeof(SiteExternalTrackerError)),
+			async site =>
+			{
+				var parameters = new JsonObject();
+				if (Trimmed(site.Query["provider"]) is { } provider)
+				{
+					parameters["provider"] = provider;
+				}
+
+				try
+				{
+					return Json(await site.CallAsync(ExternalTrackerLinkRpc.GetCredentialStatusMethod, parameters, withProject: false));
+				}
+				catch (RpcDomainException exception) when (!exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
+				{
+					return ExternalTrackerFailure(StatusCodes.Status422UnprocessableEntity, exception.Message, exception.ErrorData);
+				}
+				catch (AsanaCredentialException exception)
+				{
+					return ExternalTrackerFailure(StatusCodes.Status422UnprocessableEntity, exception.Message);
+				}
+			},
+			null);
+
+		mapRead("/api/external-tracker/boards",
+			new SiteOperation(
+				"Lists live boards accessible to the configured external tracker credential.",
+				typeof(ExternalTrackerBoardsResult),
+				[typeof(SiteUnavailable)],
+				[new("provider", false, "The external tracker provider. Defaults to asana."), new("workspaceGid", false, "Optional Asana workspace GID filter.")],
+				Failure: typeof(SiteExternalTrackerError)),
+			async site =>
+			{
+				var parameters = new JsonObject();
+				if (Trimmed(site.Query["provider"]) is { } provider)
+				{
+					parameters["provider"] = provider;
+				}
+
+				if (Trimmed(site.Query["workspaceGid"]) is { } workspaceGid)
+				{
+					parameters["workspaceGid"] = workspaceGid;
+				}
+
+				try
+				{
+					return Json(await site.CallAsync(ExternalTrackerLinkRpc.ListBoardsMethod, parameters, withProject: false));
+				}
+				catch (RpcDomainException exception) when (!exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
+				{
+					return ExternalTrackerFailure(StatusCodes.Status422UnprocessableEntity, exception.Message, exception.ErrorData);
+				}
+				catch (AsanaCredentialException exception)
+				{
+					return ExternalTrackerFailure(StatusCodes.Status422UnprocessableEntity, exception.Message);
+				}
+			},
+			null);
+
+		mapRead("/api/external-tracker/sections",
+			new SiteOperation(
+				"Resolves an external tracker board URL or GID and lists its live sections (columns).",
+				typeof(ExternalTrackerSectionsResult),
+				[typeof(SiteUnavailable)],
+				[new("board", true, "The Asana board URL or numeric GID."), new("provider", false, "The external tracker provider. Defaults to asana.")],
+				Failure: typeof(SiteExternalTrackerError)),
+			async site =>
+			{
+				var board = Trimmed(site.Query["board"]);
+				if (board is null)
+				{
+					return Invalid("Asana board URL or GID is required.");
+				}
+
+				var parameters = new JsonObject { ["board"] = board };
+				if (Trimmed(site.Query["provider"]) is { } provider)
+				{
+					parameters["provider"] = provider;
+				}
+
+				try
+				{
+					return Json(await site.CallAsync(ExternalTrackerLinkRpc.ListSectionsMethod, parameters, withProject: false));
+				}
+				catch (RpcDomainException exception) when (!exception.Message.StartsWith("Entity not found", StringComparison.Ordinal))
+				{
+					return ExternalTrackerFailure(StatusCodes.Status422UnprocessableEntity, exception.Message, exception.ErrorData);
+				}
+				catch (AsanaCredentialException exception)
+				{
+					return ExternalTrackerFailure(StatusCodes.Status422UnprocessableEntity, exception.Message);
+				}
+			},
+			null);
 	}
 
 	private static void MapExternalTrackerWrites(
@@ -117,6 +218,7 @@ internal static partial class SiteRoutes
 				Failure: typeof(SiteExternalTrackerError)),
 			ExternalTrackerLinkRpc.LinkMethod,
 			requireTarget: true,
+			allowColumn: false,
 			authProvider,
 			stores,
 			registry,
@@ -136,6 +238,7 @@ internal static partial class SiteRoutes
 				Failure: typeof(SiteExternalTrackerError)),
 			ExternalTrackerLinkRpc.RelinkMethod,
 			requireTarget: true,
+			allowColumn: false,
 			authProvider,
 			stores,
 			registry,
@@ -155,6 +258,7 @@ internal static partial class SiteRoutes
 				Failure: typeof(SiteExternalTrackerError)),
 			ExternalTrackerLinkRpc.UnlinkMethod,
 			requireTarget: false,
+			allowColumn: false,
 			authProvider,
 			stores,
 			registry,
@@ -174,6 +278,27 @@ internal static partial class SiteRoutes
 				Failure: typeof(SiteExternalTrackerError)),
 			ExternalTrackerLinkRpc.PushMethod,
 			requireTarget: false,
+			allowColumn: false,
+			authProvider,
+			stores,
+			registry,
+			logger,
+			tenantRouter);
+
+		MapExternalTrackerPost(
+			endpoints,
+			"/api/external-tracker/push-to-board",
+			new SiteOperation(
+				"Creates a parent task in the configured external tracker board, saves the External-tracker link, and pushes the Managed tracker subtask in one action.",
+				typeof(ExternalTrackerPushToBoardResult),
+				[],
+				[],
+				Body: typeof(ExternalTrackerPushToBoardSiteRequest),
+				Method: "POST",
+				Failure: typeof(SiteExternalTrackerError)),
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			requireTarget: false,
+			allowColumn: true,
 			authProvider,
 			stores,
 			registry,
@@ -187,6 +312,7 @@ internal static partial class SiteRoutes
 		SiteOperation operation,
 		string rpcMethod,
 		bool requireTarget,
+		bool allowColumn,
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
@@ -203,7 +329,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await ExecuteExternalTrackerPostAsync(context, path, rpcMethod, requireTarget, identity, stores, registry, logger, tenantRouter)
+				? await ExecuteExternalTrackerPostAsync(context, path, rpcMethod, requireTarget, allowColumn, identity, stores, registry, logger, tenantRouter)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -218,6 +344,7 @@ internal static partial class SiteRoutes
 		string path,
 		string rpcMethod,
 		bool requireTarget,
+		bool allowColumn,
 		ApiIdentity identity,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
@@ -264,6 +391,15 @@ internal static partial class SiteRoutes
 			}
 
 			parameters["target"] = target;
+		}
+
+		if (allowColumn)
+		{
+			var column = StringOf(request?["column"])?.Trim();
+			if (!string.IsNullOrEmpty(column))
+			{
+				parameters["column"] = column;
+			}
 		}
 
 		var provider = StringOf(request?["provider"])?.Trim();

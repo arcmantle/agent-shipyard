@@ -1165,14 +1165,53 @@ describe("three-pane console shell", () => {
 		fetchMock.mockRestore();
 	});
 
-	it("offers Initiatives, Orchestration, ADRs, Debt records, Context, and Graph navigation in the rail", async () => {
+	it("offers Initiatives, Orchestration, ADRs, Debt records, Context, Graph, and Settings navigation in the rail", async () => {
 		const store = makeStore(makeConfig(), makeSnapshot());
 		const app = await mountApp(store);
 
 		const sections = [...(app.shadowRoot?.querySelectorAll('[data-pane="rail"] [data-section]') ?? [])].map(
 			(element) => element.getAttribute("data-section")
 		);
-		expect(sections).toEqual(["initiatives", "orchestration", "adrs", "debt", "context", "graph"]);
+		expect(sections).toEqual(["initiatives", "orchestration", "adrs", "debt", "context", "graph", "settings"]);
+	});
+
+	it("opens the Project settings sub-page when Settings is selected in the project sidebar", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.includes("/api/project-settings")) {
+				return new Response(JSON.stringify({
+					projectId: "PROJ1",
+					revision: 1,
+					settings: { externalTrackers: { asana: null } },
+					updatedAt: null
+				}), { headers: { "content-type": "application/json" }, status: 200 });
+			}
+			if (url.includes("/api/external-tracker/credential-status")) {
+				return new Response(JSON.stringify({
+					configured: false,
+					environmentConfigured: false,
+					localFileConfigured: false,
+					localFilePath: "/home/user/.config/agent-logbook/asana.json",
+					provider: "asana",
+					source: "none"
+				}), { headers: { "content-type": "application/json" }, status: 200 });
+			}
+			return new Response(JSON.stringify({ kind: "unavailable" }), { headers: { "content-type": "application/json" }, status: 200 });
+		});
+
+		try {
+			const store = makeStore(makeConfig(), makeSnapshot());
+			const app = await mountApp(store);
+
+			app.shadowRoot?.querySelector<HTMLButtonElement>('[data-pane="rail"] [data-section="settings"]')?.click();
+			await settle(app);
+
+			expect(store.activeSection.get()).toBe("settings");
+			expect(app.shadowRoot?.querySelector('[data-pane="master"]')).toBeNull();
+			expect(app.shadowRoot?.querySelector("agent-logbook-project-settings-view")).not.toBeNull();
+		} finally {
+			fetchMock.mockRestore();
+		}
 	});
 
 	it("names debt records in the empty Debt detail pane", async () => {
@@ -1498,7 +1537,7 @@ describe("collapse toggles", () => {
 		await settle(app);
 
 		expect(store.activePage.get()).toBe("themes");
-		expect(rail.querySelectorAll("[data-section]").length).toBe(6);
+		expect(rail.querySelectorAll("[data-section]").length).toBe(7);
 		expect(rail.querySelector(".switcher-button .sw-name")?.textContent).toBe("Console Viewer");
 
 		// Re-selecting the active project in the switcher returns to the project console.
@@ -2348,7 +2387,7 @@ describe("Unified console shell", () => {
 		expect(rail.querySelector(".global-search-trigger")).toBeNull();
 		expect(rail.querySelector(".switcher-button .avatar")).not.toBeNull();
 		expect(rail.querySelector("[data-global-search-trigger] svg")).not.toBeNull();
-		expect(rail.querySelectorAll("[data-section] svg").length).toBe(6);
+		expect(rail.querySelectorAll("[data-section] svg").length).toBe(7);
 		expect(rail.querySelector('[data-theme-toggle="rail"] svg')).not.toBeNull();
 		const expand = rail.querySelector<HTMLButtonElement>('[data-collapse="rail"]')!;
 		expect(expand.getAttribute("aria-label")).toBe("Expand rail");
@@ -2422,7 +2461,7 @@ describe("Unified console shell", () => {
 		expect(rail.querySelector("[data-global-search-trigger]")).not.toBeNull();
 		expect(rail.querySelector('[data-theme-toggle="header"]')).not.toBeNull();
 		expect(rail.querySelector('[data-screen-hide="header"]')).not.toBeNull();
-		expect(rail.querySelectorAll("[data-section]").length).toBe(6);
+		expect(rail.querySelectorAll("[data-section]").length).toBe(7);
 		expect(rail.querySelector("[data-open-instructions]")).not.toBeNull();
 		expect(rail.querySelector("[data-open-themes]")).not.toBeNull();
 		expect(rail.querySelector('[data-collapse="rail"]')).toBeNull();
@@ -2431,7 +2470,7 @@ describe("Unified console shell", () => {
 	});
 
 	it("keeps the shell sources free of hardcoded colors and non-standard stretch sizing", () => {
-		for (const file of ["agent-logbook-app.ts", "components/console-shell.ts", "components/nav-rail.ts", "components/orchestration-ui.ts", "components/orchestration-view.ts", "components/initiative-detail-view.ts", "components/pane-resizer.ts", "components/issue-detail-view.ts", "styles/issue-browser-shared-styles.ts"]) {
+		for (const file of ["agent-logbook-app.ts", "components/console-shell.ts", "components/nav-rail.ts", "components/orchestration-ui.ts", "components/orchestration-view.ts", "components/project-settings-view.ts", "components/initiative-asana-sync.ts", "components/initiative-detail-view.ts", "components/pane-resizer.ts", "components/issue-detail-view.ts", "styles/issue-browser-shared-styles.ts"]) {
 			const source = readFileSync(`${process.cwd()}/src/${file}`, "utf8");
 			expect(source, file).not.toMatch(/(?:width|height):\s*stretch/);
 			if (file !== "components/issue-detail-view.ts") {

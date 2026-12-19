@@ -5,6 +5,7 @@
 	"scripts": {
 		"dev": "vite --host 127.0.0.1",
 		"build": "vite build",
+		"lint": "oxlint src",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
 		"test:watch": "vitest",
@@ -34,6 +35,7 @@
 		"@types/react-dom": "^19.3.0",
 		"happy-dom": "catalog:",
 		"jsdom": "30.1.1",
+		"oxlint": "^1.98.0",
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"

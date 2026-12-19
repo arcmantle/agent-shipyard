@@ -1,13 +1,26 @@
 import { css } from "lit";
-import type { ExternalTrackerProgressPushResult } from "../models.js";
+import type { ExternalTrackerProgressPushResult, ExternalTrackerPushToBoardResult } from "../models.js";
+
+export type AsanaPartialFailureInfo = {
+	parentTaskGid: string;
+	parentTaskUrl: string;
+	parentTaskName?: string | null;
+};
 
 export type AsanaFeedbackState = {
 	kind: "success" | "recreated" | "error";
 	message: string;
+	partialFailure?: AsanaPartialFailureInfo;
 };
+
+export const ASANA_APP_URL = "https://app.asana.com";
 
 export function asanaTaskUrl(gid: string): string {
 	return `https://app.asana.com/0/0/${encodeURIComponent(gid)}/f`;
+}
+
+export function asanaBoardUrl(boardGid: string): string {
+	return `https://app.asana.com/0/${encodeURIComponent(boardGid)}/board`;
 }
 
 export function formatPushFeedback(result: ExternalTrackerProgressPushResult): AsanaFeedbackState {
@@ -29,6 +42,20 @@ export function formatPushFeedback(result: ExternalTrackerProgressPushResult): A
 	return {
 		kind: "success",
 		message: `Pushed Progress summary to Managed tracker subtask ${result.subtask.gid}.${completionNote}`
+	};
+}
+
+export function formatPushToBoardFeedback(result: ExternalTrackerPushToBoardResult): AsanaFeedbackState {
+	const boardLabel = result.boardName ?? result.boardGid;
+	const columnPart = result.columnName
+		? ` (column ${result.columnName})`
+		: result.columnGid
+			? ` (column ${result.columnGid})`
+			: "";
+	const completionNote = result.completed ? " Subtask marked complete." : "";
+	return {
+		kind: "success",
+		message: `Created parent Asana task ${result.parentTask.gid} in board ${boardLabel}${columnPart}, saved the External-tracker link, and pushed Managed tracker subtask ${result.subtask.gid}.${completionNote}`
 	};
 }
 
@@ -158,6 +185,11 @@ export const asanaSyncStyles = css`
 	background: var(--accent);
 	color: var(--surface);
 }
+.asana-link-button {
+	display: inline-flex;
+	align-items: center;
+	text-decoration: none;
+}
 .asana-feedback {
 	padding: 10px 12px;
 	border-radius: 8px;
@@ -171,8 +203,47 @@ export const asanaSyncStyles = css`
 	border-color: var(--warning);
 }
 .asana-feedback.error {
-	border-color: var(--danger, #c62828);
-	color: var(--danger, #c62828);
+	border-color: var(--danger);
+	color: var(--danger);
+}
+.asana-unlinked-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 12px;
+}
+.asana-unlinked-card {
+	padding: 12px 14px;
+	border: 1px solid var(--border-muted);
+	border-radius: 8px;
+	background: var(--bg);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.asana-unlinked-card h3 {
+	margin: 0;
+	font-size: 13px;
+	color: var(--text);
+}
+.asana-card-copy {
+	margin: 0;
+	font-size: 12px;
+	color: var(--muted);
+	line-height: 1.45;
+}
+.asana-select {
+	flex: 1 1 200px;
+	min-width: 180px;
+	--select-font-size: 12px;
+	--select-bg: var(--surface);
+}
+.asana-partial-guidance {
+	margin-top: 6px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	color: var(--text);
 }
 .asana-preview {
 	padding: 12px 14px;

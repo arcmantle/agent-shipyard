@@ -1,5 +1,6 @@
 using System.Net;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Core.Asana;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Instructions;
 using AgentLogbook.Storage.Postgres;
@@ -51,7 +52,9 @@ public static class DevelopmentApiHost
 			throw new InvalidOperationException($"The Development API host needs a port from 1 to 65535 in {PortVariable}.");
 		}
 
-		ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
+		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+		folder.EnsureExists();
+		var asanaCredentialProvider = new LocalAsanaCredentialProvider(folder, getEnvironmentVariable);
 
 		var dataSource = NpgsqlDataSource.Create(connectionString);
 		try
@@ -70,6 +73,8 @@ public static class DevelopmentApiHost
 					ToolVersion = bundle.Version,
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = port,
+					AsanaCredentialProvider = asanaCredentialProvider,
+					AsanaClient = new AsanaApiClient(asanaCredentialProvider),
 				},
 				cancellationToken);
 		}

@@ -99,6 +99,9 @@ public static class MigrationBundleStore
 	{
 		public string ProjectId { get; init; } = "";
 		public string ProspectorSettings { get; init; } = "";
+		public string Settings { get; init; } = "{}";
+		public int Revision { get; init; }
+		public string? UpdatedAt { get; init; }
 	}
 
 	private sealed class CountRow
@@ -136,13 +139,17 @@ public static class MigrationBundleStore
 				""",
 				new { tenantId });
 			var settings = await Query<SettingsRow>(
-				"SELECT project_id::text AS ProjectId, prospector_settings AS ProspectorSettings FROM project_settings WHERE tenant_id = @tenantId ORDER BY project_id",
+				"""
+				SELECT project_id::text AS ProjectId, prospector_settings AS ProspectorSettings,
+					settings::text AS Settings, revision AS Revision, updated_at AS UpdatedAt
+				FROM project_settings WHERE tenant_id = @tenantId ORDER BY project_id
+				""",
 				new { tenantId });
 			return new MigrationBundle(
 				await CanonicalChainStore.ExportAsync(connection, transaction, tenantId, cancellationToken),
 				[.. relations.Select(row => new RelationRecord(row.FromId, row.ToId, row.Type, row.CreatedBy ?? "", row.CreatedAt))],
 				[.. drafts.Select(row => new MigrationIssueBreakdownDraft(row.Id, row.TargetId, row.Status, row.SnapshotJson, row.SnapshotDigest, row.ApprovedAt, row.CreatedIssueReferences, row.CreatedAt, row.UpdatedAt))],
-				[.. settings.Select(row => new MigrationProjectSettings(row.ProjectId, row.ProspectorSettings))],
+				[.. settings.Select(row => new MigrationProjectSettings(row.ProjectId, row.ProspectorSettings, row.Settings, row.Revision, row.UpdatedAt))],
 				await ExportInstructionsAsync());
 		}
 
@@ -288,10 +295,23 @@ public static class MigrationBundleStore
 			{
 				await Execute(
 					"""
-					INSERT INTO project_settings (tenant_id, project_id, prospector_settings) VALUES (@tenantId, @projectId::uuid, @prospectorSettings)
-					ON CONFLICT (tenant_id, project_id) DO UPDATE SET prospector_settings = excluded.prospector_settings
+					INSERT INTO project_settings (tenant_id, project_id, prospector_settings, settings, revision, updated_at)
+					VALUES (@tenantId, @projectId::uuid, @prospectorSettings, @settings::jsonb, @revision, @updatedAt)
+					ON CONFLICT (tenant_id, project_id) DO UPDATE SET
+						prospector_settings = excluded.prospector_settings,
+						settings = excluded.settings,
+						revision = excluded.revision,
+						updated_at = excluded.updated_at
 					""",
-					new { tenantId, projectId = settings.ProjectId, prospectorSettings = settings.ProspectorSettings });
+					new
+					{
+						tenantId,
+						projectId = settings.ProjectId,
+						prospectorSettings = settings.ProspectorSettings,
+						settings = string.IsNullOrWhiteSpace(settings.Settings) ? "{}" : settings.Settings,
+						revision = settings.Revision,
+						updatedAt = settings.UpdatedAt,
+					});
 			}
 
 			await ImportInstructionsAsync(bundle.Instructions, upsertInstructions);

@@ -5,7 +5,7 @@ import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayo
 import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
-import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type ViewMode } from "../models.js";
+import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type AsanaProjectSettings, type ClearProjectSettingsProviderSiteRequest, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerBoardsResult, type ExternalTrackerCredentialStatusResult, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerPushToBoardResult, type ExternalTrackerPushToBoardSiteRequest, type ExternalTrackerSectionsResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSettingsRecord, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SetProjectSettingsAsanaSiteRequest, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type ViewMode } from "../models.js";
 
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const SHORT_CODE_LENGTH = 6;
@@ -133,8 +133,51 @@ export type CachedExternalTrackerLink = {
 	loading: boolean;
 	stale?: boolean;
 };
+export type CachedProjectSettings = {
+	data: ProjectSettingsRecord | null;
+	error: string | null;
+	loading: boolean;
+	stale?: boolean;
+};
+export type CachedExternalTrackerCredentialStatus = {
+	data: ExternalTrackerCredentialStatusResult | null;
+	error: string | null;
+	loading: boolean;
+	stale?: boolean;
+};
+export type ExternalTrackerPushToBoardPartialFailureData = {
+	partialFailure: true;
+	initiativeId: string;
+	initiativeReference: string;
+	provider: string;
+	linkId: string;
+	parentTaskGid: string;
+	parentTaskUrl?: string | null;
+	parentTaskName?: string | null;
+};
+export class ExternalTrackerPushToBoardError extends Error {
+	constructor(message: string, partialFailureData?: ExternalTrackerPushToBoardPartialFailureData) {
+		super(message);
+		this.name = "ExternalTrackerPushToBoardError";
+		this.partialFailure = partialFailureData?.partialFailure === true;
+		this.parentTaskGid = partialFailureData?.parentTaskGid ?? null;
+		this.parentTaskUrl = partialFailureData?.parentTaskUrl ?? null;
+		this.parentTaskName = partialFailureData?.parentTaskName ?? null;
+		this.linkId = partialFailureData?.linkId ?? null;
+	}
+
+	public readonly partialFailure: boolean;
+	public readonly parentTaskGid: string | null;
+	public readonly parentTaskUrl: string | null;
+	public readonly parentTaskName: string | null;
+	public readonly linkId: string | null;
+}
 type ExternalTrackerLinkShowApiResponse = ExternalTrackerLinkShowResult | { kind: "unavailable" };
 type ExternalTrackerProgressPreviewApiResponse = ExternalTrackerProgressPreviewResult | { kind: "unavailable" };
+type ProjectSettingsApiResponse = ProjectSettingsRecord | { kind: "unavailable" };
+type ExternalTrackerCredentialStatusApiResponse = ExternalTrackerCredentialStatusResult | { kind: "unavailable" };
+type ExternalTrackerBoardsApiResponse = ExternalTrackerBoardsResult | { kind: "unavailable" };
+type ExternalTrackerSectionsApiResponse = ExternalTrackerSectionsResult | { kind: "unavailable" };
 type CachedPlanEntryPage = {
 	data: PlanEntryPage | null;
 	error: string | null;
@@ -646,6 +689,9 @@ export class AgentLogbookStore {
 	public initiativeOrchestrationRunsCache = signal<Map<string, CachedProjectOrchestrationRuns>>(new Map());
 	public stoppingOrchestrationRunIds = signal<ReadonlySet<string>>(new Set());
 	public externalTrackerLinksCache = signal<Map<string, CachedExternalTrackerLink>>(new Map());
+	public projectSettingsCache = signal<CachedProjectSettings>({ data: null, error: null, loading: false });
+	public externalTrackerCredentialStatusCache = signal<CachedExternalTrackerCredentialStatus>({ data: null, error: null, loading: false });
+	public projectAsanaSettings = computed<AsanaProjectSettings | null>(() => this.projectSettingsCache.get().data?.settings.externalTrackers?.asana ?? null);
 	public planEntryPages = signal<Map<string, CachedPlanEntryPage>>(new Map());
 	public issueCommentPages = signal<Map<string, CachedIssueCommentPage>>(new Map());
 	public initiativeDetails = signal<Map<string, CachedInitiativeDetail>>(new Map());
@@ -1907,6 +1953,9 @@ export class AgentLogbookStore {
 			void this.loadProjectGraph();
 		} else if (section === "orchestration") {
 			void this.loadProjectOrchestrationRuns();
+		} else if (section === "settings") {
+			void this.loadProjectSettings();
+			void this.loadExternalTrackerCredentialStatus();
 		}
 	}
 
@@ -1974,6 +2023,7 @@ export class AgentLogbookStore {
 		}
 		if (tab === "integrations") {
 			void this.loadExternalTrackerLink(initiativeId);
+			void this.loadProjectSettings();
 			return;
 		}
 		if (tab !== "overview" && this.projectSummaryInitiatives.get().some((rollup) => rollup.initiative.id === initiativeId)) {
@@ -1991,7 +2041,10 @@ export class AgentLogbookStore {
 			return;
 		}
 		if (tab === "integrations") {
-			await this.loadExternalTrackerLink(initiativeId, true);
+			await Promise.all([
+				this.loadExternalTrackerLink(initiativeId, true),
+				this.loadProjectSettings(true)
+			]);
 			return;
 		}
 		await this.loadInitiativeTab(initiativeId, tab, true);
@@ -3444,6 +3497,9 @@ export class AgentLogbookStore {
 		}
 		if (this.selectedInitiativeId.get() === initiativeId) {
 			void this.loadExternalTrackerLink(initiativeId);
+			if (tab === "integrations") {
+				void this.loadProjectSettings();
+			}
 			this.startInitiativeTabPrefetch(initiativeId);
 		}
 	}
@@ -3921,6 +3977,274 @@ export class AgentLogbookStore {
 		return result;
 	}
 
+	public async pushExternalTrackerToBoard(
+		initiativeId: string,
+		column?: string | null,
+		provider = "asana"
+	): Promise<ExternalTrackerPushToBoardResult> {
+		const trimmedColumn = column?.trim() ?? "";
+		const payload: ExternalTrackerPushToBoardSiteRequest = {
+			...(trimmedColumn.length > 0 ? { column: trimmedColumn } : {}),
+			initiativeId,
+			provider
+		};
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/external-tracker/push-to-board"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			const text = await response.text();
+			let message = `Could not push initiative to Asana board (${response.status}).`;
+			let partialFailureData: ExternalTrackerPushToBoardPartialFailureData | undefined;
+			if (text.trim().length > 0) {
+				try {
+					const parsed = JSON.parse(text) as {
+						error?: string;
+						data?: Partial<ExternalTrackerPushToBoardPartialFailureData>;
+					};
+					if (typeof parsed.error === "string" && parsed.error.trim().length > 0) {
+						message = parsed.error.trim();
+					}
+					if (
+						parsed.data?.partialFailure === true &&
+						typeof parsed.data.parentTaskGid === "string" &&
+						parsed.data.parentTaskGid.trim().length > 0
+					) {
+						partialFailureData = {
+							initiativeId: parsed.data.initiativeId ?? initiativeId,
+							initiativeReference: parsed.data.initiativeReference ?? initiativeId,
+							linkId: parsed.data.linkId ?? "",
+							parentTaskGid: parsed.data.parentTaskGid,
+							parentTaskName: parsed.data.parentTaskName ?? null,
+							parentTaskUrl: parsed.data.parentTaskUrl ?? null,
+							partialFailure: true,
+							provider: parsed.data.provider ?? provider
+						};
+					}
+				} catch {
+					message = text.trim();
+				}
+			}
+
+			if (partialFailureData) {
+				this.setExternalTrackerLinkCache(initiativeId, {
+					data: {
+						link: {
+							createdAt: new Date().toISOString(),
+							id: partialFailureData.linkId,
+							initiativeId: partialFailureData.initiativeId,
+							initiativeReference: partialFailureData.initiativeReference,
+							lastPushAt: null,
+							lastPushHash: null,
+							managedSubtaskId: null,
+							parentExternalId: partialFailureData.parentTaskGid,
+							provider: partialFailureData.provider,
+							updatedAt: new Date().toISOString()
+						},
+						linked: true
+					},
+					error: null,
+					loading: false
+				});
+				void this.loadExternalTrackerLink(initiativeId, true, provider);
+				throw new ExternalTrackerPushToBoardError(message, partialFailureData);
+			}
+
+			throw new ExternalTrackerPushToBoardError(message);
+		}
+
+		const result = (await response.json()) as ExternalTrackerPushToBoardResult;
+		this.setExternalTrackerLinkCache(initiativeId, {
+			data: { link: result.link, linked: true },
+			error: null,
+			loading: false
+		});
+		return result;
+	}
+
+	public async retryProjectSettings(): Promise<ProjectSettingsRecord | null> {
+		return this.loadProjectSettings(true);
+	}
+
+	public async loadProjectSettings(force = false): Promise<ProjectSettingsRecord | null> {
+		const cached = this.projectSettingsCache.get();
+		if (cached.loading || (!force && cached.data && !cached.stale)) {
+			return cached.data;
+		}
+
+		const tenantId = this.selectedTenant.get();
+		const projectId = this.selectedProjectId.get();
+		this.projectSettingsCache.set({
+			data: cached.data,
+			error: null,
+			loading: true,
+			stale: cached.stale
+		});
+		try {
+			const response = await this.fetchWithTenant(
+				this.buildTenantScopedPath("/api/project-settings"),
+				{ cache: "no-store" }
+			);
+			if (!response.ok) {
+				throw new Error(await this.readExternalTrackerError(response, "Could not load Project settings"));
+			}
+
+			const payload = (await response.json()) as ProjectSettingsApiResponse;
+			const result = "settings" in payload ? payload : null;
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				this.projectSettingsCache.set({ data: result, error: null, loading: false });
+			}
+			return result;
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const current = this.projectSettingsCache.get();
+				this.projectSettingsCache.set({
+					data: current.data ?? cached.data ?? null,
+					error: message,
+					loading: false,
+					stale: current.stale ?? cached.stale
+				});
+			}
+			return null;
+		}
+	}
+
+	public async saveProjectSettingsAsana(
+		board: string,
+		defaultColumn?: string | null,
+		autoPush?: boolean
+	): Promise<ProjectSettingsRecord> {
+		const trimmedColumn = defaultColumn?.trim() ?? "";
+		const payload: SetProjectSettingsAsanaSiteRequest = {
+			board: board.trim(),
+			...(trimmedColumn.length > 0 ? { defaultColumn: trimmedColumn } : {}),
+			...(autoPush !== undefined ? { autoPush } : {})
+		};
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/project-settings/asana"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not save Asana project defaults"));
+		}
+
+		const result = (await response.json()) as ProjectSettingsRecord;
+		this.projectSettingsCache.set({ data: result, error: null, loading: false });
+		return result;
+	}
+
+	public async clearProjectSettingsProvider(provider = "asana"): Promise<ProjectSettingsRecord> {
+		const payload: ClearProjectSettingsProviderSiteRequest = { provider };
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/project-settings/clear"), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not clear Project settings"));
+		}
+
+		const result = (await response.json()) as ProjectSettingsRecord;
+		this.projectSettingsCache.set({ data: result, error: null, loading: false });
+		return result;
+	}
+
+	public async loadExternalTrackerCredentialStatus(
+		force = false,
+		provider = "asana"
+	): Promise<ExternalTrackerCredentialStatusResult | null> {
+		const cached = this.externalTrackerCredentialStatusCache.get();
+		if (cached.loading || (!force && cached.data && !cached.stale)) {
+			return cached.data;
+		}
+
+		const tenantId = this.selectedTenant.get();
+		const projectId = this.selectedProjectId.get();
+		this.externalTrackerCredentialStatusCache.set({
+			data: cached.data,
+			error: null,
+			loading: true,
+			stale: cached.stale
+		});
+		try {
+			const response = await this.fetchWithTenant(
+				this.buildTenantScopedPath(`/api/external-tracker/credential-status?provider=${encodeURIComponent(provider)}`),
+				{ cache: "no-store" }
+			);
+			if (!response.ok) {
+				throw new Error(await this.readExternalTrackerError(response, "Could not load Asana credential status"));
+			}
+
+			const payload = (await response.json()) as ExternalTrackerCredentialStatusApiResponse;
+			const result = "configured" in payload ? payload : null;
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				this.externalTrackerCredentialStatusCache.set({ data: result, error: null, loading: false });
+			}
+			return result;
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
+				const current = this.externalTrackerCredentialStatusCache.get();
+				this.externalTrackerCredentialStatusCache.set({
+					data: current.data ?? cached.data ?? null,
+					error: message,
+					loading: false,
+					stale: current.stale ?? cached.stale
+				});
+			}
+			return null;
+		}
+	}
+
+	public async listExternalTrackerBoards(
+		provider = "asana",
+		workspaceGid?: string
+	): Promise<ExternalTrackerBoardsResult> {
+		const params = new URLSearchParams({ provider });
+		if (workspaceGid && workspaceGid.trim().length > 0) {
+			params.set("workspaceGid", workspaceGid.trim());
+		}
+		const response = await this.fetchWithTenant(
+			this.buildTenantScopedPath(`/api/external-tracker/boards?${params.toString()}`),
+			{ cache: "no-store" }
+		);
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not load Asana boards"));
+		}
+
+		const payload = (await response.json()) as ExternalTrackerBoardsApiResponse;
+		if (!("boards" in payload)) {
+			throw new Error("Asana boards are not available.");
+		}
+		return payload;
+	}
+
+	public async listExternalTrackerSections(
+		board: string,
+		provider = "asana"
+	): Promise<ExternalTrackerSectionsResult> {
+		const params = new URLSearchParams({ board: board.trim(), provider });
+		const response = await this.fetchWithTenant(
+			this.buildTenantScopedPath(`/api/external-tracker/sections?${params.toString()}`),
+			{ cache: "no-store" }
+		);
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not load Asana columns"));
+		}
+
+		const payload = (await response.json()) as ExternalTrackerSectionsApiResponse;
+		if (!("sections" in payload)) {
+			throw new Error("Asana columns are not available.");
+		}
+		return payload;
+	}
+
 	protected async loadProjectRecordData(
 		path: string,
 		cache: { get(): CachedProjectRecordData; set(value: CachedProjectRecordData): void },
@@ -4281,6 +4605,8 @@ export class AgentLogbookStore {
 		this.projectOrchestrationRunsCache.set({ data: null, error: null, loading: false });
 		this.initiativeOrchestrationRunsCache.set(new Map());
 		this.externalTrackerLinksCache.set(new Map());
+		this.projectSettingsCache.set({ data: null, error: null, loading: false });
+		this.externalTrackerCredentialStatusCache.set({ data: null, error: null, loading: false });
 		this.pendingProjectOrchestrationRefresh = false;
 		this.pendingInitiativeOrchestrationRefresh.clear();
 		this.planEntryPages.set(new Map());
@@ -4861,6 +5187,9 @@ export class AgentLogbookStore {
 			void this.loadProjectGraph();
 		} else if (normalizedRoute.section === "orchestration") {
 			void this.loadProjectOrchestrationRuns();
+		} else if (normalizedRoute.section === "settings") {
+			void this.loadProjectSettings();
+			void this.loadExternalTrackerCredentialStatus();
 		}
 		return normalizedRoute;
 	}

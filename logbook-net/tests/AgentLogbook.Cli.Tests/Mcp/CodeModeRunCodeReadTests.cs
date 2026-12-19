@@ -486,4 +486,65 @@ public class CodeModeRunCodeReadTests
 		await Assert.That(blockedPayload["error"]!["code"]!.GetValue<string>()).IsEqualTo("invalid_project");
 		await Assert.That(blockedPayload["error"]!["message"]!.GetValue<string>()).Contains("blocked").And.Contains("project-alpha").And.Contains("project-beta");
 	}
+
+	[Test]
+	public async Task Run_code_read_deduplicates_shared_instruction_fragments_and_honors_includeSharedContract_false()
+	{
+		const string sharedKey = "fragment/agent-logbook-operating-contract";
+		var recordedOmits = new List<(string Key, string[]? Omit)>();
+		var stores = StoresWith();
+		stores.InstructionScript.On(
+			nameof(IInstructionStore.RetrieveAsync),
+			arguments =>
+			{
+				var key = (string)arguments[3]!;
+				var omit = arguments.Length > 4 ? (arguments[4] as IReadOnlyCollection<string>)?.ToArray() : null;
+				recordedOmits.Add((key, omit));
+				var omitted = omit is not null && omit.Contains(sharedKey, StringComparer.Ordinal);
+				var body = omitted ? $"# {key}\n(shared contract omitted)" : $"# {key}\n(full shared contract)";
+				var fragments = new[]
+				{
+					new InstructionFragmentSource(sharedKey, new InstructionSource("default", 1, "hash-shared", "1.0.0")),
+				};
+				return new RetrievedInstruction(
+					key,
+					"skill",
+					body,
+					new InstructionSource("default", 1, "hash-skill", "1.0.0"),
+					"1.0.0",
+					fragments);
+			});
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("instr-dedup"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var batchScript = """
+			const [first, second] = await Promise.all([
+				logbook.instructions.retrieve({ key: "skill/start-work" }),
+				logbook.instructions.retrieve({ key: "skill/tdd" }),
+			]);
+			return { first: first.body, second: second.body };
+			""";
+
+		var batchRaw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = batchScript });
+		await Assert.That(batchRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var batchPayload = Text(batchRaw);
+		await Assert.That(batchPayload["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(recordedOmits.Count).IsEqualTo(2);
+		await Assert.That(recordedOmits[0].Omit).IsNull();
+		await Assert.That(recordedOmits[1].Omit).Contains(sharedKey);
+
+		recordedOmits.Clear();
+		var compactScript = """
+			return await logbook.instructions.retrieve({ key: "skill/retro", includeSharedContract: false });
+			""";
+
+		var compactRaw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = compactScript });
+		await Assert.That(compactRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var compactPayload = Text(compactRaw);
+		await Assert.That(compactPayload["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(compactPayload["value"]!["body"]!.GetValue<string>()).Contains("shared contract omitted");
+		await Assert.That(recordedOmits.Single().Omit).Contains(sharedKey);
+	}
 }

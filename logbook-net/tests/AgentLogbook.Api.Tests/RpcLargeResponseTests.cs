@@ -17,6 +17,7 @@ public class RpcLargeResponseTests
 	private const int ItemLength = 300;
 
 	[Test]
+	[NotInParallel]
 	public async Task A_large_result_is_written_to_the_client_without_a_copy_of_the_whole_answer_in_memory()
 	{
 		var items = Enumerable.Range(0, Items).Select(index => index.ToString("D8", System.Globalization.CultureInfo.InvariantCulture) + new string('x', ItemLength)).ToList();

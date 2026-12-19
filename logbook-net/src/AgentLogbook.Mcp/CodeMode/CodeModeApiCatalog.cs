@@ -34,7 +34,7 @@ public static class CodeModeApiCatalog
 
 	public static IReadOnlyList<CodeModeNamespaceInfo> Namespaces { get; } =
 	[
-		new("entities", "Tracker entities, comments, issue breakdowns, next work, initiative bundles, project identity, tenants, and body backfill."),
+		new("entities", "Tracker entities, comments, breakdowns, next work, bundles, project settings, tenants, and Asana."),
 		new("plans", "Plan previews, Plan confirmation, Plan entries, and Plan entry entity links."),
 		new("context", "Shared and initiative glossaries, context terms, search, and conflict detection."),
 		new("relations", "Entity relation queries, links, and unlinks."),
@@ -134,6 +134,24 @@ public static class CodeModeApiCatalog
 		["InitiativeProgressSummary"] = (
 			"""interface InitiativeProgressSummary { initiativeId: string; initiativeReference: string; initiativeShortReference: string; initiativeTitle: string; initiativeStatus: string; counts: ProgressSummaryCounts; done: ProgressSummaryIssue[]; inProgressAndBlocked: ProgressSummaryIssue[]; remaining: ProgressSummaryIssue[]; shouldCompleteSubtask: boolean; }""",
 			["ProgressSummaryCounts", "ProgressSummaryIssue"]),
+		["AsanaProjectSettings"] = (
+			"""interface AsanaProjectSettings { workspaceGid?: string | null; workspaceName?: string | null; boardGid: string; boardName?: string | null; defaultColumnGid?: string | null; defaultColumnName?: string | null; autoPush?: boolean; }""",
+			[]),
+		["ProjectExternalTrackersSettings"] = (
+			"""interface ProjectExternalTrackersSettings { asana?: AsanaProjectSettings | null; }""",
+			["AsanaProjectSettings"]),
+		["ProjectSettingsDocument"] = (
+			"""interface ProjectSettingsDocument { externalTrackers: ProjectExternalTrackersSettings; }""",
+			["ProjectExternalTrackersSettings"]),
+		["ProjectSettingsRecord"] = (
+			"""interface ProjectSettingsRecord { projectId: string; settings: ProjectSettingsDocument; revision: number; updatedAt: string | null; }""",
+			["ProjectSettingsDocument"]),
+		["AsanaBoardInfo"] = (
+			"""interface AsanaBoardInfo { gid: string; name: string; workspaceGid: string | null; workspaceName: string | null; permalinkUrl: string | null; archived: boolean; }""",
+			[]),
+		["AsanaSectionInfo"] = (
+			"""interface AsanaSectionInfo { gid: string; name: string; }""",
+			[]),
 	};
 
 	public static IReadOnlyList<CodeModeApiOperation> Operations { get; } =
@@ -253,6 +271,30 @@ public static class CodeModeApiCatalog
 			"interface AsanaPreviewInput { initiativeId: string; }",
 			"interface AsanaPreviewResult { dryRun: boolean; provider: string; linked: boolean; link: ExternalTrackerLink | null; summary: InitiativeProgressSummary; htmlNotes: string; contentHash: string; lastUpdatedAt: string; }",
 			["ExternalTrackerLink", "InitiativeProgressSummary"]),
+		Op("entities", "projectSettingsShow", ModeRead, "project_settings_show",
+			"Read non-secret Project settings for the current project.",
+			"logbook.entities.projectSettingsShow(): Promise<ProjectSettingsShowResult>",
+			null,
+			"type ProjectSettingsShowResult = ProjectSettingsRecord;",
+			["ProjectSettingsRecord"]),
+		Op("entities", "asanaCredentialStatus", ModeRead, "asana_credential_status",
+			"Read non-secret Asana credential configuration status without exposing any token value.",
+			"logbook.entities.asanaCredentialStatus(): Promise<AsanaCredentialStatusResult>",
+			null,
+			"interface AsanaCredentialStatusResult { provider: string; configured: boolean; source: string; environmentConfigured: boolean; localFileConfigured: boolean; localFilePath: string; }",
+			[]),
+		Op("entities", "asanaBoards", ModeRead, "asana_boards",
+			"List live Asana boards accessible to the configured Asana credential.",
+			"logbook.entities.asanaBoards(input?: AsanaBoardsInput): Promise<AsanaBoardsResult>",
+			"interface AsanaBoardsInput { workspaceGid?: string; }",
+			"interface AsanaBoardsResult { provider: string; boards: AsanaBoardInfo[]; }",
+			["AsanaBoardInfo"]),
+		Op("entities", "asanaColumns", ModeRead, "asana_columns",
+			"Resolve an Asana board URL or GID and list its live columns (sections).",
+			"logbook.entities.asanaColumns(input: AsanaColumnsInput): Promise<AsanaColumnsResult>",
+			"interface AsanaColumnsInput { board: string; }",
+			"interface AsanaColumnsResult { provider: string; board: AsanaBoardInfo; sections: AsanaSectionInfo[]; }",
+			["AsanaBoardInfo", "AsanaSectionInfo"]),
 
 		// ---- entities (write) ----
 		Op("entities", "create", ModeWrite, "resource_create",
@@ -363,6 +405,30 @@ public static class CodeModeApiCatalog
 			"interface AsanaPushInput { initiativeId: string; }",
 			"interface AsanaPushResult { provider: string; link: ExternalTrackerLink; subtask: ExternalTrackerVerifiedTask; created: boolean; recreated: boolean; completed: boolean; summary: InitiativeProgressSummary; htmlNotes: string; contentHash: string; lastUpdatedAt: string; }",
 			["ExternalTrackerLink", "ExternalTrackerVerifiedTask", "InitiativeProgressSummary"]),
+		Op("entities", "projectSettingsUpsert", ModeWrite, "project_settings_upsert",
+			"Replace the non-secret Project settings document for the current project.",
+			"logbook.entities.projectSettingsUpsert(input: ProjectSettingsUpsertInput): Promise<ProjectSettingsUpsertResult>",
+			"interface ProjectSettingsUpsertInput { settings: ProjectSettingsDocument; }",
+			"type ProjectSettingsUpsertResult = ProjectSettingsRecord;",
+			["ProjectSettingsDocument", "ProjectSettingsRecord"]),
+		Op("entities", "projectSettingsSetAsana", ModeWrite, "project_settings_set_asana",
+			"Resolve and save the Asana board, optional default column, and optional autoPush setting in Project settings.",
+			"logbook.entities.projectSettingsSetAsana(input: ProjectSettingsSetAsanaInput): Promise<ProjectSettingsSetAsanaResult>",
+			"interface ProjectSettingsSetAsanaInput { board: string; defaultColumn?: string; autoPush?: boolean; }",
+			"type ProjectSettingsSetAsanaResult = ProjectSettingsRecord;",
+			["ProjectSettingsRecord"]),
+		Op("entities", "projectSettingsClear", ModeWrite, "project_settings_clear",
+			"Remove one external-tracker provider section (such as asana) from Project settings.",
+			"logbook.entities.projectSettingsClear(input: ProjectSettingsClearInput): Promise<ProjectSettingsClearResult>",
+			"interface ProjectSettingsClearInput { provider: string; }",
+			"type ProjectSettingsClearResult = ProjectSettingsRecord;",
+			["ProjectSettingsRecord"]),
+		Op("entities", "asanaPushToBoard", ModeWrite, "asana_push_to_board",
+			"Create a parent Asana task in the configured board, save the External-tracker link, and push the Managed tracker subtask in one action.",
+			"logbook.entities.asanaPushToBoard(input: AsanaPushToBoardInput): Promise<AsanaPushToBoardResult>",
+			"interface AsanaPushToBoardInput { initiativeId: string; column?: string; }",
+			"interface AsanaPushToBoardResult { provider: string; boardGid: string; boardName: string | null; columnGid: string | null; columnName: string | null; parentTask: ExternalTrackerVerifiedTask; link: ExternalTrackerLink; subtask: ExternalTrackerVerifiedTask; completed: boolean; summary: InitiativeProgressSummary; htmlNotes: string; contentHash: string; lastUpdatedAt: string; }",
+			["ExternalTrackerVerifiedTask", "ExternalTrackerLink", "InitiativeProgressSummary"]),
 
 		// ---- plans (read) ----
 		Op("plans", "preview", ModeRead, "plan_preview",
@@ -534,9 +600,9 @@ public static class CodeModeApiCatalog
 
 		// ---- instructions (read) ----
 		Op("instructions", "retrieve", ModeRead, "instruction_retrieve",
-			"Retrieve complete expanded Markdown instructions for a skill or agent key.",
+			"Retrieve expanded Markdown instructions for a skill or agent key. Deduplicates shared fragments across calls in one script; set includeSharedContract: false to omit the shared operating contract.",
 			"logbook.instructions.retrieve(input: InstructionRetrieveInput): Promise<InstructionRetrieveResult>",
-			"interface InstructionRetrieveInput { key: string; }",
+			"interface InstructionRetrieveInput { key: string; includeSharedContract?: boolean; omitFragments?: string[]; }",
 			"interface InstructionRetrieveResult { version: string; body: string; }",
 			[]),
 		Op("instructions", "list", ModeRead, "resource_list",

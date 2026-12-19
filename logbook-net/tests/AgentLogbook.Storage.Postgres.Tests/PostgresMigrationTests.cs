@@ -106,6 +106,21 @@ public class PostgresMigrationTests
 	}
 
 	[Test]
+	public async Task The_project_settings_migration_upgrades_an_existing_schema_with_jsonb_revision_and_updated_at()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		var before = new PostgresMigrationChain([.. Current.TakeWhile(migration => migration.Id != PostgresSchemaInitializer.ProjectSettingsId)]);
+		await database.InitializeAsync(before);
+
+		var result = await database.InitializeAsync();
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		await Assert.That(await database.LedgerAsync()).Contains(PostgresSchemaInitializer.ProjectSettingsId);
+		await Assert.That(await database.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_name = 'project_settings' ORDER BY ordinal_position"))
+			.IsEquivalentTo(["tenant_id", "project_id", "prospector_settings", "settings", "revision", "updated_at"]);
+	}
+
+	[Test]
 	public async Task An_upgrade_from_a_middle_ledger_applies_only_the_missing_migrations()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();

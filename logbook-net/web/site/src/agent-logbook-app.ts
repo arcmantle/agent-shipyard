@@ -35,6 +35,7 @@ import "./components/initiative-detail-view.js";
 import "./components/issue-detail-view.js";
 import "./components/instructions-view.js";
 import "./components/orchestration-view.js";
+import "./components/project-settings-view.js";
 import "./components/relationship-graph.js";
 import "./components/relationship-graph-filters.js";
 import type { GlobalSearchOpenTargetDetail } from "./components/global-search-overlay.js";
@@ -198,6 +199,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			void this.store.retryProjectGraph();
 		} else if (section === "orchestration") {
 			void this.store.retryProjectOrchestrationRuns();
+		} else if (section === "settings") {
+			void this.store.retryProjectSettings();
 		}
 	};
 
@@ -1063,6 +1066,14 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			`;
 		}
 
+		if (section === "settings") {
+			return html`
+			<section class="detail" data-pane="detail">
+				<agent-logbook-project-settings-view .store=${store}></agent-logbook-project-settings-view>
+			</section>
+			`;
+		}
+
 		if (section === "context") {
 			const sharedContext = store.sharedContext.get();
 			if (!sharedContext) {
@@ -1246,8 +1257,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 
 		const section = store.activeSection.get();
-		const wide = layout !== "narrow" && (section === "graph" || section === "context" || section === "orchestration");
-		const hasDetail = store.selectedId.get() !== null || store.selectedInitiativeId.get() !== null || section === "context" || section === "graph" || section === "orchestration";
+		const wide = layout !== "narrow" && (section === "graph" || section === "context" || section === "orchestration" || section === "settings");
+		const hasDetail = store.selectedId.get() !== null || store.selectedInitiativeId.get() !== null || section === "context" || section === "graph" || section === "orchestration" || section === "settings";
 
 		return renderConsoleShell({
 			...base,

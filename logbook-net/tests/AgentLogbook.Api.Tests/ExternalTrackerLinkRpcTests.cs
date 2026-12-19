@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using AgentLogbook.Core.Asana;
+using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Api.Tests;
@@ -558,5 +559,356 @@ public class ExternalTrackerLinkRpcTests
 		await Assert.That(missingTokenEnvelope.GetProperty("error").GetProperty("message").GetString())
 			.Contains("No Asana Personal Access Token is configured");
 		await Assert.That(handler.Requests.Count).IsEqualTo(0);
+	}
+
+	private static ProjectSettingsRecord ConfiguredProjectSettings(
+		string boardGid = "1208888888888888",
+		string? boardName = "Product Roadmap",
+		string? defaultColumnGid = "1207777777777777",
+		string? defaultColumnName = "Backlog") => new(
+		"proj-1",
+		new ProjectSettingsDocument
+		{
+			ExternalTrackers = new ProjectExternalTrackersSettings
+			{
+				Asana = new AsanaProjectSettings
+				{
+					WorkspaceGid = "1201111111111111",
+					WorkspaceName = "Acme",
+					BoardGid = boardGid,
+					BoardName = boardName,
+					DefaultColumnGid = defaultColumnGid,
+					DefaultColumnName = defaultColumnName,
+				},
+			},
+		},
+		1,
+		"2026-12-19T00:00:00.000Z");
+
+	[Test]
+	public async Task Push_to_board_creates_empty_note_parent_task_saves_link_and_pushes_managed_subtask()
+	{
+		var capturedBodies = new List<string>();
+		using var handler = new RecordingAsanaHandler(request =>
+		{
+			var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? string.Empty;
+			capturedBodies.Add(body);
+			if (request.RequestUri!.AbsolutePath.EndsWith("/tasks", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.Created)
+				{
+					Content = new StringContent(
+						"""{"data":{"gid":"1209990001112223","name":"Asana Progress Sync","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1209990001112223"}}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			if (request.RequestUri.AbsolutePath.EndsWith("/tasks/1209990001112223/subtasks", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.Created)
+				{
+					Content = new StringContent(
+						"""{"data":{"gid":"1205554443332221","name":"Logbook Progress: Asana Sync (INIT_1)","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1205554443332221"}}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			throw new InvalidOperationException($"Unexpected Asana request: {request.Method} {request.RequestUri}");
+		});
+		using var httpClient = new HttpClient(handler);
+		using var asanaClient = new AsanaApiClient(new StubCredentialProvider("test-pat"), httpClient);
+
+		var stores = new FakeStores();
+		stores.Entity.Returns("GetInitiativeBundleAsync", SampleInitiativeBundle("active"));
+		stores.ProjectSettings.Returns("GetAsync", ConfiguredProjectSettings());
+		stores.ExternalTrackerLink
+			.Returns("GetAsync", (ExternalTrackerLinkRecord?)null)
+			.On("CreateAsync", args =>
+			{
+				var req = (CreateExternalTrackerLinkRequest)args[2]!;
+				return SampleLink(req.ParentExternalId!);
+			})
+			.On("UpdatePushMetadataAsync", args =>
+			{
+				var req = (UpdateExternalTrackerLinkPushRequest)args[2]!;
+				return SampleLink("1209990001112223", req.ManagedSubtaskId) with
+				{
+					LastPushAt = req.LastPushAt,
+					LastPushHash = req.LastPushHash,
+				};
+			});
+
+		await using var host = await TestApi.StartAsync(stores, asanaClient: asanaClient);
+
+		var result = await TestApi.ResultAsync(
+			host,
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			new { initiativeId = "INIT_1", provider = "asana" },
+			projectIdentity: "proj-1");
+
+		await Assert.That(result.GetProperty("provider").GetString()).IsEqualTo("asana");
+		await Assert.That(result.GetProperty("boardGid").GetString()).IsEqualTo("1208888888888888");
+		await Assert.That(result.GetProperty("boardName").GetString()).IsEqualTo("Product Roadmap");
+		await Assert.That(result.GetProperty("columnGid").GetString()).IsEqualTo("1207777777777777");
+		await Assert.That(result.GetProperty("columnName").GetString()).IsEqualTo("Backlog");
+		await Assert.That(result.GetProperty("parentTask").GetProperty("gid").GetString()).IsEqualTo("1209990001112223");
+		await Assert.That(result.GetProperty("parentTask").GetProperty("name").GetString()).IsEqualTo("Asana Progress Sync");
+		await Assert.That(result.GetProperty("link").GetProperty("parentExternalId").GetString()).IsEqualTo("1209990001112223");
+		await Assert.That(result.GetProperty("link").GetProperty("managedSubtaskId").GetString()).IsEqualTo("1205554443332221");
+		await Assert.That(result.GetProperty("subtask").GetProperty("gid").GetString()).IsEqualTo("1205554443332221");
+
+		// Verify parent task payload: initiative title, empty notes, configured board and default section
+		await Assert.That(handler.Requests.Count).IsEqualTo(2);
+		await Assert.That(handler.Requests[0].Method).IsEqualTo(HttpMethod.Post);
+		await Assert.That(handler.Requests[1].Method).IsEqualTo(HttpMethod.Post);
+		using var parentPayload = JsonDocument.Parse(capturedBodies[0]);
+		var parentData = parentPayload.RootElement.GetProperty("data");
+		await Assert.That(parentData.GetProperty("name").GetString()).IsEqualTo("Asana Progress Sync");
+		await Assert.That(parentData.GetProperty("notes").GetString()).IsEqualTo(string.Empty);
+		await Assert.That(parentData.GetProperty("projects")[0].GetString()).IsEqualTo("1208888888888888");
+		await Assert.That(parentData.GetProperty("memberships")[0].GetProperty("project").GetString()).IsEqualTo("1208888888888888");
+		await Assert.That(parentData.GetProperty("memberships")[0].GetProperty("section").GetString()).IsEqualTo("1207777777777777");
+
+		var createLinkCall = stores.ExternalTrackerLink.Single("CreateAsync");
+		var createLinkReq = (CreateExternalTrackerLinkRequest)createLinkCall.Arguments[2]!;
+		await Assert.That(createLinkReq.ParentExternalId).IsEqualTo("1209990001112223");
+	}
+
+	[Test]
+	public async Task Push_to_board_resolves_per_call_column_override_by_case_insensitive_name_and_falls_back_to_board_default_section_when_unset()
+	{
+		var capturedBodies = new List<string>();
+		using var handler = new RecordingAsanaHandler(request =>
+		{
+			if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/projects/1208888888888888/sections", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.OK)
+				{
+					Content = new StringContent(
+						"""{"data":[{"gid":"1207777777777777","name":"Backlog"},{"gid":"1207777777777778","name":"In Progress"}]}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? string.Empty;
+			capturedBodies.Add(body);
+			if (request.RequestUri!.AbsolutePath.EndsWith("/tasks", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.Created)
+				{
+					Content = new StringContent(
+						"""{"data":{"gid":"1209990001112224","name":"Asana Sync","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1209990001112224"}}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			return new HttpResponseMessage(HttpStatusCode.Created)
+			{
+				Content = new StringContent(
+					"""{"data":{"gid":"1205554443332222","name":"Logbook Progress: Asana Sync (INIT_1)","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1205554443332222"}}""",
+					Encoding.UTF8,
+					"application/json"),
+			};
+		});
+		using var httpClient = new HttpClient(handler);
+		using var asanaClient = new AsanaApiClient(new StubCredentialProvider("test-pat"), httpClient);
+
+		var stores = new FakeStores();
+		stores.Entity.Returns("GetInitiativeBundleAsync", SampleInitiativeBundle("active"));
+		stores.ProjectSettings.Returns("GetAsync", ConfiguredProjectSettings());
+		stores.ExternalTrackerLink
+			.Returns("GetAsync", (ExternalTrackerLinkRecord?)null)
+			.On("CreateAsync", args => SampleLink(((CreateExternalTrackerLinkRequest)args[2]!).ParentExternalId!))
+			.On("UpdatePushMetadataAsync", args =>
+			{
+				var req = (UpdateExternalTrackerLinkPushRequest)args[2]!;
+				return SampleLink("1209990001112224", req.ManagedSubtaskId) with
+				{
+					LastPushAt = req.LastPushAt,
+					LastPushHash = req.LastPushHash,
+				};
+			});
+
+		await using var host = await TestApi.StartAsync(stores, asanaClient: asanaClient);
+
+		var overrideResult = await TestApi.ResultAsync(
+			host,
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			new { initiativeId = "INIT_1", provider = "asana", column = "in progress" },
+			projectIdentity: "proj-1");
+
+		await Assert.That(overrideResult.GetProperty("columnGid").GetString()).IsEqualTo("1207777777777778");
+		await Assert.That(overrideResult.GetProperty("columnName").GetString()).IsEqualTo("In Progress");
+		using (var parentPayload = JsonDocument.Parse(capturedBodies[0]))
+		{
+			await Assert.That(parentPayload.RootElement.GetProperty("data").GetProperty("memberships")[0].GetProperty("section").GetString())
+				.IsEqualTo("1207777777777778");
+		}
+
+		// When neither override nor defaultColumnGid is set, memberships is omitted (Asana board default section).
+		capturedBodies.Clear();
+		stores.ProjectSettings.Returns("GetAsync", ConfiguredProjectSettings(defaultColumnGid: null, defaultColumnName: null));
+
+		var defaultSectionResult = await TestApi.ResultAsync(
+			host,
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			new { initiativeId = "INIT_1", provider = "asana" },
+			projectIdentity: "proj-1");
+
+		await Assert.That(defaultSectionResult.GetProperty("columnGid").ValueKind).IsEqualTo(JsonValueKind.Null);
+		using (var parentPayload = JsonDocument.Parse(capturedBodies[0]))
+		{
+			await Assert.That(parentPayload.RootElement.GetProperty("data").TryGetProperty("memberships", out _)).IsFalse();
+		}
+	}
+
+	[Test]
+	public async Task Push_to_board_rejects_unconfigured_board_and_already_linked_initiative_without_calling_asana()
+	{
+		using var handler = new RecordingAsanaHandler(_ => throw new InvalidOperationException("Should not call Asana."));
+		using var httpClient = new HttpClient(handler);
+		using var asanaClient = new AsanaApiClient(new StubCredentialProvider("test-pat"), httpClient);
+
+		// Unconfigured board
+		var unconfiguredStores = new FakeStores();
+		unconfiguredStores.ExternalTrackerLink.Returns("GetAsync", (ExternalTrackerLinkRecord?)null);
+		unconfiguredStores.ProjectSettings.Returns("GetAsync", new ProjectSettingsRecord("proj-1", ProjectSettingsDocument.Empty, 0, null));
+		await using var unconfiguredHost = await TestApi.StartAsync(unconfiguredStores, asanaClient: asanaClient);
+
+		var unconfiguredEnvelope = await TestApi.CallAsync(
+			unconfiguredHost,
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			new { initiativeId = "INIT_1", provider = "asana" },
+			projectIdentity: "proj-1");
+		await Assert.That(unconfiguredEnvelope.GetProperty("error").GetProperty("message").GetString())
+			.Contains("No Asana board is configured in Project settings");
+		await Assert.That(handler.Requests.Count).IsEqualTo(0);
+
+		// Already linked initiative
+		var linkedStores = new FakeStores();
+		linkedStores.ExternalTrackerLink.Returns("GetAsync", SampleLink("1201111111111111"));
+		linkedStores.ProjectSettings.Returns("GetAsync", ConfiguredProjectSettings());
+		await using var linkedHost = await TestApi.StartAsync(linkedStores, asanaClient: asanaClient);
+
+		var conflictEnvelope = await TestApi.CallAsync(
+			linkedHost,
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			new { initiativeId = "INIT_1", provider = "asana" },
+			projectIdentity: "proj-1");
+		await Assert.That(conflictEnvelope.GetProperty("error").GetProperty("message").GetString())
+			.Contains("already has a 'asana' External-tracker link");
+		await Assert.That(conflictEnvelope.GetProperty("error").GetProperty("data").GetProperty("externalTrackerLinkConflict").GetBoolean()).IsTrue();
+		await Assert.That(handler.Requests.Count).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Push_to_board_keeps_saved_link_and_returns_partial_failure_with_parent_gid_and_url_when_subtask_push_fails_so_normal_push_recovers()
+	{
+		var subtaskAttempts = 0;
+		using var handler = new RecordingAsanaHandler(request =>
+		{
+			if (request.Method == HttpMethod.Delete)
+			{
+				throw new InvalidOperationException("Must never delete the created parent task in Asana.");
+			}
+
+			if (request.RequestUri!.AbsolutePath.EndsWith("/tasks", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.Created)
+				{
+					Content = new StringContent(
+						"""{"data":{"gid":"1209990001112229","name":"Asana Sync","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1209990001112229"}}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			if (request.RequestUri.AbsolutePath.EndsWith("/tasks/1209990001112229/subtasks", StringComparison.Ordinal))
+			{
+				subtaskAttempts++;
+				if (subtaskAttempts == 1)
+				{
+					return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+					{
+						Content = new StringContent("""{"errors":[{"message":"Temporary outage"}]}""", Encoding.UTF8, "application/json"),
+					};
+				}
+
+				return new HttpResponseMessage(HttpStatusCode.Created)
+				{
+					Content = new StringContent(
+						"""{"data":{"gid":"1205554443332229","name":"Logbook Progress: Asana Sync (INIT_1)","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1205554443332229"}}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			throw new InvalidOperationException($"Unexpected Asana request: {request.Method} {request.RequestUri}");
+		});
+		using var httpClient = new HttpClient(handler);
+		using var asanaClient = new AsanaApiClient(new StubCredentialProvider("test-pat"), httpClient);
+
+		ExternalTrackerLinkRecord? persistedLink = null;
+		var stores = new FakeStores();
+		stores.Entity.Returns("GetInitiativeBundleAsync", SampleInitiativeBundle("active"));
+		stores.ProjectSettings.Returns("GetAsync", ConfiguredProjectSettings());
+		stores.ExternalTrackerLink
+			.On("GetAsync", _ => persistedLink)
+			.On("CreateAsync", args =>
+			{
+				var req = (CreateExternalTrackerLinkRequest)args[2]!;
+				persistedLink = SampleLink(req.ParentExternalId!);
+				return persistedLink;
+			})
+			.On("UpdatePushMetadataAsync", args =>
+			{
+				var req = (UpdateExternalTrackerLinkPushRequest)args[2]!;
+				persistedLink = persistedLink! with
+				{
+					ManagedSubtaskId = req.ManagedSubtaskId,
+					LastPushAt = req.LastPushAt,
+					LastPushHash = req.LastPushHash,
+				};
+				return persistedLink;
+			});
+
+		await using var host = await TestApi.StartAsync(stores, asanaClient: asanaClient);
+
+		var partialEnvelope = await TestApi.CallAsync(
+			host,
+			ExternalTrackerLinkRpc.PushToBoardMethod,
+			new { initiativeId = "INIT_1", provider = "asana" },
+			projectIdentity: "proj-1");
+
+		var error = partialEnvelope.GetProperty("error");
+		var errorMessage = error.GetProperty("message").GetString()!;
+		await Assert.That(errorMessage).Contains("1209990001112229");
+		await Assert.That(errorMessage).Contains("https://app.asana.com/0/1208888888888888/1209990001112229");
+		var errorData = error.GetProperty("data");
+		await Assert.That(errorData.GetProperty("partialFailure").GetBoolean()).IsTrue();
+		await Assert.That(errorData.GetProperty("parentTaskGid").GetString()).IsEqualTo("1209990001112229");
+		await Assert.That(errorData.GetProperty("parentTaskUrl").GetString()).IsEqualTo("https://app.asana.com/0/1208888888888888/1209990001112229");
+
+		// Saved link remains intact in storage and DeleteAsync was never called.
+		await Assert.That(persistedLink).IsNotNull();
+		await Assert.That(persistedLink!.ParentExternalId).IsEqualTo("1209990001112229");
+		await Assert.That(persistedLink.ManagedSubtaskId).IsNull();
+		await Assert.That(stores.ExternalTrackerLink.Calls.Any(call => call.Method == "DeleteAsync")).IsFalse();
+
+		// Retry with normal Push uses the saved link without creating a second parent task.
+		var recoveryResult = await TestApi.ResultAsync(
+			host,
+			ExternalTrackerLinkRpc.PushMethod,
+			new { initiativeId = "INIT_1", provider = "asana" },
+			projectIdentity: "proj-1");
+
+		await Assert.That(recoveryResult.GetProperty("created").GetBoolean()).IsTrue();
+		await Assert.That(recoveryResult.GetProperty("link").GetProperty("parentExternalId").GetString()).IsEqualTo("1209990001112229");
+		await Assert.That(recoveryResult.GetProperty("link").GetProperty("managedSubtaskId").GetString()).IsEqualTo("1205554443332229");
+		await Assert.That(handler.Requests.Count(r => r.Uri!.AbsolutePath.EndsWith("/tasks", StringComparison.Ordinal))).IsEqualTo(1);
 	}
 }

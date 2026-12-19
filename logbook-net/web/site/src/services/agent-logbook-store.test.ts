@@ -1137,8 +1137,9 @@ describe("progressive initiative detail loading", () => {
 
 		resolveDetail!(new Response(JSON.stringify({ initiative }), { status: 200 }));
 		await vi.advanceTimersByTimeAsync(400);
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-		expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/api/initiative-tab");
+		const tabCalls = fetchMock.mock.calls.filter(([resource]) => String(resource).includes("/api/initiative-tab"));
+		expect(tabCalls).toHaveLength(1);
+		expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/api/initiative-detail");
 	});
 
 	it("loads direct initiative routes in detail, active tab, then prefetch order", async () => {
@@ -1162,6 +1163,9 @@ describe("progressive initiative detail loading", () => {
 		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((resource) => {
 			const path = String(resource);
 			if (path.includes("/api/initiative-detail")) return detailResponse;
+			if (path.includes("/api/external-tracker/link")) {
+				return Promise.resolve(new Response(JSON.stringify({ link: null }), { status: 200 }));
+			}
 			return Promise.resolve(new Response(JSON.stringify({ records: [], relations: [], tab: new URL(path, "http://localhost").searchParams.get("tab") }), { status: 200 }));
 		});
 		window.history.replaceState({}, "", "#tenant=demo&project=PROJ1&page=initiative&initiative=INIT1&tab=adrs");
@@ -1172,12 +1176,14 @@ describe("progressive initiative detail loading", () => {
 
 		resolveDetail!(new Response(JSON.stringify({ initiative }), { status: 200 }));
 		await vi.advanceTimersByTimeAsync(0);
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-		expect(String(fetchMock.mock.calls[1]?.[0])).toContain("tab=adrs");
+		const activeTabCalls = fetchMock.mock.calls.filter(([resource]) => String(resource).includes("/api/initiative-tab"));
+		expect(activeTabCalls).toHaveLength(1);
+		expect(String(activeTabCalls[0]?.[0])).toContain("tab=adrs");
 
 		await vi.advanceTimersByTimeAsync(400);
-		expect(fetchMock).toHaveBeenCalledTimes(3);
-		expect(String(fetchMock.mock.calls[2]?.[0])).toContain("tab=issues");
+		const allTabCalls = fetchMock.mock.calls.filter(([resource]) => String(resource).includes("/api/initiative-tab"));
+		expect(allTabCalls).toHaveLength(2);
+		expect(String(allTabCalls[1]?.[0])).toContain("tab=issues");
 	});
 
 	it("loads only the selected initiative detail from a Project Summary rollup", async () => {
@@ -1464,6 +1470,12 @@ describe("progressive project section loading", () => {
 		const store = new AgentLogbookStore();
 		store.selectedTenant.set("demo");
 		store.selectedProjectId.set("PROJ1");
+		store.projectSummary.set({
+			counts: { completedInitiatives: 0, epics: 0, initiatives: 0 },
+			epics: [],
+			kind: "available",
+			project: { createdAt: initiative.createdAt, id: "PROJ1", kind: "project", status: "active", title: "Project", updatedAt: initiative.updatedAt }
+		});
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValueOnce(new Response(JSON.stringify({
@@ -1510,6 +1522,12 @@ describe("progressive project section loading", () => {
 		const store = new AgentLogbookStore();
 		store.selectedTenant.set("demo");
 		store.selectedProjectId.set("PROJ1");
+		store.projectSummary.set({
+			counts: { completedInitiatives: 0, epics: 0, initiatives: 0 },
+			epics: [],
+			kind: "available",
+			project: { createdAt: adr.createdAt, id: "PROJ1", kind: "project", status: "active", title: "Project", updatedAt: adr.updatedAt }
+		});
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(new Response(JSON.stringify({ initiativeAdrs: [], projectAdrs: [adr] }), { status: 200 }));
@@ -2392,10 +2410,17 @@ describe("tenant and project route scope", () => {
 			"INIT1",
 			{ detail: { initiative: cachedInitiative }, error: null, loading: false, stale: true }
 		]]));
-		const fetchMock = vi
-			.spyOn(globalThis, "fetch")
-			.mockResolvedValueOnce(new Response(null, { status: 500 }))
-			.mockResolvedValueOnce(new Response(JSON.stringify({ initiative: refreshedInitiative }), { status: 200 }));
+		let detailAttempt = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation((resource) => {
+			const path = String(resource);
+			if (path.includes("/api/initiative-detail")) {
+				detailAttempt += 1;
+				return Promise.resolve(detailAttempt === 1
+					? new Response(null, { status: 500 })
+					: new Response(JSON.stringify({ initiative: refreshedInitiative }), { status: 200 }));
+			}
+			return Promise.resolve(new Response(JSON.stringify({ link: null }), { status: 200 }));
+		});
 
 		store.selectInitiative("INIT1");
 		await vi.waitFor(() => expect(store.initiativeDetails.get().get("INIT1")?.error).not.toBeNull());
@@ -2406,7 +2431,7 @@ describe("tenant and project route scope", () => {
 
 		store.selectInitiative("INIT1");
 		await vi.waitFor(() => expect(store.initiativeDetailForId("INIT1")?.initiative.title).toBe("Refreshed initiative"));
-		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(detailAttempt).toBe(2);
 		expect(store.initiativeDetails.get().get("INIT1")).not.toHaveProperty("stale");
 	});
 
@@ -2469,6 +2494,12 @@ describe("tenant and project route scope", () => {
 		const store = new AgentLogbookStore();
 		store.selectedTenant.set("demo");
 		store.selectedProjectId.set("PROJ1");
+		store.projectSummary.set({
+			counts: { completedInitiatives: 0, epics: 0, initiatives: 0 },
+			epics: [],
+			kind: "available",
+			project: { createdAt: "2026-01-01T00:00:00.000Z", id: "PROJ1", kind: "project", status: "active", title: "Project", updatedAt: "2026-01-02T00:00:00.000Z" }
+		});
 		seed(store, data);
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")

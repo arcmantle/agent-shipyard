@@ -125,6 +125,27 @@
       ]
     },
     {
+      "name": "project settings show",
+      "summary": "Show the non-secret Project settings for the current project.",
+      "usage": [
+        "alog project settings show"
+      ]
+    },
+    {
+      "name": "project settings asana set",
+      "summary": "Set the default Asana board and optional default column for the current project.",
+      "usage": [
+        "alog project settings asana set --board \u003CurlOrGid\u003E [--column \u003CgidOrName\u003E]"
+      ]
+    },
+    {
+      "name": "project settings asana clear",
+      "summary": "Clear the saved Asana integration defaults from Project settings for the current project.",
+      "usage": [
+        "alog project settings asana clear"
+      ]
+    },
+    {
       "name": "settings get",
       "summary": "Show one user setting, or all of them.",
       "usage": [
@@ -218,6 +239,20 @@
       ]
     },
     {
+      "name": "asana boards",
+      "summary": "List live Asana boards accessible to the configured Asana credential.",
+      "usage": [
+        "alog asana boards [--workspace \u003CworkspaceGid\u003E]"
+      ]
+    },
+    {
+      "name": "asana columns",
+      "summary": "List live columns (sections) for an Asana board by URL or GID.",
+      "usage": [
+        "alog asana columns \u003CboardUrlOrGid\u003E"
+      ]
+    },
+    {
       "name": "asana link",
       "summary": "Link a Logbook initiative to a verified parent Asana task by URL or GID.",
       "usage": [
@@ -257,6 +292,13 @@
       "summary": "Push an initiative\u0027s Progress summary on demand to its Managed tracker subtask in Asana.",
       "usage": [
         "alog asana push \u003CinitiativeRef\u003E [--dry-run]"
+      ]
+    },
+    {
+      "name": "asana push-to-board",
+      "summary": "Create a parent Asana task in the configured board, save the External-tracker link, and push the Managed tracker subtask.",
+      "usage": [
+        "alog asana push-to-board \u003CinitiativeRef\u003E [--column \u003CgidOrName\u003E]"
       ]
     },
     {

@@ -19,7 +19,7 @@ export type ShellPage = "console" | "chooser" | "instructions" | "themes";
 
 export type RailScreenHideDetail = { event: Event; trigger: HTMLElement };
 
-type RailSectionItem = { count: string; label: string; section: ConsoleSection };
+type RailSectionItem = { count?: string; label: string; section: ConsoleSection };
 
 /**
  * Navigation rail of the Unified console shell. It renders in light DOM so the app shell
@@ -165,7 +165,8 @@ export class NavRail extends SignalWatcher(LitElement) {
 			{ count: String(store.adrRailEntries.get().length), label: "ADRs", section: "adrs" },
 			{ count: String(store.debtRecords.get().length), label: "Debt records", section: "debt" },
 			{ count: String(store.projectContextTerms.get().length), label: "Context", section: "context" },
-			{ count: "map", label: "Graph", section: "graph" }
+			{ count: "map", label: "Graph", section: "graph" },
+			{ label: "Settings", section: "settings" }
 		];
 	}
 

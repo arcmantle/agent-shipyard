@@ -28,8 +28,13 @@ public sealed record MigrationIssueBreakdownDraft(
 	string CreatedAt,
 	string UpdatedAt);
 
-/// <summary>The settings of one project. The Prospector settings stay opaque JSON text.</summary>
-public sealed record MigrationProjectSettings(string ProjectId, string ProspectorSettings);
+/// <summary>The settings of one project. The Prospector settings and typed Project settings stay JSON text.</summary>
+public sealed record MigrationProjectSettings(
+	string ProjectId,
+	string ProspectorSettings,
+	string Settings = "{}",
+	int Revision = 0,
+	string? UpdatedAt = null);
 
 public sealed record MigrationInstructionOverride(string ItemKey, string Kind, string Body, int Revision, string ContentHash, string DefaultVersion);
 

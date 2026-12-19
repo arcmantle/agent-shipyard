@@ -48,14 +48,15 @@ public sealed class FakeLocalHost : IAsyncDisposable
 		ScriptedStores stores,
 		string? shipyardHome = null,
 		string? toolVersion = null,
-		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null)
+		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null,
+		AgentLogbook.Core.Asana.IAsanaCredentialProvider? asanaCredentialProvider = null)
 	{
 		shipyardHome ??= NewShipyardHome();
 		var host = await LocalApiHost.StartWithStoresAsync(
 			toolVersion ?? CliApp.Version,
 			name => name == ShipyardLogbookFolder.HomeVariable ? shipyardHome : null,
 			System.Environment.UserName,
-			new StoreBackend(stores, stores.DirectQuery, AsanaClient: asanaClient));
+			new StoreBackend(stores, stores.DirectQuery, AsanaClient: asanaClient, AsanaCredentialProvider: asanaCredentialProvider));
 		return new FakeLocalHost(host, shipyardHome, stores);
 	}
 

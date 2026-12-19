@@ -12,6 +12,10 @@ public static class ExternalTrackerLinkRpc
 	public const string UnlinkMethod = "unlinkExternalTracker";
 	public const string PreviewMethod = "previewExternalTrackerProgress";
 	public const string PushMethod = "pushExternalTrackerProgress";
+	public const string PushToBoardMethod = "pushExternalTrackerToBoard";
+	public const string GetCredentialStatusMethod = "getExternalTrackerCredentialStatus";
+	public const string ListBoardsMethod = "listExternalTrackerBoards";
+	public const string ListSectionsMethod = "listExternalTrackerSections";
 }
 
 /// <summary>One stored External-tracker link connecting a Logbook initiative to a parent external task for a provider.</summary>
@@ -208,3 +212,120 @@ public sealed record ExternalTrackerProgressPushResult(
 	string HtmlNotes,
 	string ContentHash,
 	string LastUpdatedAt);
+
+/// <summary>Wire request to create a parent task in the configured project board, save the External-tracker link, and push the Managed tracker subtask in one action.</summary>
+public sealed record PushExternalTrackerToBoardRequest
+{
+	public string? InitiativeId { get; init; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Provider { get; init; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Column { get; init; }
+}
+
+/// <summary>Result of pushing an unlinked initiative directly to the configured external tracker board.</summary>
+public sealed record ExternalTrackerPushToBoardResult(
+	string Provider,
+	string BoardGid,
+	string? BoardName,
+	string? ColumnGid,
+	string? ColumnName,
+	ExternalTrackerVerifiedTask ParentTask,
+	ExternalTrackerLinkRecord Link,
+	ExternalTrackerVerifiedTask Subtask,
+	bool Completed,
+	InitiativeProgressSummary Summary,
+	string HtmlNotes,
+	string ContentHash,
+	string LastUpdatedAt);
+
+/// <summary>The typed error data of an <see cref="ExternalTrackerPushToBoardPartialFailureError"/>.</summary>
+public sealed record ExternalTrackerPushToBoardPartialFailureErrorData(
+	bool PartialFailure,
+	string InitiativeId,
+	string InitiativeReference,
+	string Provider,
+	string LinkId,
+	string ParentTaskGid,
+	string? ParentTaskUrl,
+	string ParentTaskName);
+
+/// <summary>
+/// Push to board created the parent task and saved the External-tracker link,
+/// but creating or pushing the Managed tracker subtask failed.
+/// </summary>
+public sealed class ExternalTrackerPushToBoardPartialFailureError(
+	string message,
+	string initiativeId,
+	string initiativeReference,
+	string provider,
+	string linkId,
+	string parentTaskGid,
+	string? parentTaskUrl,
+	string parentTaskName) : RpcDomainException(message)
+{
+	public string InitiativeId { get; } = initiativeId;
+
+	public string InitiativeReference { get; } = initiativeReference;
+
+	public string Provider { get; } = provider;
+
+	public string LinkId { get; } = linkId;
+
+	public string ParentTaskGid { get; } = parentTaskGid;
+
+	public string? ParentTaskUrl { get; } = parentTaskUrl;
+
+	public string ParentTaskName { get; } = parentTaskName;
+
+	public override object ErrorData => new ExternalTrackerPushToBoardPartialFailureErrorData(
+		true, InitiativeId, InitiativeReference, Provider, LinkId, ParentTaskGid, ParentTaskUrl, ParentTaskName);
+}
+
+/// <summary>Wire request to inspect non-secret credential configuration status for an external tracker provider.</summary>
+public sealed record GetExternalTrackerCredentialStatusRequest
+{
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Provider { get; init; }
+}
+
+/// <summary>Non-secret credential configuration status returned over RPC and Site routes without exposing any token value.</summary>
+public sealed record ExternalTrackerCredentialStatusResult(
+	string Provider,
+	bool Configured,
+	string Source,
+	bool EnvironmentConfigured,
+	bool LocalFileConfigured,
+	string LocalFilePath);
+
+/// <summary>Wire request to list live boards accessible to the configured external tracker credential.</summary>
+public sealed record ListExternalTrackerBoardsRequest
+{
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Provider { get; init; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? WorkspaceGid { get; init; }
+}
+
+/// <summary>Live boards discovered from the external tracker.</summary>
+public sealed record ExternalTrackerBoardsResult(
+	string Provider,
+	IReadOnlyList<AsanaBoardInfo> Boards);
+
+/// <summary>Wire request to resolve a board URL or GID and list its live sections (columns).</summary>
+public sealed record ListExternalTrackerSectionsRequest
+{
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Provider { get; init; }
+
+	public string? Board { get; init; }
+}
+
+/// <summary>Resolved board metadata and its live sections (columns) discovered from the external tracker.</summary>
+public sealed record ExternalTrackerSectionsResult(
+	string Provider,
+	AsanaBoardInfo Board,
+	IReadOnlyList<AsanaSectionInfo> Sections);

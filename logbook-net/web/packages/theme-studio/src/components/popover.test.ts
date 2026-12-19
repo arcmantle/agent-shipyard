@@ -30,6 +30,8 @@ describe("logbook-popover", () => {
 		expect(styles).toContain("anchor-name: --popover-anchor");
 		expect(styles).toContain("position-anchor: --popover-anchor");
 		expect(styles).toContain("position-try-fallbacks");
+		expect(styles).toContain("width: var(--popover-width, anchor-size(width))");
+		expect(styles).toContain("max-inline-size: min(var(--popover-max-width, anchor-size(width)), calc(100vw - 16px))");
 
 		const events: boolean[] = [];
 		host.addEventListener("popover-toggle", (e) => {

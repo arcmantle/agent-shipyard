@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Client;
 using AgentLogbook.Core.ContentHashes;
@@ -6,6 +7,7 @@ using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.Json;
 using AgentLogbook.Core.Orchestration;
+using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Mcp.CodeMode;
 using ModelContextProtocol.Server;
@@ -21,8 +23,12 @@ internal sealed partial class AgentLogbookTools
 	/// <summary>Per-script execution state: holds the resolved project scope, shares one <see cref="HttpStore"/> safely across concurrent <c>Promise.all</c> calls, and tracks confirmation tokens minted during this run.</summary>
 	internal sealed class CodeModeRunContext(Scope scope, AgentLogbookMcpOptions options) : IDisposable
 	{
+		internal const string SharedOperatingContractFragmentKey = "fragment/agent-logbook-operating-contract";
+
 		private readonly SemaphoreSlim gate = new(1, 1);
+		private readonly SemaphoreSlim instructionRetrieveGate = new(1, 1);
 		private readonly ConcurrentDictionary<string, byte> mintedConfirmationTokens = new(StringComparer.OrdinalIgnoreCase);
+		private readonly HashSet<string> seenInstructionFragments = new(StringComparer.Ordinal);
 		private HttpStore? store;
 
 		public void RecordMintedConfirmationToken(string token) =>
@@ -33,6 +39,53 @@ internal sealed partial class AgentLogbookTools
 
 		public Task<Scope> GetScopeAsync(CancellationToken cancellationToken) =>
 			Task.FromResult(scope);
+
+		public async Task<RetrievedInstruction> RetrieveInstructionAsync(
+			string version,
+			string key,
+			bool includeSharedContract,
+			IReadOnlyList<string>? extraOmitFragments,
+			CancellationToken cancellationToken)
+		{
+			var httpStore = await GetStoreAsync(cancellationToken);
+			await instructionRetrieveGate.WaitAsync(cancellationToken);
+			try
+			{
+				var omit = new HashSet<string>(seenInstructionFragments, StringComparer.Ordinal);
+				if (!includeSharedContract)
+				{
+					omit.Add(SharedOperatingContractFragmentKey);
+				}
+
+				if (extraOmitFragments is not null)
+				{
+					foreach (var fragmentKey in extraOmitFragments)
+					{
+						var trimmed = fragmentKey.Trim();
+						if (!string.IsNullOrEmpty(trimmed))
+						{
+							omit.Add(trimmed);
+						}
+					}
+				}
+
+				var instruction = await httpStore.RetrieveInstructionAsync(
+					version,
+					key,
+					omit.Count > 0 ? [.. omit] : null,
+					cancellationToken);
+				foreach (var fragment in instruction.Fragments)
+				{
+					seenInstructionFragments.Add(fragment.Key);
+				}
+
+				return instruction;
+			}
+			finally
+			{
+				instructionRetrieveGate.Release();
+			}
+		}
 
 		public async Task<HttpStore> GetStoreAsync(CancellationToken cancellationToken)
 		{
@@ -65,6 +118,7 @@ internal sealed partial class AgentLogbookTools
 		public void Dispose()
 		{
 			store?.Dispose();
+			instructionRetrieveGate.Dispose();
 			gate.Dispose();
 		}
 	}
@@ -447,6 +501,55 @@ internal sealed partial class AgentLogbookTools
 					("lastUpdatedAt", result.LastUpdatedAt));
 			}
 
+			case "entities.projectSettingsShow":
+			{
+				var store = await context.GetStoreAsync(cancellationToken);
+				var record = await store.GetProjectSettingsAsync(cancellationToken);
+				return JsonTypes.SerializeToNode(record, Json);
+			}
+
+			case "entities.asanaCredentialStatus":
+			{
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.GetExternalTrackerCredentialStatusAsync(
+					new GetExternalTrackerCredentialStatusRequest
+					{
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+					},
+					cancellationToken);
+				return JsonTypes.SerializeToNode(result, Json);
+			}
+
+			case "entities.asanaBoards":
+			{
+				var args = OptionalObject(arguments, operation);
+				var workspaceGid = OptionalNonEmptyString(args, "workspaceGid", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.ListExternalTrackerBoardsAsync(
+					new ListExternalTrackerBoardsRequest
+					{
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+						WorkspaceGid = workspaceGid,
+					},
+					cancellationToken);
+				return JsonTypes.SerializeToNode(result, Json);
+			}
+
+			case "entities.asanaColumns":
+			{
+				var args = RequireObject(arguments, operation);
+				var board = RequireString(args, "board", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.ListExternalTrackerSectionsAsync(
+					new ListExternalTrackerSectionsRequest
+					{
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+						Board = board,
+					},
+					cancellationToken);
+				return JsonTypes.SerializeToNode(result, Json);
+			}
+
 			// ---- plans (read) ----
 			case "plans.preview":
 			{
@@ -733,8 +836,14 @@ internal sealed partial class AgentLogbookTools
 			{
 				var args = RequireObject(arguments, operation);
 				var key = RequireString(args, "key", operation);
-				var store = await context.GetStoreAsync(cancellationToken);
-				var instruction = await store.RetrieveInstructionAsync(options.ToolVersion, key, null, cancellationToken);
+				var includeSharedContract = OptionalBool(args, "includeSharedContract", operation) ?? true;
+				var omitFragments = OptionalStringArray(args, "omitFragments", operation);
+				var instruction = await context.RetrieveInstructionAsync(
+					options.ToolVersion,
+					key,
+					includeSharedContract,
+					omitFragments,
+					cancellationToken);
 				return new JsonObject
 				{
 					["version"] = instruction.Version,
@@ -1279,6 +1388,100 @@ internal sealed partial class AgentLogbookTools
 					("subtask", result.Subtask),
 					("created", result.Created),
 					("recreated", result.Recreated),
+					("completed", result.Completed),
+					("summary", result.Summary),
+					("htmlNotes", result.HtmlNotes),
+					("contentHash", result.ContentHash),
+					("lastUpdatedAt", result.LastUpdatedAt));
+			}
+
+			case "entities.projectSettingsUpsert":
+			{
+				var args = RequireObject(arguments, operation);
+				if (!args.TryGetPropertyValue("settings", out var settingsNode) || settingsNode is not JsonObject settingsObject)
+				{
+					throw new ToolInputException("Invalid entities.projectSettingsUpsert input: settings must be an object.");
+				}
+
+				ProjectSettingsDocument settings;
+				try
+				{
+					using var doc = JsonDocument.Parse(settingsObject.ToJsonString());
+					ProjectSettingsContract.RejectSecrets(doc.RootElement);
+					settings = JsonTypes.Deserialize<ProjectSettingsDocument>(doc.RootElement, RpcWire.JsonOptions)
+						?? throw new ToolInputException("Invalid entities.projectSettingsUpsert input: settings must be a valid ProjectSettingsDocument.");
+				}
+				catch (ProjectSettingsException exception)
+				{
+					throw new ToolInputException(exception.Message);
+				}
+				catch (JsonException exception)
+				{
+					throw new ToolInputException($"Invalid entities.projectSettingsUpsert input: {exception.Message}");
+				}
+
+				var store = await context.GetStoreAsync(cancellationToken);
+				var record = await store.UpsertProjectSettingsAsync(
+					new UpsertProjectSettingsRequest { Settings = settings },
+					cancellationToken);
+				return JsonTypes.SerializeToNode(record, Json);
+			}
+
+			case "entities.projectSettingsSetAsana":
+			{
+				var args = RequireObject(arguments, operation);
+				var board = RequireString(args, "board", operation);
+				var defaultColumn = OptionalNonEmptyString(args, "defaultColumn", operation);
+				var autoPush = OptionalBool(args, "autoPush", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var record = await store.SetProjectSettingsAsanaAsync(
+					new SetProjectSettingsAsanaRequest
+					{
+						Board = board,
+						DefaultColumn = defaultColumn,
+						AutoPush = autoPush,
+					},
+					cancellationToken);
+				return JsonTypes.SerializeToNode(record, Json);
+			}
+
+			case "entities.projectSettingsClear":
+			{
+				var args = RequireObject(arguments, operation);
+				var provider = RequireString(args, "provider", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var record = await store.ClearProjectSettingsProviderAsync(
+					new ClearProjectSettingsProviderRequest
+					{
+						Provider = provider,
+					},
+					cancellationToken);
+				return JsonTypes.SerializeToNode(record, Json);
+			}
+
+			case "entities.asanaPushToBoard":
+			{
+				var args = RequireObject(arguments, operation);
+				var initiativeId = RequireString(args, "initiativeId", operation);
+				var column = OptionalNonEmptyString(args, "column", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				var result = await store.PushExternalTrackerToBoardAsync(
+					new PushExternalTrackerToBoardRequest
+					{
+						InitiativeId = initiativeId,
+						Provider = AgentLogbook.Core.Asana.AsanaTaskIdentifier.ProviderName,
+						Column = column,
+					},
+					cancellationToken);
+				return McpJson.Object(
+					("provider", result.Provider),
+					("boardGid", result.BoardGid),
+					("boardName", result.BoardName),
+					("columnGid", result.ColumnGid),
+					("columnName", result.ColumnName),
+					("parentTask", result.ParentTask),
+					("link", result.Link),
+					("subtask", result.Subtask),
 					("completed", result.Completed),
 					("summary", result.Summary),
 					("htmlNotes", result.HtmlNotes),

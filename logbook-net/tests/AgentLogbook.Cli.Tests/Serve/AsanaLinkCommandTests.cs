@@ -278,10 +278,16 @@ public class AsanaLinkCommandTests
 		await Assert.That(ops).IsEquivalentTo([
 			"entities.asanaShow",
 			"entities.asanaPreview",
+			"entities.asanaCredentialStatus",
+			"entities.asanaBoards",
+			"entities.asanaColumns",
 			"entities.asanaLink",
 			"entities.asanaRelink",
 			"entities.asanaUnlink",
 			"entities.asanaPush",
+			"entities.projectSettingsSetAsana",
+			"entities.projectSettingsClear",
+			"entities.asanaPushToBoard",
 		]);
 
 		var writeScript = """

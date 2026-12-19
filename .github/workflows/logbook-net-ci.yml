@@ -201,6 +201,27 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'shipyard\logbook\local-api.log'
           if (Test-Path $log) { Get-Content $log }
 
+  site-checks:
+    # Typecheck, lint, and unit tests for the Web UI site package.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the web workspace
+        working-directory: logbook-net/web
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck, lint, and test @agent-logbook/site
+        working-directory: logbook-net/web/site
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm test
+
   kanban-assets:
     # The committed Kanban build output in the .NET asset package must equal the build of the web client.
     runs-on: ubuntu-latest

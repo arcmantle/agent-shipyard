@@ -1,6 +1,8 @@
+using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 using AgentLogbook.Storage.Postgres.Entities;
+using AgentLogbook.Storage.Postgres.ProjectSettings;
 using AgentLogbook.Storage.Postgres.Synchronize;
 using Dapper;
 using Npgsql;
@@ -67,6 +69,44 @@ public class MigrationBundleStoreTests
 		var message = (await Assert.ThrowsAsync<SynchronizeException>(second))!.Message;
 		await Assert.That(message).IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
 		await Assert.That(await MigrationBundleStore.CountAsync(runtime, Target)).IsEqualTo(sourceCounts);
+	}
+
+	[Test]
+	public async Task A_migration_bundle_preserves_typed_project_settings_revision_and_updated_at()
+	{
+		await using var runtime = await StartAsync();
+		var (projectId, _) = await FillSourceAsync(runtime);
+		var saved = await ProjectSettingsStore.UpsertAsync(
+			runtime,
+			Source,
+			Project,
+			new ProjectSettingsDocument
+			{
+				ExternalTrackers = new ProjectExternalTrackersSettings
+				{
+					Asana = new AsanaProjectSettings
+					{
+						WorkspaceGid = "1100001",
+						WorkspaceName = "Acme",
+						BoardGid = "1200001",
+						BoardName = "Engineering Roadmap",
+						DefaultColumnGid = "3300002",
+						DefaultColumnName = "Ready",
+					},
+				},
+			});
+
+		var bundle = await MigrationBundleStore.ExportAsync(runtime, Source);
+		await MigrationBundleStore.ImportAsync(runtime, Target, bundle);
+
+		var migrated = await ProjectSettingsStore.GetAsync(runtime, Target, Project);
+		await Assert.That(migrated.ProjectId).IsEqualTo(projectId);
+		await Assert.That(migrated.Revision).IsEqualTo(saved.Revision);
+		await Assert.That(migrated.UpdatedAt).IsEqualTo(saved.UpdatedAt);
+		await Assert.That(migrated.Settings.ExternalTrackers?.Asana?.BoardGid).IsEqualTo("1200001");
+		await Assert.That(migrated.Settings.ExternalTrackers?.Asana?.BoardName).IsEqualTo("Engineering Roadmap");
+		await Assert.That(migrated.Settings.ExternalTrackers?.Asana?.DefaultColumnGid).IsEqualTo("3300002");
+		await Assert.That(migrated.Settings.ExternalTrackers?.Asana?.DefaultColumnName).IsEqualTo("Ready");
 	}
 
 	[Test]

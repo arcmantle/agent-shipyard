@@ -165,6 +165,7 @@ public sealed class LocalApiHost : IForegroundHost
 
 			var auth = LocalNoAuthProvider.Enable(osUserName);
 			var mirrorStores = tenantRouter?.Stores ?? backend?.Stores;
+			var asanaCredentialProvider = backend?.AsanaCredentialProvider ?? new AgentLogbook.Core.Asana.LocalAsanaCredentialProvider(folder, getEnvironmentVariable);
 			host = await ApiHost.StartAsync(
 				new ApiHostOptions
 				{
@@ -177,7 +178,8 @@ public sealed class LocalApiHost : IForegroundHost
 					TenantRouter = tenantRouter,
 					CanvasScriptsFolder = folder.CanvasScriptsFolder,
 					CanvasEditorLauncher = backend?.CanvasEditorLauncher,
-					AsanaClient = backend?.AsanaClient ?? new AgentLogbook.Core.Asana.AsanaApiClient(new AgentLogbook.Core.Asana.LocalAsanaCredentialProvider(folder, getEnvironmentVariable)),
+					AsanaClient = backend?.AsanaClient ?? new AgentLogbook.Core.Asana.AsanaApiClient(asanaCredentialProvider),
+					AsanaCredentialProvider = asanaCredentialProvider,
 					ToolVersion = toolVersion,
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = listenPort,
@@ -259,4 +261,5 @@ internal sealed record StoreBackend(
 	Func<CancellationToken, Task>? Prepare = null,
 	ThemeStudio.IThemeStore? ThemeStore = null,
 	ThemeStudio.ICanvasEditorLauncher? CanvasEditorLauncher = null,
-	AgentLogbook.Core.Asana.IAsanaApiClient? AsanaClient = null);
+	AgentLogbook.Core.Asana.IAsanaApiClient? AsanaClient = null,
+	AgentLogbook.Core.Asana.IAsanaCredentialProvider? AsanaCredentialProvider = null);

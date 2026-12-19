@@ -1,5 +1,7 @@
 using System.Text.Json;
+using AgentLogbook.Api.ExternalTracker;
 using AgentLogbook.Api.Rpc;
+using AgentLogbook.Core.Asana;
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
 
@@ -7,7 +9,9 @@ namespace AgentLogbook.Api.Entities;
 
 internal static class EntityLifecycleRpcHandlers
 {
-	public static RpcMethodRegistry AddEntityLifecycleMethods(this RpcMethodRegistry registry) => registry
+	public static RpcMethodRegistry AddEntityLifecycleMethods(
+		this RpcMethodRegistry registry,
+		Func<IAsanaApiClient>? resolveAsanaClient = null) => registry
 		.Add(EntityLifecycleRpc.UpdateMethod, async call => await call.Stores.Entities.UpdateAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName, ReadUpdateRequest(call), call.CancellationToken))
 		.Add(EntityLifecycleRpc.SetBodyMethod, async call => await call.Stores.Entities.SetBodyAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
 			Read<SetEntityBodyRequest>(call, EntityLifecycleRpc.SetBodyMethod), call.CancellationToken))
@@ -15,10 +19,25 @@ internal static class EntityLifecycleRpcHandlers
 		{
 			var request = Read<UpdateEntityStatusRequest>(call, EntityLifecycleRpc.UpdateStatusMethod);
 			JsonElement? observation = call.Params is { ValueKind: JsonValueKind.Object } raw && raw.TryGetProperty("workspaceObservation", out var value) ? value : null;
-			return await call.Stores.Entities.UpdateStatusAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName, request.EntityId ?? "undefined", request.Status, observation, call.CancellationToken);
+			var result = await call.Stores.Entities.UpdateStatusAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName, request.EntityId ?? "undefined", request.Status, observation, call.CancellationToken);
+			if (resolveAsanaClient is not null)
+			{
+				await ExternalTrackerAutoSync.TryAutoPushOnStatusChangeAsync(call, result.Entity, resolveAsanaClient);
+			}
+
+			return result;
 		})
-		.Add(EntityLifecycleRpc.ArchiveMethod, async call => await call.Stores.Entities.ArchiveAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
-			Read<EntityIdRequest>(call, EntityLifecycleRpc.ArchiveMethod).EntityId ?? "undefined", call.CancellationToken))
+		.Add(EntityLifecycleRpc.ArchiveMethod, async call =>
+		{
+			var result = await call.Stores.Entities.ArchiveAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
+				Read<EntityIdRequest>(call, EntityLifecycleRpc.ArchiveMethod).EntityId ?? "undefined", call.CancellationToken);
+			if (resolveAsanaClient is not null)
+			{
+				await ExternalTrackerAutoSync.TryAutoPushOnStatusChangeAsync(call, result.Entity, resolveAsanaClient);
+			}
+
+			return result;
+		})
 		.Add(EntityLifecycleRpc.MoveMethod, async call => await call.Stores.Entities.MoveAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
 			Read<MoveEntityRequest>(call, EntityLifecycleRpc.MoveMethod), call.CancellationToken))
 		.Add(EntityLifecycleRpc.DeleteMethod, async call => await call.Stores.Entities.DeleteAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,

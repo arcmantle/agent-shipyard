@@ -259,6 +259,7 @@ export class LogbookPopover extends LitElement {
 		anchor-name: --popover-anchor;
 	}
 	.panel {
+		box-sizing: border-box;
 		position: fixed;
 		position-anchor: --popover-anchor;
 		position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
@@ -270,7 +271,8 @@ export class LogbookPopover extends LitElement {
 		background: linear-gradient(var(--surface, var(--bg-surface, #ffffff)), var(--surface, var(--bg-surface, #ffffff))), var(--bg-base, #f0f4f9);
 		color: var(--text, var(--text-primary, #0f1c2e));
 		box-shadow: 0 12px 28px var(--shadow, rgba(15, 28, 46, 0.2));
-		overflow: auto;
+		overflow-x: hidden;
+		overflow-y: auto;
 		max-block-size: var(--popover-max-height, min(320px, 60dvh));
 		max-inline-size: calc(100vw - 16px);
 	}
@@ -294,7 +296,9 @@ export class LogbookPopover extends LitElement {
 		right: anchor(right);
 	}
 	.panel[data-match-width] {
+		width: var(--popover-width, anchor-size(width));
 		min-width: anchor-size(width);
+		max-inline-size: min(var(--popover-max-width, anchor-size(width)), calc(100vw - 16px));
 	}
 	`;
 }
@@ -474,6 +478,7 @@ export class LogbookSelect extends LitElement {
 				part="trigger"
 				role="combobox"
 				slot="trigger"
+				title=${displayLabel}
 				type="button"
 				@keydown=${this.handleTriggerKeyDown}
 			>
@@ -512,6 +517,7 @@ export class LogbookSelect extends LitElement {
 						?disabled=${Boolean(option.disabled)}
 						part="option"
 						role="option"
+						title=${option.label}
 						type="button"
 						@click=${this.handleOptionClick}
 					>
@@ -562,6 +568,8 @@ export class LogbookSelect extends LitElement {
 		gap: 8px;
 		box-sizing: border-box;
 		width: 100%;
+		min-width: 0;
+		max-width: 100%;
 		min-height: var(--select-min-height, 34px);
 		padding: var(--select-padding, 6px 10px);
 		border: 1px solid var(--border, var(--border-strong, #94a7c0));
@@ -587,6 +595,8 @@ export class LogbookSelect extends LitElement {
 		cursor: default;
 	}
 	.trigger-label {
+		flex: 1 1 auto;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -611,6 +621,7 @@ export class LogbookSelect extends LitElement {
 		gap: 8px;
 		box-sizing: border-box;
 		width: 100%;
+		min-width: 0;
 		padding: 7px 10px;
 		border: 0;
 		border-radius: 6px;
@@ -645,6 +656,8 @@ export class LogbookSelect extends LitElement {
 		color: var(--accent, #8a6410);
 	}
 	.option-label {
+		flex: 1 1 auto;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

@@ -49,8 +49,11 @@ public sealed class ApiHostOptions
 	/// <summary>The RPC methods that the host serves. Null serves the methods of this release.</summary>
 	public Rpc.RpcMethodRegistry? Rpc { get; init; }
 
-	/// <summary>Optional Asana REST API client override for External-tracker link operations (used by tests).</summary>
+	/// <summary>Optional Asana REST API client override for External-tracker and Project settings operations (used by tests).</summary>
 	public AgentLogbook.Core.Asana.IAsanaApiClient? AsanaClient { get; init; }
+
+	/// <summary>Optional Asana credential provider override for read-only credential status checks (used by tests).</summary>
+	public AgentLogbook.Core.Asana.IAsanaCredentialProvider? AsanaCredentialProvider { get; init; }
 
 	public required IPAddress ListenAddress { get; init; }
 

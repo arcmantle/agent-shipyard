@@ -1,5 +1,7 @@
 using System.Text.Json;
+using AgentLogbook.Api.ExternalTracker;
 using AgentLogbook.Api.Rpc;
+using AgentLogbook.Core.Asana;
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Rpc;
 
@@ -7,9 +9,20 @@ namespace AgentLogbook.Api.Entities;
 
 internal static class EntityRpcHandlers
 {
-	public static RpcMethodRegistry AddEntityMethods(this RpcMethodRegistry registry) => registry
-		.Add(EntityRpc.CreateMethod, async call => await call.Stores.Entities.CreateAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
-			ReadParameters<CreateEntityRequest>(call, EntityRpc.CreateMethod), call.CancellationToken))
+	public static RpcMethodRegistry AddEntityMethods(
+		this RpcMethodRegistry registry,
+		Func<IAsanaApiClient>? resolveAsanaClient = null) => registry
+		.Add(EntityRpc.CreateMethod, async call =>
+		{
+			var created = await call.Stores.Entities.CreateAsync(call.Identity.TenantId, call.ProjectIdentity, call.Identity.UserName,
+				ReadParameters<CreateEntityRequest>(call, EntityRpc.CreateMethod), call.CancellationToken);
+			if (resolveAsanaClient is not null)
+			{
+				await ExternalTrackerAutoSync.TryAutoPushOnCreateAsync(call, created, resolveAsanaClient);
+			}
+
+			return created;
+		})
 		.Add(EntityRpc.GetDetailsMethod, async call => await call.Stores.Entities.GetDetailsAsync(call.Identity.TenantId, call.ProjectIdentity,
 			ReadParameters<GetEntityDetailsRequest>(call, EntityRpc.GetDetailsMethod).EntityId ?? "undefined", call.CancellationToken))
 		.Add(EntityRpc.ListMethod, async call => await call.Stores.Entities.ListAsync(call.Identity.TenantId, call.ProjectIdentity,

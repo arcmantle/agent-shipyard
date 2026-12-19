@@ -55,6 +55,8 @@ public class StoreSeamTests
 
 		public IProspectorSettingsStore ProspectorSettings { get; } = DispatchProxy.Create<IProspectorSettingsStore, UnusedStore>();
 
+		public IProjectSettingsStore ProjectSettings { get; } = DispatchProxy.Create<IProjectSettingsStore, UnusedStore>();
+
 		public IInstructionStore Instructions { get; } = DispatchProxy.Create<IInstructionStore, UnusedStore>();
 
 		public ITenantAdmin Tenants { get; } = DispatchProxy.Create<ITenantAdmin, UnusedStore>();

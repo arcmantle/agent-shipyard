@@ -158,6 +158,21 @@ internal sealed record ExternalTrackerInitiativeSiteRequest(
 	string InitiativeId,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
 
+/// <summary>The body of <c>POST /api/external-tracker/push-to-board</c>.</summary>
+internal sealed record ExternalTrackerPushToBoardSiteRequest(
+	string InitiativeId,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Column = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null);
+
+/// <summary>The body of <c>POST /api/project-settings/asana</c>.</summary>
+internal sealed record SetProjectSettingsAsanaSiteRequest(
+	string Board,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultColumn = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AutoPush = null);
+
+/// <summary>The body of <c>POST /api/project-settings/clear</c>.</summary>
+internal sealed record ClearProjectSettingsProviderSiteRequest(string Provider);
+
 /// <summary>The body of HTTP 409 or 422 for External-tracker sync routes.</summary>
 internal sealed record SiteExternalTrackerError(
 	string Error,

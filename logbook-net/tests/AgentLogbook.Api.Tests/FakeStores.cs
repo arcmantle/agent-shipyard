@@ -110,6 +110,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public StoreScript<IProspectorSettingsStore> Settings { get; } = new();
 
+	public StoreScript<IProjectSettingsStore> ProjectSettings { get; } = new();
+
 	public StoreScript<IInstructionStore> Instruction { get; } = new();
 
 	public StoreScript<ITenantAdmin> Tenant { get; } = new();
@@ -127,6 +129,8 @@ internal sealed class FakeStores : ILogbookStores
 	IWorkspaceInitializer ILogbookStores.Workspaces => Workspace.Store;
 
 	IProspectorSettingsStore ILogbookStores.ProspectorSettings => Settings.Store;
+
+	IProjectSettingsStore ILogbookStores.ProjectSettings => ProjectSettings.Store;
 
 	IInstructionStore ILogbookStores.Instructions => Instruction.Store;
 
@@ -155,7 +159,8 @@ internal static class TestApi
 		string toolVersion = ToolVersion,
 		RpcMethodRegistry? rpc = null,
 		Func<CancellationToken, Task>? readiness = null,
-		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null) =>
+		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null,
+		AgentLogbook.Core.Asana.IAsanaCredentialProvider? asanaCredentialProvider = null) =>
 		ApiHost.StartAsync(new ApiHostOptions
 		{
 			AuthProvider = auth ?? LocalNoAuthProvider.Enable(user),
@@ -164,6 +169,7 @@ internal static class TestApi
 			ListenAddress = IPAddress.Loopback,
 			Rpc = rpc,
 			AsanaClient = asanaClient,
+			AsanaCredentialProvider = asanaCredentialProvider,
 			ReadinessCheck = readiness,
 		});
 

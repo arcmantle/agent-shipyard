@@ -5,6 +5,8 @@ import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
+import "theme-studio";
+import type { LogbookSelect, PopoverSelectOption } from "theme-studio";
 import "./context-view.js";
 import "./markdown-view.js";
 import { onTablistKeyDown } from "./tablist-keyboard.js";
@@ -12,10 +14,10 @@ import "./reference-copy-button.js";
 import "./record-browser-elements.js";
 import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
-import type { Entity, ExternalTrackerProgressPreviewResult, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProgressSummaryIssue, ProjectGraphKind } from "../models.js";
-import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import type { AsanaSectionInfo, Entity, ExternalTrackerProgressPreviewResult, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProgressSummaryIssue, ProjectGraphKind } from "../models.js";
+import { ExternalTrackerPushToBoardError, type AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
-import { asanaSyncStyles, asanaTaskUrl, formatPushFeedback, type AsanaFeedbackState } from "./initiative-asana-sync.js";
+import { ASANA_APP_URL, asanaBoardUrl, asanaSyncStyles, asanaTaskUrl, formatPushFeedback, formatPushToBoardFeedback, type AsanaFeedbackState } from "./initiative-asana-sync.js";
 import {
 	TRACKER_ONLY_STOP_NOTICE,
 	formatWaveGroupCount,
@@ -80,9 +82,39 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 	protected asanaStateInitiativeId: string | null = null;
 	protected asanaTargetInput = "";
 	protected asanaRelinkOpen = false;
-	protected asanaBusyAction: "link" | "relink" | "unlink" | "preview" | "push" | null = null;
+	protected asanaBusyAction: "link" | "relink" | "unlink" | "preview" | "push" | "push-to-board" | null = null;
 	protected asanaFeedback: AsanaFeedbackState | null = null;
 	protected asanaPreview: ExternalTrackerProgressPreviewResult | null = null;
+	protected asanaPushColumnInput = "";
+	protected asanaBoardSections: AsanaSectionInfo[] = [];
+	protected asanaBoardSectionsBoardGid: string | null = null;
+	protected asanaBoardSectionsLoading = false;
+	protected asanaBoardSectionsError: string | null = null;
+	protected asanaAutoLoadedSectionsKey: string | null = null;
+
+	protected override updated() {
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!store || !bundle || store.initTab.get() !== "integrations") {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		const linkState = store.externalTrackerLinkForInitiative(initiativeId);
+		const isUnlinked = linkState?.loading !== true && linkState?.data?.linked !== true;
+		const configuredBoardGid = store.projectAsanaSettings.get()?.boardGid?.trim() ?? "";
+		if (!isUnlinked || configuredBoardGid.length === 0 || this.asanaBoardSectionsLoading) {
+			return;
+		}
+
+		const autoLoadKey = `${initiativeId}:${configuredBoardGid}`;
+		if (this.asanaAutoLoadedSectionsKey === autoLoadKey) {
+			return;
+		}
+
+		this.asanaAutoLoadedSectionsKey = autoLoadKey;
+		void this.onAsanaLoadBoardColumns();
+	}
 
 	protected activeBundle() {
 		const store = this.store;
@@ -288,7 +320,106 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		this.asanaBusyAction = null;
 		this.asanaFeedback = null;
 		this.asanaPreview = null;
+		this.asanaPushColumnInput = "";
 	}
+
+	protected onAsanaOpenProjectSettings = () => {
+		this.store?.selectSection("settings");
+	};
+
+	protected onAsanaPushColumnChange = (event: Event) => {
+		const bundle = this.activeBundle();
+		if (bundle) {
+			this.syncAsanaScope(bundle.initiative.id);
+		}
+		const select = event.currentTarget as LogbookSelect;
+		this.asanaPushColumnInput = select.value;
+		this.requestUpdate();
+	};
+
+	protected onAsanaLoadBoardColumns = async () => {
+		const store = this.store;
+		const boardGid = store?.projectAsanaSettings.get()?.boardGid?.trim() ?? "";
+		if (!store || boardGid.length === 0 || this.asanaBoardSectionsLoading) {
+			return;
+		}
+
+		this.asanaBoardSectionsLoading = true;
+		this.asanaBoardSectionsError = null;
+		this.requestUpdate();
+		try {
+			const result = await store.listExternalTrackerSections(boardGid, "asana");
+			this.asanaBoardSections = result.sections;
+			this.asanaBoardSectionsBoardGid = boardGid;
+			if (
+				this.asanaPushColumnInput.length > 0 &&
+				!result.sections.some((section) => section.gid === this.asanaPushColumnInput)
+			) {
+				this.asanaPushColumnInput = "";
+			}
+		} catch (error) {
+			this.asanaBoardSections = [];
+			this.asanaBoardSectionsError = error instanceof Error ? error.message : String(error);
+		} finally {
+			this.asanaBoardSectionsLoading = false;
+			this.requestUpdate();
+		}
+	};
+
+	protected onAsanaPushToBoard = async () => {
+		const store = this.store;
+		const bundle = this.activeBundle();
+		if (!store || !bundle) {
+			return;
+		}
+
+		const initiativeId = bundle.initiative.id;
+		this.syncAsanaScope(initiativeId);
+		if (this.asanaBusyAction !== null) {
+			return;
+		}
+
+		this.asanaBusyAction = "push-to-board";
+		this.asanaFeedback = null;
+		this.requestUpdate();
+		try {
+			const selectedColumn = this.asanaPushColumnInput.trim();
+			const result = await store.pushExternalTrackerToBoard(
+				initiativeId,
+				selectedColumn.length > 0 ? selectedColumn : null
+			);
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			this.asanaPushColumnInput = "";
+			this.asanaFeedback = formatPushToBoardFeedback(result);
+		} catch (error) {
+			if (this.asanaStateInitiativeId !== initiativeId) {
+				return;
+			}
+			if (error instanceof ExternalTrackerPushToBoardError && error.partialFailure && error.parentTaskGid) {
+				this.asanaFeedback = {
+					kind: "error",
+					message: error.message,
+					partialFailure: {
+						parentTaskGid: error.parentTaskGid,
+						parentTaskName: error.parentTaskName,
+						parentTaskUrl: error.parentTaskUrl ?? asanaTaskUrl(error.parentTaskGid)
+					}
+				};
+			} else {
+				this.asanaFeedback = {
+					kind: "error",
+					message: error instanceof Error ? error.message : String(error)
+				};
+			}
+		} finally {
+			if (this.asanaStateInitiativeId === initiativeId) {
+				this.asanaBusyAction = null;
+				this.requestUpdate();
+			}
+		}
+	};
 
 	protected onAsanaTargetInput = (event: Event) => {
 		const bundle = this.activeBundle();
@@ -591,6 +722,21 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		const link = linkState?.data?.linked ? linkState.data.link : null;
 		const isLinked = link !== null;
 		const isBusy = busyAction !== null;
+		const asanaSettings = store.projectAsanaSettings.get();
+		const configuredBoardGid = asanaSettings?.boardGid?.trim() ?? "";
+		const isBoardConfigured = configuredBoardGid.length > 0;
+		const pushColumnInput = isCurrentScope ? this.asanaPushColumnInput : "";
+		const boardSections = this.asanaBoardSectionsBoardGid === configuredBoardGid ? this.asanaBoardSections : [];
+		const defaultColumnLabel = asanaSettings?.defaultColumnName ?? asanaSettings?.defaultColumnGid ?? "board default";
+		const openAsanaHref = link
+			? asanaTaskUrl(link.parentExternalId)
+			: isBoardConfigured
+				? asanaBoardUrl(configuredBoardGid)
+				: ASANA_APP_URL;
+		const pushColumnOptions: PopoverSelectOption[] = [
+			{ value: "", label: `Use project default (${defaultColumnLabel})` },
+			...boardSections.map((section) => ({ value: section.gid, label: section.name }))
+		];
 
 		return html`
 		<section
@@ -612,6 +758,15 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 					</span>
 				</div>
 				<div class="asana-actions">
+					<a
+						class="asana-button asana-link-button"
+						data-asana-action="open-asana"
+						href=${openAsanaHref}
+						rel="noopener noreferrer"
+						target="_blank"
+					>
+						Open in Asana
+					</a>
 					<button
 						class="asana-button"
 						data-asana-action="preview"
@@ -732,42 +887,135 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				() => nothing
 			)}
 			${when(
-				!isLinked || relinkOpen,
+				!isLinked,
 				() => html`
-				<form
-					class="asana-form"
-					data-asana-link-form=${isLinked ? "relink" : "link"}
-					@submit=${this.onAsanaLinkSubmit}
-				>
-					<input
-						aria-label="Asana task URL or GID"
-						class="asana-input"
-						data-asana-target-input="true"
-						?disabled=${isBusy}
-						placeholder="Asana task URL or GID"
-						type="text"
-						.value=${targetInput}
-						@input=${this.onAsanaTargetInput}
+				<div class="asana-unlinked-grid">
+					<div
+						class="asana-unlinked-card"
+						data-asana-push-to-board-panel="true"
 					>
-					<button
-						class="asana-button asana-button-primary"
-						data-asana-action=${isLinked ? "relink" : "link"}
-						?disabled=${isBusy || targetInput.trim().length === 0}
-						type="submit"
-					>
+						<h3>Push to board</h3>
 						${when(
-							busyAction === "link",
-							() => html`Linking...`,
-							() => when(
-								busyAction === "relink",
-								() => html`Relinking...`,
-								() => when(isLinked, () => html`Confirm relink`, () => html`Link Asana task`)
-							)
+							isBoardConfigured,
+							() => html`
+							<p class="asana-card-copy">
+								Create a new parent Asana task in board ${asanaSettings?.boardName ?? configuredBoardGid}, save the External-tracker link, and push the Managed tracker subtask in one action.
+							</p>
+							<div class="asana-form">
+								<logbook-select
+									class="asana-select"
+									data-asana-push-column-select="true"
+									?disabled=${isBusy || this.asanaBoardSectionsLoading}
+									label="Asana column override (optional)"
+									.options=${pushColumnOptions}
+									.value=${pushColumnInput}
+									@change=${this.onAsanaPushColumnChange}
+								></logbook-select>
+								<button
+									class="asana-button"
+									data-asana-action="load-board-columns"
+									?disabled=${isBusy || this.asanaBoardSectionsLoading}
+									type="button"
+									@click=${this.onAsanaLoadBoardColumns}
+								>
+									${when(this.asanaBoardSectionsLoading, () => html`Loading...`, () => html`Load columns`)}
+								</button>
+							</div>
+							${when(
+								Boolean(this.asanaBoardSectionsError),
+								() => html`<p class="asana-card-copy" data-asana-board-columns-error="true">${this.asanaBoardSectionsError}</p>`,
+								() => nothing
+							)}
+							<div class="asana-actions">
+								<button
+									class="asana-button asana-button-primary"
+									data-asana-action="push-to-board"
+									?disabled=${isBusy}
+									type="button"
+									@click=${this.onAsanaPushToBoard}
+								>
+									${when(busyAction === "push-to-board", () => html`Pushing to board...`, () => html`Push to board`)}
+								</button>
+							</div>
+							`,
+							() => html`
+							<p class="asana-card-copy">
+								No Asana board is configured in Project settings yet. Configure a board first to push unlinked initiatives directly to Asana.
+							</p>
+							<div class="asana-actions">
+								<button
+									class="asana-button asana-button-primary"
+									data-asana-action="open-project-settings"
+									type="button"
+									@click=${this.onAsanaOpenProjectSettings}
+								>
+									Open Project settings
+								</button>
+							</div>
+							`
 						)}
-					</button>
-					${when(
-						relinkOpen,
-						() => html`
+					</div>
+					<div
+						class="asana-unlinked-card"
+						data-asana-link-existing-panel="true"
+					>
+						<h3>Link existing Asana task</h3>
+						<p class="asana-card-copy">
+							Link this initiative to an existing parent Asana task by URL or numeric GID.
+						</p>
+						<form
+							class="asana-form"
+							data-asana-link-form="link"
+							@submit=${this.onAsanaLinkSubmit}
+						>
+							<input
+								aria-label="Asana task URL or GID"
+								class="asana-input"
+								data-asana-target-input="true"
+								?disabled=${isBusy}
+								placeholder="Asana task URL or GID"
+								type="text"
+								.value=${targetInput}
+								@input=${this.onAsanaTargetInput}
+							>
+							<button
+								class="asana-button asana-button-primary"
+								data-asana-action="link"
+								?disabled=${isBusy || targetInput.trim().length === 0}
+								type="submit"
+							>
+								${when(busyAction === "link", () => html`Linking...`, () => html`Link Asana task`)}
+							</button>
+						</form>
+					</div>
+				</div>
+				`,
+				() => when(
+					relinkOpen,
+					() => html`
+					<form
+						class="asana-form"
+						data-asana-link-form="relink"
+						@submit=${this.onAsanaLinkSubmit}
+					>
+						<input
+							aria-label="Asana task URL or GID"
+							class="asana-input"
+							data-asana-target-input="true"
+							?disabled=${isBusy}
+							placeholder="Asana task URL or GID"
+							type="text"
+							.value=${targetInput}
+							@input=${this.onAsanaTargetInput}
+						>
+						<button
+							class="asana-button asana-button-primary"
+							data-asana-action="relink"
+							?disabled=${isBusy || targetInput.trim().length === 0}
+							type="submit"
+						>
+							${when(busyAction === "relink", () => html`Relinking...`, () => html`Confirm relink`)}
+						</button>
 						<button
 							class="asana-button"
 							data-asana-action="cancel-relink"
@@ -777,12 +1025,10 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 						>
 							Cancel
 						</button>
-						`,
-						() => nothing
-					)}
-				</form>
-				`,
-				() => nothing
+					</form>
+					`,
+					() => nothing
+				)
 			)}
 			${when(
 				feedback,
@@ -794,9 +1040,32 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 						recreated: currentFeedback.kind === "recreated"
 					})}
 					data-asana-feedback-kind=${currentFeedback.kind}
+					data-asana-partial-failure=${currentFeedback.partialFailure ? "true" : nothing}
 					role=${currentFeedback.kind === "error" ? "alert" : "status"}
 				>
-					${currentFeedback.message}
+					<div>${currentFeedback.message}</div>
+					${when(
+						currentFeedback.partialFailure,
+						(partial) => html`
+						<div class="asana-partial-guidance">
+							<span>
+								Parent task GID:
+								<a
+									class="asana-link-anchor"
+									data-asana-partial-parent-gid=${partial.parentTaskGid}
+									data-asana-partial-parent-url=${partial.parentTaskUrl}
+									href=${partial.parentTaskUrl}
+									rel="noopener noreferrer"
+									target="_blank"
+								>
+									${partial.parentTaskGid}
+								</a>
+							</span>
+							<span>The External-tracker link was kept. Use Push to Asana above to retry creating the Managed tracker subtask.</span>
+						</div>
+						`,
+						() => nothing
+					)}
 				</div>
 				`,
 				() => nothing

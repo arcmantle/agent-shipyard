@@ -11,6 +11,7 @@ public interface ILogbookStores
 	IMigrationBundleStore Migrations { get; }
 	IWorkspaceInitializer Workspaces { get; }
 	IProspectorSettingsStore ProspectorSettings { get; }
+	IProjectSettingsStore ProjectSettings { get; }
 	IInstructionStore Instructions { get; }
 	ITenantAdmin Tenants { get; }
 	IOrchestrationStore Orchestrations { get; }

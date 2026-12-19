@@ -56,6 +56,7 @@ public class DirectQueryTests
 		public ITenantAdmin Tenants { get; } = DispatchProxy.Create<ITenantAdmin, UnusedStore>();
 		public IOrchestrationStore Orchestrations { get; } = DispatchProxy.Create<IOrchestrationStore, UnusedStore>();
 		public IExternalTrackerLinkStore ExternalTrackerLinks { get; } = DispatchProxy.Create<IExternalTrackerLinkStore, UnusedStore>();
+		public IProjectSettingsStore ProjectSettings { get; } = DispatchProxy.Create<IProjectSettingsStore, UnusedStore>();
 	}
 
 	private static DirectQueryRow Row(params (string Name, object? Value)[] columns) =>

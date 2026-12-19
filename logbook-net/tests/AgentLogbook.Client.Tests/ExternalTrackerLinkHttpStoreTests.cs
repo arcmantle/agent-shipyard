@@ -199,4 +199,71 @@ public class ExternalTrackerLinkHttpStoreTests
 		await Assert.That(pushed.Completed).IsTrue();
 		await Assert.That(pushed.Summary.InitiativeStatus).IsEqualTo("done");
 	}
+
+	[Test]
+	public async Task Push_to_board_calls_post_rpc_with_optional_column_and_deserializes_typed_result()
+	{
+		string? capturedMethod = null;
+		string? capturedColumn = null;
+		await using var server = await RpcTestServer.StartAsync();
+		server.Answer = request =>
+		{
+			using var doc = JsonDocument.Parse(request.Body);
+			capturedMethod = doc.RootElement.GetProperty("method").GetString();
+			capturedColumn = doc.RootElement.GetProperty("params").GetProperty("column").GetString();
+			const string pushToBoardJson = """
+				{
+					"provider": "asana",
+					"boardGid": "1208888888888888",
+					"boardName": "Product Roadmap",
+					"columnGid": "1207777777777778",
+					"columnName": "In Progress",
+					"parentTask": {"gid":"1209876543210987","name":"Asana Progress Sync","completed":false,"permalinkUrl":"https://app.asana.com/0/1208888888888888/1209876543210987"},
+					"link": {"id":"link-1","initiativeId":"init-1","initiativeReference":"INIT_1","provider":"asana","parentExternalId":"1209876543210987","managedSubtaskId":"1205555555555555","lastPushAt":"2026-12-19T02:00:00Z","lastPushHash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","createdAt":"2026-12-19T00:00:00.000Z","updatedAt":"2026-12-19T02:00:00Z"},
+					"subtask": {"gid":"1205555555555555","name":"Logbook Progress: Asana Progress Sync (INIT_1)","completed":false,"permalinkUrl":"https://app.asana.com/0/1208888888888888/1205555555555555"},
+					"completed": false,
+					"summary": {
+						"initiativeId": "init-1",
+						"initiativeReference": "INIT_1",
+						"initiativeTitle": "Asana Progress Sync",
+						"initiativeStatus": "active",
+						"counts": {"activeTotal":2,"done":1,"inProgress":1,"blocked":0,"remaining":0,"deferred":0,"inProgressAndBlocked":1},
+						"done": [{"id":"iss-1","reference":"ISS_1","shortReference":"ISS_1","title":"Ship link store","status":"done"}],
+						"inProgressAndBlocked": [{"id":"iss-2","reference":"ISS_2","shortReference":"ISS_2","title":"Ship push to board","status":"in-progress"}],
+						"remaining": [],
+						"shouldCompleteSubtask": false
+					},
+					"htmlNotes": "<body><h1>Asana Progress Sync (INIT_1)</h1></body>",
+					"contentHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+					"lastUpdatedAt": "2026-12-19T02:00:00Z"
+				}
+				""";
+			return (200, $$$"""{"jsonrpc":"2.0","id":"x","result":{{{pushToBoardJson}}}}""");
+		};
+
+		using var store = new HttpStore(new HttpStoreOptions
+		{
+			BaseUrl = server.Url,
+			ProjectIdentity = "proj-1",
+		});
+
+		var result = await store.PushExternalTrackerToBoardAsync(new PushExternalTrackerToBoardRequest
+		{
+			InitiativeId = "INIT_1",
+			Provider = "asana",
+			Column = "In Progress",
+		});
+
+		await Assert.That(capturedMethod).IsEqualTo(ExternalTrackerLinkRpc.PushToBoardMethod);
+		await Assert.That(capturedColumn).IsEqualTo("In Progress");
+		await Assert.That(result.Provider).IsEqualTo("asana");
+		await Assert.That(result.BoardGid).IsEqualTo("1208888888888888");
+		await Assert.That(result.BoardName).IsEqualTo("Product Roadmap");
+		await Assert.That(result.ColumnGid).IsEqualTo("1207777777777778");
+		await Assert.That(result.ColumnName).IsEqualTo("In Progress");
+		await Assert.That(result.ParentTask.Gid).IsEqualTo("1209876543210987");
+		await Assert.That(result.Link.ManagedSubtaskId).IsEqualTo("1205555555555555");
+		await Assert.That(result.Subtask.Gid).IsEqualTo("1205555555555555");
+		await Assert.That(result.Completed).IsFalse();
+	}
 }

@@ -68,6 +68,7 @@ import {
 	Save,
 	ScrollText,
 	Search,
+	Settings,
 	SlidersHorizontal,
 	Sun,
 	Tag,
@@ -115,6 +116,7 @@ const LOGBOOK_ICONS = {
 	debt: TriangleAlert,
 	context: BookText,
 	graph: Network,
+	settings: Settings,
 	userStories: FileText,
 	issues: CircleDot,
 	plan: ListTodo,
@@ -204,7 +206,8 @@ const SECTION_ICON_MAP: Record<ConsoleSection, LogbookIconName> = {
 	adrs: "adrs",
 	debt: "debt",
 	context: "context",
-	graph: "graph"
+	graph: "graph",
+	settings: "settings"
 };
 
 const ENTITY_KIND_ICON_MAP: Record<string, LogbookIconName> = {

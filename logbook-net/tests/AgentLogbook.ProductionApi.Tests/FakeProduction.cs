@@ -68,6 +68,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public IExternalTrackerLinkStore ExternalTrackerLinks { get; } = HandlerStore.Create<IExternalTrackerLinkStore>([]);
 
+	public IProjectSettingsStore ProjectSettings { get; } = HandlerStore.Create<IProjectSettingsStore>([]);
+
 	private async Task<IReadOnlyList<EntitySummary>> ListAsync()
 	{
 		ListEntered.TrySetResult();

@@ -51,11 +51,19 @@ public sealed class RpcMethodRegistry
 	public bool TryGet(string name, out Func<RpcCall, Task<object?>> handler) => methods.TryGetValue(name, out handler!);
 
 	/// <summary>The registry of this release.</summary>
-	public static RpcMethodRegistry CreateDefault(IAsanaApiClient? asanaClient = null) =>
-		new RpcMethodRegistry()
+	public static RpcMethodRegistry CreateDefault(
+		IAsanaApiClient? asanaClient = null,
+		IAsanaCredentialProvider? asanaCredentialProvider = null)
+	{
+		var defaultCredentialProvider = new Lazy<IAsanaCredentialProvider>(ExternalTrackerLinkRpcHandlers.CreateDefaultCredentialProvider);
+		IAsanaCredentialProvider ResolveCredentialProvider() => asanaCredentialProvider ?? defaultCredentialProvider.Value;
+		var defaultAsanaClient = new Lazy<IAsanaApiClient>(() => new AsanaApiClient(ResolveCredentialProvider()));
+		IAsanaApiClient ResolveAsanaClient() => asanaClient ?? defaultAsanaClient.Value;
+
+		return new RpcMethodRegistry()
 			.AddWorkspaceMethods()
-			.AddEntityMethods()
-			.AddEntityLifecycleMethods()
+			.AddEntityMethods(ResolveAsanaClient)
+			.AddEntityLifecycleMethods(ResolveAsanaClient)
 			.AddRelationMethods()
 			.AddProjectReadMethods()
 			.AddPlanEntryMethods()
@@ -67,7 +75,9 @@ public sealed class RpcMethodRegistry
 			.AddSynchronizeMethods()
 			.AddMigrationMethods()
 			.AddProspectorSettingsMethods()
+			.AddProjectSettingsMethods(ResolveAsanaClient)
 			.AddInstructionMethods()
 			.AddOrchestrationMethods()
-			.AddExternalTrackerLinkMethods(asanaClient);
+			.AddExternalTrackerLinkMethods(ResolveAsanaClient, ResolveCredentialProvider);
+	}
 }

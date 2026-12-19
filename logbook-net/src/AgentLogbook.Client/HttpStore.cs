@@ -591,6 +591,45 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<ExternalTrackerProgressPushResult>(ExternalTrackerLinkRpc.PushMethod, request, cancellationToken)
 		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.PushMethod, "the result is empty.");
 
+	public async Task<ExternalTrackerPushToBoardResult> PushExternalTrackerToBoardAsync(PushExternalTrackerToBoardRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerPushToBoardResult>(ExternalTrackerLinkRpc.PushToBoardMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.PushToBoardMethod, "the result is empty.");
+
+	/// <summary>Reads non-secret credential configuration status for an external tracker provider without exposing any token value.</summary>
+	public async Task<ExternalTrackerCredentialStatusResult> GetExternalTrackerCredentialStatusAsync(GetExternalTrackerCredentialStatusRequest? request = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerCredentialStatusResult>(ExternalTrackerLinkRpc.GetCredentialStatusMethod, request ?? new GetExternalTrackerCredentialStatusRequest(), cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.GetCredentialStatusMethod, "the result is empty.");
+
+	/// <summary>Lists live boards accessible to the configured external tracker credential.</summary>
+	public async Task<ExternalTrackerBoardsResult> ListExternalTrackerBoardsAsync(ListExternalTrackerBoardsRequest? request = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerBoardsResult>(ExternalTrackerLinkRpc.ListBoardsMethod, request ?? new ListExternalTrackerBoardsRequest(), cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.ListBoardsMethod, "the result is empty.");
+
+	/// <summary>Resolves an external tracker board URL or GID and lists its live sections (columns).</summary>
+	public async Task<ExternalTrackerSectionsResult> ListExternalTrackerSectionsAsync(ListExternalTrackerSectionsRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ExternalTrackerSectionsResult>(ExternalTrackerLinkRpc.ListSectionsMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ExternalTrackerLinkRpc.ListSectionsMethod, "the result is empty.");
+
+	/// <summary>Reads the generic non-secret Project settings for the current project.</summary>
+	public async Task<ProjectSettingsRecord> GetProjectSettingsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectSettingsRecord>(ProjectSettingsRpc.GetMethod, cancellationToken: cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectSettingsRpc.GetMethod, "the result is empty.");
+
+	/// <summary>Replaces the generic non-secret Project settings for the current project.</summary>
+	public async Task<ProjectSettingsRecord> UpsertProjectSettingsAsync(UpsertProjectSettingsRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectSettingsRecord>(ProjectSettingsRpc.UpsertMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectSettingsRpc.UpsertMethod, "the result is empty.");
+
+	/// <summary>Validates an Asana board URL/GID and optional default column and saves cached Project settings defaults.</summary>
+	public async Task<ProjectSettingsRecord> SetProjectSettingsAsanaAsync(SetProjectSettingsAsanaRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectSettingsRecord>(ProjectSettingsRpc.SetAsanaMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectSettingsRpc.SetAsanaMethod, "the result is empty.");
+
+	/// <summary>Removes one external-tracker provider section from Project settings without removing other sections.</summary>
+	public async Task<ProjectSettingsRecord> ClearProjectSettingsProviderAsync(ClearProjectSettingsProviderRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectSettingsRecord>(ProjectSettingsRpc.ClearProviderMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectSettingsRpc.ClearProviderMethod, "the result is empty.");
+
 	public void Dispose()
 	{
 		closed = true;

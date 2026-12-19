@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using AgentLogbook.Core.Asana;
+using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Api.Tests;
@@ -255,5 +256,141 @@ public class SiteExternalTrackerRoutesTests
 		await Assert.That(errorResponse.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
 		var errorJson = JsonElement.Parse(await errorResponse.Content.ReadAsStringAsync());
 		await Assert.That(errorJson.GetProperty("error").GetString()).Contains("No Asana Personal Access Token is configured");
+	}
+
+	[Test]
+	public async Task Push_to_board_route_supports_column_override_conflict_409_unconfigured_422_and_partial_failure_422()
+	{
+		var failSubtask = false;
+		using var handler = new RecordingAsanaHandler(request =>
+		{
+			if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/projects/1208888888888888/sections", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.OK)
+				{
+					Content = new StringContent(
+						"""{"data":[{"gid":"1207777777777777","name":"Backlog"},{"gid":"1207777777777778","name":"Ready"}]}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			if (request.RequestUri!.AbsolutePath.EndsWith("/tasks", StringComparison.Ordinal))
+			{
+				return new HttpResponseMessage(HttpStatusCode.Created)
+				{
+					Content = new StringContent(
+						"""{"data":{"gid":"1209990001112230","name":"Asana Sync","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1209990001112230"}}""",
+						Encoding.UTF8,
+						"application/json"),
+				};
+			}
+
+			if (failSubtask)
+			{
+				return new HttpResponseMessage(HttpStatusCode.InternalServerError)
+				{
+					Content = new StringContent("""{"errors":[{"message":"Subtask failed"}]}""", Encoding.UTF8, "application/json"),
+				};
+			}
+
+			return new HttpResponseMessage(HttpStatusCode.Created)
+			{
+				Content = new StringContent(
+					"""{"data":{"gid":"1205554443332230","name":"Logbook Progress: Asana Sync (INIT_S1)","completed":false,"permalink_url":"https://app.asana.com/0/1208888888888888/1205554443332230"}}""",
+					Encoding.UTF8,
+					"application/json"),
+			};
+		});
+		using var httpClient = new HttpClient(handler);
+		using var asanaClient = new AsanaApiClient(new StubCredentialProvider("test-pat"), httpClient);
+
+		ExternalTrackerLinkRecord? current = null;
+		var settings = new ProjectSettingsRecord(
+			"site-a",
+			new ProjectSettingsDocument
+			{
+				ExternalTrackers = new ProjectExternalTrackersSettings
+				{
+					Asana = new AsanaProjectSettings
+					{
+						BoardGid = "1208888888888888",
+						BoardName = "Roadmap",
+						DefaultColumnGid = "1207777777777777",
+						DefaultColumnName = "Backlog",
+					},
+				},
+			},
+			1,
+			"2026-12-19T00:00:00.000Z");
+
+		var stores = InitiativeStores();
+		stores.ProjectSettings.On("GetAsync", _ => settings);
+		stores.ExternalTrackerLink
+			.On("GetAsync", _ => current)
+			.On("CreateAsync", args =>
+			{
+				var req = (CreateExternalTrackerLinkRequest)args[2]!;
+				current = SampleLink(parentGid: req.ParentExternalId!);
+				return current;
+			})
+			.On("UpdatePushMetadataAsync", args =>
+			{
+				var req = (UpdateExternalTrackerLinkPushRequest)args[2]!;
+				current = current! with
+				{
+					ManagedSubtaskId = req.ManagedSubtaskId,
+					LastPushAt = req.LastPushAt,
+					LastPushHash = req.LastPushHash,
+				};
+				return current;
+			});
+
+		await using var host = await TestApi.StartAsync(stores, "site-user", asanaClient: asanaClient);
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		// Happy path with column override
+		using var okResponse = await client.PostAsJsonAsync(
+			"/api/external-tracker/push-to-board?project=site-a",
+			new { initiativeId = "init-1", column = "ready" });
+		await Assert.That(okResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		var okJson = JsonElement.Parse(await okResponse.Content.ReadAsStringAsync());
+		await Assert.That(okJson.GetProperty("columnGid").GetString()).IsEqualTo("1207777777777778");
+		await Assert.That(okJson.GetProperty("parentTask").GetProperty("gid").GetString()).IsEqualTo("1209990001112230");
+		await Assert.That(okJson.GetProperty("subtask").GetProperty("gid").GetString()).IsEqualTo("1205554443332230");
+
+		// Already linked -> 409 Conflict with zero additional Asana calls
+		var callsBeforeConflict = handler.Requests.Count;
+		using var conflictResponse = await client.PostAsJsonAsync(
+			"/api/external-tracker/push-to-board?project=site-a",
+			new { initiativeId = "init-1" });
+		await Assert.That(conflictResponse.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+		var conflictJson = JsonElement.Parse(await conflictResponse.Content.ReadAsStringAsync());
+		await Assert.That(conflictJson.GetProperty("data").GetProperty("externalTrackerLinkConflict").GetBoolean()).IsTrue();
+		await Assert.That(handler.Requests.Count).IsEqualTo(callsBeforeConflict);
+
+		// Step-3 partial failure -> 422 with parentTaskGid, parentTaskUrl, and retained link
+		current = null;
+		failSubtask = true;
+		using var partialResponse = await client.PostAsJsonAsync(
+			"/api/external-tracker/push-to-board?project=site-a",
+			new { initiativeId = "init-1" });
+		await Assert.That(partialResponse.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+		var partialJson = JsonElement.Parse(await partialResponse.Content.ReadAsStringAsync());
+		await Assert.That(partialJson.GetProperty("error").GetString()).Contains("1209990001112230");
+		await Assert.That(partialJson.GetProperty("error").GetString()).Contains("https://app.asana.com/0/1208888888888888/1209990001112230");
+		await Assert.That(partialJson.GetProperty("data").GetProperty("partialFailure").GetBoolean()).IsTrue();
+		await Assert.That(partialJson.GetProperty("data").GetProperty("parentTaskGid").GetString()).IsEqualTo("1209990001112230");
+		await Assert.That(current).IsNotNull();
+
+		// Unconfigured board -> 422
+		current = null;
+		settings = new ProjectSettingsRecord("site-a", ProjectSettingsDocument.Empty, 0, null);
+		using var unconfiguredResponse = await client.PostAsJsonAsync(
+			"/api/external-tracker/push-to-board?project=site-a",
+			new { initiativeId = "init-1" });
+		await Assert.That(unconfiguredResponse.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+		var unconfiguredJson = JsonElement.Parse(await unconfiguredResponse.Content.ReadAsStringAsync());
+		await Assert.That(unconfiguredJson.GetProperty("error").GetString()).Contains("No Asana board is configured");
 	}
 }
