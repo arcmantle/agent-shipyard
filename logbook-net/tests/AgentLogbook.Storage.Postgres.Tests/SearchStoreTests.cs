@@ -1,6 +1,8 @@
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Search;
 using AgentLogbook.Storage.Postgres.Entities;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using Npgsql;
 
 namespace AgentLogbook.Storage.Postgres.Tests;
@@ -87,6 +89,106 @@ public class SearchStoreTests
 		await Assert.That(inNone.Results).IsEmpty();
 		await Assert.That((await FindAsync(runtime, "tenant-other", "zebra")).Select(result => result.Title)).IsEquivalentTo(["Zebra other tenant"]);
 		await Assert.That(await FindAsync(runtime, "tenant-empty", "zebra")).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_current_group_search_returns_group_members_respects_tenant_isolation_and_falls_back_when_ungrouped()
+	{
+		var (runtime, firstInitiative) = await CreateAsync("search-a");
+		await using var _ = runtime;
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "search-b");
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "search-c");
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "search-d");
+		await EntityStore.CreateAsync(runtime, Tenant, "search-b", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra group sibling" });
+		await EntityStore.CreateAsync(runtime, Tenant, "search-c", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra other group" });
+		await EntityStore.CreateAsync(runtime, Tenant, "search-d", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra ungrouped" });
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, "tenant-other", "search-a");
+		await EntityStore.CreateAsync(runtime, "tenant-other", "search-a", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra other tenant" });
+
+		var all = await FindAsync(runtime, Tenant, "zebra");
+		var projectA = all.Single(result => result.Identity.SourceId == firstInitiative.Id).ProjectId;
+		var projectB = all.Single(result => result.Title == "Zebra group sibling").ProjectId;
+		var projectC = all.Single(result => result.Title == "Zebra other group").ProjectId;
+		var projectD = all.Single(result => result.Title == "Zebra ungrouped").ProjectId;
+		var otherTenantAll = await FindAsync(runtime, "tenant-other", "zebra");
+		var otherTenantProjectA = otherTenantAll.Single().ProjectId;
+
+		var shipyard = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Shipyard" });
+		var otherGroup = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Other" });
+		var otherTenantGroup = await ProjectGroupStore.CreateAsync(runtime, "tenant-other", new CreateProjectGroupRequest { Name = "Shipyard" });
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, shipyard.Id, projectA);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, shipyard.Id, projectB);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, otherGroup.Id, projectC);
+		await ProjectGroupStore.AssignProjectAsync(runtime, "tenant-other", otherTenantGroup.Id, otherTenantProjectA);
+
+		var inGroup = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, projectA, null, null, null, null) { CurrentGroup = true });
+		var inOtherGroup = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, projectC, null, null, null, null) { CurrentGroup = true });
+		var inUngrouped = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, projectD, null, null, null, null) { CurrentGroup = true });
+		var inUnknown = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, "00000000-0000-4000-8000-000000000000", null, null, null, null) { CurrentGroup = true });
+		var inInvalid = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, "not-a-uuid", null, null, null, null) { CurrentGroup = true });
+		var inNone = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, null, null, null, null, null) { CurrentGroup = true });
+
+		await Assert.That(inGroup.State).IsEqualTo("available");
+		await Assert.That(inGroup.Results!.Select(result => result.Title)).IsEquivalentTo(["Zebra programme", "Zebra group sibling"]);
+		await Assert.That(inOtherGroup.Results!.Select(result => result.Title)).IsEquivalentTo(["Zebra other group"]);
+		await Assert.That(inUngrouped.State).IsEqualTo("available");
+		await Assert.That(inUngrouped.Results!.Select(result => result.Title)).IsEquivalentTo(["Zebra ungrouped"]);
+		await Assert.That(inUnknown.State).IsEqualTo("available");
+		await Assert.That(inUnknown.Results).IsEmpty();
+		await Assert.That(inInvalid.State).IsEqualTo("available");
+		await Assert.That(inInvalid.Results).IsEmpty();
+		await Assert.That(inNone.State).IsEqualTo("available");
+		await Assert.That(inNone.Results).IsEmpty();
+
+		await ProjectGroupStore.UnassignProjectAsync(runtime, Tenant, projectA);
+		var afterLeave = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, projectA, null, null, null, null) { CurrentGroup = true });
+		await Assert.That(afterLeave.State).IsEqualTo("available");
+		await Assert.That(afterLeave.Results!.Select(result => result.Title)).IsEquivalentTo(["Zebra programme"]);
+	}
+
+	[Test]
+	public async Task Current_group_search_includes_all_descendant_groups_and_respects_tenant_isolation()
+	{
+		var (runtime, rootInit) = await CreateAsync("nest-root");
+		await using var _ = runtime;
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "nest-child");
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "nest-grandchild");
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Tenant, "nest-sibling");
+		await EntityStore.CreateAsync(runtime, Tenant, "nest-child", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra child project" });
+		await EntityStore.CreateAsync(runtime, Tenant, "nest-grandchild", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra grandchild project" });
+		await EntityStore.CreateAsync(runtime, Tenant, "nest-sibling", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra sibling group" });
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, "tenant-other", "nest-other");
+		await EntityStore.CreateAsync(runtime, "tenant-other", "nest-other", "alice", new CreateEntityRequest { Kind = "initiative", Title = "Zebra other tenant" });
+
+		var all = await FindAsync(runtime, Tenant, "zebra");
+		var rootProject = all.Single(result => result.Identity.SourceId == rootInit.Id).ProjectId;
+		var childProject = all.Single(result => result.Title == "Zebra child project").ProjectId;
+		var grandchildProject = all.Single(result => result.Title == "Zebra grandchild project").ProjectId;
+		var siblingProject = all.Single(result => result.Title == "Zebra sibling group").ProjectId;
+
+		var rootGroup = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Shipyard" });
+		var childGroup = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Runtime", ParentGroupId = rootGroup.Id });
+		var grandchildGroup = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Sandboxes", ParentGroupId = childGroup.Id });
+		var siblingGroup = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Other" });
+
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, rootGroup.Id, rootProject);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, childGroup.Id, childProject);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, grandchildGroup.Id, grandchildProject);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, siblingGroup.Id, siblingProject);
+
+		var fromRoot = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, rootProject, null, null, null, null) { CurrentGroup = true });
+		var fromChild = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, childProject, null, null, null, null) { CurrentGroup = true });
+		var fromGrandchild = await EntityStore.SearchAsync(runtime, Tenant, null, new SearchRequest("zebra", false, grandchildProject, null, null, null, null) { CurrentGroup = true });
+
+		await Assert.That(fromRoot.State).IsEqualTo("available");
+		await Assert.That(fromRoot.Results!.Select(result => result.Title))
+			.IsEquivalentTo(["Zebra programme", "Zebra child project", "Zebra grandchild project"]);
+		await Assert.That(fromChild.State).IsEqualTo("available");
+		await Assert.That(fromChild.Results!.Select(result => result.Title))
+			.IsEquivalentTo(["Zebra child project", "Zebra grandchild project"]);
+		await Assert.That(fromGrandchild.State).IsEqualTo("available");
+		await Assert.That(fromGrandchild.Results!.Select(result => result.Title))
+			.IsEquivalentTo(["Zebra grandchild project"]);
 	}
 
 	[Test]

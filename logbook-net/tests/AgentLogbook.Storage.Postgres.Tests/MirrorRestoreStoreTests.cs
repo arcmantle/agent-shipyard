@@ -1,9 +1,11 @@
 using System.Text.Json;
 using AgentLogbook.Core.ContentHashes;
 using AgentLogbook.Core.Mirror;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 using AgentLogbook.Storage.Postgres.Entities;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using AgentLogbook.Storage.Postgres.Synchronize;
 using Npgsql;
 
@@ -323,6 +325,176 @@ public class MirrorRestoreStoreTests
 		await TenantContentStore.RestoreAsync(runtime, Source, Actor, content with { Themes = [], CanvasScripts = [], BackgroundImages = [] });
 		var refused = await Assert.ThrowsAsync<SynchronizeException>(async () => await TenantContentStore.CheckAsync(runtime, Source, Actor, content));
 		await Assert.That(refused!.Message).Contains("already has tenant-level data");
+	}
+
+	[Test]
+	public async Task Project_groups_round_trip_through_tenant_backup_and_partial_restore_skips_missing_project_ids()
+	{
+		await using var sourceRuntime = await StartAsync();
+		await using var targetRuntime = await StartAsync();
+		var alpha = await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(sourceRuntime, Source, "Alpha");
+		var beta = await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(sourceRuntime, Source, "Beta");
+		var shipyard = await ProjectGroupStore.CreateAsync(sourceRuntime, Source, new CreateProjectGroupRequest
+		{
+			Name = $"Shipyard {Secret}",
+			Description = $"Umbrella {Secret}.",
+			Color = "blue",
+			Icon = "ship",
+			SortOrder = 2,
+		});
+		var emptyGroup = await ProjectGroupStore.CreateAsync(sourceRuntime, Source, new CreateProjectGroupRequest
+		{
+			Name = "Standalone",
+			Description = null,
+			Color = "emerald",
+			Icon = "anchor",
+			SortOrder = 5,
+		});
+		await ProjectGroupStore.AssignProjectAsync(sourceRuntime, Source, shipyard.Id, alpha.Project.Id);
+		await ProjectGroupStore.AssignProjectAsync(sourceRuntime, Source, shipyard.Id, beta.Project.Id);
+		byte[] shipyardIconBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x2A, 0x3B];
+		var shipyardWithIcon = await ProjectGroupStore.SetCustomIconAsync(sourceRuntime, Source, shipyard.Id, "image/png", shipyardIconBytes);
+
+		var liveTenant = await TenantContentStore.ExportAsync(sourceRuntime, Source, Actor);
+		var liveBundle = await MigrationBundleStore.ExportAsync(sourceRuntime, Source);
+		await Assert.That(liveTenant.ProjectGroups.Count).IsEqualTo(2);
+		var exportedShipyard = liveTenant.ProjectGroups.Single(group => group.Id == shipyard.Id);
+		await Assert.That(exportedShipyard.ProjectIds).IsEquivalentTo([alpha.Project.Id, beta.Project.Id]);
+		await Assert.That(exportedShipyard.CustomIconHash).IsEqualTo(shipyardWithIcon.CustomIconHash);
+		await Assert.That(liveTenant.ProjectGroupCustomIcons.Count).IsEqualTo(1);
+		await Assert.That(liveTenant.ProjectGroupCustomIcons[0].Data).IsEquivalentTo(shipyardIconBytes);
+
+		// Redact, write <tenant-id>/tenant/, and read back via ProjectArchive.ReadTenantFolder.
+		var redaction = MirrorRedaction.RedactTenant(liveTenant);
+		await Assert.That(redaction.Findings.Any(finding => finding.FileName == $"project group {shipyard.Id}")).IsTrue();
+		var root = Directory.CreateTempSubdirectory("logbook-mirror-pg-groups-").FullName;
+		try
+		{
+			var archiveFiles = TenantArchive.Files(redaction.Tenant, mirror: true);
+			await Assert.That(archiveFiles.Any(file => file.Path.StartsWith("tenant/projectGroupIcons/", StringComparison.Ordinal) && file.Path.EndsWith(".png", StringComparison.Ordinal))).IsTrue();
+			foreach (var (path, bytes) in archiveFiles)
+			{
+				Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, "tenant-1", path))!);
+				File.WriteAllBytes(Path.Combine(root, "tenant-1", path), bytes);
+			}
+
+			var folderContent = ProjectArchive.ReadTenantFolder(Path.Combine(root, "tenant-1", "tenant"));
+			await Assert.That(folderContent.ProjectGroups.Count).IsEqualTo(2);
+			await Assert.That(folderContent.ProjectGroupCustomIcons.Count).IsEqualTo(1);
+			await Assert.That(Content(folderContent)).DoesNotContain("ghp_").And.DoesNotContain(Secret);
+
+			// Restore ONLY Alpha into the target tenant so Beta is missing during tenant restore.
+			var alphaBundle = ProjectBundle.Select(liveBundle, alpha.Project.Id);
+			await MigrationBundleStore.RestoreProjectAsync(targetRuntime, Target, alphaBundle);
+
+			// Dry run succeeds and writes nothing, even though Beta is absent from the target tenant.
+			var dryRunCounts = await TenantContentStore.CheckAsync(targetRuntime, Target, Actor, folderContent);
+			await Assert.That(dryRunCounts).IsEqualTo(TenantContentCounts.Of(folderContent));
+			await Assert.That(await ProjectGroupStore.ListAsync(targetRuntime, Target)).IsEmpty();
+
+			// Apply restores all project groups, links Alpha, and skips missing Beta safely.
+			var applyCounts = await TenantContentStore.RestoreAsync(targetRuntime, Target, Actor, folderContent);
+			await Assert.That(applyCounts).IsEqualTo(TenantContentCounts.Of(folderContent));
+			await Assert.That(applyCounts.ProjectGroups).IsEqualTo(2);
+
+			var restoredGroups = await ProjectGroupStore.ListAsync(targetRuntime, Target);
+			await Assert.That(restoredGroups.Count).IsEqualTo(2);
+			var restoredShipyard = restoredGroups.Single(group => group.Id == shipyard.Id);
+			await Assert.That(restoredShipyard.Name).IsEqualTo("Shipyard [REDACTED:github-token]");
+			await Assert.That(restoredShipyard.Description).IsEqualTo("Umbrella [REDACTED:github-token].");
+			await Assert.That(restoredShipyard.Color).IsEqualTo("blue");
+			await Assert.That(restoredShipyard.Icon).IsEqualTo("ship");
+			await Assert.That(restoredShipyard.SortOrder).IsEqualTo(2);
+			await Assert.That(restoredShipyard.CreatedAt).IsEqualTo(shipyard.CreatedAt);
+			await Assert.That(restoredShipyard.UpdatedAt).IsEqualTo(shipyardWithIcon.UpdatedAt);
+			await Assert.That(restoredShipyard.ProjectIds).IsEquivalentTo([alpha.Project.Id]);
+			await Assert.That(restoredShipyard.CustomIconHash).IsEqualTo(shipyardWithIcon.CustomIconHash);
+
+			var restoredIcon = await ProjectGroupStore.GetCustomIconAsync(targetRuntime, Target, shipyard.Id);
+			await Assert.That(restoredIcon).IsNotNull();
+			await Assert.That(restoredIcon!.ContentType).IsEqualTo("image/png");
+			await Assert.That(restoredIcon.Hash).IsEqualTo(shipyardWithIcon.CustomIconHash);
+			await Assert.That(restoredIcon.Bytes).IsEquivalentTo(shipyardIconBytes);
+
+			var restoredEmpty = restoredGroups.Single(group => group.Id == emptyGroup.Id);
+			await Assert.That(restoredEmpty.Name).IsEqualTo("Standalone");
+			await Assert.That(restoredEmpty.Description).IsNull();
+			await Assert.That(restoredEmpty.Color).IsEqualTo("emerald");
+			await Assert.That(restoredEmpty.Icon).IsEqualTo("anchor");
+			await Assert.That(restoredEmpty.SortOrder).IsEqualTo(5);
+			await Assert.That(restoredEmpty.ProjectIds).IsEmpty();
+			await Assert.That(restoredEmpty.CustomIconHash).IsNull();
+			await Assert.That(await ProjectGroupStore.GetCustomIconAsync(targetRuntime, Target, emptyGroup.Id)).IsNull();
+
+			// A tenant that already has project groups refuses a second restore and dry-run.
+			var secondCheck = await Assert.ThrowsAsync<SynchronizeException>(async () => await TenantContentStore.CheckAsync(targetRuntime, Target, Actor, folderContent));
+			await Assert.That(secondCheck!.Message).Contains("already has tenant-level data");
+			var secondRestore = await Assert.ThrowsAsync<SynchronizeException>(async () => await TenantContentStore.RestoreAsync(targetRuntime, Target, Actor, folderContent));
+			await Assert.That(secondRestore!.Message).Contains("already has tenant-level data");
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Grouped_projects_keep_strict_single_project_export_relations_check_unchanged()
+	{
+		await using var runtime = await StartAsync();
+		var alpha = await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, "Alpha");
+		var beta = await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, "Beta");
+		var group = await ProjectGroupStore.CreateAsync(runtime, Source, new CreateProjectGroupRequest { Name = "Shipyard", Color = "blue", Icon = "ship" });
+		await ProjectGroupStore.AssignProjectAsync(runtime, Source, group.Id, alpha.Project.Id);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Source, group.Id, beta.Project.Id);
+
+		var live = await MigrationBundleStore.ExportAsync(runtime, Source);
+		// Per-project export succeeds for a grouped project because project groups are stored outside entity relations.
+		var alphaBundle = ProjectBundle.Select(live, alpha.Project.Id);
+		ProjectBundle.Validate(alphaBundle, alpha.Project.Id);
+
+		// A cross-project entity relation is still refused by the strict single-project export check.
+		var crossProject = live with
+		{
+			Relations =
+			[
+				.. live.Relations,
+				new RelationRecord(alpha.Project.Id, beta.Project.Id, "relatesTo", Actor, "2026-12-10T01:23:19.741Z"),
+			],
+		};
+		var refusal = Assert.Throws<SynchronizeException>(() => ProjectBundle.Select(crossProject, alpha.Project.Id));
+		await Assert.That(refusal.Message).Contains("Invalid or external project relation");
+	}
+
+	[Test]
+	public async Task Nested_project_groups_restore_cleanly_in_topological_order_regardless_of_input_order()
+	{
+		await using var sourceRuntime = await StartAsync();
+		await using var targetRuntime = await StartAsync();
+
+		var leafGroup = await ProjectGroupStore.CreateAsync(sourceRuntime, Source, new CreateProjectGroupRequest { Name = "Sandboxes" });
+		await Task.Delay(5);
+		var middleGroup = await ProjectGroupStore.CreateAsync(sourceRuntime, Source, new CreateProjectGroupRequest { Name = "Runtime" });
+		await Task.Delay(5);
+		var rootGroup = await ProjectGroupStore.CreateAsync(sourceRuntime, Source, new CreateProjectGroupRequest { Name = "Shipyard" });
+
+		middleGroup = await ProjectGroupStore.EditAsync(sourceRuntime, Source, middleGroup.Id, new EditProjectGroupRequest { ParentGroupId = rootGroup.Id });
+		leafGroup = await ProjectGroupStore.EditAsync(sourceRuntime, Source, leafGroup.Id, new EditProjectGroupRequest { ParentGroupId = middleGroup.Id });
+
+		await Assert.That(string.CompareOrdinal(leafGroup.Id, middleGroup.Id)).IsLessThan(0);
+		await Assert.That(string.CompareOrdinal(middleGroup.Id, rootGroup.Id)).IsLessThan(0);
+
+		var exported = await TenantContentStore.ExportAsync(sourceRuntime, Source, Actor);
+		// Force child-before-parent order with child UUIDs sorting before parent UUIDs to verify topological sorting before INSERT.
+		var childFirst = exported with { ProjectGroups = [leafGroup, middleGroup, rootGroup] };
+
+		var counts = await TenantContentStore.RestoreAsync(targetRuntime, Target, Actor, childFirst);
+		await Assert.That(counts.ProjectGroups).IsEqualTo(3);
+
+		var restored = await ProjectGroupStore.ListAsync(targetRuntime, Target);
+		await Assert.That(restored.Single(g => g.Id == rootGroup.Id).ParentGroupId).IsNull();
+		await Assert.That(restored.Single(g => g.Id == middleGroup.Id).ParentGroupId).IsEqualTo(rootGroup.Id);
+		await Assert.That(restored.Single(g => g.Id == leafGroup.Id).ParentGroupId).IsEqualTo(middleGroup.Id);
 	}
 }
 

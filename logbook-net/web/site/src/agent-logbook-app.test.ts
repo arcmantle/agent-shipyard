@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { IDLE_HIDE_TIMEOUT_MS, resetThemeEngineForTest, type ThemeApiClient, type ThemeItem } from "theme-studio";
+import { IDLE_HIDE_TIMEOUT_MS, resetThemeEngineForTest, type LogbookSearchSelect, type ThemeApiClient, type ThemeItem } from "theme-studio";
 
 import "./agent-logbook-app.js";
 import { graphNodeButtons, graphNodeById } from "./components/relationship-graph.test-support.js";
-import type { ContextDetails, Entity, InitiativeBundle, ProjectDiscovery, ProjectRollup, ProjectSummary, SiteConfig, Snapshot } from "./models.js";
+import type { ContextDetails, Entity, InitiativeBundle, ProjectDiscovery, ProjectGroupRecord, ProjectRollup, ProjectSummary, SiteConfig, Snapshot } from "./models.js";
 import { deepText, settleNested } from "./components/deep-text.test-support.js";
 import { AgentLogbookStore } from "./services/agent-logbook-store.js";
 import { settleNavigation } from "./services/navigation.test-support.js";
@@ -95,8 +95,8 @@ function makeConfig(overrides: Partial<SiteConfig> = {}): SiteConfig {
 	};
 }
 
-function makeProjectDiscovery(projects: ProjectRollup[]): ProjectDiscovery {
-	return { kind: "available", projects };
+function makeProjectDiscovery(projects: ProjectRollup[], groups?: ProjectGroupRecord[]): ProjectDiscovery {
+	return { kind: "available", projects, ...(groups ? { groups } : {}) };
 }
 
 function makeProjectSummary(snapshot: Snapshot): ProjectSummary {
@@ -456,16 +456,65 @@ describe("three-pane console shell", () => {
 
 		const overlay = app.shadowRoot?.querySelector<HTMLElement>("agent-logbook-global-search-overlay");
 		await (overlay as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
-		const scope = overlay?.shadowRoot?.querySelector<HTMLInputElement>("[data-global-search-scope]");
+		expect(overlay?.shadowRoot?.querySelector("[data-global-search-scope='current-group']")).toBeNull();
+		const scope = overlay?.shadowRoot?.querySelector<HTMLButtonElement>("[data-global-search-scope='all-projects']");
 		const sourceType = overlay?.shadowRoot?.querySelector<HTMLButtonElement>("[data-source-type='plan-entry']");
-		scope!.checked = true;
-		scope?.dispatchEvent(new Event("change"));
+		scope?.click();
 		sourceType?.click();
 		await (overlay as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
 
 		expect(app.store.globalSearchScope.get()).toBe("all-projects");
+		expect(scope?.getAttribute("aria-pressed")).toBe("true");
 		expect(app.store.globalSearchSourceTypes.get()).not.toContain("plan-entry");
 		expect(sourceType?.getAttribute("aria-pressed")).toBe("false");
+	});
+
+	it("offers current-group search scope when the active project belongs to a group and hides it when ungrouped", async () => {
+		vi.stubGlobal("innerWidth", 1280);
+		const store = makeStore(makeConfig(), makeSnapshot());
+		const project = makeEntity({ id: store.selectedProjectId.get() ?? "PROJ1", kind: "project", title: "Demo project" });
+		store.projectDiscovery.set({
+			groups: [{
+				color: "teal",
+				createdAt: "2026-04-01T00:00:00.000Z",
+				description: null,
+				icon: "layers",
+				id: "grp-shipyard",
+				name: "Shipyard",
+				projectIds: [project.id],
+				sortOrder: 0,
+				tenantId: "demo",
+				updatedAt: "2026-04-01T00:00:00.000Z"
+			}],
+			kind: "available",
+			projects: [
+				{ completedInitiativeCount: 0, epicCount: 0, groupId: "grp-shipyard", initiativeCount: 1, project }
+			]
+		});
+		const app = await mountApp(store);
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-global-search-trigger]")?.click();
+		await app.updateComplete;
+
+		const overlay = app.shadowRoot?.querySelector<HTMLElement>("agent-logbook-global-search-overlay");
+		await (overlay as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+		const groupScope = overlay?.shadowRoot?.querySelector<HTMLButtonElement>("[data-global-search-scope='current-group']");
+		expect(groupScope).not.toBeNull();
+
+		groupScope?.click();
+		await (overlay as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+		expect(app.store.globalSearchScope.get()).toBe("current-group");
+		expect(groupScope?.getAttribute("aria-pressed")).toBe("true");
+
+		store.projectDiscovery.set({
+			groups: [],
+			kind: "available",
+			projects: [
+				{ completedInitiativeCount: 0, epicCount: 0, groupId: null, initiativeCount: 1, project }
+			]
+		});
+		await (overlay as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+		expect(overlay?.shadowRoot?.querySelector("[data-global-search-scope='current-group']")).toBeNull();
+		expect(overlay?.shadowRoot?.querySelector("[data-global-search-scope='current-project']")?.getAttribute("aria-pressed")).toBe("true");
 	});
 
 	it("shows empty and retry states before later search results", async () => {
@@ -826,6 +875,971 @@ describe("three-pane console shell", () => {
 
 		expect(unavailableApp.shadowRoot?.textContent).toContain("tenant is unavailable");
 		expect(unavailableApp.shadowRoot?.querySelector("[data-project]")).toBeNull();
+	});
+
+	it("renders ungrouped projects alongside collapsed project group cards and expands groups in-place into tinted panels", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const shipyardGroup: ProjectGroupRecord = {
+			id: "grp-shipyard",
+			name: "Shipyard",
+			description: "Core agent tooling",
+			color: "teal",
+			icon: "ship",
+			sortOrder: 0,
+			projectIds: ["PROJ1", "PROJ2"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(
+			makeProjectDiscovery(
+				[
+					{
+						completedInitiativeCount: 2,
+						epicCount: 1,
+						initiativeCount: 3,
+						project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Logbook" }),
+						groupId: "grp-shipyard"
+					},
+					{
+						completedInitiativeCount: 1,
+						epicCount: 2,
+						initiativeCount: 2,
+						project: makeEntity({ id: "PROJ2", kind: "project", status: "active", title: "Wayfinder" }),
+						groupId: "grp-shipyard"
+					},
+					{
+						completedInitiativeCount: 0,
+						epicCount: 1,
+						initiativeCount: 1,
+						project: makeEntity({ id: "PROJ3", kind: "project", status: "active", title: "Standalone Tool" }),
+						groupId: null
+					}
+				],
+				[shipyardGroup]
+			)
+		);
+		const app = await mountApp(store);
+
+		// Ungrouped project renders as a standard card in the chooser grid.
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ3"]')).not.toBeNull();
+		// Grouped projects are hidden inside the collapsed group card.
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ1"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ2"]')).toBeNull();
+
+		const collapsedGroup = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-shipyard"]');
+		expect(collapsedGroup).not.toBeNull();
+		expect(collapsedGroup?.getAttribute("data-expanded")).toBe("false");
+		expect(collapsedGroup?.getAttribute("data-group-color")).toBe("teal");
+		expect(collapsedGroup?.querySelector('[data-group-icon="ship"]')).not.toBeNull();
+		expect(collapsedGroup?.textContent).toContain("Shipyard");
+		expect(collapsedGroup?.textContent).toContain("2 projects");
+
+		// Clicking the collapsed group expands it in-place into a tinted panel with its member project cards.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-shipyard"]')?.click();
+		await app.updateComplete;
+
+		const expandedGroup = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-shipyard"]');
+		expect(expandedGroup?.getAttribute("data-expanded")).toBe("true");
+		expect(expandedGroup?.getAttribute("data-group-color")).toBe("teal");
+		expect(expandedGroup?.querySelector('[data-group-icon="ship"]')).not.toBeNull();
+		expect(expandedGroup?.querySelector('[data-project="PROJ1"]')).not.toBeNull();
+		expect(expandedGroup?.querySelector('[data-project="PROJ2"]')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ3"]')).not.toBeNull();
+
+		// Clicking the collapse control returns it to one collapsed grid card.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-shipyard"]')?.click();
+		await app.updateComplete;
+
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-shipyard"]')?.getAttribute("data-expanded")).toBe("false");
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ1"]')).toBeNull();
+	});
+
+	it("renders empty project groups and lets users assign projects or delete the group", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const emptyGroup: ProjectGroupRecord = {
+			id: "grp-empty",
+			name: "Experiments",
+			description: null,
+			color: "violet",
+			icon: "flask-conical",
+			sortOrder: 0,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(
+			makeProjectDiscovery(
+				[
+					{
+						completedInitiativeCount: 0,
+						epicCount: 1,
+						initiativeCount: 1,
+						project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Lab Runner" }),
+						groupId: null
+					}
+				],
+				[emptyGroup]
+			)
+		);
+		const assignSpy = vi.spyOn(store, "assignProjectToGroup").mockResolvedValue({ ...emptyGroup, projectIds: ["PROJ1"] });
+		const deleteSpy = vi.spyOn(store, "deleteProjectGroup").mockResolvedValue();
+
+		const app = await mountApp(store);
+		const groupCard = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-empty"]');
+		expect(groupCard).not.toBeNull();
+		expect(groupCard?.textContent).toContain("Experiments");
+		expect(groupCard?.textContent).toContain("0 projects");
+
+		// Expand empty group and assign PROJ1 via <agent-logbook-project-assign-slot> (no native <select>).
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-empty"]')?.click();
+		await app.updateComplete;
+
+		expect(app.shadowRoot?.querySelector("select")).toBeNull();
+		const slot = app.shadowRoot?.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[data-assign-project-select="grp-empty"]');
+		expect(slot).not.toBeNull();
+		expect(slot?.tagName.toLowerCase()).toBe("agent-logbook-project-assign-slot");
+		await slot!.updateComplete;
+		slot!.shadowRoot?.querySelector<HTMLButtonElement>(".assign-slot-trigger")?.click();
+		await slot!.updateComplete;
+		const searchInput = slot!.shadowRoot?.querySelector<HTMLInputElement>(".assign-search-input");
+		expect(searchInput).not.toBeNull();
+		searchInput!.value = "lab";
+		searchInput!.dispatchEvent(new Event("input", { bubbles: true }));
+		await slot!.updateComplete;
+		slot!.shadowRoot?.querySelector<HTMLButtonElement>('[data-value="PROJ1"]')?.click();
+		await settle(app);
+		expect(assignSpy).toHaveBeenCalledWith("grp-empty", "PROJ1");
+
+		// Delete the group via delete + confirm.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-delete-project-group="grp-empty"]')?.click();
+		await app.updateComplete;
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-confirm-delete-project-group="grp-empty"]')?.click();
+		await settle(app);
+		expect(deleteSpy).toHaveBeenCalledWith("grp-empty");
+	});
+
+	it("supports creating, editing, reordering groups and unassigning member projects from the chooser", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const groupA: ProjectGroupRecord = {
+			id: "grp-a",
+			name: "Shipyard",
+			description: "Tools",
+			color: "blue",
+			icon: "ship",
+			sortOrder: 0,
+			projectIds: ["PROJ1"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const groupB: ProjectGroupRecord = {
+			id: "grp-b",
+			name: "Infra",
+			description: null,
+			color: "amber",
+			icon: "server",
+			sortOrder: 10,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(
+			makeProjectDiscovery(
+				[
+					{
+						completedInitiativeCount: 1,
+						epicCount: 1,
+						initiativeCount: 2,
+						project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Logbook" }),
+						groupId: "grp-a"
+					}
+				],
+				[groupA, groupB]
+			)
+		);
+		const createSpy = vi.spyOn(store, "createProjectGroup").mockResolvedValue({
+			id: "grp-c",
+			name: "Mobile",
+			description: "Apps",
+			color: "emerald",
+			icon: "rocket",
+			sortOrder: 20,
+			projectIds: [],
+			createdAt: "2026-12-20T09:10:00.000Z",
+			updatedAt: "2026-12-20T09:10:00.000Z"
+		});
+		const editSpy = vi.spyOn(store, "editProjectGroup").mockResolvedValue({ ...groupA, name: "Shipyard Core" });
+		const reorderSpy = vi.spyOn(store, "reorderProjectGroupTo").mockResolvedValue();
+		const unassignSpy = vi.spyOn(store, "unassignProjectFromGroup").mockResolvedValue();
+
+		const app = await mountApp(store);
+
+		// Create a new group via the dialog.
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-create-project-group]")?.click();
+		await app.updateComplete;
+		const dialogEl = app.shadowRoot?.querySelector<HTMLElement>("agent-logbook-project-group-dialog");
+		expect(dialogEl).not.toBeNull();
+		await (dialogEl as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+		const nameInput = dialogEl!.shadowRoot!.querySelector<HTMLInputElement>("[data-group-name]")!;
+		nameInput.value = "Mobile";
+		nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+		const descInput = dialogEl!.shadowRoot!.querySelector<HTMLInputElement>("[data-group-description]")!;
+		descInput.value = "Apps";
+		descInput.dispatchEvent(new Event("input", { bubbles: true }));
+		const sortInput = dialogEl!.shadowRoot!.querySelector<HTMLInputElement>("[data-group-sort-order]")!;
+		sortInput.value = "20";
+		sortInput.dispatchEvent(new Event("input", { bubbles: true }));
+		dialogEl!.shadowRoot!.querySelector<HTMLButtonElement>('[data-group-color-option="emerald"]')?.click();
+		const iconSearch = dialogEl!.shadowRoot!.querySelector<HTMLInputElement>("[data-group-icon-search]")!;
+		iconSearch.value = "rocket";
+		iconSearch.dispatchEvent(new Event("input", { bubbles: true }));
+		await (dialogEl as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		dialogEl!.shadowRoot!.querySelector<HTMLButtonElement>('[data-group-icon-option="rocket"]')?.click();
+		dialogEl!.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+		await settle(app);
+
+		expect(createSpy).toHaveBeenCalledWith({
+			name: "Mobile",
+			description: "Apps",
+			color: "emerald",
+			icon: "rocket",
+			sortOrder: 20
+		});
+
+		// Edit an existing group.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-edit-project-group="grp-a"]')?.click();
+		await app.updateComplete;
+		const editDialogEl = app.shadowRoot?.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+		await (editDialogEl as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		const editNameInput = editDialogEl.shadowRoot!.querySelector<HTMLInputElement>("[data-group-name]")!;
+		editNameInput.value = "Shipyard Core";
+		editNameInput.dispatchEvent(new Event("input", { bubbles: true }));
+		editDialogEl.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+		await settle(app);
+
+		expect(editSpy).toHaveBeenCalledWith(expect.objectContaining({
+			groupId: "grp-a",
+			name: "Shipyard Core"
+		}));
+
+		// Groups are not draggable until reorder mode is toggled on.
+		const groupACard = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-a"]');
+		const groupBCard = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-b"]');
+		expect(groupBCard?.getAttribute("draggable")).toBe("false");
+		expect(groupBCard?.querySelector(".project-group-drag-handle")).toBeNull();
+		const reorderModeBtn = app.shadowRoot?.querySelector<HTMLButtonElement>("[data-toggle-reorder-groups]");
+		expect(reorderModeBtn?.getAttribute("aria-pressed")).toBe("false");
+		reorderModeBtn?.click();
+		await app.updateComplete;
+		expect(reorderModeBtn?.getAttribute("aria-pressed")).toBe("true");
+		expect(groupBCard?.getAttribute("draggable")).toBe("true");
+		expect(groupBCard?.querySelector(".project-group-drag-handle")).not.toBeNull();
+
+		// Drag group B onto group A, then exit reorder mode.
+		groupBCard?.dispatchEvent(new Event("dragstart", { bubbles: true, cancelable: true }));
+		await app.updateComplete;
+		groupACard?.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
+		await app.updateComplete;
+		groupACard?.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+		await settle(app);
+		expect(reorderSpy).toHaveBeenCalledWith("grp-b", "grp-a", "before");
+
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-toggle-reorder-groups]")?.click();
+		await app.updateComplete;
+		expect(groupBCard?.getAttribute("draggable")).toBe("false");
+		expect(groupBCard?.querySelector(".project-group-drag-handle")).toBeNull();
+
+		// Expand group A; remove buttons stay hidden until remove mode is toggled on.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-a"]')?.click();
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('[data-unassign-project="PROJ1"]')).toBeNull();
+
+		// Toggle remove mode on by clicking the inner label span and verify the group stays expanded.
+		app.shadowRoot?.querySelector<HTMLElement>('[data-toggle-remove-members="grp-a"] span')?.click();
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('section.project-group-panel[data-project-group="grp-a"]')).not.toBeNull();
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-unassign-project="PROJ1"]')?.click();
+		await Promise.resolve();
+		await app.updateComplete;
+		expect(unassignSpy).toHaveBeenCalledWith("PROJ1");
+
+		// Toggle remove mode back off by clicking the inner label span; group still stays expanded.
+		app.shadowRoot?.querySelector<HTMLElement>('[data-toggle-remove-members="grp-a"] span')?.click();
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('section.project-group-panel[data-project-group="grp-a"]')).not.toBeNull();
+
+		// Clicking anywhere on the expanded header strip background collapses the group.
+		app.shadowRoot?.querySelector<HTMLElement>('[data-toggle-project-group-header="grp-a"]')?.click();
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('section.project-group-panel[data-project-group="grp-a"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('article.project-group-card[data-project-group="grp-a"]')).not.toBeNull();
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('[data-unassign-project="PROJ1"]')).toBeNull();
+	});
+
+	it("renders custom icon images on collapsed cards and expanded panels with Lucide fallback", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const customIconGroup: ProjectGroupRecord = {
+			id: "grp-custom",
+			name: "Custom Brand",
+			description: "Has custom icon",
+			color: "blue",
+			icon: "ship",
+			customIconHash: "hash123",
+			sortOrder: 0,
+			projectIds: ["PROJ1"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const fallbackGroup: ProjectGroupRecord = {
+			id: "grp-fallback",
+			name: "Default Icon",
+			description: null,
+			color: "emerald",
+			icon: "rocket",
+			customIconHash: null,
+			sortOrder: 10,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(
+			makeProjectDiscovery(
+				[
+					{
+						completedInitiativeCount: 0,
+						epicCount: 1,
+						initiativeCount: 1,
+						project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Logbook" }),
+						groupId: "grp-custom"
+					}
+				],
+				[customIconGroup, fallbackGroup]
+			)
+		);
+
+		const app = await mountApp(store);
+
+		// Collapsed card with custom icon renders <img>; fallback group renders Lucide <svg> without <img>.
+		const collapsedImg = app.shadowRoot?.querySelector<HTMLImageElement>(
+			'[data-project-group="grp-custom"] .project-group-icon-badge img.project-group-custom-icon'
+		);
+		expect(collapsedImg).not.toBeNull();
+		expect(collapsedImg?.getAttribute("src")).toContain("/api/project-groups/grp-custom/icon?v=hash123");
+
+		const fallbackCard = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-fallback"]');
+		expect(fallbackCard?.querySelector("img.project-group-custom-icon")).toBeNull();
+		expect(fallbackCard?.querySelector(".project-group-icon-badge svg")).not.toBeNull();
+
+		// Expanded panel with custom icon also renders <img>.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-custom"]')?.click();
+		await app.updateComplete;
+		const expandedImg = app.shadowRoot?.querySelector<HTMLImageElement>(
+			'section.project-group-panel[data-project-group="grp-custom"] .project-group-icon-badge img.project-group-custom-icon'
+		);
+		expect(expandedImg).not.toBeNull();
+		expect(expandedImg?.getAttribute("src")).toContain("/api/project-groups/grp-custom/icon?v=hash123");
+	});
+
+	it("uploads, previews, validates, and removes custom group icons in create and edit dialogs", async () => {
+		const createObjectUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview-icon");
+		const revokeObjectUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+		try {
+			const store = makeStore(makeConfig(), makeSnapshot());
+			store.selectedProjectId.set(null);
+			const existingGroup: ProjectGroupRecord = {
+				id: "grp-a",
+				name: "Shipyard",
+				description: "Tools",
+				color: "blue",
+				icon: "ship",
+				customIconHash: "oldhash",
+				sortOrder: 0,
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			};
+			store.projectDiscovery.set(makeProjectDiscovery([], [existingGroup]));
+
+			const createSpy = vi.spyOn(store, "createProjectGroup").mockResolvedValue({
+				...existingGroup,
+				id: "grp-new",
+				name: "Brand New",
+				customIconHash: null
+			});
+			const editSpy = vi.spyOn(store, "editProjectGroup").mockResolvedValue(existingGroup);
+			const uploadIconSpy = vi.spyOn(store, "uploadProjectGroupIcon").mockResolvedValue({
+				...existingGroup,
+				id: "grp-new",
+				customIconHash: "newhash"
+			});
+			const deleteIconSpy = vi.spyOn(store, "deleteProjectGroupIcon").mockResolvedValue({
+				...existingGroup,
+				customIconHash: null
+			});
+
+			const app = await mountApp(store);
+
+			// Create dialog: reject oversized file, then accept valid file and upload after create.
+			app.shadowRoot?.querySelector<HTMLButtonElement>("[data-create-project-group]")?.click();
+			await app.updateComplete;
+			const createDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+			await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			const fileInput = createDialog.shadowRoot!.querySelector<HTMLInputElement>("[data-group-custom-icon-input]")!;
+			const oversizedFile = new File([new Uint8Array(1024 * 1024 + 1)], "huge.png", { type: "image/png" });
+			Object.defineProperty(fileInput, "files", { configurable: true, value: [oversizedFile] });
+			fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+			await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+			expect(createDialog.shadowRoot!.querySelector(".dialog-error")?.textContent).toContain("1 MB");
+
+			const validFile = new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" });
+			Object.defineProperty(fileInput, "files", { configurable: true, value: [validFile] });
+			fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+			await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+			expect(createObjectUrlSpy).toHaveBeenCalledWith(validFile);
+			expect(
+				createDialog.shadowRoot!.querySelector<HTMLImageElement>("[data-group-preview-custom-icon]")?.getAttribute("src")
+			).toBe("blob:preview-icon");
+
+			const nameInput = createDialog.shadowRoot!.querySelector<HTMLInputElement>("[data-group-name]")!;
+			nameInput.value = "Brand New";
+			nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+			createDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+			await settle(app);
+
+			expect(createSpy).toHaveBeenCalledTimes(1);
+			expect(uploadIconSpy).toHaveBeenCalledWith("grp-new", validFile);
+			expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:preview-icon");
+
+			// Edit dialog: shows existing custom icon, removing it falls back to Lucide icon and deletes on save.
+			app.shadowRoot?.querySelector<HTMLButtonElement>('[data-edit-project-group="grp-a"]')?.click();
+			await app.updateComplete;
+			const editDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+			await (editDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			const existingPreview = editDialog.shadowRoot!.querySelector<HTMLImageElement>("[data-group-preview-custom-icon]");
+			expect(existingPreview?.getAttribute("src")).toContain("/api/project-groups/grp-a/icon?v=oldhash");
+
+			editDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-remove-group-custom-icon]")?.click();
+			await (editDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+			expect(editDialog.shadowRoot!.querySelector("[data-group-preview-custom-icon]")).toBeNull();
+
+			editDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+			await settle(app);
+
+			expect(editSpy).toHaveBeenCalledWith(expect.objectContaining({ groupId: "grp-a" }));
+			expect(deleteIconSpy).toHaveBeenCalledWith("grp-a");
+		} finally {
+			createObjectUrlSpy.mockRestore();
+			revokeObjectUrlSpy.mockRestore();
+		}
+	});
+
+	it("uploads a replacement custom icon when editing an existing project group", async () => {
+		const createObjectUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:replacement-icon");
+		const revokeObjectUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+		try {
+			const store = makeStore(makeConfig(), makeSnapshot());
+			store.selectedProjectId.set(null);
+			const existingGroup: ProjectGroupRecord = {
+				id: "grp-a",
+				name: "Shipyard",
+				description: "Tools",
+				color: "blue",
+				icon: "ship",
+				customIconHash: "oldhash",
+				sortOrder: 0,
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			};
+			store.projectDiscovery.set(makeProjectDiscovery([], [existingGroup]));
+
+			const editSpy = vi.spyOn(store, "editProjectGroup").mockResolvedValue(existingGroup);
+			const uploadIconSpy = vi.spyOn(store, "uploadProjectGroupIcon").mockResolvedValue({
+				...existingGroup,
+				customIconHash: "replacedhash"
+			});
+			const deleteIconSpy = vi.spyOn(store, "deleteProjectGroupIcon").mockResolvedValue({
+				...existingGroup,
+				customIconHash: null
+			});
+
+			const app = await mountApp(store);
+
+			app.shadowRoot?.querySelector<HTMLButtonElement>('[data-edit-project-group="grp-a"]')?.click();
+			await app.updateComplete;
+			const editDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+			await (editDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			expect(
+				editDialog.shadowRoot!.querySelector<HTMLImageElement>("[data-group-preview-custom-icon]")?.getAttribute("src")
+			).toContain("/api/project-groups/grp-a/icon?v=oldhash");
+
+			const fileInput = editDialog.shadowRoot!.querySelector<HTMLInputElement>("[data-group-custom-icon-input]")!;
+			const replacementFile = new File([new Uint8Array([82, 73, 70, 70])], "replacement.webp", { type: "image/webp" });
+			Object.defineProperty(fileInput, "files", { configurable: true, value: [replacementFile] });
+			fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+			await (editDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			expect(createObjectUrlSpy).toHaveBeenCalledWith(replacementFile);
+			expect(
+				editDialog.shadowRoot!.querySelector<HTMLImageElement>("[data-group-preview-custom-icon]")?.getAttribute("src")
+			).toBe("blob:replacement-icon");
+			expect(editDialog.shadowRoot!.querySelector(".dialog-error")).toBeNull();
+
+			editDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+			await settle(app);
+
+			expect(editSpy).toHaveBeenCalledWith(expect.objectContaining({ groupId: "grp-a" }));
+			expect(uploadIconSpy).toHaveBeenCalledWith("grp-a", replacementFile);
+			expect(deleteIconSpy).not.toHaveBeenCalled();
+			expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:replacement-icon");
+		} finally {
+			createObjectUrlSpy.mockRestore();
+			revokeObjectUrlSpy.mockRestore();
+		}
+	});
+
+	it("rejects unsupported custom icon MIME types in the project group dialog", async () => {
+		const createObjectUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:unexpected-icon");
+
+		try {
+			const store = makeStore(makeConfig(), makeSnapshot());
+			store.selectedProjectId.set(null);
+			store.projectDiscovery.set(makeProjectDiscovery([], []));
+
+			const createSpy = vi.spyOn(store, "createProjectGroup").mockResolvedValue({
+				id: "grp-new",
+				name: "Vector Group",
+				description: null,
+				color: "blue",
+				icon: "folder",
+				customIconHash: null,
+				sortOrder: 0,
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			});
+			const uploadIconSpy = vi.spyOn(store, "uploadProjectGroupIcon").mockResolvedValue({
+				id: "grp-new",
+				name: "Vector Group",
+				description: null,
+				color: "blue",
+				icon: "folder",
+				customIconHash: "unexpected",
+				sortOrder: 0,
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			});
+
+			const app = await mountApp(store);
+
+			app.shadowRoot?.querySelector<HTMLButtonElement>("[data-create-project-group]")?.click();
+			await app.updateComplete;
+			const createDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+			await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			const fileInput = createDialog.shadowRoot!.querySelector<HTMLInputElement>("[data-group-custom-icon-input]")!;
+			const svgFile = new File(["<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"], "logo.svg", {
+				type: "image/svg+xml"
+			});
+			Object.defineProperty(fileInput, "files", { configurable: true, value: [svgFile] });
+			fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+			await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+			expect(createDialog.shadowRoot!.querySelector(".dialog-error")?.textContent).toContain(
+				"Custom icon must be a PNG, JPEG, WebP, GIF, or AVIF image."
+			);
+			expect(createObjectUrlSpy).not.toHaveBeenCalled();
+			expect(createDialog.shadowRoot!.querySelector("[data-group-preview-custom-icon]")).toBeNull();
+
+			const nameInput = createDialog.shadowRoot!.querySelector<HTMLInputElement>("[data-group-name]")!;
+			nameInput.value = "Vector Group";
+			nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+			createDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+			await settle(app);
+
+			expect(createSpy).toHaveBeenCalledTimes(1);
+			expect(uploadIconSpy).not.toHaveBeenCalled();
+		} finally {
+			createObjectUrlSpy.mockRestore();
+		}
+	});
+
+	it("renders nested project groups with Variant D in-place stacked sub-rows across multiple depths", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const rootGroup: ProjectGroupRecord = {
+			id: "grp-root",
+			name: "Shipyard",
+			description: "Top-level suite",
+			color: "blue",
+			icon: "ship",
+			sortOrder: 0,
+			parentGroupId: null,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const childA: ProjectGroupRecord = {
+			id: "grp-child-a",
+			name: "Core Services",
+			description: "Backend services",
+			color: "teal",
+			icon: "server",
+			customIconHash: "iconhash1",
+			sortOrder: 0,
+			parentGroupId: "grp-root",
+			projectIds: ["PROJ1"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const childB: ProjectGroupRecord = {
+			id: "grp-child-b",
+			name: "Apps",
+			description: null,
+			color: "amber",
+			icon: "layers",
+			sortOrder: 10,
+			parentGroupId: "grp-root",
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const grandChild: ProjectGroupRecord = {
+			id: "grp-grandchild",
+			name: "Auth Engine",
+			description: "Identity services",
+			color: "violet",
+			icon: "shield",
+			sortOrder: 0,
+			parentGroupId: "grp-child-a",
+			projectIds: ["PROJ2"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(
+			makeProjectDiscovery(
+				[
+					{
+						completedInitiativeCount: 1,
+						epicCount: 2,
+						initiativeCount: 3,
+						project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "Logbook API" }),
+						groupId: "grp-child-a"
+					},
+					{
+						completedInitiativeCount: 1,
+						epicCount: 1,
+						initiativeCount: 1,
+						project: makeEntity({ id: "PROJ2", kind: "project", status: "active", title: "Token Service" }),
+						groupId: "grp-grandchild"
+					}
+				],
+				[rootGroup, childA, childB, grandChild]
+			)
+		);
+		const reorderSpy = vi.spyOn(store, "reorderProjectGroupTo").mockResolvedValue();
+
+		const app = await mountApp(store);
+
+		// Only the top-level group renders in .project-grid while collapsed, showing subtree counts.
+		const topCards = app.shadowRoot?.querySelectorAll(".project-grid > [data-project-group]");
+		expect(topCards?.length).toBe(1);
+		const rootCard = app.shadowRoot?.querySelector<HTMLElement>('[data-project-group="grp-root"]');
+		expect(rootCard?.classList.contains("project-group-card")).toBe(true);
+		expect(rootCard?.textContent).toContain("3 sub-groups · 2 projects");
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-child-a"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-grandchild"]')).toBeNull();
+
+		// Expand root group in-place -> child groups render as stacked .project-group-subrow entries.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-root"]')?.click();
+		await app.updateComplete;
+
+		const rootPanel = app.shadowRoot?.querySelector<HTMLElement>('section.project-group-panel[data-project-group="grp-root"]');
+		expect(rootPanel).not.toBeNull();
+		const subrowA = rootPanel?.querySelector<HTMLElement>('.project-group-subrow[data-project-group="grp-child-a"]');
+		const subrowB = rootPanel?.querySelector<HTMLElement>('.project-group-subrow[data-project-group="grp-child-b"]');
+		expect(subrowA).not.toBeNull();
+		expect(subrowB).not.toBeNull();
+		expect(subrowA?.getAttribute("data-depth")).toBe("1");
+		expect(subrowA?.getAttribute("data-expanded")).toBe("false");
+		expect(subrowA?.textContent).toContain("1 sub-group · 2 projects");
+		expect(subrowA?.querySelector("img.project-group-custom-icon")?.getAttribute("src")).toContain("/api/project-groups/grp-child-a/icon?v=iconhash1");
+		expect(subrowB?.querySelector("img.project-group-custom-icon")).toBeNull();
+		expect(subrowB?.querySelector(".project-group-subrow-icon svg")).not.toBeNull();
+
+		// Sibling sub-rows are not draggable until reorder mode is toggled on.
+		expect(subrowA?.getAttribute("draggable")).toBe("false");
+		expect(subrowB?.getAttribute("draggable")).toBe("false");
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-toggle-reorder-groups]")?.click();
+		await app.updateComplete;
+
+		// Drag sibling childB onto childA to reorder within the same parent.
+		expect(subrowA?.getAttribute("draggable")).toBe("true");
+		expect(subrowB?.getAttribute("draggable")).toBe("true");
+		expect(subrowB?.querySelector(".project-group-drag-handle")).not.toBeNull();
+		subrowB?.dispatchEvent(new Event("dragstart", { bubbles: true, cancelable: true }));
+		await app.updateComplete;
+		subrowA?.dispatchEvent(new Event("dragover", { bubbles: true, cancelable: true }));
+		await app.updateComplete;
+		subrowA?.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+		await settle(app);
+		expect(reorderSpy).toHaveBeenCalledWith("grp-child-b", "grp-child-a", "before");
+
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-toggle-reorder-groups]")?.click();
+		await app.updateComplete;
+		expect(subrowB?.getAttribute("draggable")).toBe("false");
+		expect(subrowB?.querySelector(".project-group-drag-handle")).toBeNull();
+
+		// Expand depth-1 subrowA -> reveals divider body, PROJ1, and depth-2 alternating subrow for grandChild.
+		subrowA?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-child-a"]')?.click();
+		await app.updateComplete;
+
+		const expandedSubrowA = app.shadowRoot?.querySelector<HTMLElement>('.project-group-subrow[data-project-group="grp-child-a"]');
+		expect(expandedSubrowA?.getAttribute("data-expanded")).toBe("true");
+		expect(expandedSubrowA?.querySelector(".project-group-subrow-body")).not.toBeNull();
+		expect(expandedSubrowA?.querySelector('[data-project="PROJ1"]')).not.toBeNull();
+		expect(expandedSubrowA?.querySelector('[data-assign-project-select="grp-child-a"]')).not.toBeNull();
+
+		const grandSubrow = expandedSubrowA?.querySelector<HTMLElement>('.project-group-subrow[data-project-group="grp-grandchild"]');
+		expect(grandSubrow).not.toBeNull();
+		expect(grandSubrow?.getAttribute("data-depth")).toBe("2");
+		expect(grandSubrow?.classList.contains("project-group-subrow-alt")).toBe(true);
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ2"]')).toBeNull();
+
+		// Expand depth-2 grandChild -> reveals PROJ2 in-place without drill-down or native <select>.
+		grandSubrow?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-grandchild"]')?.click();
+		await app.updateComplete;
+
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ2"]')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector("select")).toBeNull();
+	});
+
+	it("lets users pick, exclude cyclic ancestors, and clear a parent group via logbook-search-select", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const rootGroup: ProjectGroupRecord = {
+			id: "grp-root",
+			name: "Shipyard",
+			description: null,
+			color: "blue",
+			icon: "ship",
+			sortOrder: 0,
+			parentGroupId: null,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const childGroup: ProjectGroupRecord = {
+			id: "grp-child",
+			name: "Core",
+			description: null,
+			color: "teal",
+			icon: "layers",
+			sortOrder: 0,
+			parentGroupId: "grp-root",
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const grandChildGroup: ProjectGroupRecord = {
+			id: "grp-grand",
+			name: "Auth",
+			description: null,
+			color: "violet",
+			icon: "shield",
+			sortOrder: 0,
+			parentGroupId: "grp-child",
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const siblingRoot: ProjectGroupRecord = {
+			id: "grp-other",
+			name: "Infra",
+			description: null,
+			color: "amber",
+			icon: "server",
+			sortOrder: 10,
+			parentGroupId: null,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(makeProjectDiscovery([], [rootGroup, childGroup, grandChildGroup, siblingRoot]));
+		const createSpy = vi.spyOn(store, "createProjectGroup").mockResolvedValue({
+			...childGroup,
+			id: "grp-new",
+			name: "CLI Tools",
+			parentGroupId: "grp-root"
+		});
+		const editSpy = vi.spyOn(store, "editProjectGroup").mockResolvedValue({
+			...childGroup,
+			parentGroupId: null
+		});
+
+		const app = await mountApp(store);
+
+		// 1. Create dialog allows choosing a parent group via <logbook-search-select> (no native <select>).
+		app.shadowRoot?.querySelector<HTMLButtonElement>("[data-create-project-group]")?.click();
+		await app.updateComplete;
+		const createDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+		await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		expect(createDialog.shadowRoot!.querySelector("select")).toBeNull();
+
+		const createParentSelect = createDialog.shadowRoot!.querySelector<LogbookSearchSelect>("[data-group-parent-select]")!;
+		expect(createParentSelect).not.toBeNull();
+		await createParentSelect.updateComplete;
+		createParentSelect.shadowRoot?.querySelector<HTMLButtonElement>(".trigger")?.click();
+		await createParentSelect.updateComplete;
+		createParentSelect.shadowRoot?.querySelector<HTMLButtonElement>('[data-value="grp-root"]')?.click();
+		await (createDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+		const nameInput = createDialog.shadowRoot!.querySelector<HTMLInputElement>("[data-group-name]")!;
+		nameInput.value = "CLI Tools";
+		nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+		createDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+		await settle(app);
+
+		expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({
+			name: "CLI Tools",
+			parentGroupId: "grp-root"
+		}));
+
+		// 2. Editing grp-root excludes grp-root and all descendants (grp-child, grp-grand), keeping None and grp-other.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-edit-project-group="grp-root"]')?.click();
+		await app.updateComplete;
+		const editRootDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+		await (editRootDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		const rootParentSelect = editRootDialog.shadowRoot!.querySelector<LogbookSearchSelect>("[data-group-parent-select]")!;
+		const rootOptionValues = rootParentSelect.options.map((option) => option.value);
+		expect(rootOptionValues).toEqual(["", "grp-other"]);
+		editRootDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-cancel-project-group]")?.click();
+		await app.updateComplete;
+
+		// 3. Editing grp-child and selecting "None (top-level)" sends clearParentGroup: true.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-root"]')?.click();
+		await app.updateComplete;
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-edit-project-group="grp-child"]')?.click();
+		await app.updateComplete;
+		const editChildDialog = app.shadowRoot!.querySelector<HTMLElement>("agent-logbook-project-group-dialog")!;
+		await (editChildDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+		const childParentSelect = editChildDialog.shadowRoot!.querySelector<LogbookSearchSelect>("[data-group-parent-select]")!;
+		expect(childParentSelect.value).toBe("grp-root");
+		expect(childParentSelect.options.map((option) => option.value)).toEqual(["", "grp-root", "grp-other"]);
+		await childParentSelect.updateComplete;
+		childParentSelect.shadowRoot?.querySelector<HTMLButtonElement>(".trigger")?.click();
+		await childParentSelect.updateComplete;
+		childParentSelect.shadowRoot?.querySelector<HTMLButtonElement>('[data-value=""]')?.click();
+		await (editChildDialog as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+
+		editChildDialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-save-project-group]")?.click();
+		await settle(app);
+
+		expect(editSpy).toHaveBeenCalledWith(expect.objectContaining({
+			groupId: "grp-child",
+			clearParentGroup: true
+		}));
+	});
+
+	it("surfaces matching nested groups and projects together with auto-expanded ancestors during search", async () => {
+		const store = makeStore(makeConfig(), makeSnapshot());
+		store.selectedProjectId.set(null);
+		const rootGroup: ProjectGroupRecord = {
+			id: "grp-root",
+			name: "Shipyard",
+			description: null,
+			color: "blue",
+			icon: "ship",
+			sortOrder: 0,
+			parentGroupId: null,
+			projectIds: [],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const childMatch: ProjectGroupRecord = {
+			id: "grp-child-match",
+			name: "Identity",
+			description: null,
+			color: "teal",
+			icon: "shield",
+			sortOrder: 0,
+			parentGroupId: "grp-root",
+			projectIds: ["PROJ1"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		const childOther: ProjectGroupRecord = {
+			id: "grp-child-other",
+			name: "Billing",
+			description: null,
+			color: "amber",
+			icon: "layers",
+			sortOrder: 10,
+			parentGroupId: "grp-root",
+			projectIds: ["PROJ2"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+		store.projectDiscovery.set(
+			makeProjectDiscovery(
+				[
+					{
+						completedInitiativeCount: 0,
+						epicCount: 1,
+						initiativeCount: 1,
+						project: makeEntity({ id: "PROJ1", kind: "project", status: "active", title: "OAuth Broker" }),
+						groupId: "grp-child-match"
+					},
+					{
+						completedInitiativeCount: 0,
+						epicCount: 1,
+						initiativeCount: 1,
+						project: makeEntity({ id: "PROJ2", kind: "project", status: "active", title: "Invoice Ledger" }),
+						groupId: "grp-child-other"
+					}
+				],
+				[rootGroup, childMatch, childOther]
+			)
+		);
+
+		const app = await mountApp(store);
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ1"]')).toBeNull();
+
+		const searchInput = app.shadowRoot!.querySelector<HTMLInputElement>("[data-project-chooser-search]")!;
+		searchInput.value = "OAuth";
+		searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+		await app.updateComplete;
+
+		// Ancestor root and matching child sub-row auto-expand to reveal OAuth Broker; non-matching sibling is hidden.
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-root"]')?.getAttribute("data-expanded")).toBe("true");
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-child-match"]')?.getAttribute("data-expanded")).toBe("true");
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ1"]')).not.toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-child-other"]')).toBeNull();
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ2"]')).toBeNull();
+
+		// Clicking an auto-expanded group collapses it during search without mutating persisted expanded state.
+		app.shadowRoot?.querySelector<HTMLButtonElement>('[data-toggle-project-group="grp-root"]')?.click();
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-root"]')?.getAttribute("data-expanded")).toBe("false");
+		expect(store.isProjectGroupExpanded("grp-root")).toBe(false);
+
+		// Clearing search returns to the normal collapsed state.
+		searchInput.value = "";
+		searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+		await app.updateComplete;
+		expect(app.shadowRoot?.querySelector('[data-project-group="grp-root"]')?.getAttribute("data-expanded")).toBe("false");
+		expect(app.shadowRoot?.querySelector('[data-project="PROJ1"]')).toBeNull();
 	});
 
 	it("opens a chosen project and returns to the same tenant's chooser from the project switcher", async () => {

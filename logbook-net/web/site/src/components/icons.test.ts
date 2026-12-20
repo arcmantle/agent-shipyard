@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { CONSOLE_SECTIONS } from "../models.js";
 import {
+	DEFAULT_PROJECT_GROUP_ICON,
 	LOGBOOK_ICON_NAMES,
+	PROJECT_GROUP_ICON_KEYS,
 	entityKindIconName,
 	renderIcon,
+	renderProjectGroupIcon,
 	searchSourceIconName,
 	sectionIconName,
 	statusIconName,
@@ -74,5 +77,25 @@ describe("Lucide icon helpers", () => {
 		expect(themeIconName("light")).toBe("themeLight");
 		expect(themeIconName("dark")).toBe("themeDark");
 		expect(themeIconName("system")).toBe("themeSystem");
+	});
+
+	it("renders curated project group Lucide icons and falls back to layers for unknown keys", () => {
+		expect(DEFAULT_PROJECT_GROUP_ICON).toBe("layers");
+		expect(PROJECT_GROUP_ICON_KEYS.length).toBe(101);
+		expect(PROJECT_GROUP_ICON_KEYS).toContain("layers");
+		expect(PROJECT_GROUP_ICON_KEYS).toContain("ship");
+		expect(PROJECT_GROUP_ICON_KEYS).toContain("bar-chart-3");
+		expect(PROJECT_GROUP_ICON_KEYS).toContain("plug");
+
+		for (const key of PROJECT_GROUP_ICON_KEYS) {
+			const svg = renderProjectGroupIcon(key, { size: 16 });
+			expect(svg.tagName.toLowerCase()).toBe("svg");
+			expect(svg.getAttribute("data-group-icon")).toBe(key);
+			expect(svg.querySelector("path, circle, rect, line, polyline, polygon")).not.toBeNull();
+		}
+
+		const fallback = renderProjectGroupIcon("not-a-real-icon");
+		expect(fallback.getAttribute("data-group-icon")).toBe("layers");
+		expect(fallback.tagName.toLowerCase()).toBe("svg");
 	});
 });

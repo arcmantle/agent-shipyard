@@ -22,3 +22,13 @@ When you add or change tables or columns in [Schema/](./src/AgentLogbook.Storage
 - Regenerate Web UI OpenAPI types after Site route or contract changes: `bun logbook-net/tools/api-types.ts --write` (verify with `--check`).
 - Rebuild and check embedded site assets after Web UI changes: `cd logbook-net/web/site && pnpm build`, then `bun logbook-net/tools/export-site-assets.ts --check`.
 - Run Web UI checks: `cd logbook-net/web/site && pnpm typecheck && pnpm lint && pnpm test`.
+
+## Plugin Files and Local Host Release Hash
+
+- Mirror changes under [plugin/](./plugin) to [plugins/agent-logbook/](../plugins/agent-logbook) (`PluginRepositoryTests` checks that both stay equal).
+- Editing embedded skills under [plugin/skills/](./plugin/skills) changes the local build release hash. If `alog` restarts the Local API host, an active MCP server keeps the old hash until reconnect; use `alog tool` as a fallback during that session.
+
+## Focused .NET Tests (TUnit)
+
+- Run a focused TUnit class or test instead of the full CLI suite: `dotnet run --project logbook-net/tests/AgentLogbook.Cli.Tests/AgentLogbook.Cli.Tests.csproj -- --treenode-filter "/*/*/<TestClass>/*"`.
+- After CLI command metadata or summary changes, run `MetadataCommandTests` and update verified snapshots in [Snapshots/](./tests/AgentLogbook.Cli.Tests/Snapshots) if needed.

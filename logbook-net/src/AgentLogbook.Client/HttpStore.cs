@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
@@ -629,6 +630,36 @@ public sealed class HttpStore : IDisposable
 	public async Task<ProjectSettingsRecord> ClearProjectSettingsProviderAsync(ClearProjectSettingsProviderRequest request, CancellationToken cancellationToken = default) =>
 		await CallAsync<ProjectSettingsRecord>(ProjectSettingsRpc.ClearProviderMethod, request, cancellationToken)
 		?? throw new HttpStoreProtocolException(ProjectSettingsRpc.ClearProviderMethod, "the result is empty.");
+
+	/// <summary>Lists all tenant-scoped project groups ordered by sort order and name.</summary>
+	public async Task<IReadOnlyList<ProjectGroupRecord>> ListProjectGroupsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<List<ProjectGroupRecord>>(ProjectGroupRpc.ListMethod, cancellationToken: cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectGroupRpc.ListMethod, "the result is empty.");
+
+	/// <summary>Creates a tenant-scoped project group.</summary>
+	public async Task<ProjectGroupRecord> CreateProjectGroupAsync(CreateProjectGroupRpcRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectGroupRecord>(ProjectGroupRpc.CreateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectGroupRpc.CreateMethod, "the result is empty.");
+
+	/// <summary>Edits an existing tenant-scoped project group.</summary>
+	public async Task<ProjectGroupRecord> EditProjectGroupAsync(EditProjectGroupRpcRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectGroupRecord>(ProjectGroupRpc.EditMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectGroupRpc.EditMethod, "the result is empty.");
+
+	/// <summary>Deletes a tenant-scoped project group and unassigns its member projects.</summary>
+	public async Task<DeleteProjectGroupResult> DeleteProjectGroupAsync(string groupId, CancellationToken cancellationToken = default) =>
+		await CallAsync<DeleteProjectGroupResult>(ProjectGroupRpc.DeleteMethod, new DeleteProjectGroupRpcRequest(groupId), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectGroupRpc.DeleteMethod, "the result is empty.");
+
+	/// <summary>Assigns a project to a tenant-scoped project group, moving it from any previous group.</summary>
+	public async Task<ProjectGroupRecord> AssignProjectGroupAsync(string groupId, string projectId, CancellationToken cancellationToken = default) =>
+		await CallAsync<ProjectGroupRecord>(ProjectGroupRpc.AssignMethod, new AssignProjectGroupRpcRequest(groupId, projectId), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectGroupRpc.AssignMethod, "the result is empty.");
+
+	/// <summary>Unassigns a project from its current project group.</summary>
+	public async Task<UnassignProjectGroupResult> UnassignProjectGroupAsync(string projectId, CancellationToken cancellationToken = default) =>
+		await CallAsync<UnassignProjectGroupResult>(ProjectGroupRpc.UnassignMethod, new UnassignProjectGroupRpcRequest(projectId), cancellationToken)
+		?? throw new HttpStoreProtocolException(ProjectGroupRpc.UnassignMethod, "the result is empty.");
 
 	public void Dispose()
 	{

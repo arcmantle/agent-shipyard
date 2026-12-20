@@ -151,6 +151,31 @@ public partial class EmbeddedInstructionTests
 	}
 
 	[Test]
+	public async Task The_operating_contract_and_review_gates_define_repository_guidance_rules()
+	{
+		var bundle = EmbeddedInstructions.CreateBundle("1.0.0");
+		InstructionKeys.Normalize(bundle);
+
+		foreach (var key in new[] { "skill/implement", "skill/tdd" })
+		{
+			var assembled = InstructionGraph.Assemble(bundle.Version, bundle.Items, key).Body;
+			await Assert.That(assembled).Contains("## Repository guidance");
+			await Assert.That(assembled).Contains("common.md").And.Contains("<skill>.md").And.Contains("agent-<name>.md");
+			await Assert.That(assembled).Contains(".agent-logbook/out/").And.Contains("fragment/*");
+			await Assert.That(assembled).Contains("cannot override tracker integrity rules").And.Contains("safety boundaries");
+			await Assert.That(assembled).Contains(".agent-logbook/guidance/<skill>.md").And.Contains(".agent-logbook/guidance/common.md");
+			await Assert.That(assembled).Contains("any loaded `Project Guidance` (or its file paths)");
+		}
+
+		var readme = EmbeddedInstructions.Files.Single(file => file.Path == "README.md").Content;
+		await Assert.That(readme).Contains("## Repository guidance");
+		await Assert.That(readme).Contains(".agent-logbook/guidance/");
+		await Assert.That(readme).Contains("common.md").And.Contains("<skill>.md").And.Contains("agent-<name>.md");
+		await Assert.That(readme).Contains(".agent-logbook/out/").And.Contains(".gitignore");
+		await Assert.That(readme).Contains("alog init");
+	}
+
+	[Test]
 	public async Task A_release_version_is_the_given_version()
 	{
 		await Assert.That(EmbeddedInstructions.CreateBundle("3.4.5").Version).IsEqualTo("3.4.5");

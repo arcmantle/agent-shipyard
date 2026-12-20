@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Tests.Serve;
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Mcp.CodeMode;
 using AgentLogbook.Storage;
@@ -546,5 +547,200 @@ public class CodeModeRunCodeReadTests
 		await Assert.That(compactPayload["ok"]!.GetValue<bool>()).IsTrue();
 		await Assert.That(compactPayload["value"]!["body"]!.GetValue<string>()).Contains("shared contract omitted");
 		await Assert.That(recordedOmits.Single().Omit).Contains(sharedKey);
+	}
+
+	[Test]
+	public async Task Run_code_read_appends_matching_repository_guidance_for_single_skill_and_excludes_fragments()
+	{
+		var workspace = NewWorkspace("instr-guidance-single");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Repo common rule.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "tdd.md"), "Repo TDD rule.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "agent-logbook-language.md"), "Never inject on fragment.\n");
+
+		var stores = StoresWith();
+		stores.InstructionScript.On(
+			nameof(IInstructionStore.RetrieveAsync),
+			arguments =>
+			{
+				var key = (string)arguments[3]!;
+				var kind = key.StartsWith("fragment/", StringComparison.Ordinal) ? "fragment" : "skill";
+				return new RetrievedInstruction(
+					key,
+					kind,
+					$"# {key}\nBase body.\n",
+					new InstructionSource("default", 1, "hash-instr", "1.0.0"),
+					"1.0.0",
+					[]);
+			});
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var skillRaw = await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = "test-project",
+			["code"] = """return await logbook.instructions.retrieve({ key: "skill/tdd" });""",
+		});
+		await Assert.That(skillRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var skillPayload = Text(skillRaw);
+		await Assert.That(skillPayload["ok"]!.GetValue<bool>()).IsTrue();
+		var skillBody = skillPayload["value"]!["body"]!.GetValue<string>();
+		await Assert.That(skillBody).Contains("## Project Guidance");
+		await Assert.That(skillBody).Contains(".agent-logbook/guidance/common.md");
+		await Assert.That(skillBody).Contains("Repo common rule.");
+		await Assert.That(skillBody).Contains(".agent-logbook/guidance/tdd.md");
+		await Assert.That(skillBody).Contains("Repo TDD rule.");
+		await Assert.That(skillBody.IndexOf(".agent-logbook/guidance/common.md", StringComparison.Ordinal))
+			.IsLessThan(skillBody.IndexOf(".agent-logbook/guidance/tdd.md", StringComparison.Ordinal));
+
+		var fragmentRaw = await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = "test-project",
+			["code"] = """return await logbook.instructions.retrieve({ key: "fragment/agent-logbook-language" });""",
+		});
+		await Assert.That(fragmentRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var fragmentPayload = Text(fragmentRaw);
+		await Assert.That(fragmentPayload["ok"]!.GetValue<bool>()).IsTrue();
+		var fragmentBody = fragmentPayload["value"]!["body"]!.GetValue<string>();
+		await Assert.That(fragmentBody).DoesNotContain("## Project Guidance");
+		await Assert.That(fragmentBody).DoesNotContain("Repo common rule.");
+		await Assert.That(fragmentBody).DoesNotContain("Never inject on fragment.");
+	}
+
+	[Test]
+	public async Task Run_code_read_deduplicates_common_repository_guidance_across_promise_all_skill_retrievals_and_keeps_common_unconsumed_on_failure()
+	{
+		var workspace = NewWorkspace("instr-guidance-batch");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Shared batch rule.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "start-work.md"), "Start-work rule.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "tdd.md"), "TDD batch rule.\n");
+
+		var stores = StoresWith();
+		stores.InstructionScript.On(
+			nameof(IInstructionStore.RetrieveAsync),
+			arguments =>
+			{
+				var key = (string)arguments[3]!;
+				if (key == "skill/missing")
+				{
+					throw new InstructionRpcException("Instruction not found: skill/missing");
+				}
+
+				return new RetrievedInstruction(
+					key,
+					"skill",
+					$"# {key}\nBody.\n",
+					new InstructionSource("default", 1, "hash-instr", "1.0.0"),
+					"1.0.0",
+					[]);
+			});
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var batchScript = """
+			const [startWork, tdd] = await Promise.all([
+				logbook.instructions.retrieve({ key: "skill/start-work" }),
+				logbook.instructions.retrieve({ key: "skill/tdd" }),
+			]);
+			return { startWork: startWork.body, tdd: tdd.body };
+			""";
+
+		var batchRaw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = batchScript });
+		await Assert.That(batchRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var batchPayload = Text(batchRaw);
+		await Assert.That(batchPayload["ok"]!.GetValue<bool>()).IsTrue();
+		var startWorkBody = batchPayload["value"]!["startWork"]!.GetValue<string>();
+		var tddBody = batchPayload["value"]!["tdd"]!.GetValue<string>();
+
+		await Assert.That(startWorkBody).Contains(".agent-logbook/guidance/start-work.md").And.Contains("Start-work rule.").And.DoesNotContain("TDD batch rule.");
+		await Assert.That(tddBody).Contains(".agent-logbook/guidance/tdd.md").And.Contains("TDD batch rule.").And.DoesNotContain("Start-work rule.");
+
+		var commonMatches = new[] { startWorkBody, tddBody }.Count(body => body.Contains(".agent-logbook/guidance/common.md", StringComparison.Ordinal));
+		await Assert.That(commonMatches).IsEqualTo(1);
+		var commonContentMatches = new[] { startWorkBody, tddBody }.Count(body => body.Contains("Shared batch rule.", StringComparison.Ordinal));
+		await Assert.That(commonContentMatches).IsEqualTo(1);
+
+		var afterFailureScript = """
+			try {
+				await logbook.instructions.retrieve({ key: "skill/missing" });
+			} catch {
+				// Expected missing key failure; common.md must remain unconsumed.
+			}
+			return await logbook.instructions.retrieve({ key: "skill/tdd" });
+			""";
+
+		var afterFailureRaw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = afterFailureScript });
+		await Assert.That(afterFailureRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var afterFailurePayload = Text(afterFailureRaw);
+		await Assert.That(afterFailurePayload["ok"]!.GetValue<bool>()).IsTrue();
+		var recoveredBody = afterFailurePayload["value"]!["body"]!.GetValue<string>();
+		await Assert.That(recoveredBody).Contains(".agent-logbook/guidance/common.md").And.Contains("Shared batch rule.");
+		await Assert.That(recoveredBody).Contains(".agent-logbook/guidance/tdd.md").And.Contains("TDD batch rule.");
+	}
+
+	[Test]
+	public async Task Run_code_read_lists_project_groups_and_rejects_mutating_project_group_operations_before_touching_storage()
+	{
+		var group = new ProjectGroupRecord(
+			"group-1", "Shipyard", "Umbrella tools", "blue", "ship", 1, ["logbook", "wayfinder"], Fixtures.Timestamp, Fixtures.Timestamp);
+		var stores = new ScriptedStores();
+		stores.ProjectGroupScript.On(nameof(IProjectGroupStore.ListAsync), _ => new[] { group });
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("project-groups-read"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var listRaw = await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = "test-project",
+			["code"] = """return await logbook.entities.listProjectGroups();""",
+		});
+		await Assert.That(listRaw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+		var listPayload = Text(listRaw);
+		await Assert.That(listPayload["ok"]!.GetValue<bool>()).IsTrue();
+		var listedGroup = listPayload["value"]!["groups"]![0]!;
+		await Assert.That(listedGroup["id"]!.GetValue<string>()).IsEqualTo("group-1");
+		await Assert.That(listedGroup["name"]!.GetValue<string>()).IsEqualTo("Shipyard");
+		await Assert.That(listedGroup["color"]!.GetValue<string>()).IsEqualTo("blue");
+		await Assert.That(listedGroup["icon"]!.GetValue<string>()).IsEqualTo("ship");
+		await Assert.That(listedGroup["projectIds"]!.AsArray().Select(item => item!.GetValue<string>()).ToArray())
+			.IsEquivalentTo(["logbook", "wayfinder"]);
+
+		// Mutating project group operations must be rejected before touching storage.
+		var writeStores = new ScriptedStores();
+		await using var writeHost = await FakeLocalHost.StartAsync(writeStores);
+		await using var writeMcp = McpProcess.Start(NewWorkspace("project-groups-read-reject"), writeHost.ShipyardHome, ["--code-mode"]);
+		await writeMcp.InitializeAsync();
+
+		var mutatingScripts = new[]
+		{
+			"""await logbook.entities.createProjectGroup({ name: "Nope" });""",
+			"""await logbook.entities.editProjectGroup({ groupId: "group-1", name: "Nope" });""",
+			"""await logbook.entities.deleteProjectGroup({ groupId: "group-1" });""",
+			"""await logbook.entities.assignProjectGroup({ groupId: "group-1", projectId: "logbook" });""",
+			"""await logbook.entities.unassignProjectGroup({ projectId: "logbook" });""",
+		};
+		foreach (var script in mutatingScripts)
+		{
+			var rejectRaw = await writeMcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "test-project", ["code"] = script });
+			await Assert.That(rejectRaw["isError"]!.GetValue<bool>()).IsTrue();
+			var rejectPayload = Text(rejectRaw);
+			await Assert.That(rejectPayload["ok"]!.GetValue<bool>()).IsFalse();
+			await Assert.That(rejectPayload["calls"]!.AsArray()).IsEmpty();
+		}
+
+		await Assert.That(writeStores.ProjectGroupScript.CallsOf(nameof(IProjectGroupStore.CreateAsync)).Count).IsEqualTo(0);
+		await Assert.That(writeStores.ProjectGroupScript.CallsOf(nameof(IProjectGroupStore.EditAsync)).Count).IsEqualTo(0);
+		await Assert.That(writeStores.ProjectGroupScript.CallsOf(nameof(IProjectGroupStore.DeleteAsync)).Count).IsEqualTo(0);
+		await Assert.That(writeStores.ProjectGroupScript.CallsOf(nameof(IProjectGroupStore.AssignProjectAsync)).Count).IsEqualTo(0);
+		await Assert.That(writeStores.ProjectGroupScript.CallsOf(nameof(IProjectGroupStore.UnassignProjectAsync)).Count).IsEqualTo(0);
+		await Assert.That(writeStores.WorkspaceScript.CallsOf(nameof(IWorkspaceInitializer.InitializeAsync)).Count).IsEqualTo(0);
 	}
 }

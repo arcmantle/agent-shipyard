@@ -81,6 +81,19 @@ public class CodeModeSearchApiTests
 		await Assert.That(emptyQuery["count"]!.GetValue<int>()).IsEqualTo(0);
 		await Assert.That(emptyQuery["operations"]!.AsArray()).IsEmpty();
 		await Assert.That(emptyQuery["sharedTypes"]!.AsArray()).IsEmpty();
+
+		var projectGroups = Text(await mcp.CallToolAsync("search_api", new JsonObject { ["query"] = "ProjectGroup" }));
+		var projectGroupOps = projectGroups["operations"]!.AsArray();
+		await Assert.That(projectGroupOps.Select(op => op!["operation"]!.GetValue<string>()).ToArray())
+			.IsEquivalentTo([
+				"entities.listProjectGroups",
+				"entities.createProjectGroup",
+				"entities.editProjectGroup",
+				"entities.deleteProjectGroup",
+				"entities.assignProjectGroup",
+				"entities.unassignProjectGroup",
+			]);
+		await Assert.That(projectGroups["sharedTypes"]!.AsArray().Select(item => item!.GetValue<string>()).Any(t => t.Contains("interface ProjectGroupRecord"))).IsTrue();
 	}
 
 	[Test]

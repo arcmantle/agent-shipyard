@@ -16,3 +16,7 @@ Reviewers and gap checkers use this file for judgement-call checks that compiler
 
 - Keep `render()` pure: synchronize props in `willUpdate()` and start async work in `updated()` or event handlers.
 - When a user changes a parent selector or pasted identifier (for example, changing an Asana board URL or GID), clear dependent selections and cached child lists (such as columns/sections) before submit so stale values are never sent.
+
+## Cross-Platform Tests
+
+- Check tests that use POSIX file modes (`chmod`), symlinks, or line endings against the Windows CI job in [logbook-net-ci.yml](../.github/workflows/logbook-net-ci.yml): guard or adapt non-elevated Windows symlink creation, avoid assuming non-root POSIX permissions on Windows or root runners, and preserve LF line endings in generated-text assertions.

@@ -1,10 +1,11 @@
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 
 namespace AgentLogbook.Testing;
 
-/// <summary>Tenant-level data (themes, canvas scripts, background images, a shared context with a term, a user) for the tests of the Git mirror and its restore.</summary>
+/// <summary>Tenant-level data (themes, canvas scripts, background images, project groups, a shared context with a term, a user) for the tests of the Git mirror and its restore.</summary>
 internal static class TenantFixture
 {
 	public const string Secret = "ghp_0123456789abcdefghijklmnopqrstuvwxyz";
@@ -15,6 +16,9 @@ internal static class TenantFixture
 	public const string ContextId = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0004";
 	public const string TermId = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0005";
 	public const string UserId = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0006";
+	public const string GroupId = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0007";
+	public const string GroupProjectIdA = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0008";
+	public const string GroupProjectIdB = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0009";
 	public const string Stamp = "2026-12-10T01:23:19.741Z";
 
 	public static readonly byte[] ImageBytes = [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80];
@@ -57,18 +61,19 @@ internal static class TenantFixture
 		return new CanonicalContextTermChain(head, deltas);
 	}
 
-	/// <summary>One of each: a theme that uses the canvas script and the image, the script, the image, a shared context with one term, and its author. It holds no secret.</summary>
+	/// <summary>One of each: a theme that uses the canvas script and the image, the script, the image, a shared context with one term, its author, and a project group. It holds no secret.</summary>
 	public static TenantArchiveContent Clean(string themeName = "Night") => new(
 		[new ArchiveTheme(ThemeId, themeName, "night", "dark", false, true, """{"--accent":"#112233"}""", "image", ImageId, ScriptId, """{"speed":2}""", 0.5, 4, 0.9, 8, Stamp, Stamp)],
 		[new ArchiveCanvasScript(ScriptId, "Waves", "waves", "A script.", "export default () => {};\n", false, Stamp, Stamp)],
 		[new ArchiveBackgroundImage(ImageId, "sky.png", "image/png", Stamp, ImageBytes)],
 		[Context("Shared glossary", "Shared terms.")],
 		[Term("Mirror", "A copy in git.")],
-		[new UserDirectoryRecord(UserId, "subject-1", "A user", Stamp)]);
+		[new UserDirectoryRecord(UserId, "subject-1", "A user", Stamp)],
+		[new ProjectGroupRecord(GroupId, "Shipyard", "Umbrella group.", "blue", "ship", 1, [GroupProjectIdA, GroupProjectIdB], Stamp, Stamp)]);
 
 	/// <summary>
 	/// The same content with a secret in every text of the section that a detector can read: the theme name, slug, tokens (key and value) and canvas script parameters;
-	/// the script name, slug, description and source; the image file name; the context title and summary, the term and its definition (the older revision of the
+	/// the script name, slug, description and source; the image file name; the project group name and description; the context title and summary, the term and its definition (the older revision of the
 	/// context and of the term holds <see cref="OlderSecret"/>); the display name of the user.
 	/// </summary>
 	public static TenantArchiveContent WithSecrets() => new(
@@ -77,5 +82,6 @@ internal static class TenantFixture
 		[new ArchiveBackgroundImage(ImageId, $"sky-{Secret}.png", "image/png", Stamp, ImageBytes)],
 		[Context($"Shared {Secret}", $"Terms {Secret}.", $"Older {OlderSecret}", $"Older terms {OlderSecret}.")],
 		[Term($"Mirror {Secret}", $"A copy {Secret}.", $"An older copy {OlderSecret}.")],
-		[new UserDirectoryRecord(UserId, "subject-1", $"User {Secret}", Stamp)]);
+		[new UserDirectoryRecord(UserId, "subject-1", $"User {Secret}", Stamp)],
+		[new ProjectGroupRecord(GroupId, $"Shipyard {Secret}", $"Umbrella {Secret}.", "blue", "ship", 1, [GroupProjectIdA, GroupProjectIdB], Stamp, Stamp)]);
 }

@@ -272,4 +272,388 @@ public class McpInstructionToolTests
 		await Assert.That(empty["personalFragments"]!.AsArray().Count).IsEqualTo(0);
 		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
 	}
+
+	[Test]
+	public async Task Retrieving_a_skill_appends_common_and_skill_repository_guidance_with_paths_and_precedence_header()
+	{
+		var workspace = NewWorkspace("mcp-instruction-skill-guidance");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Use repo conventions.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "tdd.md"), "Run focused TUnit filters.\n");
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+			InstructionFixtures.Retrieved(Key, "# Test-Driven Development\nExpanded.\n", CliApp.Version, Fragment));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+
+		await Assert.That(IsError(result)).IsFalse();
+		var text = Text(result)["results"]![0]!["text"]!.GetValue<string>();
+		await Assert.That(text).Contains("## Project Guidance");
+		await Assert.That(text).Contains("precedence");
+		await Assert.That(text).Contains(".agent-logbook/guidance/common.md");
+		await Assert.That(text).Contains("Use repo conventions.");
+		await Assert.That(text).Contains(".agent-logbook/guidance/tdd.md");
+		await Assert.That(text).Contains("Run focused TUnit filters.");
+		await Assert.That(text.IndexOf(".agent-logbook/guidance/common.md", StringComparison.Ordinal))
+			.IsLessThan(text.IndexOf(".agent-logbook/guidance/tdd.md", StringComparison.Ordinal));
+		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Retrieving_an_agent_appends_common_and_agent_prefixed_repository_guidance()
+	{
+		const string AgentKey = "agent/agent-logbook";
+		var workspace = NewWorkspace("mcp-instruction-agent-guidance");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Shared repo guidance.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "agent-agent-logbook.md"), "Agent-specific repo guidance.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "agent-logbook.md"), "Wrong unprefixed guidance.\n");
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+			InstructionFixtures.Retrieved(AgentKey, "# Agent Logbook\nBody.\n", CliApp.Version, Fragment));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(AgentKey));
+
+		await Assert.That(IsError(result)).IsFalse();
+		var text = Text(result)["results"]![0]!["text"]!.GetValue<string>();
+		await Assert.That(text).Contains("## Project Guidance");
+		await Assert.That(text).Contains("precedence");
+		await Assert.That(text).Contains(".agent-logbook/guidance/common.md");
+		await Assert.That(text).Contains("Shared repo guidance.");
+		await Assert.That(text).Contains(".agent-logbook/guidance/agent-agent-logbook.md");
+		await Assert.That(text).Contains("Agent-specific repo guidance.");
+		await Assert.That(text).DoesNotContain("Wrong unprefixed guidance.");
+		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Retrieving_a_fragment_does_not_append_repository_guidance()
+	{
+		var workspace = NewWorkspace("mcp-instruction-fragment-guidance");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Shared repo guidance.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "agent-logbook-language.md"), "Should never inject into fragment.\n");
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+			InstructionFixtures.Retrieved(Fragment, "# Language\nUse STE.\n", CliApp.Version));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Fragment));
+
+		await Assert.That(IsError(result)).IsFalse();
+		var text = Text(result)["results"]![0]!["text"]!.GetValue<string>();
+		await Assert.That(text).IsEqualTo("# Language\nUse STE.\n");
+		await Assert.That(text).DoesNotContain("## Project Guidance");
+		await Assert.That(text).DoesNotContain("Shared repo guidance.");
+		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Batch_instruction_retrieve_includes_common_guidance_once_for_first_applicable_item_and_deduplicates_subsequent_items()
+	{
+		var workspace = NewWorkspace("mcp-instruction-batch-guidance");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Shared repo rule.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "tdd.md"), "TDD repo rule.\n");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "plan.md"), "Plan repo rule.\n");
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), arguments => (string)arguments[3]! switch
+		{
+			Fragment => InstructionFixtures.Retrieved(Fragment, "# Language\nBody.\n", CliApp.Version),
+			"skill/tdd" => InstructionFixtures.Retrieved("skill/tdd", "# TDD\nBody.\n", CliApp.Version, Fragment),
+			"skill/plan" => InstructionFixtures.Retrieved("skill/plan", "# Plan\nBody.\n", CliApp.Version, Fragment),
+			"skill/implement" => InstructionFixtures.Retrieved("skill/implement", "# Implement\nBody.\n", CliApp.Version, Fragment),
+			var missing => throw new InstructionRpcException($"Instruction not found: {missing}"),
+		});
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
+		await mcp.InitializeAsync();
+
+		var result = await mcp.CallToolAsync("instruction_retrieve", new JsonObject
+		{
+			["request"] = new JsonObject
+			{
+				["requests"] = new JsonArray(
+					new JsonObject { ["key"] = Fragment },
+					new JsonObject { ["key"] = "skill/no-such-skill" },
+					new JsonObject { ["key"] = "skill/tdd" },
+					new JsonObject { ["key"] = "skill/plan" },
+					new JsonObject { ["key"] = "skill/implement" }),
+			},
+		});
+
+		await Assert.That(IsError(result)).IsFalse();
+		var items = Text(result)["results"]!.AsArray();
+		await Assert.That(items.Select(item => item!["ok"]!.GetValue<bool>()).ToArray()).IsEquivalentTo([true, false, true, true, true]);
+
+		var fragmentText = items[0]!["text"]!.GetValue<string>();
+		await Assert.That(fragmentText).DoesNotContain("## Project Guidance");
+
+		var tddText = items[2]!["text"]!.GetValue<string>();
+		await Assert.That(tddText).Contains("## Project Guidance");
+		await Assert.That(tddText).Contains(".agent-logbook/guidance/common.md");
+		await Assert.That(tddText).Contains("Shared repo rule.");
+		await Assert.That(tddText).Contains(".agent-logbook/guidance/tdd.md");
+		await Assert.That(tddText).Contains("TDD repo rule.");
+
+		var planText = items[3]!["text"]!.GetValue<string>();
+		await Assert.That(planText).Contains("## Project Guidance");
+		await Assert.That(planText).DoesNotContain(".agent-logbook/guidance/common.md");
+		await Assert.That(planText).DoesNotContain("Shared repo rule.");
+		await Assert.That(planText).Contains(".agent-logbook/guidance/plan.md");
+		await Assert.That(planText).Contains("Plan repo rule.");
+
+		var implementText = items[4]!["text"]!.GetValue<string>();
+		await Assert.That(implementText).IsEqualTo("# Implement\nBody.\n");
+		await Assert.That(implementText).DoesNotContain("## Project Guidance");
+		await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Missing_guidance_folder_missing_files_and_whitespace_only_files_are_skipped_silently()
+	{
+		var missingFolderWorkspace = NewWorkspace("mcp-instruction-missing-folder");
+		var emptyFilesWorkspace = NewWorkspace("mcp-instruction-empty-files");
+		var guidanceDir = Path.Combine(emptyFilesWorkspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "   \n\t\r\n  ");
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "plan.md"), "Unrelated skill guidance.\n");
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+			InstructionFixtures.Retrieved(Key, "# TDD\nBody.\n", CliApp.Version, Fragment));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+
+		await using (var mcp = McpProcess.Start(missingFolderWorkspace, host.ShipyardHome, ["--no-code-mode"]))
+		{
+			await mcp.InitializeAsync();
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			await Assert.That(text).IsEqualTo("# TDD\nBody.\n");
+			await Assert.That(text).DoesNotContain("## Project Guidance");
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+
+		await using (var mcp = McpProcess.Start(emptyFilesWorkspace, host.ShipyardHome, ["--no-code-mode"]))
+		{
+			await mcp.InitializeAsync();
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			await Assert.That(text).IsEqualTo("# TDD\nBody.\n");
+			await Assert.That(text).DoesNotContain("## Project Guidance");
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+	}
+
+	[Test]
+	public async Task Workspace_escaping_symlink_guidance_file_or_folder_is_not_read_and_emits_warning()
+	{
+		var externalDir = Directory.CreateTempSubdirectory("logbook-outside-").FullName;
+		var externalSecretFile = Path.Combine(externalDir, "secret.md");
+		await File.WriteAllTextAsync(externalSecretFile, "OUTSIDE SECRET CONTENT\n");
+		var externalGuidanceDir = Path.Combine(externalDir, "guidance");
+		Directory.CreateDirectory(externalGuidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(externalGuidanceDir, "tdd.md"), "OUTSIDE FOLDER SECRET\n");
+
+		var fileSymlinkWorkspace = NewWorkspace("mcp-instruction-symlink-file");
+		var guidanceDir = Path.Combine(fileSymlinkWorkspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Safe local common rule.\n");
+		CreateFileSymbolicLinkOrSkip(Path.Combine(guidanceDir, "tdd.md"), externalSecretFile);
+
+		var folderSymlinkWorkspace = NewWorkspace("mcp-instruction-symlink-folder");
+		Directory.CreateDirectory(Path.Combine(folderSymlinkWorkspace, ".agent-logbook"));
+		CreateDirectorySymbolicLinkOrSkip(Path.Combine(folderSymlinkWorkspace, ".agent-logbook", "guidance"), externalGuidanceDir);
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+			InstructionFixtures.Retrieved(Key, "# TDD\nBody.\n", CliApp.Version, Fragment));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+
+		await using (var mcp = McpProcess.Start(fileSymlinkWorkspace, host.ShipyardHome, ["--no-code-mode"]))
+		{
+			await mcp.InitializeAsync();
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			await Assert.That(text).Contains("## Project Guidance");
+			await Assert.That(text).Contains("Safe local common rule.");
+			await Assert.That(text).DoesNotContain("OUTSIDE SECRET CONTENT");
+			await Assert.That(text).Contains("Warning:");
+			await Assert.That(text).Contains(".agent-logbook/guidance/tdd.md");
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+
+		await using (var mcp = McpProcess.Start(folderSymlinkWorkspace, host.ShipyardHome, ["--no-code-mode"]))
+		{
+			await mcp.InitializeAsync();
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			await Assert.That(text).Contains("## Project Guidance");
+			await Assert.That(text).DoesNotContain("OUTSIDE FOLDER SECRET");
+			await Assert.That(text).Contains("Warning:");
+			await Assert.That(text).Contains(".agent-logbook/guidance");
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+	}
+
+	[Test]
+	public async Task Unreadable_matching_guidance_file_is_skipped_and_emits_warning_without_failing_retrieval()
+	{
+		if (!OperatingSystem.IsWindows() && string.Equals(Environment.UserName, "root", StringComparison.Ordinal))
+		{
+			Skip.Test("Root bypasses chmod 000 file permissions on Unix.");
+		}
+
+		var workspace = NewWorkspace("mcp-instruction-unreadable-file");
+		var guidanceDir = Path.Combine(workspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(guidanceDir);
+		await File.WriteAllTextAsync(Path.Combine(guidanceDir, "common.md"), "Readable common rule.\n");
+		var unreadablePath = Path.Combine(guidanceDir, "tdd.md");
+		await File.WriteAllTextAsync(unreadablePath, "UNREADABLE SECRET\n");
+		FileStream? windowsLock = null;
+		if (OperatingSystem.IsWindows())
+		{
+			windowsLock = new FileStream(unreadablePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+		}
+		else
+		{
+			File.SetUnixFileMode(unreadablePath, UnixFileMode.None);
+		}
+
+		try
+		{
+			var stores = new ScriptedStores();
+			stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+				InstructionFixtures.Retrieved(Key, "# TDD\nBody.\n", CliApp.Version, Fragment));
+			await using var host = await FakeLocalHost.StartAsync(stores);
+			await using var mcp = McpProcess.Start(workspace, host.ShipyardHome, ["--no-code-mode"]);
+			await mcp.InitializeAsync();
+
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			await Assert.That(text).Contains("## Project Guidance");
+			await Assert.That(text).Contains("Readable common rule.");
+			await Assert.That(text).DoesNotContain("UNREADABLE SECRET");
+			await Assert.That(text).Contains("Warning:");
+			await Assert.That(text).Contains(".agent-logbook/guidance/tdd.md");
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+		finally
+		{
+			windowsLock?.Dispose();
+			if (!OperatingSystem.IsWindows() && File.Exists(unreadablePath))
+			{
+				File.SetUnixFileMode(unreadablePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+			}
+		}
+	}
+
+	[Test]
+	public async Task Guidance_exceeding_16kb_returns_full_content_with_non_blocking_header_warning()
+	{
+		var oversizedWorkspace = NewWorkspace("mcp-instruction-oversized-guidance");
+		var oversizedDir = Path.Combine(oversizedWorkspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(oversizedDir);
+		await File.WriteAllTextAsync(Path.Combine(oversizedDir, "common.md"), new string('c', 8 * 1024));
+		var tailMarker = "END_OF_OVERSIZED_TDD_GUIDANCE";
+		await File.WriteAllTextAsync(Path.Combine(oversizedDir, "tdd.md"), new string('t', 9 * 1024) + tailMarker);
+
+		var exactLimitWorkspace = NewWorkspace("mcp-instruction-exact-16kb-guidance");
+		var exactLimitDir = Path.Combine(exactLimitWorkspace, ".agent-logbook", "guidance");
+		Directory.CreateDirectory(exactLimitDir);
+		await File.WriteAllTextAsync(Path.Combine(exactLimitDir, "tdd.md"), new string('e', 16 * 1024));
+
+		var stores = new ScriptedStores();
+		stores.InstructionScript.On(nameof(IInstructionStore.RetrieveAsync), _ =>
+			InstructionFixtures.Retrieved(Key, "# TDD\nBody.\n", CliApp.Version, Fragment));
+		await using var host = await FakeLocalHost.StartAsync(stores);
+
+		await using (var mcp = McpProcess.Start(oversizedWorkspace, host.ShipyardHome, ["--no-code-mode"]))
+		{
+			await mcp.InitializeAsync();
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			var guidanceStart = text.IndexOf("## Project Guidance", StringComparison.Ordinal);
+			var firstFileStart = text.IndexOf("### .agent-logbook/guidance/common.md", StringComparison.Ordinal);
+			await Assert.That(guidanceStart).IsGreaterThan(-1);
+			await Assert.That(firstFileStart).IsGreaterThan(guidanceStart);
+			var header = text[guidanceStart..firstFileStart];
+			await Assert.That(header).Contains("Warning:");
+			await Assert.That(header).Contains("16 KB");
+			await Assert.That(text).Contains(tailMarker);
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+
+		await using (var mcp = McpProcess.Start(exactLimitWorkspace, host.ShipyardHome, ["--no-code-mode"]))
+		{
+			await mcp.InitializeAsync();
+			var result = await mcp.CallToolAsync("instruction_retrieve", OneKey(Key));
+			await Assert.That(IsError(result)).IsFalse();
+			var text = ReadRetrievedText(Text(result)["results"]![0]!);
+			await Assert.That(text).Contains("## Project Guidance");
+			await Assert.That(text).DoesNotContain("Warning:");
+			await Assert.That(text).DoesNotContain("16 KB");
+			await Assert.That(await mcp.CloseInputAndWaitAsync()).IsEqualTo(0);
+		}
+	}
+
+	private static string ReadRetrievedText(JsonNode item)
+	{
+		if (item["text"]?.GetValue<string>() is { } inlineText)
+		{
+			return inlineText;
+		}
+
+		var path = item["result"]?["file"]?["path"]?.GetValue<string>()
+			?? item["file"]?["path"]?.GetValue<string>()
+			?? throw new InvalidOperationException($"No text or file path in item: {item.ToJsonString()}");
+		return File.ReadAllText(path);
+	}
+
+	private static void CreateFileSymbolicLinkOrSkip(string path, string pathToTarget)
+	{
+		try
+		{
+			File.CreateSymbolicLink(path, pathToTarget);
+		}
+		catch (Exception ex) when (OperatingSystem.IsWindows() && ex is UnauthorizedAccessException or IOException)
+		{
+			Skip.Test("Symbolic links require Developer Mode or elevated privileges on Windows.");
+		}
+	}
+
+	private static void CreateDirectorySymbolicLinkOrSkip(string path, string pathToTarget)
+	{
+		try
+		{
+			Directory.CreateSymbolicLink(path, pathToTarget);
+		}
+		catch (Exception ex) when (OperatingSystem.IsWindows() && ex is UnauthorizedAccessException or IOException)
+		{
+			Skip.Test("Symbolic links require Developer Mode or elevated privileges on Windows.");
+		}
+	}
 }

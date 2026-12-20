@@ -323,8 +323,11 @@ public class MirrorRestoreCommandTests
 		await Assert.That(Content(tenants[0])).IsEqualTo(Content(MirrorRedaction.RedactTenant(TenantFixture.WithSecrets()).Tenant));
 		await Assert.That(Content(tenants[1])).IsEqualTo(Content(TenantFixture.Clean("Day")));
 		await Assert.That(tenants[0].Themes.Single().Name).IsEqualTo("Night [REDACTED:github-token]");
+		await Assert.That(tenants[0].ProjectGroups.Single().Name).IsEqualTo("Shipyard [REDACTED:github-token]");
+		await Assert.That(tenants[0].ProjectGroups.Single().Description).IsEqualTo("Umbrella [REDACTED:github-token].");
+		await Assert.That(tenants[0].ProjectGroups.Single().ProjectIds).IsEquivalentTo([TenantFixture.GroupProjectIdA, TenantFixture.GroupProjectIdB]);
 		await Assert.That(tenants[0].BackgroundImages.Single().Data).IsEquivalentTo(TenantFixture.ImageBytes);
-		await Assert.That(first.Out).Contains("\"tenantCounts\"").And.Contains("\"themes\":1").And.DoesNotContain(Secret).And.DoesNotContain(TenantFixture.OlderSecret);
+		await Assert.That(first.Out).Contains("\"tenantCounts\"").And.Contains("\"themes\":1").And.Contains("\"projectGroups\":1").And.DoesNotContain(Secret).And.DoesNotContain(TenantFixture.OlderSecret);
 		await Assert.That(Content(tenants[0]).Contains(Secret[4..], StringComparison.Ordinal)).IsFalse();
 	}
 

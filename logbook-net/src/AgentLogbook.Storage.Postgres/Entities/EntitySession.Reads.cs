@@ -3,6 +3,7 @@ using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Workspaces;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using AgentLogbook.Storage.Postgres.Workspaces;
 
 namespace AgentLogbook.Storage.Postgres.Entities;
@@ -119,6 +120,16 @@ internal sealed partial class EntitySession
 			return new ProjectDiscovery("unavailable");
 		}
 
+		var groups = await ProjectGroupStore.ListInTransactionAsync(connection, transaction, tenantId, cancellationToken);
+		var groupByProject = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (var group in groups)
+		{
+			foreach (var memberProjectId in group.ProjectIds)
+			{
+				groupByProject[memberProjectId] = group.Id;
+			}
+		}
+
 		var initiatives = rows.Where(row => row.Kind == "initiative").ToList();
 		return new ProjectDiscovery("available")
 		{
@@ -134,9 +145,11 @@ internal sealed partial class EntitySession
 						project,
 						epicIds.Count,
 						owned.Count,
-						owned.Count(initiative => StatusOf(statuses, initiative.Id, initiative.Status) == "done"));
+						owned.Count(initiative => StatusOf(statuses, initiative.Id, initiative.Status) == "done"),
+						groupByProject.GetValueOrDefault(project.Id));
 				}),
 			],
+			Groups = groups,
 		};
 	}
 

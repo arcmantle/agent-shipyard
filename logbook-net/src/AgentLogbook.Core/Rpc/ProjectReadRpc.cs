@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AgentLogbook.Core.ProjectGroups;
 
 namespace AgentLogbook.Core.Rpc;
 
@@ -30,14 +31,22 @@ public sealed record ApplyRelationsResult(int Inserted);
 /// <summary>The parameters of <see cref="ProjectReadRpc.GetProjectDiscoveryMethod"/> and <see cref="ProjectReadRpc.GetProjectSummaryMethod"/>.</summary>
 public sealed record ProjectIdRequest(string? ProjectId);
 
-/// <summary>A project with the number of its epics and initiatives.</summary>
-public sealed record ProjectRollup(EntityRecord Project, int EpicCount, int InitiativeCount, int CompletedInitiativeCount);
+/// <summary>A project with the number of its epics and initiatives, plus its assigned project group ID when grouped.</summary>
+public sealed record ProjectRollup(
+	EntityRecord Project,
+	int EpicCount,
+	int InitiativeCount,
+	int CompletedInitiativeCount,
+	string? GroupId = null);
 
-/// <summary>The result of project discovery. <see cref="Kind"/> is <c>available</c> with the projects, or <c>unavailable</c> for a project that does not exist.</summary>
+/// <summary>The result of project discovery. <see cref="Kind"/> is <c>available</c> with the projects and groups, or <c>unavailable</c> for a project that does not exist.</summary>
 public sealed record ProjectDiscovery(string Kind)
 {
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public IReadOnlyList<ProjectRollup>? Projects { get; init; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public IReadOnlyList<ProjectGroupRecord>? Groups { get; init; }
 }
 
 /// <summary>The counts of one initiative, for the project summary and the overview tab.</summary>

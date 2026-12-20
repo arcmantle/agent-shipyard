@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS, computeFrostedSurfaceMetrics, type ThemeItem } from "theme-studio";
 
+import { PROJECT_GROUP_COLORS } from "../models.js";
 import { buildLogbookBridgeTokens } from "../services/theme-bridge.js";
 
 type Rgb = [number, number, number];
@@ -86,6 +87,14 @@ describe.each([["light", LIGHT], ["dark", DARK]] as const)("%s palette contrast"
 		const tint = [1, 2, 3].map((index) => Number(soft[index]) * alpha + surface[index - 1]! * (1 - alpha)) as Rgb;
 		expect(contrast(parse(palette["--accent-text"]!, palette), tint)).toBeGreaterThanOrEqual(4.5);
 	});
+
+	for (const colorToken of PROJECT_GROUP_COLORS) {
+		it(`project group panel tint --group-panel-bg-${colorToken} keeps primary and muted text WCAG AA legible`, () => {
+			const panelBg = parse(palette[`--group-panel-bg-${colorToken}`]!, palette);
+			expect(contrast(parse(palette["--text-primary"]!, palette), panelBg)).toBeGreaterThanOrEqual(4.5);
+			expect(contrast(parse(palette["--text-muted"]!, palette), panelBg)).toBeGreaterThanOrEqual(4.5);
+		});
+	}
 });
 
 // Real bridge output for the built-in palettes, with and without a backdrop.

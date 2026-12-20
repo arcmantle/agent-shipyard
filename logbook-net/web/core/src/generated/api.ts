@@ -2921,6 +2921,710 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-groups/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a tenant-scoped project group and broadcasts a snapshot-changed event. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateProjectGroupRpcRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-groups/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edits a tenant-scoped project group and broadcasts a snapshot-changed event. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EditProjectGroupRpcRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-groups/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deletes a tenant-scoped project group, re-parents direct child groups, and unassigns its member projects. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeleteProjectGroupRpcRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeleteProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-groups/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assigns a project to a project group, moving it from any previous group. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssignProjectGroupRpcRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-groups/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unassigns a project from its current project group. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnassignProjectGroupRpcRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-groups/{id}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Streams the uploaded custom icon image of a project group. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                    /** @description Optional customIconHash cache-buster token. */
+                    v?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Uploads a custom icon image (max 1 MB) for a project group and broadcasts a snapshot-changed event. */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["IFormFile"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        /** Removes the custom icon image of a project group and broadcasts a snapshot-changed event when removed. */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGroupMutationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search/capability": {
         parameters: {
             query?: never;
@@ -3005,9 +3709,9 @@ export interface paths {
                     /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
                     tenant?: string;
                     query: string;
-                    /** @description all-projects or current-project. */
+                    /** @description all-projects, current-project, or current-group. */
                     scope: string;
-                    /** @description Required when the scope is current-project. */
+                    /** @description Required when the scope is current-project or current-group. */
                     project?: string;
                     /** @description A comma-separated list. */
                     sourceTypes?: string;
@@ -3305,6 +4009,76 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ProjectGraphResponse"] | {
+                            kind: string;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/project-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists all tenant-scoped project groups ordered by sort order and name. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The project identity of the request. */
+                    project?: string;
+                    /** @description The tenant of the login. Another tenant is answered as unavailable or unsupported. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectGroupsResponse"] | {
                             kind: string;
                         };
                     };
@@ -4941,6 +5715,10 @@ export interface components {
             gid: string;
             name: string;
         };
+        AssignProjectGroupRpcRequest: {
+            groupId: null | string;
+            projectId: null | string;
+        };
         BackgroundAssetDto: {
             /** Format: uuid */
             id: string;
@@ -5047,6 +5825,15 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        CreateProjectGroupRpcRequest: {
+            name?: null | string;
+            description?: null | string;
+            color?: null | string;
+            icon?: null | string;
+            /** Format: int32 */
+            sortOrder?: null | number;
+            parentGroupId?: null | string;
+        };
         DatabaseSnapshot: {
             generatedAt: string;
             users: components["schemas"]["UserDirectoryRecord"][];
@@ -5060,6 +5847,29 @@ export interface components {
             projectAdrs: components["schemas"]["EntityRecord"][];
             initiatives: components["schemas"]["InitiativeBundle"][];
             contexts: components["schemas"]["SnapshotContexts"];
+        };
+        DeleteProjectGroupMutationResponse: {
+            event: components["schemas"]["ProjectChangeEvent"];
+            result: components["schemas"]["DeleteProjectGroupResult"];
+        };
+        DeleteProjectGroupResult: {
+            groupId: string;
+            removed: boolean;
+        };
+        DeleteProjectGroupRpcRequest: {
+            groupId: null | string;
+        };
+        EditProjectGroupRpcRequest: {
+            groupId?: null | string;
+            name?: null | string;
+            description?: null | string;
+            clearDescription?: boolean;
+            color?: null | string;
+            icon?: null | string;
+            /** Format: int32 */
+            sortOrder?: null | number;
+            parentGroupId?: null | string;
+            clearParentGroup?: boolean;
         };
         EntityDetails: {
             entity: components["schemas"]["EntityRecord"];
@@ -5554,6 +6364,7 @@ export interface components {
         ProjectDiscovery: {
             kind: string;
             projects?: null | components["schemas"]["ProjectRollup"][];
+            groups?: null | components["schemas"]["ProjectGroupRecord"][];
         };
         ProjectExternalTrackersSettings: {
             asana?: null | components["schemas"]["AsanaProjectSettings"];
@@ -5561,6 +6372,27 @@ export interface components {
         ProjectGraphResponse: {
             records: components["schemas"]["EntityRecord"][];
             relations: components["schemas"]["RelationRecord"][];
+        };
+        ProjectGroupMutationResponse: {
+            event: components["schemas"]["ProjectChangeEvent"];
+            result: components["schemas"]["ProjectGroupRecord"];
+        };
+        ProjectGroupRecord: {
+            id: string;
+            name: string;
+            description: null | string;
+            color: string;
+            icon: string;
+            /** Format: int32 */
+            sortOrder: number;
+            projectIds: string[];
+            createdAt: string;
+            updatedAt: string;
+            customIconHash?: null | string;
+            parentGroupId?: null | string;
+        };
+        ProjectGroupsResponse: {
+            groups: components["schemas"]["ProjectGroupRecord"][];
         };
         ProjectMutationRequest: {
             correlationId: string;
@@ -5579,6 +6411,7 @@ export interface components {
             initiativeCount: number;
             /** Format: int32 */
             completedInitiativeCount: number;
+            groupId?: null | string;
         };
         ProjectSettingsDocument: {
             externalTrackers?: components["schemas"]["ProjectExternalTrackersSettings"];
@@ -5772,6 +6605,10 @@ export interface components {
             error: string;
             data?: unknown;
         };
+        SiteProjectGroupError: {
+            error: string;
+            data?: unknown;
+        };
         SnapshotContexts: {
             shared: components["schemas"]["ContextDetails"];
             initiatives: components["schemas"]["ContextDetails"][];
@@ -5832,6 +6669,17 @@ export interface components {
             surfaceBlurPx: number;
             /** Format: date-time */
             updatedAt: string;
+        };
+        UnassignProjectGroupMutationResponse: {
+            event: components["schemas"]["ProjectChangeEvent"];
+            result: components["schemas"]["UnassignProjectGroupResult"];
+        };
+        UnassignProjectGroupResult: {
+            projectId: string;
+            removed: boolean;
+        };
+        UnassignProjectGroupRpcRequest: {
+            projectId: null | string;
         };
         UpsertCanvasScriptPayload: {
             name: string;

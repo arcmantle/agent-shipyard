@@ -17,9 +17,9 @@ internal static class ProjectChangeEvents
 {
 	private static readonly HashSet<string> SiteMutationMethods = new(StringComparer.Ordinal)
 	{
-		"applyRelations", "archiveEntity", "createEntity", "createIssueComment", "createPlanEntry", "defineContextTerm", "deleteEntity", "deleteIssueComment",
-		"deletePlanEntry", "forgetContextTerm", "linkEntities", "linkPlanEntryEntity", "moveEntity", "restoreContextRevision", "restoreContextTermRevision",
-		"restoreEntityRevision", "setEntityBody", "unlinkEntities", "unlinkPlanEntryEntity", "updateEntity", "updateEntityStatus", "updateIssueComment",
+		"applyRelations", "archiveEntity", "assignProjectGroup", "createEntity", "createIssueComment", "createPlanEntry", "createProjectGroup", "defineContextTerm", "deleteEntity", "deleteIssueComment",
+		"deletePlanEntry", "deleteProjectGroup", "editProjectGroup", "forgetContextTerm", "linkEntities", "linkPlanEntryEntity", "moveEntity", "restoreContextRevision", "restoreContextTermRevision",
+		"restoreEntityRevision", "setEntityBody", "unassignProjectGroup", "unlinkEntities", "unlinkPlanEntryEntity", "updateEntity", "updateEntityStatus", "updateIssueComment",
 		"updatePlanEntry", "upsertContext",
 	};
 
@@ -63,6 +63,15 @@ internal static class ProjectChangeEvents
 		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod,
 	};
 
+	private static readonly HashSet<string> ProjectGroupEventMethods = new(StringComparer.Ordinal)
+	{
+		ProjectGroupRpc.CreateMethod,
+		ProjectGroupRpc.EditMethod,
+		ProjectGroupRpc.DeleteMethod,
+		ProjectGroupRpc.AssignMethod,
+		ProjectGroupRpc.UnassignMethod,
+	};
+
 	private static readonly HashSet<string> BulkEventMethods = new(StringComparer.Ordinal)
 	{
 		"applyRelations", TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, TenantAdminRpc.MoveInitiativesMethod, "copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", TenantAdminRpc.RenameMethod, "restoreProjectBundle", "restoreTenantContent",
@@ -70,7 +79,9 @@ internal static class ProjectChangeEvents
 
 	private static readonly HashSet<string> TenantWideMethods = new(StringComparer.Ordinal)
 	{
-		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod, TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, TenantAdminRpc.MoveInitiativesMethod, TenantAdminRpc.RenameMethod,
+		WorkspaceRpc.CreateProjectMethod, WorkspaceRpc.InitializeMethod,
+		ProjectGroupRpc.CreateMethod, ProjectGroupRpc.EditMethod, ProjectGroupRpc.DeleteMethod, ProjectGroupRpc.AssignMethod, ProjectGroupRpc.UnassignMethod,
+		TenantAdminRpc.DeleteMethod, TenantAdminRpc.DeleteProjectMethod, TenantAdminRpc.MoveInitiativesMethod, TenantAdminRpc.RenameMethod,
 		"copyMigrationBundle", "importCanonicalChains", "importMigrationBundle", "restoreProjectBundle", "restoreTenantContent",
 	};
 
@@ -82,6 +93,7 @@ internal static class ProjectChangeEvents
 			.Concat(ContextEventMethods)
 			.Concat(OrchestrationEventMethods)
 			.Concat(WorkspaceEventMethods)
+			.Concat(ProjectGroupEventMethods)
 			.Concat(BulkEventMethods)
 			.Append(IssueBreakdownRpc.ApproveMethod),
 		StringComparer.Ordinal);
@@ -114,6 +126,8 @@ internal static class ProjectChangeEvents
 		TenantAdminRpc.RenameMethod => BoolOf(result?["renamed"]) != false,
 		TenantAdminRpc.DeleteMethod => BoolOf(result?["removed"]) != false,
 		TenantAdminRpc.DeleteProjectMethod => BoolOf(result?["removed"]) != false,
+		ProjectGroupRpc.DeleteMethod => BoolOf(result?["removed"]) != false,
+		ProjectGroupRpc.UnassignMethod => BoolOf(result?["removed"]) != false,
 		_ => true,
 	};
 
@@ -242,6 +256,14 @@ internal static class ProjectChangeEvents
 		{
 			category = "entity";
 			affectedEntityIds = StringValues(output["project"]?["id"]);
+			affectedEntityKinds = ["project"];
+			resolveScopes = false;
+		}
+		else if (ProjectGroupEventMethods.Contains(method))
+		{
+			category = "entity";
+			var groupProjectIds = (output["projectIds"] as JsonArray ?? []).ToArray();
+			affectedEntityIds = StringValues([input["projectId"], output["projectId"], .. groupProjectIds]);
 			affectedEntityKinds = ["project"];
 			resolveScopes = false;
 		}

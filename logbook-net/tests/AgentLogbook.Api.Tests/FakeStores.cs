@@ -112,6 +112,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public StoreScript<IProjectSettingsStore> ProjectSettings { get; } = new();
 
+	public StoreScript<IProjectGroupStore> ProjectGroups { get; } = new();
+
 	public StoreScript<IInstructionStore> Instruction { get; } = new();
 
 	public StoreScript<ITenantAdmin> Tenant { get; } = new();
@@ -131,6 +133,8 @@ internal sealed class FakeStores : ILogbookStores
 	IProspectorSettingsStore ILogbookStores.ProspectorSettings => Settings.Store;
 
 	IProjectSettingsStore ILogbookStores.ProjectSettings => ProjectSettings.Store;
+
+	IProjectGroupStore ILogbookStores.ProjectGroups => ProjectGroups.Store;
 
 	IInstructionStore ILogbookStores.Instructions => Instruction.Store;
 

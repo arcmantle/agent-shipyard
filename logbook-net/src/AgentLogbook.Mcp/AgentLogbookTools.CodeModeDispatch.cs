@@ -29,6 +29,7 @@ internal sealed partial class AgentLogbookTools
 		private readonly SemaphoreSlim instructionRetrieveGate = new(1, 1);
 		private readonly ConcurrentDictionary<string, byte> mintedConfirmationTokens = new(StringComparer.OrdinalIgnoreCase);
 		private readonly HashSet<string> seenInstructionFragments = new(StringComparer.Ordinal);
+		private readonly RepositoryGuidanceBatchState guidanceState = new();
 		private HttpStore? store;
 
 		public void RecordMintedConfirmationToken(string token) =>
@@ -79,7 +80,12 @@ internal sealed partial class AgentLogbookTools
 					seenInstructionFragments.Add(fragment.Key);
 				}
 
-				return instruction;
+				var body = RepositoryGuidanceLoader.AppendGuidance(
+					instruction.Body,
+					scope.WorkspaceRoot,
+					key,
+					guidanceState);
+				return instruction with { Body = body };
 			}
 			finally
 			{
@@ -548,6 +554,12 @@ internal sealed partial class AgentLogbookTools
 					},
 					cancellationToken);
 				return JsonTypes.SerializeToNode(result, Json);
+			}
+
+			case "entities.listProjectGroups":
+			{
+				var store = await context.GetStoreAsync(cancellationToken);
+				return await ListProjectGroupsCoreAsync(store, cancellationToken);
 			}
 
 			// ---- plans (read) ----
@@ -1489,6 +1501,62 @@ internal sealed partial class AgentLogbookTools
 					("lastUpdatedAt", result.LastUpdatedAt));
 			}
 
+			case "entities.createProjectGroup":
+			{
+				var args = RequireObject(arguments, operation);
+				var name = RequireString(args, "name", operation);
+				var description = OptionalString(args, "description", operation);
+				var color = OptionalString(args, "color", operation);
+				var icon = OptionalString(args, "icon", operation);
+				var sortOrder = OptionalInt(args, "sortOrder", operation);
+				var parentGroupId = OptionalString(args, "parentGroupId", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				return await CreateProjectGroupCoreAsync(store, name, description, color, icon, sortOrder, parentGroupId, cancellationToken);
+			}
+
+			case "entities.editProjectGroup":
+			{
+				var args = RequireObject(arguments, operation);
+				var groupId = RequireString(args, "groupId", operation);
+				var name = OptionalString(args, "name", operation);
+				var description = OptionalString(args, "description", operation);
+				var clearDescription = OptionalBool(args, "clearDescription", operation) ?? false;
+				var color = OptionalString(args, "color", operation);
+				var icon = OptionalString(args, "icon", operation);
+				var sortOrder = OptionalInt(args, "sortOrder", operation);
+				var parentGroupId = OptionalString(args, "parentGroupId", operation);
+				var clearParentGroup = OptionalBool(args, "clearParentGroup", operation) ?? false;
+				var store = await context.GetStoreAsync(cancellationToken);
+				return await EditProjectGroupCoreAsync(store, groupId, name, description, clearDescription, color, icon, sortOrder, parentGroupId, clearParentGroup, cancellationToken);
+			}
+
+			case "entities.deleteProjectGroup":
+			{
+				var args = RequireObject(arguments, operation);
+				var groupId = RequireString(args, "groupId", operation);
+				var store = await context.GetStoreAsync(cancellationToken);
+				return await DeleteProjectGroupCoreAsync(store, groupId, cancellationToken);
+			}
+
+			case "entities.assignProjectGroup":
+			{
+				var args = RequireObject(arguments, operation);
+				var groupId = RequireString(args, "groupId", operation);
+				var projectId = OptionalNonEmptyString(args, "projectId", operation);
+				var scope = await context.GetScopeAsync(cancellationToken);
+				var store = await context.GetStoreAsync(cancellationToken);
+				return await AssignProjectGroupCoreAsync(store, scope, groupId, projectId, cancellationToken);
+			}
+
+			case "entities.unassignProjectGroup":
+			{
+				var args = OptionalObject(arguments, operation);
+				var projectId = OptionalNonEmptyString(args, "projectId", operation);
+				var scope = await context.GetScopeAsync(cancellationToken);
+				var store = await context.GetStoreAsync(cancellationToken);
+				return await UnassignProjectGroupCoreAsync(store, scope, projectId, cancellationToken);
+			}
+
 			// ---- plans (write) ----
 			case "plans.confirm":
 			{
@@ -2028,6 +2096,21 @@ internal sealed partial class AgentLogbookTools
 		if (node is not JsonValue value || !value.TryGetValue<int>(out var number) || number <= 0)
 		{
 			throw new ToolInputException($"Invalid {operation} input: {name} must be a positive integer when provided.");
+		}
+
+		return number;
+	}
+
+	private static int? OptionalInt(JsonObject? args, string name, string operation)
+	{
+		if (args is null || !args.TryGetPropertyValue(name, out var node) || node is null)
+		{
+			return null;
+		}
+
+		if (node is not JsonValue value || !value.TryGetValue<int>(out var number))
+		{
+			throw new ToolInputException($"Invalid {operation} input: {name} must be an integer when provided.");
 		}
 
 		return number;

@@ -319,5 +319,54 @@ public static class AgentLogbookMcp
 						ReadOnly = false,
 						Destructive = false,
 					}),
+				McpSchemas.CreateTool(
+					tools.ProjectGroupListAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "project_group_list",
+						Description = "List all tenant-scoped project groups with their ordered member project IDs.",
+						ReadOnly = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.ProjectGroupCreateAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "project_group_create",
+						Description = "Create a tenant-scoped project group with a unique name, optional description, curated color, curated icon, and sort order.",
+						ReadOnly = false,
+					}),
+				McpSchemas.CreateTool(
+					tools.ProjectGroupEditAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "project_group_edit",
+						Description = "Edit an existing tenant-scoped project group's name, description, curated color, curated icon, or sort order.",
+						ReadOnly = false,
+					}),
+				McpSchemas.CreateTool(
+					tools.ProjectGroupDeleteAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "project_group_delete",
+						Description = "Delete a tenant-scoped project group and unassign its member projects without modifying any project.",
+						ReadOnly = false,
+						Destructive = true,
+					}),
+				McpSchemas.CreateTool(
+					tools.ProjectGroupAssignAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "project_group_assign",
+						Description = "Assign a project to a tenant-scoped project group (defaults to the current project when projectId is omitted).",
+						ReadOnly = false,
+					}),
+				McpSchemas.CreateTool(
+					tools.ProjectGroupUnassignAsync,
+					new McpServerToolCreateOptions
+					{
+						Name = "project_group_unassign",
+						Description = "Unassign a project from its project group (defaults to the current project when projectId is omitted).",
+						ReadOnly = false,
+					}),
 		];
 }

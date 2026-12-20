@@ -66,6 +66,7 @@ public sealed class RpcMethodRegistry
 			.AddEntityLifecycleMethods(ResolveAsanaClient)
 			.AddRelationMethods()
 			.AddProjectReadMethods()
+			.AddProjectGroupMethods()
 			.AddPlanEntryMethods()
 			.AddContextMethods()
 			.AddIssueCommentMethods()

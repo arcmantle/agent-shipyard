@@ -121,6 +121,86 @@ public class PostgresMigrationTests
 	}
 
 	[Test]
+	public async Task The_project_groups_migration_upgrades_an_existing_schema_with_tables_constraints_cascades_and_rls()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		var before = new PostgresMigrationChain([.. Current.TakeWhile(migration => migration.Id != PostgresSchemaInitializer.ProjectGroupsId)]);
+		await database.InitializeAsync(before);
+
+		var result = await database.InitializeAsync();
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		await Assert.That(await database.LedgerAsync()).Contains(PostgresSchemaInitializer.ProjectGroupsId);
+		await Assert.That(await database.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_name = 'project_groups' ORDER BY ordinal_position"))
+			.IsEquivalentTo([
+				"tenant_id", "id", "name", "description", "color", "icon", "sort_order", "created_at", "updated_at",
+				"custom_icon_content_type", "custom_icon_bytes", "custom_icon_hash", "parent_group_id",
+			]);
+		await Assert.That(await database.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_name = 'project_group_members' ORDER BY ordinal_position"))
+			.IsEquivalentTo(["tenant_id", "group_id", "project_id", "created_at"]);
+		await Assert.That(await database.ColumnAsync(
+			"SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'project_groups' AND indexdef LIKE 'CREATE UNIQUE INDEX%' ORDER BY indexname"))
+			.IsEquivalentTo(["project_groups_pkey", "project_groups_tenant_name_lower_key"]);
+		await Assert.That(await database.ColumnAsync(
+			"SELECT conname FROM pg_constraint WHERE conrelid = 'project_group_members'::regclass AND contype = 'u'"))
+			.IsEquivalentTo(["project_group_members_tenant_project_key"]);
+		await Assert.That(await database.ColumnAsync(
+			"SELECT conname || ':' || confdeltype::text FROM pg_constraint WHERE conrelid = 'project_group_members'::regclass AND contype = 'f' ORDER BY conname"))
+			.IsEquivalentTo([
+				"project_group_members_tenant_id_group_id_fkey:c",
+				"project_group_members_tenant_id_project_id_fkey:c",
+			]);
+	}
+
+	[Test]
+	public async Task The_project_group_custom_icons_migration_upgrades_existing_groups_with_null_icon_columns()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		var before = new PostgresMigrationChain([.. Current.TakeWhile(migration => migration.Id != PostgresSchemaInitializer.ProjectGroupCustomIconsId)]);
+		await database.InitializeAsync(before);
+		await database.ExecuteAsync(
+			"""
+			INSERT INTO project_groups (tenant_id, id, name, description, color, icon, sort_order, created_at, updated_at)
+			VALUES ('tenant-old', '11111111-1111-4111-8111-111111111111', 'Shipyard', NULL, 'blue', 'ship', 1, '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z')
+			""");
+
+		var result = await database.InitializeAsync();
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		await Assert.That(await database.LedgerAsync()).Contains(PostgresSchemaInitializer.ProjectGroupCustomIconsId);
+		await Assert.That(await database.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_name = 'project_groups' AND column_name LIKE 'custom_icon_%' ORDER BY ordinal_position"))
+			.IsEquivalentTo(["custom_icon_content_type", "custom_icon_bytes", "custom_icon_hash"]);
+		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM project_groups WHERE custom_icon_content_type IS NULL AND custom_icon_bytes IS NULL AND custom_icon_hash IS NULL"))
+			.IsEqualTo(1L);
+	}
+
+	[Test]
+	public async Task The_nested_project_groups_migration_upgrades_existing_groups_with_null_parent_group_id_and_constraints()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		var before = new PostgresMigrationChain([.. Current.TakeWhile(migration => migration.Id != PostgresSchemaInitializer.NestedProjectGroupsId)]);
+		await database.InitializeAsync(before);
+		await database.ExecuteAsync(
+			"""
+			INSERT INTO project_groups (tenant_id, id, name, description, color, icon, sort_order, created_at, updated_at)
+			VALUES ('tenant-old', '11111111-1111-4111-8111-111111111111', 'Shipyard', NULL, 'blue', 'ship', 1, '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z')
+			""");
+
+		var result = await database.InitializeAsync();
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		await Assert.That(await database.LedgerAsync()).Contains(PostgresSchemaInitializer.NestedProjectGroupsId);
+		await Assert.That(await database.ScalarAsync<long>("SELECT count(*) FROM project_groups WHERE parent_group_id IS NULL"))
+			.IsEqualTo(1L);
+		await Assert.That(await database.ColumnAsync(
+			"SELECT conname || ':' || confdeltype::text FROM pg_constraint WHERE conrelid = 'project_groups'::regclass AND contype = 'f' ORDER BY conname"))
+			.IsEquivalentTo(["project_groups_tenant_id_parent_group_id_fkey:n"]);
+		await Assert.That(await database.ColumnAsync(
+			"SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'project_groups' AND indexname = 'project_groups_tenant_parent_idx'"))
+			.IsEquivalentTo(["project_groups_tenant_parent_idx"]);
+	}
+
+	[Test]
 	public async Task An_upgrade_from_a_middle_ledger_applies_only_the_missing_migrations()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();

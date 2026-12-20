@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage;
 
@@ -179,5 +180,73 @@ public class ToolCommandTests
 
 		await Assert.That(missingCode.Exit).IsEqualTo(1);
 		await Assert.That(missingCode.Err).Contains("code");
+	}
+
+	[Test]
+	public async Task Project_group_tools_run_through_alog_tool_with_matching_validation_and_JSON_contract()
+	{
+		var parentId = "11111111-1111-4111-8111-111111111111";
+		var created = new ProjectGroupRecord(
+			"group-1", "Shipyard", "Umbrella", "blue", "ship", 1, [], Fixtures.Timestamp, Fixtures.Timestamp, ParentGroupId: parentId);
+		var edited = created with { Name = "Shipyard Core", Color = "teal", Icon = "anchor", SortOrder = 2, ParentGroupId = null };
+		var assigned = edited with { ProjectIds = ["test-project"] };
+
+		var stores = new ScriptedStores();
+		stores.ProjectGroupScript
+			.On(nameof(IProjectGroupStore.ListAsync), _ => new[] { assigned })
+			.On(nameof(IProjectGroupStore.CreateAsync), _ => created)
+			.On(nameof(IProjectGroupStore.EditAsync), _ => edited)
+			.On(nameof(IProjectGroupStore.AssignProjectAsync), _ => assigned)
+			.On(nameof(IProjectGroupStore.UnassignProjectAsync), _ => true)
+			.On(nameof(IProjectGroupStore.DeleteAsync), _ => true);
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		var workspace = NewWorkspace();
+
+		var listTools = await RunAsync(workspace, host.Environment, "", "tool", "--list");
+		await Assert.That(listTools.Exit).IsEqualTo(0);
+		var toolNames = listTools.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')[0]).ToArray();
+		await Assert.That(toolNames)
+			.Contains("project_group_list")
+			.And.Contains("project_group_create")
+			.And.Contains("project_group_edit")
+			.And.Contains("project_group_delete")
+			.And.Contains("project_group_assign")
+			.And.Contains("project_group_unassign");
+
+		var createSchema = await RunAsync(workspace, host.Environment, "", "tool", "project_group_create", "--schema");
+		await Assert.That(createSchema.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(createSchema.Out).GetProperty("required").EnumerateArray().Select(item => item.GetString())).Contains("name");
+
+		var createRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_create", """{"name":"Shipyard","description":"Umbrella","color":"blue","icon":"ship","sortOrder":1,"parentGroupId":"11111111-1111-4111-8111-111111111111"}""");
+		var editRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_edit", """{"groupId":"group-1","name":"Shipyard Core","color":"teal","icon":"anchor","sortOrder":2,"clearParentGroup":true}""");
+		var assignRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_assign", """{"groupId":"group-1"}""");
+		var listRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_list");
+		var unassignRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_unassign");
+		var deleteRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_delete", """{"groupId":"group-1"}""");
+		var invalidColorRes = await RunAsync(workspace, host.Environment, "", "tool", "project_group_create", """{"name":"Bad","color":"neon-pink"}""");
+
+		await Assert.That(createRes.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(createRes.Out).GetProperty("group").GetProperty("name").GetString()).IsEqualTo("Shipyard");
+
+		await Assert.That(editRes.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(editRes.Out).GetProperty("group").GetProperty("name").GetString()).IsEqualTo("Shipyard Core");
+
+		await Assert.That(assignRes.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(assignRes.Out).GetProperty("group").GetProperty("projectIds")[0].GetString()).IsEqualTo("test-project");
+
+		await Assert.That(listRes.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(listRes.Out).GetProperty("groups")[0].GetProperty("id").GetString()).IsEqualTo("group-1");
+
+		await Assert.That(unassignRes.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(unassignRes.Out).GetProperty("projectId").GetString()).IsEqualTo("test-project");
+		await Assert.That(JsonElement.Parse(unassignRes.Out).GetProperty("removed").GetBoolean()).IsTrue();
+
+		await Assert.That(deleteRes.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(deleteRes.Out).GetProperty("groupId").GetString()).IsEqualTo("group-1");
+		await Assert.That(JsonElement.Parse(deleteRes.Out).GetProperty("removed").GetBoolean()).IsTrue();
+
+		await Assert.That(invalidColorRes.Exit).IsEqualTo(1);
+		await Assert.That(invalidColorRes.Err).Contains("Unsupported project group color");
 	}
 }

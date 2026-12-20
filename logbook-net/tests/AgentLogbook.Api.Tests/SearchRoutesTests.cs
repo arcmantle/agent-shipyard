@@ -58,7 +58,31 @@ public class SearchRoutesTests
 
 		var request = (SearchRequest)stores.Entity.Single("SearchAsync").Arguments[2]!;
 		await Assert.That(request.CurrentProject).IsTrue();
+		await Assert.That(request.CurrentGroup).IsFalse();
 		await Assert.That(request.ProjectId).IsEqualTo("p-1");
+	}
+
+	[Test]
+	public async Task A_current_group_scope_uses_the_project_parameter_as_the_project_ID_on_HTTP_and_RPC()
+	{
+		var stores = Store();
+		await using var host = await TestApi.StartAsync(stores, "search-user");
+		using var client = new HttpClient { BaseAddress = host.Url };
+
+		using var missingProject = await client.GetAsync("/api/search?query=zebra&scope=current-group");
+		await client.GetStringAsync("/api/search?query=zebra&scope=current-group&project=p-1");
+		await TestApi.ResultAsync(host, "search", new { query = "zebra", scope = new { type = "current-group", projectId = "p-2" } });
+
+		await Assert.That(missingProject.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+		await Assert.That(await missingProject.Content.ReadAsStringAsync()).IsEqualTo("Invalid search request.");
+		var requests = stores.Entity.CallsTo("SearchAsync").Select(call => (SearchRequest)call.Arguments[2]!).ToList();
+		await Assert.That(requests).Count().IsEqualTo(2);
+		await Assert.That(requests[0].CurrentProject).IsFalse();
+		await Assert.That(requests[0].CurrentGroup).IsTrue();
+		await Assert.That(requests[0].ProjectId).IsEqualTo("p-1");
+		await Assert.That(requests[1].CurrentProject).IsFalse();
+		await Assert.That(requests[1].CurrentGroup).IsTrue();
+		await Assert.That(requests[1].ProjectId).IsEqualTo("p-2");
 	}
 
 	[Test]

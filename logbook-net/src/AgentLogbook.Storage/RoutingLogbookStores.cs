@@ -36,6 +36,7 @@ public sealed class RoutingLogbookStores : ILogbookStores
 	public IWorkspaceInitializer Workspaces => Current().Workspaces;
 	public IProspectorSettingsStore ProspectorSettings => Current().ProspectorSettings;
 	public IProjectSettingsStore ProjectSettings => Current().ProjectSettings;
+	public IProjectGroupStore ProjectGroups => Current().ProjectGroups;
 	public IInstructionStore Instructions => Current().Instructions;
 	public ITenantAdmin Tenants => Current().Tenants;
 	public IOrchestrationStore Orchestrations => Current().Orchestrations;

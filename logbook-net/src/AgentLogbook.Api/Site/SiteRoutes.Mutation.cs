@@ -85,15 +85,20 @@ internal static partial class SiteRoutes
 		}
 
 		var project = Trimmed(query["project"]);
+		var eventProject = ProjectChangeEvents.IsTenantWideMethod(method) ? null : project;
 		var scope = new ProjectChangeEvents.RpcScope(identity, project, stores, registry, context.RequestAborted);
 		var parameters = request!["params"];
 		try
 		{
-			var before = await ProjectChangeEvents.CaptureAsync(scope, method, parameters, null, correlationId, project);
+			var before = await ProjectChangeEvents.CaptureAsync(scope, method, parameters, null, correlationId, eventProject);
 			var written = await scope.CallAsync(method, parameters?.DeepClone());
-			var after = await ProjectChangeEvents.CaptureAsync(scope, method, parameters, written, correlationId, project);
+			var after = await ProjectChangeEvents.CaptureAsync(scope, method, parameters, written, correlationId, eventProject);
 			var changeEvent = ProjectChangeEvents.Merge(before, after);
-			changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+			if (ProjectChangeEvents.ShouldPublish(method, written))
+			{
+				changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+			}
+
 			return Json(new JsonObject { ["event"] = changeEvent, ["result"] = written });
 		}
 		catch (RpcDomainException exception)

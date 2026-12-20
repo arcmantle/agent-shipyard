@@ -1,7 +1,7 @@
 
-import type { AsanaBoardInfo, AsanaProjectSettings, AsanaSectionInfo, ClearProjectSettingsProviderSiteRequest, ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, ExternalTrackerBoardsResult, ExternalTrackerCredentialStatusResult, ExternalTrackerInitiativeSiteRequest, ExternalTrackerLinkRecord, ExternalTrackerLinkResult, ExternalTrackerLinkShowResult, ExternalTrackerLinkSiteRequest, ExternalTrackerProgressPreviewResult, ExternalTrackerProgressPushResult, ExternalTrackerPushToBoardResult, ExternalTrackerPushToBoardSiteRequest, ExternalTrackerSectionsResult, ExternalTrackerUnlinkResult, ExternalTrackerVerifiedTask, InitiativeProgressSummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, ProgressSummaryCounts, ProgressSummaryIssue, ProjectExternalTrackersSettings, ProjectSettingsDocument, ProjectSettingsRecord, Relation, SetProjectSettingsAsanaSiteRequest, StopOrchestrationRunSiteRequest, UserDirectoryEntry } from "./contract.js";
+import type { AsanaBoardInfo, AsanaProjectSettings, AsanaSectionInfo, AssignProjectGroupRpcRequest, ClearProjectSettingsProviderSiteRequest, ContextDetails, ContextRecord, ContextTermRecord, CreateProjectGroupRpcRequest, DeleteProjectGroupMutationResponse, DeleteProjectGroupRpcRequest, EditProjectGroupRpcRequest, Entity, EntitySummary, ExternalTrackerBoardsResult, ExternalTrackerCredentialStatusResult, ExternalTrackerInitiativeSiteRequest, ExternalTrackerLinkRecord, ExternalTrackerLinkResult, ExternalTrackerLinkShowResult, ExternalTrackerLinkSiteRequest, ExternalTrackerProgressPreviewResult, ExternalTrackerProgressPushResult, ExternalTrackerPushToBoardResult, ExternalTrackerPushToBoardSiteRequest, ExternalTrackerSectionsResult, ExternalTrackerUnlinkResult, ExternalTrackerVerifiedTask, InitiativeProgressSummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, ProgressSummaryCounts, ProgressSummaryIssue, ProjectExternalTrackersSettings, ProjectGroupMutationResponse, ProjectGroupRecord, ProjectGroupsResponse, ProjectSettingsDocument, ProjectSettingsRecord, Relation, SetProjectSettingsAsanaSiteRequest, StopOrchestrationRunSiteRequest, UnassignProjectGroupMutationResponse, UnassignProjectGroupRpcRequest, UserDirectoryEntry } from "./contract.js";
 
-export type { AsanaBoardInfo, AsanaProjectSettings, AsanaSectionInfo, ClearProjectSettingsProviderSiteRequest, ContextDetails, ContextRecord, ContextTermRecord, Entity, EntitySummary, ExternalTrackerBoardsResult, ExternalTrackerCredentialStatusResult, ExternalTrackerInitiativeSiteRequest, ExternalTrackerLinkRecord, ExternalTrackerLinkResult, ExternalTrackerLinkShowResult, ExternalTrackerLinkSiteRequest, ExternalTrackerProgressPreviewResult, ExternalTrackerProgressPushResult, ExternalTrackerPushToBoardResult, ExternalTrackerPushToBoardSiteRequest, ExternalTrackerSectionsResult, ExternalTrackerUnlinkResult, ExternalTrackerVerifiedTask, InitiativeProgressSummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, ProgressSummaryCounts, ProgressSummaryIssue, ProjectExternalTrackersSettings, ProjectSettingsDocument, ProjectSettingsRecord, Relation, SetProjectSettingsAsanaSiteRequest, StopOrchestrationRunSiteRequest, UserDirectoryEntry };
+export type { AsanaBoardInfo, AsanaProjectSettings, AsanaSectionInfo, AssignProjectGroupRpcRequest, ClearProjectSettingsProviderSiteRequest, ContextDetails, ContextRecord, ContextTermRecord, CreateProjectGroupRpcRequest, DeleteProjectGroupMutationResponse, DeleteProjectGroupRpcRequest, EditProjectGroupRpcRequest, Entity, EntitySummary, ExternalTrackerBoardsResult, ExternalTrackerCredentialStatusResult, ExternalTrackerInitiativeSiteRequest, ExternalTrackerLinkRecord, ExternalTrackerLinkResult, ExternalTrackerLinkShowResult, ExternalTrackerLinkSiteRequest, ExternalTrackerProgressPreviewResult, ExternalTrackerProgressPushResult, ExternalTrackerPushToBoardResult, ExternalTrackerPushToBoardSiteRequest, ExternalTrackerSectionsResult, ExternalTrackerUnlinkResult, ExternalTrackerVerifiedTask, InitiativeProgressSummary, InitiativeRollup, IssueComment, IssueCommentPage, OrchestrationRunRecord, OrchestrationRunsResponse, OrchestrationStopResponse, OrchestrationSubRunRecord, PlanEntry, PlanEntryPage, ProgressSummaryCounts, ProgressSummaryIssue, ProjectExternalTrackersSettings, ProjectGroupMutationResponse, ProjectGroupRecord, ProjectGroupsResponse, ProjectSettingsDocument, ProjectSettingsRecord, Relation, SetProjectSettingsAsanaSiteRequest, StopOrchestrationRunSiteRequest, UnassignProjectGroupMutationResponse, UnassignProjectGroupRpcRequest, UserDirectoryEntry };
 
 export type InitiativeOrchestrationBadgeKind = "orchestrating" | "blocked" | "stale";
 
@@ -136,17 +136,79 @@ export type SiteConfig = {
 	localEditor?: boolean;
 };
 
+export const PROJECT_GROUP_COLORS = [
+	"slate",
+	"blue",
+	"indigo",
+	"violet",
+	"purple",
+	"pink",
+	"rose",
+	"red",
+	"orange",
+	"amber",
+	"yellow",
+	"lime",
+	"green",
+	"emerald",
+	"teal",
+	"cyan",
+	"sky"
+] as const;
+
+export type ProjectGroupColorToken = (typeof PROJECT_GROUP_COLORS)[number];
+
+export const DEFAULT_PROJECT_GROUP_COLOR: ProjectGroupColorToken = "slate";
+
+export const PROJECT_GROUP_ICON_MAX_BYTES = 1024 * 1024;
+
+export const PROJECT_GROUP_ICON_MIME_TYPES = [
+	"image/png",
+	"image/jpeg",
+	"image/webp",
+	"image/gif",
+	"image/avif"
+] as const;
+
+export const PROJECT_GROUP_ICON_ACCEPT = PROJECT_GROUP_ICON_MIME_TYPES.join(",");
+
+export function buildProjectGroupIconUrl(
+	groupId: string,
+	customIconHash?: string | null,
+	tenantId?: string | null
+): string | null {
+	const hash = customIconHash?.trim() ?? "";
+	if (!hash) {
+		return null;
+	}
+	const query = new URLSearchParams();
+	query.set("v", hash);
+	if (tenantId) {
+		query.set("tenant", tenantId);
+	}
+	return `/api/project-groups/${encodeURIComponent(groupId)}/icon?${query.toString()}`;
+}
+
+export function normalizeProjectGroupColor(color?: string | null): ProjectGroupColorToken {
+	const normalized = color?.trim().toLowerCase() ?? "";
+	return (PROJECT_GROUP_COLORS as readonly string[]).includes(normalized)
+		? (normalized as ProjectGroupColorToken)
+		: DEFAULT_PROJECT_GROUP_COLOR;
+}
+
 export type ProjectRollup = {
 	project: Entity;
 	epicCount: number;
 	initiativeCount: number;
 	completedInitiativeCount: number;
+	groupId?: string | null;
 };
 
 export type ProjectDiscovery =
 	| {
 			kind: "available";
 			projects: ProjectRollup[];
+			groups?: ProjectGroupRecord[] | null;
 	  }
 	| {
 			kind: "unavailable";

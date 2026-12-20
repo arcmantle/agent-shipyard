@@ -19,7 +19,7 @@ internal static partial class SiteRoutes
 
 		mapRead("/api/search/capability", new SiteOperation("Reads whether search is available.", typeof(SearchCapability), [typeof(SiteUnsupported)], []), async site => Json(await site.CallAsync(SearchRpc.CapabilityMethod, null, withProject: false)), Unsupported);
 
-		mapRead("/api/search", new SiteOperation("Searches the tenant.", typeof(SearchResponse), [typeof(SiteUnsupported)], [new("query", true), new("scope", true, "all-projects or current-project."), new("project", false, "Required when the scope is current-project."), new("sourceTypes", false, "A comma-separated list."), new("limit", false)]), async site =>
+		mapRead("/api/search", new SiteOperation("Searches the tenant.", typeof(SearchResponse), [typeof(SiteUnsupported)], [new("query", true), new("scope", true, "all-projects, current-project, or current-group."), new("project", false, "Required when the scope is current-project or current-group."), new("sourceTypes", false, "A comma-separated list."), new("limit", false)]), async site =>
 		{
 			var request = ParseSearchRequest(site.Query);
 			return request is null
@@ -46,9 +46,9 @@ internal static partial class SiteRoutes
 		{
 			scopeObject = new JsonObject { ["type"] = "all-projects" };
 		}
-		else if (scope == "current-project" && projectId is not null)
+		else if ((scope == "current-project" || scope == "current-group") && projectId is not null)
 		{
-			scopeObject = new JsonObject { ["projectId"] = projectId, ["type"] = "current-project" };
+			scopeObject = new JsonObject { ["projectId"] = projectId, ["type"] = scope };
 		}
 		else
 		{

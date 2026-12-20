@@ -17,8 +17,9 @@ internal sealed partial class AgentLogbookTools
 		McpServer server,
 		string key,
 		HashSet<string>? seenFragments,
+		RepositoryGuidanceBatchState? guidanceState,
 		CancellationToken cancellationToken) =>
-		RunInstructionToolAsync(server, "Instruction retrieve failed.", async (store, _) =>
+		RunInstructionToolAsync(server, "Instruction retrieve failed.", async (store, scope) =>
 		{
 			RequireInstructionText(key);
 			var omit = seenFragments is { Count: > 0 } ? seenFragments.ToArray() : null;
@@ -31,7 +32,8 @@ internal sealed partial class AgentLogbookTools
 				}
 			}
 
-			return MarkdownResult(instruction.Body, new JsonObject { ["version"] = instruction.Version }, "instruction_retrieve", key);
+			var body = RepositoryGuidanceLoader.AppendGuidance(instruction.Body, scope.WorkspaceRoot, key, guidanceState);
+			return MarkdownResult(body, new JsonObject { ["version"] = instruction.Version }, "instruction_retrieve", key);
 		}, cancellationToken);
 
 	/// <summary>Reads the source of an instruction without a write: the comparison with the default, the dependencies, or a preview of pending changes.</summary>

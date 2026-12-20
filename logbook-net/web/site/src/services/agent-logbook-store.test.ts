@@ -366,6 +366,98 @@ describe("global search request lifecycle", () => {
 		);
 	});
 
+	it("searches current-group when the active project belongs to a group and falls back to current-project when ungrouped", async () => {
+		vi.useFakeTimers();
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		store.selectedProjectId.set("PROJ1");
+		const project1 = {
+			id: "PROJ1",
+			kind: "project" as const,
+			reference: "PRJ_1",
+			revision: 1,
+			shortReference: "PRJ_1",
+			status: "active",
+			title: "Logbook",
+			updatedAt: "2026-04-01T00:00:00.000Z"
+		};
+		const project2 = {
+			...project1,
+			id: "PROJ2",
+			reference: "PRJ_2",
+			shortReference: "PRJ_2",
+			title: "Wayfinder"
+		};
+		store.projectDiscovery.set({
+			groups: [{
+				color: "teal",
+				createdAt: "2026-04-01T00:00:00.000Z",
+				description: null,
+				icon: "layers",
+				id: "grp-shipyard",
+				name: "Shipyard",
+				projectIds: ["PROJ1"],
+				sortOrder: 0,
+				tenantId: "demo",
+				updatedAt: "2026-04-01T00:00:00.000Z"
+			}],
+			kind: "available",
+			projects: [
+				{ completedInitiativeCount: 0, epicCount: 0, groupId: "grp-shipyard", initiativeCount: 1, project: project1 },
+				{ completedInitiativeCount: 0, epicCount: 0, groupId: null, initiativeCount: 1, project: project2 }
+			]
+		});
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async () => new Response(JSON.stringify({ results: [], state: "available" }), { status: 200 }));
+
+		expect(store.currentProjectGroup.get()?.id).toBe("grp-shipyard");
+		store.setGlobalSearchScope("current-group");
+		store.setGlobalSearchQuery("planning");
+		await vi.advanceTimersByTimeAsync(150);
+
+		expect(store.globalSearchScope.get()).toBe("current-group");
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			expect.stringContaining("/api/search?tenant=demo&project=PROJ1&query=planning&scope=current-group"),
+			expect.objectContaining({ cache: "no-store" })
+		);
+
+		// When the project leaves its group, scope falls back safely to current-project.
+		store.projectDiscovery.set({
+			groups: [{
+				color: "teal",
+				createdAt: "2026-04-01T00:00:00.000Z",
+				description: null,
+				icon: "layers",
+				id: "grp-shipyard",
+				name: "Shipyard",
+				projectIds: [],
+				sortOrder: 0,
+				tenantId: "demo",
+				updatedAt: "2026-04-01T00:00:00.000Z"
+			}],
+			kind: "available",
+			projects: [
+				{ completedInitiativeCount: 0, epicCount: 0, groupId: null, initiativeCount: 1, project: project1 },
+				{ completedInitiativeCount: 0, epicCount: 0, groupId: null, initiativeCount: 1, project: project2 }
+			]
+		});
+		expect(store.currentProjectGroup.get()).toBeNull();
+		expect(store.effectiveGlobalSearchScope.get()).toBe("current-project");
+
+		store.setGlobalSearchQuery("after-leave");
+		await vi.advanceTimersByTimeAsync(150);
+		expect(store.globalSearchScope.get()).toBe("current-project");
+		expect(fetchMock).toHaveBeenLastCalledWith(
+			expect.stringContaining("/api/search?tenant=demo&project=PROJ1&query=after-leave&scope=current-project"),
+			expect.objectContaining({ cache: "no-store" })
+		);
+
+		// Selecting current-group while ungrouped falls back to current-project.
+		store.setGlobalSearchScope("current-group");
+		expect(store.globalSearchScope.get()).toBe("current-project");
+	});
+
 	it("keeps the last valid results when a later query has a parse error", async () => {
 		vi.useFakeTimers();
 		const store = new AgentLogbookStore();
@@ -4114,6 +4206,354 @@ describe("live orchestration state and SSE refresh", () => {
 		expect(store.formatElapsedDuration("2026-12-16T15:00:00.000Z", "2026-12-16T15:00:45.000Z")).toBe("45s");
 		expect(store.formatElapsedDuration("2026-12-16T15:00:00.000Z", "2026-12-16T15:04:12.000Z")).toBe("4m 12s");
 		expect(store.formatElapsedDuration("2026-12-16T15:00:00.000Z", "2026-12-16T16:15:00.000Z")).toBe("1h 15m");
+	});
+
+	it("tracks project groups and expanded group IDs from discovery", () => {
+		const store = new AgentLogbookStore();
+		store.projectDiscovery.set({
+			kind: "available",
+			projects: [],
+			groups: [
+				{
+					id: "grp-b",
+					name: "Beta",
+					description: null,
+					color: "blue",
+					icon: "ship",
+					sortOrder: 20,
+					projectIds: [],
+					createdAt: "2026-12-20T09:00:00.000Z",
+					updatedAt: "2026-12-20T09:00:00.000Z"
+				},
+				{
+					id: "grp-a",
+					name: "Alpha",
+					description: "Core tools",
+					color: "teal",
+					icon: "layers",
+					sortOrder: 10,
+					projectIds: ["PROJ1"],
+					createdAt: "2026-12-20T09:00:00.000Z",
+					updatedAt: "2026-12-20T09:00:00.000Z"
+				}
+			]
+		});
+
+		expect(store.projectGroups.get().map((group) => group.id)).toEqual(["grp-a", "grp-b"]);
+		expect(store.isProjectGroupExpanded("grp-a")).toBe(false);
+
+		store.toggleProjectGroupExpanded("grp-a");
+		expect(store.isProjectGroupExpanded("grp-a")).toBe(true);
+
+		store.toggleProjectGroupExpanded("grp-a");
+		expect(store.isProjectGroupExpanded("grp-a")).toBe(false);
+	});
+
+	it("calls project group create, edit, assign, unassign, reorder, and delete APIs and refreshes discovery", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		const project = makeEntity({ id: "PROJ1", kind: "project", title: "Logbook" });
+		let groups = [
+			{
+				id: "grp-1",
+				name: "Shipyard",
+				description: "Umbrella",
+				color: "blue",
+				icon: "ship",
+				sortOrder: 0,
+				projectIds: [] as string[],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			}
+		];
+		const calls: Array<{ url: string; body: unknown }> = [];
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+			calls.push({ url, body });
+
+			if (url.startsWith("/api/project-groups/create")) {
+				const created = {
+					id: "grp-2",
+					name: body.name,
+					description: body.description ?? null,
+					color: body.color ?? "slate",
+					icon: body.icon ?? "layers",
+					sortOrder: body.sortOrder ?? 0,
+					projectIds: [],
+					createdAt: "2026-12-20T09:05:00.000Z",
+					updatedAt: "2026-12-20T09:05:00.000Z"
+				};
+				groups = [...groups, created];
+				return new Response(JSON.stringify({ result: created }), { status: 200 });
+			}
+			if (url.startsWith("/api/project-groups/edit")) {
+				groups = groups.map((g) => g.id === body.groupId ? {
+					...g,
+					name: body.name ?? g.name,
+					description: body.clearDescription ? null : (body.description ?? g.description),
+					color: body.color ?? g.color,
+					icon: body.icon ?? g.icon,
+					sortOrder: body.sortOrder ?? g.sortOrder
+				} : g);
+				const updated = groups.find((g) => g.id === body.groupId)!;
+				return new Response(JSON.stringify({ result: updated }), { status: 200 });
+			}
+			if (url.startsWith("/api/project-groups/assign")) {
+				groups = groups.map((g) => ({
+					...g,
+					projectIds: g.id === body.groupId
+						? [...new Set([...g.projectIds, body.projectId])]
+						: g.projectIds.filter((id) => id !== body.projectId)
+				}));
+				const updated = groups.find((g) => g.id === body.groupId)!;
+				return new Response(JSON.stringify({ result: updated }), { status: 200 });
+			}
+			if (url.startsWith("/api/project-groups/unassign")) {
+				groups = groups.map((g) => ({
+					...g,
+					projectIds: g.projectIds.filter((id) => id !== body.projectId)
+				}));
+				return new Response(JSON.stringify({ result: { projectId: body.projectId, removed: true } }), { status: 200 });
+			}
+			if (url.startsWith("/api/project-groups/delete")) {
+				groups = groups.filter((g) => g.id !== body.groupId);
+				return new Response(JSON.stringify({ result: { groupId: body.groupId, removed: true } }), { status: 200 });
+			}
+			if (url.startsWith("/api/projects")) {
+				const assignedGroup = groups.find((g) => g.projectIds.includes(project.id));
+				return new Response(JSON.stringify({
+					kind: "available",
+					groups,
+					projects: [{ completedInitiativeCount: 0, epicCount: 1, initiativeCount: 1, project, groupId: assignedGroup?.id ?? null }]
+				}), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+
+		const created = await store.createProjectGroup({ name: "Platform", color: "teal", icon: "anchor", sortOrder: 0 });
+		expect(created.id).toBe("grp-2");
+		expect(store.projectGroups.get().map((g) => g.id)).toEqual(["grp-2", "grp-1"]);
+
+		await store.editProjectGroup({ groupId: "grp-2", name: "Platform Core", clearDescription: true, color: "indigo", icon: "rocket", sortOrder: 5 });
+		expect(store.projectGroups.get().find((g) => g.id === "grp-2")?.name).toBe("Platform Core");
+
+		await store.assignProjectToGroup("grp-2", "PROJ1");
+		expect(store.projectGroups.get().find((g) => g.id === "grp-2")?.projectIds).toEqual(["PROJ1"]);
+
+		await store.unassignProjectFromGroup("PROJ1");
+		expect(store.projectGroups.get().find((g) => g.id === "grp-2")?.projectIds).toEqual([]);
+
+		// Reorder grp-2 up (currently second after grp-1 with sortOrder 0 vs 5)
+		await store.reorderProjectGroup("grp-2", "up");
+		expect(store.projectGroups.get().map((g) => g.id)).toEqual(["grp-2", "grp-1"]);
+
+		store.toggleProjectGroupExpanded("grp-2");
+		expect(store.isProjectGroupExpanded("grp-2")).toBe(true);
+
+		await store.deleteProjectGroup("grp-2");
+		expect(store.projectGroups.get().map((g) => g.id)).toEqual(["grp-1"]);
+		expect(store.isProjectGroupExpanded("grp-2")).toBe(false);
+
+		expect(calls.some((c) => c.url.startsWith("/api/project-groups/create"))).toBe(true);
+		expect(calls.some((c) => c.url.startsWith("/api/project-groups/edit"))).toBe(true);
+		expect(calls.some((c) => c.url.startsWith("/api/project-groups/assign"))).toBe(true);
+		expect(calls.some((c) => c.url.startsWith("/api/project-groups/unassign"))).toBe(true);
+		expect(calls.some((c) => c.url.startsWith("/api/project-groups/delete"))).toBe(true);
+		fetchMock.mockRestore();
+	});
+
+	it("supports parentGroupId and clearParentGroup on create/edit and reorders only within sibling groups", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		let groups: ProjectGroupRecord[] = [
+			{
+				id: "grp-root-1",
+				name: "Root A",
+				description: null,
+				color: "blue",
+				icon: "ship",
+				sortOrder: 0,
+				parentGroupId: null,
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			},
+			{
+				id: "grp-root-2",
+				name: "Root B",
+				description: null,
+				color: "teal",
+				icon: "layers",
+				sortOrder: 10,
+				parentGroupId: null,
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			},
+			{
+				id: "grp-child-1",
+				name: "Child 1",
+				description: null,
+				color: "amber",
+				icon: "server",
+				sortOrder: 0,
+				parentGroupId: "grp-root-1",
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			},
+			{
+				id: "grp-child-2",
+				name: "Child 2",
+				description: null,
+				color: "emerald",
+				icon: "rocket",
+				sortOrder: 10,
+				parentGroupId: "grp-root-1",
+				projectIds: [],
+				createdAt: "2026-12-20T09:00:00.000Z",
+				updatedAt: "2026-12-20T09:00:00.000Z"
+			}
+		];
+		const editPayloads: Array<Record<string, unknown>> = [];
+		const createPayloads: Array<Record<string, unknown>> = [];
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+			if (url.startsWith("/api/project-groups/create") && body) {
+				createPayloads.push(body);
+				const created: ProjectGroupRecord = {
+					id: "grp-child-3",
+					name: String(body.name),
+					description: null,
+					color: "slate",
+					icon: "layers",
+					sortOrder: Number(body.sortOrder ?? 20),
+					parentGroupId: (body.parentGroupId as string | null | undefined) ?? null,
+					projectIds: [],
+					createdAt: "2026-12-20T09:05:00.000Z",
+					updatedAt: "2026-12-20T09:05:00.000Z"
+				};
+				groups = [...groups, created];
+				return new Response(JSON.stringify({ result: created }), { status: 200 });
+			}
+			if (url.startsWith("/api/project-groups/edit") && body) {
+				editPayloads.push(body);
+				groups = groups.map((g) => g.id === body.groupId ? {
+					...g,
+					sortOrder: typeof body.sortOrder === "number" ? body.sortOrder : g.sortOrder,
+					parentGroupId: body.clearParentGroup
+						? null
+						: (body.parentGroupId !== undefined ? (body.parentGroupId as string | null) : g.parentGroupId)
+				} : g);
+				const updated = groups.find((g) => g.id === body.groupId)!;
+				return new Response(JSON.stringify({ result: updated }), { status: 200 });
+			}
+			if (url.startsWith("/api/projects")) {
+				return new Response(JSON.stringify({ kind: "available", groups, projects: [] }), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+
+		await store.createProjectGroup({ name: "Child 3", parentGroupId: "grp-root-1", sortOrder: 20 });
+		expect(createPayloads[0]).toEqual({ name: "Child 3", parentGroupId: "grp-root-1", sortOrder: 20 });
+
+		// Reorder Child 2 up within grp-root-1 siblings: must not touch Root A or Root B.
+		await store.reorderProjectGroup("grp-child-2", "up");
+		expect(editPayloads.map((p) => p.groupId)).toEqual(["grp-child-2", "grp-child-1"]);
+		expect(editPayloads.some((p) => p.groupId === "grp-root-1" || p.groupId === "grp-root-2")).toBe(false);
+
+		// Clear parentGroupId on Child 3 to promote it to top-level.
+		editPayloads.length = 0;
+		await store.editProjectGroup({ groupId: "grp-child-3", clearParentGroup: true });
+		expect(editPayloads[0]).toEqual({ groupId: "grp-child-3", clearParentGroup: true });
+		expect(store.projectGroups.get().find((g) => g.id === "grp-child-3")?.parentGroupId).toBeNull();
+
+		fetchMock.mockRestore();
+	});
+
+	it("surfaces server error messages when a project group mutation fails", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+			new Response(JSON.stringify({ error: 'A project group named "Shipyard" already exists.' }), { status: 400 })
+		);
+
+		await expect(store.createProjectGroup({ name: "Shipyard" })).rejects.toThrow('A project group named "Shipyard" already exists.');
+		fetchMock.mockRestore();
+	});
+
+	it("builds custom icon URLs and uploads or deletes project group custom icons with discovery refresh", async () => {
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+		const project = makeEntity({ id: "PROJ1", kind: "project", title: "Logbook" });
+		let group: ProjectGroupRecord = {
+			id: "grp-1",
+			name: "Shipyard",
+			description: "Umbrella",
+			color: "blue",
+			icon: "ship",
+			customIconHash: null,
+			sortOrder: 0,
+			projectIds: ["PROJ1"],
+			createdAt: "2026-12-20T09:00:00.000Z",
+			updatedAt: "2026-12-20T09:00:00.000Z"
+		};
+
+		expect(store.getProjectGroupIconUrl(group)).toBeNull();
+		expect(store.getProjectGroupIconUrl({ id: "grp-1", customIconHash: "abc123" })).toBe(
+			"/api/project-groups/grp-1/icon?v=abc123&tenant=demo"
+		);
+
+		const iconRequests: Array<{ url: string; method: string; hasFile: boolean }> = [];
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			const method = init?.method ?? "GET";
+			if (url.startsWith("/api/project-groups/grp-1/icon") && method === "POST") {
+				const form = init?.body as FormData;
+				iconRequests.push({ url, method, hasFile: form instanceof FormData && form.get("file") instanceof File });
+				group = { ...group, customIconHash: "hash-v1" };
+				return new Response(JSON.stringify({ result: group }), { status: 200 });
+			}
+			if (url.startsWith("/api/project-groups/grp-1/icon") && method === "DELETE") {
+				iconRequests.push({ url, method, hasFile: false });
+				group = { ...group, customIconHash: null };
+				return new Response(JSON.stringify({ result: group }), { status: 200 });
+			}
+			if (url.startsWith("/api/projects")) {
+				return new Response(JSON.stringify({
+					kind: "available",
+					groups: [group],
+					projects: [{ completedInitiativeCount: 0, epicCount: 1, initiativeCount: 1, project, groupId: "grp-1" }]
+				}), { status: 200 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+
+		const file = new File([new Uint8Array([137, 80, 78, 71])], "ship.png", { type: "image/png" });
+		const uploaded = await store.uploadProjectGroupIcon("grp-1", file);
+		expect(uploaded.customIconHash).toBe("hash-v1");
+		expect(store.projectGroups.get()[0]?.customIconHash).toBe("hash-v1");
+		expect(store.getProjectGroupIconUrl(store.projectGroups.get()[0]!)).toBe(
+			"/api/project-groups/grp-1/icon?v=hash-v1&tenant=demo"
+		);
+
+		const cleared = await store.deleteProjectGroupIcon("grp-1");
+		expect(cleared.customIconHash).toBeNull();
+		expect(store.projectGroups.get()[0]?.customIconHash).toBeNull();
+
+		expect(iconRequests).toEqual([
+			{ url: "/api/project-groups/grp-1/icon?tenant=demo", method: "POST", hasFile: true },
+			{ url: "/api/project-groups/grp-1/icon?tenant=demo", method: "DELETE", hasFile: false }
+		]);
+
+		fetchMock.mockResolvedValueOnce(
+			new Response(JSON.stringify({ error: "Custom icon exceeds 1 MB." }), { status: 413 })
+		);
+		await expect(store.uploadProjectGroupIcon("grp-1", file)).rejects.toThrow("Custom icon exceeds 1 MB.");
+
+		fetchMock.mockRestore();
 	});
 });
 

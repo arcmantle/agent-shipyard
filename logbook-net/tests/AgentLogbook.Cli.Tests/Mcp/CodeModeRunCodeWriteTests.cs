@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Tests.Serve;
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Mcp.CodeMode;
 using AgentLogbook.Storage;
@@ -615,5 +616,104 @@ public class CodeModeRunCodeWriteTests
 		await Assert.That(val["term"]!.GetValue<string>()).IsEqualTo("Code Mode");
 		await Assert.That(val["instrRev"]!.GetValue<int>()).IsEqualTo(2);
 		await Assert.That(val["runRef"]!.GetValue<string>()).IsEqualTo(orchRun.Reference);
+	}
+
+	[Test]
+	public async Task Run_code_write_executes_project_group_create_edit_assign_unassign_delete_and_validates_inputs()
+	{
+		var parentId = "11111111-1111-4111-8111-111111111111";
+		var created = new ProjectGroupRecord(
+			"group-1", "Shipyard", "Umbrella", "blue", "ship", 0, [], Fixtures.Timestamp, Fixtures.Timestamp, ParentGroupId: parentId);
+		var edited = created with { Name = "Shipyard Core", Description = null, Color = "teal", Icon = "anchor", SortOrder = 2, ParentGroupId = null };
+		var assigned = edited with { ProjectIds = ["test-project"] };
+
+		CreateProjectGroupRequest? capturedCreate = null;
+		EditProjectGroupRequest? capturedEdit = null;
+		string? capturedAssignProject = null;
+		string? capturedUnassignProject = null;
+
+		var stores = new ScriptedStores();
+		stores.ProjectGroupScript.On(nameof(IProjectGroupStore.CreateAsync), args =>
+		{
+			capturedCreate = (CreateProjectGroupRequest)args[1]!;
+			return created;
+		});
+		stores.ProjectGroupScript.On(nameof(IProjectGroupStore.EditAsync), args =>
+		{
+			capturedEdit = (EditProjectGroupRequest)args[2]!;
+			return edited;
+		});
+		stores.ProjectGroupScript.On(nameof(IProjectGroupStore.AssignProjectAsync), args =>
+		{
+			capturedAssignProject = (string)args[2]!;
+			return assigned;
+		});
+		stores.ProjectGroupScript.On(nameof(IProjectGroupStore.UnassignProjectAsync), args =>
+		{
+			capturedUnassignProject = (string)args[1]!;
+			return true;
+		});
+		stores.ProjectGroupScript.On(nameof(IProjectGroupStore.DeleteAsync), _ => true);
+
+		await using var host = await FakeLocalHost.StartAsync(stores);
+		await using var mcp = McpProcess.Start(NewWorkspace("project-groups-write"), host.ShipyardHome, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var script = """
+			const created = await logbook.entities.createProjectGroup({
+				name: "Shipyard",
+				description: "Umbrella",
+				color: "blue",
+				icon: "ship",
+				sortOrder: 0,
+				parentGroupId: "11111111-1111-4111-8111-111111111111",
+			});
+			const edited = await logbook.entities.editProjectGroup({
+				groupId: created.group.id,
+				name: "Shipyard Core",
+				clearDescription: true,
+				clearParentGroup: true,
+				color: "teal",
+				icon: "anchor",
+				sortOrder: 2,
+			});
+			const assigned = await logbook.entities.assignProjectGroup({ groupId: edited.group.id });
+			const unassigned = await logbook.entities.unassignProjectGroup();
+			const deleted = await logbook.entities.deleteProjectGroup({ groupId: edited.group.id });
+			return { created, edited, assigned, unassigned, deleted };
+			""";
+
+		var raw = await mcp.CallToolAsync("run_code_write", new JsonObject { ["project"] = "test-project", ["code"] = script });
+		await Assert.That(raw["isError"]?.GetValue<bool>() ?? false).IsFalse();
+
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsTrue();
+		var val = payload["value"]!;
+		await Assert.That(val["created"]!["group"]!["name"]!.GetValue<string>()).IsEqualTo("Shipyard");
+		await Assert.That(val["edited"]!["group"]!["name"]!.GetValue<string>()).IsEqualTo("Shipyard Core");
+		await Assert.That(val["edited"]!["group"]!["description"]).IsNull();
+		await Assert.That(val["assigned"]!["group"]!["projectIds"]![0]!.GetValue<string>()).IsEqualTo("test-project");
+		await Assert.That(val["unassigned"]!["projectId"]!.GetValue<string>()).IsEqualTo("test-project");
+		await Assert.That(val["unassigned"]!["removed"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(val["deleted"]!["groupId"]!.GetValue<string>()).IsEqualTo("group-1");
+		await Assert.That(val["deleted"]!["removed"]!.GetValue<bool>()).IsTrue();
+
+		await Assert.That(capturedCreate!.SortOrder).IsEqualTo(0);
+		await Assert.That(capturedCreate.ParentGroupId).IsEqualTo(parentId);
+		await Assert.That(capturedEdit!.ClearDescription).IsTrue();
+		await Assert.That(capturedEdit.ClearParentGroup).IsTrue();
+		await Assert.That(capturedEdit.SortOrder).IsEqualTo(2);
+		await Assert.That(capturedAssignProject).IsEqualTo("test-project");
+		await Assert.That(capturedUnassignProject).IsEqualTo("test-project");
+
+		// Invalid curated color fails before hitting storage.
+		var invalidRaw = await mcp.CallToolAsync("run_code_write", new JsonObject
+		{
+			["project"] = "test-project",
+			["code"] = """return await logbook.entities.createProjectGroup({ name: "Bad", color: "neon-pink" });""",
+		});
+		await Assert.That(invalidRaw["isError"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(Text(invalidRaw)["error"]!["message"]!.GetValue<string>()).Contains("Unsupported project group color");
+		await Assert.That(stores.ProjectGroupScript.CallsOf(nameof(IProjectGroupStore.CreateAsync)).Count).IsEqualTo(1);
 	}
 }

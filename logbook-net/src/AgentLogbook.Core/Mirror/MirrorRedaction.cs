@@ -143,6 +143,16 @@ public static class MirrorRedaction
 		}).ToList();
 		var images = tenant.BackgroundImages.OrderBy(item => item.Id, StringComparer.Ordinal)
 			.Select(item => item with { FileName = Plain($"background image {item.Id}", item.FileName, findings)! }).ToList();
+		var groupNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var projectGroups = tenant.ProjectGroups.OrderBy(item => item.Id, StringComparer.Ordinal).Select(item =>
+		{
+			var name = $"project group {item.Id}";
+			return item with
+			{
+				Name = Unique(groupNames, Plain(name, item.Name, findings)!),
+				Description = Plain(name, item.Description, findings),
+			};
+		}).ToList();
 		var users = tenant.Users.OrderBy(item => item.Id, StringComparer.Ordinal)
 			.Select(item => item with { DisplayName = Plain($"user {item.Id}", item.DisplayName, findings) }).ToList();
 
@@ -151,7 +161,16 @@ public static class MirrorRedaction
 			return new TenantResult(tenant, []);
 		}
 
-		var redacted = tenant with { Themes = themes, CanvasScripts = scripts, BackgroundImages = images, Contexts = chains.Bundle.Chains.Contexts, ContextTerms = chains.Bundle.Chains.ContextTerms, Users = users };
+		var redacted = tenant with
+		{
+			Themes = themes,
+			CanvasScripts = scripts,
+			BackgroundImages = images,
+			Contexts = chains.Bundle.Chains.Contexts,
+			ContextTerms = chains.Bundle.Chains.ContextTerms,
+			Users = users,
+			ProjectGroups = projectGroups,
+		};
 		return new TenantResult(redacted, [.. chains.Findings, .. findings.ToList()]);
 	}
 

@@ -81,7 +81,15 @@ internal sealed partial class EntitySession
 				return new SearchResponse("operational-error");
 			}
 
-			documents = documents.Where(document => !input.CurrentProject || document.ProjectId == input.ProjectId).ToList();
+			if (input.CurrentProject)
+			{
+				documents = documents.Where(document => document.ProjectId == input.ProjectId).ToList();
+			}
+			else if (input.CurrentGroup)
+			{
+				var groupProjectIds = await ResolveCurrentGroupProjectIdsAsync(input.ProjectId);
+				documents = documents.Where(document => groupProjectIds.Contains(document.ProjectId)).ToList();
+			}
 			var ranked = documents.Select(document => SearchRanking.Rank(document, query, expression)).OfType<RankedSearchDocument>().ToList();
 			var compatibilities = input.RetrievalContext is { } context ? await ListCodeCompatibilitiesAsync(ranked.Where(document => document.Document is { SourceType: "entity", StatusOrRole: "done" }).Select(document => document.Document.SourceId), context) : new Dictionary<string, CodeCompatibility>();
 			var compareCompatibility = input.RetrievalContext is not { HasDiagnostics: true };
@@ -251,6 +259,43 @@ internal sealed partial class EntitySession
 		SearchNarrowing.Any any => any.Operands.Any(ContainsSimilar),
 		_ => false,
 	};
+
+	private async Task<HashSet<string>> ResolveCurrentGroupProjectIdsAsync(string? projectId)
+	{
+		if (string.IsNullOrEmpty(projectId) || !Guid.TryParse(projectId, out _))
+		{
+			return [];
+		}
+
+		var memberIds = (await Query<string>(
+			"""
+			WITH RECURSIVE group_tree(group_id, depth) AS (
+				SELECT active.group_id, 1
+				FROM project_group_members AS active
+				WHERE active.tenant_id = @tenantId
+					AND active.project_id = @projectId::uuid
+				UNION ALL
+				SELECT child.id, tree.depth + 1
+				FROM project_groups AS child
+				JOIN group_tree AS tree
+					ON child.tenant_id = @tenantId
+					AND child.parent_group_id = tree.group_id
+				WHERE tree.depth < 1024
+			)
+			SELECT DISTINCT member.project_id::text
+			FROM group_tree AS tree
+			JOIN project_group_members AS member
+				ON member.tenant_id = @tenantId
+				AND member.group_id = tree.group_id
+			""",
+			new { tenantId, projectId })).ToHashSet(StringComparer.Ordinal);
+		if (memberIds.Count == 0)
+		{
+			memberIds.Add(projectId);
+		}
+
+		return memberIds;
+	}
 
 	/// <summary>The compatibility of each completed entity of the ranked documents, from the latest completion observation of its issue.</summary>
 	private async Task<Dictionary<string, CodeCompatibility>> ListCodeCompatibilitiesAsync(IEnumerable<string> doneIssueIds, WorkspaceRetrievalContext context)

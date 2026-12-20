@@ -70,6 +70,8 @@ internal sealed class FakeStores : ILogbookStores
 
 	public IProjectSettingsStore ProjectSettings { get; } = HandlerStore.Create<IProjectSettingsStore>([]);
 
+	public IProjectGroupStore ProjectGroups { get; } = HandlerStore.Create<IProjectGroupStore>([]);
+
 	private async Task<IReadOnlyList<EntitySummary>> ListAsync()
 	{
 		ListEntered.TrySetResult();

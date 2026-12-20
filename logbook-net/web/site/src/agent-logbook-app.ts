@@ -2,7 +2,6 @@ import { SignalWatcher } from "@lit-labs/signals";
 import { LitElement, css, html, nothing } from "lit";
 import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
-import { map } from "lit/directives/map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import "theme-studio";
@@ -13,7 +12,9 @@ import {
 	getThemeApiClient,
 	screenHideShellStyles,
 	type CanvasParamValues,
+	type LogbookSearchSelect,
 	type LogbookSelect,
+	type PopoverSearchSelectOption,
 	type PopoverSelectOption,
 	type PreviewCanvasScriptDetail,
 	type ThemeApiClient,
@@ -27,10 +28,28 @@ import "./components/nav-rail.js";
 import "./components/pane-resizer.js";
 import "./components/global-search-overlay.js";
 import { renderConsoleShell, consoleShellStyles } from "./components/console-shell.js";
-import { renderIcon } from "./components/icons.js";
+import { renderIcon, renderProjectGroupIcon } from "./components/icons.js";
 import type { RailScreenHideDetail, ShellLayoutMode, ShellPage } from "./components/nav-rail.js";
 import { navRailStyles } from "./components/nav-rail.js";
 import type { PaneCollapseDetail, PaneResizeDetail } from "./components/pane-resizer.js";
+import "./components/project-assign-slot.js";
+import type { ProjectAssignDetail, ProjectAssignOption } from "./components/project-assign-slot.js";
+import "./components/project-group-dialog.js";
+import type { ProjectGroupDialogSaveDetail } from "./components/project-group-dialog.js";
+
+interface ProjectGroupTreeNode {
+	group: ProjectGroupRecord;
+	directMembers: ProjectRollup[];
+	children: ProjectGroupTreeNode[];
+	siblingIndex: number;
+	siblingCount: number;
+	subtreeGroupCount: number;
+	subtreeProjectCount: number;
+	subtreeEpics: number;
+	subtreeInitiatives: number;
+	subtreeCompletedInitiatives: number;
+	autoExpandedBySearch: boolean;
+}
 import "./components/initiative-detail-view.js";
 import "./components/issue-detail-view.js";
 import "./components/instructions-view.js";
@@ -39,7 +58,7 @@ import "./components/project-settings-view.js";
 import "./components/relationship-graph.js";
 import "./components/relationship-graph-filters.js";
 import type { GlobalSearchOpenTargetDetail } from "./components/global-search-overlay.js";
-import type { AdrRailEntry, ConsoleSection, ContextDetails, ContextPageTab, DebtFilter, Entity, EpicInitiativeGroup, InitiativeBundle, InitiativeRollup, InitiativeSortCriterion, ProjectContextTermEntry, ProjectContextTermSource, ProjectGraphKind, ProjectRollup, ProjectSummaryEpicGroup } from "./models.js";
+import { normalizeProjectGroupColor, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EpicInitiativeGroup, type InitiativeBundle, type InitiativeRollup, type InitiativeSortCriterion, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectGraphKind, type ProjectGroupRecord, type ProjectRollup, type ProjectSummaryEpicGroup } from "./models.js";
 import { AgentLogbookStore } from "./services/agent-logbook-store.js";
 import { MASTER_WIDTH_MAX, MASTER_WIDTH_MIN } from "./services/shell-layout.js";
 import { initializeLogbookTheme, switchLogbookThemeMode } from "./services/theme-bootstrap.js";
@@ -60,6 +79,20 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	protected narrow = false;
 	protected mobileMasterOpen = false;
 	protected projectChooserSearch = "";
+	protected searchCollapsedGroupIds = new Set<string>();
+	protected projectGroupDialogMode: "create" | "edit" | null = null;
+	protected editingProjectGroup: ProjectGroupRecord | null = null;
+	protected projectGroupDialogSaving = false;
+	protected projectGroupDialogError = "";
+	protected confirmingDeleteGroupId: string | null = null;
+	protected removeModeGroupIds = new Set<string>();
+	protected projectGroupReorderMode = false;
+	protected draggingGroupId: string | null = null;
+	protected draggingGroupParentId: string | null = null;
+	protected dragOverGroupId: string | null = null;
+	protected dragOverPlacement: "before" | "after" | null = null;
+	protected projectGroupActionError = "";
+	protected projectGroupBusy = false;
 	protected theme: SiteTheme = "light";
 	protected activeTheme: ThemeItem | null = null;
 	protected previewCanvasSource: string | null = null;
@@ -91,12 +124,347 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 
 		this.projectChooserSearch = "";
+		this.searchCollapsedGroupIds.clear();
+		this.projectGroupReorderMode = false;
+		this.clearProjectGroupDragState();
 		void this.store.selectProject(projectId);
 	};
 
 	protected onProjectChooserSearchInput = (event: Event) => {
 		this.projectChooserSearch = (event.target as HTMLInputElement).value;
+		this.searchCollapsedGroupIds.clear();
 		this.requestUpdate();
+	};
+
+	protected toggleProjectGroup(groupId: string, autoExpanded: boolean) {
+		if (autoExpanded) {
+			if (this.searchCollapsedGroupIds.has(groupId)) {
+				this.searchCollapsedGroupIds.delete(groupId);
+			} else {
+				this.searchCollapsedGroupIds.add(groupId);
+				this.removeModeGroupIds.delete(groupId);
+			}
+			this.requestUpdate();
+			return;
+		}
+		if (this.store.isProjectGroupExpanded(groupId)) {
+			this.removeModeGroupIds.delete(groupId);
+		}
+		this.store.toggleProjectGroupExpanded(groupId);
+	}
+
+	protected onToggleProjectGroup = (event: Event) => {
+		const button = event.currentTarget as HTMLElement;
+		const groupId = button.dataset.toggleProjectGroup;
+		if (!groupId) {
+			return;
+		}
+		this.toggleProjectGroup(groupId, button.dataset.autoExpanded === "true");
+	};
+
+	protected onProjectGroupHeaderClick = (event: Event) => {
+		for (const node of event.composedPath()) {
+			if (node === event.currentTarget) {
+				break;
+			}
+			if (node instanceof Element && node.matches("button, logbook-search-select, .project-group-panel-controls")) {
+				return;
+			}
+		}
+		const header = event.currentTarget as HTMLElement;
+		const groupId = header.dataset.toggleProjectGroupHeader;
+		if (!groupId) {
+			return;
+		}
+		this.toggleProjectGroup(groupId, header.dataset.autoExpanded === "true");
+	};
+
+	protected clearProjectGroupDragState() {
+		this.draggingGroupId = null;
+		this.draggingGroupParentId = null;
+		this.dragOverGroupId = null;
+		this.dragOverPlacement = null;
+	}
+
+	protected onToggleProjectGroupReorderMode = () => {
+		this.projectGroupReorderMode = !this.projectGroupReorderMode;
+		if (!this.projectGroupReorderMode) {
+			this.clearProjectGroupDragState();
+		}
+		this.requestUpdate();
+	};
+
+	protected onToggleProjectGroupRemoveMode = (event: Event) => {
+		const groupId = (event.currentTarget as HTMLElement).dataset.toggleRemoveMembers;
+		if (!groupId) {
+			return;
+		}
+		if (this.removeModeGroupIds.has(groupId)) {
+			this.removeModeGroupIds.delete(groupId);
+		} else {
+			this.removeModeGroupIds.add(groupId);
+		}
+		this.requestUpdate();
+	};
+
+	protected onOpenCreateProjectGroup = () => {
+		this.projectGroupDialogMode = "create";
+		this.editingProjectGroup = null;
+		this.projectGroupDialogError = "";
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+	};
+
+	protected onOpenEditProjectGroup = (event: Event) => {
+		const groupId = (event.currentTarget as HTMLElement).dataset.editProjectGroup;
+		if (!groupId) {
+			return;
+		}
+		const group = this.store.projectGroups.get().find((entry) => entry.id === groupId);
+		if (!group) {
+			return;
+		}
+		this.projectGroupDialogMode = "edit";
+		this.editingProjectGroup = group;
+		this.projectGroupDialogError = "";
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+	};
+
+	protected onProjectGroupDialogCancel = () => {
+		if (this.projectGroupDialogSaving) {
+			return;
+		}
+		this.projectGroupDialogMode = null;
+		this.editingProjectGroup = null;
+		this.projectGroupDialogError = "";
+		this.requestUpdate();
+	};
+
+	protected onProjectGroupDialogSave = async (event: CustomEvent<ProjectGroupDialogSaveDetail>) => {
+		if (this.projectGroupDialogSaving) {
+			return;
+		}
+		this.projectGroupDialogSaving = true;
+		this.projectGroupDialogError = "";
+		this.requestUpdate();
+		try {
+			const detail = event.detail;
+			if (detail.mode === "create") {
+				const created = await this.store.createProjectGroup(detail.request);
+				if (detail.customIconFile) {
+					try {
+						await this.store.uploadProjectGroupIcon(created.id, detail.customIconFile);
+					} catch (uploadError) {
+						this.projectGroupDialogMode = "edit";
+						this.editingProjectGroup = created;
+						throw uploadError;
+					}
+				}
+			} else {
+				const updated = await this.store.editProjectGroup(detail.request);
+				if (detail.customIconFile) {
+					await this.store.uploadProjectGroupIcon(updated.id, detail.customIconFile);
+				} else if (detail.removeCustomIcon) {
+					await this.store.deleteProjectGroupIcon(updated.id);
+				}
+			}
+			this.projectGroupDialogMode = null;
+			this.editingProjectGroup = null;
+		} catch (error) {
+			this.projectGroupDialogError = error instanceof Error ? error.message : String(error);
+		} finally {
+			this.projectGroupDialogSaving = false;
+			this.requestUpdate();
+		}
+	};
+
+	protected onRequestDeleteProjectGroup = (event: Event) => {
+		const groupId = (event.currentTarget as HTMLElement).dataset.deleteProjectGroup;
+		if (!groupId) {
+			return;
+		}
+		this.confirmingDeleteGroupId = groupId;
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+	};
+
+	protected onCancelDeleteProjectGroup = () => {
+		this.confirmingDeleteGroupId = null;
+		this.requestUpdate();
+	};
+
+	protected onConfirmDeleteProjectGroup = async (event: Event) => {
+		const groupId = (event.currentTarget as HTMLElement).dataset.confirmDeleteProjectGroup;
+		if (!groupId || this.projectGroupBusy) {
+			return;
+		}
+		this.projectGroupBusy = true;
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+		try {
+			await this.store.deleteProjectGroup(groupId);
+			this.confirmingDeleteGroupId = null;
+			this.removeModeGroupIds.delete(groupId);
+		} catch (error) {
+			this.projectGroupActionError = error instanceof Error ? error.message : String(error);
+		} finally {
+			this.projectGroupBusy = false;
+			this.requestUpdate();
+		}
+	};
+
+	protected computeGroupDropPlacement(element: HTMLElement, event: DragEvent): "before" | "after" {
+		const rect = element.getBoundingClientRect();
+		if (element.classList.contains("project-group-card")) {
+			if (rect.width <= 0) {
+				return "before";
+			}
+			return event.clientX >= rect.left + rect.width / 2 ? "after" : "before";
+		}
+		if (rect.height <= 0) {
+			return "before";
+		}
+		return event.clientY >= rect.top + rect.height / 2 ? "after" : "before";
+	}
+
+	protected onProjectGroupDragStart = (event: DragEvent) => {
+		const element = event.currentTarget as HTMLElement;
+		const groupId = element.dataset.draggableGroup;
+		if (!groupId || !this.projectGroupReorderMode || this.projectGroupBusy) {
+			event.preventDefault();
+			return;
+		}
+		event.stopPropagation();
+		this.draggingGroupId = groupId;
+		this.draggingGroupParentId = element.dataset.dragParent ?? "";
+		this.dragOverGroupId = null;
+		this.dragOverPlacement = null;
+		if (event.dataTransfer) {
+			event.dataTransfer.effectAllowed = "move";
+			event.dataTransfer.setData("text/plain", groupId);
+		}
+		this.requestUpdate();
+	};
+
+	protected onProjectGroupDragOver = (event: DragEvent) => {
+		const element = event.currentTarget as HTMLElement;
+		const targetGroupId = element.dataset.draggableGroup;
+		const targetParentId = element.dataset.dragParent ?? "";
+		if (
+			!targetGroupId
+			|| !this.draggingGroupId
+			|| targetGroupId === this.draggingGroupId
+			|| targetParentId !== this.draggingGroupParentId
+		) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.dataTransfer) {
+			event.dataTransfer.dropEffect = "move";
+		}
+		const placement = this.computeGroupDropPlacement(element, event);
+		if (this.dragOverGroupId !== targetGroupId || this.dragOverPlacement !== placement) {
+			this.dragOverGroupId = targetGroupId;
+			this.dragOverPlacement = placement;
+			this.requestUpdate();
+		}
+	};
+
+	protected onProjectGroupDragLeave = (event: DragEvent) => {
+		const element = event.currentTarget as HTMLElement;
+		const targetGroupId = element.dataset.draggableGroup;
+		if (!targetGroupId || this.dragOverGroupId !== targetGroupId) {
+			return;
+		}
+		const related = event.relatedTarget as Node | null;
+		if (related && element.contains(related)) {
+			return;
+		}
+		event.stopPropagation();
+		this.dragOverGroupId = null;
+		this.dragOverPlacement = null;
+		this.requestUpdate();
+	};
+
+	protected onProjectGroupDrop = async (event: DragEvent) => {
+		const element = event.currentTarget as HTMLElement;
+		const targetGroupId = element.dataset.draggableGroup;
+		const targetParentId = element.dataset.dragParent ?? "";
+		const sourceGroupId = this.draggingGroupId ?? event.dataTransfer?.getData("text/plain") ?? null;
+		if (
+			!targetGroupId
+			|| !sourceGroupId
+			|| sourceGroupId === targetGroupId
+			|| (this.draggingGroupParentId !== null && targetParentId !== this.draggingGroupParentId)
+			|| this.projectGroupBusy
+		) {
+			this.clearProjectGroupDragState();
+			this.requestUpdate();
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		const placement = this.dragOverGroupId === targetGroupId && this.dragOverPlacement
+			? this.dragOverPlacement
+			: this.computeGroupDropPlacement(element, event);
+		this.clearProjectGroupDragState();
+		this.projectGroupBusy = true;
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+		try {
+			await this.store.reorderProjectGroupTo(sourceGroupId, targetGroupId, placement);
+		} catch (error) {
+			this.projectGroupActionError = error instanceof Error ? error.message : String(error);
+		} finally {
+			this.projectGroupBusy = false;
+			this.requestUpdate();
+		}
+	};
+
+	protected onProjectGroupDragEnd = (event: DragEvent) => {
+		event.stopPropagation();
+		this.clearProjectGroupDragState();
+		this.requestUpdate();
+	};
+
+	protected onAssignProjectToGroup = async (event: CustomEvent<ProjectAssignDetail>) => {
+		const slot = event.currentTarget as HTMLElement;
+		const groupId = slot.dataset.assignProjectSelect;
+		const projectId = event.detail?.projectId;
+		if (!groupId || !projectId || this.projectGroupBusy) {
+			return;
+		}
+		this.projectGroupBusy = true;
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+		try {
+			await this.store.assignProjectToGroup(groupId, projectId);
+		} catch (error) {
+			this.projectGroupActionError = error instanceof Error ? error.message : String(error);
+		} finally {
+			this.projectGroupBusy = false;
+			this.requestUpdate();
+		}
+	};
+
+	protected onUnassignProjectFromGroup = async (event: Event) => {
+		const projectId = (event.currentTarget as HTMLElement).dataset.unassignProject;
+		if (!projectId || this.projectGroupBusy) {
+			return;
+		}
+		this.projectGroupBusy = true;
+		this.projectGroupActionError = "";
+		this.requestUpdate();
+		try {
+			await this.store.unassignProjectFromGroup(projectId);
+		} catch (error) {
+			this.projectGroupActionError = error instanceof Error ? error.message : String(error);
+		} finally {
+			this.projectGroupBusy = false;
+			this.requestUpdate();
+		}
 	};
 
 	protected onRestoreScreen = (event: CustomEvent<{ keyboard: boolean }>) => {
@@ -467,25 +835,741 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected renderProjectGroupDeleteConfirm(group: ProjectGroupRecord) {
+		return html`
+		<div class="project-group-confirm" role="alert">
+			<span>Delete "${group.name}"? Projects remain ungrouped.</span>
+			<div class="project-group-confirm-actions">
+				<button
+					class="group-action-btn"
+					type="button"
+					?disabled=${this.projectGroupBusy}
+					@click=${this.onCancelDeleteProjectGroup}
+				>
+					Cancel
+				</button>
+				<button
+					class="group-action-btn danger"
+					data-confirm-delete-project-group=${group.id}
+					type="button"
+					?disabled=${this.projectGroupBusy}
+					@click=${this.onConfirmDeleteProjectGroup}
+				>
+					Delete
+				</button>
+			</div>
+		</div>
+		`;
+	}
+
+	protected renderProjectGroupActions(group: ProjectGroupRecord) {
+		return html`
+		<div class="project-group-actions">
+			<button
+				aria-label=${`Edit ${group.name}`}
+				class="group-icon-btn"
+				data-edit-project-group=${group.id}
+				title="Edit group"
+				type="button"
+				?disabled=${this.projectGroupBusy}
+				@click=${this.onOpenEditProjectGroup}
+			>
+				${renderIcon("edit", { size: 14 })}
+			</button>
+			<button
+				aria-label=${`Delete ${group.name}`}
+				class="group-icon-btn danger"
+				data-delete-project-group=${group.id}
+				title="Delete group"
+				type="button"
+				?disabled=${this.projectGroupBusy}
+				@click=${this.onRequestDeleteProjectGroup}
+			>
+				${renderIcon("delete", { size: 14 })}
+			</button>
+		</div>
+		`;
+	}
+
+	protected renderProjectGroupBadgeIcon(group: ProjectGroupRecord, size = 18) {
+		const customIconUrl = this.store.getProjectGroupIconUrl(group);
+		return when(
+			customIconUrl,
+			(src) => html`
+			<img
+				alt=""
+				class="project-group-custom-icon"
+				data-project-group-custom-icon=${group.id}
+				src=${src}
+			/>
+			`,
+			() => renderProjectGroupIcon(group.icon, { size })
+		);
+	}
+
+	protected formatProjectGroupSummary(subtreeGroupCount: number, subtreeProjectCount: number): string {
+		const projectLabel = subtreeProjectCount === 1 ? "1 project" : `${subtreeProjectCount} projects`;
+		if (subtreeGroupCount <= 0) {
+			return projectLabel;
+		}
+		const subGroupLabel = subtreeGroupCount === 1 ? "1 sub-group" : `${subtreeGroupCount} sub-groups`;
+		return `${subGroupLabel} · ${projectLabel}`;
+	}
+
+	protected buildAssignableProjectOptions(
+		group: ProjectGroupRecord,
+		allProjects: ProjectRollup[],
+		groupNameById: Map<string, string>
+	): ProjectAssignOption[] {
+		return allProjects
+			.filter((entry) => entry.groupId !== group.id)
+			.map((entry) => ({
+				id: entry.project.id,
+				title: entry.project.title,
+				currentGroupName: entry.groupId ? (groupNameById.get(entry.groupId) ?? null) : null
+			}));
+	}
+
+	protected renderProjectGroupRemoveModeToggle(group: ProjectGroupRecord, active: boolean) {
+		return html`
+		<button
+			aria-label=${active ? `Finish removing projects from ${group.name}` : `Remove projects from ${group.name}`}
+			aria-pressed=${String(active)}
+			class=${classMap({ "group-remove-mode-btn": true, active })}
+			data-toggle-remove-members=${group.id}
+			title=${active ? "Exit remove mode" : "Remove projects from group"}
+			type="button"
+			?disabled=${this.projectGroupBusy}
+			@click=${this.onToggleProjectGroupRemoveMode}
+		>
+			${when(
+				active,
+				() => html`${renderIcon("check", { size: 13 })}<span>Done</span>`,
+				() => html`${renderIcon("close", { size: 13 })}<span>Remove</span>`
+			)}
+		</button>
+		`;
+	}
+
+	protected renderProjectGroupMembers(
+		group: ProjectGroupRecord,
+		members: ProjectRollup[],
+		removeMode: boolean,
+		assignableOptions: ProjectAssignOption[]
+	) {
+		return html`
+		<div class="project-group-members">
+			${repeat(
+				members,
+				(entry) => entry.project.id,
+				(entry) => html`
+				<div class=${classMap({ "project-group-member-item": true, "remove-mode": removeMode })}>
+					${this.renderProjectCard(entry)}
+					${when(
+						removeMode,
+						() => html`
+						<button
+							aria-label=${`Remove ${entry.project.title} from ${group.name}`}
+							class="project-unassign-btn"
+							data-unassign-project=${entry.project.id}
+							title=${`Remove ${entry.project.title} from ${group.name}`}
+							type="button"
+							?disabled=${this.projectGroupBusy}
+							@click=${this.onUnassignProjectFromGroup}
+						>
+							${renderIcon("close", { size: 13 })}
+						</button>
+						`
+					)}
+				</div>
+				`
+			)}
+			${when(
+				assignableOptions.length > 0,
+				() => html`
+				<agent-logbook-project-assign-slot
+					data-assign-project-select=${group.id}
+					group-name=${group.name}
+					?disabled=${this.projectGroupBusy}
+					.options=${assignableOptions}
+					@assign-project=${this.onAssignProjectToGroup}
+				></agent-logbook-project-assign-slot>
+				`
+			)}
+		</div>
+		`;
+	}
+
+	protected renderProjectGroupSubrow(
+		node: ProjectGroupTreeNode,
+		depth: number,
+		allProjects: ProjectRollup[],
+		groupNameById: Map<string, string>,
+		reorderEnabled: boolean
+	): unknown {
+		const { group, directMembers, children } = node;
+		const expanded = node.autoExpandedBySearch
+			? !this.searchCollapsedGroupIds.has(group.id)
+			: this.store.isProjectGroupExpanded(group.id);
+		const color = normalizeProjectGroupColor(group.color);
+		const styleVars = `--group-accent:var(--group-color-${color});--group-panel-bg:var(--group-panel-bg-${color})`;
+		const summaryLabel = this.formatProjectGroupSummary(node.subtreeGroupCount, node.subtreeProjectCount);
+		const assignableOptions = this.buildAssignableProjectOptions(group, allProjects, groupNameById);
+		const confirmingDelete = this.confirmingDeleteGroupId === group.id;
+		const removeMode = expanded && directMembers.length > 0 && this.removeModeGroupIds.has(group.id);
+		const showMembersGrid = directMembers.length > 0 || assignableOptions.length > 0;
+		const hasBodyContent = children.length > 0 || showMembersGrid;
+		const canDrag = this.projectGroupReorderMode && reorderEnabled && node.siblingCount > 1;
+		const dragParent = group.parentGroupId ?? "";
+
+		return html`
+		<div
+			aria-label=${`${group.name} project group`}
+			class=${classMap({
+				"project-group-subrow": true,
+				"project-group-subrow-alt": depth >= 2 && depth % 2 === 0,
+				"project-group-reorderable": canDrag,
+				"is-dragging": this.draggingGroupId === group.id,
+				"is-drop-before": this.dragOverGroupId === group.id && this.dragOverPlacement === "before",
+				"is-drop-after": this.dragOverGroupId === group.id && this.dragOverPlacement === "after"
+			})}
+			data-depth=${String(depth)}
+			data-drag-parent=${dragParent}
+			data-draggable-group=${canDrag ? group.id : nothing}
+			data-expanded=${String(expanded)}
+			data-group-color=${color}
+			data-project-group=${group.id}
+			draggable=${canDrag ? "true" : "false"}
+			style=${styleVars}
+			@dragend=${this.onProjectGroupDragEnd}
+			@dragleave=${this.onProjectGroupDragLeave}
+			@dragover=${this.onProjectGroupDragOver}
+			@dragstart=${this.onProjectGroupDragStart}
+			@drop=${this.onProjectGroupDrop}
+		>
+			<div
+				class="project-group-subrow-header"
+				data-auto-expanded=${String(node.autoExpandedBySearch)}
+				data-toggle-project-group-header=${group.id}
+				@click=${this.onProjectGroupHeaderClick}
+			>
+				${when(
+					canDrag,
+					() => html`
+					<span
+						aria-hidden="true"
+						class="project-group-drag-handle"
+						title="Drag to reorder"
+					>
+						${renderIcon("gripVertical", { size: 15 })}
+					</span>
+					`
+				)}
+				<button
+					aria-expanded=${String(expanded)}
+					class="project-group-subrow-toggle"
+					data-auto-expanded=${String(node.autoExpandedBySearch)}
+					data-toggle-project-group=${group.id}
+					type="button"
+					@click=${this.onToggleProjectGroup}
+				>
+					<span class="project-group-chevron">
+						${when(
+							expanded,
+							() => renderIcon("chevronDown", { size: 15 }),
+							() => renderIcon("chevronRight", { size: 15 })
+						)}
+					</span>
+					<span class="project-group-icon-badge project-group-subrow-icon">
+						${this.renderProjectGroupBadgeIcon(group, 15)}
+					</span>
+					<div class="project-group-title-wrap">
+						<div class="project-group-title-line">
+							<h3>${group.name}</h3>
+							<span class="counter">${summaryLabel}</span>
+						</div>
+						${when(
+							Boolean(group.description),
+							() => html`<p class="project-group-desc">${group.description}</p>`
+						)}
+					</div>
+				</button>
+				<div class="project-group-panel-controls">
+					${when(
+						expanded && directMembers.length > 0,
+						() => this.renderProjectGroupRemoveModeToggle(group, removeMode)
+					)}
+					${this.renderProjectGroupActions(group)}
+				</div>
+			</div>
+			${when(confirmingDelete, () => this.renderProjectGroupDeleteConfirm(group))}
+			${when(
+				expanded,
+				() => html`
+				<div class="project-group-subrow-body">
+					${when(
+						children.length > 0,
+						() => html`
+						<div class="project-group-subrows">
+							${repeat(
+								children,
+								(child) => child.group.id,
+								(child) => this.renderProjectGroupSubrow(
+									child,
+									depth + 1,
+									allProjects,
+									groupNameById,
+									reorderEnabled
+								)
+							)}
+						</div>
+						`
+					)}
+					${when(
+						showMembersGrid,
+						() => this.renderProjectGroupMembers(group, directMembers, removeMode, assignableOptions)
+					)}
+					${when(
+						!hasBodyContent,
+						() => html`
+						<div class="project-group-empty">
+							No projects in this group yet.
+						</div>
+						`
+					)}
+				</div>
+				`
+			)}
+		</div>
+		`;
+	}
+
+	protected renderProjectGroupEntry(
+		node: ProjectGroupTreeNode,
+		allProjects: ProjectRollup[],
+		groupNameById: Map<string, string>,
+		reorderEnabled: boolean
+	) {
+		const { group, directMembers, children } = node;
+		const expanded = node.autoExpandedBySearch
+			? !this.searchCollapsedGroupIds.has(group.id)
+			: this.store.isProjectGroupExpanded(group.id);
+		const color = normalizeProjectGroupColor(group.color);
+		const styleVars = `--group-accent:var(--group-color-${color});--group-panel-bg:var(--group-panel-bg-${color})`;
+		const summaryLabel = this.formatProjectGroupSummary(node.subtreeGroupCount, node.subtreeProjectCount);
+		const assignableOptions = this.buildAssignableProjectOptions(group, allProjects, groupNameById);
+		const confirmingDelete = this.confirmingDeleteGroupId === group.id;
+		const removeMode = expanded && directMembers.length > 0 && this.removeModeGroupIds.has(group.id);
+		const showMembersGrid = directMembers.length > 0 || assignableOptions.length > 0;
+		const hasBodyContent = children.length > 0 || showMembersGrid;
+		const canDrag = this.projectGroupReorderMode && reorderEnabled && node.siblingCount > 1;
+		const dragParent = group.parentGroupId ?? "";
+
+		return when(
+			expanded,
+			() => html`
+			<section
+				aria-label=${`${group.name} project group`}
+				class=${classMap({
+					"project-group-panel": true,
+					"project-group-reorderable": canDrag,
+					"is-dragging": this.draggingGroupId === group.id,
+					"is-drop-before": this.dragOverGroupId === group.id && this.dragOverPlacement === "before",
+					"is-drop-after": this.dragOverGroupId === group.id && this.dragOverPlacement === "after"
+				})}
+				data-depth="0"
+				data-drag-parent=${dragParent}
+				data-draggable-group=${canDrag ? group.id : nothing}
+				data-expanded="true"
+				data-group-color=${color}
+				data-project-group=${group.id}
+				draggable=${canDrag ? "true" : "false"}
+				style=${styleVars}
+				@dragend=${this.onProjectGroupDragEnd}
+				@dragleave=${this.onProjectGroupDragLeave}
+				@dragover=${this.onProjectGroupDragOver}
+				@dragstart=${this.onProjectGroupDragStart}
+				@drop=${this.onProjectGroupDrop}
+			>
+				<div
+					class="project-group-panel-header"
+					data-auto-expanded=${String(node.autoExpandedBySearch)}
+					data-toggle-project-group-header=${group.id}
+					@click=${this.onProjectGroupHeaderClick}
+				>
+					${when(
+						canDrag,
+						() => html`
+						<span
+							aria-hidden="true"
+							class="project-group-drag-handle"
+							title="Drag to reorder"
+						>
+							${renderIcon("gripVertical", { size: 16 })}
+						</span>
+						`
+					)}
+					<button
+						aria-expanded="true"
+						class="project-group-header-toggle"
+						data-auto-expanded=${String(node.autoExpandedBySearch)}
+						data-toggle-project-group=${group.id}
+						type="button"
+						@click=${this.onToggleProjectGroup}
+					>
+						<span class="project-group-chevron">
+							${renderIcon("chevronDown", { size: 16 })}
+						</span>
+						<span class="project-group-icon-badge">
+							${this.renderProjectGroupBadgeIcon(group)}
+						</span>
+						<div class="project-group-title-wrap">
+							<div class="project-group-title-line">
+								<h2>${group.name}</h2>
+								<span class="counter">${summaryLabel}</span>
+							</div>
+							${when(
+								Boolean(group.description),
+								() => html`<p class="project-group-desc">${group.description}</p>`
+							)}
+						</div>
+					</button>
+					<div class="project-group-panel-controls">
+						${when(
+							directMembers.length > 0,
+							() => this.renderProjectGroupRemoveModeToggle(group, removeMode)
+						)}
+						${this.renderProjectGroupActions(group)}
+					</div>
+				</div>
+				${when(confirmingDelete, () => this.renderProjectGroupDeleteConfirm(group))}
+				${when(
+					children.length > 0,
+					() => html`
+					<div class="project-group-subrows">
+						${repeat(
+							children,
+							(child) => child.group.id,
+							(child) => this.renderProjectGroupSubrow(
+								child,
+								1,
+								allProjects,
+								groupNameById,
+								reorderEnabled
+							)
+						)}
+					</div>
+					`
+				)}
+				${when(
+					showMembersGrid,
+					() => this.renderProjectGroupMembers(group, directMembers, removeMode, assignableOptions)
+				)}
+				${when(
+					!hasBodyContent,
+					() => html`
+					<div class="project-group-empty">
+						No projects in this group yet.
+					</div>
+					`
+				)}
+			</section>
+			`,
+			() => html`
+			<article
+				class=${classMap({
+					"project-group-card": true,
+					"project-group-reorderable": canDrag,
+					"is-dragging": this.draggingGroupId === group.id,
+					"is-drop-before": this.dragOverGroupId === group.id && this.dragOverPlacement === "before",
+					"is-drop-after": this.dragOverGroupId === group.id && this.dragOverPlacement === "after"
+				})}
+				data-depth="0"
+				data-drag-parent=${dragParent}
+				data-draggable-group=${canDrag ? group.id : nothing}
+				data-expanded="false"
+				data-group-color=${color}
+				data-project-group=${group.id}
+				draggable=${canDrag ? "true" : "false"}
+				style=${styleVars}
+				@dragend=${this.onProjectGroupDragEnd}
+				@dragleave=${this.onProjectGroupDragLeave}
+				@dragover=${this.onProjectGroupDragOver}
+				@dragstart=${this.onProjectGroupDragStart}
+				@drop=${this.onProjectGroupDrop}
+			>
+				<button
+					aria-expanded="false"
+					class="project-group-toggle"
+					data-auto-expanded=${String(node.autoExpandedBySearch)}
+					data-toggle-project-group=${group.id}
+					type="button"
+					@click=${this.onToggleProjectGroup}
+				>
+					<div class="project-card-head">
+						<div class="project-group-card-title">
+							${when(
+								canDrag,
+								() => html`
+								<span
+									aria-hidden="true"
+									class="project-group-drag-handle"
+									title="Drag to reorder"
+								>
+									${renderIcon("gripVertical", { size: 15 })}
+								</span>
+								`
+							)}
+							<span class="project-group-icon-badge">
+								${this.renderProjectGroupBadgeIcon(group)}
+							</span>
+							<div>
+								<h2>${group.name}</h2>
+								${when(
+									Boolean(group.description),
+									() => html`<p class="project-group-desc">${group.description}</p>`,
+									() => html`<p class="project-group-desc">${summaryLabel}</p>`
+								)}
+							</div>
+						</div>
+						<span class="project-group-chevron">
+							${renderIcon("chevronDown", { size: 16 })}
+						</span>
+					</div>
+					<div class="project-counts">
+						<span>${summaryLabel}</span>
+						${when(
+							node.subtreeProjectCount > 0,
+							() => html`
+							<span>${node.subtreeEpics} epics</span>
+							<span>${node.subtreeInitiatives} initiatives</span>
+							<span>${node.subtreeCompletedInitiatives}/${node.subtreeInitiatives} completed</span>
+							`
+						)}
+					</div>
+				</button>
+				<div class="project-group-card-footer">
+					${this.renderProjectGroupActions(group)}
+				</div>
+				${when(confirmingDelete, () => this.renderProjectGroupDeleteConfirm(group))}
+			</article>
+			`
+		);
+	}
+
 	protected renderProjectChooser() {
 		const store = this.store;
 		const tenantName = store.selectedTenantDisplayName.get() ?? "Selected tenant";
 		const discovery = store.projectDiscovery.get();
 		const availableProjects = discovery?.kind === "available" ? discovery.projects : [];
+		const groups = store.projectGroups.get();
+		const groupById = new Map(groups.map((group) => [group.id, group]));
+		const groupNameById = new Map(groups.map((group) => [group.id, group.name]));
+		const projectById = new Map(availableProjects.map((entry) => [entry.project.id, entry]));
 		const query = this.projectChooserSearch.trim().toLowerCase();
-		const filteredProjects = query
-			? availableProjects.filter((entry) =>
-				`${entry.project.title} ${entry.project.id} ${store.shortRef(entry.project)} ${entry.project.status}`.toLowerCase().includes(query)
-			)
-			: availableProjects;
+		const matchesProject = (entry: ProjectRollup) =>
+			`${entry.project.title} ${entry.project.id} ${store.shortRef(entry.project)} ${entry.project.status}`.toLowerCase().includes(query);
+		const matchesGroupText = (group: ProjectGroupRecord) =>
+			`${group.name} ${group.description ?? ""}`.toLowerCase().includes(query);
+
+		const childrenByParent = new Map<string | null, ProjectGroupRecord[]>();
+		for (const group of groups) {
+			const effectiveParentId =
+				group.parentGroupId && groupById.has(group.parentGroupId) && group.parentGroupId !== group.id
+					? group.parentGroupId
+					: null;
+			const siblings = childrenByParent.get(effectiveParentId);
+			if (siblings) {
+				siblings.push(group);
+			} else {
+				childrenByParent.set(effectiveParentId, [group]);
+			}
+		}
+
+		const groupedProjectIds = new Set<string>();
+		const visitedGroupIds = new Set<string>();
+
+		const buildFullNode = (
+			group: ProjectGroupRecord,
+			siblingIndex: number,
+			siblingCount: number
+		): ProjectGroupTreeNode => {
+			visitedGroupIds.add(group.id);
+			const directMembers = group.projectIds
+				.map((id) => projectById.get(id))
+				.filter((entry): entry is ProjectRollup => Boolean(entry));
+			for (const member of directMembers) {
+				groupedProjectIds.add(member.project.id);
+			}
+			const childRecords = childrenByParent.get(group.id) ?? [];
+			const children: ProjectGroupTreeNode[] = [];
+			for (let i = 0; i < childRecords.length; i += 1) {
+				const child = childRecords[i]!;
+				if (!visitedGroupIds.has(child.id)) {
+					children.push(buildFullNode(child, i, childRecords.length));
+				}
+			}
+			let subtreeGroupCount = children.length;
+			let subtreeProjectCount = directMembers.length;
+			let subtreeEpics = directMembers.reduce((sum, entry) => sum + entry.epicCount, 0);
+			let subtreeInitiatives = directMembers.reduce((sum, entry) => sum + entry.initiativeCount, 0);
+			let subtreeCompletedInitiatives = directMembers.reduce(
+				(sum, entry) => sum + entry.completedInitiativeCount,
+				0
+			);
+			for (const child of children) {
+				subtreeGroupCount += child.subtreeGroupCount;
+				subtreeProjectCount += child.subtreeProjectCount;
+				subtreeEpics += child.subtreeEpics;
+				subtreeInitiatives += child.subtreeInitiatives;
+				subtreeCompletedInitiatives += child.subtreeCompletedInitiatives;
+			}
+			return {
+				group,
+				directMembers,
+				children,
+				siblingIndex,
+				siblingCount,
+				subtreeGroupCount,
+				subtreeProjectCount,
+				subtreeEpics,
+				subtreeInitiatives,
+				subtreeCompletedInitiatives,
+				autoExpandedBySearch: false
+			};
+		};
+
+		const rootRecords = childrenByParent.get(null) ?? [];
+		const fullRootNodes = rootRecords.map((group, index) => buildFullNode(group, index, rootRecords.length));
+		for (const group of groups) {
+			if (!visitedGroupIds.has(group.id)) {
+				fullRootNodes.push(buildFullNode(group, fullRootNodes.length, fullRootNodes.length + 1));
+			}
+		}
+		if (fullRootNodes.length !== rootRecords.length) {
+			for (let i = 0; i < fullRootNodes.length; i += 1) {
+				fullRootNodes[i]!.siblingIndex = i;
+				fullRootNodes[i]!.siblingCount = fullRootNodes.length;
+			}
+		}
+
+		const filterNode = (node: ProjectGroupTreeNode): ProjectGroupTreeNode | null => {
+			if (!query) {
+				return node;
+			}
+			const selfMatches = matchesGroupText(node.group);
+			const filteredChildren = node.children
+				.map((child) => filterNode(child))
+				.filter((child): child is ProjectGroupTreeNode => Boolean(child));
+			const matchingDirectMembers = node.directMembers.filter(matchesProject);
+
+			if (selfMatches) {
+				const hasDescendantMatch = filteredChildren.length > 0 || matchingDirectMembers.length > 0;
+				const filteredChildById = new Map(filteredChildren.map((child) => [child.group.id, child]));
+				return {
+					...node,
+					children: node.children.map((child) => filteredChildById.get(child.group.id) ?? child),
+					autoExpandedBySearch: hasDescendantMatch
+				};
+			}
+			if (matchingDirectMembers.length > 0 || filteredChildren.length > 0) {
+				let subtreeGroupCount = filteredChildren.length;
+				let subtreeProjectCount = matchingDirectMembers.length;
+				let subtreeEpics = matchingDirectMembers.reduce((sum, entry) => sum + entry.epicCount, 0);
+				let subtreeInitiatives = matchingDirectMembers.reduce((sum, entry) => sum + entry.initiativeCount, 0);
+				let subtreeCompletedInitiatives = matchingDirectMembers.reduce(
+					(sum, entry) => sum + entry.completedInitiativeCount,
+					0
+				);
+				for (const child of filteredChildren) {
+					subtreeGroupCount += child.subtreeGroupCount;
+					subtreeProjectCount += child.subtreeProjectCount;
+					subtreeEpics += child.subtreeEpics;
+					subtreeInitiatives += child.subtreeInitiatives;
+					subtreeCompletedInitiatives += child.subtreeCompletedInitiatives;
+				}
+				return {
+					...node,
+					directMembers: matchingDirectMembers,
+					children: filteredChildren,
+					subtreeGroupCount,
+					subtreeProjectCount,
+					subtreeEpics,
+					subtreeInitiatives,
+					subtreeCompletedInitiatives,
+					autoExpandedBySearch: true
+				};
+			}
+			return null;
+		};
+
+		const visibleRootNodes = fullRootNodes
+			.map((node) => filterNode(node))
+			.filter((node): node is ProjectGroupTreeNode => Boolean(node));
+
+		const ungroupedProjects = availableProjects.filter((entry) => {
+			if (groupedProjectIds.has(entry.project.id) || (entry.groupId && groupNameById.has(entry.groupId))) {
+				return false;
+			}
+			return query ? matchesProject(entry) : true;
+		});
+
+		const hasAnyContent = availableProjects.length > 0 || groups.length > 0;
+		const hasVisibleEntries = visibleRootNodes.length > 0 || ungroupedProjects.length > 0;
+		const hasReorderableGroups = Array.from(childrenByParent.values()).some((siblings) => siblings.length > 1);
+		const reorderButtonLabel = this.projectGroupReorderMode ? "Done reordering" : "Reorder groups";
+		const reorderButtonTitle = this.projectGroupReorderMode ? "Exit group reorder mode" : "Reorder project groups";
 
 		return html`
 		<main class="detail project-chooser" data-view="project-chooser">
 			<div class="project-chooser-inner">
 				<div class="ai-crumbs">${tenantName}</div>
-				<h1>Projects</h1>
+				<div class="project-chooser-head">
+					<h1>Projects</h1>
+					${when(
+						discovery?.kind === "available",
+						() => html`
+						<div class="project-chooser-head-actions">
+							${when(
+								hasReorderableGroups,
+								() => html`
+								<button
+									aria-pressed=${String(this.projectGroupReorderMode)}
+									class=${classMap({
+										"project-group-new-btn": true,
+										"project-group-reorder-btn": true,
+										active: this.projectGroupReorderMode
+									})}
+									data-toggle-reorder-groups
+									title=${reorderButtonTitle}
+									type="button"
+									?disabled=${this.projectGroupBusy || (!this.projectGroupReorderMode && query.length > 0)}
+									@click=${this.onToggleProjectGroupReorderMode}
+								>
+									${renderIcon("gripVertical", { size: 14 })}
+									<span>${reorderButtonLabel}</span>
+								</button>
+								`
+							)}
+							<button
+								class="project-group-new-btn"
+								data-create-project-group
+								type="button"
+								@click=${this.onOpenCreateProjectGroup}
+							>
+								${renderIcon("plus", { size: 14 })}
+								<span>New group</span>
+							</button>
+						</div>
+						`
+					)}
+				</div>
 				${when(
-					availableProjects.length > 0,
+					this.projectGroupActionError.length > 0,
+					() => html`<div class="project-group-error" role="alert">${this.projectGroupActionError}</div>`
+				)}
+				${when(
+					hasAnyContent,
 					() => html`
 					<p class="project-chooser-copy">Choose a project to open its console.</p>
 					<input
@@ -498,10 +1582,20 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 						@input=${this.onProjectChooserSearchInput}
 					/>
 					${when(
-						filteredProjects.length > 0,
+						hasVisibleEntries,
 						() => html`
 						<div class="project-grid">
-							${repeat(filteredProjects, (entry) => entry.project.id, (entry) => this.renderProjectCard(entry))}
+							${repeat(
+								visibleRootNodes,
+								(node) => node.group.id,
+								(node) => this.renderProjectGroupEntry(
+									node,
+									availableProjects,
+									groupNameById,
+									query.length === 0
+								)
+							)}
+							${repeat(ungroupedProjects, (entry) => entry.project.id, (entry) => this.renderProjectCard(entry))}
 						</div>
 						`,
 						() => html`<div class="project-state">No projects match "${this.projectChooserSearch.trim()}".</div>`
@@ -518,6 +1612,20 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 					)
 				)}
 			</div>
+			${when(
+				this.projectGroupDialogMode !== null,
+				() => html`
+				<agent-logbook-project-group-dialog
+					.availableGroups=${groups}
+					.customIconUrl=${this.editingProjectGroup ? this.store.getProjectGroupIconUrl(this.editingProjectGroup) : null}
+					.error=${this.projectGroupDialogError}
+					.group=${this.editingProjectGroup}
+					?saving=${this.projectGroupDialogSaving}
+					@project-group-cancel=${this.onProjectGroupDialogCancel}
+					@project-group-save=${this.onProjectGroupDialogSave}
+				></agent-logbook-project-group-dialog>
+				`
+			)}
 		</main>
 		`;
 	}
@@ -1872,6 +2980,84 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			margin-top: 6px;
 			font-size: 28px;
 		}
+		.project-chooser-head {
+			display: flex;
+			gap: 12px;
+			justify-content: space-between;
+			align-items: center;
+			flex-wrap: wrap;
+		}
+		.project-chooser-head-actions {
+			display: flex;
+			gap: 8px;
+			align-items: center;
+			flex-wrap: wrap;
+		}
+		.project-group-new-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-height: 34px;
+			padding: 0 12px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--surface);
+			color: var(--text);
+			font-size: 13px;
+			font-weight: 600;
+			cursor: pointer;
+		}
+		.project-group-new-btn:hover:not(:disabled) {
+			border-color: var(--accent);
+			color: var(--accent-text);
+		}
+		.project-group-new-btn:disabled {
+			opacity: 0.45;
+			cursor: default;
+		}
+		.project-group-reorder-btn.active {
+			border-color: var(--accent);
+			background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+			color: var(--accent-text);
+		}
+		.project-group-drag-handle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			color: var(--muted);
+			cursor: grab;
+			flex-shrink: 0;
+		}
+		.project-group-reorderable {
+			cursor: grab;
+		}
+		.project-group-reorderable.is-dragging {
+			opacity: 0.55;
+			cursor: grabbing;
+		}
+		.project-group-card.is-drop-before {
+			box-shadow: -3px 0 0 0 var(--accent);
+		}
+		.project-group-card.is-drop-after {
+			box-shadow: 3px 0 0 0 var(--accent);
+		}
+		.project-group-panel.is-drop-before,
+		.project-group-subrow.is-drop-before {
+			box-shadow: 0 -3px 0 0 var(--accent);
+		}
+		.project-group-panel.is-drop-after,
+		.project-group-subrow.is-drop-after {
+			box-shadow: 0 3px 0 0 var(--accent);
+		}
+		.project-group-error {
+			margin-top: 12px;
+			padding: 10px 12px;
+			border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+			border-radius: 6px;
+			background: var(--danger-bg);
+			color: var(--danger);
+			font-size: 13px;
+		}
 		.project-chooser-copy {
 			margin: 10px 0 0;
 			color: var(--muted);
@@ -1883,15 +3069,393 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 		.project-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 			gap: 12px;
-			margin-top: 24px;
+			margin-top: 20px;
+		}
+		.project-group-card {
+			position: relative;
+			display: grid;
+			grid-template-rows: 1fr auto;
+			min-height: 116px;
+			border: 1px solid color-mix(in srgb, var(--group-accent) 40%, var(--border));
+			border-radius: 8px;
+			background: var(--group-panel-bg);
+		}
+		.project-group-card::before {
+			content: "";
+			position: absolute;
+			top: 2px;
+			right: 10px;
+			left: 10px;
+			height: 3px;
+			border-radius: 999px;
+			background: var(--group-accent);
+			pointer-events: none;
+		}
+		.project-group-toggle {
+			display: grid;
+			gap: 10px;
+			align-content: space-between;
+			padding: 14px 14px 10px;
+			border: 0;
+			border-radius: 6px 6px 0 0;
+			background: transparent;
+			color: var(--text);
+			cursor: pointer;
+			text-align: left;
+		}
+		.project-group-toggle:focus-visible,
+		.project-group-header-toggle:focus-visible,
+		.project-group-subrow-toggle:focus-visible,
+		.group-icon-btn:focus-visible,
+		.group-action-btn:focus-visible,
+		.project-unassign-btn:focus-visible,
+		.project-group-new-btn:focus-visible {
+			outline: 2px solid var(--focus-ring);
+			outline-offset: 2px;
+		}
+		.project-group-card-title {
+			display: flex;
+			gap: 10px;
+			align-items: start;
+			min-width: 0;
+		}
+		.project-group-icon-badge {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 34px;
+			height: 34px;
+			border-radius: 8px;
+			background: color-mix(in srgb, var(--group-accent) 16%, var(--surface));
+			color: var(--group-accent);
+			flex-shrink: 0;
+			overflow: hidden;
+		}
+		.project-group-custom-icon {
+			display: block;
+			width: 100%;
+			height: 100%;
+			border-radius: inherit;
+			object-fit: cover;
+		}
+		.project-group-card h2,
+		.project-group-panel h2 {
+			font-size: 16px;
+		}
+		.project-group-desc {
+			margin: 4px 0 0;
+			color: var(--muted);
+			font-size: 13px;
+		}
+		.project-group-chevron {
+			display: inline-flex;
+			color: var(--muted);
+			flex-shrink: 0;
+		}
+		.project-group-card-footer {
+			display: flex;
+			justify-content: flex-end;
+			padding: 8px 12px;
+			border-top: 1px solid color-mix(in srgb, var(--group-accent) 20%, var(--border-muted));
+		}
+		.project-group-panel {
+			position: relative;
+			grid-column: 1 / -1;
+			display: grid;
+			gap: 12px;
+			padding: 0 14px 14px 18px;
+			border: 1px solid color-mix(in srgb, var(--group-accent) 42%, var(--border));
+			border-radius: 10px;
+			background: var(--group-panel-bg);
+		}
+		.project-group-panel::before {
+			content: "";
+			position: absolute;
+			top: 10px;
+			bottom: 10px;
+			left: 6px;
+			width: 3px;
+			border-radius: 999px;
+			background: var(--group-accent);
+			pointer-events: none;
+		}
+		.project-group-panel-header {
+			display: flex;
+			gap: 8px 12px;
+			justify-content: space-between;
+			align-items: center;
+			flex-wrap: wrap;
+			margin: 0 -14px 0 -18px;
+			padding: 12px 14px 10px 18px;
+			border-bottom: 1px solid color-mix(in srgb, var(--group-accent) 18%, var(--border-muted));
+			border-radius: 9px 9px 0 0;
+			cursor: pointer;
+		}
+		.project-group-panel-header:hover {
+			background: color-mix(in srgb, var(--group-accent) 6%, transparent);
+		}
+		.project-group-header-toggle {
+			display: flex;
+			gap: 10px;
+			align-items: center;
+			flex: 1 1 180px;
+			min-width: 0;
+			padding: 0;
+			border: 0;
+			border-radius: 6px;
+			background: transparent;
+			color: var(--text);
+			cursor: pointer;
+			text-align: left;
+		}
+		.project-group-title-wrap {
+			display: grid;
+			gap: 2px;
+			flex: 1;
+			min-width: 0;
+		}
+		.project-group-title-line {
+			display: flex;
+			gap: 8px;
+			align-items: center;
+			flex-wrap: wrap;
+		}
+		.project-group-panel-controls {
+			display: flex;
+			gap: 8px;
+			align-items: center;
+			flex-wrap: wrap;
+		}
+		.group-assign-select {
+			width: auto;
+			min-width: 170px;
+		}
+		.project-group-actions {
+			display: inline-flex;
+			gap: 4px;
+			align-items: center;
+		}
+		.group-icon-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			border: 1px solid var(--border-muted);
+			border-radius: 6px;
+			background: var(--surface);
+			color: var(--muted);
+			cursor: pointer;
+		}
+		.group-icon-btn:hover:not(:disabled) {
+			border-color: var(--border);
+			color: var(--text);
+		}
+		.group-icon-btn.danger:hover:not(:disabled) {
+			border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+			color: var(--danger);
+		}
+		.group-icon-btn:disabled {
+			opacity: 0.4;
+			cursor: default;
+		}
+		.project-group-confirm {
+			display: flex;
+			gap: 10px;
+			justify-content: space-between;
+			align-items: center;
+			flex-wrap: wrap;
+			padding: 10px 12px;
+			border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+			border-radius: 6px;
+			background: var(--danger-bg);
+			color: var(--danger);
+			font-size: 12px;
+		}
+		.project-group-confirm-actions {
+			display: inline-flex;
+			gap: 6px;
+		}
+		.group-action-btn {
+			min-height: 26px;
+			padding: 0 10px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--surface);
+			color: var(--text);
+			font-size: 12px;
+			font-weight: 600;
+			cursor: pointer;
+		}
+		.group-action-btn.danger {
+			border-color: var(--danger);
+			background: var(--danger);
+			color: var(--on-accent);
+		}
+		.project-group-members {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+			gap: 12px;
+		}
+		.project-group-subrows {
+			display: grid;
+			gap: 10px;
+		}
+		.project-group-subrow {
+			position: relative;
+			display: grid;
+			gap: 10px;
+			padding: 0 12px 10px 16px;
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			background: var(--surface, var(--bg-panel));
+		}
+		.project-group-subrow[data-expanded="false"] {
+			gap: 0;
+			padding-bottom: 0;
+		}
+		.project-group-subrow::before {
+			content: "";
+			position: absolute;
+			top: 10px;
+			bottom: 10px;
+			left: 5px;
+			width: 3px;
+			border-radius: 999px;
+			background: var(--group-accent);
+			pointer-events: none;
+		}
+		.project-group-subrow.project-group-subrow-alt {
+			background: var(--surface-muted, var(--bg-panel));
+		}
+		.project-group-subrow-header {
+			display: flex;
+			gap: 10px;
+			justify-content: space-between;
+			align-items: center;
+			flex-wrap: wrap;
+			margin: 0 -12px 0 -16px;
+			padding: 10px 12px 10px 16px;
+			border-radius: 9px 9px 0 0;
+			cursor: pointer;
+		}
+		.project-group-subrow[data-expanded="false"] .project-group-subrow-header {
+			border-radius: 9px;
+		}
+		.project-group-subrow-header:hover {
+			background: color-mix(in srgb, var(--group-accent) 6%, transparent);
+		}
+		.project-group-subrow-toggle {
+			display: flex;
+			gap: 10px;
+			align-items: center;
+			flex: 1 1 220px;
+			min-width: 0;
+			padding: 2px 4px;
+			border: 0;
+			border-radius: 6px;
+			background: transparent;
+			color: var(--text);
+			cursor: pointer;
+			text-align: left;
+		}
+		.project-group-subrow-icon {
+			width: 28px;
+			height: 28px;
+			border-radius: 7px;
+		}
+		.project-group-subrow h3 {
+			margin: 0;
+			font-size: 14px;
+			font-weight: 700;
+		}
+		.project-group-subrow-body {
+			display: grid;
+			gap: 12px;
+			padding-top: 12px;
+			border-top: 1px solid var(--border);
+		}
+		.group-remove-mode-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 28px;
+			padding: 0 10px;
+			border: 1px solid var(--border-muted);
+			border-radius: 6px;
+			background: var(--surface);
+			color: var(--muted);
+			font: 500 12px/1 var(--font-sans, system-ui, sans-serif);
+			cursor: pointer;
+			transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+		}
+		.group-remove-mode-btn:hover:not(:disabled) {
+			border-color: var(--border);
+			color: var(--text);
+		}
+		.group-remove-mode-btn.active {
+			border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
+			background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+			color: var(--danger);
+		}
+		.group-remove-mode-btn:disabled {
+			opacity: 0.4;
+			cursor: default;
+		}
+		.project-group-member-item {
+			position: relative;
+			display: grid;
+		}
+		.project-group-member-item.remove-mode .project-card-head {
+			padding-right: 32px;
+		}
+		.project-unassign-btn {
+			position: absolute;
+			z-index: 1;
+			top: 12px;
+			right: 12px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: 1px solid color-mix(in srgb, var(--danger) 36%, var(--border));
+			border-radius: 6px;
+			background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+			color: var(--danger);
+			cursor: pointer;
+			transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+		}
+		.project-unassign-btn:hover:not(:disabled) {
+			border-color: var(--danger);
+			background: color-mix(in srgb, var(--danger) 20%, var(--surface));
+		}
+		.project-unassign-btn:focus-visible {
+			outline: 2px solid var(--focus-ring);
+			outline-offset: 2px;
+		}
+		.project-unassign-btn:disabled {
+			opacity: 0.35;
+			cursor: default;
+		}
+		.project-group-empty {
+			padding: 16px;
+			border: 1px dashed var(--border);
+			border-radius: 8px;
+			background: var(--surface);
+			color: var(--muted);
+			font-size: 13px;
 		}
 		.project-card {
 			display: grid;
-			gap: 16px;
-			min-height: 180px;
-			padding: 18px;
+			gap: 10px;
+			align-content: space-between;
+			min-height: 116px;
+			padding: 14px;
 			border: 1px solid var(--border);
 			border-radius: 8px;
 			background: var(--surface);

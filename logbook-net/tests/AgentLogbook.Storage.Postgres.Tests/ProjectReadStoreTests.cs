@@ -1,6 +1,8 @@
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage.Postgres.Entities;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using Npgsql;
 
 namespace AgentLogbook.Storage.Postgres.Tests;
@@ -114,6 +116,35 @@ public class ProjectReadStoreTests
 		await Assert.That(all.Projects).IsEmpty();
 		await Assert.That(missing.Kind).IsEqualTo("unavailable");
 		await Assert.That(after).IsEqualTo(before);
+	}
+
+	[Test]
+	public async Task Project_discovery_includes_ordered_tenant_groups_and_each_project_group_id()
+	{
+		await using var runtime = await NewRuntimeAsync();
+		var alpha = await CreateAsync(runtime, "project", "Alpha");
+		var beta = await CreateAsync(runtime, "project", "Beta");
+		var ungrouped = await CreateAsync(runtime, "project", "Ungrouped");
+		var otherTenantProject = await EntityStore.CreateAsync(runtime, "tenant-other", null, "alice", new CreateEntityRequest { Kind = "project", Title = "Other" });
+
+		var zeta = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Zeta", SortOrder = 2, Color = "blue", Icon = "ship" });
+		var shipyard = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Shipyard", SortOrder = 1, Color = "teal", Icon = "anchor" });
+		var alphaGroup = await ProjectGroupStore.CreateAsync(runtime, Tenant, new CreateProjectGroupRequest { Name = "Alpha Group", SortOrder = 2 });
+		var otherGroup = await ProjectGroupStore.CreateAsync(runtime, "tenant-other", new CreateProjectGroupRequest { Name = "Other Tenant Group" });
+
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, shipyard.Id, alpha.Id);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Tenant, zeta.Id, beta.Id);
+		await ProjectGroupStore.AssignProjectAsync(runtime, "tenant-other", otherGroup.Id, otherTenantProject.Id);
+
+		var discovery = await EntityStore.GetProjectDiscoveryAsync(runtime, Tenant, null, null);
+
+		await Assert.That(discovery.Kind).IsEqualTo("available");
+		await Assert.That(discovery.Groups!.Select(group => group.Id)).IsEquivalentTo([shipyard.Id, alphaGroup.Id, zeta.Id]);
+		await Assert.That(discovery.Groups!.Single(group => group.Id == shipyard.Id).ProjectIds).IsEquivalentTo([alpha.Id]);
+		await Assert.That(discovery.Groups!.Single(group => group.Id == alphaGroup.Id).ProjectIds).IsEmpty();
+		await Assert.That(discovery.Projects!.Single(rollup => rollup.Project.Id == alpha.Id).GroupId).IsEqualTo(shipyard.Id);
+		await Assert.That(discovery.Projects!.Single(rollup => rollup.Project.Id == beta.Id).GroupId).IsEqualTo(zeta.Id);
+		await Assert.That(discovery.Projects!.Single(rollup => rollup.Project.Id == ungrouped.Id).GroupId).IsNull();
 	}
 
 	[Test]

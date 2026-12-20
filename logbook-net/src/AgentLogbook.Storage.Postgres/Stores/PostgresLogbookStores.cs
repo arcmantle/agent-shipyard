@@ -12,6 +12,7 @@ public sealed class PostgresLogbookStores(NpgsqlDataSource dataSource) : ILogboo
 	public IWorkspaceInitializer Workspaces { get; } = new PostgresWorkspaceInitializer(dataSource);
 	public IProspectorSettingsStore ProspectorSettings { get; } = new PostgresProspectorSettingsStore(dataSource);
 	public IProjectSettingsStore ProjectSettings { get; } = new PostgresProjectSettingsStore(dataSource);
+	public IProjectGroupStore ProjectGroups { get; } = new PostgresProjectGroupStore(dataSource);
 	public IInstructionStore Instructions { get; } = new PostgresInstructionStore(dataSource);
 	public ITenantAdmin Tenants { get; } = new PostgresTenantAdmin(dataSource);
 	public IOrchestrationStore Orchestrations { get; } = new PostgresOrchestrationStore(dataSource);

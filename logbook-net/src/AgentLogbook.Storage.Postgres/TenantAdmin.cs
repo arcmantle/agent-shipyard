@@ -16,21 +16,22 @@ public static partial class TenantAdmin
 	private static readonly string[] CopyOrder =
 	[
 		"entities", "contexts", "relations", "context_terms", "issue_comments", "issue_comment_references", "plan_entries",
-		"plan_entry_references", "plan_entry_supersessions", "project_settings", "completion_observations", "issue_breakdown_drafts",
-		"external_tracker_links", "revision_entries", "counters",
+		"plan_entry_references", "plan_entry_supersessions", "project_groups", "project_group_members", "project_settings",
+		"completion_observations", "issue_breakdown_drafts", "external_tracker_links", "revision_entries", "counters",
 	];
 
 	// Children come before the tables that they reference.
 	private static readonly string[] DeleteOrder =
 	[
 		"revision_entries", "plan_entry_references", "plan_entry_supersessions", "plan_entries", "issue_comment_references", "issue_comments",
-		"context_terms", "relations", "contexts", "completion_observations", "issue_breakdown_drafts", "external_tracker_links", "project_settings", "entities", "counters",
+		"context_terms", "relations", "contexts", "completion_observations", "issue_breakdown_drafts", "external_tracker_links",
+		"project_group_members", "project_groups", "project_settings", "entities", "counters",
 	];
 
 	private static readonly string[] ExistenceTables =
 	[
 		"counters", "entities", "relations", "contexts", "context_terms", "revision_entries", "plan_entries", "plan_entry_references",
-		"plan_entry_supersessions",
+		"plan_entry_supersessions", "project_groups",
 	];
 
 	/// <summary>The tenant of the login with its record counts, or no item when it has no rows.</summary>
@@ -91,7 +92,7 @@ public static partial class TenantAdmin
 				"SELECT COUNT(*)::int FROM counters WHERE tenant_id = @tenantId", new { tenantId = ownTenantId }, transaction, cancellationToken: cancellationToken));
 			var result = new RenameTenantResult(
 				counters, counts, TenantAdminRpc.FormatDisplayName(newTenantId), newTenantId, TenantAdminRpc.FormatDisplayName(ownTenantId), ownTenantId, Renamed: true);
-			if (counters == 0 && counts.IsEmpty())
+			if (counters == 0 && counts.IsEmpty() && !await HasAnyRowsAsync(connection, transaction, ownTenantId, cancellationToken))
 			{
 				return result with { Renamed = false };
 			}

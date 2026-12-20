@@ -133,9 +133,9 @@
     },
     {
       "name": "project settings asana set",
-      "summary": "Set the default Asana board and optional default column for the current project.",
+      "summary": "Set the default Asana board, optional default column, and optional auto-push behavior for the current project.",
       "usage": [
-        "alog project settings asana set --board \u003CurlOrGid\u003E [--column \u003CgidOrName\u003E]"
+        "alog project settings asana set --board \u003CurlOrGid\u003E [--column \u003CgidOrName\u003E] [--auto-push | --no-auto-push]"
       ]
     },
     {

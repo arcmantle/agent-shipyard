@@ -34,12 +34,12 @@ public static class CodeModeApiCatalog
 
 	public static IReadOnlyList<CodeModeNamespaceInfo> Namespaces { get; } =
 	[
-		new("entities", "Tracker entities, comments, breakdowns, next work, bundles, project settings, tenants, and Asana."),
-		new("plans", "Plan previews, Plan confirmation, Plan entries, and Plan entry entity links."),
-		new("context", "Shared and initiative glossaries, context terms, search, and conflict detection."),
-		new("relations", "Entity relation queries, links, and unlinks."),
-		new("instructions", "Skill and agent instruction retrieval, inspection, updates, fragments, and resets."),
-		new("orchestration", "Live and recent orchestration runs and sub-runs."),
+		new("entities", "Entities, comments, breakdowns, next work, bundles, project groups, settings, tenants, Asana."),
+		new("plans", "Plan previews, confirmation, entries, and entity links."),
+		new("context", "Glossaries, context terms, search, and conflicts."),
+		new("relations", "Relation queries, links, and unlinks."),
+		new("instructions", "Instruction retrieval, inspection, updates, fragments, resets."),
+		new("orchestration", "Orchestration runs and sub-runs."),
 	];
 
 	private static readonly Dictionary<string, (string Declaration, string[] Dependencies)> SharedTypeDefinitions = new(StringComparer.Ordinal)
@@ -151,6 +151,9 @@ public static class CodeModeApiCatalog
 			[]),
 		["AsanaSectionInfo"] = (
 			"""interface AsanaSectionInfo { gid: string; name: string; }""",
+			[]),
+		["ProjectGroupRecord"] = (
+			"""interface ProjectGroupRecord { id: string; name: string; description: string | null; color: string; icon: string; sortOrder: number; projectIds: string[]; createdAt: string; updatedAt: string; customIconHash?: string | null; parentGroupId?: string | null; }""",
 			[]),
 	};
 
@@ -295,6 +298,12 @@ public static class CodeModeApiCatalog
 			"interface AsanaColumnsInput { board: string; }",
 			"interface AsanaColumnsResult { provider: string; board: AsanaBoardInfo; sections: AsanaSectionInfo[]; }",
 			["AsanaBoardInfo", "AsanaSectionInfo"]),
+		Op("entities", "listProjectGroups", ModeRead, "project_group_list",
+			"List all tenant-scoped project groups with their ordered member project IDs.",
+			"logbook.entities.listProjectGroups(): Promise<ProjectGroupListResult>",
+			null,
+			"interface ProjectGroupListResult { groups: ProjectGroupRecord[]; }",
+			["ProjectGroupRecord"]),
 
 		// ---- entities (write) ----
 		Op("entities", "create", ModeWrite, "resource_create",
@@ -429,6 +438,36 @@ public static class CodeModeApiCatalog
 			"interface AsanaPushToBoardInput { initiativeId: string; column?: string; }",
 			"interface AsanaPushToBoardResult { provider: string; boardGid: string; boardName: string | null; columnGid: string | null; columnName: string | null; parentTask: ExternalTrackerVerifiedTask; link: ExternalTrackerLink; subtask: ExternalTrackerVerifiedTask; completed: boolean; summary: InitiativeProgressSummary; htmlNotes: string; contentHash: string; lastUpdatedAt: string; }",
 			["ExternalTrackerVerifiedTask", "ExternalTrackerLink", "InitiativeProgressSummary"]),
+		Op("entities", "createProjectGroup", ModeWrite, "project_group_create",
+			"Create a tenant-scoped project group with a unique name, optional description, curated color, curated icon, sort order, and optional parent group.",
+			"logbook.entities.createProjectGroup(input: ProjectGroupCreateInput): Promise<ProjectGroupCreateResult>",
+			"interface ProjectGroupCreateInput { name: string; description?: string; color?: string; icon?: string; sortOrder?: number; parentGroupId?: string; }",
+			"interface ProjectGroupCreateResult { group: ProjectGroupRecord; }",
+			["ProjectGroupRecord"]),
+		Op("entities", "editProjectGroup", ModeWrite, "project_group_edit",
+			"Edit an existing tenant-scoped project group's name, description, curated color, curated icon, sort order, or parent group.",
+			"logbook.entities.editProjectGroup(input: ProjectGroupEditInput): Promise<ProjectGroupEditResult>",
+			"interface ProjectGroupEditInput { groupId: string; name?: string; description?: string; clearDescription?: boolean; color?: string; icon?: string; sortOrder?: number; parentGroupId?: string; clearParentGroup?: boolean; }",
+			"interface ProjectGroupEditResult { group: ProjectGroupRecord; }",
+			["ProjectGroupRecord"]),
+		Op("entities", "deleteProjectGroup", ModeWrite, "project_group_delete",
+			"Delete a tenant-scoped project group and unassign its member projects without modifying any project.",
+			"logbook.entities.deleteProjectGroup(input: ProjectGroupDeleteInput): Promise<ProjectGroupDeleteResult>",
+			"interface ProjectGroupDeleteInput { groupId: string; }",
+			"interface ProjectGroupDeleteResult { groupId: string; removed: boolean; }",
+			[]),
+		Op("entities", "assignProjectGroup", ModeWrite, "project_group_assign",
+			"Assign a project to a tenant-scoped project group (defaults to the current project when projectId is omitted).",
+			"logbook.entities.assignProjectGroup(input: ProjectGroupAssignInput): Promise<ProjectGroupAssignResult>",
+			"interface ProjectGroupAssignInput { groupId: string; projectId?: string; }",
+			"interface ProjectGroupAssignResult { group: ProjectGroupRecord; }",
+			["ProjectGroupRecord"]),
+		Op("entities", "unassignProjectGroup", ModeWrite, "project_group_unassign",
+			"Unassign a project from its project group (defaults to the current project when projectId is omitted).",
+			"logbook.entities.unassignProjectGroup(input?: ProjectGroupUnassignInput): Promise<ProjectGroupUnassignResult>",
+			"interface ProjectGroupUnassignInput { projectId?: string; }",
+			"interface ProjectGroupUnassignResult { projectId: string; removed: boolean; }",
+			[]),
 
 		// ---- plans (read) ----
 		Op("plans", "preview", ModeRead, "plan_preview",

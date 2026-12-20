@@ -68,6 +68,30 @@ The same document gives the same file path. Files older than 24 hours are remove
 
 The CLI supplies immutable release defaults for database import. Personal changes remain in the database. Runtime instructions do not load from plugin files. If neither the MCP tool nor `alog tool` can retrieve the instructions, or retrieval fails, the agent must stop. It must not use cached instructions or another release as a fallback.
 
+## Repository guidance
+
+Repository guidance is an opt-in set of committed Markdown files under `.agent-logbook/guidance/` in the workspace root. Teams use these files to add repository-specific engineering practices, architecture constraints, test conventions, and planning considerations without changing bundled skills.
+
+When `AgentLogbook.Mcp` retrieves a `skill/*` or `agent/*` instruction, it loads matching files from `.agent-logbook/guidance/` and appends them in a `## Project Guidance` section. Missing folders, missing files, and empty files are skipped silently.
+
+Use these filenames under `.agent-logbook/guidance/`:
+
+- `common.md`: applies to every `skill/*` and `agent/*` retrieval (included once per batch).
+- `<skill>.md`: applies to `skill/<skill>` (for example, `tdd.md` for `skill/tdd`).
+- `agent-<name>.md`: applies to `agent/<name>` (for example, `agent-agent-logbook.md` for `agent/agent-logbook`).
+
+Standalone `fragment/*` retrievals do not load repository guidance.
+
+For large repositories, keep only `common.md`, `<skill>.md`, and `agent-<name>.md` in `.agent-logbook/guidance/`. Link manually from those files to subsystem or area documentation elsewhere in the repository. Automatic `areas/` discovery is not used.
+
+Add `.agent-logbook/out/` to `.gitignore`, not all of `.agent-logbook/`, so `.agent-logbook/guidance/` stays tracked in Git:
+
+```gitignore
+.agent-logbook/out/
+```
+
+`alog init` does not create `.agent-logbook/guidance/` files and does not edit `.gitignore`.
+
 ## Resource Collections
 
 Use the read-only `resource_list` tool for entity, orphan-entity, Plan-entry, context, comment, instruction-source, and tenant collections. Put resource-specific fields inside `request`. For example:

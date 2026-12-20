@@ -19,7 +19,7 @@ Commands:
   project block                 Block a folder: it is never a project. Use it for a folder that holds projects, such as your home folder.
   project unblock               Remove a folder from the block list.
   project settings show         Show the non-secret Project settings for the current project.
-  project settings asana set    Set the default Asana board and optional default column for the current project.
+  project settings asana set    Set the default Asana board, optional default column, and optional auto-push behavior for the current project.
   project settings asana clear  Clear the saved Asana integration defaults from Project settings for the current project.
   settings get                  Show one user setting, or all of them.
   settings set                  Change one user setting.

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.ProjectGroups;
 
 namespace AgentLogbook.Core.Synchronize;
 
@@ -74,6 +75,15 @@ public static partial class ArchiveSchema
 				Field("file", Text(minimum: 1)), Field("createdAt", Time), Field("updatedAt", Time)))),
 			Field("backgroundImages", Arr(Obj(
 				Field("id", Uuid), Field("fileName", Text(minimum: 1)), Field("contentType", Text(minimum: 1)), Field("file", Text(minimum: 1)), Field("createdAt", Time)))),
+			Field("projectGroups", Arr(Obj(
+				Field("id", Uuid), Field("name", Text(minimum: 1)), Field("description", Nullable(Text())),
+				Field("color", OneOf(null, ProjectGroupContract.IsColor)), Field("icon", OneOf(null, ProjectGroupContract.IsIcon)),
+				Field("sortOrder", SignedInteger), Field("projectIds", Arr(Uuid)), Field("createdAt", Time), Field("updatedAt", Time),
+				Field("parentGroupId", Nullable(Uuid), Optional: true),
+				Field("customIcon", Nullable(Obj(
+					Field("contentType", OneOf(null, ProjectGroupContract.IsCustomIconContentType)),
+					Field("hash", Hash),
+					Field("file", Text(minimum: 1)))), Optional: true))), Optional: true),
 			Field("chains", Obj(
 				Field("contexts", Arr(ChainRule(Field("key", Text()), Field("scopeEntityId", Nullable(Uuid)), Field("title", Text()), Field("summary", Text())))),
 				Field("contextTerms", Arr(ChainRule(
@@ -166,6 +176,14 @@ public static partial class ArchiveSchema
 		if (!IsInteger(value, out var number) || number is < 0 or > int.MaxValue)
 		{
 			throw Invalid(path, "expected a non-negative integer");
+		}
+	};
+
+	private static readonly Rule SignedInteger = (value, path) =>
+	{
+		if (!IsInteger(value, out var number) || number is < int.MinValue or > int.MaxValue)
+		{
+			throw Invalid(path, "expected an integer");
 		}
 	};
 

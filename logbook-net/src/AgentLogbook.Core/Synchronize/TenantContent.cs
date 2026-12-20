@@ -1,13 +1,15 @@
+using AgentLogbook.Core.ProjectGroups;
+
 namespace AgentLogbook.Core.Synchronize;
 
 /// <summary>The request of <see cref="MigrationRpc.RestoreTenantContentMethod"/>.</summary>
 public sealed record TenantContentRequest(TenantArchiveContent? Tenant);
 
 /// <summary>The number of records of each kind in the tenant-level data. The restore returns it, and a test compares it with the archive.</summary>
-public sealed record TenantContentCounts(int Themes, int CanvasScripts, int BackgroundImages, int Contexts, int ContextTerms)
+public sealed record TenantContentCounts(int Themes, int CanvasScripts, int BackgroundImages, int Contexts, int ContextTerms, int ProjectGroups = 0)
 {
 	public static TenantContentCounts Of(TenantArchiveContent tenant) =>
-		new(tenant.Themes.Count, tenant.CanvasScripts.Count, tenant.BackgroundImages.Count, tenant.Contexts.Count, tenant.ContextTerms.Count);
+		new(tenant.Themes.Count, tenant.CanvasScripts.Count, tenant.BackgroundImages.Count, tenant.Contexts.Count, tenant.ContextTerms.Count, tenant.ProjectGroups.Count);
 }
 
 /// <summary>The theme rows of one owner, in the form of the archive. The store reads them, and <see cref="TenantContent.Select"/> adds the tenant-level context chains.</summary>
@@ -31,11 +33,15 @@ public static class TenantContent
 
 	/// <summary>
 	/// Takes the tenant-level context chains out of the chains of the tenant (a context with no scope entity, and the terms of those contexts),
-	/// with the users that wrote them, and joins them to the theme rows. The legacy <c>system</c> author becomes the system user, as in a project archive.
+	/// with the users that wrote them, and joins them to the theme rows and project groups. The legacy <c>system</c> author becomes the system user, as in a project archive.
 	/// </summary>
 	/// <exception cref="SynchronizeException">A chain is damaged.</exception>
 	/// <exception cref="ArchiveException">The content breaks a rule of the tenant section.</exception>
-	public static TenantArchiveContent Select(CanonicalChainBundle chains, TenantThemeRows themes)
+	public static TenantArchiveContent Select(
+		CanonicalChainBundle chains,
+		TenantThemeRows themes,
+		IReadOnlyList<ProjectGroupRecord>? projectGroups = null,
+		IReadOnlyList<ArchiveProjectGroupCustomIcon>? projectGroupCustomIcons = null)
 	{
 		ArgumentNullException.ThrowIfNull(chains);
 		ArgumentNullException.ThrowIfNull(themes);
@@ -70,7 +76,14 @@ public static class TenantContent
 			[],
 			MigrationInstructions.Empty);
 		var assigned = MigrationBundles.AssignAuthorship(shell).Chains;
-		return new TenantArchiveContent(themes.Themes, themes.CanvasScripts, themes.BackgroundImages, assigned.Contexts, assigned.ContextTerms, assigned.Users);
+		var groups = (projectGroups ?? [])
+			.OrderBy(group => group.Id, StringComparer.Ordinal)
+			.Select(group => group with { ProjectIds = [.. group.ProjectIds.OrderBy(id => id, StringComparer.Ordinal)] })
+			.ToList();
+		var groupIcons = (projectGroupCustomIcons ?? [])
+			.OrderBy(icon => icon.GroupId, StringComparer.Ordinal)
+			.ToList();
+		return new TenantArchiveContent(themes.Themes, themes.CanvasScripts, themes.BackgroundImages, assigned.Contexts, assigned.ContextTerms, assigned.Users, groups, groupIcons);
 	}
 
 	/// <summary>The chains of a tenant section as a chain bundle, for the merge that restores them.</summary>

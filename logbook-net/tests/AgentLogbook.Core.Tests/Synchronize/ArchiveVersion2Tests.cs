@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
@@ -46,7 +47,11 @@ public class ArchiveVersion2Tests
 		[new ArchiveBackgroundImage(ImageId, "sky.png", "image/png", Stamp, ImageBytes)],
 		[ContextChain()],
 		[TermChain()],
-		[new UserDirectoryRecord(UserId, "subject-1", "A user", Stamp)]);
+		[new UserDirectoryRecord(UserId, "subject-1", "A user", Stamp)],
+		[
+			new ProjectGroupRecord(TenantFixture.GroupId, "Shipyard", "Umbrella group.", "blue", "ship", -1, [TenantFixture.GroupProjectIdA, TenantFixture.GroupProjectIdB], Stamp, Stamp),
+			new ProjectGroupRecord("5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d000a", "Empty", null, "slate", "layers", 2, [], Stamp, Stamp),
+		]);
 
 	private static string Json(TenantArchiveContent tenant) => JsonSerializer.Serialize(tenant, RpcWire.JsonOptions);
 
@@ -125,6 +130,7 @@ public class ArchiveVersion2Tests
 		await Assert.That(archive.Tenant.CanvasScripts.Single().SourceTs).IsEqualTo("export default () => {};\n");
 		await Assert.That(archive.Tenant.BackgroundImages.Single().Data.Length).IsGreaterThan(0);
 		await Assert.That(archive.Tenant.ContextTerms.Single().Head.Term).IsEqualTo("Mirror");
+		await Assert.That(archive.Tenant.ProjectGroups).IsEmpty();
 	}
 
 	[Test]
@@ -256,6 +262,28 @@ public class ArchiveVersion2Tests
 		var failure = Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output));
 
 		await Assert.That(failure.Message).IsEqualTo("Invalid tenant archive: Archive content hash mismatch: TERM_SHARED.");
+	}
+
+	[Test]
+	public async Task Project_groups_with_duplicate_names_duplicate_project_ids_or_unknown_color_are_refused()
+	{
+		var (output1, path1, duplicateName) = Tampered();
+		duplicateName["projectGroups"]![1]!["name"] = "shipyard";
+		File.WriteAllText(path1, duplicateName.ToJsonString());
+		await Assert.That(Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output1)).Message)
+			.IsEqualTo("Duplicate tenant archive project group name.");
+
+		var (output2, path2, duplicateProject) = Tampered();
+		duplicateProject["projectGroups"]![1]!["projectIds"] = new JsonArray(TenantFixture.GroupProjectIdA);
+		File.WriteAllText(path2, duplicateProject.ToJsonString());
+		await Assert.That(Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output2)).Message)
+			.IsEqualTo("The tenant archive assigns a project to more than one project group.");
+
+		var (output3, path3, badColor) = Tampered();
+		badColor["projectGroups"]![0]!["color"] = "neon-pink";
+		File.WriteAllText(path3, badColor.ToJsonString());
+		await Assert.That(Assert.Throws<ArchiveException>(() => ProjectArchive.Read(output3)).Message)
+			.IsEqualTo("Invalid project archive: tenant/tenant.json.projectGroups[0].color: unknown value.");
 	}
 
 	[Test]

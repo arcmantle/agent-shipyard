@@ -47,10 +47,19 @@ public sealed record SearchRequest(
 
 		// The filter and the empty query are answered before the scope is read, so a request that has one of them may have no scope.
 		var hasScope = request.TryGetProperty("scope", out var scope) && scope.ValueKind == JsonValueKind.Object;
-		var currentProject = hasScope && scope.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "current-project";
+		var scopeType = hasScope && scope.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String ? type.GetString() : null;
+		var currentProject = scopeType == "current-project";
+		var currentGroup = scopeType == "current-group";
 		var projectId = hasScope && scope.TryGetProperty("projectId", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
-		return new SearchRequest(query.GetString()!, currentProject, projectId, ReadSourceTypes(request), ReadLimit(request), retrievalContext, diagnostics) { ScopeMissing = !hasScope };
+		return new SearchRequest(query.GetString()!, currentProject, projectId, ReadSourceTypes(request), ReadLimit(request), retrievalContext, diagnostics)
+		{
+			CurrentGroup = currentGroup,
+			ScopeMissing = !hasScope,
+		};
 	}
+
+	/// <summary>True when the request searches all projects in the active project's group.</summary>
+	public bool CurrentGroup { get; init; }
 
 	/// <summary>True when the request has no scope object. Such a request fails when it reaches the scope.</summary>
 	public bool ScopeMissing { get; init; }

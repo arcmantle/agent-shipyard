@@ -94,11 +94,11 @@ Use one line for each checkpoint: `REFACTOR: <change and benefit>` or `REFACTOR:
 
 You, the visible `tdd` agent, own the TDD cycles, the focused validation, and any repairs. Do not hand the build to a subagent: you hold the context on what the active Agent Logbook skills expect, and a subagent does not have it. Do not treat the first passing test as the end of the work.
 
-After the test-contract refactor and the focused validation pass, start one read-only review subagent. This is the only step that runs as a subagent. Give the reviewer the active issue context, the changed-file diff, the validation you already ran, the test map, and the shared [language standard](../agent-logbook-language.md). The reviewer's report, its findings, and every message it writes must follow that standard.
+After the test-contract refactor and the focused validation pass, start one read-only review subagent. This is the only step that runs as a subagent. Give the reviewer the active issue context, the changed-file diff, the validation you already ran, the test map, any loaded `Project Guidance` (or its file paths), and the shared [language standard](../agent-logbook-language.md). The reviewer's report, its findings, and every message it writes must follow that standard.
 
 The reviewer must cover all of these:
 
-- **Behavior and contract:** Compare the implementation and tests against the active issue, the linked user stories, the relevant ADRs, and the observable public behavior. Find missing behaviors, wrong semantics, and gaps in behavior coverage.
+- **Behavior and contract:** Compare the implementation and tests against the active issue, the linked user stories, the relevant ADRs, any loaded `Project Guidance`, and the observable public behavior. Find missing behaviors, wrong semantics, and gaps in behavior coverage.
 - **Test surplus:** Find duplicate assertions on the same public API, tests that restate the same code path with a small fixture change, tests that exist only to complete a red-green cycle, and tests that pin internals or a static shape. A surplus finding has the same weight as a missing-behavior finding. The reviewer must report surplus explicitly, including `no surplus` when none remains.
 - **Code and regression risk:** Inspect the changed code for correctness defects, unplanned scope, regressions, gaps in error handling, maintainability concerns, and gaps in validation.
 

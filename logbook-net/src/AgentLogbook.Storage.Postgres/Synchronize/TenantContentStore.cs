@@ -1,5 +1,7 @@
 using System.Globalization;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Synchronize;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using Dapper;
 using Npgsql;
 using NpgsqlTypes;
@@ -21,7 +23,11 @@ public static class TenantContentStore
 			{
 				var chains = await CanonicalChainStore.ExportAsync(connection, transaction, tenantId, cancellationToken);
 				var rows = await ReadRowsAsync(connection, transaction, TenantContent.ThemeOwnerId(tenantId, userName), cancellationToken);
-				return TenantContent.Select(chains, rows);
+				var groups = await ProjectGroupStore.ListInTransactionAsync(connection, transaction, tenantId, cancellationToken);
+				var groupIcons = (await ProjectGroupStore.ListCustomIconsInTransactionAsync(connection, transaction, tenantId, cancellationToken))
+					.Select(entry => new ArchiveProjectGroupCustomIcon(entry.GroupId, entry.Icon.ContentType, entry.Icon.Hash, entry.Icon.Bytes))
+					.ToList();
+				return TenantContent.Select(chains, rows, groups, groupIcons);
 			},
 			cancellationToken);
 
@@ -98,12 +104,13 @@ public static class TenantContentStore
 				(SELECT count(*) FROM theme_studio_themes WHERE owner_id = @owner AND NOT is_system) +
 				(SELECT count(*) FROM theme_studio_canvas_scripts WHERE owner_id = @owner AND NOT is_system) +
 				(SELECT count(*) FROM theme_studio_backgrounds WHERE owner_id = @owner) +
-				(SELECT count(*) FROM contexts WHERE tenant_id = @tenantId AND scope_entity_id IS NULL)
+				(SELECT count(*) FROM contexts WHERE tenant_id = @tenantId AND scope_entity_id IS NULL) +
+				(SELECT count(*) FROM project_groups WHERE tenant_id = @tenantId)
 			""",
 			new { owner, tenantId }, transaction, cancellationToken: cancellationToken));
 		if (existing > 0)
 		{
-			throw new SynchronizeException("The tenant already has tenant-level data (themes, canvas scripts, background images or shared contexts). Restore it only into a tenant that has none.");
+			throw new SynchronizeException("The tenant already has tenant-level data (themes, canvas scripts, background images, shared contexts or project groups). Restore it only into a tenant that has none.");
 		}
 
 		// The ID of a Theme Studio row is the key of its table in the whole database, not of one owner. A copy of the same rows (the live tenant in this database) would clash.
@@ -135,6 +142,7 @@ public static class TenantContentStore
 		}
 
 		await WriteRowsAsync(connection, transaction, owner, tenant, cancellationToken);
+		await WriteProjectGroupsAsync(connection, transaction, tenantId, tenant.ProjectGroups, tenant.ProjectGroupCustomIcons, cancellationToken);
 		await CanonicalChainStore.ImportAsync(connection, transaction, tenantId, TenantContent.Chains(tenant), null, cancellationToken);
 		return TenantContentCounts.Of(tenant);
 	}
@@ -253,5 +261,132 @@ public static class TenantContentStore
 			command.Parameters.AddWithValue(Parse(theme.UpdatedAt));
 			await command.ExecuteNonQueryAsync(cancellationToken);
 		}
+	}
+
+	private static async Task WriteProjectGroupsAsync(
+		NpgsqlConnection connection,
+		NpgsqlTransaction transaction,
+		string tenantId,
+		IReadOnlyList<ProjectGroupRecord> groups,
+		IReadOnlyList<ArchiveProjectGroupCustomIcon> customIcons,
+		CancellationToken cancellationToken)
+	{
+		if (groups.Count == 0)
+		{
+			return;
+		}
+
+		var iconsByGroupId = customIcons.ToDictionary(icon => icon.GroupId, StringComparer.Ordinal);
+		var orderedGroups = OrderProjectGroupsTopologically(groups);
+		foreach (var group in orderedGroups)
+		{
+			iconsByGroupId.TryGetValue(group.Id, out var icon);
+			await using var insertGroup = new NpgsqlCommand(
+				"""
+				INSERT INTO project_groups (
+					tenant_id, id, name, description, color, icon, sort_order, created_at, updated_at,
+					custom_icon_content_type, custom_icon_bytes, custom_icon_hash, parent_group_id)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+				""",
+				connection,
+				transaction);
+			insertGroup.Parameters.AddWithValue(tenantId);
+			insertGroup.Parameters.AddWithValue(Guid.Parse(group.Id));
+			insertGroup.Parameters.AddWithValue(group.Name.Trim());
+			insertGroup.Parameters.AddWithValue(group.Description is null ? DBNull.Value : group.Description);
+			insertGroup.Parameters.AddWithValue(group.Color);
+			insertGroup.Parameters.AddWithValue(group.Icon);
+			insertGroup.Parameters.AddWithValue(group.SortOrder);
+			insertGroup.Parameters.AddWithValue(group.CreatedAt);
+			insertGroup.Parameters.AddWithValue(group.UpdatedAt);
+			insertGroup.Parameters.AddWithValue(icon is null ? DBNull.Value : icon.ContentType.ToLowerInvariant());
+			insertGroup.Parameters.AddWithValue(icon is null ? DBNull.Value : icon.Data);
+			insertGroup.Parameters.AddWithValue(icon is null ? DBNull.Value : icon.Hash);
+			insertGroup.Parameters.AddWithValue(group.ParentGroupId is null ? DBNull.Value : Guid.Parse(group.ParentGroupId));
+			await insertGroup.ExecuteNonQueryAsync(cancellationToken);
+		}
+
+		var candidateProjectIds = groups
+			.SelectMany(group => group.ProjectIds)
+			.Select(Guid.Parse)
+			.Distinct()
+			.ToArray();
+		if (candidateProjectIds.Length == 0)
+		{
+			return;
+		}
+
+		var existingProjectIds = (await connection.QueryAsync<Guid>(new CommandDefinition(
+			"""
+			SELECT id
+			FROM entities
+			WHERE tenant_id = @tenantId AND kind = 'project' AND tombstone = false AND id = ANY(@candidateProjectIds)
+			""",
+			new { tenantId, candidateProjectIds },
+			transaction,
+			cancellationToken: cancellationToken))).ToHashSet();
+
+		foreach (var group in groups)
+		{
+			var groupId = Guid.Parse(group.Id);
+			foreach (var projectIdText in group.ProjectIds)
+			{
+				var projectId = Guid.Parse(projectIdText);
+				if (!existingProjectIds.Contains(projectId))
+				{
+					continue;
+				}
+
+				await using var insertMember = new NpgsqlCommand(
+					"""
+					INSERT INTO project_group_members (tenant_id, group_id, project_id, created_at)
+					VALUES ($1, $2, $3, $4)
+					""",
+					connection,
+					transaction);
+				insertMember.Parameters.AddWithValue(tenantId);
+				insertMember.Parameters.AddWithValue(groupId);
+				insertMember.Parameters.AddWithValue(projectId);
+				insertMember.Parameters.AddWithValue(group.CreatedAt);
+				await insertMember.ExecuteNonQueryAsync(cancellationToken);
+			}
+		}
+	}
+
+	private static List<ProjectGroupRecord> OrderProjectGroupsTopologically(IReadOnlyList<ProjectGroupRecord> groups)
+	{
+		var byId = groups.ToDictionary(group => group.Id, StringComparer.Ordinal);
+		var visited = new HashSet<string>(StringComparer.Ordinal);
+		var visiting = new HashSet<string>(StringComparer.Ordinal);
+		var ordered = new List<ProjectGroupRecord>(groups.Count);
+
+		void Visit(ProjectGroupRecord group)
+		{
+			if (visited.Contains(group.Id))
+			{
+				return;
+			}
+
+			if (!visiting.Add(group.Id))
+			{
+				throw new SynchronizeException($"The tenant archive project groups contain a parent cycle involving {group.Id}.");
+			}
+
+			if (group.ParentGroupId is not null && byId.TryGetValue(group.ParentGroupId, out var parent))
+			{
+				Visit(parent);
+			}
+
+			visiting.Remove(group.Id);
+			visited.Add(group.Id);
+			ordered.Add(group);
+		}
+
+		foreach (var group in groups.OrderBy(item => item.Id, StringComparer.Ordinal))
+		{
+			Visit(group);
+		}
+
+		return ordered;
 	}
 }

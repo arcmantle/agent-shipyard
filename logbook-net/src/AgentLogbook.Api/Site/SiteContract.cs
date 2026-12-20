@@ -27,7 +27,8 @@ internal sealed record SiteOperation(
 	string Method = "GET",
 	Type? Failure = null,
 	string ContentType = "application/json",
-	bool IncludeCommonQuery = true);
+	bool IncludeCommonQuery = true,
+	string RequestContentType = "application/json");
 
 /// <summary>Adds the contract of a site route to its endpoint, where the OpenAPI document of the API reads it.</summary>
 internal static class SiteOperationExtensions
@@ -50,7 +51,7 @@ internal static class SiteOperationExtensions
 
 		if (operation.Body is { } body)
 		{
-			route.WithMetadata(new Body(body));
+			route.WithMetadata(new Body(body, operation.RequestContentType));
 		}
 
 		return route;
@@ -65,9 +66,9 @@ internal static class SiteOperationExtensions
 		public IEnumerable<string> ContentTypes { get; } = [contentType];
 	}
 
-	private sealed class Body(Type type) : IAcceptsMetadata
+	private sealed class Body(Type type, string contentType) : IAcceptsMetadata
 	{
-		public IReadOnlyList<string> ContentTypes { get; } = ["application/json"];
+		public IReadOnlyList<string> ContentTypes { get; } = [contentType];
 
 		public Type? RequestType { get; } = type;
 
@@ -175,5 +176,22 @@ internal sealed record ClearProjectSettingsProviderSiteRequest(string Provider);
 
 /// <summary>The body of HTTP 409 or 422 for External-tracker sync routes.</summary>
 internal sealed record SiteExternalTrackerError(
+	string Error,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Data = null);
+
+/// <summary>The body of <c>GET /api/project-groups</c>.</summary>
+internal sealed record ProjectGroupsResponse(IReadOnlyList<AgentLogbook.Core.ProjectGroups.ProjectGroupRecord> Groups);
+
+/// <summary>The body of HTTP 200 for project group create, edit, and assign routes.</summary>
+internal sealed record ProjectGroupMutationResponse(ProjectChangeEvent Event, AgentLogbook.Core.ProjectGroups.ProjectGroupRecord Result);
+
+/// <summary>The body of HTTP 200 for <c>POST /api/project-groups/delete</c>.</summary>
+internal sealed record DeleteProjectGroupMutationResponse(ProjectChangeEvent Event, DeleteProjectGroupResult Result);
+
+/// <summary>The body of HTTP 200 for <c>POST /api/project-groups/unassign</c>.</summary>
+internal sealed record UnassignProjectGroupMutationResponse(ProjectChangeEvent Event, UnassignProjectGroupResult Result);
+
+/// <summary>The body of HTTP 422 for project group routes.</summary>
+internal sealed record SiteProjectGroupError(
 	string Error,
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Data = null);

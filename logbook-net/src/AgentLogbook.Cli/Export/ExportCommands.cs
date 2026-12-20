@@ -73,7 +73,7 @@ internal static class ExportSpecs
 		[
 			new OptionSpec("--include-instructions", "Accept personal instructions from the archive."),
 			new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant."),
-			new OptionSpec("--tenant-folder <path>", "Also restore the tenant-level data (themes, canvas scripts, background images, shared contexts) from this folder. Use the folder <tenant-id>/tenant of a Git mirror clone."),
+			new OptionSpec("--tenant-folder <path>", "Also restore the tenant-level data (themes, canvas scripts, background images, shared contexts, project groups) from this folder. Use the folder <tenant-id>/tenant of a Git mirror clone."),
 		],
 		Examples: ["alog import ./project-export", "alog import ./backup/<tenant-id>/projects/<project-id> --include-instructions --tenant-folder ./backup/<tenant-id>/tenant"],
 		Notes:
@@ -244,7 +244,7 @@ internal sealed class ImportCommand : EntityCommand, IHiddenOptionsCommand
 		}
 
 		var tenantCounts = tenant is null ? null : await RestoreTenantAsync(invocation, store, tenant, projectReference, cancellationToken);
-		var tenantLine = tenantCounts is null ? string.Empty : $"\nRestored the tenant-level data from {tenantFolder}: {tenantCounts.Themes} themes, {tenantCounts.CanvasScripts} canvas scripts, {tenantCounts.BackgroundImages} background images, {tenantCounts.Contexts} shared contexts, {tenantCounts.ContextTerms} terms.";
+		var tenantLine = tenantCounts is null ? string.Empty : $"\nRestored the tenant-level data from {tenantFolder}: {tenantCounts.Themes} themes, {tenantCounts.CanvasScripts} canvas scripts, {tenantCounts.BackgroundImages} background images, {tenantCounts.Contexts} shared contexts, {tenantCounts.ContextTerms} terms, {tenantCounts.ProjectGroups} project groups.";
 		progress.Dispose();
 		var editedLine = archive.EditedReferences.Count == 0 ? string.Empty : $"\n{archive.EditedReferences.Count} records edited; their older history is cut: {string.Join(", ", archive.EditedReferences)}";
 		PrintInline(
@@ -268,7 +268,7 @@ internal sealed class ImportCommand : EntityCommand, IHiddenOptionsCommand
 		PrintInline(
 			invocation,
 			new ImportTenantOutput("import", tenantFolder, counts),
-			$"Restored the tenant-level data from {tenantFolder}: {counts.Themes} themes, {counts.CanvasScripts} canvas scripts, {counts.BackgroundImages} background images, {counts.Contexts} shared contexts, {counts.ContextTerms} terms.");
+			$"Restored the tenant-level data from {tenantFolder}: {counts.Themes} themes, {counts.CanvasScripts} canvas scripts, {counts.BackgroundImages} background images, {counts.Contexts} shared contexts, {counts.ContextTerms} terms, {counts.ProjectGroups} project groups.");
 		return 0;
 	}
 

@@ -46,6 +46,16 @@ export type InitiativeProgressSummary = Schemas["InitiativeProgressSummary"];
 export type ProgressSummaryCounts = Schemas["ProgressSummaryCounts"];
 export type ProgressSummaryIssue = Schemas["ProgressSummaryIssue"];
 export type ProjectChangeEvent = Schemas["ProjectChangeEvent"];
+export type ProjectGroupRecord = Schemas["ProjectGroupRecord"];
+export type ProjectGroupsResponse = Schemas["ProjectGroupsResponse"];
+export type CreateProjectGroupRpcRequest = Schemas["CreateProjectGroupRpcRequest"];
+export type EditProjectGroupRpcRequest = Schemas["EditProjectGroupRpcRequest"];
+export type DeleteProjectGroupRpcRequest = Schemas["DeleteProjectGroupRpcRequest"];
+export type AssignProjectGroupRpcRequest = Schemas["AssignProjectGroupRpcRequest"];
+export type UnassignProjectGroupRpcRequest = Schemas["UnassignProjectGroupRpcRequest"];
+export type ProjectGroupMutationResponse = Schemas["ProjectGroupMutationResponse"];
+export type DeleteProjectGroupMutationResponse = Schemas["DeleteProjectGroupMutationResponse"];
+export type UnassignProjectGroupMutationResponse = Schemas["UnassignProjectGroupMutationResponse"];
 export type SearchCapability = Schemas["SearchCapability"];
 /** The source types the search overlay can ask for. The OpenAPI document types the field as a plain string. */
 export type SearchSourceType = "entity" | "context" | "context-term" | "plan-entry" | "issue-comment";

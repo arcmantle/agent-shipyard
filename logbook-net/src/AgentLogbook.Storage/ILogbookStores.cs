@@ -12,6 +12,7 @@ public interface ILogbookStores
 	IWorkspaceInitializer Workspaces { get; }
 	IProspectorSettingsStore ProspectorSettings { get; }
 	IProjectSettingsStore ProjectSettings { get; }
+	IProjectGroupStore ProjectGroups { get; }
 	IInstructionStore Instructions { get; }
 	ITenantAdmin Tenants { get; }
 	IOrchestrationStore Orchestrations { get; }

@@ -47,6 +47,8 @@ public class TenantContentTests
 		yield return ("term definition", tenant => tenant with { ContextTerms = [TenantFixture.Term("Mirror", $"A copy {Secret}.")] });
 		yield return ("term older revision", tenant => tenant with { ContextTerms = [TenantFixture.Term("Mirror", "A copy in git.", $"An older copy {Secret}.")] });
 		yield return ("user display name", tenant => tenant with { Users = [tenant.Users[0] with { DisplayName = $"User {Secret}" }] });
+		yield return ("project group name", tenant => tenant with { ProjectGroups = [tenant.ProjectGroups[0] with { Name = $"Shipyard {Secret}" }] });
+		yield return ("project group description", tenant => tenant with { ProjectGroups = [tenant.ProjectGroups[0] with { Description = $"Umbrella {Secret}." }] });
 	}
 
 	[Test]
@@ -129,10 +131,28 @@ public class TenantContentTests
 	}
 
 	[Test]
+	public async Task Two_project_group_names_that_are_equal_after_redaction_get_a_number_and_stay_unique()
+	{
+		var tenant = TenantFixture.Clean();
+		var first = tenant.ProjectGroups[0] with { Name = $"Group {Secret}", ProjectIds = [TenantFixture.GroupProjectIdA] };
+		var second = first with { Id = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0098", Name = $"group {Older}", ProjectIds = [TenantFixture.GroupProjectIdB] };
+
+		var result = MirrorRedaction.RedactTenant(tenant with { ProjectGroups = [first, second] });
+
+		await Assert.That(result.Tenant.ProjectGroups.Select(group => group.Name).Order(StringComparer.Ordinal)).IsEquivalentTo(["Group [REDACTED:github-token]", "group [REDACTED:github-token]~2"]);
+		await Assert.That(Everything(result.Tenant).Contains("ghp_", StringComparison.Ordinal)).IsFalse();
+	}
+
+	[Test]
 	public async Task The_section_files_are_the_same_bytes_for_the_same_data_in_any_order_with_no_time_of_the_export()
 	{
 		var content = TenantFixture.WithSecrets();
-		var shuffled = content with { Themes = [.. content.Themes.Reverse()], Users = [.. content.Users.Reverse()] };
+		var shuffled = content with
+		{
+			Themes = [.. content.Themes.Reverse()],
+			Users = [.. content.Users.Reverse()],
+			ProjectGroups = [.. content.ProjectGroups.Select(group => group with { ProjectIds = [.. group.ProjectIds.Reverse()] }).Reverse()],
+		};
 
 		var first = TenantArchive.Files(MirrorRedaction.RedactTenant(content).Tenant, mirror: true);
 		var second = TenantArchive.Files(MirrorRedaction.RedactTenant(shuffled).Tenant, mirror: true);
@@ -163,7 +183,7 @@ public class TenantContentTests
 			[new UserDirectoryRecord(TenantFixture.UserId, "subject-1", "A user", TenantFixture.Stamp), new UserDirectoryRecord("5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0042", "subject-2", "Another", TenantFixture.Stamp)]);
 		var clean = TenantFixture.Clean();
 
-		var tenant = TenantContent.Select(chains, new TenantThemeRows(clean.Themes, clean.CanvasScripts, clean.BackgroundImages));
+		var tenant = TenantContent.Select(chains, new TenantThemeRows(clean.Themes, clean.CanvasScripts, clean.BackgroundImages), clean.ProjectGroups);
 
 		await Assert.That(tenant.Contexts.Select(chain => chain.Head.Key)).IsEquivalentTo(["shared"]);
 		await Assert.That(tenant.ContextTerms.Select(chain => chain.Head.Term)).IsEquivalentTo(["Mirror"]);
@@ -235,5 +255,124 @@ public class TenantContentTests
 		{
 			Directory.Delete(root, recursive: true);
 		}
+	}
+
+	[Test]
+	public async Task Project_group_custom_icons_round_trip_in_tenant_archive_and_enforce_size_hash_and_type()
+	{
+		var clean = TenantFixture.Clean();
+		byte[] iconBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x11, 0x22];
+		var iconHash = AgentLogbook.Core.ProjectGroups.ProjectGroupContract.ComputeCustomIconHash(iconBytes);
+		var withIcon = clean with
+		{
+			ProjectGroups = [clean.ProjectGroups[0] with { CustomIconHash = iconHash }],
+			ProjectGroupCustomIcons = [new ArchiveProjectGroupCustomIcon(clean.ProjectGroups[0].Id, "image/png", iconHash, iconBytes)],
+		};
+
+		var files = TenantArchive.Files(withIcon, mirror: true);
+		var iconFile = files.Single(file => file.Path.StartsWith("tenant/projectGroupIcons/", StringComparison.Ordinal));
+		await Assert.That(iconFile.Path).EndsWith(".png");
+		await Assert.That(iconFile.Content).IsEquivalentTo(iconBytes);
+
+		var root = Directory.CreateTempSubdirectory("logbook-group-icon-").FullName;
+		try
+		{
+			foreach (var (path, bytes) in files)
+			{
+				Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, path))!);
+				File.WriteAllBytes(Path.Combine(root, path), bytes);
+			}
+
+			var read = ProjectArchive.ReadTenantFolder(Path.Combine(root, "tenant"));
+			await Assert.That(read.ProjectGroups.Single().CustomIconHash).IsEqualTo(iconHash);
+			await Assert.That(read.ProjectGroupCustomIcons.Single().ContentType).IsEqualTo("image/png");
+			await Assert.That(read.ProjectGroupCustomIcons.Single().Hash).IsEqualTo(iconHash);
+			await Assert.That(read.ProjectGroupCustomIcons.Single().Data).IsEquivalentTo(iconBytes);
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+
+		// Oversized (> 1 MB), mismatched hash, and unsupported MIME type are rejected.
+		var tooLargeBytes = new byte[AgentLogbook.Core.ProjectGroups.ProjectGroupContract.MaxCustomIconBytes + 1];
+		var tooLargeHash = AgentLogbook.Core.ProjectGroups.ProjectGroupContract.ComputeCustomIconHash(tooLargeBytes);
+		var tooLarge = clean with
+		{
+			ProjectGroups = [clean.ProjectGroups[0] with { CustomIconHash = tooLargeHash }],
+			ProjectGroupCustomIcons = [new ArchiveProjectGroupCustomIcon(clean.ProjectGroups[0].Id, "image/png", tooLargeHash, tooLargeBytes)],
+		};
+		await Assert.That(() => TenantArchive.Files(tooLarge, mirror: true)).Throws<ArchiveException>();
+
+		var badHash = clean with
+		{
+			ProjectGroups = [clean.ProjectGroups[0] with { CustomIconHash = new string('a', 64) }],
+			ProjectGroupCustomIcons = [new ArchiveProjectGroupCustomIcon(clean.ProjectGroups[0].Id, "image/png", new string('a', 64), iconBytes)],
+		};
+		await Assert.That(() => TenantArchive.Files(badHash, mirror: true)).Throws<ArchiveException>();
+
+		var badType = clean with
+		{
+			ProjectGroups = [clean.ProjectGroups[0] with { CustomIconHash = iconHash }],
+			ProjectGroupCustomIcons = [new ArchiveProjectGroupCustomIcon(clean.ProjectGroups[0].Id, "image/svg+xml", iconHash, iconBytes)],
+		};
+		await Assert.That(() => TenantArchive.Files(badType, mirror: true)).Throws<ArchiveException>();
+	}
+
+	[Test]
+	public async Task Nested_project_groups_round_trip_in_tenant_archive_and_reject_invalid_ancestry()
+	{
+		var clean = TenantFixture.Clean();
+		var rootGroup = clean.ProjectGroups[0] with { ParentGroupId = null };
+		var childGroup = rootGroup with
+		{
+			Id = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0091",
+			Name = "Core Tools",
+			ProjectIds = [],
+			ParentGroupId = rootGroup.Id,
+		};
+		var grandchildGroup = rootGroup with
+		{
+			Id = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d0092",
+			Name = "Sandboxes",
+			ProjectIds = [],
+			ParentGroupId = childGroup.Id,
+		};
+		var nested = clean with { ProjectGroups = [grandchildGroup, childGroup, rootGroup] };
+
+		var files = TenantArchive.Files(nested, mirror: true);
+		var map = files.ToDictionary(file => file.Path, file => file.Content, StringComparer.Ordinal);
+		var read = TenantArchive.Read(path => map[path]);
+		await Assert.That(read.ProjectGroups.Single(group => group.Id == rootGroup.Id).ParentGroupId).IsNull();
+		await Assert.That(read.ProjectGroups.Single(group => group.Id == childGroup.Id).ParentGroupId).IsEqualTo(rootGroup.Id);
+		await Assert.That(read.ProjectGroups.Single(group => group.Id == grandchildGroup.Id).ParentGroupId).IsEqualTo(childGroup.Id);
+
+		// Backward compatibility: older tenant.json omitting parentGroupId reads cleanly as null.
+		var indexNode = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Encoding.UTF8.GetString(map[TenantArchive.IndexFile]))!.AsObject();
+		foreach (var item in indexNode["projectGroups"]!.AsArray())
+		{
+			item!.AsObject().Remove("parentGroupId");
+		}
+
+		map[TenantArchive.IndexFile] = System.Text.Encoding.UTF8.GetBytes(indexNode.ToJsonString());
+		var legacyRead = TenantArchive.Read(path => map[path]);
+		await Assert.That(legacyRead.ProjectGroups.All(group => group.ParentGroupId is null)).IsTrue();
+
+		// Reject self-parent, missing parent, and cycles.
+		var selfParent = clean with { ProjectGroups = [rootGroup with { ParentGroupId = rootGroup.Id }] };
+		await Assert.That(() => TenantArchive.Files(selfParent, mirror: true)).Throws<ArchiveException>();
+
+		var missingParent = clean with { ProjectGroups = [rootGroup with { ParentGroupId = "5a1f0f55-3b0e-4a39-9d1a-7d2c1c1d00ff" }] };
+		await Assert.That(() => TenantArchive.Files(missingParent, mirror: true)).Throws<ArchiveException>();
+
+		var cyclic = clean with
+		{
+			ProjectGroups =
+			[
+				rootGroup with { ParentGroupId = childGroup.Id },
+				childGroup with { ParentGroupId = rootGroup.Id },
+			],
+		};
+		await Assert.That(() => TenantArchive.Files(cyclic, mirror: true)).Throws<ArchiveException>();
 	}
 }

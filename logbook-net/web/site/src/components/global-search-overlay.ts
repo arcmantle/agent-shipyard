@@ -4,7 +4,7 @@ import { choose } from "lit/directives/choose.js";
 import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
 import type { SearchNavigationTarget, SearchResult, SearchSourceType } from "../contract.js";
-import type { AgentLogbookStore, GlobalSearchRecent } from "../services/agent-logbook-store.js";
+import type { AgentLogbookStore, GlobalSearchRecent, GlobalSearchScope } from "../services/agent-logbook-store.js";
 
 const SEARCH_SOURCE_ICONS: Record<SearchSourceType, string> = {
 	"context-term": "T",
@@ -39,9 +39,14 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 		this.store?.setGlobalSearchQuery((event.target as HTMLInputElement).value);
 	};
 
-	protected onScopeToggle = (event: Event) => {
+	protected onScopeSelect = (event: Event) => {
 		this.activeResultIndex = 0;
-		this.store?.setGlobalSearchScope((event.target as HTMLInputElement).checked ? "all-projects" : "current-project");
+		const scope = (event.currentTarget as HTMLButtonElement).dataset.globalSearchScope as GlobalSearchScope | undefined;
+		if (!scope) {
+			return;
+		}
+
+		this.store?.setGlobalSearchScope(scope);
 	};
 
 	protected onSourceTypeToggle = (event: Event) => {
@@ -236,6 +241,57 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected get activeScope(): GlobalSearchScope {
+		return this.store?.effectiveGlobalSearchScope.get() ?? "current-project";
+	}
+
+	protected get searchPlaceholder(): string {
+		const scope = this.activeScope;
+		if (scope === "all-projects") {
+			return "Search all projects";
+		}
+
+		if (scope === "current-group") {
+			const group = this.store?.currentProjectGroup.get();
+			return group ? `Search ${group.name}` : "Search this group";
+		}
+
+		return "Search this project";
+	}
+
+	protected get scopeOptions(): Array<{ label: string; title: string; value: GlobalSearchScope }> {
+		const options: Array<{ label: string; title: string; value: GlobalSearchScope }> = [
+			{ label: "This project", title: "Search the current project", value: "current-project" }
+		];
+		const group = this.store?.currentProjectGroup.get();
+		if (group) {
+			options.push({
+				label: "This group",
+				title: `Search all projects in ${group.name}`,
+				value: "current-group"
+			});
+		}
+
+		options.push({ label: "All projects", title: "Search all projects in this tenant", value: "all-projects" });
+		return options;
+	}
+
+	protected renderScopeOption(option: { label: string; title: string; value: GlobalSearchScope }) {
+		const selected = this.activeScope === option.value;
+		return html`
+		<button
+			aria-pressed=${when(selected, () => "true", () => "false")}
+			class="scope-chip"
+			data-global-search-scope=${option.value}
+			title=${option.title}
+			type="button"
+			@click=${this.onScopeSelect}
+		>
+			${option.label}
+		</button>
+		`;
+	}
+
 	protected renderSourceTypeOption(option: { label: string; value: SearchSourceType }) {
 		const selected = this.store?.globalSearchSourceTypes.get().includes(option.value) ?? false;
 		return html`
@@ -289,7 +345,7 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 				<input
 					autocomplete="off"
 					id="global-search-input"
-					placeholder="Search this project"
+					placeholder=${this.searchPlaceholder}
 					.value=${this.store?.globalSearchQuery.get() ?? ""}
 					@input=${this.onInput}
 				/>
@@ -321,15 +377,13 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 				() => ""
 			)}
 			<div class="search-controls">
-				<label class="scope-toggle">
-					<input
-						data-global-search-scope
-						type="checkbox"
-						.checked=${this.store?.globalSearchScope.get() === "all-projects"}
-						@change=${this.onScopeToggle}
-					/>
-					<span>All projects</span>
-				</label>
+				<div
+					aria-label="Search scope"
+					class="scope-chips"
+					role="group"
+				>
+					${map(this.scopeOptions, (option) => this.renderScopeOption(option))}
+				</div>
 				<div aria-label="Record types" class="source-type-chips">
 					${map(SEARCH_SOURCE_TYPE_OPTIONS, (option) => this.renderSourceTypeOption(option))}
 				</div>
@@ -456,48 +510,29 @@ export class GlobalSearchOverlay extends SignalWatcher(LitElement) {
 		gap: 12px;
 		margin-top: 12px;
 	}
-	.scope-toggle {
+	.scope-chips {
 		display: flex;
 		flex: 0 0 auto;
-		gap: 6px;
-		align-items: center;
-		color: var(--text-muted);
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.scope-chip {
+		padding: 6px 8px;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		background: var(--surface-muted);
+		color: var(--text);
+		font: inherit;
 		font-size: 12px;
 		white-space: nowrap;
 		cursor: pointer;
 	}
-	.scope-toggle input {
-		position: relative;
-		box-sizing: border-box;
-		width: 28px;
-		height: 16px;
-		margin: 0;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		appearance: none;
-		background: var(--surface-muted);
-		cursor: pointer;
-	}
-	.scope-toggle input::after {
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--text-muted);
-		content: "";
-		transition: transform 120ms ease, background-color 120ms ease;
-	}
-	.scope-toggle input:checked {
+	.scope-chip[aria-pressed="true"] {
 		border-color: var(--accent);
 		background: var(--accent-soft);
+		color: var(--accent-text);
 	}
-	.scope-toggle input:checked::after {
-		background: var(--accent);
-		transform: translateX(12px);
-	}
-	.scope-toggle input:focus-visible {
+	.scope-chip:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}

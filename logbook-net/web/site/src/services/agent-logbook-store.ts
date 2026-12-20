@@ -5,7 +5,7 @@ import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayo
 import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
-import { PROJECT_GRAPH_KINDS, isConsoleSection, type AdrRailEntry, type AsanaProjectSettings, type ClearProjectSettingsProviderSiteRequest, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerBoardsResult, type ExternalTrackerCredentialStatusResult, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerPushToBoardResult, type ExternalTrackerPushToBoardSiteRequest, type ExternalTrackerSectionsResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectSettingsRecord, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SetProjectSettingsAsanaSiteRequest, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type ViewMode } from "../models.js";
+import { PROJECT_GRAPH_KINDS, buildProjectGroupIconUrl, isConsoleSection, type AdrRailEntry, type AsanaProjectSettings, type AssignProjectGroupRpcRequest, type ClearProjectSettingsProviderSiteRequest, type ConsoleSection, type ContextDetails, type ContextPageTab, type CreateProjectGroupRpcRequest, type DebtFilter, type DeleteProjectGroupMutationResponse, type DeleteProjectGroupRpcRequest, type EditProjectGroupRpcRequest, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerBoardsResult, type ExternalTrackerCredentialStatusResult, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerPushToBoardResult, type ExternalTrackerPushToBoardSiteRequest, type ExternalTrackerSectionsResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectGroupMutationResponse, type ProjectGroupRecord, type ProjectSettingsRecord, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SetProjectSettingsAsanaSiteRequest, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type UnassignProjectGroupMutationResponse, type UnassignProjectGroupRpcRequest, type ViewMode } from "../models.js";
 
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const SHORT_CODE_LENGTH = 6;
@@ -26,6 +26,7 @@ const PLAN_CURRENT_GROUPS = [
 type PlanCurrentGroupKey = (typeof PLAN_CURRENT_GROUPS)[number]["key"];
 export type SiteInstructionResetAllInspection = InstructionResetAllInspection & { confirmationToken: string; expiresAt: string };
 export type LiveSyncStatus = "connected" | "reconnecting" | "offline";
+export type GlobalSearchScope = "current-project" | "current-group" | "all-projects";
 
 export class InstructionResetRefreshError extends Error {}
 
@@ -697,10 +698,11 @@ export class AgentLogbookStore {
 	public initiativeDetails = signal<Map<string, CachedInitiativeDetail>>(new Map());
 	public initiativeTabs = signal<Map<string, CachedInitiativeTab>>(new Map());
 	public projectDiscovery = signal<ProjectDiscovery | null>(null);
+	public expandedProjectGroupIds = signal<ReadonlySet<string>>(new Set());
 	public search = signal("");
 	public globalSearchCapability = signal<SearchCapability | null>(null);
 	public globalSearchQuery = signal("");
-	public globalSearchScope = signal<"current-project" | "all-projects">("current-project");
+	public globalSearchScope = signal<GlobalSearchScope>("current-project");
 	public globalSearchSourceTypes = signal<SearchSourceType[]>(["entity", "context", "context-term", "plan-entry", "issue-comment"]);
 	public globalSearchResponse = signal<SearchResponse | null>(null);
 	public globalSearchResults = signal<SearchResult[]>([]);
@@ -773,6 +775,45 @@ export class AgentLogbookStore {
 	public availableProjects = computed(() => {
 		const discovery = this.projectDiscovery.get();
 		return discovery?.kind === "available" ? discovery.projects : [];
+	});
+
+	public projectGroups = computed<ProjectGroupRecord[]>(() => {
+		const discovery = this.projectDiscovery.get();
+		if (discovery?.kind !== "available" || !discovery.groups) {
+			return [];
+		}
+		return [...discovery.groups].sort((left, right) => {
+			if (left.sortOrder !== right.sortOrder) {
+				return left.sortOrder - right.sortOrder;
+			}
+			const byName = left.name.localeCompare(right.name, undefined, { sensitivity: "base" });
+			if (byName !== 0) {
+				return byName;
+			}
+			return left.id.localeCompare(right.id);
+		});
+	});
+
+	public currentProjectGroup = computed<ProjectGroupRecord | null>(() => {
+		const projectId = this.selectedProjectId.get();
+		if (!projectId) {
+			return null;
+		}
+		const groups = this.projectGroups.get();
+		const byMembership = groups.find((group) => group.projectIds.includes(projectId));
+		if (byMembership) {
+			return byMembership;
+		}
+		const projectGroupId = this.availableProjects.get().find((entry) => entry.project.id === projectId)?.groupId;
+		if (!projectGroupId) {
+			return null;
+		}
+		return groups.find((group) => group.id === projectGroupId) ?? null;
+	});
+
+	public effectiveGlobalSearchScope = computed<GlobalSearchScope>(() => {
+		const scope = this.globalSearchScope.get();
+		return scope === "current-group" && !this.currentProjectGroup.get() ? "current-project" : scope;
 	});
 
 	public selectedTenantDisplayName = computed(() => {
@@ -878,6 +919,7 @@ export class AgentLogbookStore {
 	}
 
 	public openGlobalSearch() {
+		this.ensureValidGlobalSearchScope();
 		this.globalSearchOpen.set(true);
 		this.globalSearchRecents.set(this.readGlobalSearchRecents());
 		void this.reloadGlobalSearchCapability();
@@ -918,9 +960,19 @@ export class AgentLogbookStore {
 		}, 150);
 	}
 
-	public setGlobalSearchScope(scope: "current-project" | "all-projects") {
-		this.globalSearchScope.set(scope);
+	public setGlobalSearchScope(scope: GlobalSearchScope) {
+		const resolvedScope: GlobalSearchScope = scope === "current-group" && !this.currentProjectGroup.get()
+			? "current-project"
+			: scope;
+		this.globalSearchScope.set(resolvedScope);
 		this.setGlobalSearchQuery(this.globalSearchQuery.get());
+	}
+
+	protected ensureValidGlobalSearchScope() {
+		const effectiveScope = this.effectiveGlobalSearchScope.get();
+		if (this.globalSearchScope.get() !== effectiveScope) {
+			this.globalSearchScope.set(effectiveScope);
+		}
 	}
 
 	public setGlobalSearchSourceTypes(sourceTypes: SearchSourceType[]) {
@@ -975,11 +1027,12 @@ export class AgentLogbookStore {
 				this.globalSearchProgress.set(true);
 			}
 		}, 150);
+		this.ensureValidGlobalSearchScope();
 		const params = new URLSearchParams({
 			tenant: tenantId,
 			project: projectId,
 			query,
-			scope: this.globalSearchScope.get()
+			scope: this.effectiveGlobalSearchScope.get()
 		});
 		params.set("sourceTypes", this.globalSearchSourceTypes.get().join(","));
 
@@ -2461,6 +2514,7 @@ export class AgentLogbookStore {
 		setActiveTenant(tenantId);
 		this.selectedProjectId.set(null);
 		this.resetScopeDetail();
+		this.expandedProjectGroupIds.set(new Set());
 		this.writeRoute(this.currentRoute());
 		this.stopLiveUpdates();
 		this.syncLabel.set("choose a project");
@@ -4498,9 +4552,229 @@ export class AgentLogbookStore {
 		this.initiativeTabs.set(tabs);
 	}
 
+	public isProjectGroupExpanded(groupId: string): boolean {
+		return this.expandedProjectGroupIds.get().has(groupId);
+	}
+
+	public setProjectGroupExpanded(groupId: string, expanded: boolean) {
+		const next = new Set(this.expandedProjectGroupIds.get());
+		if (expanded) {
+			next.add(groupId);
+		} else {
+			next.delete(groupId);
+		}
+		this.expandedProjectGroupIds.set(next);
+	}
+
+	public toggleProjectGroupExpanded(groupId: string) {
+		this.setProjectGroupExpanded(groupId, !this.isProjectGroupExpanded(groupId));
+	}
+
+	public async createProjectGroup(request: CreateProjectGroupRpcRequest): Promise<ProjectGroupRecord> {
+		const response = await this.postProjectGroupMutation<ProjectGroupMutationResponse>(
+			"/api/project-groups/create",
+			request,
+			"Could not create project group"
+		);
+		await this.reloadProjectDiscovery();
+		return response.result;
+	}
+
+	public async editProjectGroup(request: EditProjectGroupRpcRequest): Promise<ProjectGroupRecord> {
+		const response = await this.postProjectGroupMutation<ProjectGroupMutationResponse>(
+			"/api/project-groups/edit",
+			request,
+			"Could not update project group"
+		);
+		await this.reloadProjectDiscovery();
+		return response.result;
+	}
+
+	public getProjectGroupIconUrl(group: Pick<ProjectGroupRecord, "id" | "customIconHash">): string | null {
+		return buildProjectGroupIconUrl(group.id, group.customIconHash, this.selectedTenant.get());
+	}
+
+	public async uploadProjectGroupIcon(groupId: string, file: File): Promise<ProjectGroupRecord> {
+		const formData = new FormData();
+		formData.append("file", file);
+		const response = await this.fetchWithTenant(
+			this.buildTenantScopedPath(`/api/project-groups/${encodeURIComponent(groupId)}/icon`),
+			{
+				body: formData,
+				cache: "no-store",
+				method: "POST"
+			}
+		);
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not upload project group icon"));
+		}
+		const payload = (await response.json()) as ProjectGroupMutationResponse;
+		await this.reloadProjectDiscovery();
+		return payload.result;
+	}
+
+	public async deleteProjectGroupIcon(groupId: string): Promise<ProjectGroupRecord> {
+		const response = await this.fetchWithTenant(
+			this.buildTenantScopedPath(`/api/project-groups/${encodeURIComponent(groupId)}/icon`),
+			{
+				cache: "no-store",
+				method: "DELETE"
+			}
+		);
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, "Could not remove project group icon"));
+		}
+		const payload = (await response.json()) as ProjectGroupMutationResponse;
+		await this.reloadProjectDiscovery();
+		return payload.result;
+	}
+
+	public async deleteProjectGroup(groupId: string): Promise<void> {
+		const payload: DeleteProjectGroupRpcRequest = { groupId };
+		await this.postProjectGroupMutation<DeleteProjectGroupMutationResponse>(
+			"/api/project-groups/delete",
+			payload,
+			"Could not delete project group"
+		);
+		this.setProjectGroupExpanded(groupId, false);
+		await this.reloadProjectDiscovery();
+	}
+
+	public async assignProjectToGroup(groupId: string, projectId: string): Promise<ProjectGroupRecord> {
+		const payload: AssignProjectGroupRpcRequest = { groupId, projectId };
+		const response = await this.postProjectGroupMutation<ProjectGroupMutationResponse>(
+			"/api/project-groups/assign",
+			payload,
+			"Could not assign project to group"
+		);
+		await this.reloadProjectDiscovery();
+		return response.result;
+	}
+
+	public async unassignProjectFromGroup(projectId: string): Promise<void> {
+		const payload: UnassignProjectGroupRpcRequest = { projectId };
+		await this.postProjectGroupMutation<UnassignProjectGroupMutationResponse>(
+			"/api/project-groups/unassign",
+			payload,
+			"Could not unassign project from group"
+		);
+		await this.reloadProjectDiscovery();
+	}
+
+	public async reorderProjectGroup(groupId: string, direction: "up" | "down"): Promise<void> {
+		const allGroups = this.projectGroups.get();
+		const target = allGroups.find((group) => group.id === groupId);
+		if (!target) {
+			return;
+		}
+		const targetParentId = target.parentGroupId ?? null;
+		const ordered = allGroups.filter((group) => (group.parentGroupId ?? null) === targetParentId);
+		const index = ordered.findIndex((group) => group.id === groupId);
+		if (index < 0) {
+			return;
+		}
+		const targetIndex = direction === "up" ? index - 1 : index + 1;
+		if (targetIndex < 0 || targetIndex >= ordered.length) {
+			return;
+		}
+		const [moved] = ordered.splice(index, 1);
+		ordered.splice(targetIndex, 0, moved!);
+		await this.persistSiblingGroupOrder(ordered);
+	}
+
+	public async reorderProjectGroupTo(
+		sourceGroupId: string,
+		targetGroupId: string,
+		placement: "before" | "after" = "before"
+	): Promise<void> {
+		if (sourceGroupId === targetGroupId) {
+			return;
+		}
+		const allGroups = this.projectGroups.get();
+		const source = allGroups.find((group) => group.id === sourceGroupId);
+		const target = allGroups.find((group) => group.id === targetGroupId);
+		if (!source || !target) {
+			return;
+		}
+		const parentId = source.parentGroupId ?? null;
+		if ((target.parentGroupId ?? null) !== parentId) {
+			return;
+		}
+		const ordered = allGroups.filter((group) => (group.parentGroupId ?? null) === parentId);
+		const originalIds = ordered.map((group) => group.id);
+		const sourceIndex = ordered.findIndex((group) => group.id === sourceGroupId);
+		if (sourceIndex < 0) {
+			return;
+		}
+		const [moved] = ordered.splice(sourceIndex, 1);
+		const targetIndex = ordered.findIndex((group) => group.id === targetGroupId);
+		if (targetIndex < 0) {
+			return;
+		}
+		const insertIndex = placement === "after" ? targetIndex + 1 : targetIndex;
+		ordered.splice(insertIndex, 0, moved!);
+
+		if (ordered.every((group, idx) => group.id === originalIds[idx])) {
+			return;
+		}
+		await this.persistSiblingGroupOrder(ordered);
+	}
+
+	protected async persistSiblingGroupOrder(ordered: ProjectGroupRecord[]): Promise<void> {
+		const updates: EditProjectGroupRpcRequest[] = [];
+		for (let i = 0; i < ordered.length; i += 1) {
+			const desiredSortOrder = i * 10;
+			if (ordered[i]!.sortOrder !== desiredSortOrder) {
+				updates.push({ groupId: ordered[i]!.id, sortOrder: desiredSortOrder });
+			}
+		}
+
+		let appliedAny = false;
+		try {
+			for (const update of updates) {
+				await this.postProjectGroupMutation<ProjectGroupMutationResponse>(
+					"/api/project-groups/edit",
+					update,
+					"Could not reorder project groups"
+				);
+				appliedAny = true;
+			}
+		} finally {
+			if (appliedAny) {
+				await this.reloadProjectDiscovery();
+			}
+		}
+	}
+
+	protected async postProjectGroupMutation<TResponse>(
+		path: string,
+		payload: unknown,
+		fallbackError: string
+	): Promise<TResponse> {
+		const response = await this.fetchWithTenant(this.buildTenantScopedPath(path), {
+			body: JSON.stringify(payload),
+			cache: "no-store",
+			headers: { "content-type": "application/json" },
+			method: "POST"
+		});
+		if (!response.ok) {
+			throw new Error(await this.readExternalTrackerError(response, fallbackError));
+		}
+		return (await response.json()) as TResponse;
+	}
+
 	protected async reloadProjectDiscovery() {
 		try {
-			this.projectDiscovery.set(await this.fetchJson<ProjectDiscovery>(this.buildTenantScopedPath("/api/projects")));
+			const discovery = await this.fetchJson<ProjectDiscovery>(this.buildTenantScopedPath("/api/projects"));
+			this.projectDiscovery.set(discovery);
+			this.ensureValidGlobalSearchScope();
+			if (discovery.kind === "available") {
+				const validGroupIds = new Set((discovery.groups ?? []).map((group) => group.id));
+				const currentExpanded = this.expandedProjectGroupIds.get();
+				if ([...currentExpanded].some((id) => !validGroupIds.has(id))) {
+					this.expandedProjectGroupIds.set(new Set([...currentExpanded].filter((id) => validGroupIds.has(id))));
+				}
+			}
 			this.errorMessage.set(null);
 		} catch (error) {
 			this.projectDiscovery.set({ kind: "unavailable" });

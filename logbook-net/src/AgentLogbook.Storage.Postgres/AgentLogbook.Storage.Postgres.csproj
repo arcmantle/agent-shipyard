@@ -17,6 +17,9 @@
     <EmbeddedResource Include="Schema/004-drop-revision-hashes.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.004-drop-revision-hashes.sql" />
     <EmbeddedResource Include="Schema/005-external-tracker-links.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.005-external-tracker-links.sql" />
     <EmbeddedResource Include="Schema/006-project-settings.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.006-project-settings.sql" />
+    <EmbeddedResource Include="Schema/007-project-groups.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.007-project-groups.sql" />
+    <EmbeddedResource Include="Schema/008-project-group-custom-icons.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.008-project-group-custom-icons.sql" />
+    <EmbeddedResource Include="Schema/009-nested-project-groups.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.009-nested-project-groups.sql" />
     <InternalsVisibleTo Include="AgentLogbook.Storage.Postgres.Tests" />
   </ItemGroup>
 </Project>

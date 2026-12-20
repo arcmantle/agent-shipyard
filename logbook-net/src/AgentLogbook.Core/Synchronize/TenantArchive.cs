@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Core.Json;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Core.Synchronize;
@@ -33,8 +34,11 @@ public sealed record ArchiveCanvasScript(string Id, string Name, string Slug, st
 /// <summary>One background image. The data is an image file in the archive.</summary>
 public sealed record ArchiveBackgroundImage(string Id, string FileName, string ContentType, string CreatedAt, byte[] Data);
 
+/// <summary>One uploaded custom icon image of a project group. The data is an image file in the archive.</summary>
+public sealed record ArchiveProjectGroupCustomIcon(string GroupId, string ContentType, string Hash, byte[] Data);
+
 /// <summary>
-/// The tenant-level section of archive version 3: themes, canvas scripts, background images, and the tenant-level context terms with their contexts.
+/// The tenant-level section of archive version 3: themes, canvas scripts, background images, project groups with their member project IDs and optional custom icons, and the tenant-level context terms with their contexts.
 /// Settings of a user and the list of projects are not part of it.
 /// </summary>
 public sealed record TenantArchiveContent(
@@ -43,7 +47,14 @@ public sealed record TenantArchiveContent(
 	IReadOnlyList<ArchiveBackgroundImage> BackgroundImages,
 	IReadOnlyList<CanonicalContextChain> Contexts,
 	IReadOnlyList<CanonicalContextTermChain> ContextTerms,
-	IReadOnlyList<UserDirectoryRecord> Users);
+	IReadOnlyList<UserDirectoryRecord> Users,
+	IReadOnlyList<ProjectGroupRecord>? ProjectGroups = null,
+	IReadOnlyList<ArchiveProjectGroupCustomIcon>? ProjectGroupCustomIcons = null)
+{
+	public IReadOnlyList<ProjectGroupRecord> ProjectGroups { get; init; } = ProjectGroups ?? [];
+
+	public IReadOnlyList<ArchiveProjectGroupCustomIcon> ProjectGroupCustomIcons { get; init; } = ProjectGroupCustomIcons ?? [];
+}
 
 /// <summary>
 /// The files of the tenant-level section: <c>tenant/tenant.json</c>, a <c>.ts</c> file for each canvas script, and the image file of each background image.
@@ -61,6 +72,7 @@ public static class TenantArchive
 
 	private const string ScriptFolder = "tenant/canvasScripts/";
 	private const string ImageFolder = "tenant/backgrounds/";
+	private const string GroupIconFolder = "tenant/projectGroupIcons/";
 
 	private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -126,11 +138,46 @@ public static class TenantArchive
 			});
 		}
 
+		var groupIconsById = tenant.ProjectGroupCustomIcons.ToDictionary(item => item.GroupId, StringComparer.Ordinal);
+		var projectGroups = new JsonArray();
+		foreach (var group in tenant.ProjectGroups.OrderBy(item => item.Id, StringComparer.Ordinal))
+		{
+			var projectIds = new JsonArray();
+			foreach (var projectId in group.ProjectIds.OrderBy(id => id, StringComparer.Ordinal))
+			{
+				projectIds.Add((JsonNode?)JsonValue.Create(projectId));
+			}
+
+			var groupNode = new JsonObject
+			{
+				["id"] = group.Id, ["name"] = group.Name, ["description"] = group.Description, ["color"] = group.Color, ["icon"] = group.Icon,
+				["sortOrder"] = group.SortOrder, ["projectIds"] = projectIds, ["createdAt"] = group.CreatedAt, ["updatedAt"] = group.UpdatedAt,
+				["parentGroupId"] = group.ParentGroupId,
+			};
+			if (groupIconsById.TryGetValue(group.Id, out var customIcon))
+			{
+				var extension = ImageExtensions.TryGetValue(customIcon.ContentType, out var known)
+					? known
+					: throw new ArchiveException($"Unsupported project group custom icon type: {customIcon.ContentType}.");
+				var file = $"{GroupIconFolder}{group.Id}--{ProjectArchive.Slug(group.Name, mirror)}{extension}";
+				files.Add((file, customIcon.Data));
+				groupNode["customIcon"] = new JsonObject
+				{
+					["contentType"] = customIcon.ContentType.ToLowerInvariant(),
+					["hash"] = customIcon.Hash,
+					["file"] = file,
+				};
+			}
+
+			projectGroups.Add((JsonNode)groupNode);
+		}
+
 		var index = new JsonObject
 		{
 			["themes"] = themes,
 			["canvasScripts"] = scripts,
 			["backgroundImages"] = images,
+			["projectGroups"] = projectGroups,
 			["chains"] = new JsonObject
 			{
 				["contexts"] = Array(tenant.Contexts.OrderBy(chain => chain.Head.Id, StringComparer.Ordinal)),
@@ -175,7 +222,46 @@ public static class TenantArchive
 
 			return new ArchiveBackgroundImage(Text(item, "id"), Text(item, "fileName"), type, Text(item, "createdAt"), read(file));
 		}).ToList();
-		var files = index["canvasScripts"]!.AsArray().Select(item => item!["file"]!.GetValue<string>()).Concat(index["backgroundImages"]!.AsArray().Select(item => item!["file"]!.GetValue<string>())).ToList();
+		var projectGroups = new List<ProjectGroupRecord>();
+		var groupIcons = new List<ArchiveProjectGroupCustomIcon>();
+		var groupIconFiles = new List<string>();
+		if (index["projectGroups"] is JsonArray groupArray)
+		{
+			foreach (var item in groupArray)
+			{
+				var groupId = Text(item, "id");
+				string? customIconHash = null;
+				if (item!["customIcon"] is JsonObject customIconObj)
+				{
+					var type = Text(customIconObj, "contentType").ToLowerInvariant();
+					var hash = Text(customIconObj, "hash");
+					var file = Path(customIconObj, GroupIconFolder);
+					if (!ImageExtensions.TryGetValue(type, out var extension))
+					{
+						throw new ArchiveException($"Unsupported project group custom icon type: {type}.");
+					}
+
+					if (!file.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+					{
+						throw new ArchiveException($"The project group custom icon file {file} does not match its type {type}.");
+					}
+
+					groupIconFiles.Add(file);
+					groupIcons.Add(new ArchiveProjectGroupCustomIcon(groupId, type, hash, read(file)));
+					customIconHash = hash;
+				}
+
+				projectGroups.Add(new ProjectGroupRecord(
+					groupId, Text(item, "name"), item["description"]?.GetValue<string>(), Text(item, "color"), Text(item, "icon"),
+					item["sortOrder"]!.GetValue<int>(), [.. item["projectIds"]!.AsArray().Select(projectId => projectId!.GetValue<string>())],
+					Text(item, "createdAt"), Text(item, "updatedAt"), customIconHash, item["parentGroupId"]?.GetValue<string>()));
+			}
+		}
+
+		var files = index["canvasScripts"]!.AsArray().Select(item => item!["file"]!.GetValue<string>())
+			.Concat(index["backgroundImages"]!.AsArray().Select(item => item!["file"]!.GetValue<string>()))
+			.Concat(groupIconFiles)
+			.ToList();
 		if (files.Distinct(StringComparer.Ordinal).Count() != files.Count)
 		{
 			throw new ArchiveException("Two tenant archive records share one file.");
@@ -194,7 +280,9 @@ public static class TenantArchive
 			images,
 			Items<CanonicalContextChain>(chains["contexts"]!),
 			Items<CanonicalContextTermChain>(chains["contextTerms"]!),
-			Items<UserDirectoryRecord>(chains["users"]!));
+			Items<UserDirectoryRecord>(chains["users"]!),
+			projectGroups,
+			groupIcons);
 		Check(tenant);
 		return tenant;
 	}
@@ -252,9 +340,116 @@ public static class TenantArchive
 		static bool Duplicate(IEnumerable<string> ids) => ids.GroupBy(id => id, StringComparer.Ordinal).Any(group => group.Count() > 1);
 
 		if (Duplicate(tenant.Themes.Select(item => item.Id)) || Duplicate(tenant.CanvasScripts.Select(item => item.Id)) || Duplicate(tenant.BackgroundImages.Select(item => item.Id))
+			|| Duplicate(tenant.ProjectGroups.Select(item => item.Id)) || Duplicate(tenant.ProjectGroupCustomIcons.Select(item => item.GroupId))
 			|| Duplicate(tenant.Contexts.Select(chain => chain.Head.Id)) || Duplicate(tenant.ContextTerms.Select(chain => chain.Head.Id)))
 		{
 			throw new ArchiveException("Duplicate tenant archive record ID.");
+		}
+
+		var groupsById = tenant.ProjectGroups.ToDictionary(group => group.Id, StringComparer.Ordinal);
+		var iconsByGroupId = tenant.ProjectGroupCustomIcons.ToDictionary(icon => icon.GroupId, StringComparer.Ordinal);
+		foreach (var icon in tenant.ProjectGroupCustomIcons)
+		{
+			if (!groupsById.TryGetValue(icon.GroupId, out var group))
+			{
+				throw new ArchiveException($"The tenant archive custom icon {icon.GroupId} names a project group that is not in the archive.");
+			}
+
+			if (!ImageExtensions.ContainsKey(icon.ContentType))
+			{
+				throw new ArchiveException($"Unsupported project group custom icon type: {icon.ContentType}.");
+			}
+
+			if (icon.Data.Length == 0 || icon.Data.Length > ProjectGroupContract.MaxCustomIconBytes)
+			{
+				throw new ArchiveException($"The project group custom icon {icon.GroupId} must have 1 to {ProjectGroupContract.MaxCustomIconBytes} bytes.");
+			}
+
+			var actualHash = ProjectGroupContract.ComputeCustomIconHash(icon.Data);
+			if (!string.Equals(actualHash, icon.Hash, StringComparison.Ordinal))
+			{
+				throw new ArchiveException($"The project group custom icon {icon.GroupId} hash does not match its bytes.");
+			}
+
+			if (!string.Equals(group.CustomIconHash, icon.Hash, StringComparison.Ordinal))
+			{
+				throw new ArchiveException($"The project group {group.Id} custom icon hash does not match its archive icon.");
+			}
+		}
+
+		foreach (var group in tenant.ProjectGroups)
+		{
+			if (group.CustomIconHash is not null && !iconsByGroupId.ContainsKey(group.Id))
+			{
+				throw new ArchiveException($"The tenant archive project group {group.Id} names a custom icon that is not in the archive.");
+			}
+		}
+
+		foreach (var group in tenant.ProjectGroups)
+		{
+			if (string.IsNullOrWhiteSpace(group.Name))
+			{
+				throw new ArchiveException($"The tenant archive project group {group.Id} has a blank name.");
+			}
+
+			if (!ProjectGroupContract.IsColor(group.Color))
+			{
+				throw new ArchiveException($"Unsupported project group color: {group.Color}.");
+			}
+
+			if (!ProjectGroupContract.IsIcon(group.Icon))
+			{
+				throw new ArchiveException($"Unsupported project group icon: {group.Icon}.");
+			}
+
+			if (group.ParentGroupId is not null)
+			{
+				if (string.Equals(group.ParentGroupId, group.Id, StringComparison.Ordinal))
+				{
+					throw new ArchiveException($"The tenant archive project group {group.Id} cannot be its own parent.");
+				}
+
+				if (!groupsById.ContainsKey(group.ParentGroupId))
+				{
+					throw new ArchiveException($"The tenant archive project group {group.Id} names a parent project group {group.ParentGroupId} that is not in the archive.");
+				}
+			}
+		}
+
+		var verifiedAcyclic = new HashSet<string>(StringComparer.Ordinal);
+		foreach (var group in tenant.ProjectGroups)
+		{
+			if (verifiedAcyclic.Contains(group.Id))
+			{
+				continue;
+			}
+
+			var path = new HashSet<string>(StringComparer.Ordinal);
+			var current = group;
+			while (current is not null && !verifiedAcyclic.Contains(current.Id))
+			{
+				if (!path.Add(current.Id))
+				{
+					throw new ArchiveException($"The tenant archive project groups contain a parent cycle involving {current.Id}.");
+				}
+
+				current = current.ParentGroupId is not null ? groupsById[current.ParentGroupId] : null;
+			}
+
+			foreach (var visitedId in path)
+			{
+				verifiedAcyclic.Add(visitedId);
+			}
+		}
+
+		if (tenant.ProjectGroups.GroupBy(group => group.Name.Trim(), StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+		{
+			throw new ArchiveException("Duplicate tenant archive project group name.");
+		}
+
+		if (Duplicate(tenant.ProjectGroups.SelectMany(group => group.ProjectIds)))
+		{
+			throw new ArchiveException("The tenant archive assigns a project to more than one project group.");
 		}
 
 		foreach (var image in tenant.BackgroundImages)

@@ -207,9 +207,11 @@ internal static partial class SiteRoutes
 		MapOrchestrationStop(endpoints, authProvider, stores, registry, logger, tenantRouter);
 		MapExternalTrackerWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
 		MapProjectSettingsWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
+		MapProjectGroupWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
 
 		MapSearchReads(MapRead);
 		MapProjectReads(MapRead);
+		MapProjectGroupReads(MapRead);
 		MapOrchestrationReads(MapRead);
 		MapExternalTrackerReads(MapRead);
 		MapProjectSettingsReads(MapRead);
