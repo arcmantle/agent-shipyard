@@ -18,8 +18,8 @@ function readNormalized(fileName: string): string {
 }
 
 describe("Built-in animations (./animations)", () => {
-	it("exports all 6 built-in animations directly from theme-studio/animations/", () => {
-		expect(BUILT_IN_ANIMATIONS).toHaveLength(6);
+	it("exports all 10 built-in animations directly from theme-studio/animations/", () => {
+		expect(BUILT_IN_ANIMATIONS).toHaveLength(10);
 		expect(DEFAULT_ANIMATION_SLUG).toBe("constellation-mesh");
 
 		const slugs = BUILT_IN_ANIMATIONS.map((item) => item.slug);
@@ -29,7 +29,11 @@ describe("Built-in animations (./animations)", () => {
 			"topographic-contours",
 			"slime-simulation",
 			"solar-system",
-			"supernova-clash"
+			"supernova-clash",
+			"fireflies",
+			"matrix-rain",
+			"snowfall",
+			"gusts-of-wind"
 		]);
 
 		for (const animation of BUILT_IN_ANIMATIONS) {
@@ -49,6 +53,10 @@ describe("Built-in animations (./animations)", () => {
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["slime-simulation"].contextType).toBe("webgpu");
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["solar-system"].contextType).toBe("2d");
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["supernova-clash"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["fireflies"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["matrix-rain"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["snowfall"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["gusts-of-wind"].contextType).toBe("webgpu");
 	});
 
 	it("returns undefined for unknown animation slugs and Object.prototype keys", () => {

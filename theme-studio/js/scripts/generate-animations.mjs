@@ -42,6 +42,28 @@ const ANIMATION_METADATA = [
 		name: "Supernova Clash",
 		description:
 			"Deep-space galaxy where supernova shockwaves radiate outward, consume nearby stars, and clash into luminous interference fronts with neighboring blasts."
+	},
+	{
+		slug: "fireflies",
+		name: "Fireflies",
+		description: "Glowing orbs drift and pulse across the screen using your theme accent colour."
+	},
+	{
+		slug: "matrix-rain",
+		name: "Matrix Rain",
+		description: "Classic cascading katakana and binary characters tinted with your theme success colour."
+	},
+	{
+		slug: "snowfall",
+		name: "Snowfall",
+		description:
+			"Layered six-armed snow crystals fall slowly and drift sideways when your pointer brushes through them."
+	},
+	{
+		slug: "gusts-of-wind",
+		name: "Gusts of Wind",
+		description:
+			"Long alpine wind ribbons sweep across the screen, bending with your pointer and fading into the backdrop."
 	}
 ];
 

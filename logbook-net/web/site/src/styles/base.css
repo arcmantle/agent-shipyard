@@ -21,6 +21,12 @@
 	--danger: #b42b2b;
 	--border-subtle: #dfe7f1;
 	--border-strong: #94a7c0;
+	--font-size-base: 16px;
+	--radius-sm: 6px;
+	--radius-md: 10px;
+	--radius-lg: 14px;
+	--space-unit: 4px;
+	--content-max-width: 1120px;
 	--surface-backdrop: none;
 	--surface-blur-px: 0px;
 	--page-bg: var(--bg-canvas);
@@ -166,6 +172,10 @@ html[data-theme="dark"] {
 	--group-panel-bg-teal: color-mix(in srgb, var(--group-color-teal) 8%, var(--bg-surface));
 	--group-panel-bg-cyan: color-mix(in srgb, var(--group-color-cyan) 8%, var(--bg-surface));
 	--group-panel-bg-sky: color-mix(in srgb, var(--group-color-sky) 8%, var(--bg-surface));
+}
+
+html {
+	font-size: var(--font-size-base, 16px);
 }
 
 html,

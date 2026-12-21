@@ -406,6 +406,11 @@ public sealed class InMemoryThemeStore(TimeProvider? clock = null, ThemeDefaults
 				return Task.FromResult<CanvasScriptRecord?>(null);
 			}
 
+			if (existing.IsSystem)
+			{
+				throw new ThemeValidationException("Built-in canvas scripts are read-only. Create a copy to customize them.");
+			}
+
 			var updated = existing with
 			{
 				Name = string.IsNullOrWhiteSpace(input.Name) ? existing.Name : input.Name.Trim(),

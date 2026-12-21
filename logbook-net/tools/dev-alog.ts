@@ -50,7 +50,8 @@ export function isStale(projectRoot: string, stampPath: string): boolean {
 		walk(path.join(projectRoot, "src"), sourceExtensions, true) ||
 		walk(path.join(projectRoot, "src", "AgentLogbook.SiteAssets", "Site"), siteAssetExtensions, false) ||
 		walk(path.join(projectRoot, "libs"), sourceExtensions, true) ||
-		walk(path.join(projectRoot, "web", "canvases", "animations"), canvasExtensions, false) ||
+		walk(path.join(projectRoot, "..", "theme-studio", "dotnet", "src"), sourceExtensions, true) ||
+		walk(path.join(projectRoot, "..", "theme-studio", "animations"), canvasExtensions, false) ||
 		walk(path.join(projectRoot, "plugin"), pluginExtensions, false)
 	);
 }

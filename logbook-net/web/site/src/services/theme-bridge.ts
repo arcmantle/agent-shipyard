@@ -1,4 +1,26 @@
-import type { ThemeTokenBridgeContext } from "@arcmantle/theme-studio";
+import {
+	formatSizeTokenValue,
+	type SizeTokenMeta,
+	type ThemeTokenBridgeContext
+} from "@arcmantle/theme-studio";
+
+export const LOGBOOK_SIZE_TOKENS: readonly SizeTokenMeta[] = [
+	{ key: "--font-size-base", label: "Base Font Size", group: "Typography", kind: "size", min: 12, max: 20, step: 0.5, unit: "px", default: 16 },
+	{ key: "--radius-sm", label: "Small Radius", group: "Sizing", kind: "size", min: 0, max: 16, step: 1, unit: "px", default: 6 },
+	{ key: "--radius-md", label: "Medium Radius", group: "Sizing", kind: "size", min: 0, max: 24, step: 1, unit: "px", default: 10 },
+	{ key: "--radius-lg", label: "Large Radius", group: "Sizing", kind: "size", min: 0, max: 32, step: 1, unit: "px", default: 14 },
+	{ key: "--space-unit", label: "Spacing Unit", group: "Layout", kind: "size", min: 2, max: 8, step: 0.5, unit: "px", default: 4 },
+	{ key: "--content-max-width", label: "Content Max Width", group: "Layout", kind: "size", min: 760, max: 1600, step: 20, unit: "px", default: 1120 }
+];
+
+export const LOGBOOK_DEFAULT_SIZE_TOKENS: Readonly<Record<string, string>> = Object.fromEntries(
+	LOGBOOK_SIZE_TOKENS.map((meta) => [
+		meta.key,
+		typeof meta.default === "string"
+			? meta.default
+			: formatSizeTokenValue(meta.default ?? meta.min, meta)
+	])
+);
 
 type ModeGraphPalette = {
 	done: string;

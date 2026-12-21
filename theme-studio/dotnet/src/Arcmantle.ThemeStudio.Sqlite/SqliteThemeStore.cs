@@ -43,34 +43,24 @@ public sealed class SqliteThemeStore(
 		{
 			await InsertScriptAsync(connection, transaction, script, ignoreConflict: true, cancellationToken);
 
-			if (ThemeDefaults.HasLegacyDefaultSource(script.Slug))
-			{
-				string? existingSource = null;
-				await using (var selectExisting = new SqliteCommand(
-					"SELECT source_ts FROM theme_studio_canvas_scripts WHERE owner_id = @ownerId AND slug = @slug AND is_system = 1 LIMIT 1",
-					connection,
-					transaction))
-				{
-					selectExisting.Parameters.AddWithValue("@ownerId", normalizedOwner);
-					selectExisting.Parameters.AddWithValue("@slug", script.Slug);
-					existingSource = await selectExisting.ExecuteScalarAsync(cancellationToken) as string;
-				}
-
-				if (existingSource is not null && ThemeDefaults.MatchesLegacyDefaultSource(script.Slug, existingSource))
-				{
-					await using var upgrade = new SqliteCommand("""
-						UPDATE theme_studio_canvas_scripts
-						SET source_ts = @sourceTs,
-							updated_at = @updatedAt
-						WHERE owner_id = @ownerId AND slug = @slug AND is_system = 1
-						""", connection, transaction);
-					upgrade.Parameters.AddWithValue("@ownerId", normalizedOwner);
-					upgrade.Parameters.AddWithValue("@slug", script.Slug);
-					upgrade.Parameters.AddWithValue("@sourceTs", script.SourceTs);
-					upgrade.Parameters.AddWithValue("@updatedAt", nowText);
-					await upgrade.ExecuteNonQueryAsync(cancellationToken);
-				}
-			}
+			await using var syncBuiltIn = new SqliteCommand("""
+				UPDATE theme_studio_canvas_scripts
+				SET name = @name,
+					description = @description,
+					source_ts = @sourceTs,
+					updated_at = @updatedAt
+				WHERE owner_id = @ownerId
+					AND slug = @slug
+					AND is_system = 1
+					AND (name <> @name OR description <> @description OR source_ts <> @sourceTs)
+				""", connection, transaction);
+			syncBuiltIn.Parameters.AddWithValue("@ownerId", normalizedOwner);
+			syncBuiltIn.Parameters.AddWithValue("@slug", script.Slug);
+			syncBuiltIn.Parameters.AddWithValue("@name", script.Name);
+			syncBuiltIn.Parameters.AddWithValue("@description", script.Description);
+			syncBuiltIn.Parameters.AddWithValue("@sourceTs", script.SourceTs);
+			syncBuiltIn.Parameters.AddWithValue("@updatedAt", nowText);
+			await syncBuiltIn.ExecuteNonQueryAsync(cancellationToken);
 		}
 
 		if (ThemeDefaults.RetiredSystemScriptSlugs.Count > 0)
@@ -696,6 +686,11 @@ public sealed class SqliteThemeStore(
 		if (existing is null)
 		{
 			return null;
+		}
+
+		if (existing.IsSystem)
+		{
+			throw new ThemeValidationException("Built-in canvas scripts are read-only. Create a copy to customize them.");
 		}
 
 		var name = string.IsNullOrWhiteSpace(input.Name) ? existing.Name : input.Name.Trim();

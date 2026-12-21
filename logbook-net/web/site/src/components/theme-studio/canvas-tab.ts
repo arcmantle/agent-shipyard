@@ -139,7 +139,7 @@ export class ThemeStudioCanvasTab extends LitElement {
 						</div>
 						<div class="external-actions">
 							${when(
-								this.showExternalEditor,
+								this.showExternalEditor && !draft.isSystem,
 								() => html`
 									<button
 										type="button"
@@ -174,6 +174,7 @@ export class ThemeStudioCanvasTab extends LitElement {
 								id="script-name"
 								type="text"
 								class="text-input"
+								?readonly=${draft.isSystem}
 								.value=${live(draft.name)}
 								@input=${(e: Event) =>
 									this.emit("script-draft-change", { field: "name", value: (e.target as HTMLInputElement).value })}
@@ -185,6 +186,7 @@ export class ThemeStudioCanvasTab extends LitElement {
 								id="script-desc"
 								type="text"
 								class="text-input"
+								?readonly=${draft.isSystem}
 								.value=${live(draft.description)}
 								@input=${(e: Event) =>
 									this.emit("script-draft-change", {
@@ -207,11 +209,16 @@ export class ThemeStudioCanvasTab extends LitElement {
 					<div class="editor-shell">
 						<theme-code-editor
 							label="Canvas TypeScript script editor"
+							?readOnly=${draft.isSystem}
 							.value=${draft.sourceTs}
 							.diagnostic=${this.syntaxDiagnostic}
 							@value-change=${(e: CustomEvent<CodeEditorValueChangeDetail>) =>
 								this.emit("script-source-change", e.detail)}
-							@save-request=${() => this.emit("script-save", { applyToActiveTheme: false })}
+							@save-request=${() => {
+								if (!draft.isSystem) {
+									this.emit("script-save", { applyToActiveTheme: false });
+								}
+							}}
 						></theme-code-editor>
 					</div>
 
@@ -237,7 +244,7 @@ export class ThemeStudioCanvasTab extends LitElement {
 							type="button"
 							class="button primary"
 							data-action="save-set-backdrop"
-							?disabled=${this.busy || Boolean(this.syntaxDiagnostic)}
+							?disabled=${this.busy || draft.isSystem || Boolean(this.syntaxDiagnostic)}
 							@click=${() => this.emit("script-save", { applyToActiveTheme: true })}
 						>
 							Save &amp; Set as Backdrop
@@ -246,7 +253,7 @@ export class ThemeStudioCanvasTab extends LitElement {
 							type="button"
 							class="button"
 							data-action="save-script"
-							?disabled=${this.busy || Boolean(this.syntaxDiagnostic)}
+							?disabled=${this.busy || draft.isSystem || Boolean(this.syntaxDiagnostic)}
 							@click=${() => this.emit("script-save", { applyToActiveTheme: false })}
 						>
 							Save Script

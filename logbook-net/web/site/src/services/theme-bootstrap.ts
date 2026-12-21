@@ -19,7 +19,7 @@ import {
 	DEFAULT_BOOTSTRAP_MODE_KEY
 } from "@arcmantle/theme-studio/bootstrap";
 
-import { applyLogbookTokenBridge } from "./theme-bridge.js";
+import { LOGBOOK_DEFAULT_SIZE_TOKENS, applyLogbookTokenBridge } from "./theme-bridge.js";
 import { createLogbookThemeApiClient } from "./theme-client.js";
 
 export const THEME_CACHE_STORAGE_KEY = DEFAULT_BOOTSTRAP_CACHE_KEY;
@@ -34,7 +34,10 @@ function createFallbackTheme(mode: ThemeBaseMode): ThemeItem {
 		baseMode: mode,
 		isSystem: true,
 		isActive: true,
-		tokens: { ...(mode === "light" ? DEFAULT_LIGHT_TOKENS : DEFAULT_DARK_TOKENS) },
+		tokens: {
+			...(mode === "light" ? DEFAULT_LIGHT_TOKENS : DEFAULT_DARK_TOKENS),
+			...LOGBOOK_DEFAULT_SIZE_TOKENS
+		},
 		backgroundMode: "none",
 		backgroundImageId: null,
 		backgroundImageUrl: null,
@@ -74,6 +77,7 @@ export function initializeLogbookTheme(options: { apiClient?: ThemeApiClient; lo
 	configureThemeEngine({
 		apiClient: client,
 		tokenBridge: applyLogbookTokenBridge,
+		defaultTokens: LOGBOOK_DEFAULT_SIZE_TOKENS,
 		cacheStorageKey: THEME_CACHE_STORAGE_KEY,
 		modeStorageKey: THEME_MODE_STORAGE_KEY,
 		onModeApplied: (mode) => {

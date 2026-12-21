@@ -5,8 +5,8 @@ import type { PlaygroundCanvasParamsForm } from "./canvas-params-form.js";
 import { BUILT_IN_CANVASES, findCanvasBySlug } from "./catalog.js";
 
 describe("built-in canvas animations catalog", () => {
-	it("loads all six built-in canvas scripts with valid parameters and worker builds", () => {
-		expect(BUILT_IN_CANVASES).toHaveLength(6);
+	it("loads all ten built-in canvas scripts with valid parameters and worker builds", () => {
+		expect(BUILT_IN_CANVASES).toHaveLength(10);
 
 		for (const item of BUILT_IN_CANVASES) {
 			expect(item.sourceTs.trim().length, item.slug).toBeGreaterThan(100);

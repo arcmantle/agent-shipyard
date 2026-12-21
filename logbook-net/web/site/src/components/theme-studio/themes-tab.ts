@@ -9,16 +9,19 @@ import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
 import {
 	DESIGN_TOKENS,
+	formatSizeTokenValue,
 	normalizeColorInput,
+	parseSizeTokenValue,
 	type BackgroundAssetItem,
-	type CanvasParamValues,
 	type CanvasParameterEntry,
 	type CanvasScriptItem,
+	type SizeTokenMeta,
 	type ThemeBackgroundMode,
 	type ThemeBaseMode,
 	type ThemeDraftState,
 	type ThemeItem
 } from "@arcmantle/theme-studio";
+import { LOGBOOK_DEFAULT_SIZE_TOKENS, LOGBOOK_SIZE_TOKENS } from "../../services/theme-bridge.js";
 import { themeStudioBaseStyles, themeStudioLayoutStyles } from "./studio-styles.js";
 import type { CanvasParamsChangeDetail } from "./canvas-params-form.js";
 import type { LogbookSelect, PopoverSelectOption } from "./popover.js";
@@ -94,6 +97,17 @@ export class ThemeStudioThemesTab extends LitElement {
 		const key = input.dataset.tokenKey;
 		if (key) {
 			this.emit("theme-token-change", { key, value: input.value });
+		}
+	}
+
+	protected handleSizeSliderInput(meta: SizeTokenMeta, event: Event): void {
+		const input = event.target as HTMLInputElement;
+		const numeric = Number(input.value);
+		if (Number.isFinite(numeric)) {
+			this.emit("theme-token-change", {
+				key: meta.key,
+				value: formatSizeTokenValue(numeric, meta)
+			});
 		}
 	}
 
@@ -401,6 +415,44 @@ export class ThemeStudioThemesTab extends LitElement {
 						})}
 					</div>
 
+					<div class="section-sep">Sizing &amp; Layout Tokens</div>
+					<div class="token-grid">
+						${map(LOGBOOK_SIZE_TOKENS, (meta) => {
+							const val = draft.tokens[meta.key] ?? LOGBOOK_DEFAULT_SIZE_TOKENS[meta.key] ?? "";
+							const parsed = parseSizeTokenValue(val, meta);
+							return html`
+								<div class="token-item">
+									<label class="token-label">
+										<strong>${meta.label}</strong>
+										<span class="token-key">${meta.key}</span>
+									</label>
+									<div class="token-row">
+										<input
+											type="range"
+											class="size-slider"
+											aria-label=${`${meta.label} slider`}
+											data-size-slider=${meta.key}
+											min=${String(meta.min)}
+											max=${String(meta.max)}
+											step=${String(meta.step)}
+											?disabled=${this.busy || parsed.isExpression}
+											.value=${live(String(parsed.numeric))}
+											@input=${(event: Event) => this.handleSizeSliderInput(meta, event)}
+										/>
+										<input
+											type="text"
+											class="text-input size-text"
+											aria-label=${meta.label}
+											data-token-key=${meta.key}
+											.value=${live(val)}
+											@input=${this.handleTokenInput}
+										/>
+									</div>
+								</div>
+							`;
+						})}
+					</div>
+
 					${when(
 						this.hasDraftPreview,
 						() => html`
@@ -506,6 +558,15 @@ export class ThemeStudioThemesTab extends LitElement {
 				display: flex;
 				align-items: center;
 				gap: 8px;
+			}
+			.size-slider {
+				flex: 1 1 auto;
+				min-width: 0;
+				accent-color: var(--accent);
+			}
+			.size-text {
+				width: 84px;
+				flex: 0 0 84px;
 			}
 			.draft-notice {
 				margin-top: 14px;

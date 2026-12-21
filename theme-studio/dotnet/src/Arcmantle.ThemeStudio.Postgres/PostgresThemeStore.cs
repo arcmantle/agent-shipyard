@@ -50,34 +50,24 @@ public sealed class PostgresThemeStore(
 		{
 			await InsertScriptAsync(connection, transaction, script, ignoreConflict: true, cancellationToken);
 
-			if (ThemeDefaults.HasLegacyDefaultSource(script.Slug))
-			{
-				string? existingSource = null;
-				await using (var selectExisting = new NpgsqlCommand(
-					"SELECT source_ts FROM theme_studio_canvas_scripts WHERE owner_id = $1 AND slug = $2 AND is_system = true LIMIT 1",
-					connection,
-					transaction))
-				{
-					selectExisting.Parameters.AddWithValue(normalizedOwner);
-					selectExisting.Parameters.AddWithValue(script.Slug);
-					existingSource = await selectExisting.ExecuteScalarAsync(cancellationToken) as string;
-				}
-
-				if (existingSource is not null && ThemeDefaults.MatchesLegacyDefaultSource(script.Slug, existingSource))
-				{
-					await using var upgrade = new NpgsqlCommand("""
-						UPDATE theme_studio_canvas_scripts
-						SET source_ts = $3,
-							updated_at = $4
-						WHERE owner_id = $1 AND slug = $2 AND is_system = true
-						""", connection, transaction);
-					upgrade.Parameters.AddWithValue(normalizedOwner);
-					upgrade.Parameters.AddWithValue(script.Slug);
-					upgrade.Parameters.AddWithValue(script.SourceTs);
-					upgrade.Parameters.AddWithValue(now);
-					await upgrade.ExecuteNonQueryAsync(cancellationToken);
-				}
-			}
+			await using var syncBuiltIn = new NpgsqlCommand("""
+				UPDATE theme_studio_canvas_scripts
+				SET name = $3,
+					description = $4,
+					source_ts = $5,
+					updated_at = $6
+				WHERE owner_id = $1
+					AND slug = $2
+					AND is_system = true
+					AND (name <> $3 OR description <> $4 OR source_ts <> $5)
+				""", connection, transaction);
+			syncBuiltIn.Parameters.AddWithValue(normalizedOwner);
+			syncBuiltIn.Parameters.AddWithValue(script.Slug);
+			syncBuiltIn.Parameters.AddWithValue(script.Name);
+			syncBuiltIn.Parameters.AddWithValue(script.Description);
+			syncBuiltIn.Parameters.AddWithValue(script.SourceTs);
+			syncBuiltIn.Parameters.AddWithValue(now);
+			await syncBuiltIn.ExecuteNonQueryAsync(cancellationToken);
 		}
 
 		if (ThemeDefaults.RetiredSystemScriptSlugs.Count > 0)
@@ -711,6 +701,11 @@ public sealed class PostgresThemeStore(
 		if (existing is null)
 		{
 			return null;
+		}
+
+		if (existing.IsSystem)
+		{
+			throw new ThemeValidationException("Built-in canvas scripts are read-only. Create a copy to customize them.");
 		}
 
 		var name = string.IsNullOrWhiteSpace(input.Name) ? existing.Name : input.Name.Trim();

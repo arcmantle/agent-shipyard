@@ -31,9 +31,9 @@ public sealed class SqliteThemeStoreTests
 		var bobScripts = await storeB.ListCanvasScriptsAsync("bob");
 
 		Assert.Equal(2, aliceThemes.Count);
-		Assert.Equal(6, aliceScripts.Count);
+		Assert.Equal(10, aliceScripts.Count);
 		Assert.Equal(2, bobThemes.Count);
-		Assert.Equal(6, bobScripts.Count);
+		Assert.Equal(10, bobScripts.Count);
 
 		Assert.Contains(aliceThemes, theme => theme.Slug == "dark" && theme.Name == ThemeDefaults.DefaultDarkThemeName);
 		Assert.Contains(aliceThemes, theme => theme.Slug == "light" && theme.Name == ThemeDefaults.DefaultLightThemeName);
@@ -325,6 +325,27 @@ public sealed class SqliteThemeStoreTests
 
 		var aliceSystemScript = (await store.ListCanvasScriptsAsync("alice")).First(script => script.IsSystem);
 		Assert.Equal(ThemeDeleteOutcome.SystemProtected, await store.DeleteCanvasScriptAsync("alice", aliceSystemScript.Id));
+		await Assert.ThrowsAsync<ThemeValidationException>(() => store.UpdateCanvasScriptAsync(
+			"alice",
+			aliceSystemScript.Id,
+			new CanvasScriptUpsertInput("Tampered", "Nope", "export function render() {}")));
+
+		// Simulate an older built-in script stored in SQLite and verify a fresh store syncs it back on EnsureSeededAsync.
+		await using (var conn = new Microsoft.Data.Sqlite.SqliteConnection(db.ConnectionString))
+		{
+			await conn.OpenAsync();
+			await using var tamper = new Microsoft.Data.Sqlite.SqliteCommand(
+				"UPDATE theme_studio_canvas_scripts SET source_ts = 'export function render() { /* old */ }' WHERE id = @id",
+				conn);
+			tamper.Parameters.AddWithValue("@id", aliceSystemScript.Id.ToString("D"));
+			await tamper.ExecuteNonQueryAsync();
+		}
+
+		var freshStore = new SqliteThemeStore(db.ConnectionString);
+		var syncedScript = await freshStore.GetCanvasScriptAsync("alice", aliceSystemScript.Id);
+		Assert.NotNull(syncedScript);
+		Assert.Equal(aliceSystemScript.SourceTs, syncedScript.SourceTs);
+
 		Assert.Equal(ThemeDeleteOutcome.Deleted, await store.DeleteCanvasScriptAsync("alice", aliceScript.Id));
 
 		var clearedAliceTheme = await store.GetThemeAsync("alice", aliceTheme.Id);

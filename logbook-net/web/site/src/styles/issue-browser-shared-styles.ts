@@ -67,7 +67,7 @@ select {
 	box-sizing: border-box;
 	padding: 9px 12px;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-sm, 6px);
 	background: var(--surface);
 	color: var(--text);
 }

@@ -82,16 +82,16 @@ function createFixtureApi() {
 	const scripts: CanvasScriptItem[] = [
 		{
 			id: "sc-1",
-			name: "Constellation Mesh",
-			slug: "constellation-mesh",
-			description: "Built-in mesh",
+			name: "Custom Mesh",
+			slug: "custom-mesh",
+			description: "Editable custom mesh",
 			sourceTs: `
 				export const parameters = {
 					nodes: { type: 'number', label: 'Nodes', default: 32, min: 8, max: 96, step: 4 }
 				};
 				export function render(frame: { width: number }) { void frame; }
 			`,
-			isSystem: true,
+			isSystem: false,
 			createdAt: "2026-01-01T00:00:00Z",
 			updatedAt: "2026-01-01T00:00:00Z"
 		}
@@ -450,6 +450,38 @@ describe("theme-studio", () => {
 
 		expect(apiClient.openCanvasScriptInEditor).toHaveBeenCalledWith("sc-1", "vscode");
 		studio.remove();
+	});
+
+	it("renders sizing token sliders and live-previews formatted size tokens on documentElement", async () => {
+		const { apiClient } = createFixtureApi();
+		const studio = document.createElement("theme-studio") as ThemeStudio;
+		studio.apiClient = apiClient;
+		document.body.append(studio);
+		await settle(studio);
+
+		const themesTab = studio.shadowRoot?.querySelector("theme-studio-themes-tab");
+		expect(themesTab).not.toBeNull();
+		await themesTab!.updateComplete;
+
+		const fontSlider = themesTab!.shadowRoot?.querySelector<HTMLInputElement>('[data-size-slider="--font-size-base"]');
+		expect(fontSlider).not.toBeNull();
+		fontSlider!.value = "18";
+		fontSlider!.dispatchEvent(new Event("input"));
+		await settle(studio);
+		await themesTab!.updateComplete;
+
+		expect(document.documentElement.style.getPropertyValue("--font-size-base")).toBe("18px");
+
+		const fontText = themesTab!.shadowRoot?.querySelector<HTMLInputElement>('[data-token-key="--font-size-base"]');
+		expect(fontText?.value).toBe("18px");
+
+		// CSS expression disables the range slider without crashing.
+		fontText!.value = "clamp(14px, 1vw, 18px)";
+		fontText!.dispatchEvent(new Event("input"));
+		await settle(studio);
+		await themesTab!.updateComplete;
+		expect(fontSlider!.disabled).toBe(true);
+		expect(document.documentElement.style.getPropertyValue("--font-size-base")).toBe("clamp(14px, 1vw, 18px)");
 	});
 
 	it("hides the external editor buttons when the host does not support them", async () => {

@@ -21,7 +21,8 @@ build_pid=""
 
 stale() {
   [ -f "$stamp" ] || return 0
-  [ -n "$(find "$root/src" "$root/libs" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit)" ] \
+  [ -n "$(find "$root/src" "$root/../theme-studio/dotnet/src" \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.csproj' -o -name '*.json' -o -name '*.props' -o -name '*.targets' \) -newer "$stamp" -print -quit 2>/dev/null)" ] \
+    || [ -n "$(find "$root/../theme-studio/animations" -type f -name '*.ts' -newer "$stamp" -print -quit 2>/dev/null)" ] \
     || [ -n "$(find "$root/plugin" -type f -name '*.md' -newer "$stamp" -print -quit 2>/dev/null)" ]
 }
 

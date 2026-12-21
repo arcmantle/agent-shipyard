@@ -62,6 +62,10 @@ public static partial class ThemeDefaults
 	public const string SlimeSimulationSlug = "slime-simulation";
 	public const string SolarSystemSlug = "solar-system";
 	public const string SupernovaClashSlug = "supernova-clash";
+	public const string FirefliesSlug = "fireflies";
+	public const string MatrixRainSlug = "matrix-rain";
+	public const string SnowfallSlug = "snowfall";
+	public const string GustsOfWindSlug = "gusts-of-wind";
 
 	public static readonly IReadOnlyList<string> RetiredSystemScriptSlugs =
 	[
@@ -80,6 +84,10 @@ public static partial class ThemeDefaults
 	public static string SlimeSimulationSourceTs { get; } = LoadBuiltInCanvasSource(SlimeSimulationSlug);
 	public static string SolarSystemSourceTs { get; } = LoadBuiltInCanvasSource(SolarSystemSlug);
 	public static string SupernovaClashSourceTs { get; } = LoadBuiltInCanvasSource(SupernovaClashSlug);
+	public static string FirefliesSourceTs { get; } = LoadBuiltInCanvasSource(FirefliesSlug);
+	public static string MatrixRainSourceTs { get; } = LoadBuiltInCanvasSource(MatrixRainSlug);
+	public static string SnowfallSourceTs { get; } = LoadBuiltInCanvasSource(SnowfallSlug);
+	public static string GustsOfWindSourceTs { get; } = LoadBuiltInCanvasSource(GustsOfWindSlug);
 
 	private static string LoadBuiltInCanvasSource(string slug)
 	{
@@ -197,6 +205,46 @@ public static partial class ThemeDefaults
 				IsSystem: true,
 				CreatedAt: now.AddMilliseconds(5),
 				UpdatedAt: now.AddMilliseconds(5)),
+			new CanvasScriptRecord(
+				Id: Guid.NewGuid(),
+				OwnerId: normalizedOwner,
+				Name: "Fireflies",
+				Slug: FirefliesSlug,
+				Description: "Glowing orbs drift and pulse across the screen using your theme accent colour.",
+				SourceTs: FirefliesSourceTs,
+				IsSystem: true,
+				CreatedAt: now.AddMilliseconds(6),
+				UpdatedAt: now.AddMilliseconds(6)),
+			new CanvasScriptRecord(
+				Id: Guid.NewGuid(),
+				OwnerId: normalizedOwner,
+				Name: "Matrix Rain",
+				Slug: MatrixRainSlug,
+				Description: "Classic cascading katakana and binary characters tinted with your theme success colour.",
+				SourceTs: MatrixRainSourceTs,
+				IsSystem: true,
+				CreatedAt: now.AddMilliseconds(7),
+				UpdatedAt: now.AddMilliseconds(7)),
+			new CanvasScriptRecord(
+				Id: Guid.NewGuid(),
+				OwnerId: normalizedOwner,
+				Name: "Snowfall",
+				Slug: SnowfallSlug,
+				Description: "Layered six-armed snow crystals fall slowly and drift sideways when your pointer brushes through them.",
+				SourceTs: SnowfallSourceTs,
+				IsSystem: true,
+				CreatedAt: now.AddMilliseconds(8),
+				UpdatedAt: now.AddMilliseconds(8)),
+			new CanvasScriptRecord(
+				Id: Guid.NewGuid(),
+				OwnerId: normalizedOwner,
+				Name: "Gusts of Wind",
+				Slug: GustsOfWindSlug,
+				Description: "Long alpine wind ribbons sweep across the screen, bending with your pointer and fading into the backdrop.",
+				SourceTs: GustsOfWindSourceTs,
+				IsSystem: true,
+				CreatedAt: now.AddMilliseconds(9),
+				UpdatedAt: now.AddMilliseconds(9)),
 		];
 	}
 
