@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { EditorView } from "@codemirror/view";
 import type { CodeEditorValueChangeDetail, ThemeCodeEditor } from "./index.js";
 import "./index.js";
 
@@ -7,9 +8,9 @@ describe("theme-code-editor", () => {
 		document.body.replaceChildren();
 	});
 
-	it("handles Tab indent, Shift+Tab unindent including leading-newline at index 0, Cmd/Ctrl+S save, scroll sync, and error line highlight", async () => {
+	it("mounts CodeMirror 6 with TypeScript syntax highlighting, value-change sync, Cmd/Ctrl+S save, readOnly, and error line highlight", async () => {
 		const editor = document.createElement("theme-code-editor") as ThemeCodeEditor;
-		editor.value = "\n  indented";
+		editor.value = "const count: number = 42;\nexport default count;";
 		document.body.append(editor);
 		await editor.updateComplete;
 
@@ -22,52 +23,55 @@ describe("theme-code-editor", () => {
 			saveRequests++;
 		});
 
-		const textarea = editor.shadowRoot?.querySelector<HTMLTextAreaElement>("textarea");
-		const gutter = editor.shadowRoot?.querySelector<HTMLElement>(".gutter");
-		expect(textarea).not.toBeNull();
-		expect(gutter).not.toBeNull();
+		const cmEditor = editor.shadowRoot?.querySelector<HTMLElement>(".cm-editor");
+		const cmContent = editor.shadowRoot?.querySelector<HTMLElement>(".cm-content");
+		expect(cmEditor).not.toBeNull();
+		expect(cmContent).not.toBeNull();
+		expect(cmContent?.getAttribute("aria-label")).toBe("Canvas TypeScript script editor");
 
-		// Regression guard: Shift+Tab at index 0 on "\n  indented" must NOT strip spaces from line 2.
-		textarea!.selectionStart = 0;
-		textarea!.selectionEnd = 0;
-		textarea!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, cancelable: true }));
-		await editor.updateComplete;
-		expect(editor.value).toBe("\n  indented");
-		expect(textarea!.selectionStart).toBe(0);
+		const view = EditorView.findFromDOM(cmEditor!);
+		expect(view).not.toBeNull();
+		expect(view!.state.doc.toString()).toBe("const count: number = 42;\nexport default count;");
 
-		// Shift+Tab on indented line 2 strips two leading spaces on line 2 only.
-		textarea!.selectionStart = 4;
-		textarea!.selectionEnd = 4;
-		textarea!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, cancelable: true }));
-		await editor.updateComplete;
-		expect(editor.value).toBe("\nindented");
-		expect(changes.at(-1)).toBe("\nindented");
+		// User document edit inside CodeMirror updates editor.value and emits value-change.
+		view!.dispatch({
+			changes: { from: 0, to: 5, insert: "let" }
+		});
+		expect(editor.value).toBe("let count: number = 42;\nexport default count;");
+		expect(changes.at(-1)).toBe("let count: number = 42;\nexport default count;");
 
-		// Tab inserts two spaces at caret.
-		textarea!.selectionStart = 1;
-		textarea!.selectionEnd = 1;
-		textarea!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", cancelable: true }));
+		// External property update syncs CodeMirror doc without emitting a duplicate value-change.
+		const previousChangeCount = changes.length;
+		editor.value = "const next = 1;\nconst broken = ;";
 		await editor.updateComplete;
-		expect(editor.value).toBe("\n  indented");
+		expect(view!.state.doc.toString()).toBe("const next = 1;\nconst broken = ;");
+		expect(changes.length).toBe(previousChangeCount);
 
 		// Cmd+S / Ctrl+S dispatches save-request and prevents default.
-		const saveEvent = new KeyboardEvent("keydown", { key: "s", metaKey: true, cancelable: true });
-		textarea!.dispatchEvent(saveEvent);
+		const isMac = /Mac/.test(navigator.platform);
+		const saveEvent = new KeyboardEvent("keydown", {
+			key: "s",
+			metaKey: isMac,
+			ctrlKey: !isMac,
+			bubbles: true,
+			cancelable: true
+		});
+		cmContent!.dispatchEvent(saveEvent);
 		expect(saveEvent.defaultPrevented).toBe(true);
 		expect(saveRequests).toBe(1);
 
-		// Scroll synchronizes gutter scrollTop with textarea scrollTop.
-		textarea!.scrollTop = 48;
-		textarea!.dispatchEvent(new Event("scroll"));
-		expect(gutter!.scrollTop).toBe(48);
-
-		// Diagnostic highlights the matching gutter line and shows the alert bar.
-		editor.diagnostic = { ok: false, message: "Unexpected token", line: 2, column: 5 };
+		// readOnly disables editing.
+		editor.readOnly = true;
 		await editor.updateComplete;
-		const lineNums = [...editor.shadowRoot!.querySelectorAll(".line-num")];
-		expect(lineNums[0]?.classList.contains("has-error")).toBe(false);
-		expect(lineNums[1]?.classList.contains("has-error")).toBe(true);
-		expect(editor.shadowRoot?.querySelector('[role="alert"]')?.textContent).toContain("Line 2:5");
+		expect(view!.state.readOnly).toBe(true);
+
+		// Diagnostic highlights the matching line and renders the alert bar.
+		editor.diagnostic = { ok: false, message: "Unexpected token", line: 2, column: 16 };
+		await editor.updateComplete;
+		const lines = [...editor.shadowRoot!.querySelectorAll(".cm-line")];
+		expect(lines[0]?.classList.contains("cm-diagnostic-line")).toBe(false);
+		expect(lines[1]?.classList.contains("cm-diagnostic-line")).toBe(true);
+		expect(editor.shadowRoot?.querySelector('[role="alert"]')?.textContent).toContain("Line 2:16");
 		expect(editor.shadowRoot?.querySelector('[role="alert"]')?.textContent).toContain("Unexpected token");
 	});
 });

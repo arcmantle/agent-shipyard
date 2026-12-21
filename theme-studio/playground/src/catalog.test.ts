@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildCanvasWorkerSource, extractCanvasParameters } from "@arcmantle/theme-studio";
+import { buildCanvasWorkerSource, extractCanvasParameters, resolveCanvasParamValues } from "@arcmantle/theme-studio";
+import "./canvas-params-form.js";
+import type { PlaygroundCanvasParamsForm } from "./canvas-params-form.js";
 import { BUILT_IN_CANVASES, findCanvasBySlug } from "./catalog.js";
 
 describe("built-in canvas animations catalog", () => {
-	it("loads all five built-in canvas scripts with valid parameters and worker builds", () => {
-		expect(BUILT_IN_CANVASES).toHaveLength(5);
+	it("loads all six built-in canvas scripts with valid parameters and worker builds", () => {
+		expect(BUILT_IN_CANVASES).toHaveLength(6);
 
 		for (const item of BUILT_IN_CANVASES) {
 			expect(item.sourceTs.trim().length, item.slug).toBeGreaterThan(100);
@@ -32,5 +34,26 @@ describe("built-in canvas animations catalog", () => {
 		}
 		const mouseParallax = params?.find((entry) => entry.key === "mouseParallax");
 		expect(mouseParallax?.type).toBe("boolean");
+	});
+
+	it("renders all supernova-clash parameter controls in theme-canvas-params-form", async () => {
+		const supernova = findCanvasBySlug("supernova-clash");
+		const params = extractCanvasParameters(supernova.sourceTs) ?? [];
+		const form = document.createElement("theme-canvas-params-form") as PlaygroundCanvasParamsForm;
+		document.body.appendChild(form);
+		form.parameters = params;
+		form.values = resolveCanvasParamValues(params, {});
+		await form.updateComplete;
+
+		const labels = Array.from(form.shadowRoot?.querySelectorAll(".param-label") ?? []).map(
+			(el) => el.textContent?.trim()
+		);
+		expect(labels).toEqual([
+			"Supernova Speed",
+			"Supernova Variability",
+			"Star Density",
+			"Planet Density"
+		]);
+		form.remove();
 	});
 });

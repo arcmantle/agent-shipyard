@@ -171,7 +171,12 @@ ${transformed.code}
 		return;
 	}
 
-	const __requestedContextType = __userExports.contextType === 'webgl2' ? 'webgl2' : '2d';
+	const __requestedContextType =
+		__userExports.contextType === 'webgpu'
+			? 'webgpu'
+			: __userExports.contextType === 'webgl2'
+				? 'webgl2'
+				: '2d';
 	const __setup = typeof __userExports.setup === 'function' ? __userExports.setup : undefined;
 	const __resize = typeof __userExports.resize === 'function' ? __userExports.resize : undefined;
 	const __onParamsChange = typeof __userExports.onParamsChange === 'function' ? __userExports.onParamsChange : undefined;
@@ -308,6 +313,9 @@ ${transformed.code}
 	let __canvas = null;
 	let __ctx = null;
 	let __gl = null;
+	let __gpu = null;
+	let __initializing = false;
+	let __initSeq = 0;
 	let __width = 1;
 	let __height = 1;
 	let __dpr = 1;
@@ -365,11 +373,12 @@ ${transformed.code}
 	}
 
 	function __buildBaseApi() {
-		if (!__canvas || (!__ctx && !__gl)) return null;
+		if (!__canvas || (!__ctx && !__gl && !__gpu)) return null;
 		return {
 			canvas: __canvas,
 			ctx: __ctx,
 			gl: __gl,
+			gpu: __gpu,
 			width: __width,
 			height: __height,
 			dpr: __dpr,
@@ -380,7 +389,7 @@ ${transformed.code}
 	}
 
 	function __configureCanvas() {
-		if (!__canvas || (!__ctx && !__gl)) return null;
+		if (!__canvas || (!__ctx && !__gl && !__gpu)) return null;
 		if (__ctx) {
 			__canvas.width = Math.max(1, Math.floor(__width * __dpr));
 			__canvas.height = Math.max(1, Math.floor(__height * __dpr));
@@ -390,7 +399,7 @@ ${transformed.code}
 	}
 
 	function __renderFrame(time, dt) {
-		if (__stopped || !__canvas || (!__ctx && !__gl) || !__render) return true;
+		if (__stopped || __initializing || !__canvas || (!__ctx && !__gl && !__gpu) || !__render) return true;
 		if (__ctx) {
 			__ctx.setTransform(__dpr, 0, 0, __dpr, 0, 0);
 		}
@@ -399,6 +408,7 @@ ${transformed.code}
 				canvas: __canvas,
 				ctx: __ctx,
 				gl: __gl,
+				gpu: __gpu,
 				width: __width,
 				height: __height,
 				dpr: __dpr,
@@ -414,6 +424,123 @@ ${transformed.code}
 			__stopped = true;
 			__reportError(err);
 			return false;
+		}
+	}
+
+	function __acquireWebGl2() {
+		return __canvas
+			? __canvas.getContext('webgl2', {
+				alpha: true,
+				antialias: false,
+				depth: false,
+				stencil: false,
+				premultipliedAlpha: true,
+				preserveDrawingBuffer: false,
+				powerPreference: 'default',
+			})
+			: null;
+	}
+
+	async function __acquireWebGpu() {
+		const nav = (globalThis && globalThis.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+		if (!__canvas || !nav || !nav.gpu || typeof nav.gpu.requestAdapter !== 'function') {
+			return null;
+		}
+		const retryDelays = [0, 120, 250];
+		for (let attempt = 0; attempt < retryDelays.length; attempt++) {
+			if (retryDelays[attempt] > 0) {
+				await new Promise((resolve) => self.setTimeout(resolve, retryDelays[attempt]));
+				if (__stopped) return null;
+			}
+			let device = null;
+			try {
+				let adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+				if (!adapter) {
+					adapter = await nav.gpu.requestAdapter();
+				}
+				if (!adapter || typeof adapter.requestDevice !== 'function') {
+					continue;
+				}
+				device = await adapter.requestDevice();
+				if (!device) {
+					continue;
+				}
+				__canvas.width = Math.max(64, Math.min(2560, Math.round(__width * __dpr)));
+				__canvas.height = Math.max(64, Math.min(1600, Math.round(__height * __dpr)));
+				const context = __canvas.getContext('webgpu');
+				if (!context || typeof context.configure !== 'function') {
+					if (typeof device.destroy === 'function') device.destroy();
+					continue;
+				}
+				const format = typeof nav.gpu.getPreferredCanvasFormat === 'function'
+					? nav.gpu.getPreferredCanvasFormat()
+					: 'bgra8unorm';
+				context.configure({
+					device,
+					format,
+					alphaMode: 'premultiplied',
+				});
+				if (device.lost && typeof device.lost.then === 'function') {
+					device.lost.then((info) => {
+						if (__gpu && __gpu.device === device) {
+							__gpu = null;
+							if (!__stopped && (!info || info.reason !== 'destroyed')) {
+								__stopped = true;
+								__reportError(new Error((info && info.message) || 'WebGPU device lost.'));
+							}
+						}
+					}).catch(() => {});
+				}
+				return { adapter, device, context, format };
+			} catch {
+				if (device && typeof device.destroy === 'function') {
+					try {
+						device.destroy();
+					} catch {
+						// Ignore cleanup errors on failed WebGPU init attempt.
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	function __finishInit(initialSavedState) {
+		__initializing = false;
+		if (__stopped) return;
+		if (!__ctx && !__gl && !__gpu) {
+			__reportError(new Error('OffscreenCanvas context is unavailable.'));
+			return;
+		}
+		const api = __configureCanvas();
+		try {
+			if (__setup && api) {
+				__setup({
+					...api,
+					time: __elapsedTime,
+					savedState: initialSavedState,
+				});
+			}
+		} catch (err) {
+			__stopped = true;
+			__reportError(err);
+			return;
+		}
+		const now = performance.now();
+		__lastTimestamp = now;
+		if (!__render) {
+			__renderedFirstFrame = true;
+			__postMessage({ type: 'ready', rendered: true, parameters: __parameterDefs });
+			if (__saveState) __emitState(now, true);
+		} else if (__reducedMotion) {
+			if (__renderFrame(__elapsedTime, 0)) {
+				__renderedFirstFrame = true;
+				__postMessage({ type: 'ready', rendered: true, parameters: __parameterDefs });
+				if (__saveState) __emitState(now, true);
+			}
+		} else {
+			__postMessage({ type: 'ready', rendered: false, parameters: __parameterDefs });
+			__scheduleLoop();
 		}
 	}
 
@@ -457,58 +584,51 @@ ${transformed.code}
 			__renderedFirstFrame = false;
 			__ctx = null;
 			__gl = null;
+			if (__gpu && __gpu.device && typeof __gpu.device.destroy === 'function') {
+				try {
+					__gpu.device.destroy();
+				} catch {
+					// Ignore device destroy errors during re-init.
+				}
+			}
+			__gpu = null;
+			const seq = ++__initSeq;
+			if (__requestedContextType === 'webgpu') {
+				__initializing = true;
+				__acquireWebGpu().then((gpuInfo) => {
+					if (__stopped || seq !== __initSeq) {
+						if (gpuInfo && gpuInfo.device && typeof gpuInfo.device.destroy === 'function') {
+							try {
+								gpuInfo.device.destroy();
+							} catch {
+								// Ignore stale device destroy errors.
+							}
+						}
+						return;
+					}
+					if (gpuInfo) {
+						__gpu = gpuInfo;
+					} else {
+						__ctx = __canvas ? __canvas.getContext('2d') : null;
+					}
+					__finishInit(initialSavedState);
+				}).catch((err) => {
+					if (__stopped || seq !== __initSeq) return;
+					__initializing = false;
+					__stopped = true;
+					__reportError(err);
+				});
+				return;
+			}
 			if (__requestedContextType === 'webgl2') {
-				__gl = __canvas
-					? __canvas.getContext('webgl2', {
-						alpha: true,
-						antialias: false,
-						depth: false,
-						stencil: false,
-						premultipliedAlpha: true,
-						preserveDrawingBuffer: false,
-						powerPreference: 'default',
-					})
-					: null;
+				__gl = __acquireWebGl2();
 				if (!__gl) {
 					__ctx = __canvas ? __canvas.getContext('2d') : null;
 				}
 			} else {
 				__ctx = __canvas ? __canvas.getContext('2d') : null;
 			}
-			if (!__ctx && !__gl) {
-				__reportError(new Error('OffscreenCanvas context is unavailable.'));
-				return;
-			}
-			const api = __configureCanvas();
-			try {
-				if (__setup && api) {
-					__setup({
-						...api,
-						time: __elapsedTime,
-						savedState: initialSavedState,
-					});
-				}
-			} catch (err) {
-				__stopped = true;
-				__reportError(err);
-				return;
-			}
-			const now = performance.now();
-			__lastTimestamp = now;
-			if (!__render) {
-				__renderedFirstFrame = true;
-				__postMessage({ type: 'ready', rendered: true, parameters: __parameterDefs });
-				if (__saveState) __emitState(now, true);
-			} else if (__reducedMotion) {
-				if (__renderFrame(__elapsedTime, 0)) {
-					__renderedFirstFrame = true;
-					__postMessage({ type: 'ready', rendered: true, parameters: __parameterDefs });
-					if (__saveState) __emitState(now, true);
-				}
-			} else {
-				__postMessage({ type: 'ready', rendered: false, parameters: __parameterDefs });
-				__scheduleLoop();
-			}
+			__finishInit(initialSavedState);
 			return;
 		}
 
@@ -520,6 +640,7 @@ ${transformed.code}
 			__width = Math.max(1, Number(msg.width) || 1);
 			__height = Math.max(1, Number(msg.height) || 1);
 			__dpr = Math.min(2, Math.max(1, Number(msg.dpr) || 1));
+			if (__initializing) return;
 			const api = __configureCanvas();
 			try {
 				if (__resize && api) {
@@ -537,9 +658,11 @@ ${transformed.code}
 					});
 				}
 				if (__render) {
-					if (__renderFrame(__elapsedTime, 0)) {
-						__renderedFirstFrame = true;
-						__emitState(performance.now(), true);
+					if (!__gpu || __reducedMotion) {
+						if (__renderFrame(__elapsedTime, 0)) {
+							__renderedFirstFrame = true;
+							__emitState(performance.now(), true);
+						}
 					}
 				} else {
 					__emitState(performance.now(), true);
@@ -553,6 +676,7 @@ ${transformed.code}
 
 		if (msg.type === 'theme') {
 			if (msg.theme) __theme = msg.theme;
+			if (__initializing) return;
 			try {
 				if (__render && __reducedMotion) {
 					__renderFrame(__elapsedTime, 0);
@@ -576,6 +700,7 @@ ${transformed.code}
 		if (msg.type === 'params') {
 			const previousParams = { ...__params };
 			__params = __resolveParams(__parameterDefs, msg.params);
+			if (__initializing) return;
 			try {
 				if (__onParamsChange) {
 					const api = __buildBaseApi();
@@ -613,6 +738,7 @@ ${transformed.code}
 
 		if (msg.type === 'reducedMotion') {
 			__reducedMotion = Boolean(msg.reducedMotion);
+			if (__initializing) return;
 			if (__reducedMotion) {
 				__stopLoop();
 				if (__renderFrame(__elapsedTime, 0)) {
@@ -627,6 +753,7 @@ ${transformed.code}
 
 		if (msg.type === 'visibility') {
 			__hidden = Boolean(msg.hidden);
+			if (__initializing) return;
 			if (__hidden) {
 				__stopLoop();
 				__emitState(performance.now(), true);
@@ -640,12 +767,30 @@ ${transformed.code}
 		if (msg.type === 'stop') {
 			__emitState(performance.now(), true);
 			__stopped = true;
+			__initializing = false;
 			__stopLoop();
 			try {
 				if (__cleanup) __cleanup();
 			} catch {
 				// Ignore cleanup errors on stop.
 			}
+			if (__gpu) {
+				if (__gpu.context && typeof __gpu.context.unconfigure === 'function') {
+					try {
+						__gpu.context.unconfigure();
+					} catch {
+						// Ignore context unconfigure errors on stop.
+					}
+				}
+				if (__gpu.device && typeof __gpu.device.destroy === 'function') {
+					try {
+						__gpu.device.destroy();
+					} catch {
+						// Ignore device destroy errors on stop.
+					}
+				}
+			}
+			__gpu = null;
 		}
 	});
 })();

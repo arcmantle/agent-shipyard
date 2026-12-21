@@ -376,7 +376,7 @@ export class ThemeStudioThemesTab extends LitElement {
 									</label>
 									<div class="token-row">
 										${when(
-											meta.isColor,
+											meta.kind === "color",
 											() => html`
 												<input
 													type="color"

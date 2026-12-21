@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
 import {
 	applyExternalCanvasScriptUpdate,
 	clearAppliedTheme,
@@ -350,10 +351,13 @@ describe("theme-studio", () => {
 		expect(editor).not.toBeNull();
 		await editor!.updateComplete;
 
-		const textarea = editor!.shadowRoot?.querySelector<HTMLTextAreaElement>("textarea");
-		expect(textarea).not.toBeNull();
-		textarea!.value = "export function render( {";
-		textarea!.dispatchEvent(new Event("input"));
+		const cmEditor = editor!.shadowRoot?.querySelector<HTMLElement>(".cm-editor");
+		expect(cmEditor).not.toBeNull();
+		const view = EditorView.findFromDOM(cmEditor!);
+		expect(view).not.toBeNull();
+		view!.dispatch({
+			changes: { from: 0, to: view!.state.doc.length, insert: "export function render( {" }
+		});
 		await settle(studio);
 		await canvasTab!.updateComplete;
 		await editor!.updateComplete;
@@ -361,8 +365,9 @@ describe("theme-studio", () => {
 		expect(editor!.shadowRoot?.querySelector('[role="alert"]')?.textContent).toBeTruthy();
 
 		// Valid TypeScript clears diagnostic and toggles live preview.
-		textarea!.value = "export function render() {}";
-		textarea!.dispatchEvent(new Event("input"));
+		view!.dispatch({
+			changes: { from: 0, to: view!.state.doc.length, insert: "export function render() {}" }
+		});
 		await settle(studio);
 		await editor!.updateComplete;
 		expect(editor!.shadowRoot?.querySelector('[role="alert"]')).toBeNull();

@@ -1,5 +1,9 @@
 // Canvas Animation Script (TypeScript)
-// Real J2000 Milky Way and famous night-sky constellations in conformal stereographic projection.
+// Real J2000 Milky Way and famous night-sky constellations in conformal stereographic
+// projection, rendered in native WebGPU with instanced nebulae, anti-aliased lines,
+// SDF stars with diffraction spikes, and a composited label overlay.
+
+export const contextType: CanvasContextType = 'webgpu';
 
 export const parameters: CanvasParameters = {
   rotationSpeed: { type: 'number', label: 'Sky Rotation Speed', default: 1, min: 0, max: 3, step: 0.1 },
@@ -588,17 +592,282 @@ const RAW_CONSTELLATIONS: readonly RawConstellation[] = [
   },
 ];
 
+const DARK_STAR_RGB: readonly CanvasRgb[] = [
+  [0.80, 0.89, 1.00], // blue
+  [0.97, 0.98, 0.99], // white
+  [1.00, 0.94, 0.80], // gold
+  [1.00, 0.79, 0.63], // amber
+];
+const LIGHT_STAR_RGB: readonly CanvasRgb[] = [
+  [0.11, 0.31, 0.85], // blue
+  [0.06, 0.09, 0.16], // slate
+  [0.52, 0.30, 0.05], // gold
+  [0.60, 0.20, 0.07], // amber
+];
 const DARK_STAR_COLORS = ['#cbe2ff', '#f8fafc', '#fff0cc', '#ffcaa0'] as const;
 const LIGHT_STAR_COLORS = ['#1d4ed8', '#0f172a', '#854d0e', '#9a3412'] as const;
+
 const TAU = Math.PI * 2;
-const FIELD_ALPHA_BUCKETS = 3;
-const FIELD_BUCKET_ALPHAS: readonly number[] = [0.16, 0.30, 0.48];
-const LINE_ALPHA_BUCKETS = 4;
 const POINTER_LINK_DIST = 165;
 const POINTER_LINK_DIST_SQ = POINTER_LINK_DIST * POINTER_LINK_DIST;
 const HOVER_STAR_DIST = 75;
 const HOVER_STAR_DIST_SQ = HOVER_STAR_DIST * HOVER_STAR_DIST;
-const SPRITE_SIZE = 64;
+const MAX_NEBULAE = 64;
+const MAX_LINES = 1024;
+const MAX_STARS = 1200;
+
+const NEBULA_WGSL = `
+struct ViewUniforms {
+  viewInfo: vec4<f32>, // xy = css viewport
+};
+
+struct NebulaInst {
+  geom: vec4<f32>,  // xy = pos (CSS px), z = radius (CSS px), w = unused
+  color: vec4<f32>, // rgb, a
+};
+
+struct NebulaOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) color: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> v: ViewUniforms;
+@group(0) @binding(1) var<storage, read> nebulae: array<NebulaInst>;
+
+@vertex
+fn vs_nebula(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
+) -> NebulaOut {
+  let n = nebulae[iid];
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(-1.0, 1.0),
+    vec2<f32>(-1.0, 1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(1.0, 1.0),
+  );
+  let c = corners[vid];
+  let worldPos = n.geom.xy + c * n.geom.z;
+  let view = v.viewInfo.xy;
+  let ndcX = (worldPos.x / view.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - (worldPos.y / view.y) * 2.0;
+
+  var out: NebulaOut;
+  out.pos = vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+  out.uv = c;
+  out.color = n.color;
+  return out;
+}
+
+@fragment
+fn fs_nebula(in: NebulaOut) -> @location(0) vec4<f32> {
+  let r2 = dot(in.uv, in.uv);
+  if (r2 >= 1.0) {
+    discard;
+  }
+  let falloff = pow(1.0 - r2, 2.2);
+  let a = in.color.a * falloff;
+  return vec4<f32>(in.color.rgb * a, a);
+}
+`;
+
+const LINE_WGSL = `
+struct ViewUniforms {
+  viewInfo: vec4<f32>, // xy = css viewport
+};
+
+struct LineInst {
+  pts: vec4<f32>,   // xy = p0, zw = p1 (CSS px)
+  color: vec4<f32>, // rgb, a
+  style: vec4<f32>, // x = halfWidthPx
+};
+
+struct LineOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) perpPx: f32,
+  @location(1) halfW: f32,
+  @location(2) color: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> v: ViewUniforms;
+@group(0) @binding(1) var<storage, read> lines: array<LineInst>;
+
+@vertex
+fn vs_line(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
+) -> LineOut {
+  let seg = lines[iid];
+  let p0 = seg.pts.xy;
+  let p1 = seg.pts.zw;
+  let delta = p1 - p0;
+  let len = max(length(delta), 0.001);
+  let dir = delta / len;
+  let perp = vec2<f32>(-dir.y, dir.x);
+
+  let halfW = seg.style.x;
+  let pad = halfW + 1.0;
+
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, -1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(0.0, 1.0),
+    vec2<f32>(0.0, 1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(1.0, 1.0),
+  );
+  let c = corners[vid];
+  let worldPos = mix(p0, p1, c.x) + perp * (c.y * pad);
+  let view = v.viewInfo.xy;
+  let ndcX = (worldPos.x / view.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - (worldPos.y / view.y) * 2.0;
+
+  var out: LineOut;
+  out.pos = vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+  out.perpPx = c.y * pad;
+  out.halfW = halfW;
+  out.color = seg.color;
+  return out;
+}
+
+@fragment
+fn fs_line(in: LineOut) -> @location(0) vec4<f32> {
+  let aa = 1.0 - smoothstep(max(0.0, in.halfW - 0.35), in.halfW + 0.85, abs(in.perpPx));
+  let a = in.color.a * aa;
+  if (a < 0.002) {
+    discard;
+  }
+  return vec4<f32>(in.color.rgb * a, a);
+}
+`;
+
+const STAR_WGSL = `
+struct ViewUniforms {
+  viewInfo: vec4<f32>, // xy = css viewport, z = isDark
+};
+
+struct StarInst {
+  geom: vec4<f32>,  // xy = pos (CSS px), z = coreRadius (CSS px), w = spikeLen (CSS px)
+  color: vec4<f32>, // rgb = core color, a = core alpha
+  halo: vec4<f32>,  // rgb = halo color, a = halo alpha (haloRadius = coreRadius * 4.2)
+};
+
+struct StarOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) offsetPx: vec2<f32>,
+  @location(1) geomInfo: vec2<f32>, // x = coreRadius, y = spikeLen
+  @location(2) color: vec4<f32>,
+  @location(3) halo: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> v: ViewUniforms;
+@group(0) @binding(1) var<storage, read> stars: array<StarInst>;
+
+@vertex
+fn vs_star(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
+) -> StarOut {
+  let s = stars[iid];
+  let r = s.geom.z;
+  let spikeLen = s.geom.w;
+  let haloExt = select(r + 1.5, r * 4.8 + 1.5, s.halo.a > 0.005);
+  let extent = max(haloExt, spikeLen + 1.5);
+
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(-1.0, 1.0),
+    vec2<f32>(-1.0, 1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(1.0, 1.0),
+  );
+  let c = corners[vid] * extent;
+  let worldPos = s.geom.xy + c;
+  let view = v.viewInfo.xy;
+  let ndcX = (worldPos.x / view.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - (worldPos.y / view.y) * 2.0;
+
+  var out: StarOut;
+  out.pos = vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+  out.offsetPx = c;
+  out.geomInfo = vec2<f32>(r, spikeLen);
+  out.color = s.color;
+  out.halo = s.halo;
+  return out;
+}
+
+@fragment
+fn fs_star(in: StarOut) -> @location(0) vec4<f32> {
+  let r = in.geomInfo.x;
+  let spikeLen = in.geomInfo.y;
+  let d = length(in.offsetPx);
+
+  let coreMask = 1.0 - smoothstep(max(0.0, r - 0.5), r + 0.65, d);
+  let coreA = coreMask * in.color.a;
+
+  var haloA: f32 = 0.0;
+  if (in.halo.a > 0.005) {
+    let hr = r * 4.2;
+    let rn = clamp(d / max(0.5, hr), 0.0, 1.0);
+    haloA = pow(1.0 - rn, 2.4) * in.halo.a;
+  }
+
+  var spikeA: f32 = 0.0;
+  if (spikeLen > 0.5) {
+    let ax = abs(in.offsetPx.x);
+    let ay = abs(in.offsetPx.y);
+    let hSpike = (1.0 - smoothstep(0.0, 1.15, ay)) * max(0.0, 1.0 - ax / spikeLen);
+    let vSpike = (1.0 - smoothstep(0.0, 1.15, ax)) * max(0.0, 1.0 - ay / spikeLen);
+    let spikeBase = select(0.22, 0.36, v.viewInfo.z > 0.5);
+    spikeA = max(hSpike, vSpike) * spikeBase * in.color.a;
+  }
+
+  let totalA = clamp(coreA + haloA * (1.0 - coreA) + spikeA * (1.0 - coreA), 0.0, 1.0);
+  if (totalA < 0.002) {
+    discard;
+  }
+  let haloWeight = clamp(haloA / max(0.001, totalA), 0.0, 1.0);
+  let col = mix(in.color.rgb, in.halo.rgb, haloWeight * (1.0 - coreMask));
+  return vec4<f32>(col * totalA, totalA);
+}
+`;
+
+const LABEL_WGSL = `
+struct LabelOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+};
+
+@group(0) @binding(0) var labelSamp: sampler;
+@group(0) @binding(1) var labelTex: texture_2d<f32>;
+
+@vertex
+fn vs_label(@builtin(vertex_index) idx: u32) -> LabelOut {
+  var pos = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(3.0, -1.0),
+    vec2<f32>(-1.0, 3.0),
+  );
+  var uv = array<vec2<f32>, 3>(
+    vec2<f32>(0.0, 1.0),
+    vec2<f32>(2.0, 1.0),
+    vec2<f32>(0.0, -1.0),
+  );
+  var out: LabelOut;
+  out.pos = vec4<f32>(pos[idx], 0.0, 1.0);
+  out.uv = uv[idx];
+  return out;
+}
+
+@fragment
+fn fs_label(in: LabelOut) -> @location(0) vec4<f32> {
+  return textureSample(labelTex, labelSamp, in.uv);
+}
+`;
 
 interface ProjectedStar {
   x: number;
@@ -613,42 +882,6 @@ interface PointerLink {
   y: number;
   dist: number;
   fade: number;
-}
-
-class GlowSpriteCache {
-  constructor() {
-    this.cache = new Map();
-  }
-
-  protected cache: Map<string, OffscreenCanvas>;
-
-  public get(color: string): OffscreenCanvas | null {
-    if (typeof OffscreenCanvas !== 'function') return null;
-    const existing = this.cache.get(color);
-    if (existing) return existing;
-
-    if (this.cache.size >= 24) {
-      this.cache.clear();
-    }
-
-    const canvas = new OffscreenCanvas(SPRITE_SIZE, SPRITE_SIZE);
-    const g = canvas.getContext('2d');
-    if (!g) return null;
-
-    const half = SPRITE_SIZE * 0.5;
-    const grad = g.createRadialGradient(half, half, 0, half, half, half);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, 'transparent');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-
-    this.cache.set(color, canvas);
-    return canvas;
-  }
-
-  public clear(): void {
-    this.cache.clear();
-  }
 }
 
 class SkyCamera {
@@ -728,9 +961,9 @@ class SkyCamera {
   }
 }
 
-class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
+class MilkyWayAnimation extends CanvasKit.WebGPUAnimation {
   constructor() {
-    super(0);
+    super({ maxGpuWidth: 2560, maxGpuHeight: 1600, targetFps: 60 });
     this.constellations = [];
     this.fieldStars = [];
     this.nebulaPatches = [];
@@ -738,15 +971,38 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
     this.projectedCenters = [];
     this.scratchProj = { x: 0, y: 0, z: 0, fade: 0, inView: false };
     this.camera = new SkyCamera();
-    this.sprites = new GlowSpriteCache();
     this.pointerLinks = [];
-    // 4 spectral tints x 3 quantized alpha buckets -> 12 flat [x, y, size] arrays
-    this.fieldBuckets = Array.from({ length: 4 * FIELD_ALPHA_BUCKETS }, () => []);
-    this.lineBuckets = Array.from({ length: LINE_ALPHA_BUCKETS }, () => []);
-    this.spikeBuckets = Array.from({ length: 4 }, () => []);
     this.panX = 0;
     this.panY = 0;
     this.initialized = false;
+
+    this.viewData = new Float32Array(4);
+    this.nebulaData = new Float32Array(MAX_NEBULAE * 8);
+    this.lineData = new Float32Array(MAX_LINES * 12);
+    this.starData = new Float32Array(MAX_STARS * 12);
+    this.nebulaCount = 0;
+    this.lineCount = 0;
+    this.starCount = 0;
+
+    this.nebulaAddPipeline = null;
+    this.nebulaAlphaPipeline = null;
+    this.linePipeline = null;
+    this.starPipeline = null;
+    this.labelPipeline = null;
+
+    this.viewBuf = null;
+    this.nebulaBuf = null;
+    this.lineBuf = null;
+    this.starBuf = null;
+    this.labelCanvas = null;
+    this.labelCtx = null;
+    this.labelTex = null;
+    this.labelSampler = null;
+
+    this.nebulaBG = null;
+    this.lineBG = null;
+    this.starBG = null;
+    this.labelBG = null;
   }
 
   protected constellations: CompiledConstellation[];
@@ -756,68 +1012,180 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
   protected projectedCenters: ProjectedStar[];
   protected scratchProj: ProjectedStar;
   protected camera: SkyCamera;
-  protected sprites: GlowSpriteCache;
   protected pointerLinks: PointerLink[];
-  protected fieldBuckets: number[][];
-  protected lineBuckets: number[][];
-  protected spikeBuckets: number[][];
   protected panX: number;
   protected panY: number;
   protected initialized: boolean;
 
+  protected viewData: Float32Array;
+  protected nebulaData: Float32Array;
+  protected lineData: Float32Array;
+  protected starData: Float32Array;
+  protected nebulaCount: number;
+  protected lineCount: number;
+  protected starCount: number;
+
+  protected nebulaAddPipeline: any;
+  protected nebulaAlphaPipeline: any;
+  protected linePipeline: any;
+  protected starPipeline: any;
+  protected labelPipeline: any;
+
+  protected viewBuf: any;
+  protected nebulaBuf: any;
+  protected lineBuf: any;
+  protected starBuf: any;
+  protected labelCanvas: OffscreenCanvas | null;
+  protected labelCtx: OffscreenCanvasRenderingContext2D | null;
+  protected labelTex: any;
+  protected labelSampler: any;
+
+  protected nebulaBG: any;
+  protected lineBG: any;
+  protected starBG: any;
+  protected labelBG: any;
+
+  protected override onGpuInit(width: number, height: number): void {
+    const alphaBlend = CanvasKit.GPUBlend.premultiplied;
+    const addBlend = CanvasKit.GPUBlend.additive;
+
+    this.nebulaAddPipeline = this.createRenderPipeline({
+      code: NEBULA_WGSL,
+      vertexEntryPoint: 'vs_nebula',
+      fragmentEntryPoint: 'fs_nebula',
+      blend: addBlend,
+    });
+    this.nebulaAlphaPipeline = this.createRenderPipeline({
+      code: NEBULA_WGSL,
+      vertexEntryPoint: 'vs_nebula',
+      fragmentEntryPoint: 'fs_nebula',
+      blend: alphaBlend,
+    });
+    this.linePipeline = this.createRenderPipeline({
+      code: LINE_WGSL,
+      vertexEntryPoint: 'vs_line',
+      fragmentEntryPoint: 'fs_line',
+      blend: alphaBlend,
+    });
+    this.starPipeline = this.createRenderPipeline({
+      code: STAR_WGSL,
+      vertexEntryPoint: 'vs_star',
+      fragmentEntryPoint: 'fs_star',
+      blend: alphaBlend,
+    });
+    this.labelPipeline = this.createRenderPipeline({
+      code: LABEL_WGSL,
+      vertexEntryPoint: 'vs_label',
+      fragmentEntryPoint: 'fs_label',
+      blend: alphaBlend,
+    });
+
+    this.viewBuf = this.createUniformBuffer(this.viewData.byteLength);
+    this.nebulaBuf = this.createStorageBuffer(this.nebulaData.byteLength);
+    this.lineBuf = this.createStorageBuffer(this.lineData.byteLength);
+    this.starBuf = this.createStorageBuffer(this.starData.byteLength);
+
+    this.nebulaBG = this.createBindGroup(this.nebulaAddPipeline, [this.viewBuf, this.nebulaBuf]);
+    this.lineBG = this.createBindGroup(this.linePipeline, [this.viewBuf, this.lineBuf]);
+    this.starBG = this.createBindGroup(this.starPipeline, [this.viewBuf, this.starBuf]);
+
+    this.labelSampler = this.gpuDevice.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+    this.recreateLabelSurface(width, height);
+  }
+
+  protected override onGpuResize(_oldW: number, _oldH: number, newW: number, newH: number): void {
+    this.recreateLabelSurface(newW, newH);
+  }
+
+  protected override onGpuRelease(): void {
+    this.viewBuf?.destroy();
+    this.nebulaBuf?.destroy();
+    this.lineBuf?.destroy();
+    this.starBuf?.destroy();
+    this.labelTex?.destroy();
+
+    this.nebulaAddPipeline = null;
+    this.nebulaAlphaPipeline = null;
+    this.linePipeline = null;
+    this.starPipeline = null;
+    this.labelPipeline = null;
+    this.viewBuf = null;
+    this.nebulaBuf = null;
+    this.lineBuf = null;
+    this.starBuf = null;
+    this.labelCanvas = null;
+    this.labelCtx = null;
+    this.labelTex = null;
+    this.labelSampler = null;
+    this.nebulaBG = null;
+    this.lineBG = null;
+    this.starBG = null;
+    this.labelBG = null;
+  }
+
   public override setup(api: CanvasSetupApi): void {
     super.setup(api);
     this.initCatalog();
+    this.ensureWebGpu(api.canvas, api.gpu, api.width, api.height, api.dpr);
   }
 
   public override render(frame: CanvasFrame): void {
     this.initCatalog();
-    const { ctx, width, height, time, dt, theme, pointer, params } = frame;
-    ctx.clearRect(0, 0, width, height);
+    const { canvas, ctx, gpu, width, height, dpr, time, dt, theme, pointer, params } = frame;
+    const stepDt = this.consumeFrameStep(dt, !this.hasRenderedFrame);
+    if (stepDt === null) return;
 
     const rotationSpeed = Number(params.rotationSpeed ?? 1);
     const showLines = params.showLines !== false;
     const showLabels = params.showLabels !== false;
     const mouseEnabled = params.mouseInteraction !== false;
     const ptrActive = mouseEnabled && pointer.active;
-    this.simTime += dt * rotationSpeed;
+    const safeDt = stepDt > 0 ? Math.min(0.05, stepDt) : 0;
+    this.simTime += safeDt * rotationSpeed;
 
     const isDark = theme.baseMode === 'dark';
-    const accent = theme.accent || '#d6ad4f';
-    const starPalette = isDark ? DARK_STAR_COLORS : LIGHT_STAR_COLORS;
+    const accentStr = theme.accent || '#d6ad4f';
+    const accentRgb = CanvasKit.parseCssColor(accentStr, [0.84, 0.68, 0.31]);
+    const starRgbPalette = isDark ? DARK_STAR_RGB : LIGHT_STAR_RGB;
     const minDim = Math.min(width, height);
 
-    // Gentle pointer-driven parallax offset (radians)
     const targetPanX = ptrActive ? ((pointer.x / Math.max(1, width)) - 0.5) * 0.065 : 0;
     const targetPanY = ptrActive ? ((pointer.y / Math.max(1, height)) - 0.5) * 0.05 : 0;
-    const ease = Math.min(1, dt * 3.2);
+    const ease = Math.min(1, safeDt * 3.2);
     this.panX += (targetPanX - this.panX) * ease;
     this.panY += (targetPanY - this.panY) * ease;
 
     this.camera.configure(width, height, this.simTime, this.panX, this.panY);
 
-    this.renderNebulaBand(ctx, minDim, isDark, accent);
-    this.renderFieldStars(ctx, time, isDark, starPalette);
-
     const { hoveredIdx, closestNamedStar } = this.projectConstellations(ptrActive, pointer.x, pointer.y);
-    this.updateHighlights(hoveredIdx, dt);
+    this.updateHighlights(hoveredIdx, safeDt);
 
-    if (ptrActive && this.pointerLinks.length > 0) {
-      this.renderPointerLinks(ctx, pointer.x, pointer.y, accent);
+    this.packNebulae(minDim, isDark, accentRgb);
+    this.packLines(showLines, ptrActive, pointer.x, pointer.y, isDark, accentRgb);
+    this.packStars(time, isDark, accentRgb, starRgbPalette);
+
+    if (this.ensureWebGpu(canvas, gpu, width, height, dpr) && this.gpuDevice) {
+      const hasLabels = this.drawLabelsToOverlay(
+        width,
+        height,
+        isDark,
+        accentStr,
+        showLabels,
+        closestNamedStar,
+      );
+      this.renderWebGpu(width, height, isDark, hasLabels);
+      this.hasRenderedFrame = true;
+      return;
     }
 
-    this.renderConstellations(ctx, time, isDark, accent, starPalette, showLines, showLabels);
-
-    if (closestNamedStar) {
-      this.renderClosestStarLabel(ctx, closestNamedStar, isDark);
+    if (ctx) {
+      this.renderFallback2D(ctx, width, height, isDark, accentStr, showLabels, closestNamedStar);
     }
-
-    ctx.globalAlpha = 1;
+    this.hasRenderedFrame = true;
   }
 
   public override cleanup(): void {
     super.cleanup();
-    this.sprites.clear();
     this.panX = 0;
     this.panY = 0;
   }
@@ -858,7 +1226,6 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
       };
     });
 
-    // Pre-allocate projection pools once (zero per-frame object allocations)
     this.projectedAll = this.constellations.map((con) =>
       con.stars.map(() => ({ x: 0, y: 0, z: 0, fade: 0, inView: false })),
     );
@@ -866,7 +1233,6 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
       x: 0, y: 0, z: 0, fade: 0, inView: false,
     }));
 
-    // Deterministic Milky Way band starfield + deep-sky background stars
     this.fieldStars = [];
     for (let i = 0; i < 340; i++) {
       const rawL = rand() * 360;
@@ -896,7 +1262,6 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
       });
     }
 
-    // Soft luminous star-cloud nebulae along the Milky Way galactic equator
     this.nebulaPatches = [];
     for (let i = 0; i < 36; i++) {
       const lDeg = i * 10 + (rand() - 0.5) * 6;
@@ -911,94 +1276,333 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
     }
   }
 
-  protected drawGlow(
-    ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    r: number,
-    color: string,
-    alpha: number,
-  ): void {
-    ctx.globalAlpha = alpha;
-    const sprite = this.sprites.get(color);
-    if (sprite) {
-      ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
-      return;
-    }
-    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, 'transparent');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
-    ctx.fill();
+  protected recreateLabelSurface(w: number, h: number): void {
+    this.labelTex?.destroy();
+    this.labelTex = null;
+    this.labelBG = null;
+    if (typeof OffscreenCanvas !== 'function' || !this.gpuDevice || !this.labelPipeline) return;
+
+    this.labelCanvas = new OffscreenCanvas(w, h);
+    this.labelCtx = this.labelCanvas.getContext('2d');
+    this.labelTex = this.gpuDevice.createTexture({
+      size: [w, h, 1],
+      format: 'rgba8unorm',
+      usage: CanvasKit.GPUUsage.TEX_COPY_DST
+        | CanvasKit.GPUUsage.TEX_BINDING
+        | CanvasKit.GPUUsage.TEX_RENDER_ATTACHMENT,
+    });
+    this.labelBG = this.createBindGroup(this.labelPipeline, [this.labelSampler, this.labelTex.createView()]);
   }
 
-  protected renderNebulaBand(
-    ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
-    minDim: number,
-    isDark: boolean,
-    accent: string,
-  ): void {
-    ctx.save();
-    ctx.globalCompositeOperation = isDark ? 'lighter' : 'multiply';
-    const baseDust = isDark ? '#7c96c9' : '#64748b';
-    const modeScale = isDark ? 1 : 0.72;
+  protected packNebulae(minDim: number, isDark: boolean, accentRgb: CanvasRgb): void {
+    const baseDust: CanvasRgb = isDark ? [0.49, 0.59, 0.79] : [0.39, 0.45, 0.55];
+    const modeScale = isDark ? 1.0 : 0.68;
     const p = this.scratchProj;
+    const out = this.nebulaData;
+    let count = 0;
 
-    for (let i = 0; i < this.nebulaPatches.length; i++) {
+    for (let i = 0; i < this.nebulaPatches.length && count < MAX_NEBULAE; i++) {
       const patch = this.nebulaPatches[i];
       this.camera.projectInto(patch.vec, p);
       if (!p.inView) continue;
-      const r = minDim * patch.radiusFactor;
-      const a = patch.alpha * p.fade * modeScale;
-      this.drawGlow(ctx, p.x, p.y, r, patch.accentMix ? accent : baseDust, a);
+      const col = patch.accentMix ? accentRgb : baseDust;
+      const base = count * 8;
+      out[base] = p.x;
+      out[base + 1] = p.y;
+      out[base + 2] = minDim * patch.radiusFactor;
+      out[base + 3] = 0;
+      out[base + 4] = col[0];
+      out[base + 5] = col[1];
+      out[base + 6] = col[2];
+      out[base + 7] = patch.alpha * p.fade * modeScale;
+      count++;
     }
-    ctx.restore();
+    this.nebulaCount = count;
   }
 
-  protected renderFieldStars(
-    ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
-    time: number,
+  protected packLines(
+    showLines: boolean,
+    ptrActive: boolean,
+    ptrX: number,
+    ptrY: number,
     isDark: boolean,
-    starPalette: readonly string[],
+    accentRgb: CanvasRgb,
   ): void {
-    for (let i = 0; i < this.fieldBuckets.length; i++) {
-      this.fieldBuckets[i].length = 0;
+    const out = this.lineData;
+    let count = 0;
+
+    if (ptrActive && this.pointerLinks.length > 0) {
+      this.pointerLinks.sort((a, b) => a.dist - b.dist);
+      const limit = Math.min(4, this.pointerLinks.length);
+      for (let i = 0; i < limit && count < MAX_LINES; i++) {
+        const link = this.pointerLinks[i];
+        const base = count * 12;
+        out[base] = ptrX;
+        out[base + 1] = ptrY;
+        out[base + 2] = link.x;
+        out[base + 3] = link.y;
+        out[base + 4] = accentRgb[0];
+        out[base + 5] = accentRgb[1];
+        out[base + 6] = accentRgb[2];
+        out[base + 7] = (1 - link.dist / POINTER_LINK_DIST) * 0.36 * link.fade;
+        out[base + 8] = 0.5;
+        out[base + 9] = 0;
+        out[base + 10] = 0;
+        out[base + 11] = 0;
+        count++;
+      }
     }
 
-    const modeScale = isDark ? 1 : 0.75;
-    const p = this.scratchProj;
+    if (showLines) {
+      const baseRgb: CanvasRgb = isDark ? [0.58, 0.64, 0.72] : [0.28, 0.33, 0.41];
+      const maxBaseAlpha = isDark ? 0.24 : 0.22;
+      const hiAlphaScale = isDark ? 0.72 : 0.62;
 
-    for (let i = 0; i < this.fieldStars.length; i++) {
+      for (let c = 0; c < this.constellations.length; c++) {
+        const con = this.constellations[c];
+        const pStars = this.projectedAll[c];
+        const hi = con.highlight;
+
+        for (let l = 0; l < con.lines.length; l++) {
+          const pair = con.lines[l];
+          const a = pStars[pair[0]];
+          const b = pStars[pair[1]];
+          if (!a || !b || a.z <= 0.04 || b.z <= 0.04) continue;
+          if (!a.inView && !b.inView) continue;
+          const lineFade = Math.min(a.fade, b.fade);
+          if (lineFade <= 0.01) continue;
+
+          if (count < MAX_LINES) {
+            const base = count * 12;
+            out[base] = a.x;
+            out[base + 1] = a.y;
+            out[base + 2] = b.x;
+            out[base + 3] = b.y;
+            out[base + 4] = baseRgb[0];
+            out[base + 5] = baseRgb[1];
+            out[base + 6] = baseRgb[2];
+            out[base + 7] = lineFade * (1 - hi * 0.5) * maxBaseAlpha;
+            out[base + 8] = 0.5;
+            out[base + 9] = 0;
+            out[base + 10] = 0;
+            out[base + 11] = 0;
+            count++;
+          }
+
+          if (hi > 0.01 && count < MAX_LINES) {
+            const base = count * 12;
+            out[base] = a.x;
+            out[base + 1] = a.y;
+            out[base + 2] = b.x;
+            out[base + 3] = b.y;
+            out[base + 4] = accentRgb[0];
+            out[base + 5] = accentRgb[1];
+            out[base + 6] = accentRgb[2];
+            out[base + 7] = lineFade * hi * hiAlphaScale;
+            out[base + 8] = 0.75;
+            out[base + 9] = 0;
+            out[base + 10] = 0;
+            out[base + 11] = 0;
+            count++;
+          }
+        }
+      }
+    }
+
+    this.lineCount = count;
+  }
+
+  protected packStars(
+    time: number,
+    isDark: boolean,
+    accentRgb: CanvasRgb,
+    starRgbPalette: readonly CanvasRgb[],
+  ): void {
+    const out = this.starData;
+    const p = this.scratchProj;
+    const fieldModeScale = isDark ? 1 : 0.75;
+    let count = 0;
+
+    // 1. Background Milky Way field stars
+    for (let i = 0; i < this.fieldStars.length && count < MAX_STARS; i++) {
       const star = this.fieldStars[i];
       this.camera.projectInto(star.vec, p);
       if (!p.inView) continue;
       const twinkle = 0.72 + 0.28 * Math.sin(time * star.speed + star.phase);
-      const a = star.alpha * p.fade * twinkle * modeScale;
-      const aIdx = a < 0.22 ? 0 : a < 0.38 ? 1 : 2;
-      const bucket = this.fieldBuckets[star.tint * FIELD_ALPHA_BUCKETS + aIdx];
-      bucket.push(p.x, p.y, star.size);
+      const col = starRgbPalette[star.tint];
+      const base = count * 12;
+      out[base] = p.x;
+      out[base + 1] = p.y;
+      out[base + 2] = star.size;
+      out[base + 3] = 0;
+      out[base + 4] = col[0];
+      out[base + 5] = col[1];
+      out[base + 6] = col[2];
+      out[base + 7] = star.alpha * p.fade * twinkle * fieldModeScale;
+      out[base + 8] = 0;
+      out[base + 9] = 0;
+      out[base + 10] = 0;
+      out[base + 11] = 0;
+      count++;
     }
 
-    for (let tint = 0; tint < 4; tint++) {
-      ctx.fillStyle = starPalette[tint];
-      for (let aIdx = 0; aIdx < FIELD_ALPHA_BUCKETS; aIdx++) {
-        const bucket = this.fieldBuckets[tint * FIELD_ALPHA_BUCKETS + aIdx];
-        if (bucket.length === 0) continue;
-        ctx.globalAlpha = FIELD_BUCKET_ALPHAS[aIdx] * modeScale;
-        ctx.beginPath();
-        for (let k = 0; k < bucket.length; k += 3) {
-          const x = bucket[k];
-          const y = bucket[k + 1];
-          const r = bucket[k + 2];
-          ctx.moveTo(x + r, y);
-          ctx.arc(x, y, r, 0, TAU);
-        }
-        ctx.fill();
+    // 2. Named constellation stars with halos and 4-point diffraction spikes
+    const coreScale = isDark ? 0.92 : 0.82;
+    const haloBase = isDark ? 0.34 : 0.20;
+    for (let c = 0; c < this.constellations.length; c++) {
+      const con = this.constellations[c];
+      const pStars = this.projectedAll[c];
+      const hi = con.highlight;
+
+      for (let s = 0; s < con.stars.length && count < MAX_STARS; s++) {
+        const star = con.stars[s];
+        const ps = pStars[s];
+        if (!ps.inView) continue;
+
+        const twinkle = 0.86 + 0.14 * Math.sin(time * star.speed + star.phase);
+        const r = star.radius * (1 + hi * 0.22);
+        const col = starRgbPalette[star.tint];
+        const hasHalo = star.mag < 2.2 || hi > 0.15;
+        const haloCol = hi > 0.35 ? accentRgb : col;
+        const haloAlpha = hasHalo ? ps.fade * twinkle * (haloBase + hi * 0.22) : 0;
+        const spikeLen = star.mag < 1.3 && ps.fade > 0.35 ? r * 3.1 : 0;
+
+        const base = count * 12;
+        out[base] = ps.x;
+        out[base + 1] = ps.y;
+        out[base + 2] = r;
+        out[base + 3] = spikeLen;
+        out[base + 4] = col[0];
+        out[base + 5] = col[1];
+        out[base + 6] = col[2];
+        out[base + 7] = ps.fade * twinkle * coreScale;
+        out[base + 8] = haloCol[0];
+        out[base + 9] = haloCol[1];
+        out[base + 10] = haloCol[2];
+        out[base + 11] = haloAlpha;
+        count++;
       }
     }
-    ctx.globalAlpha = 1;
+
+    this.starCount = count;
+  }
+
+  protected drawLabelsToOverlay(
+    width: number,
+    height: number,
+    isDark: boolean,
+    accentStr: string,
+    showLabels: boolean,
+    closestNamedStar: { name: string; x: number; y: number; dist: number; fade: number } | null,
+  ): boolean {
+    if (!showLabels && !closestNamedStar) return false;
+    if (!this.labelCtx || !this.labelCanvas || !this.labelTex) return false;
+
+    const lctx = this.labelCtx;
+    const sx = this.gpuW / Math.max(1, width);
+    const sy = this.gpuH / Math.max(1, height);
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, this.gpuW, this.gpuH);
+    lctx.setTransform(sx, 0, 0, sy, 0, 0);
+
+    let drewAny = false;
+    if (showLabels) {
+      lctx.textAlign = 'center';
+      lctx.textBaseline = 'middle';
+      for (let c = 0; c < this.constellations.length; c++) {
+        const con = this.constellations[c];
+        const pc = this.projectedCenters[c];
+        if (!pc.inView || pc.fade <= 0.28) continue;
+
+        const pStars = this.projectedAll[c];
+        const hi = con.highlight;
+        let labelY = pc.y + 16;
+        for (let s = 0; s < pStars.length; s++) {
+          const ps = pStars[s];
+          if (ps.inView && Math.abs(ps.x - pc.x) < 42 && Math.abs(ps.y - labelY) < 14) {
+            labelY = Math.max(labelY, ps.y + 15);
+          }
+        }
+        lctx.font = hi > 0.2
+          ? '600 10.5px ui-sans-serif, system-ui, -apple-system, sans-serif'
+          : '500 9.5px ui-sans-serif, system-ui, -apple-system, sans-serif';
+        lctx.fillStyle = hi > 0.2
+          ? accentStr
+          : (isDark ? 'rgba(203,213,225,1)' : 'rgba(51,65,85,1)');
+        lctx.globalAlpha = pc.fade * ((isDark ? 0.25 : 0.28) + hi * 0.62);
+        lctx.fillText(con.name, pc.x, labelY);
+        drewAny = true;
+      }
+    }
+
+    if (closestNamedStar) {
+      const starAlpha = Math.min(1, (1 - closestNamedStar.dist / HOVER_STAR_DIST) * 1.4) * closestNamedStar.fade;
+      if (starAlpha > 0.05) {
+        lctx.font = '500 10px ui-sans-serif, system-ui, -apple-system, sans-serif';
+        lctx.textAlign = 'left';
+        lctx.textBaseline = 'middle';
+        lctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        lctx.globalAlpha = starAlpha * 0.85;
+        lctx.fillText(closestNamedStar.name, closestNamedStar.x + 10, closestNamedStar.y - 8);
+        drewAny = true;
+      }
+    }
+
+    lctx.globalAlpha = 1;
+    if (drewAny) {
+      this.gpuDevice.queue.copyExternalImageToTexture(
+        { source: this.labelCanvas },
+        { texture: this.labelTex, premultipliedAlpha: true },
+        [this.gpuW, this.gpuH],
+      );
+    }
+    return drewAny;
+  }
+
+  protected renderWebGpu(width: number, height: number, isDark: boolean, hasLabels: boolean): void {
+    this.viewData[0] = Math.max(1, width);
+    this.viewData[1] = Math.max(1, height);
+    this.viewData[2] = isDark ? 1.0 : 0.0;
+    this.viewData[3] = 0;
+    this.gpuDevice.queue.writeBuffer(this.viewBuf, 0, this.viewData);
+
+    if (this.nebulaCount > 0) {
+      this.gpuDevice.queue.writeBuffer(this.nebulaBuf, 0, this.nebulaData, 0, this.nebulaCount * 8);
+    }
+    if (this.lineCount > 0) {
+      this.gpuDevice.queue.writeBuffer(this.lineBuf, 0, this.lineData, 0, this.lineCount * 12);
+    }
+    if (this.starCount > 0) {
+      this.gpuDevice.queue.writeBuffer(this.starBuf, 0, this.starData, 0, this.starCount * 12);
+    }
+
+    const encoder = this.gpuDevice.createCommandEncoder();
+    const pass = this.beginRenderPass(encoder, [0, 0, 0, 0]);
+    if (!pass) return;
+
+    if (this.nebulaCount > 0) {
+      pass.setPipeline(isDark ? this.nebulaAddPipeline : this.nebulaAlphaPipeline);
+      pass.setBindGroup(0, this.nebulaBG);
+      pass.draw(6, this.nebulaCount);
+    }
+    if (this.lineCount > 0) {
+      pass.setPipeline(this.linePipeline);
+      pass.setBindGroup(0, this.lineBG);
+      pass.draw(6, this.lineCount);
+    }
+    if (this.starCount > 0) {
+      pass.setPipeline(this.starPipeline);
+      pass.setBindGroup(0, this.starBG);
+      pass.draw(6, this.starCount);
+    }
+    if (hasLabels && this.labelPipeline && this.labelBG) {
+      pass.setPipeline(this.labelPipeline);
+      pass.setBindGroup(0, this.labelBG);
+      pass.draw(3);
+    }
+
+    pass.end();
+    this.gpuDevice.queue.submit([encoder.finish()]);
   }
 
   protected projectConstellations(
@@ -1067,192 +1671,41 @@ class MilkyWayAnimation extends CanvasKit.CanvasAnimation {
     }
   }
 
-  protected renderPointerLinks(
+  protected renderFallback2D(
     ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
-    ptrX: number,
-    ptrY: number,
-    accent: string,
-  ): void {
-    this.pointerLinks.sort((a, b) => a.dist - b.dist);
-    const limit = Math.min(4, this.pointerLinks.length);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1;
-    for (let i = 0; i < limit; i++) {
-      const link = this.pointerLinks[i];
-      ctx.globalAlpha = (1 - link.dist / POINTER_LINK_DIST) * 0.36 * link.fade;
-      ctx.beginPath();
-      ctx.moveTo(ptrX, ptrY);
-      ctx.lineTo(link.x, link.y);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  protected renderConstellations(
-    ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
-    time: number,
+    width: number,
+    height: number,
     isDark: boolean,
     accent: string,
-    starPalette: readonly string[],
-    showLines: boolean,
     showLabels: boolean,
+    closestNamedStar: { name: string; x: number; y: number; dist: number; fade: number } | null,
   ): void {
-    // 5a. Batch all base constellation lines into 4 alpha buckets
-    if (showLines) {
-      for (let b = 0; b < LINE_ALPHA_BUCKETS; b++) this.lineBuckets[b].length = 0;
-
-      for (let c = 0; c < this.constellations.length; c++) {
-        const con = this.constellations[c];
-        const pStars = this.projectedAll[c];
-        const hi = con.highlight;
-        const baseScale = (isDark ? 0.24 : 0.22) * (1 - hi * 0.5);
-
-        for (let l = 0; l < con.lines.length; l++) {
-          const pair = con.lines[l];
-          const a = pStars[pair[0]];
-          const b = pStars[pair[1]];
-          if (!a || !b || a.z <= 0.04 || b.z <= 0.04) continue;
-          if (!a.inView && !b.inView) continue;
-          const lineFade = Math.min(a.fade, b.fade);
-          if (lineFade <= 0.01) continue;
-
-          const bIdx = Math.min(LINE_ALPHA_BUCKETS - 1, (lineFade * (1 - hi * 0.5) * LINE_ALPHA_BUCKETS) | 0);
-          this.lineBuckets[bIdx].push(a.x, a.y, b.x, b.y);
-        }
-
-        // Accent highlight overlay on hovered constellation
-        if (hi > 0.01) {
-          ctx.strokeStyle = accent;
-          ctx.lineWidth = 1.5;
-          for (let l = 0; l < con.lines.length; l++) {
-            const pair = con.lines[l];
-            const a = pStars[pair[0]];
-            const b = pStars[pair[1]];
-            if (!a || !b || a.z <= 0.04 || b.z <= 0.04) continue;
-            if (!a.inView && !b.inView) continue;
-            const lineFade = Math.min(a.fade, b.fade);
-            if (lineFade <= 0.01) continue;
-            ctx.globalAlpha = lineFade * hi * (isDark ? 0.72 : 0.62);
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
-          }
-        }
-        void baseScale;
-      }
-
-      ctx.strokeStyle = isDark ? 'rgba(148,163,184,1)' : 'rgba(71,85,105,1)';
-      ctx.lineWidth = 1;
-      const maxBaseAlpha = isDark ? 0.24 : 0.22;
-      for (let b = 0; b < LINE_ALPHA_BUCKETS; b++) {
-        const bucket = this.lineBuckets[b];
-        if (bucket.length === 0) continue;
-        ctx.globalAlpha = ((b + 0.5) / LINE_ALPHA_BUCKETS) * maxBaseAlpha;
-        ctx.beginPath();
-        for (let k = 0; k < bucket.length; k += 4) {
-          ctx.moveTo(bucket[k], bucket[k + 1]);
-          ctx.lineTo(bucket[k + 2], bucket[k + 3]);
-        }
-        ctx.stroke();
-      }
+    ctx.clearRect(0, 0, width, height);
+    const starPalette = isDark ? DARK_STAR_COLORS : LIGHT_STAR_COLORS;
+    ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.22)' : 'rgba(71,85,105,0.20)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < this.lineCount; i++) {
+      const base = i * 12;
+      ctx.moveTo(this.lineData[base], this.lineData[base + 1]);
+      ctx.lineTo(this.lineData[base + 2], this.lineData[base + 3]);
     }
+    ctx.stroke();
 
-    // 5b. Stars (sprite halos, batched spikes, crisp cores) and labels
-    for (let t = 0; t < 4; t++) this.spikeBuckets[t].length = 0;
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    for (let c = 0; c < this.constellations.length; c++) {
-      const con = this.constellations[c];
-      const pStars = this.projectedAll[c];
-      const hi = con.highlight;
-
-      for (let s = 0; s < con.stars.length; s++) {
-        const star = con.stars[s];
-        const ps = pStars[s];
-        if (!ps.inView) continue;
-
-        const twinkle = 0.86 + 0.14 * Math.sin(time * star.speed + star.phase);
-        const r = star.radius * (1 + hi * 0.22);
-        const color = starPalette[star.tint];
-
-        // Cached sprite halo for bright or highlighted stars
-        if (star.mag < 2.2 || hi > 0.15) {
-          const haloR = r * (star.mag < 1.0 ? 4.8 : 3.4);
-          const haloAlpha = ps.fade * twinkle * ((isDark ? 0.34 : 0.2) + hi * 0.22);
-          this.drawGlow(ctx, ps.x, ps.y, haloR, hi > 0.35 ? accent : color, haloAlpha);
-        }
-
-        // Collect 4-point diffraction spikes for batched draw
-        if (star.mag < 1.3 && ps.fade > 0.35) {
-          this.spikeBuckets[star.tint].push(ps.x, ps.y, r * 3.1);
-        }
-
-        // Crisp star core
-        ctx.fillStyle = color;
-        ctx.globalAlpha = ps.fade * twinkle * (isDark ? 0.92 : 0.82);
-        ctx.beginPath();
-        ctx.arc(ps.x, ps.y, r, 0, TAU);
-        ctx.fill();
-      }
-
-      // Delicate constellation name label nudged clear of nearby stars
-      const pc = this.projectedCenters[c];
-      if (showLabels && pc.inView && pc.fade > 0.28) {
-        let labelY = pc.y + 16;
-        for (let s = 0; s < pStars.length; s++) {
-          const ps = pStars[s];
-          if (ps.inView && Math.abs(ps.x - pc.x) < 42 && Math.abs(ps.y - labelY) < 14) {
-            labelY = Math.max(labelY, ps.y + 15);
-          }
-        }
-        ctx.font = hi > 0.2
-          ? '600 10.5px ui-sans-serif, system-ui, -apple-system, sans-serif'
-          : '500 9.5px ui-sans-serif, system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = hi > 0.2
-          ? accent
-          : (isDark ? 'rgba(203,213,225,1)' : 'rgba(51,65,85,1)');
-        ctx.globalAlpha = pc.fade * ((isDark ? 0.25 : 0.28) + hi * 0.62);
-        ctx.fillText(con.name, pc.x, labelY);
-      }
+    ctx.fillStyle = starPalette[1];
+    ctx.beginPath();
+    for (let i = 0; i < this.starCount; i++) {
+      const base = i * 12;
+      const x = this.starData[base];
+      const y = this.starData[base + 1];
+      const r = this.starData[base + 2];
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, TAU);
     }
-
-    // Draw batched diffraction spikes (at most 4 draw calls total)
-    ctx.lineWidth = 0.85;
-    ctx.globalAlpha = isDark ? 0.34 : 0.20;
-    for (let t = 0; t < 4; t++) {
-      const spikes = this.spikeBuckets[t];
-      if (spikes.length === 0) continue;
-      ctx.strokeStyle = starPalette[t];
-      ctx.beginPath();
-      for (let k = 0; k < spikes.length; k += 3) {
-        const x = spikes[k];
-        const y = spikes[k + 1];
-        const len = spikes[k + 2];
-        ctx.moveTo(x - len, y);
-        ctx.lineTo(x + len, y);
-        ctx.moveTo(x, y - len);
-        ctx.lineTo(x, y + len);
-      }
-      ctx.stroke();
-    }
-  }
-
-  protected renderClosestStarLabel(
-    ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
-    star: { name: string; x: number; y: number; dist: number; fade: number },
-    isDark: boolean,
-  ): void {
-    const starAlpha = Math.min(1, (1 - star.dist / HOVER_STAR_DIST) * 1.4) * star.fade;
-    if (starAlpha <= 0.05) return;
-    ctx.font = '500 10px ui-sans-serif, system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
-    ctx.globalAlpha = starAlpha * 0.85;
-    ctx.fillText(star.name, star.x + 10, star.y - 8);
+    ctx.fill();
+    void accent;
+    void showLabels;
+    void closestNamedStar;
   }
 }
 

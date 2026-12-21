@@ -28,6 +28,7 @@ describe("npm pack verification", () => {
 
 		const keyArtifacts = [
 			"dist/index.js",
+			"dist/cli.js",
 			"dist/element.js",
 			"dist/bootstrap.js",
 			"dist/bootstrap.iife.js",
@@ -47,10 +48,11 @@ describe("npm pack verification", () => {
 		packedPaths = new Set((parsed[0]?.files ?? []).map((file) => file.path));
 	});
 
-	it("packs dist/vendor/three.iife.min.js, dist/animations/canvas-types.d.ts, and all declared subpath JS and .d.ts files", () => {
+	it("packs dist/vendor/three.iife.min.js, dist/animations/canvas-types.d.ts, dist/cli.js, and all declared subpath JS and .d.ts files", () => {
 		expect(packedPaths.has("dist/vendor/three.iife.min.js")).toBe(true);
 		expect(packedPaths.has("dist/animations/canvas-types.d.ts")).toBe(true);
 		expect(packedPaths.has("dist/bootstrap.iife.js")).toBe(true);
+		expect(packedPaths.has("dist/cli.js")).toBe(true);
 
 		expect(Object.keys(pkg.exports)).toEqual(
 			expect.arrayContaining([".", "./element", "./bootstrap", "./animations"])

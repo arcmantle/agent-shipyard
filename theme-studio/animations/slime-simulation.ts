@@ -1,15 +1,15 @@
 // Canvas Animation Script (TypeScript)
-// GPU-accelerated emerald-green Physarum slime mold simulation in WebGL2 inspired by
-// Sebastian Lague's Slime Simulation: a compact colony starts in one area, sprouts
-// thin branching veins that smell a diffusing food scent through their left/forward/right
-// sensors, connects to each relocating food source, prunes old paths, and migrates on.
+// Native WebGPU compute-shader Physarum slime mold simulation inspired by Sebastian Lague's
+// Slime Simulation: a compact colony starts in one area, sprouts thin branching veins that
+// smell a diffusing food scent through their left/forward/right sensors, connects to each
+// relocating food source, prunes old paths, and migrates on.
 
-export const contextType: CanvasContextType = 'webgl2';
+export const contextType: CanvasContextType = 'webgpu';
 
 export const parameters: CanvasParameters = {
   speed: { type: 'number', label: 'Simulation Speed', default: 1, min: 0.2, max: 3, step: 0.1 },
-  agentCount: { type: 'number', label: 'Agent Count', default: 120000, min: 10000, max: 300000, step: 10000 },
-  resolutionScale: { type: 'number', label: 'Resolution Scale', default: 0.75, min: 0.35, max: 1, step: 0.05 },
+  agentCount: { type: 'number', label: 'Agent Count', default: 200000, min: 10000, max: 600000, step: 10000 },
+  resolutionScale: { type: 'number', label: 'Resolution Scale', default: 0.85, min: 0.35, max: 1, step: 0.05 },
   showAgents: { type: 'boolean', label: 'Show Live Agents', default: true },
   agentBrightness: { type: 'number', label: 'Agent Brightness', default: 1, min: 0.2, max: 2, step: 0.1 },
 };
@@ -17,19 +17,20 @@ export const parameters: CanvasParameters = {
 const MAX_SIM_WIDTH = 2560;
 const MAX_SIM_HEIGHT = 1600;
 const MIN_AGENT_COUNT = 10000;
-const DEFAULT_AGENT_COUNT = 120000;
-const MAX_AGENT_COUNT = 300000;
+const DEFAULT_AGENT_COUNT = 200000;
+const MAX_AGENT_COUNT = 600000;
 const MIN_RESOLUTION_SCALE = 0.35;
-const DEFAULT_RESOLUTION_SCALE = 0.75;
+const DEFAULT_RESOLUTION_SCALE = 0.85;
 const MAX_RESOLUTION_SCALE = 1.0;
 const PREWARM_STEPS = 24;
 const RESTORE_PREWARM_STEPS = 14;
 const FOOD_BASE_HOLD_SECONDS = 14.0;
 const FOOD_SECONDS_PER_DIST = 32.0;
 const SIM_TIME_SCALE = 0.72;
-const TARGET_FRAME_INTERVAL = 1 / 30;
 const SAVED_AGENT_SAMPLES = 6144;
 const STATE_READBACK_INTERVAL_MS = 4000;
+const AGENT_WORKGROUP_SIZE = 256;
+const TILE_WORKGROUP_SIZE = 8;
 
 interface SavedSlimeState {
   simW: number;
@@ -38,352 +39,391 @@ interface SavedSlimeState {
   samplesB64: string;
 }
 
-// Pass 1: Agent sense (pheromone trail + food scent gradient), steer, and advance via Transform Feedback.
-const UPDATE_VS = `#version 300 es
-precision highp float;
+const SIM_UNIFORM_STRUCT = `
+struct SimParams {
+  sizeOffset: vec4<f32>, // x = simW, y = simH, z = posOffsetX, w = posOffsetY
+  timing: vec4<f32>,     // x = dt, y = time, z = effectiveDpr, w = depositAmount
+  food: vec4<f32>,       // x = foodX, y = foodY, z = foodEnergy, w = agentCount
+  rates: vec4<f32>,      // x = diffuseRate, y = decayRate, z = oldW, w = oldH
+};
+`;
 
-layout(location = 0) in vec2 aPos;
-layout(location = 1) in float aAngle;
+// Compute Pass 1: Sense trails, steer toward food, advance in-place, and atomically deposit pheromone.
+const UPDATE_AGENTS_WGSL = `${SIM_UNIFORM_STRUCT}
+@group(0) @binding(0) var<uniform> p: SimParams;
+@group(0) @binding(1) var<storage, read_write> agents: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read> trailIn: array<f32>;
+@group(0) @binding(3) var<storage, read_write> depositBuf: array<atomic<u32>>;
 
-uniform sampler2D uTrailMap;
-uniform vec2 uSimSize;
-uniform vec2 uPosOffset;
-uniform float uDpr;
-uniform float uDt;
-uniform float uTime;
-uniform vec2 uFoodPos;
-uniform float uFoodStrength;
+const PI: f32 = 3.14159265359;
+const TAU: f32 = 6.28318530718;
 
-out vec2 vPos;
-out float vAngle;
-
-const float PI = 3.14159265359;
-const float TAU = 6.28318530718;
-
-// Hash function from Sebastian Lague's SlimeSim.compute (Schechter / Bridson)
-uint hash(uint state) {
-  state ^= 2747636419u;
-  state *= 2654435769u;
-  state ^= state >> 16u;
-  state *= 2654435769u;
-  state ^= state >> 16u;
-  state *= 2654435769u;
+fn hashU32(s: u32) -> u32 {
+  var state = s;
+  state = state ^ 2747636419u;
+  state = state * 2654435769u;
+  state = state ^ (state >> 16u);
+  state = state * 2654435769u;
+  state = state ^ (state >> 16u);
+  state = state * 2654435769u;
   return state;
 }
 
-float scaleToRange01(uint state) {
-  return float(state) / 4294967295.0;
+fn scaleToRange01(state: u32) -> f32 {
+  return f32(state) / 4294967295.0;
 }
 
-// 4 bilinear taps cover the 3x3 neighborhood (12 fetches/agent instead of 27).
-float sense(vec2 pos, float angle, float angleOffset, float sensorOffsetDst) {
-  float sensorAngle = angle + angleOffset;
-  vec2 sensorDir = vec2(cos(sensorAngle), sin(sensorAngle));
-  vec2 sensorCenter = pos + sensorDir * sensorOffsetDst;
-  vec2 maxCoord = uSimSize - vec2(1.0);
-
-  vec2 uv00 = (clamp(sensorCenter + vec2(-0.5, -0.5), vec2(0.0), maxCoord) + 0.5) / uSimSize;
-  vec2 uv10 = (clamp(sensorCenter + vec2(0.5, -0.5), vec2(0.0), maxCoord) + 0.5) / uSimSize;
-  vec2 uv01 = (clamp(sensorCenter + vec2(-0.5, 0.5), vec2(0.0), maxCoord) + 0.5) / uSimSize;
-  vec2 uv11 = (clamp(sensorCenter + vec2(0.5, 0.5), vec2(0.0), maxCoord) + 0.5) / uSimSize;
-
-  return texture(uTrailMap, uv00).r
-    + texture(uTrailMap, uv10).r
-    + texture(uTrailMap, uv01).r
-    + texture(uTrailMap, uv11).r;
+fn modPos(x: f32, y: f32) -> f32 {
+  return x - y * floor(x / y);
 }
 
-void main() {
-  vec2 pos = clamp(aPos + uPosOffset, vec2(0.0), uSimSize - vec2(1.0));
-  float angle = aAngle;
+fn sense(
+  pos: vec2<f32>,
+  angle: f32,
+  angleOffset: f32,
+  sensorOffsetDst: f32,
+  simW: i32,
+  simH: i32,
+) -> f32 {
+  let sensorAngle = angle + angleOffset;
+  let sensorDir = vec2<f32>(cos(sensorAngle), sin(sensorAngle));
+  let sensorCenter = pos + sensorDir * sensorOffsetDst;
+  let cx = i32(round(sensorCenter.x));
+  let cy = i32(round(sensorCenter.y));
 
-  // Keep physical branch scale constant in CSS pixels regardless of window aspect/size.
-  float resScale = max(0.35, uDpr);
+  var sum: f32 = 0.0;
+  for (var dy: i32 = -1; dy <= 1; dy = dy + 1) {
+    let sy = clamp(cy + dy, 0, simH - 1);
+    let rowBase = sy * simW;
+    for (var dx: i32 = -1; dx <= 1; dx = dx + 1) {
+      let sx = clamp(cx + dx, 0, simW - 1);
+      sum = sum + trailIn[u32(rowBase + sx)];
+    }
+  }
+  return sum;
+}
+
+@compute @workgroup_size(${AGENT_WORKGROUP_SIZE})
+fn cs_update_agents(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let idx = gid.x;
+  if (idx >= u32(p.food.w)) {
+    return;
+  }
+
+  let simSize = p.sizeOffset.xy;
+  let simW = i32(simSize.x);
+  let simH = i32(simSize.y);
+  let maxCoord = simSize - vec2<f32>(1.0);
+
+  let ag = agents[idx];
+  let pos = clamp(ag.xy + p.sizeOffset.zw, vec2<f32>(0.0), maxCoord);
+  var angle = ag.z;
+
+  let dt = p.timing.x;
+  let time = p.timing.y;
+  let resScale = max(0.35, p.timing.z);
 
   // Sebastian Lague C.asset physics: negative turnSpeed (-3) + wide 112-degree sensors
   // make a single-point colony fracture into an intricate branching emerald-green web.
-  float moveSpeed = 36.0 * resScale;
-  float turnSpeed = -3.0 * TAU;
-  float sensorAngleRad = 112.0 * (PI / 180.0);
-  float sensorOffsetDst = 24.0 * resScale;
+  let moveSpeed = 36.0 * resScale;
+  let turnSpeed = -3.0 * TAU;
+  let sensorAngleRad = 112.0 * (PI / 180.0);
+  let sensorOffsetDst = 24.0 * resScale;
 
-  uint seed = uint(max(0.0, pos.y) * uSimSize.x + max(0.0, pos.x))
-    + hash(uint(gl_VertexID) + uint(mod(uTime, 100.0) * 100000.0));
-  uint rnd = hash(seed);
+  let seed = u32(max(0.0, pos.y) * simSize.x + max(0.0, pos.x))
+    + hashU32(idx + u32(modPos(time, 100.0) * 100000.0));
+  var rnd = hashU32(seed);
 
-  float weightForward = sense(pos, angle, 0.0, sensorOffsetDst);
-  float weightLeft = sense(pos, angle, sensorAngleRad, sensorOffsetDst);
-  float weightRight = sense(pos, angle, -sensorAngleRad, sensorOffsetDst);
+  let weightForward = sense(pos, angle, 0.0, sensorOffsetDst, simW, simH);
+  let weightLeft = sense(pos, angle, sensorAngleRad, sensorOffsetDst, simW, simH);
+  let weightRight = sense(pos, angle, -sensorAngleRad, sensorOffsetDst, simW, simH);
 
-  float randomSteerStrength = scaleToRange01(rnd);
+  let randomSteerStrength = scaleToRange01(rnd);
 
   if (weightForward > weightLeft && weightForward > weightRight) {
     // Continue straight along the strongest trail.
   } else if (weightForward < weightLeft && weightForward < weightRight) {
-    angle += (randomSteerStrength - 0.5) * 2.0 * turnSpeed * uDt;
+    angle = angle + (randomSteerStrength - 0.5) * 2.0 * turnSpeed * dt;
   } else if (weightRight > weightLeft) {
-    angle -= randomSteerStrength * turnSpeed * uDt;
+    angle = angle - randomSteerStrength * turnSpeed * dt;
   } else if (weightLeft > weightRight) {
-    angle += randomSteerStrength * turnSpeed * uDt;
+    angle = angle + randomSteerStrength * turnSpeed * dt;
   }
 
   // Gentle chemotactic steering toward the relocating food source pulls the branching
   // emerald web smoothly across the canvas without collapsing its lacy structure.
-  vec2 foodWorld = uFoodPos * uSimSize;
-  vec2 toFood = foodWorld - pos;
-  float foodDist = length(toFood);
-  float rimRadius = 56.0 * resScale;
-  if (uFoodStrength > 0.02 && foodDist > rimRadius) {
-    float towardAngle = atan(toFood.y, toFood.x);
-    float diff = mod(towardAngle - angle + PI * 3.0, TAU) - PI;
-    angle += clamp(diff, -1.0, 1.0) * 0.75 * uFoodStrength * uDt;
-  } else if (uFoodStrength > 0.02 && foodDist <= rimRadius && foodDist > 1.0) {
-    // Soft outward release right inside the food rim prevents a solid clump.
-    float awayAngle = atan(toFood.y, toFood.x) + PI;
-    float push = (1.0 - foodDist / rimRadius) * 0.9 * uFoodStrength;
-    float diff = mod(awayAngle - angle + PI * 3.0, TAU) - PI;
-    angle += clamp(diff, -1.0, 1.0) * push * uDt;
+  let foodWorld = p.food.xy * simSize;
+  let foodStrength = p.food.z;
+  let toFood = foodWorld - pos;
+  let foodDist = length(toFood);
+  let rimRadius = 56.0 * resScale;
+  if (foodStrength > 0.02 && foodDist > rimRadius) {
+    let towardAngle = atan2(toFood.y, toFood.x);
+    let diff = modPos(towardAngle - angle + PI * 3.0, TAU) - PI;
+    angle = angle + clamp(diff, -1.0, 1.0) * 0.75 * foodStrength * dt;
+  } else if (foodStrength > 0.02 && foodDist <= rimRadius && foodDist > 1.0) {
+    let awayAngle = atan2(toFood.y, toFood.x) + PI;
+    let push = (1.0 - foodDist / rimRadius) * 0.9 * foodStrength;
+    let diff = modPos(awayAngle - angle + PI * 3.0, TAU) - PI;
+    angle = angle + clamp(diff, -1.0, 1.0) * push * dt;
   }
 
-  vec2 dir = vec2(cos(angle), sin(angle));
-  vec2 newPos = pos + dir * moveSpeed * uDt;
+  let dir = vec2<f32>(cos(angle), sin(angle));
+  var newPos = pos + dir * moveSpeed * dt;
 
-  // Clamp to boundaries and pick a fresh random direction on collision (Sebastian Lague rule).
-  if (newPos.x < 0.0 || newPos.x >= uSimSize.x || newPos.y < 0.0 || newPos.y >= uSimSize.y) {
-    rnd = hash(rnd);
+  if (newPos.x < 0.0 || newPos.x >= simSize.x || newPos.y < 0.0 || newPos.y >= simSize.y) {
+    rnd = hashU32(rnd);
     angle = scaleToRange01(rnd) * TAU;
-    newPos = clamp(newPos, vec2(0.0), uSimSize - vec2(1.0));
+    newPos = clamp(newPos, vec2<f32>(0.0), maxCoord);
   }
 
-  vPos = newPos;
-  vAngle = mod(angle + TAU, TAU);
-  gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+  let wrappedAngle = modPos(angle + TAU, TAU);
+  agents[idx] = vec4<f32>(newPos.x, newPos.y, wrappedAngle, 0.0);
+
+  // Fixed-point 2048x atomic deposit prevents u32 overflow even when all agents spawn at one point.
+  let px = clamp(i32(newPos.x), 0, simW - 1);
+  let py = clamp(i32(newPos.y), 0, simH - 1);
+  let depFixed = u32(max(1.0, round(p.timing.w * 2048.0)));
+  atomicAdd(&depositBuf[u32(py * simW + px)], depFixed);
 }
 `;
 
-const DUMMY_FS = `#version 300 es
-precision highp float;
-out vec4 outColor;
-void main() {
-  outColor = vec4(0.0);
+// Compute Pass 2: Fold atomic fixed-point deposits into the active f32 trail buffer and clear deposits.
+const APPLY_DEPOSIT_WGSL = `${SIM_UNIFORM_STRUCT}
+@group(0) @binding(0) var<uniform> p: SimParams;
+@group(0) @binding(1) var<storage, read_write> trail: array<f32>;
+@group(0) @binding(2) var<storage, read_write> depositBuf: array<atomic<u32>>;
+
+@compute @workgroup_size(${TILE_WORKGROUP_SIZE}, ${TILE_WORKGROUP_SIZE})
+fn cs_apply_deposit(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let simW = u32(p.sizeOffset.x);
+  let simH = u32(p.sizeOffset.y);
+  if (gid.x >= simW || gid.y >= simH) {
+    return;
+  }
+  let idx = gid.y * simW + gid.x;
+  let dep = f32(atomicExchange(&depositBuf[idx], 0u)) * (1.0 / 2048.0);
+  trail[idx] = min(1.0, trail[idx] + dep);
 }
 `;
 
-// Pass 2: Deposit agent pheromone trails into the trail FBO using additive blending.
-const DEPOSIT_VS = `#version 300 es
-precision highp float;
+// Compute Pass 3: Tight 3x3 tent-kernel diffusion + steady decay in full 32-bit float precision.
+const DIFFUSE_DECAY_WGSL = `${SIM_UNIFORM_STRUCT}
+@group(0) @binding(0) var<uniform> p: SimParams;
+@group(0) @binding(1) var<storage, read> trailIn: array<f32>;
+@group(0) @binding(2) var<storage, read_write> trailOut: array<f32>;
 
-layout(location = 0) in vec2 aPos;
+@compute @workgroup_size(${TILE_WORKGROUP_SIZE}, ${TILE_WORKGROUP_SIZE})
+fn cs_diffuse_decay(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let simW = i32(p.sizeOffset.x);
+  let simH = i32(p.sizeOffset.y);
+  let x = i32(gid.x);
+  let y = i32(gid.y);
+  if (x >= simW || y >= simH) {
+    return;
+  }
 
-uniform vec2 uSimSize;
-uniform vec2 uPosOffset;
+  let xm = max(0, x - 1);
+  let xp = min(simW - 1, x + 1);
+  let ym = max(0, y - 1);
+  let yp = min(simH - 1, y + 1);
 
-void main() {
-  vec2 pos = clamp(aPos + uPosOffset, vec2(0.0), uSimSize - vec2(1.0));
-  vec2 ndc = ((pos + 0.5) / uSimSize) * 2.0 - 1.0;
-  gl_Position = vec4(ndc, 0.0, 1.0);
-  gl_PointSize = 1.0;
+  let rowM = ym * simW;
+  let rowC = y * simW;
+  let rowP = yp * simW;
+
+  let center = trailIn[u32(rowC + x)];
+  let cardinal = trailIn[u32(rowC + xm)]
+    + trailIn[u32(rowC + xp)]
+    + trailIn[u32(rowM + x)]
+    + trailIn[u32(rowP + x)];
+  let diag = trailIn[u32(rowM + xm)]
+    + trailIn[u32(rowM + xp)]
+    + trailIn[u32(rowP + xm)]
+    + trailIn[u32(rowP + xp)];
+
+  let blurred = center * 0.25 + cardinal * 0.125 + diag * 0.0625;
+  let dt = p.timing.x;
+  let diffuseWeight = clamp(p.rates.x * dt, 0.0, 1.0);
+  let mixedTrail = mix(center, blurred, diffuseWeight);
+  trailOut[u32(rowC + x)] = max(0.0, mixedTrail - p.rates.y * dt);
 }
 `;
 
-const DEPOSIT_FS = `#version 300 es
-precision highp float;
+// Compute Pass (Resize): Center-anchored 1:1 pixel blit preserves slime geometry without stretching.
+const BLIT_TRAIL_WGSL = `${SIM_UNIFORM_STRUCT}
+@group(0) @binding(0) var<uniform> p: SimParams;
+@group(0) @binding(1) var<storage, read> oldTrail: array<f32>;
+@group(0) @binding(2) var<storage, read_write> newTrail: array<f32>;
 
-uniform float uDepositAmount;
+@compute @workgroup_size(${TILE_WORKGROUP_SIZE}, ${TILE_WORKGROUP_SIZE})
+fn cs_blit_trail(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let newW = i32(p.sizeOffset.x);
+  let newH = i32(p.sizeOffset.y);
+  let x = i32(gid.x);
+  let y = i32(gid.y);
+  if (x >= newW || y >= newH) {
+    return;
+  }
 
-out vec4 outColor;
+  let oldW = i32(p.rates.z);
+  let oldH = i32(p.rates.w);
+  let ox = x - i32(round(0.5 * (p.sizeOffset.x - p.rates.z)));
+  let oy = y - i32(round(0.5 * (p.sizeOffset.y - p.rates.w)));
 
-void main() {
-  outColor = vec4(uDepositAmount, 0.0, 0.0, 1.0);
+  var val: f32 = 0.0;
+  if (ox >= 0 && ox < oldW && oy >= 0 && oy < oldH) {
+    val = oldTrail[u32(oy * oldW + ox)];
+  }
+  newTrail[u32(y * newW + x)] = val;
 }
 `;
 
-// Fullscreen quad vertex shader shared by diffuse, blit, and display passes.
-const QUAD_VS = `#version 300 es
-layout(location = 0) in vec2 aQuadPos;
-out vec2 vUv;
-void main() {
-  vUv = aQuadPos * 0.5 + 0.5;
-  gl_Position = vec4(aQuadPos, 0.0, 1.0);
-}
+const DISPLAY_UNIFORM_STRUCT = `
+struct DisplayParams {
+  resInfo: vec4<f32>,    // x = simW, y = simH, z = effectiveDpr, w = isDark
+  foodInfo: vec4<f32>,   // x = foodX, y = foodY, z = foodEnergy, w = time
+  slimeDeep: vec4<f32>,  // rgb = deep
+  slimeMid: vec4<f32>,   // rgb = mid
+  slimeCore: vec4<f32>,  // rgb = core
+  agentStyle: vec4<f32>, // rgb = agentColor, w = agentAlpha
+  posOffset: vec4<f32>,  // xy = pendingPosOffset
+};
 `;
 
-// Pass 3: Tight 3x3 diffusion + steady decay so abandoned branches behind the colony prune away.
-const DIFFUSE_FS = `#version 300 es
-precision highp float;
+// Render Pass 1: HDR exponential tonemapped trail map + microscopic organic nutrient flake.
+const DISPLAY_WGSL = `${DISPLAY_UNIFORM_STRUCT}
+@group(0) @binding(0) var<uniform> d: DisplayParams;
+@group(0) @binding(1) var<storage, read> trailMap: array<f32>;
 
-in vec2 vUv;
+@vertex
+fn vs_display(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4<f32> {
+  var pos = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(3.0, -1.0),
+    vec2<f32>(-1.0, 3.0),
+  );
+  return vec4<f32>(pos[idx], 0.0, 1.0);
+}
 
-uniform sampler2D uTrailMap;
-uniform vec2 uSimSize;
-uniform float uDt;
-uniform float uDiffuseRate;
-uniform float uDecayRate;
-uniform float uDitherDecay;
-uniform float uTime;
-
-out vec4 outColor;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
+fn hash21(pIn: vec2<f32>) -> f32 {
+  var p = fract(pIn * vec2<f32>(127.1, 311.7));
+  p = p + dot(p, p + vec2<f32>(34.53));
   return fract(p.x * p.y);
 }
 
-void main() {
-  vec2 halfTexel = 0.5 / uSimSize;
-  float original = min(1.0, texture(uTrailMap, vUv).r);
-
-  // 4 bilinear taps approximate the 3x3 diffusion kernel in half the texture reads.
-  float sum = min(1.0, texture(uTrailMap, vUv + vec2(-halfTexel.x, -halfTexel.y)).r)
-    + min(1.0, texture(uTrailMap, vUv + vec2(halfTexel.x, -halfTexel.y)).r)
-    + min(1.0, texture(uTrailMap, vUv + vec2(-halfTexel.x, halfTexel.y)).r)
-    + min(1.0, texture(uTrailMap, vUv + vec2(halfTexel.x, halfTexel.y)).r);
-
-  float blurred = sum * 0.25;
-  float diffuseWeight = clamp(uDiffuseRate * uDt, 0.0, 1.0);
-  float mixedTrail = mix(original, blurred, diffuseWeight);
-
-  float decayStep = uDecayRate * uDt;
-  if (uDitherDecay > 0.5) {
-    float jitter = (hash21(gl_FragCoord.xy + fract(uTime * 17.3) * 100.0) - 0.5) / 255.0;
-    mixedTrail = max(0.0, mixedTrail - decayStep + jitter);
-  } else {
-    mixedTrail = max(0.0, mixedTrail - decayStep);
-  }
-
-  outColor = vec4(mixedTrail, 0.0, 0.0, 1.0);
-}
-`;
-
-// Center-anchored 1:1 pixel blit preserves exact slime geometry without stretching on resize.
-const BLIT_FS = `#version 300 es
-precision highp float;
-uniform sampler2D uSource;
-uniform vec2 uOldSize;
-uniform vec2 uNewSize;
-out vec4 outColor;
-void main() {
-  vec2 oldPx = gl_FragCoord.xy - 0.5 * (uNewSize - uOldSize);
-  if (oldPx.x < 0.0 || oldPx.x >= uOldSize.x || oldPx.y < 0.0 || oldPx.y >= uOldSize.y) {
-    outColor = vec4(0.0);
-  } else {
-    outColor = texture(uSource, oldPx / uOldSize);
-  }
-}
-`;
-
-// Pass 4: Color-grade the trail map with HDR exponential tonemapping (no flat clipping)
-// plus a microscopic organic nutrient flake that erodes naturally as the slime feeds.
-const DISPLAY_FS = `#version 300 es
-precision highp float;
-
-in vec2 vUv;
-
-uniform sampler2D uTrailMap;
-uniform vec2 uSimSize;
-uniform float uDpr;
-uniform float uIsDark;
-uniform vec2 uFoodPos;
-uniform float uFoodEnergy;
-uniform float uTime;
-uniform vec3 uSlimeDeep;
-uniform vec3 uSlimeMid;
-uniform vec3 uSlimeCore;
-
-out vec4 outColor;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 34.53);
-  return fract(p.x * p.y);
+fn vnoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = hash21(i);
+  let b = hash21(i + vec2<f32>(1.0, 0.0));
+  let c = hash21(i + vec2<f32>(0.0, 1.0));
+  let e = hash21(i + vec2<f32>(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, e, u.x), u.y);
 }
 
-float vnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float fbm2(vec2 p) {
-  float v = 0.0;
-  float amp = 0.55;
-  mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
-  for (int i = 0; i < 3; i++) {
-    v += amp * vnoise(p);
-    p = rot * p * 2.08 + vec2(4.3, 1.9);
-    amp *= 0.5;
+fn fbm2(pIn: vec2<f32>) -> f32 {
+  var p = pIn;
+  var v: f32 = 0.0;
+  var amp: f32 = 0.55;
+  for (var i: i32 = 0; i < 3; i = i + 1) {
+    v = v + amp * vnoise(p);
+    let rx = 0.8 * p.x + 0.6 * p.y;
+    let ry = -0.6 * p.x + 0.8 * p.y;
+    p = vec2<f32>(rx, ry) * 2.08 + vec2<f32>(4.3, 1.9);
+    amp = amp * 0.5;
   }
   return v;
 }
 
-void main() {
-  float trail = clamp(texture(uTrailMap, vUv).r, 0.0, 1.0);
+fn sampleTrailBilinear(uv: vec2<f32>, simW: i32, simH: i32) -> f32 {
+  let fx = uv.x * f32(simW) - 0.5;
+  let fy = uv.y * f32(simH) - 0.5;
+  let x0 = clamp(i32(floor(fx)), 0, simW - 1);
+  let y0 = clamp(i32(floor(fy)), 0, simH - 1);
+  let x1 = min(simW - 1, x0 + 1);
+  let y1 = min(simH - 1, y0 + 1);
+  let tx = clamp(fx - floor(fx), 0.0, 1.0);
+  let ty = clamp(fy - floor(fy), 0.0, 1.0);
+
+  let row0 = y0 * simW;
+  let row1 = y1 * simW;
+  let v00 = trailMap[u32(row0 + x0)];
+  let v10 = trailMap[u32(row0 + x1)];
+  let v01 = trailMap[u32(row1 + x0)];
+  let v11 = trailMap[u32(row1 + x1)];
+  return mix(mix(v00, v10, tx), mix(v01, v11, tx), ty);
+}
+
+@fragment
+fn fs_display(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
+  let simSize = d.resInfo.xy;
+  let simW = i32(simSize.x);
+  let simH = i32(simSize.y);
+  let uv = fragCoord.xy / simSize;
+
+  let trail = clamp(sampleTrailBilinear(uv, simW, simH), 0.0, 1.0);
 
   // Exponential HDR tonemap preserves fine internal contrast across dense and thin veins.
-  float shaped = max(0.0, trail - 0.03) / 0.97;
-  float intensity = 1.0 - exp(-pow(shaped, 1.15) * 3.4);
+  let shaped = max(0.0, trail - 0.03) / 0.97;
+  let intensity = 1.0 - exp(-pow(shaped, 1.15) * 3.4);
 
   // Microscopic organic nutrient flake (oat-grain / spore cluster) with fibrous internal
   // texture, asymmetric micro-crumbs, dark-field rim sheen, and feeding erosion.
-  float foodMask = 0.0;
-  float foodTex = 0.0;
-  float foodRim = 0.0;
-  float scentWisp = 0.0;
-  float foodTint = 0.0;
+  var foodMask: f32 = 0.0;
+  var foodTex: f32 = 0.0;
+  var foodRim: f32 = 0.0;
+  var scentWisp: f32 = 0.0;
+  var foodTint: f32 = 0.0;
 
-  if (uFoodEnergy > 0.01) {
-    vec2 dPx = (vUv - uFoodPos) * uSimSize;
-    float unitPx = max(0.35, uDpr);
-    float maxBound = 46.0 * unitPx;
-    float dist2 = dot(dPx, dPx);
+  let foodEnergy = d.foodInfo.z;
+  let time = d.foodInfo.w;
+  if (foodEnergy > 0.01) {
+    let foodPos = d.foodInfo.xy;
+    let dPx = (uv - foodPos) * simSize;
+    let unitPx = max(0.35, d.resInfo.z);
+    let maxBound = 46.0 * unitPx;
+    let dist2 = dot(dPx, dPx);
 
     if (dist2 < maxBound * maxBound) {
-      // Unique deterministic orientation & shape seed per food location.
-      float seed = fract(sin(dot(uFoodPos, vec2(91.7, 217.3))) * 43758.5453) * 6.2831853;
-      float cs = cos(seed);
-      float sn = sin(seed);
-      vec2 lp = mat2(cs, -sn, sn, cs) * (dPx / unitPx);
+      let seed = fract(sin(dot(foodPos, vec2<f32>(91.7, 217.3))) * 43758.5453) * 6.2831853;
+      let cs = cos(seed);
+      let sn = sin(seed);
+      let scaledPx = dPx / unitPx;
+      let lp = vec2<f32>(cs * scaledPx.x + sn * scaledPx.y, -sn * scaledPx.x + cs * scaledPx.y);
 
-      float energy = clamp(uFoodEnergy, 0.0, 1.0);
-      float aa = 0.85 / unitPx;
+      let energy = clamp(foodEnergy, 0.0, 1.0);
+      let aa = 0.85 / unitPx;
 
-      // Slight organic elongation + smooth harmonic & FBM contour distortion.
-      vec2 grainCoord = vec2(lp.x * 0.82, lp.y * 1.14);
-      float grainDist = length(grainCoord);
-      float ang = atan(grainCoord.y, grainCoord.x);
-      float lobes = 0.19 * sin(ang * 3.0 + seed)
+      let grainCoord = vec2<f32>(lp.x * 0.82, lp.y * 1.14);
+      let grainDist = length(grainCoord);
+      let ang = atan2(grainCoord.y, grainCoord.x);
+      let lobes = 0.19 * sin(ang * 3.0 + seed)
         + 0.13 * cos(ang * 5.0 - seed * 1.7)
         + 0.07 * sin(ang * 7.0 + seed * 2.3);
-      float edgeNoise = fbm2(lp * 0.24 + vec2(seed * 2.1, -seed * 1.3));
-      float fineNoise = fbm2(lp * 0.62 - vec2(seed, seed * 1.9));
+      let edgeNoise = fbm2(lp * 0.24 + vec2<f32>(seed * 2.1, -seed * 1.3));
+      let fineNoise = fbm2(lp * 0.62 - vec2<f32>(seed, seed * 1.9));
 
-      // Outer boundary erodes inward along noisy pockets as the slime consumes it.
-      float baseRadius = (7.2 + 4.4 * energy) * (1.0 + lobes);
-      float erosion = (1.0 - energy) * 3.6 * (0.4 + edgeNoise);
-      float mainSdf = grainDist - (baseRadius + (edgeNoise - 0.5) * 3.4 - erosion);
+      let baseRadius = (7.2 + 4.4 * energy) * (1.0 + lobes);
+      let erosion = (1.0 - energy) * 3.6 * (0.4 + edgeNoise);
+      let mainSdf = grainDist - (baseRadius + (edgeNoise - 0.5) * 3.4 - erosion);
 
-      float mainFill = 1.0 - smoothstep(-aa * 1.4, aa * 1.6, mainSdf);
-      float mainRim = (1.0 - smoothstep(0.0, 2.2, abs(mainSdf))) * smoothstep(0.2, 0.85, energy);
+      let mainFill = 1.0 - smoothstep(-aa * 1.4, aa * 1.6, mainSdf);
+      let mainRim = (1.0 - smoothstep(0.0, 2.2, abs(mainSdf))) * smoothstep(0.2, 0.85, energy);
 
-      // Irregular broken nutrient crumbs scattered asymmetrically near the flake.
-      float crumbFill = 0.0;
-      float crumbRim = 0.0;
-      for (int i = 0; i < 5; i++) {
-        float fi = float(i);
-        float ca = seed * 1.3 + fi * 2.399963 + 0.35 * sin(fi * 3.1 + seed);
-        float cr = (9.5 + hash21(vec2(fi + 1.7, seed)) * 9.5) * (0.75 + 0.3 * energy);
-        vec2 cPos = vec2(cos(ca), sin(ca)) * cr;
-        vec2 cd = lp - cPos;
-        float cAng = atan(cd.y, cd.x);
-        float cRadius = (1.15 + hash21(vec2(seed, fi + 4.2)) * 1.75) * (0.45 + 0.55 * energy);
-        float cWarp = 1.0 + 0.28 * sin(cAng * 3.0 + fi * 2.1 + seed);
-        float cSdf = length(cd) - cRadius * cWarp;
+      var crumbFill: f32 = 0.0;
+      var crumbRim: f32 = 0.0;
+      for (var i: i32 = 0; i < 5; i = i + 1) {
+        let fi = f32(i);
+        let ca = seed * 1.3 + fi * 2.399963 + 0.35 * sin(fi * 3.1 + seed);
+        let cr = (9.5 + hash21(vec2<f32>(fi + 1.7, seed)) * 9.5) * (0.75 + 0.3 * energy);
+        let cPos = vec2<f32>(cos(ca), sin(ca)) * cr;
+        let cd = lp - cPos;
+        let cAng = atan2(cd.y, cd.x);
+        let cRadius = (1.15 + hash21(vec2<f32>(seed, fi + 4.2)) * 1.75) * (0.45 + 0.55 * energy);
+        let cWarp = 1.0 + 0.28 * sin(cAng * 3.0 + fi * 2.1 + seed);
+        let cSdf = length(cd) - cRadius * cWarp;
         crumbFill = max(crumbFill, 1.0 - smoothstep(-aa, aa * 1.3, cSdf));
         crumbRim = max(crumbRim, 1.0 - smoothstep(0.0, 1.3, abs(cSdf)));
       }
@@ -391,386 +431,100 @@ void main() {
       foodMask = max(mainFill, crumbFill * 0.88) * smoothstep(0.02, 0.16, energy);
       foodRim = max(mainRim, crumbRim * 0.72) * smoothstep(0.02, 0.18, energy);
 
-      // Fibrous cellular interior shading (crevices + luminous starch pockets).
-      float fiber = fbm2(vec2(lp.x * 0.38, lp.y * 0.85) + vec2(edgeNoise * 1.6, fineNoise * 1.2));
-      float centerDepth = clamp(1.0 - grainDist / max(1.0, baseRadius), 0.0, 1.0);
+      let fiber = fbm2(vec2<f32>(lp.x * 0.38, lp.y * 0.85) + vec2<f32>(edgeNoise * 1.6, fineNoise * 1.2));
+      let centerDepth = clamp(1.0 - grainDist / max(1.0, baseRadius), 0.0, 1.0);
       foodTex = clamp(fiber * 0.65 + fineNoise * 0.35 + centerDepth * 0.22, 0.0, 1.0);
 
-      // Subtle noise-warped diffusing chemical scent wisps around the flake (non-circular).
-      float rawDist = length(lp);
-      float wispNoise = fbm2(lp * 0.11 - vec2(uTime * 0.16, -uTime * 0.11) + seed);
-      float radialFade = exp(-(rawDist * rawDist) / (26.0 * 26.0)) * smoothstep(4.0, 11.0, rawDist);
-      float ripple = 0.5 + 0.5 * sin(rawDist * 0.42 - uTime * 1.6 + wispNoise * 4.5);
+      let rawDist = length(lp);
+      let wispNoise = fbm2(lp * 0.11 - vec2<f32>(time * 0.16, -time * 0.11) + vec2<f32>(seed));
+      let radialFade = exp(-(rawDist * rawDist) / (26.0 * 26.0)) * smoothstep(4.0, 11.0, rawDist);
+      let ripple = 0.5 + 0.5 * sin(rawDist * 0.42 - time * 1.6 + wispNoise * 4.5);
       scentWisp = radialFade * smoothstep(0.45, 0.92, wispNoise * 0.7 + ripple * 0.45) * 0.22 * energy;
 
-      // Warm nutrient absorption tint on nearby slime tendrils.
       foodTint = exp(-(rawDist * rawDist) / (22.0 * 22.0)) * 0.32 * energy;
     }
   }
 
-  float combinedAlpha = max(intensity, max(foodMask, scentWisp));
+  let combinedAlpha = max(intensity, max(foodMask, scentWisp));
   if (combinedAlpha < 0.008) {
-    outColor = vec4(0.0);
-    return;
+    return vec4<f32>(0.0);
   }
 
-  vec3 col = vec3(0.0);
-  float alpha = 0.0;
-  if (uIsDark > 0.5) {
-    // Dark-field organic oat-flake palette: warm umber crevices -> golden starch -> pale chartreuse rim.
-    vec3 grainShadow = vec3(0.48, 0.32, 0.08);
-    vec3 grainBody = vec3(0.92, 0.74, 0.32);
-    vec3 grainHighlight = vec3(1.0, 0.94, 0.68);
-    vec3 wispGold = vec3(0.76, 0.92, 0.36);
+  var col = vec3<f32>(0.0);
+  var alpha: f32 = 0.0;
+  if (d.resInfo.w > 0.5) {
+    let grainShadow = vec3<f32>(0.48, 0.32, 0.08);
+    let grainBody = vec3<f32>(0.92, 0.74, 0.32);
+    let grainHighlight = vec3<f32>(1.0, 0.94, 0.68);
+    let wispGold = vec3<f32>(0.76, 0.92, 0.36);
 
-    float mid = smoothstep(0.03, 0.62, intensity);
-    float core = smoothstep(0.72, 1.0, intensity);
-    vec3 slimeCol = mix(uSlimeDeep, uSlimeMid, mid);
-    slimeCol = mix(slimeCol, uSlimeCore, core * 0.42);
+    let mid = smoothstep(0.03, 0.62, intensity);
+    let core = smoothstep(0.72, 1.0, intensity);
+    var slimeCol = mix(d.slimeDeep.rgb, d.slimeMid.rgb, mid);
+    slimeCol = mix(slimeCol, d.slimeCore.rgb, core * 0.42);
     slimeCol = mix(slimeCol, grainBody, foodTint * 0.6);
-    float slimeAlpha = clamp(intensity * 0.78, 0.0, 0.78);
+    let slimeAlpha = clamp(intensity * 0.78, 0.0, 0.78);
 
-    vec3 grainCol = mix(grainShadow, grainBody, smoothstep(0.22, 0.78, foodTex));
-    grainCol = mix(grainCol, grainHighlight, clamp(foodRim * 0.75 + smoothstep(0.72, 0.98, foodTex) * 0.45, 0.0, 1.0));
-    float foodAlpha = clamp(foodMask * 0.94 + scentWisp * 0.65, 0.0, 0.95);
-    vec3 foodFinalCol = mix(wispGold, grainCol, clamp(foodMask / max(0.001, foodAlpha), 0.0, 1.0));
+    var grainCol = mix(grainShadow, grainBody, smoothstep(0.22, 0.78, foodTex));
+    grainCol = mix(
+      grainCol,
+      grainHighlight,
+      clamp(foodRim * 0.75 + smoothstep(0.72, 0.98, foodTex) * 0.45, 0.0, 1.0),
+    );
+    let foodAlpha = clamp(foodMask * 0.94 + scentWisp * 0.65, 0.0, 0.95);
+    let foodFinalCol = mix(wispGold, grainCol, clamp(foodMask / max(0.001, foodAlpha), 0.0, 1.0));
 
     alpha = clamp(slimeAlpha + foodAlpha * (1.0 - slimeAlpha * 0.65), 0.0, 0.96);
     col = mix(slimeCol, foodFinalCol, clamp(foodAlpha / max(0.001, alpha), 0.0, 1.0));
   } else {
-    vec3 grainShadow = vec3(0.46, 0.28, 0.04);
-    vec3 grainBody = vec3(0.80, 0.54, 0.12);
-    vec3 grainRim = vec3(0.38, 0.22, 0.02);
+    let grainShadow = vec3<f32>(0.46, 0.28, 0.04);
+    let grainBody = vec3<f32>(0.80, 0.54, 0.12);
+    let grainRim = vec3<f32>(0.38, 0.22, 0.02);
 
-    float core = smoothstep(0.5, 1.0, intensity);
-    vec3 slimeCol = mix(uSlimeMid, uSlimeDeep, core * 0.65);
-    float slimeAlpha = clamp(intensity * 0.52, 0.0, 0.52);
+    let core = smoothstep(0.5, 1.0, intensity);
+    let slimeCol = mix(d.slimeMid.rgb, d.slimeDeep.rgb, core * 0.65);
+    let slimeAlpha = clamp(intensity * 0.52, 0.0, 0.52);
 
-    vec3 grainCol = mix(grainShadow, grainBody, smoothstep(0.2, 0.8, foodTex));
+    var grainCol = mix(grainShadow, grainBody, smoothstep(0.2, 0.8, foodTex));
     grainCol = mix(grainCol, grainRim, clamp(foodRim * 0.55, 0.0, 1.0));
-    float foodAlpha = clamp(foodMask * 0.86 + scentWisp * 0.35, 0.0, 0.88);
+    let foodAlpha = clamp(foodMask * 0.86 + scentWisp * 0.35, 0.0, 0.88);
 
     alpha = clamp(slimeAlpha + foodAlpha * (1.0 - slimeAlpha * 0.65), 0.0, 0.88);
     col = mix(slimeCol, grainCol, clamp(foodAlpha / max(0.001, alpha), 0.0, 1.0));
   }
 
-  col = clamp(col, 0.0, 1.0);
-  outColor = vec4(col * alpha, alpha);
+  col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
+  return vec4<f32>(col * alpha, alpha);
 }
 `;
 
-// Pass 5: Crisp 1-physical-pixel live agent shimmer (inspired by Sebastian Lague's DrawAgentMap)
-// overlays microscopic razor-sharp detail onto the subtle glowing trails.
-const AGENT_DRAW_FS = `#version 300 es
-precision highp float;
+// Render Pass 2 (same pass): Crisp 1-physical-pixel live agent shimmer overlaid onto trails.
+const AGENT_DRAW_WGSL = `${DISPLAY_UNIFORM_STRUCT}
+@group(0) @binding(0) var<uniform> d: DisplayParams;
+@group(0) @binding(1) var<storage, read> agents: array<vec4<f32>>;
 
-uniform vec3 uAgentColor;
-uniform float uAgentAlpha;
+@vertex
+fn vs_agents(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4<f32> {
+  let simSize = d.resInfo.xy;
+  let ag = agents[vid];
+  let pos = clamp(ag.xy + d.posOffset.xy, vec2<f32>(0.0), simSize - vec2<f32>(1.0));
+  let ndcX = ((pos.x + 0.5) / simSize.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - ((pos.y + 0.5) / simSize.y) * 2.0;
+  return vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+}
 
-out vec4 outColor;
-
-void main() {
-  float a = uAgentAlpha;
-  outColor = vec4(uAgentColor * a, a);
+@fragment
+fn fs_agents() -> @location(0) vec4<f32> {
+  let a = d.agentStyle.w;
+  return vec4<f32>(d.agentStyle.rgb * a, a);
 }
 `;
-
-interface TrailTarget {
-  tex: WebGLTexture;
-  fbo: WebGLFramebuffer;
-}
 
 interface FoodSlotState {
   slot: number;
   elapsed: number;
   duration: number;
   travel: number;
-}
-
-type ShaderProgram = CanvasKit.ShaderProgram;
-type FullscreenQuad = CanvasKit.FullscreenQuad;
-
-type TrailFormat = 'r16f' | 'rgba16f' | 'r8' | 'rgba8';
-
-class TrailPingPong {
-  public static create(
-    gl: WebGL2RenderingContext,
-    width: number,
-    height: number,
-  ): TrailPingPong | null {
-    gl.getExtension('EXT_float_blend');
-    gl.getExtension('OES_texture_half_float_linear');
-    const hasFloatRender = Boolean(
-      gl.getExtension('EXT_color_buffer_half_float')
-      || gl.getExtension('EXT_color_buffer_float'),
-    );
-
-    const candidates: readonly TrailFormat[] = hasFloatRender
-      ? ['r16f', 'rgba16f', 'r8', 'rgba8']
-      : ['r8', 'rgba8'];
-
-    for (const format of candidates) {
-      const targetA = TrailPingPong.createTarget(gl, width, height, format);
-      const targetB = targetA ? TrailPingPong.createTarget(gl, width, height, format) : null;
-      if (targetA && targetB) {
-        return new TrailPingPong(gl, [targetA, targetB], format, width, height);
-      }
-      TrailPingPong.deleteTarget(gl, targetA);
-      TrailPingPong.deleteTarget(gl, targetB);
-    }
-
-    return null;
-  }
-
-  protected static createTarget(
-    gl: WebGL2RenderingContext,
-    width: number,
-    height: number,
-    format: TrailFormat,
-  ): TrailTarget | null {
-    const tex = gl.createTexture();
-    const fbo = gl.createFramebuffer();
-    if (!tex || !fbo) {
-      if (tex) gl.deleteTexture(tex);
-      if (fbo) gl.deleteFramebuffer(fbo);
-      return null;
-    }
-
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    if (format === 'r16f') {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, width, height, 0, gl.RED, gl.HALF_FLOAT, null);
-    } else if (format === 'rgba16f') {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
-    } else if (format === 'r8') {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, null);
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    }
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-
-    if (status !== gl.FRAMEBUFFER_COMPLETE) {
-      gl.deleteFramebuffer(fbo);
-      gl.deleteTexture(tex);
-      return null;
-    }
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.viewport(0, 0, width, height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-
-    return { tex, fbo };
-  }
-
-  protected static deleteTarget(gl: WebGL2RenderingContext, target: TrailTarget | null): void {
-    if (!target || gl.isContextLost()) return;
-    gl.deleteFramebuffer(target.fbo);
-    gl.deleteTexture(target.tex);
-  }
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    targets: [TrailTarget, TrailTarget],
-    format: TrailFormat,
-    width: number,
-    height: number,
-  ) {
-    this.gl = gl;
-    this.targets = targets;
-    this.format = format;
-    this.useHalfFloat = format === 'r16f' || format === 'rgba16f';
-    this.width = width;
-    this.height = height;
-    this.ping = 0;
-  }
-
-  public readonly format: TrailFormat;
-  public readonly useHalfFloat: boolean;
-  public width: number;
-  public height: number;
-  protected gl: WebGL2RenderingContext;
-  protected targets: [TrailTarget, TrailTarget];
-  protected ping: number;
-
-  public get currentTex(): WebGLTexture {
-    return this.targets[this.ping].tex;
-  }
-
-  public get currentFbo(): WebGLFramebuffer {
-    return this.targets[this.ping].fbo;
-  }
-
-  public get nextFbo(): WebGLFramebuffer {
-    return this.targets[1 - this.ping].fbo;
-  }
-
-  public swap(): void {
-    this.ping = 1 - this.ping;
-  }
-
-  public resize(
-    newW: number,
-    newH: number,
-    blitProgram: ShaderProgram,
-    quad: FullscreenQuad,
-  ): boolean {
-    const nextA = TrailPingPong.createTarget(this.gl, newW, newH, this.format);
-    const nextB = nextA ? TrailPingPong.createTarget(this.gl, newW, newH, this.format) : null;
-    if (!nextA || !nextB) {
-      TrailPingPong.deleteTarget(this.gl, nextA);
-      TrailPingPong.deleteTarget(this.gl, nextB);
-      return false;
-    }
-
-    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, nextA.fbo);
-    this.gl.viewport(0, 0, newW, newH);
-    blitProgram.use();
-    this.gl.activeTexture(this.gl.TEXTURE0);
-    this.gl.bindTexture(this.gl.TEXTURE_2D, this.currentTex);
-    blitProgram.set1i('uSource', 0);
-    blitProgram.set2f('uOldSize', this.width, this.height);
-    blitProgram.set2f('uNewSize', newW, newH);
-    quad.draw();
-    this.gl.bindTexture(this.gl.TEXTURE_2D, null);
-    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
-
-    TrailPingPong.deleteTarget(this.gl, this.targets[0]);
-    TrailPingPong.deleteTarget(this.gl, this.targets[1]);
-
-    this.targets = [nextA, nextB];
-    this.width = newW;
-    this.height = newH;
-    this.ping = 0;
-    return true;
-  }
-
-  public dispose(): void {
-    TrailPingPong.deleteTarget(this.gl, this.targets[0]);
-    TrailPingPong.deleteTarget(this.gl, this.targets[1]);
-  }
-}
-
-class AgentPingPong {
-  public static create(
-    gl: WebGL2RenderingContext,
-    initialData: Float32Array,
-  ): AgentPingPong | null {
-    const tf = gl.createTransformFeedback();
-    const buf0 = gl.createBuffer();
-    const buf1 = gl.createBuffer();
-    if (!tf || !buf0 || !buf1) {
-      if (tf) gl.deleteTransformFeedback(tf);
-      if (buf0) gl.deleteBuffer(buf0);
-      if (buf1) gl.deleteBuffer(buf1);
-      return null;
-    }
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf0);
-    gl.bufferData(gl.ARRAY_BUFFER, initialData, gl.DYNAMIC_COPY);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf1);
-    gl.bufferData(gl.ARRAY_BUFFER, initialData.byteLength, gl.DYNAMIC_COPY);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-
-    const vao0 = AgentPingPong.createVao(gl, buf0);
-    const vao1 = AgentPingPong.createVao(gl, buf1);
-    if (!vao0 || !vao1) {
-      if (vao0) gl.deleteVertexArray(vao0);
-      if (vao1) gl.deleteVertexArray(vao1);
-      gl.deleteBuffer(buf0);
-      gl.deleteBuffer(buf1);
-      gl.deleteTransformFeedback(tf);
-      return null;
-    }
-
-    return new AgentPingPong(gl, [buf0, buf1], [vao0, vao1], tf, Math.floor(initialData.length / 3));
-  }
-
-  protected static createVao(
-    gl: WebGL2RenderingContext,
-    buf: WebGLBuffer,
-  ): WebGLVertexArrayObject | null {
-    const vao = gl.createVertexArray();
-    if (!vao) return null;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 12, 8);
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    return vao;
-  }
-
-  constructor(
-    gl: WebGL2RenderingContext,
-    buffers: [WebGLBuffer, WebGLBuffer],
-    vaos: [WebGLVertexArrayObject, WebGLVertexArrayObject],
-    transformFeedback: WebGLTransformFeedback,
-    count: number,
-  ) {
-    this.gl = gl;
-    this.buffers = buffers;
-    this.vaos = vaos;
-    this.transformFeedback = transformFeedback;
-    this.count = count;
-    this.ping = 0;
-  }
-
-  public readonly transformFeedback: WebGLTransformFeedback;
-  public readonly count: number;
-  protected gl: WebGL2RenderingContext;
-  protected buffers: [WebGLBuffer, WebGLBuffer];
-  protected vaos: [WebGLVertexArrayObject, WebGLVertexArrayObject];
-  protected ping: number;
-
-  public get currentVao(): WebGLVertexArrayObject {
-    return this.vaos[this.ping];
-  }
-
-  public get currentBuffer(): WebGLBuffer {
-    return this.buffers[this.ping];
-  }
-
-  public get nextVao(): WebGLVertexArrayObject {
-    return this.vaos[1 - this.ping];
-  }
-
-  public get nextBuffer(): WebGLBuffer {
-    return this.buffers[1 - this.ping];
-  }
-
-  public swap(): void {
-    this.ping = 1 - this.ping;
-  }
-
-  public readSample(out: Float32Array): number {
-    const floatsToRead = Math.min(out.length, this.count * 3);
-    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.currentBuffer);
-    this.gl.getBufferSubData(this.gl.ARRAY_BUFFER, 0, out, 0, floatsToRead);
-    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
-    return Math.floor(floatsToRead / 3);
-  }
-
-  public dispose(): void {
-    if (this.gl.isContextLost()) return;
-    for (let i = 0; i < 2; i++) {
-      this.gl.deleteBuffer(this.buffers[i]);
-      this.gl.deleteVertexArray(this.vaos[i]);
-    }
-    this.gl.deleteTransformFeedback(this.transformFeedback);
-  }
 }
 
 class FoodScheduler {
@@ -780,7 +534,6 @@ class FoodScheduler {
     return [tx, ty];
   }
 
-  // Compute travel + feeding duration for a food slot based on aspect-corrected distance from the prior slot.
   public static timingForSlot(slot: number, aspect: number): [number, number] {
     const [prevX, prevY] = FoodScheduler.positionForSlot(slot - 1);
     const [nextX, nextY] = FoodScheduler.positionForSlot(slot);
@@ -836,13 +589,11 @@ class FoodScheduler {
     };
   }
 
-  // Returns [u, v, energy] for the active food source; farther jumps last longer so the slime catches up.
   public current(time: number, aspect: number): [number, number, number] {
     const { slot, elapsed, duration, travel } = this.resolveSlot(time, aspect);
     const [tx, ty] = FoodScheduler.positionForSlot(slot);
     const bloomIn = Math.min(1, elapsed / 1.4);
     const fadeOut = Math.min(1, (duration - elapsed) / 2.2);
-    // Keep food at full size while the colony travels to it, then deplete smoothly while feeding.
     const feedDuration = Math.max(1, duration - travel);
     const feedProgress = Math.max(0, Math.min(1, (elapsed - travel) / feedDuration));
     const consume = 1 - feedProgress * 0.55;
@@ -871,8 +622,6 @@ class AgentStateCodec {
       && typeof s.samplesB64 === 'string' && s.samplesB64.length >= 16;
   }
 
-  // Sebastian Lague C.asset SpawnMode.Point: start from a single living point so the
-  // colony blooms outward into thin branching emerald webs and crawls toward each food source.
   public static buildInitial(
     w: number,
     h: number,
@@ -881,7 +630,7 @@ class AgentStateCodec {
     agentCount: number,
   ): Float32Array {
     const rand = CanvasKit.createRng(314159265);
-    const data = new Float32Array(agentCount * 3);
+    const data = new Float32Array(agentCount * 4);
     const aspect = w / Math.max(1, h);
     const originSlot = food.resolveSlot(time, aspect).slot - 1;
     const [ox, oy] = FoodScheduler.positionForSlot(originSlot);
@@ -889,10 +638,11 @@ class AgentStateCodec {
     const cy = oy * h;
 
     for (let i = 0; i < agentCount; i++) {
-      const base = i * 3;
+      const base = i * 4;
       data[base] = cx;
       data[base + 1] = cy;
       data[base + 2] = rand() * Math.PI * 2;
+      data[base + 3] = 0;
     }
     return data;
   }
@@ -913,7 +663,7 @@ class AgentStateCodec {
     const offsetX = 0.5 * (w - saved.simW);
     const offsetY = 0.5 * (h - saved.simH);
     const tau = Math.PI * 2;
-    const data = new Float32Array(agentCount * 3);
+    const data = new Float32Array(agentCount * 4);
     const rand = CanvasKit.createRng(987654321);
 
     for (let i = 0; i < agentCount; i++) {
@@ -928,16 +678,16 @@ class AgentStateCodec {
       const rawY = (qy / 4095) * maxSavedY + offsetY;
       const rawAngle = (b3 / 255) * tau;
 
-      // Exact placement for original samples; subtle micro-jitter for replicas.
       const isReplica = i >= sampleCount;
       const jx = isReplica ? (rand() - 0.5) * 3.0 : 0;
       const jy = isReplica ? (rand() - 0.5) * 3.0 : 0;
       const ja = isReplica ? (rand() - 0.5) * 0.14 : 0;
 
-      const base = i * 3;
+      const base = i * 4;
       data[base] = Math.min(w - 1, Math.max(0, rawX + jx));
       data[base + 1] = Math.min(h - 1, Math.max(0, rawY + jy));
       data[base + 2] = ((rawAngle + ja) % tau + tau) % tau;
+      data[base + 3] = 0;
     }
     return data;
   }
@@ -958,7 +708,7 @@ class AgentStateCodec {
     const invTau = 255 / (Math.PI * 2);
 
     for (let i = 0; i < count; i++) {
-      const src = i * 3;
+      const src = i * 4;
       const x = (Number.isFinite(samples[src]) ? samples[src] : 0) + offsetX;
       const y = (Number.isFinite(samples[src + 1]) ? samples[src + 1] : 0) + offsetY;
       const a = samples[src + 2];
@@ -1080,143 +830,7 @@ class SlimePalette {
   }
 }
 
-interface PendingReadbackMeta {
-  sampleCount: number;
-  simW: number;
-  simH: number;
-  dpr: number;
-  offsetX: number;
-  offsetY: number;
-}
-
-class AsyncAgentReadback {
-  public static create(gl: WebGL2RenderingContext): AsyncAgentReadback | null {
-    const stagingBuffer = gl.createBuffer();
-    if (!stagingBuffer) return null;
-    gl.bindBuffer(gl.COPY_WRITE_BUFFER, stagingBuffer);
-    gl.bufferData(gl.COPY_WRITE_BUFFER, SAVED_AGENT_SAMPLES * 3 * 4, gl.STREAM_READ);
-    gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
-    return new AsyncAgentReadback(gl, stagingBuffer);
-  }
-
-  constructor(gl: WebGL2RenderingContext, stagingBuffer: WebGLBuffer) {
-    this.gl = gl;
-    this.stagingBuffer = stagingBuffer;
-    this.sync = null;
-    this.pendingMeta = null;
-  }
-
-  protected gl: WebGL2RenderingContext;
-  protected stagingBuffer: WebGLBuffer;
-  protected sync: WebGLSync | null;
-  protected pendingMeta: PendingReadbackMeta | null;
-
-  public get isPending(): boolean {
-    return this.sync !== null;
-  }
-
-  public begin(
-    sourceBuffer: WebGLBuffer,
-    agentCount: number,
-    simW: number,
-    simH: number,
-    dpr: number,
-    offsetX: number,
-    offsetY: number,
-  ): void {
-    if (this.sync || this.gl.isContextLost()) return;
-    const sampleCount = Math.min(SAVED_AGENT_SAMPLES, agentCount);
-    if (sampleCount <= 0) return;
-
-    const byteLength = sampleCount * 3 * 4;
-    this.gl.bindBuffer(this.gl.COPY_READ_BUFFER, sourceBuffer);
-    this.gl.bindBuffer(this.gl.COPY_WRITE_BUFFER, this.stagingBuffer);
-    this.gl.copyBufferSubData(this.gl.COPY_READ_BUFFER, this.gl.COPY_WRITE_BUFFER, 0, 0, byteLength);
-    this.gl.bindBuffer(this.gl.COPY_READ_BUFFER, null);
-    this.gl.bindBuffer(this.gl.COPY_WRITE_BUFFER, null);
-
-    const fence = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!fence) return;
-
-    this.sync = fence;
-    this.pendingMeta = { sampleCount, simW, simH, dpr, offsetX, offsetY };
-  }
-
-  public poll(out: Float32Array, packBytes: Uint8Array): SavedSlimeState | null {
-    if (!this.sync || !this.pendingMeta || this.gl.isContextLost()) return null;
-
-    const status = this.gl.clientWaitSync(this.sync, 0, 0);
-    if (status === this.gl.TIMEOUT_EXPIRED) {
-      return null;
-    }
-
-    const meta = this.pendingMeta;
-    this.gl.deleteSync(this.sync);
-    this.sync = null;
-    this.pendingMeta = null;
-
-    if (status === this.gl.WAIT_FAILED) {
-      return null;
-    }
-
-    try {
-      this.gl.bindBuffer(this.gl.COPY_WRITE_BUFFER, this.stagingBuffer);
-      this.gl.getBufferSubData(this.gl.COPY_WRITE_BUFFER, 0, out, 0, meta.sampleCount * 3);
-      this.gl.bindBuffer(this.gl.COPY_WRITE_BUFFER, null);
-
-      return AgentStateCodec.pack(
-        out,
-        meta.sampleCount,
-        meta.simW,
-        meta.simH,
-        meta.dpr,
-        meta.offsetX,
-        meta.offsetY,
-        packBytes,
-      );
-    } catch {
-      try {
-        this.gl.bindBuffer(this.gl.COPY_WRITE_BUFFER, null);
-      } catch {
-        // Ignore bind cleanup errors on lost context.
-      }
-      return null;
-    }
-  }
-
-  public dispose(): void {
-    if (this.gl.isContextLost()) {
-      this.sync = null;
-      this.pendingMeta = null;
-      return;
-    }
-    if (this.sync) {
-      this.gl.deleteSync(this.sync);
-      this.sync = null;
-    }
-    this.pendingMeta = null;
-    this.gl.deleteBuffer(this.stagingBuffer);
-  }
-}
-
-class SlimeEngine {
-  public static computeSimSize(
-    width: number,
-    height: number,
-    dpr: number,
-    resolutionScale: number,
-  ): [number, number] {
-    const safeDpr = Math.min(2, Math.max(1, dpr || 1));
-    const safeScale = SlimeEngine.clampResolutionScale(resolutionScale);
-    const physW = Math.max(1, width * safeDpr * safeScale);
-    const physH = Math.max(1, height * safeDpr * safeScale);
-    const scaleCap = Math.min(1, MAX_SIM_WIDTH / physW, MAX_SIM_HEIGHT / physH);
-    return [
-      Math.max(128, Math.round(physW * scaleCap)),
-      Math.max(128, Math.round(physH * scaleCap)),
-    ];
-  }
-
+class SlimeWebGpuEngine extends CanvasKit.WebGPUAnimation<SavedSlimeState> {
   public static clampAgentCount(raw: unknown): number {
     const num = Number(raw);
     if (!Number.isFinite(num)) return DEFAULT_AGENT_COUNT;
@@ -1230,173 +844,287 @@ class SlimeEngine {
   }
 
   constructor() {
+    super({ maxGpuWidth: MAX_SIM_WIDTH, maxGpuHeight: MAX_SIM_HEIGHT, minGpuSize: 128, targetFps: 60 });
     this.food = new FoodScheduler();
     this.palette = new SlimePalette();
-    this.sampleReadbackBuf = new Float32Array(SAVED_AGENT_SAMPLES * 3);
+    this.simUniformData = new Float32Array(16);
+    this.displayUniformData = new Float32Array(28);
     this.samplePackBytes = new Uint8Array(SAVED_AGENT_SAMPLES * 4);
-    this.glCanvas = null;
-    this.gl = null;
-    this.ownsGlContext = false;
-    this.updateProg = null;
-    this.depositProg = null;
-    this.diffuseProg = null;
-    this.blitProg = null;
-    this.displayProg = null;
-    this.agentDrawProg = null;
-    this.quad = null;
-    this.agents = null;
-    this.trails = null;
-    this.readback = null;
+
+    this.updatePipeline = null;
+    this.applyDepositPipeline = null;
+    this.diffusePipeline = null;
+    this.blitPipeline = null;
+    this.displayPipeline = null;
+    this.agentDrawPipeline = null;
+
+    this.simUniformBuf = null;
+    this.displayUniformBuf = null;
+    this.agentBuf = null;
+    this.trailBufs = null;
+    this.depositBuf = null;
+    this.readbackBuf = null;
+
+    this.updateBGs = null;
+    this.applyDepositBGs = null;
+    this.diffuseBGs = null;
+    this.displayBGs = null;
+    this.agentDrawBG = null;
+
+    this.ping = 0;
     this.agentCount = DEFAULT_AGENT_COUNT;
     this.resolutionScale = DEFAULT_RESOLUTION_SCALE;
-    this.simW = 0;
-    this.simH = 0;
     this.currentDpr = 1;
     this.effectiveDpr = DEFAULT_RESOLUTION_SCALE;
     this.pendingPosOffsetX = 0;
     this.pendingPosOffsetY = 0;
-    this.failedResizeKey = '';
-    this.glFailed = false;
-    this.glRetries = 0;
-    this.glRetryAfter = 0;
-    this.stableFrames = 0;
-    this.frameAccum = 0;
-    this.hasRenderedFrame = false;
-    this.lastModeKey = '';
-    this.simTime = 0;
     this.pendingSavedState = null;
     this.cachedSavedState = null;
+    this.readbackInFlight = false;
     this.lastReadbackAt = -Infinity;
+    this.disposed = false;
   }
 
   protected food: FoodScheduler;
   protected palette: SlimePalette;
-  protected sampleReadbackBuf: Float32Array;
+  protected simUniformData: Float32Array;
+  protected displayUniformData: Float32Array;
   protected samplePackBytes: Uint8Array;
-  protected glCanvas: OffscreenCanvas | HTMLCanvasElement | null;
-  protected gl: WebGL2RenderingContext | null;
-  protected ownsGlContext: boolean;
-  protected updateProg: ShaderProgram | null;
-  protected depositProg: ShaderProgram | null;
-  protected diffuseProg: ShaderProgram | null;
-  protected blitProg: ShaderProgram | null;
-  protected displayProg: ShaderProgram | null;
-  protected agentDrawProg: ShaderProgram | null;
-  protected quad: FullscreenQuad | null;
-  protected agents: AgentPingPong | null;
-  protected trails: TrailPingPong | null;
-  protected readback: AsyncAgentReadback | null;
+
+  protected updatePipeline: any;
+  protected applyDepositPipeline: any;
+  protected diffusePipeline: any;
+  protected blitPipeline: any;
+  protected displayPipeline: any;
+  protected agentDrawPipeline: any;
+
+  protected simUniformBuf: any;
+  protected displayUniformBuf: any;
+  protected agentBuf: any;
+  protected trailBufs: [any, any] | null;
+  protected depositBuf: any;
+  protected readbackBuf: any;
+
+  protected updateBGs: [any, any] | null;
+  protected applyDepositBGs: [any, any] | null;
+  protected diffuseBGs: [any, any] | null;
+  protected displayBGs: [any, any] | null;
+  protected agentDrawBG: any;
+
+  protected ping: number;
   protected agentCount: number;
   protected resolutionScale: number;
-  protected simW: number;
-  protected simH: number;
   protected currentDpr: number;
   protected effectiveDpr: number;
   protected pendingPosOffsetX: number;
   protected pendingPosOffsetY: number;
-  protected failedResizeKey: string;
-  protected glFailed: boolean;
-  protected glRetries: number;
-  protected glRetryAfter: number;
-  protected stableFrames: number;
-  protected frameAccum: number;
-  protected hasRenderedFrame: boolean;
-  protected lastModeKey: string;
-  protected simTime: number;
   protected pendingSavedState: SavedSlimeState | null;
   protected cachedSavedState: SavedSlimeState | null;
+  protected readbackInFlight: boolean;
   protected lastReadbackAt: number;
+  protected disposed: boolean;
 
-  public setup(api: CanvasSetupApi<SavedSlimeState>): void {
-    this.simTime = api.time;
-    this.agentCount = SlimeEngine.clampAgentCount(api.params.agentCount);
-    this.resolutionScale = SlimeEngine.clampResolutionScale(api.params.resolutionScale);
-    this.pendingSavedState = AgentStateCodec.isValid(api.savedState) ? api.savedState : null;
-    this.cachedSavedState = this.pendingSavedState;
-    this.lastReadbackAt = -Infinity;
-    this.frameAccum = 0;
-    this.hasRenderedFrame = false;
-    this.lastModeKey = '';
-    this.ensureWebGl(api.canvas, api.gl ?? null, api.width, api.height, api.dpr, api.time);
-  }
+  protected override onGpuInit(w: number, h: number): void {
+    this.updatePipeline = this.createComputePipeline(UPDATE_AGENTS_WGSL, 'cs_update_agents');
+    this.applyDepositPipeline = this.createComputePipeline(APPLY_DEPOSIT_WGSL, 'cs_apply_deposit');
+    this.diffusePipeline = this.createComputePipeline(DIFFUSE_DECAY_WGSL, 'cs_diffuse_decay');
+    this.blitPipeline = this.createComputePipeline(BLIT_TRAIL_WGSL, 'cs_blit_trail');
+    this.displayPipeline = this.createRenderPipeline({
+      code: DISPLAY_WGSL,
+      vertexEntryPoint: 'vs_display',
+      fragmentEntryPoint: 'fs_display',
+    });
+    this.agentDrawPipeline = this.createRenderPipeline({
+      code: AGENT_DRAW_WGSL,
+      vertexEntryPoint: 'vs_agents',
+      fragmentEntryPoint: 'fs_agents',
+      topology: 'point-list',
+      blend: CanvasKit.GPUBlend.premultiplied,
+    });
 
-  public resize(api: CanvasResizeApi): void {
-    this.hasRenderedFrame = false;
-    this.ensureWebGl(api.canvas, api.gl ?? null, api.width, api.height, api.dpr, api.time);
-  }
+    this.simUniformBuf = this.createUniformBuffer(this.simUniformData.byteLength);
+    this.displayUniformBuf = this.createUniformBuffer(this.displayUniformData.byteLength);
+    this.readbackBuf = this.gpuDevice.createBuffer({
+      size: SAVED_AGENT_SAMPLES * 16,
+      usage: CanvasKit.GPUUsage.MAP_READ | CanvasKit.GPUUsage.COPY_DST,
+    });
 
-  public onParamsChange(api: CanvasParamsChangeApi): void {
-    this.setAgentCount(api.params.agentCount);
-    const nextScale = SlimeEngine.clampResolutionScale(api.params.resolutionScale);
-    if (nextScale !== this.resolutionScale) {
-      this.resolutionScale = nextScale;
-      this.hasRenderedFrame = false;
-      this.ensureWebGl(api.canvas, api.gl ?? null, api.width, api.height, api.dpr, api.time);
+    this.createTrailBuffers(w, h);
+
+    const restored = this.pendingSavedState
+      ? AgentStateCodec.buildFromSaved(this.pendingSavedState, w, h, this.agentCount)
+      : null;
+    const didRestore = restored !== null;
+    const initialAgents = restored
+      ?? AgentStateCodec.buildInitial(w, h, this.simTime, this.food, this.agentCount);
+    this.pendingSavedState = null;
+
+    this.createAgentBuffer(initialAgents);
+    this.rebuildBindGroups();
+
+    const warmSteps = didRestore ? RESTORE_PREWARM_STEPS : PREWARM_STEPS;
+    const warmDt = 0.025;
+    for (let s = 0; s < warmSteps; s++) {
+      const enc = this.gpuDevice.createCommandEncoder();
+      this.encodeSimulationStep(enc, warmDt, this.simTime + s * warmDt);
+      this.gpuDevice.queue.submit([enc.finish()]);
     }
   }
 
-  public saveState(): SavedSlimeState | undefined {
-    this.pollAsyncReadback();
+  protected override onGpuResize(oldW: number, oldH: number, newW: number, newH: number): void {
+    if (!this.gpuDevice || !this.trailBufs) return;
+
+    const oldTrail = this.trailBufs[this.ping];
+    const oldTrailOther = this.trailBufs[1 - this.ping];
+    const oldDeposit = this.depositBuf;
+
+    this.createTrailBuffers(newW, newH);
+    const newTrail = this.trailBufs[0];
+
+    this.simUniformData[0] = newW;
+    this.simUniformData[1] = newH;
+    this.simUniformData[14] = oldW;
+    this.simUniformData[15] = oldH;
+    this.gpuDevice.queue.writeBuffer(this.simUniformBuf, 0, this.simUniformData);
+
+    const blitBG = this.createBindGroup(this.blitPipeline, [this.simUniformBuf, oldTrail, newTrail]);
+    const enc = this.gpuDevice.createCommandEncoder();
+    const pass = enc.beginComputePass();
+    pass.setPipeline(this.blitPipeline);
+    pass.setBindGroup(0, blitBG);
+    pass.dispatchWorkgroups(
+      Math.ceil(newW / TILE_WORKGROUP_SIZE),
+      Math.ceil(newH / TILE_WORKGROUP_SIZE),
+    );
+    pass.end();
+    this.gpuDevice.queue.submit([enc.finish()]);
+
+    oldTrail.destroy();
+    oldTrailOther.destroy();
+    oldDeposit?.destroy();
+
+    this.pendingPosOffsetX += 0.5 * (newW - oldW);
+    this.pendingPosOffsetY += 0.5 * (newH - oldH);
+    this.rebuildBindGroups();
+  }
+
+  protected override onGpuRelease(): void {
+    this.simUniformBuf?.destroy();
+    this.displayUniformBuf?.destroy();
+    this.agentBuf?.destroy();
+    this.trailBufs?.[0]?.destroy();
+    this.trailBufs?.[1]?.destroy();
+    this.depositBuf?.destroy();
+    this.readbackBuf?.destroy();
+
+    this.updatePipeline = null;
+    this.applyDepositPipeline = null;
+    this.diffusePipeline = null;
+    this.blitPipeline = null;
+    this.displayPipeline = null;
+    this.agentDrawPipeline = null;
+    this.simUniformBuf = null;
+    this.displayUniformBuf = null;
+    this.agentBuf = null;
+    this.trailBufs = null;
+    this.depositBuf = null;
+    this.readbackBuf = null;
+    this.updateBGs = null;
+    this.applyDepositBGs = null;
+    this.diffuseBGs = null;
+    this.displayBGs = null;
+    this.agentDrawBG = null;
+    this.pendingPosOffsetX = 0;
+    this.pendingPosOffsetY = 0;
+    this.readbackInFlight = false;
+  }
+
+  public override setup(api: CanvasSetupApi<SavedSlimeState>): void {
+    super.setup(api);
+    this.disposed = false;
+    this.simTime = api.time;
+    this.agentCount = SlimeWebGpuEngine.clampAgentCount(api.params.agentCount);
+    this.resolutionScale = SlimeWebGpuEngine.clampResolutionScale(api.params.resolutionScale);
+    this.currentDpr = Math.min(2, Math.max(1, api.dpr || 1));
+    this.effectiveDpr = this.currentDpr * this.resolutionScale;
+    this.pendingSavedState = AgentStateCodec.isValid(api.savedState) ? api.savedState : null;
+    this.cachedSavedState = this.pendingSavedState;
+    this.lastReadbackAt = -Infinity;
+    this.ensureWebGpu(api.canvas, api.gpu, api.width, api.height, api.dpr, this.resolutionScale);
+  }
+
+  public override resize(_api: CanvasResizeApi): void {
+    // Physical swapchain + trail resize is debounced inside ensureWebGpu().
+  }
+
+  public override onParamsChange(api: CanvasParamsChangeApi): void {
+    this.setAgentCount(api.params.agentCount);
+    this.resolutionScale = SlimeWebGpuEngine.clampResolutionScale(api.params.resolutionScale);
+  }
+
+  public override saveState(): SavedSlimeState | undefined {
     return this.cachedSavedState ?? undefined;
   }
 
-  public render(frame: CanvasFrame): void {
-    const { canvas, ctx, gl: hostGl, width, height, dpr, dt, theme, params } = frame;
+  public override render(frame: CanvasFrame): void {
+    const { canvas, ctx, gpu, width, height, dpr, dt, theme, params } = frame;
+    const consumedDt = this.consumeFrameStep(dt, !this.hasRenderedFrame);
+    if (consumedDt === null) return;
+
     const speed = Number(params.speed ?? 1);
     const showAgents = params.showAgents !== false;
     const agentBrightness = Number(params.agentBrightness ?? 1);
     const isDark = theme.baseMode === 'dark';
     const accent = theme.accent || '';
+
     this.setAgentCount(params.agentCount);
-    this.resolutionScale = SlimeEngine.clampResolutionScale(params.resolutionScale);
+    this.resolutionScale = SlimeWebGpuEngine.clampResolutionScale(params.resolutionScale);
+    this.currentDpr = Math.min(2, Math.max(1, dpr || 1));
+    this.effectiveDpr = this.currentDpr * this.resolutionScale;
 
-    const modeKey = `${isDark ? 'd' : 'l'}|${accent}|${this.agentCount}|${this.resolutionScale}|${width}x${height}@${dpr}`;
-    const forceDraw = !this.hasRenderedFrame || dt <= 0 || modeKey !== this.lastModeKey;
-
-    let stepDt = 0;
-    if (dt > 0) {
-      this.frameAccum += dt;
-      if (!forceDraw && this.frameAccum < TARGET_FRAME_INTERVAL - 0.002) {
-        // Skip GPU work on intermediate ticks (e.g. 120Hz -> 30Hz); display keeps last frame.
-        return;
-      }
-      const consumed = Math.min(0.05, this.frameAccum);
-      this.simTime += consumed * speed;
-      stepDt = consumed * SIM_TIME_SCALE * speed;
-      this.frameAccum = Math.max(0, Math.min(this.frameAccum - TARGET_FRAME_INTERVAL, TARGET_FRAME_INTERVAL * 0.5));
+    const safeDt = consumedDt > 0 ? Math.min(0.05, consumedDt) : 0;
+    const stepDt = safeDt * SIM_TIME_SCALE * speed;
+    if (safeDt > 0) {
+      this.simTime += safeDt * speed;
     }
 
-    this.lastModeKey = modeKey;
-
-    if (this.ensureWebGl(canvas, hostGl ?? null, width, height, dpr, this.simTime) && this.glCanvas) {
-      this.pollAsyncReadback();
-
-      if (stepDt > 0) {
-        this.stepSimulation(stepDt, this.simTime);
-      }
-
+    if (this.ensureWebGpu(canvas, gpu, width, height, dpr, this.resolutionScale) && this.gpuDevice) {
       const colors = this.palette.resolve(accent, isDark);
-      this.drawFrame(isDark, colors, showAgents, agentBrightness);
-      this.maybeScheduleAsyncReadback();
+      const shouldReadback = this.shouldScheduleReadback();
 
-      // Only blit to 2D when running on a legacy 2D worker host instead of direct WebGL2.
-      if (this.ownsGlContext && ctx) {
-        ctx.clearRect(0, 0, width, height);
-        const safeDpr = Math.min(2, Math.max(1, dpr || 1));
-        const isExactPixelMatch = this.simW === Math.floor(width * safeDpr)
-          && this.simH === Math.floor(height * safeDpr);
-        ctx.imageSmoothingEnabled = !isExactPixelMatch;
-        ctx.drawImage(this.glCanvas, 0, 0, width, height);
+      const encoder = this.gpuDevice.createCommandEncoder();
+      if (stepDt > 0) {
+        this.encodeSimulationStep(encoder, stepDt, this.simTime);
+      }
+      this.encodeDisplayPass(encoder, isDark, colors, showAgents, agentBrightness);
+
+      let readbackInfo: {
+        sampleCount: number;
+        simW: number;
+        simH: number;
+        dpr: number;
+        offsetX: number;
+        offsetY: number;
+      } | null = null;
+      if (shouldReadback && this.agentBuf && this.readbackBuf) {
+        const sampleCount = Math.min(SAVED_AGENT_SAMPLES, this.agentCount);
+        encoder.copyBufferToBuffer(this.agentBuf, 0, this.readbackBuf, 0, sampleCount * 16);
+        readbackInfo = {
+          sampleCount,
+          simW: this.gpuW,
+          simH: this.gpuH,
+          dpr: this.currentDpr,
+          offsetX: this.pendingPosOffsetX,
+          offsetY: this.pendingPosOffsetY,
+        };
       }
 
+      this.gpuDevice.queue.submit([encoder.finish()]);
+
+      if (readbackInfo) {
+        this.startAsyncReadback(readbackInfo);
+      }
       this.hasRenderedFrame = true;
-      if (this.glRetries > 0) {
-        this.stableFrames++;
-        if (this.stableFrames >= 120) {
-          this.glRetries = 0;
-          this.stableFrames = 0;
-        }
-      }
       return;
     }
 
@@ -1407,17 +1135,11 @@ class SlimeEngine {
     this.hasRenderedFrame = true;
   }
 
-  public cleanup(): void {
-    this.simTime = 0;
-    this.releaseWebGl(true);
+  public override cleanup(): void {
+    this.disposed = true;
+    super.cleanup();
     this.agentCount = DEFAULT_AGENT_COUNT;
     this.resolutionScale = DEFAULT_RESOLUTION_SCALE;
-    this.glFailed = false;
-    this.glRetries = 0;
-    this.glRetryAfter = 0;
-    this.frameAccum = 0;
-    this.hasRenderedFrame = false;
-    this.lastModeKey = '';
     this.pendingSavedState = null;
     this.cachedSavedState = null;
     this.lastReadbackAt = -Infinity;
@@ -1426,385 +1148,230 @@ class SlimeEngine {
   }
 
   protected setAgentCount(raw: unknown): void {
-    const nextCount = SlimeEngine.clampAgentCount(raw);
+    const nextCount = SlimeWebGpuEngine.clampAgentCount(raw);
     if (nextCount === this.agentCount) return;
 
     this.agentCount = nextCount;
-    this.hasRenderedFrame = false;
-
-    if (!this.gl || !this.agents || this.gl.isContextLost() || this.simW < 128 || this.simH < 128) {
+    if (!this.gpuDevice || !this.trailBufs || this.gpuW < 128 || this.gpuH < 128) {
       return;
     }
 
-    const snapshot = this.captureAgentStateSync();
-    const resizedAgents = snapshot
-      ? AgentStateCodec.buildFromSaved(snapshot, this.simW, this.simH, nextCount)
+    const restored = this.cachedSavedState
+      ? AgentStateCodec.buildFromSaved(this.cachedSavedState, this.gpuW, this.gpuH, nextCount)
       : null;
-    const data = resizedAgents
-      ?? AgentStateCodec.buildInitial(this.simW, this.simH, this.simTime, this.food, nextCount);
-    const replacement = AgentPingPong.create(this.gl, data);
-    if (!replacement) return;
+    const data = restored
+      ?? AgentStateCodec.buildInitial(this.gpuW, this.gpuH, this.simTime, this.food, nextCount);
 
-    this.agents.dispose();
-    this.agents = replacement;
+    this.createAgentBuffer(data);
     this.pendingPosOffsetX = 0;
     this.pendingPosOffsetY = 0;
+    this.rebuildBindGroups();
   }
 
-  protected ensureWebGl(
-    hostCanvas: OffscreenCanvas | HTMLCanvasElement,
-    hostGl: WebGL2RenderingContext | null,
-    width: number,
-    height: number,
-    dpr: number,
-    time: number,
-  ): boolean {
-    if (this.glFailed) return false;
-    if (!hostGl && typeof OffscreenCanvas !== 'function') return false;
-
-    this.currentDpr = Math.min(2, Math.max(1, dpr || 1));
-    this.effectiveDpr = this.currentDpr * this.resolutionScale;
-    const [targetW, targetH] = SlimeEngine.computeSimSize(width, height, this.currentDpr, this.resolutionScale);
-
-    if (this.gl && this.glCanvas && this.trails && this.blitProg && this.quad && this.displayProg) {
-      if (this.gl.isContextLost()) {
-        this.releaseWebGl(false);
-        this.glRetries++;
-        if (this.glRetries > 4) {
-          this.glFailed = true;
-        } else {
-          this.glRetryAfter = performance.now() + 500 * this.glRetries;
-        }
-        return false;
-      }
-
-      if (targetW !== this.simW || targetH !== this.simH) {
-        const resizeKey = `${targetW}x${targetH}`;
-        if (resizeKey !== this.failedResizeKey) {
-          if (this.trails.resize(targetW, targetH, this.blitProg, this.quad)) {
-            this.pendingPosOffsetX += 0.5 * (targetW - this.simW);
-            this.pendingPosOffsetY += 0.5 * (targetH - this.simH);
-            this.simW = targetW;
-            this.simH = targetH;
-            this.glCanvas.width = targetW;
-            this.glCanvas.height = targetH;
-            this.failedResizeKey = '';
-          } else {
-            this.failedResizeKey = resizeKey;
-          }
-        }
-      }
-      return true;
-    }
-
-    if (this.glRetryAfter > 0 && performance.now() < this.glRetryAfter) return false;
-
-    let context: WebGL2RenderingContext | null = null;
-    let ownsContext = false;
-    try {
-      this.simW = targetW;
-      this.simH = targetH;
-      if (hostGl && !hostGl.isContextLost()) {
-        this.glCanvas = hostCanvas;
-        this.glCanvas.width = this.simW;
-        this.glCanvas.height = this.simH;
-        context = hostGl;
-        ownsContext = false;
-      } else {
-        this.glCanvas = new OffscreenCanvas(this.simW, this.simH);
-        const attrs: WebGLContextAttributes = {
-          alpha: true,
-          antialias: false,
-          depth: false,
-          stencil: false,
-          premultipliedAlpha: true,
-          preserveDrawingBuffer: false,
-          powerPreference: 'default',
-        };
-        context = this.glCanvas.getContext('webgl2', attrs) as WebGL2RenderingContext | null;
-        ownsContext = true;
-      }
-      this.ownsGlContext = ownsContext;
-      if (!context || context.isContextLost()) {
-        this.glFailed = true;
-        this.glCanvas = null;
-        return false;
-      }
-
-      this.gl = context;
-      this.trails = TrailPingPong.create(context, this.simW, this.simH);
-      this.updateProg = CanvasKit.ShaderProgram.create(context, UPDATE_VS, DUMMY_FS, ['vPos', 'vAngle']);
-      this.depositProg = CanvasKit.ShaderProgram.create(context, DEPOSIT_VS, DEPOSIT_FS);
-      this.diffuseProg = CanvasKit.ShaderProgram.create(context, QUAD_VS, DIFFUSE_FS);
-      this.blitProg = CanvasKit.ShaderProgram.create(context, QUAD_VS, BLIT_FS);
-      this.displayProg = CanvasKit.ShaderProgram.create(context, QUAD_VS, DISPLAY_FS);
-      this.agentDrawProg = CanvasKit.ShaderProgram.create(context, DEPOSIT_VS, AGENT_DRAW_FS);
-      this.quad = CanvasKit.FullscreenQuad.create(context);
-
-      const restoredAgents = this.pendingSavedState
-        ? AgentStateCodec.buildFromSaved(this.pendingSavedState, this.simW, this.simH, this.agentCount)
-        : null;
-      const didRestore = restoredAgents !== null;
-      const initialAgents = restoredAgents
-        ?? AgentStateCodec.buildInitial(this.simW, this.simH, time, this.food, this.agentCount);
-      this.pendingSavedState = null;
-
-      this.agents = AgentPingPong.create(context, initialAgents);
-      this.readback = AsyncAgentReadback.create(context);
-
-      if (
-        !this.trails || !this.quad || !this.agents
-        || !this.updateProg || !this.depositProg || !this.diffuseProg
-        || !this.blitProg || !this.displayProg || !this.agentDrawProg
-      ) {
-        this.releaseWebGl(true);
-        this.glFailed = true;
-        return false;
-      }
-
-      // Pre-warm briefly: on reload restore, rebuild trails along the restored veins immediately;
-      // on fresh start, sprout initial emerging tendrils from the starting point.
-      const warmSteps = didRestore ? RESTORE_PREWARM_STEPS : PREWARM_STEPS;
-      const warmDt = 0.025;
-      for (let s = 0; s < warmSteps; s++) {
-        this.stepSimulation(warmDt, time + s * warmDt);
-      }
-
-      this.glRetryAfter = 0;
-      this.stableFrames = 0;
-      this.hasRenderedFrame = false;
-      return true;
-    } catch {
-      if (ownsContext) {
-        context?.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-      this.releaseWebGl(false);
-      this.glFailed = true;
-      return false;
-    }
+  protected createTrailBuffers(w: number, h: number): void {
+    const byteSize = w * h * 4;
+    this.trailBufs = [
+      this.createStorageBuffer(byteSize),
+      this.createStorageBuffer(byteSize),
+    ];
+    this.depositBuf = this.createStorageBuffer(byteSize);
+    this.ping = 0;
   }
 
-  protected stepSimulation(dt: number, time: number): void {
-    const gl = this.gl;
-    const agents = this.agents;
-    const trails = this.trails;
-    const updateProg = this.updateProg;
-    const depositProg = this.depositProg;
-    const diffuseProg = this.diffuseProg;
-    const quad = this.quad;
-    if (!gl || !agents || !trails || !updateProg || !depositProg || !diffuseProg || !quad) {
-      return;
-    }
+  protected createAgentBuffer(data: Float32Array): void {
+    this.agentBuf?.destroy();
+    this.agentBuf = this.createStorageBuffer(data, CanvasKit.GPUUsage.COPY_SRC);
+  }
 
-    const [foodX, foodY, foodEnergy] = this.food.current(time, this.simW / Math.max(1, this.simH));
+  protected rebuildBindGroups(): void {
+    if (!this.gpuDevice || !this.trailBufs || !this.depositBuf || !this.agentBuf) return;
+    const [t0, t1] = this.trailBufs;
 
-    // Pass 1: Update agents via Transform Feedback.
-    updateProg.use();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, trails.currentTex);
-    updateProg.set1i('uTrailMap', 0);
-    updateProg.set2f('uSimSize', this.simW, this.simH);
-    updateProg.set2f('uPosOffset', this.pendingPosOffsetX, this.pendingPosOffsetY);
-    updateProg.set1f('uDpr', this.effectiveDpr);
-    updateProg.set1f('uDt', dt);
-    updateProg.set1f('uTime', time);
-    updateProg.set2f('uFoodPos', foodX, foodY);
-    updateProg.set1f('uFoodStrength', foodEnergy);
+    this.updateBGs = [
+      this.createBindGroup(this.updatePipeline, [this.simUniformBuf, this.agentBuf, t0, this.depositBuf]),
+      this.createBindGroup(this.updatePipeline, [this.simUniformBuf, this.agentBuf, t1, this.depositBuf]),
+    ];
+    this.applyDepositBGs = [
+      this.createBindGroup(this.applyDepositPipeline, [this.simUniformBuf, t0, this.depositBuf]),
+      this.createBindGroup(this.applyDepositPipeline, [this.simUniformBuf, t1, this.depositBuf]),
+    ];
+    this.diffuseBGs = [
+      this.createBindGroup(this.diffusePipeline, [this.simUniformBuf, t0, t1]),
+      this.createBindGroup(this.diffusePipeline, [this.simUniformBuf, t1, t0]),
+    ];
+    this.displayBGs = [
+      this.createBindGroup(this.displayPipeline, [this.displayUniformBuf, t0]),
+      this.createBindGroup(this.displayPipeline, [this.displayUniformBuf, t1]),
+    ];
+    this.agentDrawBG = this.createBindGroup(this.agentDrawPipeline, [this.displayUniformBuf, this.agentBuf]);
+  }
 
-    gl.bindVertexArray(agents.currentVao);
-    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, agents.transformFeedback);
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, agents.nextBuffer);
-    gl.enable(gl.RASTERIZER_DISCARD);
-    gl.beginTransformFeedback(gl.POINTS);
-    gl.drawArrays(gl.POINTS, 0, agents.count);
-    gl.endTransformFeedback();
-    gl.disable(gl.RASTERIZER_DISCARD);
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
-    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
-    gl.bindVertexArray(null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
+  protected encodeSimulationStep(encoder: any, dt: number, time: number): void {
+    if (!this.updateBGs || !this.applyDepositBGs || !this.diffuseBGs) return;
 
-    this.pendingPosOffsetX = 0;
-    this.pendingPosOffsetY = 0;
-    agents.swap();
-
-    // Pass 2: Deposit updated agents onto current trail map with additive blending.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, trails.currentFbo);
-    gl.viewport(0, 0, this.simW, this.simH);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    depositProg.use();
-    // Keep deposit intensity scaled to effective DPR so trails stay bright and connected at any scale.
+    const [foodX, foodY, foodEnergy] = this.food.current(time, this.gpuW / Math.max(1, this.gpuH));
     const dprDensityScale = this.effectiveDpr > 1.5 ? 2.45 : Math.max(0.6, this.effectiveDpr * 1.15);
-    depositProg.set2f('uSimSize', this.simW, this.simH);
-    depositProg.set2f('uPosOffset', 0, 0);
-    depositProg.set1f('uDepositAmount', Math.min(0.48, 2.2 * dprDensityScale * dt));
-    gl.bindVertexArray(agents.currentVao);
-    gl.drawArrays(gl.POINTS, 0, agents.count);
-    gl.bindVertexArray(null);
-    gl.disable(gl.BLEND);
+    const depositAmount = Math.min(0.48, 2.2 * dprDensityScale * dt);
 
-    // Pass 3: Tight physical-pixel diffusion (still ~1 CSS px at dpr=2) keeps Retina veins crisp and bright.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, trails.nextFbo);
-    gl.viewport(0, 0, this.simW, this.simH);
-    diffuseProg.use();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, trails.currentTex);
-    diffuseProg.set1i('uTrailMap', 0);
-    diffuseProg.set2f('uSimSize', this.simW, this.simH);
-    diffuseProg.set1f('uDt', dt);
-    diffuseProg.set1f('uDiffuseRate', 1.85);
-    diffuseProg.set1f('uDecayRate', 0.42);
-    diffuseProg.set1f('uDitherDecay', trails.useHalfFloat ? 0.0 : 1.0);
-    diffuseProg.set1f('uTime', time);
+    const u = this.simUniformData;
+    u[0] = this.gpuW;
+    u[1] = this.gpuH;
+    u[2] = this.pendingPosOffsetX;
+    u[3] = this.pendingPosOffsetY;
+    u[4] = dt;
+    u[5] = time;
+    u[6] = this.effectiveDpr;
+    u[7] = depositAmount;
+    u[8] = foodX;
+    u[9] = foodY;
+    u[10] = foodEnergy;
+    u[11] = this.agentCount;
+    u[12] = 1.85; // diffuseRate
+    u[13] = 0.42; // decayRate
+    u[14] = this.gpuW;
+    u[15] = this.gpuH;
+    this.gpuDevice.queue.writeBuffer(this.simUniformBuf, 0, u);
 
-    quad.draw();
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.pendingPosOffsetX = 0;
+    this.pendingPosOffsetY = 0;
 
-    trails.swap();
+    const wgX = Math.ceil(this.gpuW / TILE_WORKGROUP_SIZE);
+    const wgY = Math.ceil(this.gpuH / TILE_WORKGROUP_SIZE);
+
+    const p1 = encoder.beginComputePass();
+    p1.setPipeline(this.updatePipeline);
+    p1.setBindGroup(0, this.updateBGs[this.ping]);
+    p1.dispatchWorkgroups(Math.ceil(this.agentCount / AGENT_WORKGROUP_SIZE));
+    p1.end();
+
+    const p2 = encoder.beginComputePass();
+    p2.setPipeline(this.applyDepositPipeline);
+    p2.setBindGroup(0, this.applyDepositBGs[this.ping]);
+    p2.dispatchWorkgroups(wgX, wgY);
+    p2.end();
+
+    const p3 = encoder.beginComputePass();
+    p3.setPipeline(this.diffusePipeline);
+    p3.setBindGroup(0, this.diffuseBGs[this.ping]);
+    p3.dispatchWorkgroups(wgX, wgY);
+    p3.end();
+
+    this.ping = 1 - this.ping;
   }
 
-  protected drawFrame(
+  protected encodeDisplayPass(
+    encoder: any,
     isDark: boolean,
     colors: SlimeColorSet,
     showAgents: boolean,
     agentBrightness: number,
   ): void {
-    const gl = this.gl;
-    const trails = this.trails;
-    const displayProg = this.displayProg;
-    const quad = this.quad;
-    if (!gl || !trails || !displayProg || !quad) return;
+    if (!this.displayBGs) return;
 
-    const [foodX, foodY, foodEnergy] = this.food.current(this.simTime, this.simW / Math.max(1, this.simH));
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.simW, this.simH);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    displayProg.use();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, trails.currentTex);
-    displayProg.set1i('uTrailMap', 0);
-    displayProg.set2f('uSimSize', this.simW, this.simH);
-    displayProg.set1f('uDpr', this.effectiveDpr);
-    displayProg.set1f('uIsDark', isDark ? 1.0 : 0.0);
-    displayProg.set2f('uFoodPos', foodX, foodY);
-    displayProg.set1f('uFoodEnergy', foodEnergy);
-    displayProg.set1f('uTime', this.simTime);
-    displayProg.set3f('uSlimeDeep', colors.deep[0], colors.deep[1], colors.deep[2]);
-    displayProg.set3f('uSlimeMid', colors.mid[0], colors.mid[1], colors.mid[2]);
-    displayProg.set3f('uSlimeCore', colors.core[0], colors.core[1], colors.core[2]);
-
-    quad.draw();
-    gl.bindTexture(gl.TEXTURE_2D, null);
-
-    // Pass 5: Crisp 1-physical-pixel live agent points give Retina-sharp microscopic detail.
-    if (showAgents && this.agentDrawProg && this.agents) {
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      this.agentDrawProg.use();
-      this.agentDrawProg.set2f('uSimSize', this.simW, this.simH);
-      this.agentDrawProg.set2f('uPosOffset', this.pendingPosOffsetX, this.pendingPosOffsetY);
-      this.agentDrawProg.set3f('uAgentColor', colors.agent[0], colors.agent[1], colors.agent[2]);
-      this.agentDrawProg.set1f('uAgentAlpha', Math.min(1, (isDark ? 0.34 : 0.22) * agentBrightness));
-      gl.bindVertexArray(this.agents.currentVao);
-      gl.drawArrays(gl.POINTS, 0, this.agents.count);
-      gl.bindVertexArray(null);
-      gl.disable(gl.BLEND);
-    }
-  }
-
-  protected maybeScheduleAsyncReadback(): void {
-    if (!this.gl || !this.agents || !this.readback || this.readback.isPending) return;
-    if (this.gl.isContextLost() || this.simW < 128 || this.simH < 128) return;
-    const now = performance.now();
-    if (this.cachedSavedState && (now - this.lastReadbackAt) < STATE_READBACK_INTERVAL_MS) return;
-
-    this.readback.begin(
-      this.agents.currentBuffer,
-      this.agents.count,
-      this.simW,
-      this.simH,
-      this.currentDpr,
-      this.pendingPosOffsetX,
-      this.pendingPosOffsetY,
+    const [foodX, foodY, foodEnergy] = this.food.current(
+      this.simTime,
+      this.gpuW / Math.max(1, this.gpuH),
     );
+    const agentAlpha = Math.min(1, (isDark ? 0.34 : 0.22) * agentBrightness);
+
+    const d = this.displayUniformData;
+    d[0] = this.gpuW;
+    d[1] = this.gpuH;
+    d[2] = this.effectiveDpr;
+    d[3] = isDark ? 1.0 : 0.0;
+    d[4] = foodX;
+    d[5] = foodY;
+    d[6] = foodEnergy;
+    d[7] = this.simTime;
+    d[8] = colors.deep[0];
+    d[9] = colors.deep[1];
+    d[10] = colors.deep[2];
+    d[11] = 0;
+    d[12] = colors.mid[0];
+    d[13] = colors.mid[1];
+    d[14] = colors.mid[2];
+    d[15] = 0;
+    d[16] = colors.core[0];
+    d[17] = colors.core[1];
+    d[18] = colors.core[2];
+    d[19] = 0;
+    d[20] = colors.agent[0];
+    d[21] = colors.agent[1];
+    d[22] = colors.agent[2];
+    d[23] = agentAlpha;
+    d[24] = this.pendingPosOffsetX;
+    d[25] = this.pendingPosOffsetY;
+    d[26] = 0;
+    d[27] = 0;
+    this.gpuDevice.queue.writeBuffer(this.displayUniformBuf, 0, d);
+
+    const pass = this.beginRenderPass(encoder, [0, 0, 0, 0]);
+    if (!pass) return;
+    pass.setPipeline(this.displayPipeline);
+    pass.setBindGroup(0, this.displayBGs[this.ping]);
+    pass.draw(3);
+
+    if (showAgents && this.agentDrawPipeline && this.agentDrawBG) {
+      pass.setPipeline(this.agentDrawPipeline);
+      pass.setBindGroup(0, this.agentDrawBG);
+      pass.draw(this.agentCount);
+    }
+
+    pass.end();
   }
 
-  protected pollAsyncReadback(): void {
-    if (!this.readback || !this.readback.isPending) return;
-    const snapshot = this.readback.poll(this.sampleReadbackBuf, this.samplePackBytes);
-    if (snapshot) {
-      this.cachedSavedState = snapshot;
-      this.lastReadbackAt = performance.now();
-    }
+  protected shouldScheduleReadback(): boolean {
+    if (this.readbackInFlight || !this.readbackBuf || !this.agentBuf) return false;
+    if (this.gpuW < 128 || this.gpuH < 128) return false;
+    const now = performance.now();
+    return !this.cachedSavedState || (now - this.lastReadbackAt) >= STATE_READBACK_INTERVAL_MS;
   }
 
-  protected captureAgentStateSync(): SavedSlimeState | null {
-    if (!this.gl || !this.agents || this.gl.isContextLost() || this.simW < 128 || this.simH < 128) {
-      return this.cachedSavedState;
-    }
-
-    try {
-      const sampleCount = this.agents.readSample(this.sampleReadbackBuf);
-      this.cachedSavedState = AgentStateCodec.pack(
-        this.sampleReadbackBuf,
-        sampleCount,
-        this.simW,
-        this.simH,
-        this.currentDpr,
-        this.pendingPosOffsetX,
-        this.pendingPosOffsetY,
-        this.samplePackBytes,
-      );
-      this.lastReadbackAt = performance.now();
-      return this.cachedSavedState;
-    } catch {
-      try {
-        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, null);
-      } catch {
-        // Ignore bind cleanup errors on lost context.
-      }
-      return this.cachedSavedState;
-    }
-  }
-
-  protected releaseWebGl(loseContext: boolean): void {
-    this.updateProg?.dispose();
-    this.depositProg?.dispose();
-    this.diffuseProg?.dispose();
-    this.blitProg?.dispose();
-    this.displayProg?.dispose();
-    this.agentDrawProg?.dispose();
-    this.quad?.dispose();
-    this.agents?.dispose();
-    this.trails?.dispose();
-    this.readback?.dispose();
-
-    if (loseContext && this.ownsGlContext && this.gl && !this.gl.isContextLost()) {
-      this.gl.getExtension('WEBGL_lose_context')?.loseContext();
-    }
-
-    this.gl = null;
-    this.glCanvas = null;
-    this.ownsGlContext = false;
-    this.updateProg = null;
-    this.depositProg = null;
-    this.diffuseProg = null;
-    this.blitProg = null;
-    this.displayProg = null;
-    this.agentDrawProg = null;
-    this.quad = null;
-    this.agents = null;
-    this.trails = null;
-    this.readback = null;
-    this.simW = 0;
-    this.simH = 0;
-    this.pendingPosOffsetX = 0;
-    this.pendingPosOffsetY = 0;
-    this.failedResizeKey = '';
-    this.stableFrames = 0;
+  protected startAsyncReadback(info: {
+    sampleCount: number;
+    simW: number;
+    simH: number;
+    dpr: number;
+    offsetX: number;
+    offsetY: number;
+  }): void {
+    const buf = this.readbackBuf;
+    if (!buf) return;
+    this.readbackInFlight = true;
+    buf.mapAsync(CanvasKit.GPUUsage.MAP_READ, 0, info.sampleCount * 16).then(
+      () => {
+        try {
+          if (this.disposed || this.readbackBuf !== buf) {
+            try {
+              buf.unmap();
+            } catch {
+              // Ignore unmap on destroyed buffer.
+            }
+            return;
+          }
+          const mapped = new Float32Array(buf.getMappedRange(0, info.sampleCount * 16));
+          this.cachedSavedState = AgentStateCodec.pack(
+            mapped,
+            info.sampleCount,
+            info.simW,
+            info.simH,
+            info.dpr,
+            info.offsetX,
+            info.offsetY,
+            this.samplePackBytes,
+          );
+          this.lastReadbackAt = performance.now();
+          buf.unmap();
+        } catch {
+          // Ignore readback errors during device loss or teardown.
+        } finally {
+          this.readbackInFlight = false;
+        }
+      },
+      () => {
+        this.readbackInFlight = false;
+      },
+    );
   }
 
   protected renderFallback2D(
@@ -1839,7 +1406,7 @@ class SlimeEngine {
   }
 }
 
-const engine = new SlimeEngine();
+const engine = new SlimeWebGpuEngine();
 
 export function setup(api: CanvasSetupApi<SavedSlimeState>): void {
   engine.setup(api);

@@ -9,6 +9,7 @@ import {
 	getBuiltInAnimation
 } from "./animations.js";
 import { extractCanvasParameters } from "./canvas-parameters.js";
+import { buildCanvasWorkerSource } from "./canvas-worker-source.js";
 
 const animationsDir = resolve(import.meta.dirname, "../../animations");
 
@@ -17,8 +18,8 @@ function readNormalized(fileName: string): string {
 }
 
 describe("Built-in animations (./animations)", () => {
-	it("exports all 5 built-in animations directly from theme-studio/animations/", () => {
-		expect(BUILT_IN_ANIMATIONS).toHaveLength(5);
+	it("exports all 6 built-in animations directly from theme-studio/animations/", () => {
+		expect(BUILT_IN_ANIMATIONS).toHaveLength(6);
 		expect(DEFAULT_ANIMATION_SLUG).toBe("constellation-mesh");
 
 		const slugs = BUILT_IN_ANIMATIONS.map((item) => item.slug);
@@ -27,7 +28,8 @@ describe("Built-in animations (./animations)", () => {
 			"milky-way-constellations",
 			"topographic-contours",
 			"slime-simulation",
-			"solar-system"
+			"solar-system",
+			"supernova-clash"
 		]);
 
 		for (const animation of BUILT_IN_ANIMATIONS) {
@@ -40,12 +42,13 @@ describe("Built-in animations (./animations)", () => {
 		}
 	});
 
-	it("reports accurate 2d and webgl2 context types for each built-in animation", () => {
-		expect(BUILT_IN_ANIMATIONS_BY_SLUG["constellation-mesh"].contextType).toBe("2d");
-		expect(BUILT_IN_ANIMATIONS_BY_SLUG["milky-way-constellations"].contextType).toBe("2d");
-		expect(BUILT_IN_ANIMATIONS_BY_SLUG["topographic-contours"].contextType).toBe("webgl2");
-		expect(BUILT_IN_ANIMATIONS_BY_SLUG["slime-simulation"].contextType).toBe("webgl2");
+	it("reports accurate 2d, webgl2, and webgpu context types for each built-in animation", () => {
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["constellation-mesh"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["milky-way-constellations"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["topographic-contours"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["slime-simulation"].contextType).toBe("webgpu");
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["solar-system"].contextType).toBe("2d");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["supernova-clash"].contextType).toBe("webgpu");
 	});
 
 	it("returns undefined for unknown animation slugs and Object.prototype keys", () => {
@@ -67,5 +70,19 @@ describe("Built-in animations (./animations)", () => {
 			expect(params).not.toBeNull();
 			expect(params!.length).toBeGreaterThan(0);
 		}
+	});
+
+	it("exposes supernova-clash tuning parameters and builds a valid worker bundle", () => {
+		const supernova = BUILT_IN_ANIMATIONS_BY_SLUG["supernova-clash"];
+		const params = extractCanvasParameters(supernova.sourceTs);
+		expect(params?.map((p) => p.key)).toEqual([
+			"speed",
+			"variability",
+			"starDensity",
+			"planetDensity"
+		]);
+		const workerSource = buildCanvasWorkerSource(supernova.sourceTs);
+		expect(workerSource).toContain("SupernovaClashAnimation");
+		expect(workerSource).toContain("resolveWaveCollisions");
 	});
 });

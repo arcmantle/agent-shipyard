@@ -1,163 +1,184 @@
 // Canvas Animation Script (TypeScript)
-// Slow, living topographic elevation contours rendered with direct WebGL2
+// Slow, living topographic elevation contours rendered with native WebGPU WGSL
 // domain-warped FBM isolines, subtle shaded bands, and gentle pointer ripples.
 
-export const contextType: CanvasContextType = 'webgl2';
+export const contextType: CanvasContextType = 'webgpu';
 
 export const parameters: CanvasParameters = {
   speed: { type: 'number', label: 'Drift Speed', default: 1, min: 0.2, max: 3, step: 0.1 },
-  resolutionScale: { type: 'number', label: 'Resolution Scale', default: 0.75, min: 0.35, max: 1, step: 0.05 },
+  resolutionScale: { type: 'number', label: 'Resolution Scale', default: 0.85, min: 0.35, max: 1, step: 0.05 },
   mouseInteraction: { type: 'boolean', label: 'Mouse Interaction', default: false },
 };
 
-const FRAGMENT_SHADER_SRC = `#version 300 es
-precision highp float;
+const SHADER_WGSL = `
+struct Uniforms {
+  resTime: vec4<f32>,     // xy = resolution, z = time, w = isDark
+  ptrInfo: vec4<f32>,     // xy = pointer (0..1), z = pointerActive
+  colorBg: vec4<f32>,
+  colorDeep: vec4<f32>,
+  colorAccent: vec4<f32>,
+  colorComp: vec4<f32>,
+  colorCrest: vec4<f32>,
+};
 
-uniform vec2 uResolution;
-uniform float uTime;
-uniform vec2 uPointer;
-uniform float uPointerActive;
-uniform float uIsDark;
-uniform vec3 uColorBg;
-uniform vec3 uColorDeep;
-uniform vec3 uColorAccent;
-uniform vec3 uColorComp;
-uniform vec3 uColorCrest;
+@group(0) @binding(0) var<uniform> u: Uniforms;
 
-out vec4 outColor;
-
-vec2 hash2(vec2 p) {
-  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+fn hash2(pIn: vec2<f32>) -> vec2<f32> {
+  let p = vec2<f32>(
+    dot(pIn, vec2<f32>(127.1, 311.7)),
+    dot(pIn, vec2<f32>(269.5, 183.3)),
+  );
   return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
 }
 
-// Smooth 2D gradient noise
-float gnoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+fn gnoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 
-  float a = dot(hash2(i + vec2(0.0, 0.0)), f - vec2(0.0, 0.0));
-  float b = dot(hash2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
-  float c = dot(hash2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
-  float d = dot(hash2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+  let a = dot(hash2(i + vec2<f32>(0.0, 0.0)), f - vec2<f32>(0.0, 0.0));
+  let b = dot(hash2(i + vec2<f32>(1.0, 0.0)), f - vec2<f32>(1.0, 0.0));
+  let c = dot(hash2(i + vec2<f32>(0.0, 1.0)), f - vec2<f32>(0.0, 1.0));
+  let d = dot(hash2(i + vec2<f32>(1.0, 1.0)), f - vec2<f32>(1.0, 1.0));
 
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
 }
 
-const mat2 ROT = mat2(0.80, -0.60, 0.60, 0.80);
+fn rot2(p: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(0.80 * p.x + 0.60 * p.y, -0.60 * p.x + 0.80 * p.y);
+}
 
-float fbmWarp(vec2 p) {
-  float value = 0.0;
-  float amp = 0.54;
-  for (int i = 0; i < 3; i++) {
-    value += amp * gnoise(p);
-    p = ROT * p * 1.92 + vec2(1.7, 9.2);
-    amp *= 0.5;
+fn fbmWarp(pIn: vec2<f32>) -> f32 {
+  var p = pIn;
+  var value: f32 = 0.0;
+  var amp: f32 = 0.54;
+  for (var i: i32 = 0; i < 3; i = i + 1) {
+    value = value + amp * gnoise(p);
+    p = rot2(p) * 1.92 + vec2<f32>(1.7, 9.2);
+    amp = amp * 0.5;
   }
   return value;
 }
 
-float fbm(vec2 p) {
-  float value = 0.0;
-  float amp = 0.52;
-  for (int i = 0; i < 4; i++) {
-    value += amp * gnoise(p);
-    p = ROT * p * 1.92 + vec2(1.7, 9.2);
-    amp *= 0.5;
+fn fbm(pIn: vec2<f32>) -> f32 {
+  var p = pIn;
+  var value: f32 = 0.0;
+  var amp: f32 = 0.52;
+  for (var i: i32 = 0; i < 4; i = i + 1) {
+    value = value + amp * gnoise(p);
+    p = rot2(p) * 1.92 + vec2<f32>(1.7, 9.2);
+    amp = amp * 0.5;
   }
   return value;
 }
 
-void main() {
-  float minDim = min(uResolution.x, uResolution.y);
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / minDim;
+@fragment
+fn fs_main(@builtin(position) fragCoord: vec4<f32>) -> @location(0) vec4<f32> {
+  let res = u.resTime.xy;
+  let minDim = min(res.x, res.y);
+  let uv = (fragCoord.xy - 0.5 * res) / minDim;
 
   // Slow, endless nautical chart drift
-  float t = uTime * 0.038;
-  vec2 p = uv * 2.15 + vec2(t * 0.9, -t * 0.55);
+  let t = u.resTime.z * 0.038;
+  let p = uv * 2.15 + vec2<f32>(t * 0.9, t * 0.55);
 
   // Gentle 3-octave domain warp so elevation ridges curve organically
-  vec2 warp = vec2(
-    fbmWarp(p * 0.72 + vec2(0.0, t * 0.45)),
-    fbmWarp(p * 0.72 + vec2(5.2, -t * 0.35))
+  let warp = vec2<f32>(
+    fbmWarp(p * 0.72 + vec2<f32>(0.0, t * 0.45)),
+    fbmWarp(p * 0.72 + vec2<f32>(5.2, -t * 0.35)),
   );
-  float h = fbm(p + warp * 0.68);
+  var h = fbm(p + warp * 0.68);
 
-  // Subtle elevation swell under the pointer
-  if (uPointerActive > 0.01) {
-    vec2 ptrUv = (uPointer - 0.5) * (uResolution / minDim);
-    ptrUv.y = -ptrUv.y;
-    float pd = length(uv - ptrUv);
-    h += exp(-pd * pd * 7.5) * 0.16 * uPointerActive;
+  // Subtle elevation swell under the pointer (top-left origin matches pointer directly)
+  let ptrActive = u.ptrInfo.z;
+  if (ptrActive > 0.01) {
+    let ptrUv = (u.ptrInfo.xy - 0.5) * (res / minDim);
+    let pd = length(uv - ptrUv);
+    h = h + exp(-pd * pd * 7.5) * 0.16 * ptrActive;
   }
 
   // Screen-space derivative anti-aliased major & minor topographic isolines
-  float minorFreq = 18.0;
-  float majorFreq = 4.5;
+  let minorFreq: f32 = 18.0;
+  let majorFreq: f32 = 4.5;
 
-  float mVal = h * minorFreq;
-  float mDist = abs(fract(mVal - 0.5) - 0.5) / max(fwidth(mVal), 1e-4);
-  float minorLine = 1.0 - smoothstep(0.55, 1.55, mDist);
+  let mVal = h * minorFreq;
+  let mDist = abs(fract(mVal - 0.5) - 0.5) / max(fwidth(mVal), 1e-4);
+  let minorLine = 1.0 - smoothstep(0.55, 1.55, mDist);
 
-  float MVal = h * majorFreq;
-  float MDist = abs(fract(MVal - 0.5) - 0.5) / max(fwidth(MVal), 1e-4);
-  float majorLine = 1.0 - smoothstep(0.65, 1.85, MDist);
+  let MVal = h * majorFreq;
+  let MDist = abs(fract(MVal - 0.5) - 0.5) / max(fwidth(MVal), 1e-4);
+  let majorLine = 1.0 - smoothstep(0.65, 1.85, MDist);
 
   // Soft terraced elevation shading between contours
-  float elev = clamp(h * 0.85 + 0.52, 0.0, 1.0);
-  float terrace = floor(h * majorFreq) / majorFreq;
-  float bandTint = clamp(terrace * 0.75 + 0.5, 0.0, 1.0);
+  let elev = clamp(h * 0.85 + 0.52, 0.0, 1.0);
+  let terrace = floor(h * majorFreq) / majorFreq;
+  let bandTint = clamp(terrace * 0.75 + 0.5, 0.0, 1.0);
 
-  vec3 col;
-  float alpha;
+  var col = vec3<f32>(0.0);
+  var alpha: f32 = 0.0;
 
-  if (uIsDark > 0.5) {
-    vec3 terrain = mix(uColorBg, uColorDeep, 0.45 + 0.45 * bandTint);
-    vec3 minorCol = mix(uColorDeep, uColorAccent, 0.55 + 0.35 * elev);
-    vec3 majorCol = mix(uColorAccent, uColorCrest, 0.42 + 0.35 * elev);
+  if (u.resTime.w > 0.5) {
+    let terrain = mix(u.colorBg.rgb, u.colorDeep.rgb, 0.45 + 0.45 * bandTint);
+    let minorCol = mix(u.colorDeep.rgb, u.colorAccent.rgb, 0.55 + 0.35 * elev);
+    let majorCol = mix(u.colorAccent.rgb, u.colorCrest.rgb, 0.42 + 0.35 * elev);
     col = terrain;
     col = mix(col, minorCol, minorLine * 0.72);
     col = mix(col, majorCol, majorLine * 0.92);
-    col += uColorComp * smoothstep(0.58, 0.95, elev) * 0.08;
+    col = col + u.colorComp.rgb * smoothstep(0.58, 0.95, elev) * 0.08;
     alpha = clamp(0.14 * bandTint + minorLine * 0.36 + majorLine * 0.74, 0.0, 0.92);
   } else {
-    vec3 terrain = mix(uColorBg, uColorDeep, 0.20 * bandTint);
-    vec3 minorCol = mix(uColorDeep, uColorAccent, 0.52);
-    vec3 majorCol = mix(uColorAccent, uColorCrest, 0.45);
+    let terrain = mix(u.colorBg.rgb, u.colorDeep.rgb, 0.20 * bandTint);
+    let minorCol = mix(u.colorDeep.rgb, u.colorAccent.rgb, 0.52);
+    let majorCol = mix(u.colorAccent.rgb, u.colorCrest.rgb, 0.45);
     col = terrain;
     col = mix(col, minorCol, minorLine * 0.55);
     col = mix(col, majorCol, majorLine * 0.85);
     alpha = clamp(0.06 * bandTint + minorLine * 0.22 + majorLine * 0.54, 0.0, 0.66);
   }
 
-  col = clamp(col, 0.0, 1.0);
-  outColor = vec4(col * alpha, alpha);
+  col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
+  return vec4<f32>(col * alpha, alpha);
 }
 `;
 
-class TopographicContoursAnimation extends CanvasKit.WebGL2ShaderAnimation {
+class TopographicContoursAnimation extends CanvasKit.WebGPUShaderAnimation {
   constructor() {
     super({
-      fragmentShader: FRAGMENT_SHADER_SRC,
-      maxGlWidth: 1920,
-      maxGlHeight: 1200,
-      targetFps: 30,
+      shaderCode: SHADER_WGSL,
+      maxGpuWidth: 2560,
+      maxGpuHeight: 1600,
+      targetFps: 60,
     });
     this.palette = new CanvasKit.ThemePalette();
     this.pointer = new CanvasKit.SmoothPointer();
-    this.lastModeKey = '';
+    this.uniformData = new Float32Array(28);
+    this.uniformBuffer = null;
+    this.bindGroup = null;
   }
 
   protected palette: CanvasKit.ThemePalette;
   protected pointer: CanvasKit.SmoothPointer;
-  protected lastModeKey: string;
+  protected uniformData: Float32Array;
+  protected uniformBuffer: any;
+  protected bindGroup: any;
+
+  protected override onGpuInit(): void {
+    super.onGpuInit(this.gpuW, this.gpuH);
+    this.uniformBuffer = this.createUniformBuffer(this.uniformData.byteLength);
+    this.bindGroup = this.createBindGroup(this.gpuPipeline, [this.uniformBuffer]);
+  }
+
+  protected override onGpuRelease(): void {
+    this.uniformBuffer?.destroy();
+    this.uniformBuffer = null;
+    this.bindGroup = null;
+    super.onGpuRelease();
+  }
 
   public override setup(api: CanvasSetupApi): void {
     super.setup(api);
-    this.lastModeKey = '';
-    const scale = Number(api.params.resolutionScale ?? 0.75);
-    this.ensureWebGl(api.canvas, api.gl ?? null, api.width, api.height, api.dpr, scale);
+    const scale = Number(api.params.resolutionScale ?? 0.85);
+    this.ensureWebGpu(api.canvas, api.gpu, api.width, api.height, api.dpr, scale);
     this.palette.resolve(
       api.theme.accent || '#d6ad4f',
       api.theme.bgCanvas || '#0f141d',
@@ -166,40 +187,66 @@ class TopographicContoursAnimation extends CanvasKit.WebGL2ShaderAnimation {
   }
 
   public override render(frame: CanvasFrame): void {
-    const { canvas, ctx, gl: hostGl, width, height, dpr, dt, theme, pointer, params } = frame;
+    const { canvas, ctx, gpu, width, height, dpr, dt, theme, pointer, params } = frame;
+    const stepDt = this.consumeFrameStep(dt, !this.hasRenderedFrame);
+    if (stepDt === null) return;
+
     const speed = Number(params.speed ?? 1);
-    const scale = Number(params.resolutionScale ?? 0.75);
+    const scale = Number(params.resolutionScale ?? 0.85);
     const mouseEnabled = Boolean(params.mouseInteraction);
     const isDark = theme.baseMode === 'dark';
     const accent = theme.accent || '#d6ad4f';
     const bgCanvas = theme.bgCanvas || (isDark ? '#0f141d' : '#f0f4f9');
-    const modeKey = `${isDark ? 'd' : 'l'}|${accent}|${bgCanvas}|${scale}|${width}x${height}@${dpr}`;
-    const forceDraw = !this.hasRenderedFrame || dt <= 0 || modeKey !== this.lastModeKey;
 
-    const stepDt = this.consumeFrameStep(dt, forceDraw);
-    if (stepDt === null) return;
-
-    this.lastModeKey = modeKey;
-    this.simTime += stepDt * speed;
-    this.pointer.update(pointer, width, height, stepDt, mouseEnabled);
+    const safeDt = stepDt > 0 ? Math.min(0.05, stepDt) : 0;
+    this.simTime += safeDt * speed;
+    this.pointer.update(pointer, width, height, safeDt, mouseEnabled);
 
     const palette = this.palette.resolve(accent, bgCanvas, isDark);
 
-    if (this.ensureWebGl(canvas, hostGl ?? null, width, height, dpr, scale) && this.program && this.quad) {
-      this.program.use();
-      this.program.set2f('uResolution', this.glW, this.glH);
-      this.program.set1f('uTime', this.simTime);
-      this.program.set2f('uPointer', this.pointer.x, this.pointer.y);
-      this.program.set1f('uPointerActive', this.pointer.active);
-      this.program.set1f('uIsDark', isDark ? 1.0 : 0.0);
-      this.program.set3f('uColorBg', palette.bg[0], palette.bg[1], palette.bg[2]);
-      this.program.set3f('uColorDeep', palette.deep[0], palette.deep[1], palette.deep[2]);
-      this.program.set3f('uColorAccent', palette.accent[0], palette.accent[1], palette.accent[2]);
-      this.program.set3f('uColorComp', palette.comp[0], palette.comp[1], palette.comp[2]);
-      this.program.set3f('uColorCrest', palette.crest[0], palette.crest[1], palette.crest[2]);
+    if (this.ensureWebGpu(canvas, gpu, width, height, dpr, scale) && this.gpuDevice && this.gpuPipeline) {
+      if (this.uniformBuffer && this.bindGroup) {
+        const u = this.uniformData;
+        u[0] = this.gpuW;
+        u[1] = this.gpuH;
+        u[2] = this.simTime;
+        u[3] = isDark ? 1.0 : 0.0;
+        u[4] = this.pointer.x;
+        u[5] = this.pointer.y;
+        u[6] = this.pointer.active;
+        u[7] = 0;
+        u[8] = palette.bg[0];
+        u[9] = palette.bg[1];
+        u[10] = palette.bg[2];
+        u[11] = 0;
+        u[12] = palette.deep[0];
+        u[13] = palette.deep[1];
+        u[14] = palette.deep[2];
+        u[15] = 0;
+        u[16] = palette.accent[0];
+        u[17] = palette.accent[1];
+        u[18] = palette.accent[2];
+        u[19] = 0;
+        u[20] = palette.comp[0];
+        u[21] = palette.comp[1];
+        u[22] = palette.comp[2];
+        u[23] = 0;
+        u[24] = palette.crest[0];
+        u[25] = palette.crest[1];
+        u[26] = palette.crest[2];
+        u[27] = 0;
 
-      this.quad.draw();
-      this.presentWebGl(frame);
+        this.gpuDevice.queue.writeBuffer(this.uniformBuffer, 0, u);
+        const encoder = this.gpuDevice.createCommandEncoder();
+        const pass = this.beginRenderPass(encoder, [0, 0, 0, 0]);
+        if (pass) {
+          pass.setPipeline(this.gpuPipeline);
+          pass.setBindGroup(0, this.bindGroup);
+          pass.draw(3);
+          pass.end();
+          this.gpuDevice.queue.submit([encoder.finish()]);
+        }
+      }
       this.hasRenderedFrame = true;
       return;
     }
@@ -215,7 +262,6 @@ class TopographicContoursAnimation extends CanvasKit.WebGL2ShaderAnimation {
     super.cleanup();
     this.palette.reset();
     this.pointer.reset();
-    this.lastModeKey = '';
   }
 
   protected renderFallback2D(

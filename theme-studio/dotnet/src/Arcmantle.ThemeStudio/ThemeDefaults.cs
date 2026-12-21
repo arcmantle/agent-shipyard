@@ -61,6 +61,7 @@ public static partial class ThemeDefaults
 	public const string TopographicContoursSlug = "topographic-contours";
 	public const string SlimeSimulationSlug = "slime-simulation";
 	public const string SolarSystemSlug = "solar-system";
+	public const string SupernovaClashSlug = "supernova-clash";
 
 	public static readonly IReadOnlyList<string> RetiredSystemScriptSlugs =
 	[
@@ -78,6 +79,7 @@ public static partial class ThemeDefaults
 	public static string TopographicContoursSourceTs { get; } = LoadBuiltInCanvasSource(TopographicContoursSlug);
 	public static string SlimeSimulationSourceTs { get; } = LoadBuiltInCanvasSource(SlimeSimulationSlug);
 	public static string SolarSystemSourceTs { get; } = LoadBuiltInCanvasSource(SolarSystemSlug);
+	public static string SupernovaClashSourceTs { get; } = LoadBuiltInCanvasSource(SupernovaClashSlug);
 
 	private static string LoadBuiltInCanvasSource(string slug)
 	{
@@ -185,6 +187,16 @@ public static partial class ThemeDefaults
 				IsSystem: true,
 				CreatedAt: now.AddMilliseconds(4),
 				UpdatedAt: now.AddMilliseconds(4)),
+			new CanvasScriptRecord(
+				Id: Guid.NewGuid(),
+				OwnerId: normalizedOwner,
+				Name: "Supernova Clash",
+				Slug: SupernovaClashSlug,
+				Description: "Deep-space galaxy where supernova shockwaves radiate outward, consume nearby stars, and clash into luminous interference fronts with neighboring blasts.",
+				SourceTs: SupernovaClashSourceTs,
+				IsSystem: true,
+				CreatedAt: now.AddMilliseconds(5),
+				UpdatedAt: now.AddMilliseconds(5)),
 		];
 	}
 

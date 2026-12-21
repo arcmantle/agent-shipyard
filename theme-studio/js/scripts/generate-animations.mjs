@@ -36,6 +36,12 @@ const ANIMATION_METADATA = [
 		name: "Solar System",
 		description:
 			"Top-down heliocentric Solar System with elliptical Keplerian planet orbits, orbiting moons, Saturn's rings, asteroid belts, and interactive planet inspection."
+	},
+	{
+		slug: "supernova-clash",
+		name: "Supernova Clash",
+		description:
+			"Deep-space galaxy where supernova shockwaves radiate outward, consume nearby stars, and clash into luminous interference fronts with neighboring blasts."
 	}
 ];
 
@@ -44,6 +50,9 @@ function normalizeText(raw) {
 }
 
 function detectContextType(sourceTs) {
+	if (/export\s+const\s+contextType\b[^=]*=\s*["']webgpu["']/.test(sourceTs)) {
+		return "webgpu";
+	}
 	return /export\s+const\s+contextType\b[^=]*=\s*["']webgl2["']/.test(sourceTs) ? "webgl2" : "2d";
 }
 
@@ -84,7 +93,7 @@ export interface GeneratedBuiltInAnimation {
 \treadonly slug: GeneratedBuiltInAnimationSlug;
 \treadonly name: string;
 \treadonly description: string;
-\treadonly contextType: "2d" | "webgl2";
+\treadonly contextType: "2d" | "webgl2" | "webgpu";
 \treadonly fileName: string;
 \treadonly sourceTs: string;
 }

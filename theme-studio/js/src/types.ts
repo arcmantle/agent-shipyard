@@ -3,7 +3,7 @@ export type ThemeModePreference = "system" | ThemeBaseMode;
 export type ThemeBackgroundMode = "none" | "image" | "canvas";
 export type CanvasParamValue = boolean | number | string;
 export type CanvasParamValues = Record<string, CanvasParamValue>;
-export type CanvasContextType = "2d" | "webgl2";
+export type CanvasContextType = "2d" | "webgl2" | "webgpu";
 
 export interface CanvasBooleanParam {
 	type: "boolean";
@@ -238,6 +238,7 @@ export interface ThemeModeChangedDetail {
 export interface ThemeEngineConfig {
 	apiClient?: ThemeApiClient | null;
 	tokenBridge?: ThemeTokenBridge | null;
+	defaultTokens?: Readonly<Record<string, string>> | null;
 	cacheStorageKey?: string;
 	modeStorageKey?: string;
 	onModeApplied?: (mode: ThemeBaseMode, preference: ThemeModePreference) => void;

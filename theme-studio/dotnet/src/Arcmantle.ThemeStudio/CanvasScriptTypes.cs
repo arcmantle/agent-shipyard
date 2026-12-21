@@ -15,7 +15,14 @@ public static class CanvasScriptTypes
 
 		type CanvasParamValue = boolean | number | string;
 		type CanvasParamValues = Record<string, CanvasParamValue>;
-		type CanvasContextType = "2d" | "webgl2";
+		type CanvasContextType = "2d" | "webgl2" | "webgpu";
+
+		interface CanvasWebGPUInfo {
+			adapter: any;
+			device: any;
+			context: any;
+			format: string;
+		}
 
 		interface CanvasBooleanParam {
 			type: "boolean";
@@ -90,6 +97,7 @@ public static class CanvasScriptTypes
 			canvas: OffscreenCanvas | HTMLCanvasElement;
 			ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 			gl?: WebGL2RenderingContext | null;
+			gpu?: CanvasWebGPUInfo | null;
 			width: number;
 			height: number;
 			dpr: number;
@@ -139,6 +147,31 @@ public static class CanvasScriptTypes
 			fragmentShader: string;
 			maxGlWidth?: number;
 			maxGlHeight?: number;
+			targetFps?: number;
+		}
+
+		interface CanvasWebGPUAnimationOptions {
+			maxGpuWidth?: number;
+			maxGpuHeight?: number;
+			minGpuSize?: number;
+			resizeDebounceMs?: number;
+			targetFps?: number;
+		}
+
+		interface CanvasWebGPURenderPipelineOptions {
+			code: string;
+			vertexEntryPoint?: string;
+			fragmentEntryPoint?: string;
+			topology?: 'triangle-list' | 'triangle-strip' | 'line-list' | 'line-strip' | 'point-list';
+			blend?: any;
+		}
+
+		interface CanvasWebGPUShaderOptions {
+			shaderCode: string;
+			vertexEntryPoint?: string;
+			fragmentEntryPoint?: string;
+			maxGpuWidth?: number;
+			maxGpuHeight?: number;
 			targetFps?: number;
 		}
 
@@ -233,6 +266,74 @@ public static class CanvasScriptTypes
 				protected presentWebGl(frame: CanvasFrame<TParams>): void;
 				protected releaseWebGl(loseContext: boolean): void;
 				cleanup(): void;
+			}
+
+			const GPUUsage: {
+				readonly MAP_READ: number;
+				readonly MAP_WRITE: number;
+				readonly COPY_SRC: number;
+				readonly COPY_DST: number;
+				readonly INDEX: number;
+				readonly VERTEX: number;
+				readonly UNIFORM: number;
+				readonly STORAGE: number;
+				readonly INDIRECT: number;
+				readonly TEX_COPY_SRC: number;
+				readonly TEX_COPY_DST: number;
+				readonly TEX_BINDING: number;
+				readonly TEX_STORAGE: number;
+				readonly TEX_RENDER_ATTACHMENT: number;
+			};
+
+			const GPUBlend: {
+				readonly premultiplied: any;
+				readonly additive: any;
+			};
+
+			class WebGPUAnimation<TState = unknown, TParams extends CanvasParamValues = CanvasParamValues>
+				extends CanvasAnimation<TState, TParams> {
+				constructor(options?: CanvasWebGPUAnimationOptions);
+				protected gpuCanvas: OffscreenCanvas | HTMLCanvasElement | null;
+				protected gpuDevice: any | null;
+				protected gpuContext: any | null;
+				protected gpuFormat: string;
+				protected gpuW: number;
+				protected gpuH: number;
+				protected gpuFailed: boolean;
+				protected computeGpuSize(
+					width: number,
+					height: number,
+					dpr: number,
+					resolutionScale?: number,
+				): [number, number];
+				protected onGpuInit(width: number, height: number): void;
+				protected onGpuResize(oldW: number, oldH: number, newW: number, newH: number): void;
+				protected onGpuRelease(): void;
+				protected createUniformBuffer(sizeOrData: number | ArrayBufferView): any;
+				protected createStorageBuffer(sizeOrData: number | ArrayBufferView, extraUsage?: number): any;
+				protected createComputePipeline(code: string, entryPoint?: string): any;
+				protected createRenderPipeline(options: CanvasWebGPURenderPipelineOptions): any;
+				protected createBindGroup(pipeline: any, resources: readonly any[], groupIndex?: number): any;
+				protected ensureWebGpu(
+					hostCanvas: OffscreenCanvas | HTMLCanvasElement,
+					hostGpu: CanvasWebGPUInfo | null | undefined,
+					width: number,
+					height: number,
+					dpr: number,
+					resolutionScale?: number,
+				): boolean;
+				protected beginRenderPass(
+					encoder: any,
+					clearColor?: readonly [number, number, number, number],
+				): any | null;
+				protected releaseWebGpu(): void;
+				cleanup(): void;
+			}
+
+			class WebGPUShaderAnimation<TState = unknown, TParams extends CanvasParamValues = CanvasParamValues>
+				extends WebGPUAnimation<TState, TParams> {
+				constructor(options: CanvasWebGPUShaderOptions);
+				protected gpuPipeline: any | null;
 			}
 		}
 		""";

@@ -17,8 +17,15 @@ for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]
 const requiredFiles = new Set([
 	"dist/vendor/three.iife.min.js",
 	"dist/animations/canvas-types.d.ts",
-	"dist/bootstrap.iife.js"
+	"dist/bootstrap.iife.js",
+	"dist/cli.js"
 ]);
+
+for (const binTarget of Object.values(pkg.bin ?? {})) {
+	if (typeof binTarget === "string") {
+		requiredFiles.add(binTarget.replace(/^\.\//, ""));
+	}
+}
 
 for (const target of Object.values(pkg.exports ?? {})) {
 	if (typeof target === "string") {

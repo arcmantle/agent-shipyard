@@ -31,9 +31,9 @@ public sealed class SqliteThemeStoreTests
 		var bobScripts = await storeB.ListCanvasScriptsAsync("bob");
 
 		Assert.Equal(2, aliceThemes.Count);
-		Assert.Equal(5, aliceScripts.Count);
+		Assert.Equal(6, aliceScripts.Count);
 		Assert.Equal(2, bobThemes.Count);
-		Assert.Equal(5, bobScripts.Count);
+		Assert.Equal(6, bobScripts.Count);
 
 		Assert.Contains(aliceThemes, theme => theme.Slug == "dark" && theme.Name == ThemeDefaults.DefaultDarkThemeName);
 		Assert.Contains(aliceThemes, theme => theme.Slug == "light" && theme.Name == ThemeDefaults.DefaultLightThemeName);

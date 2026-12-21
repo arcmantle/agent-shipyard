@@ -23,17 +23,25 @@ export interface CanvasParamsChangeDetail {
 }
 
 export class PlaygroundCanvasParamsForm extends LitElement {
-	static properties = {
+	public static override properties = {
 		parameters: { attribute: false },
 		values: { attribute: false },
 		disabled: { type: Boolean },
 		heading: { type: String }
 	};
 
-	public parameters: readonly CanvasParameterEntry[] = [];
-	public values: CanvasParamValues = {};
-	public disabled = false;
-	public heading = "Parameters";
+	public constructor() {
+		super();
+		this.parameters = [];
+		this.values = {};
+		this.disabled = false;
+		this.heading = "Parameters";
+	}
+
+	public declare parameters: readonly CanvasParameterEntry[];
+	public declare values: CanvasParamValues;
+	public declare disabled: boolean;
+	public declare heading: string;
 
 	protected emitChange(nextValues: CanvasParamValues): void {
 		this.dispatchEvent(

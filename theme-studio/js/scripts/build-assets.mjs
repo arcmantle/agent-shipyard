@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -26,3 +26,10 @@ const standaloneScript = createPrePaintBootstrapScript();
 const bootstrapTarget = resolve(pkgRoot, "dist/bootstrap.iife.js");
 mkdirSync(dirname(bootstrapTarget), { recursive: true });
 writeFileSync(bootstrapTarget, standaloneScript, "utf8");
+
+const cliTarget = resolve(pkgRoot, "dist/cli.js");
+const cliSource = readFileSync(cliTarget, "utf8");
+if (!cliSource.startsWith("#!/usr/bin/env node\n")) {
+	writeFileSync(cliTarget, `#!/usr/bin/env node\n${cliSource}`, "utf8");
+}
+chmodSync(cliTarget, 0o755);

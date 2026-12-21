@@ -5,7 +5,7 @@ import {
 } from "./animations.generated.js";
 
 export type BuiltInAnimationSlug = GeneratedBuiltInAnimationSlug;
-export type BuiltInAnimationContextType = "2d" | "webgl2";
+export type BuiltInAnimationContextType = "2d" | "webgl2" | "webgpu";
 
 export interface BuiltInAnimationMeta {
 	readonly slug: BuiltInAnimationSlug;

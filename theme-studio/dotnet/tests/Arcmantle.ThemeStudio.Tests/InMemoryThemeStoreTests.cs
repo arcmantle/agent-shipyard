@@ -6,7 +6,7 @@ namespace Arcmantle.ThemeStudio.Tests;
 public sealed class InMemoryThemeStoreTests
 {
 	[Fact]
-	public async Task EnsureSeeded_seeds_neutral_themes_and_all_five_builtin_scripts_idempotently()
+	public async Task EnsureSeeded_seeds_neutral_themes_and_all_six_builtin_scripts_idempotently()
 	{
 		var store = new InMemoryThemeStore();
 
@@ -18,7 +18,7 @@ public sealed class InMemoryThemeStoreTests
 		var active = await store.GetActiveThemeAsync("alice");
 
 		Assert.Equal(2, themes.Count);
-		Assert.Equal(5, scripts.Count);
+		Assert.Equal(6, scripts.Count);
 		Assert.NotNull(active);
 		Assert.Equal("dark", active!.Slug);
 		Assert.Equal("Default Dark", active.Name);
@@ -42,6 +42,7 @@ public sealed class InMemoryThemeStoreTests
 			"milky-way-constellations",
 			"slime-simulation",
 			"solar-system",
+			"supernova-clash",
 			"topographic-contours",
 		];
 		Assert.Equal(expectedSlugs, scripts.Select(s => s.Slug).Order().ToArray());

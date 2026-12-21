@@ -15,7 +15,11 @@ interface HarnessMessage {
 	parameters?: Array<{ key: string; type: string; default: unknown }>;
 }
 
-function runWorkerScript(sourceTs: string, options?: BuildCanvasWorkerOptions) {
+function runWorkerScript(
+	sourceTs: string,
+	options?: BuildCanvasWorkerOptions,
+	extraGlobals?: Record<string, unknown>
+) {
 	const workerSource = buildCanvasWorkerSource(sourceTs, options);
 	const posted: HarnessMessage[] = [];
 	const listeners: Array<(event: { data: unknown }) => void> = [];
@@ -47,7 +51,8 @@ function runWorkerScript(sourceTs: string, options?: BuildCanvasWorkerOptions) {
 		SharedWorker: function ShouldNotRun() {},
 		indexedDB: {},
 		caches: {},
-		postMessage: () => "SHOULD_NOT_RUN"
+		postMessage: () => "SHOULD_NOT_RUN",
+		...(extraGlobals ?? {})
 	};
 
 	const mockSelf = {
@@ -353,6 +358,133 @@ describe("canvas-worker-source", () => {
 		fallbackHarness.send({ type: "stop" });
 		const fbState = [...fallbackHarness.posted].reverse().find((m) => m.type === "state");
 		expect(fbState?.state).toBe("false:true");
+	});
+
+	it("acquires a native webgpu context when contextType is 'webgpu', supports WebGPUShaderAnimation, and falls back when unavailable", async () => {
+		let configuredCount = 0;
+		let destroyed = false;
+		let createdPipeline = false;
+
+		const fakeDevice = {
+			lost: new Promise<void>(() => {}),
+			destroy: () => {
+				destroyed = true;
+			},
+			createShaderModule: ({ code }: { code: string }) => ({ code }),
+			createRenderPipeline: () => {
+				createdPipeline = true;
+				return { isPipeline: true };
+			}
+		};
+		const fakeAdapter = {
+			requestDevice: async () => fakeDevice
+		};
+		const fakeGpuContext = {
+			configure: () => {
+				configuredCount++;
+			},
+			getCurrentTexture: () => ({ createView: () => ({}) })
+		};
+		const webgpuCanvas = {
+			width: 0,
+			height: 0,
+			getContext: (kind: string) => (kind === "webgpu" ? fakeGpuContext : null)
+		};
+		const fakeNavigator = {
+			gpu: {
+				requestAdapter: async () => fakeAdapter,
+				getPreferredCanvasFormat: () => "bgra8unorm"
+			}
+		};
+
+		const harness = runWorkerScript(
+			`
+			export const contextType = 'webgpu';
+			class DemoGpuAnim extends CanvasKit.WebGPUShaderAnimation<string[]> {
+				constructor() {
+					super({ shaderCode: '@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }' });
+					this.log = [];
+				}
+				protected log: string[];
+				public override setup(api: CanvasSetupApi<string[]>) {
+					super.setup(api);
+					const ok = this.ensureWebGpu(api.canvas, api.gpu, api.width, api.height, api.dpr, 1);
+					this.log.push('setup:' + ok + ':' + (api.gpu?.format ?? 'none'));
+				}
+				public override render(frame: CanvasFrame) {
+					const ok = this.ensureWebGpu(frame.canvas, frame.gpu, frame.width, frame.height, frame.dpr, 1);
+					this.log.push('render:' + ok + ':' + this.gpuW + 'x' + this.gpuH);
+				}
+				public override saveState() {
+					return [...this.log];
+				}
+			}
+			const anim = new DemoGpuAnim();
+			export function setup(api: CanvasSetupApi<string[]>) { anim.setup(api); }
+			export function render(frame: CanvasFrame) { anim.render(frame); }
+			export function saveState() { return anim.saveState(); }
+			export function cleanup() { anim.cleanup(); }
+			`,
+			undefined,
+			{ navigator: fakeNavigator }
+		);
+
+		harness.send({
+			type: "init",
+			canvas: webgpuCanvas,
+			width: 640,
+			height: 480,
+			dpr: 1,
+			reducedMotion: false,
+			hidden: false
+		});
+		// Wait for async requestAdapter/requestDevice microtasks
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		expect(harness.posted[0]?.type).toBe("ready");
+		expect(createdPipeline).toBe(true);
+		expect(configuredCount).toBeGreaterThanOrEqual(2);
+
+		harness.tickFrame(1016);
+		harness.send({ type: "stop" });
+		expect(destroyed).toBe(true);
+		const gpuState = [...harness.posted].reverse().find((m) => m.type === "state");
+		expect(gpuState?.state).toEqual(["setup:true:bgra8unorm", "render:true:640x480"]);
+
+		// Fallback directly to 2d (not webgl2) when navigator.gpu is absent even if webgl2 is available
+		const dualCanvas = {
+			width: 0,
+			height: 0,
+			getContext: (kind: string) =>
+				kind === "webgl2"
+					? { isWebGl2Mock: true }
+					: kind === "2d"
+						? { setTransform: () => {} }
+						: null
+		};
+		const fbHarness = runWorkerScript(
+			`
+			export const contextType = 'webgpu';
+			let seen = '';
+			export function setup(api: { gpu?: unknown; gl?: unknown; ctx: unknown }) {
+				seen = Boolean(api.gpu) + ':' + Boolean(api.gl) + ':' + Boolean(api.ctx);
+			}
+			export function saveState() { return seen; }
+			`,
+			undefined,
+			{ navigator: {} }
+		);
+		fbHarness.send({
+			type: "init",
+			canvas: dualCanvas,
+			width: 320,
+			height: 240,
+			dpr: 1
+		});
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		fbHarness.send({ type: "stop" });
+		const fbGpuState = [...fbHarness.posted].reverse().find((m) => m.type === "state");
+		expect(fbGpuState?.state).toBe("false:false:true");
 	});
 
 	it("exposes CanvasKit base classes and helpers inside canvas worker scripts", () => {

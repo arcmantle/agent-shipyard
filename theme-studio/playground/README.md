@@ -5,12 +5,14 @@ This package provides a standalone Vite playground for developing and inspecting
 ## Run locally
 
 ```bash
-cd logbook-net/web/canvases
+cd theme-studio/playground
+pnpm install
 pnpm run dev
 ```
 
 Open `http://127.0.0.1:5179/` to switch between all built-in animations, or open a specific animation directly:
 
+- `http://127.0.0.1:5179/?canvas=supernova-clash`
 - `http://127.0.0.1:5179/?canvas=solar-system`
 - `http://127.0.0.1:5179/?canvas=solar-system&standalone=1` (hides controls; press `H` to toggle)
 - `http://127.0.0.1:5179/?canvas=topographic-contours&theme=light`
@@ -18,7 +20,7 @@ Open `http://127.0.0.1:5179/` to switch between all built-in animations, or open
 ## Typecheck and test
 
 ```bash
-cd logbook-net/web/canvases
+cd theme-studio/playground
 pnpm run typecheck
 pnpm run test
 ```

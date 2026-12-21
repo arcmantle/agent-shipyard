@@ -323,11 +323,11 @@ export const CANVAS_KIT_WORKER_SOURCE = `
 				}
 				const interval = 1 / this.targetFps;
 				this.frameAccum += dt;
-				if (!forceDraw && this.hasRenderedFrame && this.frameAccum < interval - 0.002) {
+				if (!forceDraw && this.hasRenderedFrame && this.frameAccum < interval * 0.78) {
 					return null;
 				}
 				const consumed = Math.min(0.1, this.frameAccum);
-				this.frameAccum = Math.max(0, Math.min(this.frameAccum - interval, interval * 0.5));
+				this.frameAccum = 0;
 				return consumed;
 			}
 
@@ -518,6 +518,310 @@ export const CANVAS_KIT_WORKER_SOURCE = `
 			}
 		}
 
+		const GPUUsage = {
+			MAP_READ: 0x0001,
+			MAP_WRITE: 0x0002,
+			COPY_SRC: 0x0004,
+			COPY_DST: 0x0008,
+			INDEX: 0x0010,
+			VERTEX: 0x0020,
+			UNIFORM: 0x0040,
+			STORAGE: 0x0080,
+			INDIRECT: 0x0100,
+			TEX_COPY_SRC: 0x0001,
+			TEX_COPY_DST: 0x0002,
+			TEX_BINDING: 0x0004,
+			TEX_STORAGE: 0x0008,
+			TEX_RENDER_ATTACHMENT: 0x0010,
+		};
+
+		const GPUBlend = {
+			premultiplied: {
+				color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+				alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+			},
+			additive: {
+				color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
+				alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+			},
+		};
+
+		const DEFAULT_WGSL_FULLSCREEN_VS =
+			'@vertex fn vs_main(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4<f32> {\\n' +
+			'  var pos = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));\\n' +
+			'  return vec4<f32>(pos[idx], 0.0, 1.0);\\n' +
+			'}\\n';
+
+		class WebGPUAnimation extends CanvasAnimation {
+			constructor(options) {
+				super(options && options.targetFps ? options.targetFps : 0);
+				this.maxGpuWidth = (options && options.maxGpuWidth) || 2560;
+				this.maxGpuHeight = (options && options.maxGpuHeight) || 1600;
+				this.minGpuSize = (options && options.minGpuSize) || 64;
+				this.resizeDebounceMs = options && typeof options.resizeDebounceMs === 'number'
+					? options.resizeDebounceMs
+					: 120;
+				this.gpuCanvas = null;
+				this.gpuDevice = null;
+				this.gpuContext = null;
+				this.gpuFormat = 'bgra8unorm';
+				this.gpuW = 0;
+				this.gpuH = 0;
+				this.pendingGpuW = 0;
+				this.pendingGpuH = 0;
+				this.pendingResizeAt = 0;
+				this.gpuFailed = false;
+			}
+
+			computeGpuSize(width, height, dpr, resolutionScale) {
+				const safeDpr = Math.min(2, Math.max(1, dpr || 1));
+				const safeScale = Math.min(1, Math.max(0.25, resolutionScale || 1));
+				const physW = Math.max(1, width * safeDpr * safeScale);
+				const physH = Math.max(1, height * safeDpr * safeScale);
+				const scaleCap = Math.min(1, this.maxGpuWidth / physW, this.maxGpuHeight / physH);
+				return [
+					Math.max(this.minGpuSize, Math.round(physW * scaleCap)),
+					Math.max(this.minGpuSize, Math.round(physH * scaleCap)),
+				];
+			}
+
+			onGpuInit(_width, _height) {}
+
+			onGpuResize(_oldW, _oldH, _newW, _newH) {}
+
+			onGpuRelease() {}
+
+			createUniformBuffer(sizeOrData) {
+				const isView = ArrayBuffer.isView(sizeOrData);
+				const size = isView ? sizeOrData.byteLength : Math.max(16, Number(sizeOrData) || 16);
+				const buf = this.gpuDevice.createBuffer({
+					size,
+					usage: GPUUsage.UNIFORM | GPUUsage.COPY_DST,
+				});
+				if (isView) {
+					this.gpuDevice.queue.writeBuffer(buf, 0, sizeOrData);
+				}
+				return buf;
+			}
+
+			createStorageBuffer(sizeOrData, extraUsage) {
+				const isView = ArrayBuffer.isView(sizeOrData);
+				const size = isView ? sizeOrData.byteLength : Math.max(4, Number(sizeOrData) || 4);
+				const buf = this.gpuDevice.createBuffer({
+					size,
+					usage: GPUUsage.STORAGE | GPUUsage.COPY_DST | (extraUsage || 0),
+				});
+				if (isView) {
+					this.gpuDevice.queue.writeBuffer(buf, 0, sizeOrData);
+				}
+				return buf;
+			}
+
+			createComputePipeline(code, entryPoint) {
+				const module = this.gpuDevice.createShaderModule({ code });
+				return this.gpuDevice.createComputePipeline({
+					layout: 'auto',
+					compute: {
+						module,
+						entryPoint: entryPoint || 'main',
+					},
+				});
+			}
+
+			createRenderPipeline(options) {
+				const vertexEntry = (options && options.vertexEntryPoint) || 'vs_main';
+				const fragmentEntry = (options && options.fragmentEntryPoint) || 'fs_main';
+				const rawCode = options.code;
+				const hasVertexFn = new RegExp('\\\\bfn\\\\s+' + vertexEntry + '\\\\b').test(rawCode);
+				const fullCode = hasVertexFn || vertexEntry !== 'vs_main'
+					? rawCode
+					: DEFAULT_WGSL_FULLSCREEN_VS + '\\n' + rawCode;
+				const module = this.gpuDevice.createShaderModule({ code: fullCode });
+				const target = { format: this.gpuFormat };
+				if (options && options.blend) {
+					target.blend = options.blend;
+				}
+				return this.gpuDevice.createRenderPipeline({
+					layout: 'auto',
+					vertex: {
+						module,
+						entryPoint: vertexEntry,
+					},
+					fragment: {
+						module,
+						entryPoint: fragmentEntry,
+						targets: [target],
+					},
+					primitive: {
+						topology: (options && options.topology) || 'triangle-list',
+					},
+				});
+			}
+
+			createBindGroup(pipeline, resources, groupIndex) {
+				const entries = [];
+				for (let i = 0; i < resources.length; i++) {
+					const r = resources[i];
+					const isBuffer = Boolean(
+						r && typeof r === 'object' && typeof r.destroy === 'function' && typeof r.createView !== 'function',
+					);
+					entries.push({
+						binding: i,
+						resource: isBuffer ? { buffer: r } : r,
+					});
+				}
+				return this.gpuDevice.createBindGroup({
+					layout: pipeline.getBindGroupLayout(groupIndex || 0),
+					entries,
+				});
+			}
+
+			ensureWebGpu(hostCanvas, hostGpu, width, height, dpr, resolutionScale) {
+				if (this.gpuFailed) return false;
+				if (!hostCanvas || !hostGpu || !hostGpu.device || !hostGpu.context) return false;
+
+				const size = this.computeGpuSize(width, height, dpr, resolutionScale);
+				const targetW = size[0];
+				const targetH = size[1];
+
+				if (this.gpuDevice === hostGpu.device && this.gpuContext === hostGpu.context) {
+					if (targetW !== this.gpuW || targetH !== this.gpuH) {
+						const now = performance.now();
+						if (targetW !== this.pendingGpuW || targetH !== this.pendingGpuH) {
+							this.pendingGpuW = targetW;
+							this.pendingGpuH = targetH;
+							this.pendingResizeAt = now;
+						} else if (now - this.pendingResizeAt >= this.resizeDebounceMs) {
+							const oldW = this.gpuW;
+							const oldH = this.gpuH;
+							this.gpuW = targetW;
+							this.gpuH = targetH;
+							this.pendingGpuW = 0;
+							this.pendingGpuH = 0;
+							this.gpuCanvas.width = targetW;
+							this.gpuCanvas.height = targetH;
+							try {
+								this.gpuContext.configure({
+									device: this.gpuDevice,
+									format: this.gpuFormat,
+									alphaMode: 'premultiplied',
+								});
+								this.onGpuResize(oldW, oldH, targetW, targetH);
+							} catch {
+								return false;
+							}
+						}
+					} else {
+						this.pendingGpuW = 0;
+						this.pendingGpuH = 0;
+					}
+					return true;
+				}
+
+				if (this.gpuDevice && this.gpuDevice !== hostGpu.device) {
+					this.releaseWebGpu();
+				}
+
+				try {
+					this.gpuCanvas = hostCanvas;
+					this.gpuDevice = hostGpu.device;
+					this.gpuContext = hostGpu.context;
+					this.gpuFormat = hostGpu.format || 'bgra8unorm';
+					this.gpuW = targetW;
+					this.gpuH = targetH;
+					this.pendingGpuW = 0;
+					this.pendingGpuH = 0;
+					this.pendingResizeAt = 0;
+					if (this.gpuCanvas.width !== targetW || this.gpuCanvas.height !== targetH) {
+						this.gpuCanvas.width = targetW;
+						this.gpuCanvas.height = targetH;
+					}
+					this.gpuContext.configure({
+						device: this.gpuDevice,
+						format: this.gpuFormat,
+						alphaMode: 'premultiplied',
+					});
+					this.onGpuInit(targetW, targetH);
+					return true;
+				} catch {
+					this.releaseWebGpu();
+					this.gpuFailed = true;
+					return false;
+				}
+			}
+
+			beginRenderPass(encoder, clearColor) {
+				if (!this.gpuContext || !encoder) return null;
+				let view = null;
+				try {
+					const texture = this.gpuContext.getCurrentTexture();
+					if (!texture) return null;
+					view = texture.createView();
+				} catch {
+					return null;
+				}
+				const cc = clearColor || [0, 0, 0, 0];
+				return encoder.beginRenderPass({
+					colorAttachments: [
+						{
+							view,
+							loadOp: 'clear',
+							storeOp: 'store',
+							clearValue: { r: cc[0], g: cc[1], b: cc[2], a: cc[3] },
+						},
+					],
+				});
+			}
+
+			releaseWebGpu() {
+				try {
+					this.onGpuRelease();
+				} catch {
+					// Ignore user release errors during teardown.
+				}
+				this.gpuCanvas = null;
+				this.gpuDevice = null;
+				this.gpuContext = null;
+				this.gpuW = 0;
+				this.gpuH = 0;
+				this.pendingGpuW = 0;
+				this.pendingGpuH = 0;
+				this.pendingResizeAt = 0;
+			}
+
+			cleanup() {
+				super.cleanup();
+				this.releaseWebGpu();
+				this.gpuFailed = false;
+			}
+		}
+
+		class WebGPUShaderAnimation extends WebGPUAnimation {
+			constructor(options) {
+				super({
+					maxGpuWidth: (options && options.maxGpuWidth) || 1920,
+					maxGpuHeight: (options && options.maxGpuHeight) || 1200,
+					targetFps: options && options.targetFps ? options.targetFps : 0,
+				});
+				this.shaderCode = options.shaderCode;
+				this.vertexEntryPoint = (options && options.vertexEntryPoint) || 'vs_main';
+				this.fragmentEntryPoint = (options && options.fragmentEntryPoint) || 'fs_main';
+				this.gpuPipeline = null;
+			}
+
+			onGpuInit() {
+				this.gpuPipeline = this.createRenderPipeline({
+					code: this.shaderCode,
+					vertexEntryPoint: this.vertexEntryPoint,
+					fragmentEntryPoint: this.fragmentEntryPoint,
+				});
+			}
+
+			onGpuRelease() {
+				this.gpuPipeline = null;
+			}
+		}
+
 		return {
 			clamp01,
 			lerp,
@@ -532,6 +836,10 @@ export const CANVAS_KIT_WORKER_SOURCE = `
 			FullscreenQuad,
 			CanvasAnimation,
 			WebGL2ShaderAnimation,
+			GPUUsage,
+			GPUBlend,
+			WebGPUAnimation,
+			WebGPUShaderAnimation,
 		};
 	})();
 `;

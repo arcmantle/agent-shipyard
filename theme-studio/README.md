@@ -15,12 +15,45 @@ Headless theme management and canvas backdrop libraries for web and .NET applica
 
 ```text
 theme-studio/
-├── animations/   Single source of truth for the 5 built-in canvas scripts and ambient canvas-types.d.ts
+├── animations/   Single source of truth for the built-in canvas scripts and ambient canvas-types.d.ts
 ├── dotnet/       Arcmantle.ThemeStudio, Arcmantle.ThemeStudio.Postgres, and Arcmantle.ThemeStudio.Sqlite projects and tests
-├── js/           @arcmantle/theme-studio TypeScript package and tests
+├── js/           @arcmantle/theme-studio TypeScript package, CLI, and tests
+├── playground/   Standalone Vite demo site for inspecting built-in canvas animations
+├── skills/       Agent Skill definitions (skills/theme-studio/SKILL.md)
 ├── LICENSE       MIT license
 └── README.md
 ```
+
+## AI Agent Authoring (CLI & Skill)
+
+`@arcmantle/theme-studio` ships a zero-extra-dependency `theme-studio` CLI so developers and AI agents can validate, upload, and activate custom canvas animations and themes against any Theme Studio host app.
+
+```bash
+# Inspect ambient canvas types and built-in animation examples
+npx @arcmantle/theme-studio types
+npx @arcmantle/theme-studio examples
+npx @arcmantle/theme-studio examples constellation-mesh
+
+# Validate a local TypeScript animation and extract its static parameters
+npx @arcmantle/theme-studio validate my-animation.ts
+
+# Save a script and attach/activate it on a theme (also works with bunx)
+bunx @arcmantle/theme-studio scripts save --url http://localhost:5000 --file my-animation.ts --name "My Animation"
+bunx @arcmantle/theme-studio themes list --url http://localhost:5000
+bunx @arcmantle/theme-studio themes save --file theme.json --id <theme-id> --activate
+```
+
+To avoid repeating `--url`, place a `.theme-studio.json` file in your project root (or set `THEME_STUDIO_URL` / `THEME_STUDIO_AUTH_HEADER`):
+
+```json
+{
+  "url": "http://localhost:5000",
+  "routePrefix": "/api/themes",
+  "headers": {}
+}
+```
+
+For AI coding agents, copy or reference [`theme-studio/skills/theme-studio/SKILL.md`](./skills/theme-studio/SKILL.md) to teach the agent the `CanvasFrame` / `CanvasKit` contract, worker sandbox rules, and CLI workflow automatically.
 
 ## Shared Animations
 

@@ -10,33 +10,71 @@ import type {
 	ThemeTokenBridge
 } from "./types.js";
 
-export interface DesignTokenMeta {
+export type DesignTokenGroup =
+	| "Surfaces"
+	| "Text"
+	| "Accent & Status"
+	| "Borders"
+	| "Sizing"
+	| "Typography"
+	| "Layout";
+
+export type SizeTokenUnit = "px" | "rem" | "em" | "%" | "";
+
+export interface ColorTokenMeta {
 	readonly key: string;
 	readonly label: string;
-	readonly group: "Surfaces" | "Text" | "Accent & Status" | "Borders";
-	readonly isColor: boolean;
+	readonly group: DesignTokenGroup | (string & {});
+	readonly kind: "color";
+}
+
+export interface TextTokenMeta {
+	readonly key: string;
+	readonly label: string;
+	readonly group: DesignTokenGroup | (string & {});
+	readonly kind: "text";
+}
+
+export interface SizeTokenMeta {
+	readonly key: string;
+	readonly label: string;
+	readonly group: DesignTokenGroup | (string & {});
+	readonly kind: "size";
+	readonly min: number;
+	readonly max: number;
+	readonly step: number;
+	readonly unit: SizeTokenUnit;
+	readonly default?: number | string;
+}
+
+export type DesignTokenMeta = ColorTokenMeta | TextTokenMeta | SizeTokenMeta;
+
+export interface ParsedSizeTokenValue {
+	readonly numeric: number;
+	readonly isExpression: boolean;
+	readonly isValid: boolean;
 }
 
 export const DESIGN_TOKENS: readonly DesignTokenMeta[] = [
-	{ key: "--bg-canvas", label: "Canvas Background", group: "Surfaces", isColor: true },
-	{ key: "--bg-surface", label: "Surface / Sidebar", group: "Surfaces", isColor: true },
-	{ key: "--bg-elevated", label: "Elevated Controls", group: "Surfaces", isColor: true },
-	{ key: "--bg-hover", label: "Hover Fill", group: "Surfaces", isColor: true },
-	{ key: "--bg-active", label: "Active / Selected", group: "Surfaces", isColor: true },
+	{ key: "--bg-canvas", label: "Canvas Background", group: "Surfaces", kind: "color" },
+	{ key: "--bg-surface", label: "Surface / Sidebar", group: "Surfaces", kind: "color" },
+	{ key: "--bg-elevated", label: "Elevated Controls", group: "Surfaces", kind: "color" },
+	{ key: "--bg-hover", label: "Hover Fill", group: "Surfaces", kind: "color" },
+	{ key: "--bg-active", label: "Active / Selected", group: "Surfaces", kind: "color" },
 
-	{ key: "--text-primary", label: "Primary Text", group: "Text", isColor: true },
-	{ key: "--text-secondary", label: "Secondary Text", group: "Text", isColor: true },
-	{ key: "--text-muted", label: "Muted Text", group: "Text", isColor: true },
+	{ key: "--text-primary", label: "Primary Text", group: "Text", kind: "color" },
+	{ key: "--text-secondary", label: "Secondary Text", group: "Text", kind: "color" },
+	{ key: "--text-muted", label: "Muted Text", group: "Text", kind: "color" },
 
-	{ key: "--accent", label: "Primary Accent", group: "Accent & Status", isColor: true },
-	{ key: "--accent-hover", label: "Accent Hover", group: "Accent & Status", isColor: true },
-	{ key: "--accent-soft", label: "Accent Soft Tint", group: "Accent & Status", isColor: false },
-	{ key: "--success", label: "Success", group: "Accent & Status", isColor: true },
-	{ key: "--warning", label: "Warning", group: "Accent & Status", isColor: true },
-	{ key: "--danger", label: "Danger", group: "Accent & Status", isColor: true },
+	{ key: "--accent", label: "Primary Accent", group: "Accent & Status", kind: "color" },
+	{ key: "--accent-hover", label: "Accent Hover", group: "Accent & Status", kind: "color" },
+	{ key: "--accent-soft", label: "Accent Soft Tint", group: "Accent & Status", kind: "text" },
+	{ key: "--success", label: "Success", group: "Accent & Status", kind: "color" },
+	{ key: "--warning", label: "Warning", group: "Accent & Status", kind: "color" },
+	{ key: "--danger", label: "Danger", group: "Accent & Status", kind: "color" },
 
-	{ key: "--border-subtle", label: "Subtle Border", group: "Borders", isColor: false },
-	{ key: "--border-strong", label: "Strong Border", group: "Borders", isColor: false }
+	{ key: "--border-subtle", label: "Subtle Border", group: "Borders", kind: "text" },
+	{ key: "--border-strong", label: "Strong Border", group: "Borders", kind: "text" }
 ];
 
 export const DEFAULT_LIGHT_TOKENS: Readonly<Record<string, string>> = {
@@ -110,6 +148,7 @@ let cacheStorageKey = DEFAULT_CACHE_KEY;
 let modeStorageKey = DEFAULT_MODE_KEY;
 let apiClient: ThemeApiClient = createHttpThemeApiClient();
 let tokenBridge: ThemeTokenBridge | null = null;
+let defaultTokens: Record<string, string> = {};
 let onModeApplied: ((mode: ThemeBaseMode, preference: ThemeModePreference) => void) | null = null;
 
 let currentTheme: ThemeItem | null = null;
@@ -226,12 +265,32 @@ export function setThemeModePreference(
 	return resolved;
 }
 
+function hasNonEmptyValue(value: unknown): value is string {
+	return typeof value === "string" && value.trim().length > 0;
+}
+
+function normalizeDefaultTokens(tokens: Readonly<Record<string, string>> | null): Record<string, string> {
+	const normalized: Record<string, string> = {};
+	if (!tokens) {
+		return normalized;
+	}
+	for (const [key, value] of Object.entries(tokens)) {
+		if (key.startsWith("--") && hasNonEmptyValue(value)) {
+			normalized[key] = value;
+		}
+	}
+	return normalized;
+}
+
 export function configureThemeEngine(config: ThemeEngineConfig): void {
 	if (config.apiClient !== undefined) {
 		apiClient = config.apiClient ?? createHttpThemeApiClient();
 	}
 	if (config.tokenBridge !== undefined) {
 		tokenBridge = config.tokenBridge;
+	}
+	if (config.defaultTokens !== undefined) {
+		defaultTokens = normalizeDefaultTokens(config.defaultTokens);
 	}
 	if (config.cacheStorageKey !== undefined) {
 		cacheStorageKey = config.cacheStorageKey;
@@ -393,10 +452,26 @@ export function applyTheme(theme: ThemeItem, options?: ApplyThemeOptions): void 
 	const rawTokens = theme.tokens ?? {};
 	const resolvedTokens: Record<string, string> = {};
 	for (const meta of DESIGN_TOKENS) {
-		resolvedTokens[meta.key] = rawTokens[meta.key] || defaults[meta.key];
+		const rawValue = rawTokens[meta.key];
+		resolvedTokens[meta.key] =
+			(hasNonEmptyValue(rawValue) ? rawValue : undefined) ??
+			defaultTokens[meta.key] ??
+			defaults[meta.key];
+	}
+	for (const [key, value] of Object.entries(defaultTokens)) {
+		if (!(key in resolvedTokens)) {
+			resolvedTokens[key] = value;
+		}
 	}
 	for (const [key, value] of Object.entries(rawTokens)) {
-		if (key.startsWith("--") && !(key in resolvedTokens)) {
+		if (!key.startsWith("--")) {
+			continue;
+		}
+		if (key in resolvedTokens) {
+			if (hasNonEmptyValue(value)) {
+				resolvedTokens[key] = value;
+			}
+		} else {
 			resolvedTokens[key] = value;
 		}
 	}
@@ -406,7 +481,7 @@ export function applyTheme(theme: ThemeItem, options?: ApplyThemeOptions): void 
 	root.style.setProperty("--bg-base", resolvedTokens["--bg-canvas"]);
 
 	for (const previousKey of appliedCustomTokenKeys) {
-		if (!(previousKey in rawTokens)) {
+		if (!(previousKey in resolvedTokens)) {
 			root.style.removeProperty(previousKey);
 			appliedCustomTokenKeys.delete(previousKey);
 		}
@@ -416,7 +491,7 @@ export function applyTheme(theme: ThemeItem, options?: ApplyThemeOptions): void 
 		if (!key.startsWith("--")) {
 			continue;
 		}
-		if (key in rawTokens) {
+		if (key in rawTokens || key in defaultTokens) {
 			appliedCustomTokenKeys.add(key);
 		}
 		if (surfaces.hasBackdrop && key === "--bg-canvas") {
@@ -572,6 +647,102 @@ export function normalizeColorInput(value: string, fallback = "#000000"): string
 	return fallback;
 }
 
+const PLAIN_NUMBER_WITH_SUFFIX_PATTERN = /^([+-]?(?:\d+\.?\d*|\.\d+))(.*)$/;
+
+function clampSizeNumber(value: number, meta: SizeTokenMeta): number {
+	const low = Math.min(meta.min, meta.max);
+	const high = Math.max(meta.min, meta.max);
+	const clamped = Math.min(high, Math.max(low, value));
+	return clamped === 0 ? 0 : clamped;
+}
+
+function tryParsePlainSizeNumber(trimmed: string, unit: SizeTokenUnit): number | null {
+	const match = PLAIN_NUMBER_WITH_SUFFIX_PATTERN.exec(trimmed);
+	if (!match) {
+		return null;
+	}
+	const [, rawNumber, suffix] = match;
+	if (suffix !== "" && suffix.toLowerCase() !== unit.toLowerCase()) {
+		return null;
+	}
+	const parsed = Number(rawNumber);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getFallbackSizeNumeric(meta: SizeTokenMeta): number {
+	if (typeof meta.default === "number" && Number.isFinite(meta.default)) {
+		return clampSizeNumber(meta.default, meta);
+	}
+	if (typeof meta.default === "string") {
+		const parsedDefault = tryParsePlainSizeNumber(meta.default.trim(), meta.unit);
+		if (parsedDefault !== null) {
+			return clampSizeNumber(parsedDefault, meta);
+		}
+	}
+	return clampSizeNumber(meta.min, meta);
+}
+
+export function parseSizeTokenValue(value: string | undefined, meta: SizeTokenMeta): ParsedSizeTokenValue {
+	const fallback = getFallbackSizeNumeric(meta);
+	if (value === undefined) {
+		return { numeric: fallback, isExpression: false, isValid: false };
+	}
+	const trimmed = value.trim();
+	if (trimmed.length === 0) {
+		return { numeric: fallback, isExpression: false, isValid: false };
+	}
+	const parsed = tryParsePlainSizeNumber(trimmed, meta.unit);
+	if (parsed !== null) {
+		return { numeric: clampSizeNumber(parsed, meta), isExpression: false, isValid: true };
+	}
+	return { numeric: fallback, isExpression: true, isValid: true };
+}
+
+function getStepDecimalPlaces(step: number): number {
+	if (!Number.isFinite(step) || step <= 0) {
+		return 0;
+	}
+	const normalized = step.toString().toLowerCase();
+	const expIndex = normalized.indexOf("e");
+	if (expIndex !== -1) {
+		const mantissa = normalized.slice(0, expIndex);
+		const exponent = Number(normalized.slice(expIndex + 1));
+		const dotIndex = mantissa.indexOf(".");
+		const mantissaDecimals = dotIndex === -1 ? 0 : mantissa.length - dotIndex - 1;
+		return Math.max(0, mantissaDecimals - exponent);
+	}
+	const dotIndex = normalized.indexOf(".");
+	return dotIndex === -1 ? 0 : normalized.length - dotIndex - 1;
+}
+
+export function formatSizeTokenValue(numericValue: number, meta: SizeTokenMeta): string {
+	const safeValue = Number.isNaN(numericValue) ? getFallbackSizeNumeric(meta) : numericValue;
+	const clamped = clampSizeNumber(safeValue, meta);
+	const decimals = Math.min(20, getStepDecimalPlaces(meta.step));
+	const rounded = Number(clamped.toFixed(decimals));
+	const normalized = rounded === 0 ? 0 : rounded;
+	return `${normalized}${meta.unit}`;
+}
+
+export function buildDefaultTokens(tokens: readonly DesignTokenMeta[]): Record<string, string> {
+	const result: Record<string, string> = {};
+	for (const token of tokens) {
+		if (token.kind !== "size" || token.default === undefined) {
+			continue;
+		}
+		if (typeof token.default === "number") {
+			if (Number.isFinite(token.default)) {
+				result[token.key] = formatSizeTokenValue(token.default, token);
+			}
+			continue;
+		}
+		if (hasNonEmptyValue(token.default)) {
+			result[token.key] = token.default;
+		}
+	}
+	return result;
+}
+
 export function resetThemeEngineForTest(): void {
 	detachSystemMediaListener();
 	clearAppliedTheme();
@@ -579,6 +750,7 @@ export function resetThemeEngineForTest(): void {
 	modeStorageKey = DEFAULT_MODE_KEY;
 	apiClient = createHttpThemeApiClient();
 	tokenBridge = null;
+	defaultTokens = {};
 	onModeApplied = null;
 	modePreference = "system";
 	committedGeneration = 0;

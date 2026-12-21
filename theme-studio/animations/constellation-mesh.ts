@@ -1,6 +1,8 @@
 // Canvas Animation Script (TypeScript)
-// Interactive floating particle constellation with spatial-grid neighbor search
-// and alpha-bucketed batched Canvas 2D rendering.
+// Interactive floating particle constellation rendered in native WebGPU with
+// spatial-grid neighbor search, instanced anti-aliased line quads, and instanced star discs.
+
+export const contextType: CanvasContextType = 'webgpu';
 
 export const parameters: CanvasParameters = {
   density: { type: 'number', label: 'Star Density', default: 1, min: 0.4, max: 1.8, step: 0.1 },
@@ -24,29 +26,143 @@ interface SavedMeshState {
 }
 
 const MAX_STARS = 160;
-const LINK_BUCKETS = 5;
-const POINTER_BUCKETS = 4;
+const MAX_LINES = 4096;
 const POINTER_RADIUS = 180;
 const POINTER_RADIUS_SQ = POINTER_RADIUS * POINTER_RADIUS;
 const TAU = Math.PI * 2;
 
-const DARK_LINK_STYLES: readonly string[] = [
-  'rgba(148,163,184,0.03)',
-  'rgba(148,163,184,0.08)',
-  'rgba(148,163,184,0.13)',
-  'rgba(148,163,184,0.18)',
-  'rgba(148,163,184,0.23)',
-];
+const LINE_WGSL = `
+struct ViewUniforms {
+  viewInfo: vec4<f32>, // xy = css viewport, z = lineWidthPx, w = 0
+};
 
-const LIGHT_LINK_STYLES: readonly string[] = [
-  'rgba(100,116,139,0.024)',
-  'rgba(100,116,139,0.064)',
-  'rgba(100,116,139,0.104)',
-  'rgba(100,116,139,0.144)',
-  'rgba(100,116,139,0.184)',
-];
+struct LineInstance {
+  pts: vec4<f32>,   // xy = p0, zw = p1 (CSS px)
+  color: vec4<f32>, // rgb, a
+};
 
-const POINTER_BUCKET_ALPHAS: readonly number[] = [0.09, 0.22, 0.36, 0.50];
+struct LineOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) local: vec2<f32>, // x = along, y = perp distance in CSS px
+  @location(1) halfW: f32,
+  @location(2) color: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> v: ViewUniforms;
+@group(0) @binding(1) var<storage, read> lines: array<LineInstance>;
+
+@vertex
+fn vs_line(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
+) -> LineOut {
+  let seg = lines[iid];
+  let p0 = seg.pts.xy;
+  let p1 = seg.pts.zw;
+  let delta = p1 - p0;
+  let len = max(length(delta), 0.001);
+  let dir = delta / len;
+  let perp = vec2<f32>(-dir.y, dir.x);
+
+  let halfW = v.viewInfo.z * 0.5;
+  let pad = halfW + 1.0;
+
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, -1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(0.0, 1.0),
+    vec2<f32>(0.0, 1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(1.0, 1.0),
+  );
+  let c = corners[vid];
+  let worldPos = mix(p0, p1, c.x) + perp * (c.y * pad);
+  let view = v.viewInfo.xy;
+  let ndcX = (worldPos.x / view.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - (worldPos.y / view.y) * 2.0;
+
+  var out: LineOut;
+  out.pos = vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+  out.local = vec2<f32>(c.x, c.y * pad);
+  out.halfW = halfW;
+  out.color = seg.color;
+  return out;
+}
+
+@fragment
+fn fs_line(in: LineOut) -> @location(0) vec4<f32> {
+  let aa = 1.0 - smoothstep(max(0.0, in.halfW - 0.35), in.halfW + 0.85, abs(in.local.y));
+  let a = in.color.a * aa;
+  if (a < 0.002) {
+    discard;
+  }
+  return vec4<f32>(in.color.rgb * a, a);
+}
+`;
+
+const STAR_WGSL = `
+struct ViewUniforms {
+  viewInfo: vec4<f32>, // xy = css viewport
+};
+
+struct StarInstance {
+  geom: vec4<f32>,  // xy = pos (CSS px), z = radius (CSS px), w = unused
+  color: vec4<f32>, // rgb, a
+};
+
+struct StarOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) offsetPx: vec2<f32>,
+  @location(1) radius: f32,
+  @location(2) color: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> v: ViewUniforms;
+@group(0) @binding(1) var<storage, read> stars: array<StarInstance>;
+
+@vertex
+fn vs_star(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
+) -> StarOut {
+  let s = stars[iid];
+  let r = s.geom.z;
+  let extent = r * 2.2 + 1.5;
+
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(-1.0, 1.0),
+    vec2<f32>(-1.0, 1.0),
+    vec2<f32>(1.0, -1.0),
+    vec2<f32>(1.0, 1.0),
+  );
+  let c = corners[vid] * extent;
+  let worldPos = s.geom.xy + c;
+  let view = v.viewInfo.xy;
+  let ndcX = (worldPos.x / view.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - (worldPos.y / view.y) * 2.0;
+
+  var out: StarOut;
+  out.pos = vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+  out.offsetPx = c;
+  out.radius = r;
+  out.color = s.color;
+  return out;
+}
+
+@fragment
+fn fs_star(in: StarOut) -> @location(0) vec4<f32> {
+  let d = length(in.offsetPx);
+  let core = 1.0 - smoothstep(max(0.0, in.radius - 0.55), in.radius + 0.65, d);
+  let halo = exp(-(d * d) / max(0.5, in.radius * in.radius * 2.4)) * 0.22;
+  let a = clamp((core + halo) * in.color.a, 0.0, 1.0);
+  if (a < 0.002) {
+    discard;
+  }
+  return vec4<f32>(in.color.rgb * a, a);
+}
+`;
 
 class SpatialGrid {
   constructor() {
@@ -89,7 +205,7 @@ class SpatialGrid {
   }
 }
 
-class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshState> {
+class ConstellationMeshAnimation extends CanvasKit.WebGPUAnimation<SavedMeshState> {
   protected static round(value: number, scale: number): number {
     return Math.round(value * scale) / scale;
   }
@@ -110,21 +226,81 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
   }
 
   constructor() {
-    super(0);
+    super({ maxGpuWidth: 1920, maxGpuHeight: 1200, targetFps: 60 });
     this.stars = [];
     this.grid = new SpatialGrid();
-    this.linkBuckets = Array.from({ length: LINK_BUCKETS }, () => []);
-    this.pointerBuckets = Array.from({ length: POINTER_BUCKETS }, () => []);
+    this.viewData = new Float32Array(4);
+    this.lineData = new Float32Array(MAX_LINES * 8);
+    this.starData = new Float32Array(MAX_STARS * 8);
+    this.lineCount = 0;
     this.lastW = 1;
     this.lastH = 1;
+    this.lastViewW = 0;
+    this.lastViewH = 0;
+
+    this.linePipeline = null;
+    this.starPipeline = null;
+    this.viewBuf = null;
+    this.lineBuf = null;
+    this.starBuf = null;
+    this.lineBG = null;
+    this.starBG = null;
   }
 
   protected stars: Star[];
   protected grid: SpatialGrid;
-  protected linkBuckets: number[][];
-  protected pointerBuckets: number[][];
+  protected viewData: Float32Array;
+  protected lineData: Float32Array;
+  protected starData: Float32Array;
+  protected lineCount: number;
   protected lastW: number;
   protected lastH: number;
+  protected lastViewW: number;
+  protected lastViewH: number;
+
+  protected linePipeline: any;
+  protected starPipeline: any;
+  protected viewBuf: any;
+  protected lineBuf: any;
+  protected starBuf: any;
+  protected lineBG: any;
+  protected starBG: any;
+
+  protected override onGpuInit(): void {
+    const blend = CanvasKit.GPUBlend.premultiplied;
+    this.linePipeline = this.createRenderPipeline({
+      code: LINE_WGSL,
+      vertexEntryPoint: 'vs_line',
+      fragmentEntryPoint: 'fs_line',
+      blend,
+    });
+    this.starPipeline = this.createRenderPipeline({
+      code: STAR_WGSL,
+      vertexEntryPoint: 'vs_star',
+      fragmentEntryPoint: 'fs_star',
+      blend,
+    });
+    this.viewBuf = this.createUniformBuffer(this.viewData.byteLength);
+    this.lineBuf = this.createStorageBuffer(this.lineData.byteLength);
+    this.starBuf = this.createStorageBuffer(this.starData.byteLength);
+    this.lineBG = this.createBindGroup(this.linePipeline, [this.viewBuf, this.lineBuf]);
+    this.starBG = this.createBindGroup(this.starPipeline, [this.viewBuf, this.starBuf]);
+  }
+
+  protected override onGpuRelease(): void {
+    this.viewBuf?.destroy();
+    this.lineBuf?.destroy();
+    this.starBuf?.destroy();
+    this.linePipeline = null;
+    this.starPipeline = null;
+    this.viewBuf = null;
+    this.lineBuf = null;
+    this.starBuf = null;
+    this.lineBG = null;
+    this.starBG = null;
+    this.lastViewW = 0;
+    this.lastViewH = 0;
+  }
 
   public override setup(api: CanvasSetupApi<SavedMeshState>): void {
     super.setup(api);
@@ -133,6 +309,7 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
     this.lastH = api.height;
     const density = Number(api.params.density ?? 1);
 
+    this.ensureWebGpu(api.canvas, api.gpu, api.width, api.height, api.dpr);
     if (this.restoreSavedStars(api.savedState, api.width, api.height, density)) {
       return;
     }
@@ -167,58 +344,134 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
   }
 
   public override render(frame: CanvasFrame): void {
-    const { ctx, width, height, dt, theme, pointer, params } = frame;
+    const { canvas, ctx, gpu, width, height, dpr, dt, theme, pointer, params } = frame;
+    const stepDt = this.consumeFrameStep(dt, !this.hasRenderedFrame);
+    if (stepDt === null) return;
+
     this.lastW = width;
     this.lastH = height;
-    ctx.clearRect(0, 0, width, height);
 
     const speed = Number(params.speed ?? 1);
     const maxDist = Number(params.linkDistance ?? 145);
     const maxDistSq = maxDist * maxDist;
     const mouseEnabled = params.mouseInteraction !== false;
-    const accent = theme.accent || '#d6ad4f';
+    const accentStr = theme.accent || '#d6ad4f';
     const isDark = theme.baseMode === 'dark';
 
-    this.advanceStars(width, height, dt * speed);
+    const safeDt = stepDt > 0 ? Math.min(0.05, stepDt) : 0;
+    this.advanceStars(width, height, safeDt * speed);
     this.grid.rebuild(this.stars, width, height, maxDist);
-    this.collectLinks(maxDist, maxDistSq, mouseEnabled && pointer.active, pointer.x, pointer.y);
 
-    // 1. Batched constellation links (5 draw calls instead of hundreds)
-    const linkStyles = isDark ? DARK_LINK_STYLES : LIGHT_LINK_STYLES;
+    const accentRgb = CanvasKit.parseCssColor(accentStr, [0.84, 0.68, 0.31]);
+    const linkRgb: CanvasRgb = isDark ? [0.58, 0.64, 0.72] : [0.39, 0.45, 0.55];
+    const starRgb: CanvasRgb = isDark ? [0.95, 0.96, 0.98] : [0.06, 0.09, 0.16];
+    const starAlpha = isDark ? 0.58 : 0.38;
+
+    this.packLines(
+      maxDist,
+      maxDistSq,
+      isDark ? 0.25 : 0.20,
+      linkRgb,
+      mouseEnabled && pointer.active,
+      pointer.x,
+      pointer.y,
+      accentRgb,
+    );
+
+    if (this.ensureWebGpu(canvas, gpu, width, height, dpr) && this.gpuDevice) {
+      this.renderWebGpu(width, height, starRgb, starAlpha);
+      this.hasRenderedFrame = true;
+      return;
+    }
+
+    if (ctx) {
+      this.renderFallback2D(ctx, width, height, isDark, accentStr);
+    }
+    this.hasRenderedFrame = true;
+  }
+
+  public override cleanup(): void {
+    super.cleanup();
+    this.stars.length = 0;
+    this.lineCount = 0;
+  }
+
+  protected renderWebGpu(
+    width: number,
+    height: number,
+    starRgb: CanvasRgb,
+    starAlpha: number,
+  ): void {
+    const viewW = Math.max(1, width);
+    const viewH = Math.max(1, height);
+    if (viewW !== this.lastViewW || viewH !== this.lastViewH) {
+      this.lastViewW = viewW;
+      this.lastViewH = viewH;
+      this.viewData[0] = viewW;
+      this.viewData[1] = viewH;
+      this.viewData[2] = 1.0;
+      this.viewData[3] = 0;
+      this.gpuDevice.queue.writeBuffer(this.viewBuf, 0, this.viewData);
+    }
+
+    if (this.lineCount > 0) {
+      this.gpuDevice.queue.writeBuffer(this.lineBuf, 0, this.lineData, 0, this.lineCount * 8);
+    }
+
+    const starCount = this.stars.length;
+    for (let i = 0; i < starCount; i++) {
+      const s = this.stars[i];
+      const base = i * 8;
+      this.starData[base] = s.x;
+      this.starData[base + 1] = s.y;
+      this.starData[base + 2] = s.size;
+      this.starData[base + 3] = 0;
+      this.starData[base + 4] = starRgb[0];
+      this.starData[base + 5] = starRgb[1];
+      this.starData[base + 6] = starRgb[2];
+      this.starData[base + 7] = starAlpha;
+    }
+    if (starCount > 0) {
+      this.gpuDevice.queue.writeBuffer(this.starBuf, 0, this.starData, 0, starCount * 8);
+    }
+
+    const encoder = this.gpuDevice.createCommandEncoder();
+    const pass = this.beginRenderPass(encoder, [0, 0, 0, 0]);
+    if (!pass) return;
+
+    if (this.lineCount > 0) {
+      pass.setPipeline(this.linePipeline);
+      pass.setBindGroup(0, this.lineBG);
+      pass.draw(6, this.lineCount);
+    }
+    if (starCount > 0) {
+      pass.setPipeline(this.starPipeline);
+      pass.setBindGroup(0, this.starBG);
+      pass.draw(6, starCount);
+    }
+
+    pass.end();
+    this.gpuDevice.queue.submit([encoder.finish()]);
+  }
+
+  protected renderFallback2D(
+    ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    isDark: boolean,
+    accent: string,
+  ): void {
+    ctx.clearRect(0, 0, width, height);
     ctx.lineWidth = 1;
-    for (let b = 0; b < LINK_BUCKETS; b++) {
-      const bucket = this.linkBuckets[b];
-      if (bucket.length === 0) continue;
-      ctx.strokeStyle = linkStyles[b];
-      ctx.beginPath();
-      for (let k = 0; k < bucket.length; k += 2) {
-        const sA = this.stars[bucket[k]];
-        const sB = this.stars[bucket[k + 1]];
-        ctx.moveTo(sA.x, sA.y);
-        ctx.lineTo(sB.x, sB.y);
-      }
-      ctx.stroke();
+    ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.16)' : 'rgba(100,116,139,0.14)';
+    ctx.beginPath();
+    for (let i = 0; i < this.lineCount; i++) {
+      const base = i * 8;
+      ctx.moveTo(this.lineData[base], this.lineData[base + 1]);
+      ctx.lineTo(this.lineData[base + 2], this.lineData[base + 3]);
     }
+    ctx.stroke();
 
-    // 2. Batched pointer tethers
-    if (mouseEnabled && pointer.active) {
-      ctx.strokeStyle = accent;
-      for (let b = 0; b < POINTER_BUCKETS; b++) {
-        const bucket = this.pointerBuckets[b];
-        if (bucket.length === 0) continue;
-        ctx.globalAlpha = POINTER_BUCKET_ALPHAS[b];
-        ctx.beginPath();
-        for (let k = 0; k < bucket.length; k++) {
-          const s = this.stars[bucket[k]];
-          ctx.moveTo(s.x, s.y);
-          ctx.lineTo(pointer.x, pointer.y);
-        }
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    // 3. Single batched draw call for all star dots
     ctx.fillStyle = isDark ? 'rgba(241,245,249,0.55)' : 'rgba(15,23,42,0.35)';
     ctx.beginPath();
     for (let i = 0; i < this.stars.length; i++) {
@@ -227,13 +480,7 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
       ctx.arc(s.x, s.y, s.size, 0, TAU);
     }
     ctx.fill();
-  }
-
-  public override cleanup(): void {
-    super.cleanup();
-    this.stars.length = 0;
-    for (let b = 0; b < LINK_BUCKETS; b++) this.linkBuckets[b].length = 0;
-    for (let b = 0; b < POINTER_BUCKETS; b++) this.pointerBuckets[b].length = 0;
+    void accent;
   }
 
   protected advanceStars(width: number, height: number, step: number): void {
@@ -258,20 +505,22 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
     }
   }
 
-  protected collectLinks(
+  protected packLines(
     maxDist: number,
     maxDistSq: number,
+    maxLinkAlpha: number,
+    linkRgb: CanvasRgb,
     pointerActive: boolean,
     ptrX: number,
     ptrY: number,
+    accentRgb: CanvasRgb,
   ): void {
-    for (let b = 0; b < LINK_BUCKETS; b++) this.linkBuckets[b].length = 0;
-    for (let b = 0; b < POINTER_BUCKETS; b++) this.pointerBuckets[b].length = 0;
-
     const { cols, rows, heads, next, cellSize } = this.grid;
     const invCell = 1 / cellSize;
     const invMaxDist = 1 / maxDist;
     const invPtrDist = 1 / POINTER_RADIUS;
+    const out = this.lineData;
+    let count = 0;
 
     for (let i = 0; i < this.stars.length; i++) {
       const a = this.stars[i];
@@ -288,15 +537,23 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
         for (let nx = minNx; nx <= maxNx; nx++) {
           let j = heads[rowOffset + nx];
           while (j !== -1) {
-            if (j > i) {
+            if (j > i && count < MAX_LINES) {
               const b = this.stars[j];
               const dx = a.x - b.x;
               const dy = a.y - b.y;
               const dSq = dx * dx + dy * dy;
               if (dSq < maxDistSq) {
                 const ratio = 1 - Math.sqrt(dSq) * invMaxDist;
-                const bucketIdx = Math.min(LINK_BUCKETS - 1, (ratio * LINK_BUCKETS) | 0);
-                this.linkBuckets[bucketIdx].push(i, j);
+                const base = count * 8;
+                out[base] = a.x;
+                out[base + 1] = a.y;
+                out[base + 2] = b.x;
+                out[base + 3] = b.y;
+                out[base + 4] = linkRgb[0];
+                out[base + 5] = linkRgb[1];
+                out[base + 6] = linkRgb[2];
+                out[base + 7] = ratio * maxLinkAlpha;
+                count++;
               }
             }
             j = next[j];
@@ -304,17 +561,27 @@ class ConstellationMeshAnimation extends CanvasKit.CanvasAnimation<SavedMeshStat
         }
       }
 
-      if (pointerActive) {
+      if (pointerActive && count < MAX_LINES) {
         const pdx = a.x - ptrX;
         const pdy = a.y - ptrY;
         const pdSq = pdx * pdx + pdy * pdy;
         if (pdSq < POINTER_RADIUS_SQ) {
           const ratio = 1 - Math.sqrt(pdSq) * invPtrDist;
-          const bucketIdx = Math.min(POINTER_BUCKETS - 1, (ratio * POINTER_BUCKETS) | 0);
-          this.pointerBuckets[bucketIdx].push(i);
+          const base = count * 8;
+          out[base] = a.x;
+          out[base + 1] = a.y;
+          out[base + 2] = ptrX;
+          out[base + 3] = ptrY;
+          out[base + 4] = accentRgb[0];
+          out[base + 5] = accentRgb[1];
+          out[base + 6] = accentRgb[2];
+          out[base + 7] = ratio * 0.56;
+          count++;
         }
       }
     }
+
+    this.lineCount = count;
   }
 
   protected restoreSavedStars(

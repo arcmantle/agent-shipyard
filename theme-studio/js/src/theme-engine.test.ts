@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
 	CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT,
 	DESIGN_TOKENS,
@@ -8,17 +8,27 @@ import {
 	applyCachedThemeSync,
 	applyExternalCanvasScriptUpdate,
 	applyTheme,
+	buildDefaultTokens,
 	clearAppliedTheme,
 	configureThemeEngine,
+	formatSizeTokenValue,
 	getCurrentTheme,
 	getThemeModePreference,
 	hasCommittedTheme,
 	loadActiveTheme,
 	normalizeColorInput,
+	parseSizeTokenValue,
 	resetThemeEngineForTest,
 	resolveThemeMode,
 	setThemeModePreference,
 	type CanvasScriptExternalUpdateDetail,
+	type ColorTokenMeta,
+	type DesignTokenGroup,
+	type DesignTokenMeta,
+	type ParsedSizeTokenValue,
+	type SizeTokenMeta,
+	type SizeTokenUnit,
+	type TextTokenMeta,
 	type ThemeApiClient,
 	type ThemeItem,
 	type ThemeTokenBridgeContext
@@ -279,5 +289,421 @@ describe("theme-engine", () => {
 		expect(extEvents).toEqual([{ scriptId: "sc-1", sourceTs: "export function render() { /* updated */ }" }]);
 
 		window.removeEventListener(CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT, onExt);
+	});
+
+	it("discriminates DesignTokenMeta by kind across color, text, and size tokens with extensible groups", () => {
+		for (const token of DESIGN_TOKENS) {
+			expect(token.kind === "color" || token.kind === "text").toBe(true);
+			expect("isColor" in token).toBe(false);
+		}
+
+		const textKeys = DESIGN_TOKENS.filter((token) => token.kind === "text").map((token) => token.key);
+		expect(textKeys).toEqual(["--accent-soft", "--border-subtle", "--border-strong"]);
+		expect(DESIGN_TOKENS.filter((token) => token.kind === "color")).toHaveLength(13);
+
+		expectTypeOf<DesignTokenMeta>().toEqualTypeOf<ColorTokenMeta | TextTokenMeta | SizeTokenMeta>();
+		expectTypeOf<SizeTokenUnit>().toEqualTypeOf<"px" | "rem" | "em" | "%" | "">();
+		expectTypeOf<DesignTokenGroup>().toEqualTypeOf<
+			"Surfaces" | "Text" | "Accent & Status" | "Borders" | "Sizing" | "Typography" | "Layout"
+		>();
+
+		const hostTokens: readonly DesignTokenMeta[] = [
+			{ key: "--host-brand", label: "Brand", group: "Accent & Status", kind: "color" },
+			{ key: "--host-shadow", label: "Shadow", group: "Host Custom Group", kind: "text" },
+			{
+				key: "--radius-md",
+				label: "Medium Radius",
+				group: "Sizing",
+				kind: "size",
+				min: 0,
+				max: 24,
+				step: 1,
+				unit: "px",
+				default: 8
+			},
+			{
+				key: "--space-card",
+				label: "Card Spacing",
+				group: "Layout",
+				kind: "size",
+				min: 0,
+				max: 4,
+				step: 0.25,
+				unit: "rem",
+				default: "calc(var(--grid-unit) * 2)"
+			},
+			{
+				key: "--line-height-base",
+				label: "Base Line Height",
+				group: "Typography",
+				kind: "size",
+				min: 1,
+				max: 2,
+				step: 0.05,
+				unit: ""
+			}
+		];
+
+		for (const meta of hostTokens) {
+			switch (meta.kind) {
+				case "color":
+					expectTypeOf(meta).toEqualTypeOf<ColorTokenMeta>();
+					break;
+				case "text":
+					expectTypeOf(meta).toEqualTypeOf<TextTokenMeta>();
+					break;
+				case "size":
+					expectTypeOf(meta).toEqualTypeOf<SizeTokenMeta>();
+					expectTypeOf(meta.min).toBeNumber();
+					expectTypeOf(meta.max).toBeNumber();
+					expectTypeOf(meta.step).toBeNumber();
+					expectTypeOf(meta.unit).toEqualTypeOf<SizeTokenUnit>();
+					expectTypeOf(meta.default).toEqualTypeOf<number | string | undefined>();
+					break;
+			}
+		}
+	});
+
+	it("applies configured defaultTokens fallbacks for missing or empty theme tokens and exposes them to ThemeTokenBridge", () => {
+		const bridgeTokens: Record<string, string>[] = [];
+		configureThemeEngine({
+			defaultTokens: {
+				"--radius-md": "8px",
+				"--space-card": "calc(var(--grid-unit) * 2)",
+				"--empty-default": "",
+				"--blank-default": "   ",
+				"not-a-var": "12px"
+			},
+			tokenBridge(context) {
+				bridgeTokens.push({ ...context.tokens });
+			}
+		});
+
+		const theme = makeTheme({
+			tokens: {
+				"--space-card": ""
+			}
+		});
+		applyTheme(theme);
+
+		const root = document.documentElement;
+		expect(root.style.getPropertyValue("--radius-md")).toBe("8px");
+		expect(root.style.getPropertyValue("--space-card")).toBe("calc(var(--grid-unit) * 2)");
+		expect(root.style.getPropertyValue("--bg-canvas")).toBe("#0f141d");
+		expect(root.style.getPropertyValue("--empty-default")).toBe("");
+		expect(root.style.getPropertyValue("--blank-default")).toBe("");
+		expect(root.style.getPropertyValue("not-a-var")).toBe("");
+
+		expect(bridgeTokens).toHaveLength(1);
+		expect(bridgeTokens[0]["--radius-md"]).toBe("8px");
+		expect(bridgeTokens[0]["--space-card"]).toBe("calc(var(--grid-unit) * 2)");
+		expect(bridgeTokens[0]["--bg-canvas"]).toBe("#0f141d");
+		expect("--empty-default" in bridgeTokens[0]).toBe(false);
+		expect("--blank-default" in bridgeTokens[0]).toBe(false);
+		expect("not-a-var" in bridgeTokens[0]).toBe(false);
+	});
+
+	it("lets explicit theme.tokens override defaultTokens while allowing defaultTokens to override built-in defaults", () => {
+		const bridgeTokens: Record<string, string>[] = [];
+		configureThemeEngine({
+			defaultTokens: {
+				"--radius-md": "8px",
+				"--accent": "#112233",
+				"--border-subtle": "#334455"
+			},
+			tokenBridge(context) {
+				bridgeTokens.push({ ...context.tokens });
+			}
+		});
+
+		applyTheme(
+			makeTheme({
+				tokens: {
+					"--radius-md": "16px",
+					"--accent": "#abcdef",
+					"--border-subtle": "   "
+				}
+			})
+		);
+
+		const root = document.documentElement;
+		expect(root.style.getPropertyValue("--radius-md")).toBe("16px");
+		expect(root.style.getPropertyValue("--accent")).toBe("#abcdef");
+		expect(root.style.getPropertyValue("--border-subtle")).toBe("#334455");
+		expect(root.style.getPropertyValue("--bg-surface")).toBe("#1b2433");
+
+		expect(bridgeTokens).toHaveLength(1);
+		expect(bridgeTokens[0]["--radius-md"]).toBe("16px");
+		expect(bridgeTokens[0]["--accent"]).toBe("#abcdef");
+		expect(bridgeTokens[0]["--border-subtle"]).toBe("#334455");
+		expect(bridgeTokens[0]["--bg-surface"]).toBe("#1b2433");
+	});
+
+	it("removes applied defaultTokens in clearAppliedTheme and clears configured defaultTokens in resetThemeEngineForTest", () => {
+		configureThemeEngine({
+			defaultTokens: {
+				"--radius-md": "8px",
+				"--space-sm": "4px"
+			}
+		});
+
+		const baseTheme = makeTheme({ tokens: {} });
+		applyTheme(baseTheme);
+
+		const root = document.documentElement;
+		expect(root.style.getPropertyValue("--radius-md")).toBe("8px");
+		expect(root.style.getPropertyValue("--space-sm")).toBe("4px");
+
+		configureThemeEngine({ defaultTokens: { "--radius-md": "10px" } });
+		applyTheme(baseTheme);
+		expect(root.style.getPropertyValue("--radius-md")).toBe("10px");
+		expect(root.style.getPropertyValue("--space-sm")).toBe("");
+
+		configureThemeEngine({ defaultTokens: null });
+		applyTheme(baseTheme);
+		expect(root.style.getPropertyValue("--radius-md")).toBe("");
+
+		configureThemeEngine({ defaultTokens: { "--radius-md": "10px" } });
+		applyTheme(baseTheme);
+		expect(root.style.getPropertyValue("--radius-md")).toBe("10px");
+
+		clearAppliedTheme();
+		expect(root.style.getPropertyValue("--radius-md")).toBe("");
+
+		// Configured defaultTokens still apply after clearAppliedTheme until reset or cleared.
+		applyTheme(baseTheme);
+		expect(root.style.getPropertyValue("--radius-md")).toBe("10px");
+
+		resetThemeEngineForTest();
+		expect(root.style.getPropertyValue("--radius-md")).toBe("");
+
+		applyTheme(baseTheme);
+		expect(root.style.getPropertyValue("--radius-md")).toBe("");
+	});
+
+	it("parses plain numeric size values with matching unit, bare numbers, unitless scales, and clamping", () => {
+		const pxMeta: SizeTokenMeta = {
+			key: "--radius-md",
+			label: "Medium Radius",
+			group: "Sizing",
+			kind: "size",
+			min: 0,
+			max: 24,
+			step: 1,
+			unit: "px",
+			default: 8
+		};
+		const unitlessMeta: SizeTokenMeta = {
+			key: "--line-height",
+			label: "Line Height",
+			group: "Typography",
+			kind: "size",
+			min: 1,
+			max: 2,
+			step: 0.05,
+			unit: "",
+			default: 1.5
+		};
+
+		expectTypeOf(parseSizeTokenValue("8px", pxMeta)).toEqualTypeOf<ParsedSizeTokenValue>();
+		expect(parseSizeTokenValue("8px", pxMeta)).toEqual({ numeric: 8, isExpression: false, isValid: true });
+		expect(parseSizeTokenValue(" 12 ", pxMeta)).toEqual({ numeric: 12, isExpression: false, isValid: true });
+		expect(parseSizeTokenValue("40px", pxMeta)).toEqual({ numeric: 24, isExpression: false, isValid: true });
+		expect(parseSizeTokenValue("-6px", pxMeta)).toEqual({ numeric: 0, isExpression: false, isValid: true });
+		expect(parseSizeTokenValue("1.25", unitlessMeta)).toEqual({ numeric: 1.25, isExpression: false, isValid: true });
+	});
+
+	it("treats arbitrary CSS expressions and mismatched units as valid expressions with clamped fallback numeric", () => {
+		const pxMeta: SizeTokenMeta = {
+			key: "--radius-md",
+			label: "Medium Radius",
+			group: "Sizing",
+			kind: "size",
+			min: 0,
+			max: 24,
+			step: 1,
+			unit: "px",
+			default: 8
+		};
+		const clampedDefaultMeta: SizeTokenMeta = {
+			key: "--space-card",
+			label: "Card Spacing",
+			group: "Layout",
+			kind: "size",
+			min: 4,
+			max: 16,
+			step: 1,
+			unit: "px",
+			default: 32
+		};
+		const exprDefaultMeta: SizeTokenMeta = {
+			key: "--space-grid",
+			label: "Grid Spacing",
+			group: "Layout",
+			kind: "size",
+			min: 4,
+			max: 32,
+			step: 2,
+			unit: "px",
+			default: "calc(var(--grid-unit) * 2)"
+		};
+
+		for (const expr of [
+			"calc(var(--grid-unit) * 2)",
+			"var(--space-base)",
+			"clamp(4px, 2vw, 24px)",
+			"1.5rem",
+			"fit-content"
+		]) {
+			expect(parseSizeTokenValue(expr, pxMeta)).toEqual({ numeric: 8, isExpression: true, isValid: true });
+		}
+
+		expect(parseSizeTokenValue("var(--custom-space)", clampedDefaultMeta)).toEqual({
+			numeric: 16,
+			isExpression: true,
+			isValid: true
+		});
+		expect(parseSizeTokenValue("min(10vw, 20px)", exprDefaultMeta)).toEqual({
+			numeric: 4,
+			isExpression: true,
+			isValid: true
+		});
+	});
+
+	it("treats missing or empty size values as invalid non-expressions with clamped fallback numeric", () => {
+		const withDefault: SizeTokenMeta = {
+			key: "--radius-md",
+			label: "Medium Radius",
+			group: "Sizing",
+			kind: "size",
+			min: 0,
+			max: 24,
+			step: 1,
+			unit: "px",
+			default: "10px"
+		};
+		const withoutDefault: SizeTokenMeta = {
+			key: "--gap-sm",
+			label: "Small Gap",
+			group: "Layout",
+			kind: "size",
+			min: 2,
+			max: 16,
+			step: 1,
+			unit: "px"
+		};
+
+		expect(parseSizeTokenValue(undefined, withDefault)).toEqual({ numeric: 10, isExpression: false, isValid: false });
+		expect(parseSizeTokenValue("", withDefault)).toEqual({ numeric: 10, isExpression: false, isValid: false });
+		expect(parseSizeTokenValue("   ", withoutDefault)).toEqual({ numeric: 2, isExpression: false, isValid: false });
+	});
+
+	it("formats size token values with clamping, step decimal precision rounding, and unit handling", () => {
+		const pxMeta: SizeTokenMeta = {
+			key: "--radius-md",
+			label: "Medium Radius",
+			group: "Sizing",
+			kind: "size",
+			min: 0,
+			max: 24,
+			step: 1,
+			unit: "px"
+		};
+		const scaleMeta: SizeTokenMeta = {
+			key: "--line-height",
+			label: "Line Height",
+			group: "Typography",
+			kind: "size",
+			min: 1,
+			max: 2,
+			step: 0.05,
+			unit: ""
+		};
+		const remMeta: SizeTokenMeta = {
+			key: "--space-md",
+			label: "Medium Space",
+			group: "Layout",
+			kind: "size",
+			min: 0,
+			max: 4,
+			step: 0.1,
+			unit: "rem"
+		};
+
+		expect(formatSizeTokenValue(8, pxMeta)).toBe("8px");
+		expect(formatSizeTokenValue(40, pxMeta)).toBe("24px");
+		expect(formatSizeTokenValue(-4, pxMeta)).toBe("0px");
+		expect(formatSizeTokenValue(1.1 + 0.05, scaleMeta)).toBe("1.15");
+		expect(formatSizeTokenValue(1.1000000000000001, scaleMeta)).toBe("1.1");
+		expect(formatSizeTokenValue(0.1 + 0.2, remMeta)).toBe("0.3rem");
+		expect(formatSizeTokenValue(Number.NaN, scaleMeta)).toBe("1");
+	});
+
+	it("builds default token maps from DesignTokenMeta entries without shipping built-in sizing presets", () => {
+		const hostTokens: readonly DesignTokenMeta[] = [
+			{ key: "--host-brand", label: "Brand", group: "Accent & Status", kind: "color" },
+			{ key: "--host-shadow", label: "Shadow", group: "Borders", kind: "text" },
+			{
+				key: "--radius-md",
+				label: "Medium Radius",
+				group: "Sizing",
+				kind: "size",
+				min: 0,
+				max: 24,
+				step: 1,
+				unit: "px",
+				default: 8
+			},
+			{
+				key: "--line-height",
+				label: "Line Height",
+				group: "Typography",
+				kind: "size",
+				min: 1,
+				max: 2,
+				step: 0.05,
+				unit: "",
+				default: 1.1 + 0.05
+			},
+			{
+				key: "--space-card",
+				label: "Card Spacing",
+				group: "Layout",
+				kind: "size",
+				min: 0,
+				max: 4,
+				step: 0.25,
+				unit: "rem",
+				default: "calc(var(--grid-unit) * 2)"
+			},
+			{
+				key: "--gap-optional",
+				label: "Optional Gap",
+				group: "Layout",
+				kind: "size",
+				min: 0,
+				max: 32,
+				step: 2,
+				unit: "px"
+			},
+			{
+				key: "--gap-blank",
+				label: "Blank Default Gap",
+				group: "Layout",
+				kind: "size",
+				min: 0,
+				max: 32,
+				step: 2,
+				unit: "px",
+				default: "   "
+			}
+		];
+
+		expect(buildDefaultTokens(hostTokens)).toEqual({
+			"--radius-md": "8px",
+			"--line-height": "1.15",
+			"--space-card": "calc(var(--grid-unit) * 2)"
+		});
+		expect(buildDefaultTokens(DESIGN_TOKENS)).toEqual({});
 	});
 });

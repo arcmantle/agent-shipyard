@@ -1,13 +1,120 @@
-import { LitElement, css, html, type TemplateResult } from "lit";
-import { classMap } from "lit/directives/class-map.js";
-import { live } from "lit/directives/live.js";
-import { map } from "lit/directives/map.js";
+import { LitElement, css, html, type PropertyValues, type TemplateResult } from "lit";
 import { when } from "lit/directives/when.js";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { javascript } from "@codemirror/lang-javascript";
+import {
+	HighlightStyle,
+	bracketMatching,
+	indentOnInput,
+	syntaxHighlighting
+} from "@codemirror/language";
+import { Compartment, EditorState, RangeSetBuilder } from "@codemirror/state";
+import {
+	Decoration,
+	type DecorationSet,
+	EditorView,
+	drawSelection,
+	highlightActiveLine,
+	highlightActiveLineGutter,
+	highlightSpecialChars,
+	keymap,
+	lineNumbers
+} from "@codemirror/view";
+import { tags as t } from "@lezer/highlight";
 import type { CanvasScriptDiagnostic } from "@arcmantle/theme-studio";
 import { themeStudioBaseStyles } from "./studio-styles.js";
 
 export interface CodeEditorValueChangeDetail {
 	value: string;
+}
+
+const themeStudioHighlightStyle = HighlightStyle.define([
+	{ tag: [t.keyword, t.modifier, t.operatorKeyword, t.controlKeyword, t.definitionKeyword], color: "var(--accent)" },
+	{ tag: [t.string, t.special(t.string), t.regexp], color: "var(--success)" },
+	{ tag: [t.number, t.bool, t.null, t.atom], color: "var(--warning)" },
+	{ tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: "var(--text-muted)", fontStyle: "italic" },
+	{ tag: [t.typeName, t.className, t.namespace, t.tagName], color: "color-mix(in srgb, var(--accent) 70%, var(--success))" },
+	{ tag: [t.function(t.variableName), t.function(t.propertyName)], color: "color-mix(in srgb, var(--accent) 80%, var(--text-primary))" },
+	{ tag: [t.propertyName, t.attributeName], color: "var(--text-primary)" },
+	{ tag: [t.operator, t.punctuation, t.bracket], color: "var(--text-secondary)" },
+	{ tag: [t.invalid], color: "var(--danger)", textDecoration: "underline wavy var(--danger)" }
+]);
+
+const themeStudioEditorTheme = EditorView.theme({
+	"&": {
+		height: "100%",
+		backgroundColor: "var(--bg-canvas)",
+		color: "var(--text-primary)",
+		fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)",
+		fontSize: "12.5px"
+	},
+	"&.cm-focused": {
+		outline: "none"
+	},
+	".cm-scroller": {
+		overflow: "auto",
+		fontFamily: "inherit",
+		lineHeight: "20px"
+	},
+	".cm-content": {
+		padding: "12px 0",
+		caretColor: "var(--accent)"
+	},
+	".cm-line": {
+		padding: "0 14px"
+	},
+	".cm-gutters": {
+		backgroundColor: "var(--bg-surface)",
+		color: "var(--text-muted)",
+		borderRight: "1px solid var(--border-subtle)",
+		minWidth: "44px",
+		userSelect: "none"
+	},
+	".cm-lineNumbers .cm-gutterElement": {
+		padding: "0 8px 0 6px",
+		fontVariantNumeric: "tabular-nums"
+	},
+	".cm-activeLine": {
+		backgroundColor: "color-mix(in srgb, var(--bg-hover) 55%, transparent)"
+	},
+	".cm-activeLineGutter": {
+		backgroundColor: "var(--bg-hover)",
+		color: "var(--text-primary)"
+	},
+	".cm-selectionBackground, ::selection": {
+		backgroundColor: "var(--accent-soft)"
+	},
+	"&.cm-focused .cm-selectionBackground": {
+		backgroundColor: "var(--accent-soft)"
+	},
+	".cm-cursor, .cm-dropCursor": {
+		borderLeftColor: "var(--accent)"
+	},
+	".cm-matchingBracket": {
+		backgroundColor: "var(--accent-soft)",
+		outline: "1px solid color-mix(in srgb, var(--accent) 45%, transparent)"
+	},
+	".cm-diagnostic-line": {
+		backgroundColor: "color-mix(in srgb, var(--danger) 16%, transparent)"
+	}
+});
+
+const diagnosticLineDecoration = Decoration.line({ class: "cm-diagnostic-line" });
+
+function createDiagnosticExtension(diagnostic: CanvasScriptDiagnostic | null) {
+	const targetLine = diagnostic?.line;
+	if (!targetLine || targetLine < 1) {
+		return [];
+	}
+
+	return EditorView.decorations.compute(["doc"], (state): DecorationSet => {
+		const builder = new RangeSetBuilder<Decoration>();
+		if (targetLine <= state.doc.lines) {
+			const line = state.doc.line(targetLine);
+			builder.add(line.from, line.from, diagnosticLineDecoration);
+		}
+		return builder.finish();
+	});
 }
 
 export class ThemeCodeEditor extends LitElement {
@@ -23,6 +130,132 @@ export class ThemeCodeEditor extends LitElement {
 	public readOnly = false;
 	public diagnostic: CanvasScriptDiagnostic | null = null;
 
+	protected editorView: EditorView | null = null;
+	protected syncingExternalValue = false;
+	protected readonly readOnlyCompartment = new Compartment();
+	protected readonly labelCompartment = new Compartment();
+	protected readonly diagnosticCompartment = new Compartment();
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		if (this.hasUpdated && !this.editorView) {
+			this.mountEditor();
+		}
+	}
+
+	override firstUpdated(): void {
+		this.mountEditor();
+	}
+
+	override updated(changed: PropertyValues<this>): void {
+		const view = this.editorView;
+		if (!view) {
+			return;
+		}
+
+		if (changed.has("value")) {
+			const currentDoc = view.state.doc.toString();
+			if (currentDoc !== this.value) {
+				this.syncingExternalValue = true;
+				try {
+					view.dispatch({
+						changes: { from: 0, to: currentDoc.length, insert: this.value }
+					});
+				} finally {
+					this.syncingExternalValue = false;
+				}
+			}
+		}
+
+		if (changed.has("readOnly")) {
+			view.dispatch({
+				effects: this.readOnlyCompartment.reconfigure([
+					EditorState.readOnly.of(this.readOnly),
+					EditorView.editable.of(!this.readOnly)
+				])
+			});
+		}
+
+		if (changed.has("label")) {
+			view.dispatch({
+				effects: this.labelCompartment.reconfigure(
+					EditorView.contentAttributes.of({ "aria-label": this.label })
+				)
+			});
+		}
+
+		if (changed.has("diagnostic")) {
+			view.dispatch({
+				effects: this.diagnosticCompartment.reconfigure(
+					createDiagnosticExtension(this.diagnostic)
+				)
+			});
+		}
+	}
+
+	override disconnectedCallback(): void {
+		this.editorView?.destroy();
+		this.editorView = null;
+		super.disconnectedCallback();
+	}
+
+	protected mountEditor(): void {
+		const mount = this.renderRoot.querySelector<HTMLElement>(".editor-mount");
+		if (!mount || this.editorView) {
+			return;
+		}
+
+		const state = EditorState.create({
+			doc: this.value,
+			extensions: [
+				lineNumbers(),
+				highlightActiveLineGutter(),
+				highlightSpecialChars(),
+				history(),
+				drawSelection(),
+				indentOnInput(),
+				bracketMatching(),
+				highlightActiveLine(),
+				EditorState.tabSize.of(2),
+				javascript({ typescript: true }),
+				syntaxHighlighting(themeStudioHighlightStyle),
+				themeStudioEditorTheme,
+				keymap.of([
+					{
+						key: "Mod-s",
+						run: () => {
+							this.emitSaveRequest();
+							return true;
+						}
+					},
+					indentWithTab,
+					...defaultKeymap,
+					...historyKeymap
+				]),
+				this.readOnlyCompartment.of([
+					EditorState.readOnly.of(this.readOnly),
+					EditorView.editable.of(!this.readOnly)
+				]),
+				this.labelCompartment.of(
+					EditorView.contentAttributes.of({ "aria-label": this.label })
+				),
+				this.diagnosticCompartment.of(createDiagnosticExtension(this.diagnostic)),
+				EditorView.updateListener.of((update) => {
+					if (!update.docChanged || this.syncingExternalValue) {
+						return;
+					}
+					this.emitValueChange(update.state.doc.toString());
+				})
+			]
+		});
+
+		this.editorView = new EditorView({
+			state,
+			parent: mount,
+			root: this.shadowRoot ?? undefined
+		});
+	}
+
 	protected emitValueChange(nextValue: string): void {
 		this.value = nextValue;
 		this.dispatchEvent(
@@ -34,87 +267,19 @@ export class ThemeCodeEditor extends LitElement {
 		);
 	}
 
-	protected handleInput(event: Event): void {
-		const textarea = event.target as HTMLTextAreaElement;
-		this.emitValueChange(textarea.value);
-	}
-
-	protected handleScroll(event: Event): void {
-		const textarea = event.target as HTMLTextAreaElement;
-		const gutter = this.renderRoot.querySelector<HTMLElement>(".gutter");
-		if (gutter) {
-			gutter.scrollTop = textarea.scrollTop;
-		}
-	}
-
-	protected handleKeyDown(event: KeyboardEvent): void {
-		const textarea = event.target as HTMLTextAreaElement;
-		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-			event.preventDefault();
-			this.dispatchEvent(
-				new CustomEvent("save-request", {
-					bubbles: true,
-					composed: true
-				})
-			);
-			return;
-		}
-
-		if (event.key === "Tab" && !this.readOnly) {
-			event.preventDefault();
-			const start = textarea.selectionStart;
-			const end = textarea.selectionEnd;
-			const current = textarea.value;
-			if (event.shiftKey) {
-				const lineStart = start === 0 ? 0 : current.lastIndexOf("\n", start - 1) + 1;
-				if (current.slice(lineStart, lineStart + 2) === "  ") {
-					const next = current.slice(0, lineStart) + current.slice(lineStart + 2);
-					textarea.value = next;
-					textarea.selectionStart = Math.max(lineStart, start - 2);
-					textarea.selectionEnd = Math.max(lineStart, end - 2);
-					this.emitValueChange(next);
-				}
-			} else {
-				const next = `${current.slice(0, start)}  ${current.slice(end)}`;
-				textarea.value = next;
-				textarea.selectionStart = start + 2;
-				textarea.selectionEnd = start + 2;
-				this.emitValueChange(next);
-			}
-		}
+	protected emitSaveRequest(): void {
+		this.dispatchEvent(
+			new CustomEvent("save-request", {
+				bubbles: true,
+				composed: true
+			})
+		);
 	}
 
 	override render(): TemplateResult {
-		const lineCount = Math.max(1, this.value.split("\n").length);
-		const lineNumbers = Array.from({ length: lineCount }, (_, index) => index + 1);
-		const errorLine = this.diagnostic?.line;
-
 		return html`
 			<div class="editor-root">
-				<div class="editor-surface">
-					<div class="gutter" aria-hidden="true">
-						${map(
-							lineNumbers,
-							(lineNum) => html`
-								<div class=${classMap({ "line-num": true, "has-error": errorLine === lineNum })}>
-									${lineNum}
-								</div>
-							`
-						)}
-					</div>
-					<textarea
-						class="code-area"
-						aria-label=${this.label}
-						spellcheck="false"
-						autocomplete="off"
-						autocapitalize="off"
-						?readonly=${this.readOnly}
-						.value=${live(this.value)}
-						@input=${this.handleInput}
-						@scroll=${this.handleScroll}
-						@keydown=${this.handleKeyDown}
-					></textarea>
-				</div>
+				<div class="editor-mount"></div>
 				${when(
 					Boolean(this.diagnostic),
 					() => html`
@@ -149,50 +314,10 @@ export class ThemeCodeEditor extends LitElement {
 				background: var(--bg-canvas);
 				color: var(--text-primary);
 			}
-			.editor-surface {
-				display: grid;
-				grid-template-columns: 44px minmax(0, 1fr);
+			.editor-mount {
 				flex: 1 1 auto;
 				min-height: 0;
 				overflow: hidden;
-			}
-			.gutter {
-				padding: 12px 6px 12px 0;
-				background: var(--bg-surface);
-				border-right: 1px solid var(--border-subtle);
-				color: var(--text-muted);
-				text-align: right;
-				font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-				font-size: 12.5px;
-				line-height: 20px;
-				overflow: hidden;
-				user-select: none;
-				font-variant-numeric: tabular-nums;
-			}
-			.line-num {
-				padding-right: 6px;
-			}
-			.line-num.has-error {
-				color: var(--danger);
-				background: color-mix(in srgb, var(--danger) 16%, transparent);
-				font-weight: 700;
-			}
-			.code-area {
-				width: 100%;
-				height: 100%;
-				margin: 0;
-				padding: 12px 14px;
-				border: 0;
-				resize: none;
-				outline: none;
-				background: transparent;
-				color: var(--text-primary);
-				font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-				font-size: 12.5px;
-				line-height: 20px;
-				white-space: pre;
-				overflow: auto;
-				tab-size: 2;
 			}
 			.diagnostic-bar {
 				display: flex;
