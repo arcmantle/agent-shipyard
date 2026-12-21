@@ -17,6 +17,13 @@ public sealed class ThemeEndpointOptions
 
 	public string RoutePrefix { get; set; } = DefaultRoutePrefix;
 
+	/// <summary>
+	/// Optional public URL prefix used when building response URLs (such as <see cref="ThemeItemDto.BackgroundImageUrl"/>,
+	/// <see cref="BackgroundAssetDto.Url"/>, and <c>Location</c> headers) when endpoints sit behind a reverse proxy.
+	/// Defaults to <see cref="RoutePrefix"/> when null or blank.
+	/// </summary>
+	public string? PublicUrlPrefix { get; set; }
+
 	public TimeProvider? TimeProvider { get; set; }
 }
 
@@ -119,7 +126,10 @@ public static class ThemeEndpoints
 		ThemeEndpointOptions? options)
 	{
 		var prefix = NormalizeRoutePrefix(options?.RoutePrefix);
-		var urlPrefix = prefix == "/" ? "" : prefix;
+		var publicPrefix = string.IsNullOrWhiteSpace(options?.PublicUrlPrefix)
+			? prefix
+			: NormalizeRoutePrefix(options.PublicUrlPrefix);
+		var urlPrefix = publicPrefix == "/" ? "" : publicPrefix;
 		var group = endpoints.MapGroup(prefix);
 
 		group.MapGet("/active", Task<IResult> (HttpContext context) =>

@@ -172,6 +172,59 @@ public sealed class ThemeEndpointsTests
 		Assert.Equal(HttpStatusCode.NoContent, deleteScriptResp.StatusCode);
 	}
 
+	[Fact]
+	public async Task PublicUrlPrefix_overrides_response_urls_while_keeping_route_prefix()
+	{
+		var store = new InMemoryThemeStore();
+		await using var host = await TestThemeHost.StartAsync(
+			store,
+			HeaderOwnerResolver,
+			new ThemeEndpointOptions
+			{
+				RoutePrefix = "/proxy/themes",
+				PublicUrlPrefix = "/api/themes/",
+			});
+
+		using var uploadForm = new MultipartFormDataContent();
+		var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+		var fileContent = new ByteArrayContent(pngBytes);
+		fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+		uploadForm.Add(fileContent, "file", "bg.png");
+
+		using var uploadReq = new HttpRequestMessage(HttpMethod.Post, "/proxy/themes/backgrounds") { Content = uploadForm };
+		uploadReq.Headers.Add("X-Owner", "alice");
+		using var uploadResp = await host.Client.SendAsync(uploadReq);
+		Assert.Equal(HttpStatusCode.Created, uploadResp.StatusCode);
+		var asset = await uploadResp.Content.ReadFromJsonAsync<BackgroundAssetDto>(WebJson);
+		Assert.NotNull(asset);
+		Assert.Equal($"/api/themes/backgrounds/{asset!.Id}", asset.Url);
+		Assert.Equal($"/api/themes/backgrounds/{asset.Id}", uploadResp.Headers.Location?.ToString());
+
+		var createThemePayload = new UpsertThemePayload(
+			Name: "Proxy Theme",
+			BaseMode: "dark",
+			Tokens: new() { ["--accent"] = "#2e70e5" },
+			BackgroundMode: "image",
+			BackgroundImageId: asset.Id,
+			CanvasScriptId: null,
+			CanvasScriptParams: null,
+			BackgroundOpacity: 0.85,
+			BackgroundBlurPx: 0,
+			SurfaceOpacity: 0.86,
+			SurfaceBlurPx: 14);
+		using var createResp = await SendAsAsync(
+			host.Client,
+			"alice",
+			HttpMethod.Post,
+			"/proxy/themes",
+			JsonSerializer.Serialize(createThemePayload, WebJson));
+		Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+		var theme = await createResp.Content.ReadFromJsonAsync<ThemeItemDto>(WebJson);
+		Assert.NotNull(theme);
+		Assert.Equal($"/api/themes/backgrounds/{asset.Id}", theme!.BackgroundImageUrl);
+		Assert.Equal($"/api/themes/{theme.Id}", createResp.Headers.Location?.ToString());
+	}
+
 	private static ValueTask<string?> HeaderOwnerResolver(HttpContext context) =>
 		ValueTask.FromResult(context.Request.Headers.TryGetValue("X-Owner", out var value) ? value.ToString() : null);
 
