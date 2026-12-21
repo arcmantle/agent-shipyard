@@ -586,7 +586,7 @@ public sealed class PostgresThemeStore(
 		var normalizedOwner = ThemeDefaults.NormalizeOwnerId(ownerId);
 		await EnsureSeededAsync(normalizedOwner, cancellationToken);
 		await using var command = dataSource.CreateCommand("""
-			SELECT id, owner_id, name, slug, description, source_ts, is_system, created_at, updated_at
+			SELECT id, owner_id, name, slug, description, '' AS source_ts, is_system, created_at, updated_at
 			FROM theme_studio_canvas_scripts
 			WHERE owner_id = $1
 			ORDER BY is_system DESC, name ASC

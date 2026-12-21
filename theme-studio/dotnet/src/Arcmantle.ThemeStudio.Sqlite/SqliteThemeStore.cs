@@ -579,7 +579,7 @@ public sealed class SqliteThemeStore(
 		await EnsureSeededAsync(normalizedOwner, cancellationToken);
 		await using var connection = await OpenConnectionAsync(cancellationToken);
 		await using var command = new SqliteCommand("""
-			SELECT id, owner_id, name, slug, description, source_ts, is_system, created_at, updated_at
+			SELECT id, owner_id, name, slug, description, '' AS source_ts, is_system, created_at, updated_at
 			FROM theme_studio_canvas_scripts
 			WHERE owner_id = @ownerId
 			ORDER BY is_system DESC, name ASC

@@ -581,7 +581,7 @@ async function getDevSitePids(): Promise<number[]> {
 		}
 		candidatePids = parseWindowsNetstatListeningPids(netstat.stdout, devSitePort);
 	} else {
-		const lsof = await runCapture(["lsof", `-tiTCP:${devSitePort}`, "-sTCP:LISTEN"]);
+		const lsof = await runCapture(["lsof", "-nP", `-tiTCP:${devSitePort}`, "-sTCP:LISTEN"]);
 		if (lsof.code !== 0) {
 			return [];
 		}
@@ -618,20 +618,20 @@ async function stopDevSite(): Promise<void> {
 	}
 }
 
-async function startDevSite(): Promise<void> {
+async function startDevSite(): Promise<boolean> {
+	if (await isDevSiteRunning()) {
+		return true;
+	}
 	const status = await readHostStatus(program);
 	const apiUrl = status?.url;
 	if (!apiUrl) {
-		return;
-	}
-	if (await isDevSiteRunning()) {
-		return;
+		return false;
 	}
 
 	const viteBin = getViteBinaryPath(root, process.platform);
 	if (!existsSync(viteBin)) {
 		process.stderr.write(`Dev site not started: run 'pnpm install' in ${path.join(root, "web")} first.\n`);
-		return;
+		return false;
 	}
 
 	mkdirSync(path.join(root, "artifacts"), { recursive: true });
@@ -665,7 +665,9 @@ async function startDevSite(): Promise<void> {
 
 	if (!(await isDevSiteRunning())) {
 		process.stderr.write(`The dev site did not start. See ${devSiteLog}\n`);
+		return false;
 	}
+	return true;
 }
 
 async function waitForProgram(): Promise<void> {
@@ -764,30 +766,43 @@ if (import.meta.main) {
 	await waitForProgram();
 
 	const command = args[0];
-	if (command === "start" || command === "stop" || command === "status") {
+	const isHelp = args.includes("--help") || args.includes("-h");
+	if (!isHelp && (command === "start" || command === "stop" || command === "status")) {
 		const isJson = args.includes("--json");
 		if (command === "stop") {
 			await stopDevSite();
+			const child = Bun.spawn([program, ...args], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+			process.exit(await child.exited);
 		}
 
-		const child = Bun.spawn([program, ...args], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
-		const code = await child.exited;
-		if (code === 0) {
-			if (command === "start") {
-				await startDevSite();
-			} else if (command === "status" && (await isDevSiteRunning())) {
-				const status = await readHostStatus(program);
-				if (status?.state !== "running") {
-					await stopDevSite();
-				}
+		if (command === "start") {
+			const child = Bun.spawn([program, ...args], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+			const code = await child.exited;
+			if (code === 0 && (await startDevSite()) && !isJson) {
+				console.log(`  Dev site http://127.0.0.1:${devSitePort} (live reload; use this URL in development)`);
 			}
+			process.exit(code);
+		}
 
-			if (!isJson && (await isDevSiteRunning())) {
+		const statusRun = await runCapture([program, ...args]);
+		if (statusRun.stdout) {
+			process.stdout.write(statusRun.stdout);
+		}
+		if (statusRun.stderr) {
+			process.stderr.write(statusRun.stderr);
+		}
+		if (statusRun.code === 0) {
+			const hostRunning = isJson
+				? /"state"\s*:\s*"running"/.test(statusRun.stdout)
+				: statusRun.stdout.includes("Local API host: running");
+			if (!hostRunning) {
+				await stopDevSite();
+			} else if (!isJson && (await isDevSiteRunning())) {
 				console.log(`  Dev site http://127.0.0.1:${devSitePort} (live reload; use this URL in development)`);
 			}
 		}
 
-		process.exit(code);
+		process.exit(statusRun.code);
 	}
 
 	const child = Bun.spawn([program, ...args], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });

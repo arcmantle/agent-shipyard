@@ -323,7 +323,11 @@ public sealed class SqliteThemeStoreTests
 		Assert.Equal(ThemeDeleteOutcome.NotFound, await store.DeleteCanvasScriptAsync("bob", aliceScript.Id));
 		Assert.Equal("dark", (await store.GetActiveThemeAsync("bob"))?.Slug);
 
-		var aliceSystemScript = (await store.ListCanvasScriptsAsync("alice")).First(script => script.IsSystem);
+		var aliceSystemScriptMeta = (await store.ListCanvasScriptsAsync("alice")).First(script => script.IsSystem);
+		Assert.Equal(string.Empty, aliceSystemScriptMeta.SourceTs);
+		var aliceSystemScript = await store.GetCanvasScriptAsync("alice", aliceSystemScriptMeta.Id);
+		Assert.NotNull(aliceSystemScript);
+		Assert.False(string.IsNullOrWhiteSpace(aliceSystemScript.SourceTs));
 		Assert.Equal(ThemeDeleteOutcome.SystemProtected, await store.DeleteCanvasScriptAsync("alice", aliceSystemScript.Id));
 		await Assert.ThrowsAsync<ThemeValidationException>(() => store.UpdateCanvasScriptAsync(
 			"alice",

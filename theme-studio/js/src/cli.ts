@@ -464,7 +464,9 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 				const client = await createClientFromArgs(parsed, getCwd(), env, io.fetch);
 				const scripts = await client.getCanvasScripts();
 				const output = parsed.booleans.has("include-source")
-					? scripts
+					? await Promise.all(
+							scripts.map((item) => (item.sourceTs ? item : client.getCanvasScript(item.id)))
+						)
 					: scripts.map(stripScriptSource);
 				printJson(output);
 				return 0;
@@ -487,7 +489,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 					if (!found) {
 						throw new CliError(`Canvas script with slug "${slug}" not found.`);
 					}
-					script = found;
+					script = found.sourceTs ? found : await client.getCanvasScript(found.id);
 				}
 				if (parsed.booleans.has("source-only")) {
 					println(script.sourceTs);

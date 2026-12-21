@@ -330,6 +330,7 @@ public sealed class InMemoryThemeStore(TimeProvider? clock = null, ThemeDefaults
 				.Where(script => string.Equals(script.OwnerId, normalizedOwner, StringComparison.Ordinal))
 				.OrderByDescending(script => script.IsSystem)
 				.ThenBy(script => script.Name, StringComparer.OrdinalIgnoreCase)
+				.Select(script => script with { SourceTs = string.Empty })
 				.ToList();
 			return Task.FromResult(list);
 		}

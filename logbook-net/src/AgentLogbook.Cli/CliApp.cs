@@ -27,15 +27,20 @@ public static class CliApp
 {
 	public const string CommandName = "alog";
 
+	private static readonly Lazy<string> LazyVersion = new(ResolveVersion);
+	private static readonly Lazy<string> LazyReleaseVersion = new(() =>
+		typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0");
+	private static readonly Lazy<CommandCatalog> LazyCatalog = new(CreateCatalog);
+
 	/// <summary>
 	/// The version of this tool. A release build reports its release version. A development build (see <c>LogbookDevelopmentBuild</c> in the project file)
 	/// reports <c>&lt;version&gt;-dev.&lt;sha256 of the instruction text&gt;</c>, so a changed plugin text is a new release of the instruction defaults
 	/// and never hits the immutability rule of a database that outlives the build. The Local API host, the client and the host check use this one value.
 	/// </summary>
-	public static string Version { get; } = ResolveVersion();
+	public static string Version => LazyVersion.Value;
 
 	/// <summary>The release version, also for a development build. The plugin files in the git repository carry this version, so a build does not change them.</summary>
-	public static string ReleaseVersion { get; } = typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+	public static string ReleaseVersion => LazyReleaseVersion.Value;
 
 	private static string ResolveVersion()
 	{
@@ -47,7 +52,9 @@ public static class CliApp
 	}
 
 	/// <summary>The commands that this release implements. Add a command here and it joins help, schema discovery, and the tree.</summary>
-	public static CommandCatalog Catalog { get; } = new(
+	public static CommandCatalog Catalog => LazyCatalog.Value;
+
+	private static CommandCatalog CreateCatalog() => new(
 	[
 		// The order of the general help.
 		new SqlCommand(),
@@ -124,11 +131,18 @@ public static class CliApp
 		TextReader? stdin = null) =>
 		args switch
 		{
+			[CommandCatalog.VersionOption] => PrintVersion(stdout),
 			[McpLaunch.Flag, ..] => RunMcpAsync(args[1..], stderr, workingDirectory, getEnvironmentVariable, shutdown),
 			[Hook.HookCommand.Name, ..] => Hook.HookCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			[Tool.ToolCommand.Name, ..] => Tool.ToolCommand.RunAsync(args[1..], stdout, stderr, stdin ?? Console.In, workingDirectory ?? Directory.GetCurrentDirectory(), getEnvironmentVariable ?? Environment.GetEnvironmentVariable, shutdown),
 			_ => Task.FromResult(Run(Catalog, args, stdout, stderr, workingDirectory, getEnvironmentVariable, stdin)),
 		};
+
+	private static Task<int> PrintVersion(TextWriter stdout)
+	{
+		HumanConsole.WriteLine(stdout, Version);
+		return Task.FromResult(0);
+	}
 
 	private static async Task<int> RunMcpAsync(
 		string[] arguments,

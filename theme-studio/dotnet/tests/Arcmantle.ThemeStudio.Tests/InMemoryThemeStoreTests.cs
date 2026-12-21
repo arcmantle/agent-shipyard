@@ -53,8 +53,12 @@ public sealed class InMemoryThemeStoreTests
 		Assert.All(scripts, s =>
 		{
 			Assert.True(s.IsSystem);
-			Assert.False(string.IsNullOrWhiteSpace(s.SourceTs));
+			Assert.Equal(string.Empty, s.SourceTs);
 		});
+
+		var fullScript = await store.GetCanvasScriptAsync("alice", scripts[0].Id);
+		Assert.NotNull(fullScript);
+		Assert.False(string.IsNullOrWhiteSpace(fullScript.SourceTs));
 	}
 
 	[Fact]

@@ -169,6 +169,7 @@ export class ThemeStudioController {
 	protected loadSequence = 0;
 	protected connected = false;
 	protected scriptParamsCache = new Map<string, CanvasParameterEntry[]>();
+	protected readonly pendingScriptLoads = new Map<string, Promise<CanvasScriptItem | null>>();
 	protected readonly listeners = new Set<ThemeStudioListener>();
 	protected snapshot: ThemeStudioState;
 
@@ -359,6 +360,9 @@ export class ThemeStudioController {
 		this.themeDraft = next;
 		if (field !== "name") {
 			this.previewDraftThemeLocally();
+		}
+		if (next.canvasScriptId) {
+			void this.ensureScriptSourceLoaded(next.canvasScriptId);
 		}
 		this.notify();
 	}
@@ -857,16 +861,36 @@ export class ThemeStudioController {
 			}
 
 			const committed = options?.preserveCommittedActive ? this.committedActiveTheme : null;
+			const previousSources = new Map<string, string>();
+			for (const prev of this.scripts) {
+				if (prev.sourceTs) {
+					previousSources.set(prev.id, prev.sourceTs);
+				}
+			}
+			const currentActive = getCurrentTheme();
+			if (currentActive?.canvasScriptId && currentActive.canvasScriptSource) {
+				previousSources.set(currentActive.canvasScriptId, currentActive.canvasScriptSource);
+			}
+			if (committed?.canvasScriptId && committed.canvasScriptSource) {
+				previousSources.set(committed.canvasScriptId, committed.canvasScriptSource);
+			}
+
+			const mergedScripts = scripts.map((script) =>
+				script.sourceTs
+					? script
+					: { ...script, sourceTs: previousSources.get(script.id) ?? "" }
+			);
+
 			this.themes = committed
 				? themes.map((t) =>
 						t.id === committed.id ? { ...t, ...committed, isActive: true } : { ...t, isActive: false }
 					)
 				: themes;
 			this.backgrounds = backgrounds;
-			this.scripts = scripts;
+			this.scripts = mergedScripts;
 
 			const active = this.themes.find((t) => t.isActive) ?? this.themes[0] ?? null;
-			const hydratedActive = active ? this.hydrateTheme(active, scripts) : null;
+			const hydratedActive = active ? this.hydrateTheme(active, mergedScripts) : null;
 			if (!options?.preserveCommittedActive && hydratedActive) {
 				this.committedActiveTheme = hydratedActive;
 				if (this.livePreviewScript) {
@@ -888,9 +912,9 @@ export class ThemeStudioController {
 				}
 			}
 
-			if (!this.canvasDraft.editingScriptId && scripts.length > 0) {
+			if (!this.canvasDraft.editingScriptId && mergedScripts.length > 0) {
 				const activeScript = active?.canvasScriptId
-					? scripts.find((s) => s.id === active.canvasScriptId)
+					? mergedScripts.find((s) => s.id === active.canvasScriptId)
 					: undefined;
 				const initialScript = activeScript ?? this.getDefaultCanvasScript();
 				if (initialScript) {
@@ -1175,6 +1199,66 @@ export class ThemeStudioController {
 	protected applySelectTheme(theme: ThemeItem): void {
 		this.restoreCommittedActiveTheme();
 		this.syncEditingThemeFields(theme);
+		if (theme.canvasScriptId) {
+			void this.ensureScriptSourceLoaded(theme.canvasScriptId);
+		}
+	}
+
+	protected ensureScriptSourceLoaded(scriptId: string): Promise<CanvasScriptItem | null> {
+		const cached = this.scripts.find((s) => s.id === scriptId);
+		if (!cached) {
+			return Promise.resolve(null);
+		}
+		if (cached.sourceTs) {
+			return Promise.resolve(cached);
+		}
+		const inFlight = this.pendingScriptLoads.get(scriptId);
+		if (inFlight) {
+			return inFlight;
+		}
+		const promise = this.client
+			.getCanvasScript(scriptId)
+			.then((loaded) => {
+				this.scripts = this.scripts.map((s) => (s.id === loaded.id ? loaded : s));
+				this.scriptParamsCache.delete(loaded.id);
+				let changed = false;
+				if (this.canvasDraft.editingScriptId === loaded.id && !this.canvasDraft.sourceTs) {
+					this.canvasDraft = {
+						...this.canvasDraft,
+						name: loaded.name,
+						description: loaded.description,
+						sourceTs: loaded.sourceTs,
+						isSystem: loaded.isSystem
+					};
+					const validation = validateCanvasScript(loaded.sourceTs);
+					this.syntaxDiagnostic = validation.ok ? null : validation;
+					this.extractedParams = extractCanvasParameters(loaded.sourceTs) ?? [];
+					this.previewParams = resolveCanvasParamValues(this.extractedParams, this.previewParams);
+					if (this.livePreviewScript && validation.ok) {
+						this.emitPreviewScript(loaded.sourceTs, false, undefined, this.previewParams);
+					}
+					changed = true;
+				}
+				if (this.themeDraft.canvasScriptId === loaded.id) {
+					if (this.hasDraftPreview) {
+						this.previewDraftThemeLocally();
+					}
+					changed = true;
+				}
+				if (changed) {
+					this.notify();
+				}
+				return loaded;
+			})
+			.catch((error) => {
+				this.showMsg(error instanceof Error ? error.message : "Failed to load canvas script source.", true);
+				return null;
+			})
+			.finally(() => {
+				this.pendingScriptLoads.delete(scriptId);
+			});
+		this.pendingScriptLoads.set(scriptId, promise);
+		return promise;
 	}
 
 	protected applySelectScript(script: CanvasScriptItem): void {
@@ -1185,6 +1269,9 @@ export class ThemeStudioController {
 			sourceTs: script.sourceTs,
 			isSystem: script.isSystem
 		};
+		if (!script.sourceTs) {
+			void this.ensureScriptSourceLoaded(script.id);
+		}
 		const validation = validateCanvasScript(script.sourceTs);
 		this.syntaxDiagnostic = validation.ok ? null : validation;
 		const extracted = this.getScriptParameters(script.sourceTs);

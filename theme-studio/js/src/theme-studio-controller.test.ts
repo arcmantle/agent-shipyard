@@ -334,6 +334,28 @@ describe("ThemeStudioController", () => {
 		expect(controller.getState().feedback).toContain("deleted");
 	});
 
+	it("lazily fetches script source on selection when getCanvasScripts omits sourceTs", async () => {
+		const { apiClient, scripts } = createFixtureApi();
+		const fullSource = scripts[0]!.sourceTs;
+		apiClient.getCanvasScripts = vi.fn(async () =>
+			scripts.map((s) => ({ ...s, sourceTs: "" }))
+		);
+		apiClient.getCanvasScript = vi.fn(async (id: string) => ({
+			...scripts.find((s) => s.id === id)!,
+			sourceTs: fullSource
+		}));
+
+		const controller = new ThemeStudioController({ apiClient });
+		await controller.load();
+		// Wait for the lazy getCanvasScript microtask to settle.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(apiClient.getCanvasScript).toHaveBeenCalledTimes(1);
+		expect(apiClient.getCanvasScript).toHaveBeenCalledWith("sc-1");
+		expect(controller.getState().canvasDraft.sourceTs).toBe(fullSource);
+		expect(controller.getState().extractedParams.map((p) => p.key)).toEqual(["nodes"]);
+	});
+
 	it("records error feedback when load or theme mutations fail", async () => {
 		const { apiClient } = createFixtureApi();
 		apiClient.getThemes = vi.fn(async () => {
