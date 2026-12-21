@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/Arcmantle.ThemeStudio/Arcmantle.ThemeStudio.csproj" />
     <Project Path="src/Arcmantle.ThemeStudio.Postgres/Arcmantle.ThemeStudio.Postgres.csproj" />
+    <Project Path="src/Arcmantle.ThemeStudio.Sqlite/Arcmantle.ThemeStudio.Sqlite.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Arcmantle.ThemeStudio.Tests/Arcmantle.ThemeStudio.Tests.csproj" />
     <Project Path="tests/Arcmantle.ThemeStudio.Postgres.Tests/Arcmantle.ThemeStudio.Postgres.Tests.csproj" />
+    <Project Path="tests/Arcmantle.ThemeStudio.Sqlite.Tests/Arcmantle.ThemeStudio.Sqlite.Tests.csproj" />
   </Folder>
 </Solution>

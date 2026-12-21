@@ -128,7 +128,7 @@ jobs:
         run: dotnet build ThemeStudio.slnx -c Release
       - name: Test solution
         run: dotnet test ThemeStudio.slnx -c Release --no-build
-      - name: Pack Arcmantle.ThemeStudio and Arcmantle.ThemeStudio.Postgres
+      - name: Pack Arcmantle.ThemeStudio, Arcmantle.ThemeStudio.Postgres, and Arcmantle.ThemeStudio.Sqlite
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -145,6 +145,11 @@ jobs:
             -o "$PACK_DIR" \
             -p:Version="$VERSION" \
             -p:PackageVersion="$VERSION"
+          dotnet pack src/Arcmantle.ThemeStudio.Sqlite/Arcmantle.ThemeStudio.Sqlite.csproj \
+            -c Release \
+            -o "$PACK_DIR" \
+            -p:Version="$VERSION" \
+            -p:PackageVersion="$VERSION"
       - name: Verify NuGet packages, symbols, and .nuspec dependencies
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -152,7 +157,7 @@ jobs:
           set -euo pipefail
           PACK_DIR="${RUNNER_TEMP}/nuget-pack"
 
-          for pkg in Arcmantle.ThemeStudio Arcmantle.ThemeStudio.Postgres; do
+          for pkg in Arcmantle.ThemeStudio Arcmantle.ThemeStudio.Postgres Arcmantle.ThemeStudio.Sqlite; do
             test -f "${PACK_DIR}/${pkg}.${VERSION}.nupkg"
             test -f "${PACK_DIR}/${pkg}.${VERSION}.snupkg"
           done
@@ -176,8 +181,8 @@ jobs:
               return deps
 
           core_deps = read_deps("Arcmantle.ThemeStudio")
-          if any(dep.lower() == "npgsql" for dep in core_deps):
-              raise SystemExit(f"Arcmantle.ThemeStudio must not depend on Npgsql: {core_deps}")
+          if any(dep.lower() in ("npgsql", "microsoft.data.sqlite") for dep in core_deps):
+              raise SystemExit(f"Arcmantle.ThemeStudio must not depend on database drivers: {core_deps}")
 
           pg_deps = read_deps("Arcmantle.ThemeStudio.Postgres")
           if pg_deps.get("Arcmantle.ThemeStudio") != version:
@@ -187,7 +192,22 @@ jobs:
           if not any(dep.lower() == "npgsql" for dep in pg_deps):
               raise SystemExit(f"Arcmantle.ThemeStudio.Postgres must depend on Npgsql: {pg_deps}")
 
-          print(f"Verified .nuspec dependencies for {version}: core={core_deps}, postgres={pg_deps}")
+          sqlite_deps = read_deps("Arcmantle.ThemeStudio.Sqlite")
+          if sqlite_deps.get("Arcmantle.ThemeStudio") != version:
+              raise SystemExit(
+                  f"Arcmantle.ThemeStudio.Sqlite must depend on Arcmantle.ThemeStudio {version}: {sqlite_deps}"
+              )
+          if not any(dep.lower() == "microsoft.data.sqlite" for dep in sqlite_deps):
+              raise SystemExit(
+                  f"Arcmantle.ThemeStudio.Sqlite must depend on Microsoft.Data.Sqlite: {sqlite_deps}"
+              )
+          if any(dep.lower() == "npgsql" for dep in sqlite_deps):
+              raise SystemExit(f"Arcmantle.ThemeStudio.Sqlite must not depend on Npgsql: {sqlite_deps}")
+
+          print(
+              f"Verified .nuspec dependencies for {version}: "
+              f"core={core_deps}, postgres={pg_deps}, sqlite={sqlite_deps}"
+          )
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -269,6 +289,10 @@ jobs:
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
           dotnet nuget push "nuget-pack/Arcmantle.ThemeStudio.Postgres.${VERSION}.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+          dotnet nuget push "nuget-pack/Arcmantle.ThemeStudio.Sqlite.${VERSION}.nupkg" \
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
