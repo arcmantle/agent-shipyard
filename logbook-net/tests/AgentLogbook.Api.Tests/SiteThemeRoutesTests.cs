@@ -3,8 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
+using Arcmantle.ThemeStudio;
 using Microsoft.AspNetCore.Http;
-using ThemeStudio;
 
 namespace AgentLogbook.Api.Tests;
 

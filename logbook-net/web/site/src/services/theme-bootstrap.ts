@@ -13,14 +13,18 @@ import {
 	type ThemeBaseMode,
 	type ThemeItem,
 	type ThemeModePreference
-} from "theme-studio";
+} from "@arcmantle/theme-studio";
+import {
+	DEFAULT_BOOTSTRAP_CACHE_KEY,
+	DEFAULT_BOOTSTRAP_MODE_KEY
+} from "@arcmantle/theme-studio/bootstrap";
 
 import { applyLogbookTokenBridge } from "./theme-bridge.js";
 import { createLogbookThemeApiClient } from "./theme-client.js";
 
-export const THEME_CACHE_STORAGE_KEY = "theme-studio.activeTheme.v1";
-export const THEME_MODE_STORAGE_KEY = "theme-studio.mode.v1";
-const LEGACY_THEME_STORAGE_KEY = "agent-logbook-theme";
+export const THEME_CACHE_STORAGE_KEY = DEFAULT_BOOTSTRAP_CACHE_KEY;
+export const THEME_MODE_STORAGE_KEY = DEFAULT_BOOTSTRAP_MODE_KEY;
+export const LEGACY_THEME_STORAGE_KEY = "agent-logbook-theme";
 
 function createFallbackTheme(mode: ThemeBaseMode): ThemeItem {
 	return {

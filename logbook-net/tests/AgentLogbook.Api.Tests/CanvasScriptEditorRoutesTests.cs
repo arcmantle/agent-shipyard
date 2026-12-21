@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Core.Rpc;
-using ThemeStudio;
+using Arcmantle.ThemeStudio;
 
 namespace AgentLogbook.Api.Tests;
 

@@ -1,4 +1,4 @@
-import { applyExternalCanvasScriptUpdate, type ThemeApiClient } from "theme-studio";
+import { applyExternalCanvasScriptUpdate, type ThemeApiClient } from "@arcmantle/theme-studio";
 
 import { getActiveTenant, subscribeActiveTenant } from "./tenant-storage.js";
 

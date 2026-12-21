@@ -45,14 +45,14 @@ public static class ApiHost
 		if (options.AuthProvider is LocalNoAuthProvider && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
 		{
 			builder.Services.AddSingleton(services => options.TenantRouter is { } tenantRouter
-				? new ThemeStudio.CanvasScriptEditorBridge(
+				? new Arcmantle.ThemeStudio.CanvasScriptEditorBridge(
 					tenantRouter.ThemeStore.Resolve,
-					options.CanvasEditorLauncher ?? new ThemeStudio.ProcessCanvasEditorLauncher(),
+					options.CanvasEditorLauncher ?? new Arcmantle.ThemeStudio.ProcessCanvasEditorLauncher(),
 					options.CanvasScriptsFolder,
 					Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>()))
-				: new ThemeStudio.CanvasScriptEditorBridge(
-					services.GetRequiredService<ThemeStudio.IThemeStore>(),
-					options.CanvasEditorLauncher ?? new ThemeStudio.ProcessCanvasEditorLauncher(),
+				: new Arcmantle.ThemeStudio.CanvasScriptEditorBridge(
+					services.GetRequiredService<Arcmantle.ThemeStudio.IThemeStore>(),
+					options.CanvasEditorLauncher ?? new Arcmantle.ThemeStudio.ProcessCanvasEditorLauncher(),
 					options.CanvasScriptsFolder,
 					Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>())));
 		}
@@ -102,8 +102,8 @@ public static class ApiHost
 			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc"), tenantRouter));
 
 		Site.SiteRoutes.Map(endpoints, options.AuthProvider, stores, registry, options.ToolVersion, tenantRouter);
-		Site.SiteRoutes.MapThemes(endpoints, options.AuthProvider, endpoints.ServiceProvider.GetService<ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
-		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
+		Site.SiteRoutes.MapThemes(endpoints, options.AuthProvider, endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
+		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
 		{
 			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, options.AuthProvider, editorBridge, tenantRouter);
 		}

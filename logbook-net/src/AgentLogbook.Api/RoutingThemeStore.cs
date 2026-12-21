@@ -1,6 +1,6 @@
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Storage;
-using ThemeStudio;
+using Arcmantle.ThemeStudio;
 
 namespace AgentLogbook.Api;
 

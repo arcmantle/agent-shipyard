@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DEFAULT_DARK_TOKENS,
@@ -9,9 +7,11 @@ import {
 	clearAppliedTheme,
 	resetThemeEngineForTest,
 	type ThemeItem
-} from "theme-studio";
+} from "@arcmantle/theme-studio";
+import { createPrePaintBootstrapScript } from "@arcmantle/theme-studio/bootstrap";
 
 import {
+	LEGACY_THEME_STORAGE_KEY,
 	THEME_CACHE_STORAGE_KEY,
 	THEME_MODE_STORAGE_KEY,
 	initializeLogbookTheme,
@@ -19,10 +19,11 @@ import {
 } from "./theme-bootstrap.js";
 import { createLogbookThemeApiClient } from "./theme-client.js";
 
-const bootstrapScriptSource = readFileSync(
-	path.resolve(import.meta.dirname, "../../public/theme-bootstrap.js"),
-	"utf8"
-);
+const bootstrapScriptSource = createPrePaintBootstrapScript({
+	cacheStorageKey: THEME_CACHE_STORAGE_KEY,
+	modeStorageKey: THEME_MODE_STORAGE_KEY,
+	legacyModeStorageKey: LEGACY_THEME_STORAGE_KEY
+});
 
 function makeTheme(overrides: Partial<ThemeItem> = {}): ThemeItem {
 	return {

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Arcmantle.ThemeStudio/Arcmantle.ThemeStudio.csproj" />
+    <Project Path="src/Arcmantle.ThemeStudio.Postgres/Arcmantle.ThemeStudio.Postgres.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Arcmantle.ThemeStudio.Tests/Arcmantle.ThemeStudio.Tests.csproj" />
+    <Project Path="tests/Arcmantle.ThemeStudio.Postgres.Tests/Arcmantle.ThemeStudio.Postgres.Tests.csproj" />
+  </Folder>
+</Solution>

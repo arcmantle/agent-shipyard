@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Arcmantle.ThemeStudio.Postgres</AssemblyName>
+    <RootNamespace>Arcmantle.ThemeStudio</RootNamespace>
+    <PackageId>Arcmantle.ThemeStudio.Postgres</PackageId>
+    <IsPackable>true</IsPackable>
+    <Description>PostgreSQL storage provider (PostgresThemeStore and ThemeSchema) for Arcmantle.ThemeStudio.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <ProjectReference Include="..\Arcmantle.ThemeStudio\Arcmantle.ThemeStudio.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

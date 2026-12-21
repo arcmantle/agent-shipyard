@@ -2,7 +2,7 @@ packages:
   - canvases
   - core
   - kanban
-  - packages/theme-studio
+  - ../../theme-studio/js
   - site
 
 catalog:

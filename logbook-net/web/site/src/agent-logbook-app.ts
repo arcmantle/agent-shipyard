@@ -4,23 +4,25 @@ import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
-import "theme-studio";
 import {
 	ScreenHideController,
 	THEME_CHANGED_EVENT,
 	getCurrentTheme,
 	getThemeApiClient,
-	screenHideShellStyles,
 	type CanvasParamValues,
+	type PreviewCanvasScriptDetail,
+	type ThemeApiClient,
+	type ThemeItem
+} from "@arcmantle/theme-studio";
+import "./components/theme-studio/index.js";
+import {
+	screenHideShellStyles,
 	type LogbookSearchSelect,
 	type LogbookSelect,
 	type PopoverSearchSelectOption,
 	type PopoverSelectOption,
-	type PreviewCanvasScriptDetail,
-	type ThemeApiClient,
-	type ThemeItem,
 	type ThemeScreenHideRestore
-} from "theme-studio";
+} from "./components/theme-studio/index.js";
 import "./components/context-view.js";
 import "./components/markdown-view.js";
 import { onTablistKeyDown } from "./components/tablist-keyboard.js";

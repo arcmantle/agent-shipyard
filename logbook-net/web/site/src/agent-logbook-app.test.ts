@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { IDLE_HIDE_TIMEOUT_MS, resetThemeEngineForTest, type LogbookSearchSelect, type ThemeApiClient, type ThemeItem } from "theme-studio";
+import { IDLE_HIDE_TIMEOUT_MS, resetThemeEngineForTest, type ThemeApiClient, type ThemeItem } from "@arcmantle/theme-studio";
+import type { LogbookSearchSelect } from "./components/theme-studio/index.js";
 
 import "./agent-logbook-app.js";
 import { graphNodeButtons, graphNodeById } from "./components/relationship-graph.test-support.js";

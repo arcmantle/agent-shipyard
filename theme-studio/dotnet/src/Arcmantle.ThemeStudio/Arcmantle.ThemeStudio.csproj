@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Arcmantle.ThemeStudio</AssemblyName>
+    <RootNamespace>Arcmantle.ThemeStudio</RootNamespace>
+    <PackageId>Arcmantle.ThemeStudio</PackageId>
+    <IsPackable>true</IsPackable>
+    <Description>Headless theme management, built-in canvas backdrop scripts, ASP.NET Core minimal API endpoints, and external canvas script editor bridge.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="Arcmantle.ThemeStudio.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />
+    <EmbeddedResource Include="..\..\..\animations\*.ts" Exclude="..\..\..\animations\*.d.ts" LogicalName="Arcmantle.ThemeStudio.BuiltInCanvases.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

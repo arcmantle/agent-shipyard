@@ -3,8 +3,8 @@ import type { InstructionManagedItem, InstructionSourceResult } from "@agent-log
 import { LitElement, css, html, unsafeCSS, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
-import "theme-studio";
-import type { PopoverToggleDetail } from "theme-studio";
+import "./theme-studio/popover.js";
+import type { PopoverToggleDetail } from "./theme-studio/popover.js";
 import { createElement as reactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createElement, Puzzle, X } from "lucide";

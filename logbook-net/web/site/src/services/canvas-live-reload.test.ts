@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT, resetThemeEngineForTest, type ThemeApiClient } from "theme-studio";
+import { CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT, resetThemeEngineForTest, type ThemeApiClient } from "@arcmantle/theme-studio";
 
 import { startCanvasLiveReload } from "./canvas-live-reload.js";
 import { SELECTED_TENANT_STORAGE_KEY, setActiveTenant } from "./tenant-storage.js";

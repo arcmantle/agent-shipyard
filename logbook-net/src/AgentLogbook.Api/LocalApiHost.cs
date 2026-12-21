@@ -259,7 +259,7 @@ internal sealed record StoreBackend(
 	AgentLogbook.Storage.ILogbookStores Stores,
 	AgentLogbook.Storage.IDirectQueryStore? DirectQueryStore = null,
 	Func<CancellationToken, Task>? Prepare = null,
-	ThemeStudio.IThemeStore? ThemeStore = null,
-	ThemeStudio.ICanvasEditorLauncher? CanvasEditorLauncher = null,
+	Arcmantle.ThemeStudio.IThemeStore? ThemeStore = null,
+	Arcmantle.ThemeStudio.ICanvasEditorLauncher? CanvasEditorLauncher = null,
 	AgentLogbook.Core.Asana.IAsanaApiClient? AsanaClient = null,
 	AgentLogbook.Core.Asana.IAsanaCredentialProvider? AsanaCredentialProvider = null);

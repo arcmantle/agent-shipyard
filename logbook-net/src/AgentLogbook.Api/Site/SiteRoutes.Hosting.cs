@@ -75,7 +75,7 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			var localEditor = authProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<ThemeStudio.CanvasScriptEditorBridge>() is not null;
+			var localEditor = authProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is not null;
 			IResult result;
 			try
 			{

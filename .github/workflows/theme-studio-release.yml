@@ -1,0 +1,278 @@
+name: Theme Studio Release
+
+on:
+  push:
+    tags:
+      - 'theme-studio/v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Shared SemVer version to publish (for example 0.1.0 or 0.1.0-rc.1)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run validation and packing without publishing to npm or NuGet'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: theme-studio-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  prepare:
+    name: Resolve release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+    steps:
+      - name: Resolve and validate shared SemVer version
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION="${REF_NAME#theme-studio/v}"
+            if [ "$VERSION" = "$REF_NAME" ]; then
+              echo "::error::Expected tag starting with 'theme-studio/v', got '${REF_NAME}'."
+              exit 1
+            fi
+            DRY_RUN="false"
+          else
+            VERSION="$INPUT_VERSION"
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              DRY_RUN="true"
+            else
+              DRY_RUN="false"
+            fi
+          fi
+
+          SEMVER_REGEX='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if ! [[ "$VERSION" =~ $SEMVER_REGEX ]]; then
+            echo "::error::Invalid SemVer version '${VERSION}' (build metadata '+' is not supported for npm/NuGet release versions)."
+            exit 1
+          fi
+
+          echo "Resolved shared release version: ${VERSION} (dry_run=${DRY_RUN})"
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+          printf 'dry_run=%s\n' "$DRY_RUN" >> "$GITHUB_OUTPUT"
+
+  validate-js:
+    name: Validate and pack @arcmantle/theme-studio
+    needs: prepare
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: theme-studio/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: theme-studio/js/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Stamp shared version onto package.json
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Test
+        run: pnpm test
+      - name: Build
+        run: pnpm run build
+      - name: Verify pack contents
+        run: pnpm run verify:pack
+      - name: Pack tarball
+        run: |
+          mkdir -p "${RUNNER_TEMP}/npm-pack"
+          npm pack --pack-destination "${RUNNER_TEMP}/npm-pack"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theme-studio-npm
+          path: ${{ runner.temp }}/npm-pack/*.tgz
+          if-no-files-found: error
+
+  validate-dotnet:
+    name: Validate and pack NuGet packages
+    needs: prepare
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: theme-studio/dotnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build solution
+        run: dotnet build ThemeStudio.slnx -c Release
+      - name: Test solution
+        run: dotnet test ThemeStudio.slnx -c Release --no-build
+      - name: Pack Arcmantle.ThemeStudio and Arcmantle.ThemeStudio.Postgres
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          PACK_DIR="${RUNNER_TEMP}/nuget-pack"
+          mkdir -p "$PACK_DIR"
+          dotnet pack src/Arcmantle.ThemeStudio/Arcmantle.ThemeStudio.csproj \
+            -c Release \
+            -o "$PACK_DIR" \
+            -p:Version="$VERSION" \
+            -p:PackageVersion="$VERSION"
+          dotnet pack src/Arcmantle.ThemeStudio.Postgres/Arcmantle.ThemeStudio.Postgres.csproj \
+            -c Release \
+            -o "$PACK_DIR" \
+            -p:Version="$VERSION" \
+            -p:PackageVersion="$VERSION"
+      - name: Verify NuGet packages, symbols, and .nuspec dependencies
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          PACK_DIR="${RUNNER_TEMP}/nuget-pack"
+
+          for pkg in Arcmantle.ThemeStudio Arcmantle.ThemeStudio.Postgres; do
+            test -f "${PACK_DIR}/${pkg}.${VERSION}.nupkg"
+            test -f "${PACK_DIR}/${pkg}.${VERSION}.snupkg"
+          done
+
+          python3 - "$PACK_DIR" "$VERSION" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          import zipfile
+
+          pack_dir, version = sys.argv[1], sys.argv[2]
+
+          def read_deps(pkg_id: str) -> dict[str, str]:
+              nupkg = f"{pack_dir}/{pkg_id}.{version}.nupkg"
+              with zipfile.ZipFile(nupkg) as zf:
+                  nuspec_name = next(name for name in zf.namelist() if name.endswith(".nuspec"))
+                  root = ET.fromstring(zf.read(nuspec_name))
+              deps = {}
+              for dep in root.iter():
+                  if dep.tag.endswith("dependency"):
+                      deps[dep.attrib["id"]] = dep.attrib["version"]
+              return deps
+
+          core_deps = read_deps("Arcmantle.ThemeStudio")
+          if any(dep.lower() == "npgsql" for dep in core_deps):
+              raise SystemExit(f"Arcmantle.ThemeStudio must not depend on Npgsql: {core_deps}")
+
+          pg_deps = read_deps("Arcmantle.ThemeStudio.Postgres")
+          if pg_deps.get("Arcmantle.ThemeStudio") != version:
+              raise SystemExit(
+                  f"Arcmantle.ThemeStudio.Postgres must depend on Arcmantle.ThemeStudio {version}: {pg_deps}"
+              )
+          if not any(dep.lower() == "npgsql" for dep in pg_deps):
+              raise SystemExit(f"Arcmantle.ThemeStudio.Postgres must depend on Npgsql: {pg_deps}")
+
+          print(f"Verified .nuspec dependencies for {version}: core={core_deps}, postgres={pg_deps}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theme-studio-nuget
+          path: |
+            ${{ runner.temp }}/nuget-pack/*.nupkg
+            ${{ runner.temp }}/nuget-pack/*.snupkg
+          if-no-files-found: error
+
+  publish-npm:
+    name: Publish @arcmantle/theme-studio to npm
+    needs: [prepare, validate-js, validate-dotnet]
+    if: needs.prepare.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: theme-studio-npm
+          path: npm-pack
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Publish npm package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH }}
+          NPM_TOKEN: ${{ secrets.NPM_PUBLISH }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::Missing NPM_PUBLISH secret required to publish @arcmantle/theme-studio to https://registry.npmjs.org."
+            exit 1
+          fi
+          if [[ "$VERSION" == *-* ]]; then
+            npm publish npm-pack/*.tgz --access public --tag next
+          else
+            npm publish npm-pack/*.tgz --access public
+          fi
+
+  publish-nuget:
+    name: Publish NuGet packages to nuget.org
+    needs: [prepare, validate-js, validate-dotnet]
+    if: needs.prepare.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Validate NuGet Trusted Publishing configuration
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NUGET_USER:-}" ]; then
+            echo "::error::Missing NUGET_USER repository variable required for NuGet OIDC Trusted Publishing."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: theme-studio-nuget
+          path: nuget-pack
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Authenticate with NuGet OIDC Trusted Publishing
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push NuGet packages and symbols
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NUGET_API_KEY:-}" ]; then
+            echo "::error::NuGet/login@v1 did not return NUGET_API_KEY required to publish NuGet packages to https://api.nuget.org/v3/index.json."
+            exit 1
+          fi
+          dotnet nuget push "nuget-pack/Arcmantle.ThemeStudio.${VERSION}.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+          dotnet nuget push "nuget-pack/Arcmantle.ThemeStudio.Postgres.${VERSION}.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

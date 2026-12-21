@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetThemeEngineForTest } from "theme-studio";
+import { resetThemeEngineForTest } from "@arcmantle/theme-studio";
 
 import type { Entity, InitiativeBundle, Relation, Snapshot } from "../models.js";
 import { AgentLogbookStore } from "./agent-logbook-store.js";

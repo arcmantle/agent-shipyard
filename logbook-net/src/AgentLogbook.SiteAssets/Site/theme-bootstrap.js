@@ -1,46 +1,37 @@
 /* Synchronous pre-paint theme bootstrap. Runs before first paint to avoid light-to-dark flash. */
 (function () {
-	var CACHE_KEY = "theme-studio.activeTheme.v1";
-	var MODE_KEY = "theme-studio.mode.v1";
-	var LEGACY_MODE_KEY = "agent-logbook-theme";
+	var scriptEl = typeof document !== "undefined" ? document.currentScript : null;
+	var globalCfg = (typeof window !== "undefined" && window.__THEME_STUDIO_BOOTSTRAP__ && typeof window.__THEME_STUDIO_BOOTSTRAP__ === "object")
+		? window.__THEME_STUDIO_BOOTSTRAP__
+		: null;
 
-	var LIGHT_TOKENS = {
-		"--bg-canvas": "#f0f4f9",
-		"--bg-surface": "#ffffff",
-		"--bg-elevated": "#f6f9fc",
-		"--bg-hover": "#e8eff8",
-		"--bg-active": "#e2edfc",
-		"--text-primary": "#0f1c2e",
-		"--text-secondary": "#465870",
-		"--text-muted": "#556882",
-		"--accent": "#8a6410",
-		"--accent-hover": "#755309",
-		"--accent-soft": "rgba(138, 100, 16, 0.14)",
-		"--success": "#186342",
-		"--warning": "#85550e",
-		"--danger": "#b42b2b",
-		"--border-subtle": "#dfe7f1",
-		"--border-strong": "#94a7c0"
-	};
+	function pickAttr(name) {
+		try {
+			return scriptEl && typeof scriptEl.getAttribute === "function" ? scriptEl.getAttribute(name) : null;
+		} catch (_err) {
+			return null;
+		}
+	}
 
-	var DARK_TOKENS = {
-		"--bg-canvas": "#0f141d",
-		"--bg-surface": "#1b2433",
-		"--bg-elevated": "#243145",
-		"--bg-hover": "#2e3d55",
-		"--bg-active": "#1b314e",
-		"--text-primary": "#edf2f8",
-		"--text-secondary": "#9aaac0",
-		"--text-muted": "#7b8ea9",
-		"--accent": "#d6ad4f",
-		"--accent-hover": "#e8c46a",
-		"--accent-soft": "rgba(214, 173, 79, 0.16)",
-		"--success": "#6ee7a8",
-		"--warning": "#f3cb74",
-		"--danger": "#ff9b91",
-		"--border-subtle": "#202b3c",
-		"--border-strong": "#4d6280"
-	};
+	var CACHE_KEY = pickAttr("data-cache-key") || (globalCfg && globalCfg.cacheStorageKey) || "theme-studio.activeTheme.v1";
+	var MODE_KEY = pickAttr("data-mode-key") || (globalCfg && globalCfg.modeStorageKey) || "theme-studio.mode.v1";
+	var LEGACY_MODE_KEY = pickAttr("data-legacy-mode-key") || (globalCfg && globalCfg.legacyModeStorageKey) || "agent-logbook-theme";
+
+	var LIGHT_TOKENS = {"--bg-canvas":"#f0f4f9","--bg-surface":"#ffffff","--bg-elevated":"#f6f9fc","--bg-hover":"#e8eff8","--bg-active":"#e2edfc","--text-primary":"#0f1c2e","--text-secondary":"#465870","--text-muted":"#556882","--accent":"#8a6410","--accent-hover":"#755309","--accent-soft":"rgba(138, 100, 16, 0.14)","--success":"#186342","--warning":"#85550e","--danger":"#b42b2b","--border-subtle":"#dfe7f1","--border-strong":"#94a7c0"};
+	var DARK_TOKENS = {"--bg-canvas":"#0f141d","--bg-surface":"#1b2433","--bg-elevated":"#243145","--bg-hover":"#2e3d55","--bg-active":"#1b314e","--text-primary":"#edf2f8","--text-secondary":"#9aaac0","--text-muted":"#7b8ea9","--accent":"#d6ad4f","--accent-hover":"#e8c46a","--accent-soft":"rgba(214, 173, 79, 0.16)","--success":"#6ee7a8","--warning":"#f3cb74","--danger":"#ff9b91","--border-subtle":"#202b3c","--border-strong":"#4d6280"};
+
+	if (globalCfg && globalCfg.lightTokens && typeof globalCfg.lightTokens === "object") {
+		var lKeys = Object.keys(globalCfg.lightTokens);
+		for (var li = 0; li < lKeys.length; li++) {
+			LIGHT_TOKENS[lKeys[li]] = globalCfg.lightTokens[lKeys[li]];
+		}
+	}
+	if (globalCfg && globalCfg.darkTokens && typeof globalCfg.darkTokens === "object") {
+		var dKeys = Object.keys(globalCfg.darkTokens);
+		for (var di = 0; di < dKeys.length; di++) {
+			DARK_TOKENS[dKeys[di]] = globalCfg.darkTokens[dKeys[di]];
+		}
+	}
 
 	function readStorage(key) {
 		try {
@@ -68,7 +59,7 @@
 
 		var storedMode = readStorage(MODE_KEY);
 		if (storedMode !== "system" && storedMode !== "light" && storedMode !== "dark") {
-			var legacyMode = readStorage(LEGACY_MODE_KEY);
+			var legacyMode = LEGACY_MODE_KEY ? readStorage(LEGACY_MODE_KEY) : null;
 			storedMode = legacyMode === "light" || legacyMode === "dark" ? legacyMode : null;
 		}
 

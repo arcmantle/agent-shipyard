@@ -1,4 +1,4 @@
-import { createHttpThemeApiClient, type ThemeApiClient } from "theme-studio";
+import { createHttpThemeApiClient, type ThemeApiClient } from "@arcmantle/theme-studio";
 
 import { getHostedSession, type HostedSession } from "./hosted-session.js";
 import { TENANT_HEADER_NAME, getActiveTenant } from "./tenant-storage.js";

@@ -2,7 +2,6 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
-import "theme-studio";
 import {
 	DEFAULT_DARK_TOKENS,
 	DEFAULT_LIGHT_TOKENS,
@@ -11,10 +10,14 @@ import {
 	resolveCanvasParamValues,
 	type CanvasParamValues,
 	type CanvasParameterEntry,
-	type CanvasParamsChangeDetail,
 	type ThemeItem
-} from "theme-studio";
+} from "@arcmantle/theme-studio";
+import { defineCanvasBackdrop } from "@arcmantle/theme-studio/element";
+import "./canvas-params-form.js";
+import type { CanvasParamsChangeDetail } from "./canvas-params-form.js";
 import { BUILT_IN_CANVASES, findCanvasBySlug, type BuiltInCanvasItem } from "./catalog.js";
+
+defineCanvasBackdrop();
 
 type BaseMode = "dark" | "light";
 
@@ -195,8 +198,8 @@ export class CanvasAnimationsPlayground extends LitElement {
 	};
 
 	protected onCanvasError = (event: Event): void => {
-		const detail = (event as CustomEvent<{ message?: string }>).detail;
-		this.canvasError = detail?.message || "Canvas script failed to run.";
+		const detail = (event as CustomEvent<{ error?: string | null; message?: string }>).detail;
+		this.canvasError = detail?.error ?? detail?.message ?? null;
 	};
 
 	public override render(): TemplateResult {

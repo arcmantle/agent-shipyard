@@ -306,7 +306,7 @@ public static class ProjectGroupContract
 		return normalized;
 	}
 
-	/// <summary>Strips media-type parameters, trims, and lowercases a content type string (same normalization pattern as <c>ThemeStudio</c>).</summary>
+	/// <summary>Strips media-type parameters, trims, and lowercases a content type string (same normalization pattern as <c>Arcmantle.ThemeStudio</c>).</summary>
 	public static string NormalizeMediaType(string? contentType)
 	{
 		if (string.IsNullOrWhiteSpace(contentType))

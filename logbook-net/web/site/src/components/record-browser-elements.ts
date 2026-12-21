@@ -1,8 +1,8 @@
 import { LitElement, css, html } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { when } from "lit/directives/when.js";
-import "theme-studio";
-import type { LogbookSelect, PopoverSelectOption } from "theme-studio";
+import "./theme-studio/popover.js";
+import type { LogbookSelect, PopoverSelectOption } from "./theme-studio/popover.js";
 
 import type { Entity } from "../models.js";
 import { issueBrowserControlStyles } from "../styles/issue-browser-shared-styles.js";

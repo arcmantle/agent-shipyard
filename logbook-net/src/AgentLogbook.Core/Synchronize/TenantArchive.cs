@@ -65,7 +65,7 @@ public static class TenantArchive
 	public const string Folder = "tenant";
 	public const string IndexFile = "tenant/tenant.json";
 
-	/// <summary>The size limits of the Theme Studio tables (the same values as <c>ThemeStudio.ThemeLimits</c>). A read of a folder refuses a larger or an empty file, so a restore does not fail in the database.</summary>
+	/// <summary>The size limits of the Theme Studio tables (the same values as <c>Arcmantle.ThemeStudio.ThemeLimits</c>). A read of a folder refuses a larger or an empty file, so a restore does not fail in the database.</summary>
 	public const int MaxImageBytes = 5 * 1024 * 1024;
 
 	public const int MaxScriptBytes = 512 * 1024;

@@ -107,14 +107,14 @@ public class MirrorRestoreStoreTests
 		await using var runtime = await StartAsync();
 		await using var targetRuntime = await StartAsync();
 		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(runtime, Source, "Portable");
-		var themes = new ThemeStudio.PostgresThemeStore(runtime);
+		var themes = new Arcmantle.ThemeStudio.PostgresThemeStore(runtime);
 		var sourceOwner = TenantContent.ThemeOwnerId(Source, Actor);
 		// A first visit of the web UI seeds the system themes and scripts with random IDs. The target is seeded too, so the restore must replace the seeded rows.
 		await themes.EnsureSeededAsync(sourceOwner);
-		await new ThemeStudio.PostgresThemeStore(targetRuntime).EnsureSeededAsync(TenantContent.ThemeOwnerId(Target, Actor));
-		var script = await themes.CreateCanvasScriptAsync(sourceOwner, new ThemeStudio.CanvasScriptUpsertInput("My waves", $"A script with {Secret}.", $"export default () => {{ const key = \"{Secret}\"; }};\n"));
-		var image = await themes.CreateBackgroundAsync(sourceOwner, new ThemeStudio.BackgroundAssetRecord(Guid.NewGuid(), sourceOwner, $"sky-{Secret}.png", "", "image/png", 8, DateTimeOffset.UtcNow, [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80]));
-		var theme = await themes.CreateThemeAsync(sourceOwner, new ThemeStudio.ThemeUpsertInput($"Night {Secret}", "dark", new Dictionary<string, string> { ["--accent"] = $"#112233", ["--note"] = $"token {Secret}" }, "image", image.Id, script.Id, 0.5, 4, 0.9, 8));
+		await new Arcmantle.ThemeStudio.PostgresThemeStore(targetRuntime).EnsureSeededAsync(TenantContent.ThemeOwnerId(Target, Actor));
+		var script = await themes.CreateCanvasScriptAsync(sourceOwner, new Arcmantle.ThemeStudio.CanvasScriptUpsertInput("My waves", $"A script with {Secret}.", $"export default () => {{ const key = \"{Secret}\"; }};\n"));
+		var image = await themes.CreateBackgroundAsync(sourceOwner, new Arcmantle.ThemeStudio.BackgroundAssetRecord(Guid.NewGuid(), sourceOwner, $"sky-{Secret}.png", "", "image/png", 8, DateTimeOffset.UtcNow, [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80]));
+		var theme = await themes.CreateThemeAsync(sourceOwner, new Arcmantle.ThemeStudio.ThemeUpsertInput($"Night {Secret}", "dark", new Dictionary<string, string> { ["--accent"] = $"#112233", ["--note"] = $"token {Secret}" }, "image", image.Id, script.Id, 0.5, 4, 0.9, 8));
 		await themes.ActivateThemeAsync(sourceOwner, theme.Id);
 		await EntityStore.DefineContextTermAsync(runtime, Source, null, Actor, new DefineContextTermRequest(null, "Mirror", $"A copy with {Secret}.", ["backup"], null, null, null));
 		var live = await TenantContentStore.ExportAsync(runtime, Source, Actor);
@@ -203,14 +203,14 @@ public class MirrorRestoreStoreTests
 	{
 		await using var runtime = await StartAsync();
 		const string other = "other-tenant";
-		var themes = new ThemeStudio.PostgresThemeStore(runtime);
+		var themes = new Arcmantle.ThemeStudio.PostgresThemeStore(runtime);
 		var ownerA = TenantContent.ThemeOwnerId(Source, Actor);
 		var ownerB = TenantContent.ThemeOwnerId(other, Actor);
-		var script = await themes.CreateCanvasScriptAsync(ownerB, new ThemeStudio.CanvasScriptUpsertInput("Only B", "B script.", "export default () => {};\n"));
-		await themes.CreateBackgroundAsync(ownerB, new ThemeStudio.BackgroundAssetRecord(Guid.NewGuid(), ownerB, "b.png", "", "image/png", 8, DateTimeOffset.UtcNow, [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80]));
-		await themes.CreateThemeAsync(ownerB, new ThemeStudio.ThemeUpsertInput("Only B theme", "dark", new Dictionary<string, string> { ["--accent"] = "#112233" }, "none", null, script.Id, 0.5, 4, 0.9, 8));
+		var script = await themes.CreateCanvasScriptAsync(ownerB, new Arcmantle.ThemeStudio.CanvasScriptUpsertInput("Only B", "B script.", "export default () => {};\n"));
+		await themes.CreateBackgroundAsync(ownerB, new Arcmantle.ThemeStudio.BackgroundAssetRecord(Guid.NewGuid(), ownerB, "b.png", "", "image/png", 8, DateTimeOffset.UtcNow, [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80]));
+		await themes.CreateThemeAsync(ownerB, new Arcmantle.ThemeStudio.ThemeUpsertInput("Only B theme", "dark", new Dictionary<string, string> { ["--accent"] = "#112233" }, "none", null, script.Id, 0.5, 4, 0.9, 8));
 		await EntityStore.DefineContextTermAsync(runtime, other, null, Actor, new DefineContextTermRequest(null, "OnlyB", "A term of tenant B.", [], null, null, null));
-		await themes.CreateCanvasScriptAsync(ownerA, new ThemeStudio.CanvasScriptUpsertInput("Only A", "A script.", "export default () => {};\n"));
+		await themes.CreateCanvasScriptAsync(ownerA, new Arcmantle.ThemeStudio.CanvasScriptUpsertInput("Only A", "A script.", "export default () => {};\n"));
 		await EntityStore.DefineContextTermAsync(runtime, Source, null, Actor, new DefineContextTermRequest(null, "OnlyA", "A term of tenant A.", [], null, null, null));
 
 		var a = await ExportOfAsync(runtime, Source);
@@ -284,11 +284,11 @@ public class MirrorRestoreStoreTests
 	private static async Task<TenantArchiveContent> RealContentAsync()
 	{
 		await using var sourceRuntime = await StartAsync();
-		var themes = new ThemeStudio.PostgresThemeStore(sourceRuntime);
+		var themes = new Arcmantle.ThemeStudio.PostgresThemeStore(sourceRuntime);
 		var owner = TenantContent.ThemeOwnerId("real-source", Actor);
-		var script = await themes.CreateCanvasScriptAsync(owner, new ThemeStudio.CanvasScriptUpsertInput("Waves", "A script.", "export default () => {};\n"));
-		var image = await themes.CreateBackgroundAsync(owner, new ThemeStudio.BackgroundAssetRecord(Guid.NewGuid(), owner, "sky.png", "", "image/png", 8, DateTimeOffset.UtcNow, [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80]));
-		await themes.CreateThemeAsync(owner, new ThemeStudio.ThemeUpsertInput("Night", "dark", new Dictionary<string, string> { ["--accent"] = "#112233" }, "image", image.Id, script.Id, 0.5, 4, 0.9, 8));
+		var script = await themes.CreateCanvasScriptAsync(owner, new Arcmantle.ThemeStudio.CanvasScriptUpsertInput("Waves", "A script.", "export default () => {};\n"));
+		var image = await themes.CreateBackgroundAsync(owner, new Arcmantle.ThemeStudio.BackgroundAssetRecord(Guid.NewGuid(), owner, "sky.png", "", "image/png", 8, DateTimeOffset.UtcNow, [0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF, 0x10, 0x80]));
+		await themes.CreateThemeAsync(owner, new Arcmantle.ThemeStudio.ThemeUpsertInput("Night", "dark", new Dictionary<string, string> { ["--accent"] = "#112233" }, "image", image.Id, script.Id, 0.5, 4, 0.9, 8));
 		await EntityStore.DefineContextTermAsync(sourceRuntime, "real-source", null, Actor, new DefineContextTermRequest(null, "Mirror", "A copy in git.", ["backup"], null, null, null));
 		return await TenantContentStore.ExportAsync(sourceRuntime, "real-source", Actor);
 	}

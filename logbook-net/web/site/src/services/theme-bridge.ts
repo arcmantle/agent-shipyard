@@ -1,4 +1,4 @@
-import type { ThemeTokenBridgeContext } from "theme-studio";
+import type { ThemeTokenBridgeContext } from "@arcmantle/theme-studio";
 
 type ModeGraphPalette = {
 	done: string;

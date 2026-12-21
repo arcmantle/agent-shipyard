@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/libs/">
-    <Project Path="libs/ThemeStudio/ThemeStudio.csproj" />
+    <Project Path="../theme-studio/dotnet/src/Arcmantle.ThemeStudio/Arcmantle.ThemeStudio.csproj" />
+    <Project Path="../theme-studio/dotnet/src/Arcmantle.ThemeStudio.Postgres/Arcmantle.ThemeStudio.Postgres.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/AgentLogbook.Core/AgentLogbook.Core.csproj" />
@@ -33,6 +34,5 @@
     <Project Path="tests/AgentLogbook.AppHost.Tests/AgentLogbook.AppHost.Tests.csproj" />
     <Project Path="tests/AgentLogbook.Instructions.Tests/AgentLogbook.Instructions.Tests.csproj" />
     <Project Path="tests/AgentLogbook.ProductionApi.Tests/AgentLogbook.ProductionApi.Tests.csproj" />
-    <Project Path="tests/ThemeStudio.Tests/ThemeStudio.Tests.csproj" />
   </Folder>
 </Solution>

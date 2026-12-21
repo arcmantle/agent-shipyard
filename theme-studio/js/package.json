@@ -1,0 +1,55 @@
+{
+	"name": "@arcmantle/theme-studio",
+	"version": "0.1.0",
+	"description": "Framework-agnostic headless Theme Studio runtime, canvas backdrop controller, theme engine, and HTTP API client.",
+	"license": "MIT",
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./element": {
+			"types": "./dist/element.d.ts",
+			"import": "./dist/element.js",
+			"default": "./dist/element.js"
+		},
+		"./bootstrap": {
+			"types": "./dist/bootstrap.d.ts",
+			"import": "./dist/bootstrap.js",
+			"default": "./dist/bootstrap.js"
+		},
+		"./bootstrap.iife.js": "./dist/bootstrap.iife.js",
+		"./animations": {
+			"types": "./dist/animations.d.ts",
+			"import": "./dist/animations.js",
+			"default": "./dist/animations.js"
+		},
+		"./animations/canvas-types.d.ts": "./dist/animations/canvas-types.d.ts"
+	},
+	"scripts": {
+		"generate:animations": "node scripts/generate-animations.mjs",
+		"build": "node scripts/generate-animations.mjs && tsc -p tsconfig.build.json && node scripts/build-assets.mjs",
+		"build:three": "bun build scripts/three-entry.ts --outfile src/vendor/three.iife.min.js --format=iife --target=browser --minify",
+		"typecheck": "node scripts/generate-animations.mjs && tsc --noEmit -p tsconfig.json",
+		"test": "node scripts/generate-animations.mjs && vitest run",
+		"test:watch": "node scripts/generate-animations.mjs && vitest",
+		"verify:pack": "node scripts/verify-pack.mjs"
+	},
+	"dependencies": {
+		"sucrase": "^3.35.1"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.12",
+		"happy-dom": "20.11.12",
+		"typescript": "^7.0.0",
+		"vitest": "4.1.11"
+	}
+}

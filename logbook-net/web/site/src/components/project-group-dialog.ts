@@ -2,7 +2,7 @@ import { LitElement, css, html, type PropertyValues } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
-import type { LogbookSearchSelect, PopoverSearchSelectOption } from "theme-studio";
+import type { LogbookSearchSelect, PopoverSearchSelectOption } from "./theme-studio/search-select.js";
 
 import {
 	DEFAULT_PROJECT_GROUP_COLOR,

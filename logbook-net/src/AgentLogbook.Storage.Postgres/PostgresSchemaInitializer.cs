@@ -1,7 +1,7 @@
 using System.Reflection;
 using Dapper;
 using Npgsql;
-using ThemeStudio;
+using Arcmantle.ThemeStudio;
 
 namespace AgentLogbook.Storage.Postgres;
 

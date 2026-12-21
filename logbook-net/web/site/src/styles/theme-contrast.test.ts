@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS, computeFrostedSurfaceMetrics, type ThemeItem } from "theme-studio";
+import { DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS, computeFrostedSurfaceMetrics, type ThemeItem } from "@arcmantle/theme-studio";
 
 import { PROJECT_GROUP_COLORS } from "../models.js";
 import { buildLogbookBridgeTokens } from "../services/theme-bridge.js";

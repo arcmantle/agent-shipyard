@@ -1,5 +1,5 @@
 import { computed, signal } from "@lit-labs/signals";
-import { getThemeApiClient, loadActiveTheme } from "theme-studio";
+import { getThemeApiClient, loadActiveTheme } from "@arcmantle/theme-studio";
 import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
 import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayout } from "./shell-layout.js";
 import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";

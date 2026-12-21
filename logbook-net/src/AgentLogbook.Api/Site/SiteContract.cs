@@ -121,12 +121,6 @@ internal sealed record SiteConfig(IReadOnlyList<AgentLogbook.Core.Rpc.TenantSumm
 /// <summary>An event of <c>GET /events</c> that says an external editor saved a canvas script. The website then loads the script again.</summary>
 internal sealed record CanvasScriptChangedEvent(string Type, string Category, string ScriptId, string UpdatedAt, string At);
 
-/// <summary>The body of <c>POST /api/themes/scripts/{id}/open-editor</c>: <paramref name="Editor"/> is <c>zed</c> or <c>vscode</c>.</summary>
-internal sealed record OpenCanvasEditorRequest(string Editor);
-
-/// <summary>The answer of <c>POST /api/themes/scripts/{id}/open-editor</c>.</summary>
-internal sealed record OpenCanvasEditorResponse(string Folder, string File);
-
 /// <summary>The first event of <c>GET /events</c>. The data of every later event is a <see cref="ProjectChangeEvent"/>.</summary>
 internal sealed record SiteConnectedEvent(string Type, string At);
 

@@ -5,13 +5,13 @@
 	"scripts": {
 		"dev": "vite --host 127.0.0.1",
 		"build": "vite build",
-		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p animations/tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
 		"test:watch": "vitest"
 	},
 	"dependencies": {
-		"lit": "catalog:",
-		"theme-studio": "workspace:*"
+		"@arcmantle/theme-studio": "workspace:*",
+		"lit": "catalog:"
 	},
 	"devDependencies": {
 		"happy-dom": "catalog:",

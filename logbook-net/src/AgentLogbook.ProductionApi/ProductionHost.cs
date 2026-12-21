@@ -32,7 +32,7 @@ internal sealed class ProductionHostDependencies
 	public AgentLogbook.Storage.ILogbookStores? Stores { get; init; }
 
 	/// <summary>The Theme Studio store. Null builds the PostgreSQL store when <see cref="Stores"/> is null, or an in-memory store for fake-store tests.</summary>
-	public ThemeStudio.IThemeStore? ThemeStore { get; init; }
+	public Arcmantle.ThemeStudio.IThemeStore? ThemeStore { get; init; }
 
 	/// <summary>The readiness check. Null checks that the database role of the API is restricted. Only a test sets it.</summary>
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }

@@ -86,9 +86,9 @@ public static class TenantContentStore
 		}
 
 		var owner = TenantContent.ThemeOwnerId(tenantId, userName);
-		if (owner.Length > ThemeStudio.ThemeLimits.MaxOwnerIdLength)
+		if (owner.Length > Arcmantle.ThemeStudio.ThemeLimits.MaxOwnerIdLength)
 		{
-			throw new SynchronizeException($"The owner ID of the login is longer than {ThemeStudio.ThemeLimits.MaxOwnerIdLength} characters.");
+			throw new SynchronizeException($"The owner ID of the login is longer than {Arcmantle.ThemeStudio.ThemeLimits.MaxOwnerIdLength} characters.");
 		}
 
 		return owner;
@@ -203,7 +203,7 @@ public static class TenantContentStore
 	{
 		foreach (var image in tenant.BackgroundImages)
 		{
-			var extension = ThemeStudio.ThemeLimits.AllowedImageTypes[image.ContentType];
+			var extension = Arcmantle.ThemeStudio.ThemeLimits.AllowedImageTypes[image.ContentType];
 			await using var command = new NpgsqlCommand(
 				"INSERT INTO theme_studio_backgrounds (id, owner_id, file_name, stored_file_name, content_type, size_bytes, data, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", connection, transaction);
 			command.Parameters.AddWithValue(Guid.Parse(image.Id));

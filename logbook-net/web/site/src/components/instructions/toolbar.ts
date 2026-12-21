@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
-import "theme-studio";
+import "../theme-studio/popover.js";
 import { instructionText } from "@agent-logbook/core/instructions";
 import type { InstructionSourceResult } from "@agent-logbook/core/instructions";
 import type { AgentLogbookStore } from "../../services/agent-logbook-store.js";

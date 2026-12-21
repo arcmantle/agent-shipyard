@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LogbookSearchSelect, LogbookSelect } from "theme-studio";
+import type { LogbookSearchSelect, LogbookSelect } from "./theme-studio/index.js";
 import "./project-settings-view.js";
 import type { ProjectSettingsView } from "./project-settings-view.js";
 import { AgentLogbookStore, ExternalTrackerPushToBoardError } from "../services/agent-logbook-store.js";

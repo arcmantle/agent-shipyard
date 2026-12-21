@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCanvasWorkerSource, extractCanvasParameters } from "theme-studio";
+import { buildCanvasWorkerSource, extractCanvasParameters } from "@arcmantle/theme-studio";
 import { BUILT_IN_CANVASES, findCanvasBySlug } from "./catalog.js";
 
 describe("built-in canvas animations catalog", () => {

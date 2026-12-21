@@ -2,8 +2,8 @@ import { LitElement, css, html } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
-import "theme-studio";
-import type { LogbookPopover, PopoverToggleDetail } from "theme-studio";
+import "./theme-studio/popover.js";
+import type { LogbookPopover, PopoverToggleDetail } from "./theme-studio/popover.js";
 import { renderIcon } from "./icons.js";
 
 export interface ProjectAssignOption {

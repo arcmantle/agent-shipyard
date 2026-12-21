@@ -1,12 +1,12 @@
 # Canvas Animations Playground
 
-This package holds the built-in ThemeStudio canvas animation scripts (`animations/*.ts`) and a standalone Vite playground to run and develop them outside the C# backend.
+This package provides a standalone Vite playground for developing and inspecting the built-in Theme Studio canvas animations exported by `@arcmantle/theme-studio/animations` (sourced from `theme-studio/animations/`).
 
 ## Run locally
 
 ```bash
 cd logbook-net/web/canvases
-bun run dev
+pnpm run dev
 ```
 
 Open `http://127.0.0.1:5179/` to switch between all built-in animations, or open a specific animation directly:
@@ -19,10 +19,6 @@ Open `http://127.0.0.1:5179/` to switch between all built-in animations, or open
 
 ```bash
 cd logbook-net/web/canvases
-bun run typecheck
-bun run test
+pnpm run typecheck
+pnpm run test
 ```
-
-## How the C# backend includes these animations
-
-`logbook-net/libs/ThemeStudio/ThemeStudio.csproj` embeds `animations/*.ts` as MSBuild `EmbeddedResource` files. `ThemeDefaults` loads each built-in script from the assembly at runtime, so `animations/*.ts` is the single source of truth.
