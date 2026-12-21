@@ -381,6 +381,9 @@ export function applyTheme(theme: ThemeItem, options?: ApplyThemeOptions): void 
 		} else {
 			detachSystemMediaListener();
 		}
+	} else if (!isPreview && !fromCache) {
+		modePreference = mode;
+		detachSystemMediaListener();
 	}
 
 	applyDocumentModeAttributes(mode, modeOverride ?? (fromCache ? mode : undefined));

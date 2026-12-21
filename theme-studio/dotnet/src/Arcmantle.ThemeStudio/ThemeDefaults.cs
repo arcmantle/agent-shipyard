@@ -594,63 +594,6 @@ public static partial class ThemeDefaults
 		],
 	};
 
-	private static readonly Dictionary<string, Dictionary<string, string>> LegacyAccentTokens = new(StringComparer.Ordinal)
-	{
-		["dark"] = new(StringComparer.Ordinal)
-		{
-			["--accent"] = "#2e70e5",
-			["--accent-soft"] = "rgba(108, 180, 255, 0.16)",
-			["--accent-hover"] = "#4285f4",
-		},
-		["light"] = new(StringComparer.Ordinal)
-		{
-			["--accent"] = "#1d58c4",
-			["--accent-soft"] = "rgba(29, 88, 196, 0.14)",
-			["--accent-hover"] = "#1a4db0",
-		},
-	};
-
-	/// <summary>
-	/// Returns the stored tokens of a built-in theme with its accent keys moved to the current defaults, or <c>null</c> when nothing changes.
-	/// A key moves only when it still has the value of an earlier built-in theme, so a color that the user chose stays. Other keys are never touched.
-	/// </summary>
-	public static string? UpgradeLegacyAccentTokens(string slug, string tokensJson)
-	{
-		if (!LegacyAccentTokens.TryGetValue(slug, out var legacy))
-		{
-			return null;
-		}
-
-		Dictionary<string, string>? stored;
-		Dictionary<string, string>? current;
-		try
-		{
-			stored = JsonSerializer.Deserialize<Dictionary<string, string>>(tokensJson);
-			current = JsonSerializer.Deserialize<Dictionary<string, string>>(slug == "dark" ? DefaultDarkTokensJson : DefaultLightTokensJson);
-		}
-		catch (JsonException)
-		{
-			return null;
-		}
-
-		if (stored is null || current is null)
-		{
-			return null;
-		}
-
-		var changed = false;
-		foreach (var (key, legacyValue) in legacy)
-		{
-			if (stored.TryGetValue(key, out var value) && string.Equals(value, legacyValue, StringComparison.OrdinalIgnoreCase) && current.TryGetValue(key, out var next))
-			{
-				stored[key] = next;
-				changed = true;
-			}
-		}
-
-		return changed ? JsonSerializer.Serialize(stored) : null;
-	}
-
 	public static bool HasLegacyDefaultSource(string slug) =>
 		LegacySystemScriptHashes.ContainsKey(slug);
 

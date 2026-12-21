@@ -234,20 +234,6 @@ public sealed class ThemeDefaultsAndModelsTests
 			ThemeDefaults.ValidateBackgroundAsset("alice", valid with { SizeBytes = ThemeLimits.MaxBackgroundImageBytes + 1 }));
 	}
 
-	[Fact]
-	public void UpgradeLegacyAccentTokens_upgrades_legacy_values_only()
-	{
-		var legacyDark = """{"--accent":"#2e70e5","--accent-soft":"rgba(108, 180, 255, 0.16)","--accent-hover":"#4285f4","--bg-canvas":"#0f141d"}""";
-		var upgraded = ThemeDefaults.UpgradeLegacyAccentTokens("dark", legacyDark);
-		Assert.NotNull(upgraded);
-		var tokens = ThemeDefaults.ParseTokens(upgraded!);
-		Assert.Equal("#d6ad4f", tokens["--accent"]);
-		Assert.Equal("#0f141d", tokens["--bg-canvas"]);
-
-		var customDark = """{"--accent":"#112233","--bg-canvas":"#0f141d"}""";
-		Assert.Null(ThemeDefaults.UpgradeLegacyAccentTokens("dark", customDark));
-	}
-
 	internal static string ResolveAnimationsDirectory()
 	{
 		var dir = new DirectoryInfo(AppContext.BaseDirectory);

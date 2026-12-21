@@ -150,35 +150,6 @@ public sealed class SqliteThemeStore(
 			}
 		}
 
-		foreach (var slug in new[] { "dark", "light" })
-		{
-			string? storedTokens = null;
-			await using (var selectTokens = new SqliteCommand(
-				"SELECT tokens_json FROM theme_studio_themes WHERE owner_id = @ownerId AND slug = @slug AND is_system = 1 LIMIT 1",
-				connection,
-				transaction))
-			{
-				selectTokens.Parameters.AddWithValue("@ownerId", normalizedOwner);
-				selectTokens.Parameters.AddWithValue("@slug", slug);
-				storedTokens = await selectTokens.ExecuteScalarAsync(cancellationToken) as string;
-			}
-
-			if (storedTokens is not null && ThemeDefaults.UpgradeLegacyAccentTokens(slug, storedTokens) is { } upgradedTokens)
-			{
-				await using var upgradeTokens = new SqliteCommand("""
-					UPDATE theme_studio_themes
-					SET tokens_json = @tokensJson,
-						updated_at = @updatedAt
-					WHERE owner_id = @ownerId AND slug = @slug AND is_system = 1
-					""", connection, transaction);
-				upgradeTokens.Parameters.AddWithValue("@ownerId", normalizedOwner);
-				upgradeTokens.Parameters.AddWithValue("@slug", slug);
-				upgradeTokens.Parameters.AddWithValue("@tokensJson", upgradedTokens);
-				upgradeTokens.Parameters.AddWithValue("@updatedAt", nowText);
-				await upgradeTokens.ExecuteNonQueryAsync(cancellationToken);
-			}
-		}
-
 		await transaction.CommitAsync(cancellationToken);
 		if (seededOwners.Count >= MaxSeededOwnerCacheSize)
 		{
