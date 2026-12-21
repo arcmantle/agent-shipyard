@@ -223,9 +223,9 @@ jobs:
             exit 1
           fi
           if [[ "$VERSION" == *-* ]]; then
-            npm publish npm-pack/*.tgz --access public --tag next
+            npm publish ./npm-pack/*.tgz --access public --tag next
           else
-            npm publish npm-pack/*.tgz --access public
+            npm publish ./npm-pack/*.tgz --access public
           fi
 
   publish-nuget:
