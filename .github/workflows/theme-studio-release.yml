@@ -202,6 +202,9 @@ jobs:
     needs: [prepare, validate-js, validate-dotnet]
     if: needs.prepare.outputs.dry_run != 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -210,22 +213,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          registry-url: https://registry.npmjs.org
       - name: Publish npm package
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH }}
-          NPM_TOKEN: ${{ secrets.NPM_PUBLISH }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::error::Missing NPM_PUBLISH secret required to publish @arcmantle/theme-studio to https://registry.npmjs.org."
-            exit 1
-          fi
           if [[ "$VERSION" == *-* ]]; then
-            npm publish ./npm-pack/*.tgz --access public --tag next
+            npm publish ./npm-pack/*.tgz --provenance --access public --registry https://registry.npmjs.org --tag next
           else
-            npm publish ./npm-pack/*.tgz --access public
+            npm publish ./npm-pack/*.tgz --provenance --access public --registry https://registry.npmjs.org
           fi
 
   publish-nuget:
