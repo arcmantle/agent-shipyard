@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <_WayfinderTreeSitterAotRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_WayfinderTreeSitterAotRid>
+    <_WayfinderTreeSitterAotRid Condition="'$(_WayfinderTreeSitterAotRid)' == '' and '$(NETCoreSdkRuntimeIdentifier)' != ''">$(NETCoreSdkRuntimeIdentifier)</_WayfinderTreeSitterAotRid>
+    <_WayfinderTreeSitterAotRid Condition="'$(_WayfinderTreeSitterAotRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-arm64</_WayfinderTreeSitterAotRid>
+    <_WayfinderTreeSitterAotRid Condition="'$(_WayfinderTreeSitterAotRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</_WayfinderTreeSitterAotRid>
+    <_WayfinderTreeSitterAotRid Condition="'$(_WayfinderTreeSitterAotRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</_WayfinderTreeSitterAotRid>
+
+    <_WayfinderTreeSitterStaticLibName Condition="$(_WayfinderTreeSitterAotRid.StartsWith('win-'))">wayfinder_treesitter.lib</_WayfinderTreeSitterStaticLibName>
+    <_WayfinderTreeSitterStaticLibName Condition="'$(_WayfinderTreeSitterStaticLibName)' == ''">libwayfinder_treesitter.a</_WayfinderTreeSitterStaticLibName>
+
+    <_WayfinderTreeSitterAotBuildDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../native/tree-sitter/build/$(_WayfinderTreeSitterAotRid)'))</_WayfinderTreeSitterAotBuildDir>
+    <_WayfinderTreeSitterStaticLib>$(_WayfinderTreeSitterAotBuildDir)/$(_WayfinderTreeSitterStaticLibName)</_WayfinderTreeSitterStaticLib>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <DirectPInvoke Include="wayfinder_treesitter" />
+    <NativeLibrary Include="$(_WayfinderTreeSitterStaticLib)" Condition="Exists('$(_WayfinderTreeSitterStaticLib)')" />
+  </ItemGroup>
+
+  <Target Name="_ValidateWayfinderTreeSitterStaticLibrary"
+          BeforeTargets="LinkNative"
+          Condition="'$(PublishAot)' == 'true' and !Exists('$(_WayfinderTreeSitterStaticLib)')">
+    <Error Text="Missing NativeAOT Tree-sitter static library '$(_WayfinderTreeSitterStaticLib)'. Run native/tree-sitter/build.sh (or build.ps1 on Windows) first." />
+  </Target>
+</Project>

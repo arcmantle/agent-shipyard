@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>agent-wayfinder</AssemblyName>
+    <RootNamespace>AgentWayfinder.Tool</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>agent-wayfinder</ToolCommandName>
+    <PackageId>Arcmantle.AgentWayfinder</PackageId>
+    <Authors>Arcmantle</Authors>
+    <Description>Agent Wayfinder local code graph command line tool.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <PublishAot>true</PublishAot>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ToolPackageRuntimeIdentifiers>osx-arm64;osx-x64;linux-x64;linux-arm64;win-x64;win-arm64</ToolPackageRuntimeIdentifiers>
+    <RuntimeIdentifiers>$(ToolPackageRuntimeIdentifiers)</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+    <ProjectReference Include="../AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <Compile Include="../AgentWayfinder.Cli/**/*.cs"
+             Exclude="../AgentWayfinder.Cli/Program.cs;../AgentWayfinder.Cli/obj/**;../AgentWayfinder.Cli/bin/**"
+             LinkBase="Cli" />
+  </ItemGroup>
+  <Import Project="../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets')" />
+  <Import Project="../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets')" />
+  <Target Name="RemoveDebugSymbols" AfterTargets="Publish">
+    <ItemGroup>
+      <SymbolFile Include="$(PublishDir)*.pdb;$(PublishDir)*.dbg;$(PublishDir)*.dwarf" />
+    </ItemGroup>
+    <Delete Files="@(SymbolFile)" />
+    <RemoveDir Directories="$(PublishDir)$(TargetName).dSYM" />
+  </Target>
+</Project>

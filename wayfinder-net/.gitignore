@@ -1,0 +1,9 @@
+bin/
+obj/
+artifacts/
+TestResults/
+*.db
+*.db-wal
+*.db-shm
+native/*/build/
+native/*/vendor/

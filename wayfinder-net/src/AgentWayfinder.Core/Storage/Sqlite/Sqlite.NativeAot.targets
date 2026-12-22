@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <WayfinderSqliteNativeDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../native/sqlite/build'))</WayfinderSqliteNativeDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_WayfinderSqliteVecNative Include="$(WayfinderSqliteNativeDir)/vec0.dylib"
+                               Condition="Exists('$(WayfinderSqliteNativeDir)/vec0.dylib')" />
+    <_WayfinderSqliteVecNative Include="$(WayfinderSqliteNativeDir)/vec0.so"
+                               Condition="Exists('$(WayfinderSqliteNativeDir)/vec0.so')" />
+    <_WayfinderSqliteVecNative Include="$(WayfinderSqliteNativeDir)/vec0.dll"
+                               Condition="Exists('$(WayfinderSqliteNativeDir)/vec0.dll')" />
+  </ItemGroup>
+
+  <Target Name="CopyWayfinderSqliteVecToPublishDir"
+          AfterTargets="Publish"
+          Condition="'@(_WayfinderSqliteVecNative)' != '' and '$(PublishDir)' != ''"
+          Inputs="@(_WayfinderSqliteVecNative)"
+          Outputs="@(_WayfinderSqliteVecNative->'$(PublishDir)%(Filename)%(Extension)')">
+    <Copy SourceFiles="@(_WayfinderSqliteVecNative)"
+          DestinationFiles="@(_WayfinderSqliteVecNative->'$(PublishDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

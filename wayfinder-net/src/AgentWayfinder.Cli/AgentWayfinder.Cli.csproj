@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>wayfinder</AssemblyName>
+    <RootNamespace>AgentWayfinder.Cli</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+    <ProjectReference Include="../AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <InternalsVisibleTo Include="AgentWayfinder.Tests" />
+  </ItemGroup>
+  <Import Project="../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets')" />
+  <Import Project="../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets')" />
+</Project>

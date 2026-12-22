@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <_WayfinderTreeSitterRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_WayfinderTreeSitterRid>
+    <_WayfinderTreeSitterRid Condition="'$(_WayfinderTreeSitterRid)' == '' and '$(NETCoreSdkRuntimeIdentifier)' != ''">$(NETCoreSdkRuntimeIdentifier)</_WayfinderTreeSitterRid>
+    <_WayfinderTreeSitterRid Condition="'$(_WayfinderTreeSitterRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-arm64</_WayfinderTreeSitterRid>
+    <_WayfinderTreeSitterRid Condition="'$(_WayfinderTreeSitterRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</_WayfinderTreeSitterRid>
+    <_WayfinderTreeSitterRid Condition="'$(_WayfinderTreeSitterRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</_WayfinderTreeSitterRid>
+
+    <_WayfinderTreeSitterSharedLibName Condition="$(_WayfinderTreeSitterRid.StartsWith('osx-'))">libwayfinder_treesitter.dylib</_WayfinderTreeSitterSharedLibName>
+    <_WayfinderTreeSitterSharedLibName Condition="$(_WayfinderTreeSitterRid.StartsWith('linux-'))">libwayfinder_treesitter.so</_WayfinderTreeSitterSharedLibName>
+    <_WayfinderTreeSitterSharedLibName Condition="$(_WayfinderTreeSitterRid.StartsWith('win-'))">wayfinder_treesitter.dll</_WayfinderTreeSitterSharedLibName>
+
+    <_WayfinderTreeSitterBuildDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../native/tree-sitter/build/$(_WayfinderTreeSitterRid)'))</_WayfinderTreeSitterBuildDir>
+    <_WayfinderTreeSitterSharedLib>$(_WayfinderTreeSitterBuildDir)/$(_WayfinderTreeSitterSharedLibName)</_WayfinderTreeSitterSharedLib>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_WayfinderTreeSitterSharedLibName)' != '' and Exists('$(_WayfinderTreeSitterSharedLib)')">
+    <Content Include="$(_WayfinderTreeSitterSharedLib)"
+             Link="$(_WayfinderTreeSitterSharedLibName)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest"
+             Visible="false" />
+  </ItemGroup>
+</Project>

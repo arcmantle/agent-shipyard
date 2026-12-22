@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AgentWayfinder.Tests</AssemblyName>
+    <RootNamespace>AgentWayfinder.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="../../src/AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <ProjectReference Include="../../src/AgentWayfinder.Cli/AgentWayfinder.Cli.csproj" />
+  </ItemGroup>
+</Project>

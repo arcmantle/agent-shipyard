@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup>
+    <WayfinderSqliteNativeDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../native/sqlite/build'))</WayfinderSqliteNativeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(WayfinderSqliteNativeDir)/vec0.dylib"
+             Condition="Exists('$(WayfinderSqliteNativeDir)/vec0.dylib')">
+      <Link>vec0.dylib</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <Content Include="$(WayfinderSqliteNativeDir)/vec0.so"
+             Condition="Exists('$(WayfinderSqliteNativeDir)/vec0.so')">
+      <Link>vec0.so</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <Content Include="$(WayfinderSqliteNativeDir)/vec0.dll"
+             Condition="Exists('$(WayfinderSqliteNativeDir)/vec0.dll')">
+      <Link>vec0.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <Visible>false</Visible>
+    </Content>
+  </ItemGroup>
+</Project>

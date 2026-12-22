@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <Project Path="src/AgentWayfinder.Cli/AgentWayfinder.Cli.csproj" />
+    <Project Path="src/AgentWayfinder.Tool/AgentWayfinder.Tool.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AgentWayfinder.Tests/AgentWayfinder.Tests.csproj" />
+  </Folder>
+</Solution>
