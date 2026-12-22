@@ -7,12 +7,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"agent-wayfinder/configuration"
 )
 
 const (
-	stateDirectory = ".agent-wayfinder"
-	lockFileName   = "indexer.lock"
-	endpointName   = "indexer.sock"
+	lockFileName = "indexer.lock"
+	endpointName = "indexer.sock"
 )
 
 type Owner struct {
@@ -33,8 +34,8 @@ func Acquire(root string) (*Owner, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve workspace root: %w", err)
 	}
-	statePath := filepath.Join(workspace, stateDirectory)
-	if err := os.MkdirAll(statePath, 0o755); err != nil {
+	statePath, err := configuration.EnsureDirectory(workspace)
+	if err != nil {
 		return nil, fmt.Errorf("create indexer state directory: %w", err)
 	}
 

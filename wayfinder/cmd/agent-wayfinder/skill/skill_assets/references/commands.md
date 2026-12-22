@@ -47,7 +47,7 @@ agent-wayfinder mcp
 The default database is:
 
 ```text
-<WORKSPACE>/.agent-wayfinder/graph.db
+<WORKSPACE>/.agent-shipyard/wayfinder/graph.db
 ```
 
 Commands resolve `WORKSPACE` and `--database` to absolute paths. Use the same workspace and database path for indexing and queries.

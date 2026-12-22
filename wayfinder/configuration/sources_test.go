@@ -35,12 +35,12 @@ func TestReadSourceSelectionMergesLayeredArraysIndependently(t *testing.T) {
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			user := testkit.NewWorkspace(t, map[string]string{})
-			user.WriteFile(t, ".agent-wayfinder/config.json", `{"sources":{"include":["user/**/*.ts"],"exclude":["**/*.test.ts"]}}`)
+			user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"sources":{"include":["user/**/*.ts"],"exclude":["**/*.test.ts"]}}`)
 			t.Setenv("HOME", user.Root)
 			t.Setenv("USERPROFILE", user.Root)
 			files := map[string]string{}
 			if testCase.workspace != "" {
-				files[".agent-wayfinder/config.json"] = testCase.workspace
+				files[".agent-shipyard/wayfinder/config.json"] = testCase.workspace
 			}
 			workspace := testkit.NewWorkspace(t, files)
 
@@ -57,7 +57,7 @@ func TestReadSourceSelectionMergesLayeredArraysIndependently(t *testing.T) {
 
 func TestReadSourceSelectionRejectsInvalidPatterns(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"sources":{"include":["["]}}`,
+		".agent-shipyard/wayfinder/config.json": `{"sources":{"include":["["]}}`,
 	})
 
 	_, err := ReadSourceSelection(workspace.Root)

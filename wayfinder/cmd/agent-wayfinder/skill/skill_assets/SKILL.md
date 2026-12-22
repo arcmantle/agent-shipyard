@@ -53,7 +53,7 @@ Use the CLI when the required MCP tool is not available. Always use the CLI for
 
 1. Resolve the workspace to an absolute repository root.
 2. For `ask`, `query`, `path`, `inspect`, or `export`, use the matching MCP tool when it is available. Otherwise, prefer `agent-wayfinder`. Use `a-wayfinder` if only that alias is installed. In the Agent Wayfinder source repository, use `make run ARGS='...'` when no installed command is available.
-3. Check for `<WORKSPACE>/.agent-wayfinder/graph.db`, unless the user gave `--database`.
+3. Check for `<WORKSPACE>/.agent-shipyard/wayfinder/graph.db`, unless the user gave `--database`.
 4. If no published graph is available, run `index WORKSPACE --format json` before a graph query.
 5. For questions about recent edits, refresh with `index`. Do not assume that the current `indexer start` command updates the graph.
 6. For an architecture question, run `ask` with the complete sentence and JSON output before exact follow-up commands. Select one AI provider in configuration. Do not invent a query before this command runs.

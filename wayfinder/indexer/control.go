@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"agent-wayfinder/configuration"
 )
 
 type Command string
@@ -128,7 +130,7 @@ func Request(ctx context.Context, root string, command Command) (Status, error) 
 	if err != nil {
 		return Status{}, fmt.Errorf("request workspace indexer: resolve workspace root: %w", err)
 	}
-	endpoint := filepath.Join(workspace, stateDirectory, endpointName)
+	endpoint := filepath.Join(configuration.Directory(workspace), endpointName)
 	connection, err := (&net.Dialer{}).DialContext(ctx, "unix", endpoint)
 	if err != nil {
 		return Status{}, fmt.Errorf("request workspace indexer: connect to control endpoint: %w", err)

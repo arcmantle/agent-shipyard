@@ -61,7 +61,8 @@ awf query --query "MATCH (node) RETURN node LIMIT 10" --format json
 ```
 
 The first command builds the graph without starting background catalog work.
-The default database is `.agent-wayfinder/graph.db` in the workspace.
+The default database is `.agent-shipyard/wayfinder/graph.db` in the workspace.
+Wayfinder creates `.agent-shipyard/wayfinder/.gitignore` by default so the database is not tracked by Git.
 The second command returns up to ten nodes from a published snapshot.
 Neither command needs an AI provider.
 
@@ -96,7 +97,7 @@ Ollama with a locally available model:
 ollama pull qwen3:8b
 ```
 
-Add this configuration to `.agent-wayfinder/config.json` in the project:
+Add this configuration to `.agent-shipyard/wayfinder/config.json` in the project:
 
 ```json
 {

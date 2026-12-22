@@ -2,9 +2,12 @@ package command
 
 import (
 	"io"
+	"os"
 	"path/filepath"
+	"strings"
 
 	"agent-wayfinder/cli"
+	"agent-wayfinder/configuration"
 
 	"github.com/spf13/cobra"
 )
@@ -52,9 +55,45 @@ func DatabasePath(workspace, database string) (string, error) {
 		return "", err
 	}
 	if database == "" {
-		return filepath.Join(workspaceRoot, ".agent-wayfinder", "graph.db"), nil
+		return filepath.Join(configuration.Directory(workspaceRoot), "graph.db"), nil
 	}
 	return filepath.Abs(database)
+}
+
+func EnsureDatabaseDirectory(workspace, database string) error {
+	workspaceRoot, err := filepath.Abs(workspace)
+	if err != nil {
+		return err
+	}
+	databasePath, err := filepath.Abs(database)
+	if err != nil {
+		return err
+	}
+	directory := filepath.Dir(databasePath)
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	canonicalWorkspace, err := filepath.EvalSymlinks(workspaceRoot)
+	if err != nil {
+		canonicalWorkspace = workspaceRoot
+	}
+	canonicalDirectory, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		canonicalDirectory = directory
+	}
+	if withinDirectory(canonicalDirectory, configuration.Directory(canonicalWorkspace)) {
+		_, err := configuration.EnsureDirectory(canonicalWorkspace)
+		return err
+	}
+	return nil
+}
+
+func withinDirectory(path, root string) bool {
+	relative, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
 }
 
 func WriteError(standardError io.Writer, err error) int {

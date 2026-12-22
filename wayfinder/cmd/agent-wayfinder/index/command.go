@@ -58,7 +58,7 @@ func runIndex(command *cobra.Command, arguments []string, standardOutput, standa
 	if err != nil {
 		return cmd.WriteError(standardError, fmt.Errorf("resolve index database path: %w", err))
 	}
-	if err := os.MkdirAll(filepath.Dir(database), 0o755); err != nil {
+	if err := cmd.EnsureDatabaseDirectory(workspaceRoot, database); err != nil {
 		return cmd.WriteError(standardError, fmt.Errorf("create index database directory: %w", err))
 	}
 	store, err := sqlite.Open(context.Background(), database)

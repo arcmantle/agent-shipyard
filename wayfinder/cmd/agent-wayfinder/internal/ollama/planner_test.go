@@ -62,7 +62,7 @@ func TestReadConfigurationUsesWorkspaceValuesAndDisabledDefaults(t *testing.T) {
 	t.Setenv("OLLAMA_HOST", "")
 
 	configured := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"planning":{"provider":"ollama","ollama":{"model":"qwen3:8b","endpoint":"http://localhost:11435","timeout":"12s"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"ollama","ollama":{"model":"qwen3:8b","endpoint":"http://localhost:11435","timeout":"12s"}}}`,
 	})
 	configuration, err := ReadConfiguration(configured.Root)
 	if err != nil {
@@ -97,11 +97,11 @@ func TestReadConfigurationUsesWorkspaceValuesAndDisabledDefaults(t *testing.T) {
 
 func TestReadConfigurationMergesUserAndWorkspaceValues(t *testing.T) {
 	user := testkit.NewWorkspace(t, map[string]string{})
-	user.WriteFile(t, ".agent-wayfinder/config.json", `{"planning":{"provider":"ollama","ollama":{"model":"user-model","timeout":"7s"}}}`)
+	user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"planning":{"provider":"ollama","ollama":{"model":"user-model","timeout":"7s"}}}`)
 	t.Setenv("HOME", user.Root)
 	t.Setenv("USERPROFILE", user.Root)
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"planning":{"ollama":{"model":"workspace-model","timeout":"8s"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"ollama":{"model":"workspace-model","timeout":"8s"}}}`,
 	})
 
 	configuration, err := ReadConfiguration(workspace.Root)

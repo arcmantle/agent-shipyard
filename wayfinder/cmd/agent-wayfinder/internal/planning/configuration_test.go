@@ -9,11 +9,11 @@ import (
 
 func TestReadProviderUsesWorkspaceSelection(t *testing.T) {
 	user := testkit.NewWorkspace(t, map[string]string{})
-	user.WriteFile(t, ".agent-wayfinder/config.json", `{"planning":{"provider":"ollama"}}`)
+	user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"planning":{"provider":"ollama"}}`)
 	t.Setenv("HOME", user.Root)
 	t.Setenv("USERPROFILE", user.Root)
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"planning":{"provider":"copilot"}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"copilot"}}`,
 	})
 
 	provider, err := ReadProvider(workspace.Root)
@@ -34,7 +34,7 @@ func TestReadProviderUsesWorkspaceSelection(t *testing.T) {
 
 func TestReadProviderRejectsInvalidSelection(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"planning":{"provider":"unknown"}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"unknown"}}`,
 	})
 	_, err := ReadProvider(workspace.Root)
 	if err == nil || !strings.Contains(err.Error(), "invalid planning provider") {

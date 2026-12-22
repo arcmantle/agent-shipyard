@@ -46,7 +46,7 @@ func TestRunGraphPlannerUsesStructuredCandidates(t *testing.T) {
 }
 
 func TestReadConfigurationUsesWorkspaceValuesAndDisabledDefaults(t *testing.T) {
-	configured := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": `{"planning":{"provider":"claude","claude":{"path":"/opt/bin/claude","model":"opus","fallbackModel":"haiku","maxBudgetUsd":0.75,"effort":"high","timeout":"12s"}}}`})
+	configured := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"claude","claude":{"path":"/opt/bin/claude","model":"opus","fallbackModel":"haiku","maxBudgetUsd":0.75,"effort":"high","timeout":"12s"}}}`})
 	configuration, err := ReadConfiguration(configured.Root)
 	if err != nil {
 		t.Fatalf("read configured Claude planner configuration: %v", err)
@@ -76,11 +76,11 @@ func TestReadConfigurationUsesWorkspaceValuesAndDisabledDefaults(t *testing.T) {
 
 func TestReadConfigurationMergesUserAndWorkspaceValues(t *testing.T) {
 	user := testkit.NewWorkspace(t, map[string]string{})
-	user.WriteFile(t, ".agent-wayfinder/config.json", `{"planning":{"provider":"claude","claude":{"path":"user-claude","model":"user-model","fallbackModel":"user-fallback","maxBudgetUsd":0.5,"effort":"medium","timeout":"7s"}}}`)
+	user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"planning":{"provider":"claude","claude":{"path":"user-claude","model":"user-model","fallbackModel":"user-fallback","maxBudgetUsd":0.5,"effort":"medium","timeout":"7s"}}}`)
 	t.Setenv("HOME", user.Root)
 	t.Setenv("USERPROFILE", user.Root)
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"planning":{"claude":{"model":"workspace-model","timeout":"8s"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"claude":{"model":"workspace-model","timeout":"8s"}}}`,
 	})
 
 	configuration, err := ReadConfiguration(workspace.Root)
@@ -102,7 +102,7 @@ func TestReadConfigurationMergesUserAndWorkspaceValues(t *testing.T) {
 }
 
 func TestResolveConfigurationUsesFlagPrecedence(t *testing.T) {
-	workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": `{"planning":{"provider":"claude","claude":{"path":"workspace-claude","model":"workspace-model","fallbackModel":"workspace-fallback","maxBudgetUsd":0.25,"effort":"low","timeout":"5s"}}}`})
+	workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"claude","claude":{"path":"workspace-claude","model":"workspace-model","fallbackModel":"workspace-fallback","maxBudgetUsd":0.25,"effort":"low","timeout":"5s"}}}`})
 	t.Setenv("WAYFINDER_CLAUDE_ENABLED", "false")
 	t.Setenv("WAYFINDER_CLAUDE_PATH", "environment-claude")
 	t.Setenv("WAYFINDER_CLAUDE_MODEL", "environment-model")
@@ -127,7 +127,7 @@ func TestResolveConfigurationUsesFlagPrecedence(t *testing.T) {
 }
 
 func TestResolveConfigurationReportTracksSettingSources(t *testing.T) {
-	workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": `{"planning":{"provider":"claude","claude":{"path":"workspace-claude","model":"workspace-model","fallbackModel":"workspace-fallback","maxBudgetUsd":0.25,"effort":"low","timeout":"5s"}}}`})
+	workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"claude","claude":{"path":"workspace-claude","model":"workspace-model","fallbackModel":"workspace-fallback","maxBudgetUsd":0.25,"effort":"low","timeout":"5s"}}}`})
 	t.Setenv("WAYFINDER_CLAUDE_PATH", "environment-claude")
 	t.Setenv("WAYFINDER_CLAUDE_MODEL", "environment-model")
 	command := newConfigurationCommand()
@@ -155,7 +155,7 @@ func TestReadConfigurationRejectsInvalidValues(t *testing.T) {
 		{name: "timeout exceeds maximum", configuration: `{"planning":{"claude":{"timeout":"31s"}}}`, wantError: "invalid Claude planner timeout"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": testCase.configuration})
+			workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": testCase.configuration})
 			_, err := ReadConfiguration(workspace.Root)
 			if err == nil || !strings.Contains(err.Error(), testCase.wantError) {
 				t.Fatalf("configuration error = %v, want %q", err, testCase.wantError)

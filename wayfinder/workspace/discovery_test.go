@@ -177,18 +177,18 @@ func TestDiscoverUsesTypeScriptAndJavaScriptManifestsWithOneIdentityPerRoot(t *t
 
 func TestDiscoverAppliesSourcesIncludeAndExcludeConfiguration(t *testing.T) {
 	fixture := testkit.NewWorkspace(t, map[string]string{
-		"package.json":                    `{"name":"root"}`,
-		".agent-wayfinder/config.json":    `{"sources":{"include":["src/**/*.ts","packages/*/src/**/*.ts"],"exclude":["**/*.test.ts","**/generated/**"]}}`,
-		"root-only.ts":                    "export const rootOnly = 1;\n",
-		"src/main.ts":                     "export const main = 1;\n",
-		"src/main.test.ts":                "export const test = 1;\n",
-		"generated/build.ts":              "export const build = 1;\n",
-		"packages/app/package.json":       `{"name":"app"}`,
-		"packages/app/src/main.ts":        "export const main = 1;\n",
-		"packages/app/generated/build.ts": "export const build = 1;\n",
-		"node_modules/package/index.js":   "module.exports = {};\n",
-		".agent-wayfinder/cache/index.ts": "export const cache = 1;\n",
-		".git/hooks/ignored.ts":           "export const hook = 1;\n",
+		"package.json":                              `{"name":"root"}`,
+		".agent-shipyard/wayfinder/config.json":     `{"sources":{"include":["src/**/*.ts","packages/*/src/**/*.ts"],"exclude":["**/*.test.ts","**/generated/**"]}}`,
+		"root-only.ts":                              "export const rootOnly = 1;\n",
+		"src/main.ts":                               "export const main = 1;\n",
+		"src/main.test.ts":                          "export const test = 1;\n",
+		"generated/build.ts":                        "export const build = 1;\n",
+		"packages/app/package.json":                 `{"name":"app"}`,
+		"packages/app/src/main.ts":                  "export const main = 1;\n",
+		"packages/app/generated/build.ts":           "export const build = 1;\n",
+		"node_modules/package/index.js":             "module.exports = {};\n",
+		".agent-shipyard/wayfinder/cache/index.ts":  "export const cache = 1;\n",
+		".git/hooks/ignored.ts":                     "export const hook = 1;\n",
 	})
 
 	discovery, err := workspace.Discover(fixture.Root, workspace.DiscoverOptions{})
@@ -210,12 +210,12 @@ func TestDiscoverAppliesSourcesIncludeAndExcludeConfiguration(t *testing.T) {
 
 func TestDiscoverWorkspaceSourceSelectionReplacesUserDefaultsAndIgnoresWayfinderignore(t *testing.T) {
 	user := testkit.NewWorkspace(t, map[string]string{})
-	user.WriteFile(t, ".agent-wayfinder/config.json", `{"sources":{"include":["src/**/*.ts"],"exclude":["**/client.ts"]}}`)
+	user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"sources":{"include":["src/**/*.ts"],"exclude":["**/client.ts"]}}`)
 	t.Setenv("HOME", user.Root)
 	t.Setenv("USERPROFILE", user.Root)
 	fixture := testkit.NewWorkspace(t, map[string]string{
-		"package.json":                    `{"name":"root"}`,
-		".agent-wayfinder/config.json":    `{"sources":{"include":["packages/**/*.ts"],"exclude":[]}}`,
+		"package.json":                          `{"name":"root"}`,
+		".agent-shipyard/wayfinder/config.json": `{"sources":{"include":["packages/**/*.ts"],"exclude":[]}}`,
 		".wayfinderignore":                "packages/\n",
 		"src/main.ts":                     "export const main = 1;\n",
 		"packages/app/package.json":       `{"name":"app"}`,

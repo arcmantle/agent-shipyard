@@ -230,7 +230,7 @@ func TestCatalogWriteOptionsUseConfiguredOllamaSynopsisModelAndEndpoint(t *testi
 
 func TestCatalogStatusReportsFailedRefreshAfterCancellation(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"embedding":{"provider":"ollama"}}`,
+		".agent-shipyard/wayfinder/config.json": `{"embedding":{"provider":"ollama"}}`,
 		"package.json":                 `{"name":"fixture"}`,
 		"src/token.ts":                 "export function validateAccessToken(token: string) { return token.length > 0; }",
 	})
@@ -386,7 +386,7 @@ func TestRefreshCatalogUsesLatestSnapshotForSupersededRequest(t *testing.T) {
 		"a.go":                         "package fixture\nfunc FirstToken() {}\n",
 		"b.go":                         "package fixture\nfunc SecondToken() {}\n",
 		"c.go":                         "package fixture\nfunc KeepToken() {}\n",
-		".agent-wayfinder/config.json": `{"embedding":{"enabled":false},"synopsis":{"enabled":false}}`,
+		".agent-shipyard/wayfinder/config.json": `{"embedding":{"enabled":false},"synopsis":{"enabled":false}}`,
 	})
 	ctx := context.Background()
 	database := filepath.Join(t.TempDir(), "graph.db")

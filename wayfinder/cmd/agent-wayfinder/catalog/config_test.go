@@ -18,7 +18,7 @@ import (
 
 func TestReadCatalogConfigurationReadsWorkspaceAndUsesConservativeDefaults(t *testing.T) {
 	configured := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"$schema":"https://example.test/config.schema.json","synopsis":{"provider":"copilot","sourceLimit":512,"copilot":{"model":"gpt-5.6-luna","maxAiCredits":42,"processLimit":3,"path":"/opt/bin/copilot"},"ollama":{"model":"catalog-generation:8b","endpoint":"http://localhost:11435","timeout":"12s","processLimit":1},"claude":{"path":"/opt/bin/claude","model":"sonnet","fallbackModel":"haiku","maxBudgetUsd":0.25,"effort":"high","timeout":"12s"}},"embedding":{"provider":"ollama","ollama":{"model":"qwen3-embedding:8b","endpoint":"http://localhost:11435","timeout":"12s"},"processLimit":1}}`,
+		".agent-shipyard/wayfinder/config.json": `{"$schema":"https://example.test/config.schema.json","synopsis":{"provider":"copilot","sourceLimit":512,"copilot":{"model":"gpt-5.6-luna","maxAiCredits":42,"processLimit":3,"path":"/opt/bin/copilot"},"ollama":{"model":"catalog-generation:8b","endpoint":"http://localhost:11435","timeout":"12s","processLimit":1},"claude":{"path":"/opt/bin/claude","model":"sonnet","fallbackModel":"haiku","maxBudgetUsd":0.25,"effort":"high","timeout":"12s"}},"embedding":{"provider":"ollama","ollama":{"model":"qwen3-embedding:8b","endpoint":"http://localhost:11435","timeout":"12s"},"processLimit":1}}`,
 	})
 	configuration, err := readCatalogConfiguration(configured.Root)
 	if err != nil {
@@ -42,7 +42,7 @@ func TestReadCatalogConfigurationReadsWorkspaceAndUsesConservativeDefaults(t *te
 
 func TestCatalogFeatureEnablementDisablesConfiguredGenerators(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"synopsis":{"enabled":false,"provider":"ollama"},"embedding":{"enabled":false,"provider":"ollama"}}`,
+		".agent-shipyard/wayfinder/config.json": `{"synopsis":{"enabled":false,"provider":"ollama"},"embedding":{"enabled":false,"provider":"ollama"}}`,
 	})
 	configuration, err := readCatalogConfiguration(workspace.Root)
 	if err != nil {
@@ -62,11 +62,11 @@ func TestCatalogFeatureEnablementDisablesConfiguredGenerators(t *testing.T) {
 
 func TestReadCatalogConfigurationMergesUserAndWorkspaceValues(t *testing.T) {
 	user := testkit.NewWorkspace(t, map[string]string{})
-	user.WriteFile(t, ".agent-wayfinder/config.json", `{"synopsis":{"provider":"copilot","sourceLimit":512,"copilot":{"maxAiCredits":42,"processLimit":3,"path":"user-copilot"},"ollama":{"model":"user-model","endpoint":"http://localhost:11435"}},"embedding":{"provider":"ollama","ollama":{"model":"user-embedding","endpoint":"http://localhost:11436","timeout":"12s"},"processLimit":1}}`)
+	user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"synopsis":{"provider":"copilot","sourceLimit":512,"copilot":{"maxAiCredits":42,"processLimit":3,"path":"user-copilot"},"ollama":{"model":"user-model","endpoint":"http://localhost:11435"}},"embedding":{"provider":"ollama","ollama":{"model":"user-embedding","endpoint":"http://localhost:11436","timeout":"12s"},"processLimit":1}}`)
 	t.Setenv("HOME", user.Root)
 	t.Setenv("USERPROFILE", user.Root)
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"synopsis":{"sourceLimit":1024,"copilot":{"path":"workspace-copilot"},"ollama":{"model":"workspace-model"}},"embedding":{"ollama":{"model":"workspace-embedding"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"synopsis":{"sourceLimit":1024,"copilot":{"path":"workspace-copilot"},"ollama":{"model":"workspace-model"}},"embedding":{"ollama":{"model":"workspace-embedding"}}}`,
 	})
 
 	configuration, err := readCatalogConfiguration(workspace.Root)
@@ -80,7 +80,7 @@ func TestReadCatalogConfigurationMergesUserAndWorkspaceValues(t *testing.T) {
 
 func TestCatalogFlagsOverrideWorkspaceConfiguration(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"synopsis":{"provider":"copilot","sourceLimit":512,"copilot":{"model":"workspace-model","maxAiCredits":42,"processLimit":2,"path":"workspace-copilot"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"synopsis":{"provider":"copilot","sourceLimit":512,"copilot":{"model":"workspace-model","maxAiCredits":42,"processLimit":2,"path":"workspace-copilot"}}}`,
 	})
 	command := &cobra.Command{}
 	ConfigureFlags(command)
@@ -183,7 +183,7 @@ func TestReadCatalogConfigurationRejectsInvalidSynopsisValues(t *testing.T) {
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			workspace := testkit.NewWorkspace(t, map[string]string{
-				".agent-wayfinder/config.json": testCase.contents,
+				".agent-shipyard/wayfinder/config.json": testCase.contents,
 			})
 			_, err := readCatalogConfiguration(workspace.Root)
 			if err == nil || !strings.Contains(err.Error(), testCase.want) {

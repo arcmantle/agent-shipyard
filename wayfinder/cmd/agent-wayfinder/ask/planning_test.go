@@ -50,7 +50,7 @@ func TestNewPlannerUsesOnlySelectedProvider(t *testing.T) {
 				_ = json.NewEncoder(response).Encode(map[string]any{"message": map[string]string{"content": `{"candidates":["MATCH (node:Function {name: 'main'}) RETURN node LIMIT 1"]}`}})
 			}))
 			t.Cleanup(server.Close)
-			workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": fmt.Sprintf(`{"planning":{"provider":"ollama","ollama":{"endpoint":%q},"claude":{"timeout":"invalid"},"copilot":{"tokenBudget":-1}}}`, server.URL)})
+			workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": fmt.Sprintf(`{"planning":{"provider":"ollama","ollama":{"endpoint":%q},"claude":{"timeout":"invalid"},"copilot":{"tokenBudget":-1}}}`, server.URL)})
 			ctx := context.Background()
 			store, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "graph.db"))
 			if err != nil {
@@ -106,7 +106,7 @@ printf '%s\n' '{"type":"assistant.message","data":{"content":"{\"candidates\":[\
 					}
 				}
 				t.Setenv("PATH", workspace.Root+string(os.PathListSeparator)+os.Getenv("PATH"))
-				workspace.WriteFile(t, ".agent-wayfinder/config.json", fmt.Sprintf(`{"planning":{"provider":%q,"claude":{"path":%q,"maxBudgetUsd":0.75},"copilot":{"model":"gpt-5","maxAiCredits":30,"tokenBudget":8192}},"spending":{"claude":{"dailyUsd":1},"copilot":{"dailyAiCredits":100}}}`, provider, filepath.Join(workspace.Root, "claude")))
+				workspace.WriteFile(t, ".agent-shipyard/wayfinder/config.json", fmt.Sprintf(`{"planning":{"provider":%q,"claude":{"path":%q,"maxBudgetUsd":0.75},"copilot":{"model":"gpt-5","maxAiCredits":30,"tokenBudget":8192}},"spending":{"claude":{"dailyUsd":1},"copilot":{"dailyAiCredits":100}}}`, provider, filepath.Join(workspace.Root, "claude")))
 				ctx := context.Background()
 				store, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "graph.db"))
 				if err != nil {
@@ -170,7 +170,7 @@ func TestNewPlannerRequiresProviderAndSpendingStore(t *testing.T) {
 		{name: "spending without store", config: `{"planning":{"provider":"copilot"},"spending":{"copilot":{"dailyAiCredits":100}}}`, wantErr: "spending store"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": testCase.config})
+			workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": testCase.config})
 			_, err := NewPlanner(workspace.Root, nil)
 			if err == nil || !strings.Contains(err.Error(), testCase.wantErr) {
 				t.Fatalf("error = %v, want %q", err, testCase.wantErr)
@@ -184,7 +184,7 @@ func TestNewPlannerRecordsFailedCopilotRequests(t *testing.T) {
 	t.Setenv("USERPROFILE", t.TempDir())
 	workspace := testkit.NewWorkspace(t, map[string]string{
 		"copilot":                      "#!/bin/sh\nprintf '%s\\n' '{\"type\":\"assistant.message\",\"data\":{\"content\":\"invalid\"}}'\n",
-		".agent-wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"model":"gpt-5","tokenBudget":8192}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"model":"gpt-5","tokenBudget":8192}}}`,
 	})
 	if err := os.Chmod(filepath.Join(workspace.Root, "copilot"), 0700); err != nil {
 		t.Fatal(err)

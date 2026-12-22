@@ -296,7 +296,7 @@ func matchesGitIgnorePattern(pattern gitIgnorePattern, sourcePath string, direct
 func internalDirectory(sourcePath string) bool {
 	for _, component := range strings.Split(sourcePath, "/") {
 		switch component {
-		case ".agent-wayfinder", ".git", "node_modules":
+		case configuration.ShipyardDirectory, ".git", "node_modules":
 			return true
 		}
 	}

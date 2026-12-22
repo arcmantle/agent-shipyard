@@ -301,7 +301,7 @@ func TestRunCatalogSynopsisReportsExactUsage(t *testing.T) {
 }
 
 func TestReadConfigurationReadsWorkspaceAndEnvironment(t *testing.T) {
-	workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"model":"gpt-5","maxAiCredits":30,"tokenBudget":2048,"timeout":"12s"}}}`})
+	workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"model":"gpt-5","maxAiCredits":30,"tokenBudget":2048,"timeout":"12s"}}}`})
 	t.Setenv("WAYFINDER_COPILOT_TOKEN_BUDGET", "3072")
 
 	configuration, err := ReadConfiguration(workspace.Root)
@@ -315,11 +315,11 @@ func TestReadConfigurationReadsWorkspaceAndEnvironment(t *testing.T) {
 
 func TestReadConfigurationMergesUserAndWorkspaceValues(t *testing.T) {
 	user := testkit.NewWorkspace(t, map[string]string{})
-	user.WriteFile(t, ".agent-wayfinder/config.json", `{"planning":{"provider":"copilot","copilot":{"model":"user-model","maxAiCredits":31,"tokenBudget":2048,"timeout":"7s"}}}`)
+	user.WriteFile(t, ".agent-shipyard/wayfinder/config.json", `{"planning":{"provider":"copilot","copilot":{"model":"user-model","maxAiCredits":31,"tokenBudget":2048,"timeout":"7s"}}}`)
 	t.Setenv("HOME", user.Root)
 	t.Setenv("USERPROFILE", user.Root)
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"planning":{"copilot":{"model":"workspace-model","timeout":"8s"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"copilot":{"model":"workspace-model","timeout":"8s"}}}`,
 	})
 
 	configuration, err := ReadConfiguration(workspace.Root)
@@ -359,7 +359,7 @@ func TestReadConfigurationUsesDisabledDefaultsAndIgnoresLegacyKey(t *testing.T) 
 }
 
 func TestReadConfigurationAcceptsIntegerSecondTimeout(t *testing.T) {
-	workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": `{"planning":{"copilot":{"timeout":12}}}`})
+	workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": `{"planning":{"copilot":{"timeout":12}}}`})
 	configuration, err := ReadConfiguration(workspace.Root)
 	if err != nil || configuration.Timeout != 12*time.Second {
 		t.Errorf("Copilot timeout = %s, %v; want 12s", configuration.Timeout, err)
@@ -377,7 +377,7 @@ func TestReadConfigurationRejectsInvalidInputWithoutSecretValues(t *testing.T) {
 			if configuration == "" {
 				configuration = `{}`
 			}
-			workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": configuration})
+			workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": configuration})
 			if testCase.environment != "" {
 				t.Setenv(testCase.environment, testCase.value)
 			}
@@ -404,7 +404,7 @@ func TestReadConfigurationValidatesModelAndBounds(t *testing.T) {
 		{name: "negative timeout", configuration: `{"planning":{"copilot":{"timeout":-1}}}`, wantError: "invalid planning.copilot.timeout"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": testCase.configuration})
+			workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": testCase.configuration})
 			configuration, err := ReadConfiguration(workspace.Root)
 			if testCase.wantError == "" {
 				if err != nil || configuration.Model != "github/gpt-5.1_mini" {
@@ -420,7 +420,7 @@ func TestReadConfigurationValidatesModelAndBounds(t *testing.T) {
 }
 
 func TestResolveConfigurationUsesFlagPrecedence(t *testing.T) {
-	workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"model":"workspace-model","maxAiCredits":30,"tokenBudget":100,"timeout":"5s"}}}`})
+	workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"model":"workspace-model","maxAiCredits":30,"tokenBudget":100,"timeout":"5s"}}}`})
 	t.Setenv("WAYFINDER_COPILOT_ENABLED", "false")
 	t.Setenv("WAYFINDER_COPILOT_MODEL", "environment-model")
 	t.Setenv("WAYFINDER_COPILOT_MAX_AI_CREDITS", "31")

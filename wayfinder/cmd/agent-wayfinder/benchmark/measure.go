@@ -19,6 +19,7 @@ import (
 
 	"agent-wayfinder/benchmark"
 	"agent-wayfinder/cli"
+	"agent-wayfinder/configuration"
 	"agent-wayfinder/graph"
 	"agent-wayfinder/index"
 	"agent-wayfinder/query"
@@ -128,7 +129,7 @@ func prepareBenchmarkCorpus(specification benchmark.CorpusSpec, standardError io
 		os.RemoveAll(workspace)
 		return "", benchmark.Corpus{}, err
 	}
-	if err := os.MkdirAll(filepath.Join(workspace, ".agent-wayfinder"), 0o755); err != nil {
+	if _, err := configuration.EnsureDirectory(workspace); err != nil {
 		os.RemoveAll(workspace)
 		return "", benchmark.Corpus{}, fmt.Errorf("create benchmark database directory: %w", err)
 	}
@@ -158,7 +159,7 @@ func prepareRealisticBenchmarkCorpus(sourceFiles int, standardError io.Writer) (
 		os.RemoveAll(workspace)
 		return "", benchmark.Corpus{}, err
 	}
-	if err := os.MkdirAll(filepath.Join(workspace, ".agent-wayfinder"), 0o755); err != nil {
+	if _, err := configuration.EnsureDirectory(workspace); err != nil {
 		os.RemoveAll(workspace)
 		return "", benchmark.Corpus{}, fmt.Errorf("create benchmark database directory: %w", err)
 	}

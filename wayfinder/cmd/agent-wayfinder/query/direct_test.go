@@ -34,7 +34,7 @@ func directQueryFixture(t *testing.T) (string, string) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
 		"package.json":                 `{"name":"fixture"}`,
 		"src/main.ts":                  "export function main() { return 1; }",
-		".agent-wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"cliPath":"/missing/copilot"}}}`,
+		".agent-shipyard/wayfinder/config.json": `{"planning":{"provider":"copilot","copilot":{"cliPath":"/missing/copilot"}}}`,
 	})
 	database := filepath.Join(t.TempDir(), "graph.db")
 	var output, errors bytes.Buffer

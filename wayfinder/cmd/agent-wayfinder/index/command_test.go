@@ -260,9 +260,9 @@ func TestIndexCommandWritesConfiguredOllamaEmbeddings(t *testing.T) {
 	}))
 	defer server.Close()
 	workspace := testkit.NewWorkspace(t, map[string]string{
-		".agent-wayfinder/config.json": `{"embedding":{"provider":"ollama","ollama":{"model":"qwen3-embedding:8b","endpoint":"` + server.URL + `"}}}`,
-		"go.mod":                       "module example.com/fixture\n",
-		"validator/token.go":           "package validator\n\nfunc ValidateToken(token string) error { return nil }\n",
+		".agent-shipyard/wayfinder/config.json": `{"embedding":{"provider":"ollama","ollama":{"model":"qwen3-embedding:8b","endpoint":"` + server.URL + `"}}}`,
+		"go.mod":                                "module example.com/fixture\n",
+		"validator/token.go":                    "package validator\n\nfunc ValidateToken(token string) error { return nil }\n",
 	})
 	database := filepath.Join(t.TempDir(), "state", "graph.db")
 	output := &strings.Builder{}
@@ -313,9 +313,16 @@ func TestIndexCommandUsesWorkspaceLocalDatabaseByDefault(t *testing.T) {
 		t.Fatalf("run index command: %v\n%s", err, output)
 	}
 
-	database := filepath.Join(workspace.Root, ".agent-wayfinder", "graph.db")
+	database := filepath.Join(workspace.Root, ".agent-shipyard", "wayfinder", "graph.db")
 	if _, err := os.Stat(database); err != nil {
 		t.Errorf("default database %q does not exist: %v", database, err)
+	}
+	ignorePath := filepath.Join(workspace.Root, ".agent-shipyard", "wayfinder", ".gitignore")
+	ignoreContents, err := os.ReadFile(ignorePath)
+	if err != nil {
+		t.Errorf("default .gitignore %q does not exist: %v", ignorePath, err)
+	} else if string(ignoreContents) != "*\n!config.json\n" {
+		t.Errorf("default .gitignore = %q, want %q", string(ignoreContents), "*\n!config.json\n")
 	}
 	deadline := time.Now().Add(time.Second)
 	terminalStatusObserved := false
@@ -336,5 +343,55 @@ func TestIndexCommandUsesWorkspaceLocalDatabaseByDefault(t *testing.T) {
 			t.Fatalf("catalog process did not finish before cleanup: %s", output.String())
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestIndexCommandPreservesExistingGitIgnoreAndSkipsCustomDatabaseDirectory(t *testing.T) {
+	workspace := testkit.NewWorkspace(t, map[string]string{
+		"package.json":                         `{"name":"fixture"}`,
+		"src/main.ts":                          "export function main() { return 1; }",
+		".agent-shipyard/wayfinder/.gitignore": "custom-rule\n",
+	})
+
+	output := &strings.Builder{}
+	standardError := &strings.Builder{}
+	if exitCode := runIndexCommand(t, []string{"--catalog-background=false", workspace.Root}, output, standardError); exitCode != 0 {
+		t.Fatalf("index workspace exit code = %d, want 0; error %s", exitCode, standardError.String())
+	}
+	ignoreContents, err := os.ReadFile(filepath.Join(workspace.Root, ".agent-shipyard", "wayfinder", ".gitignore"))
+	if err != nil {
+		t.Fatalf("read existing .gitignore: %v", err)
+	}
+	if string(ignoreContents) != "custom-rule\n" {
+		t.Errorf("existing .gitignore = %q, want %q", string(ignoreContents), "custom-rule\n")
+	}
+
+	customDir := filepath.Join(t.TempDir(), "custom-state")
+	customDatabase := filepath.Join(customDir, "graph.db")
+	output.Reset()
+	standardError.Reset()
+	if exitCode := runIndexCommand(t, []string{"--catalog-background=false", "--database", customDatabase, workspace.Root}, output, standardError); exitCode != 0 {
+		t.Fatalf("index custom database exit code = %d, want 0; error %s", exitCode, standardError.String())
+	}
+	if _, err := os.Stat(filepath.Join(customDir, ".gitignore")); !os.IsNotExist(err) {
+		t.Errorf("custom database directory unexpectedly created .gitignore: %v", err)
+	}
+
+	nestedWorkspace := testkit.NewWorkspace(t, map[string]string{
+		"package.json": `{"name":"fixture"}`,
+		"src/main.ts":  "export function main() { return 1; }",
+	})
+	nestedDatabase := filepath.Join(nestedWorkspace.Root, ".agent-shipyard", "wayfinder", "nested", "graph.db")
+	output.Reset()
+	standardError.Reset()
+	if exitCode := runIndexCommand(t, []string{"--catalog-background=false", "--database", nestedDatabase, nestedWorkspace.Root}, output, standardError); exitCode != 0 {
+		t.Fatalf("index nested database exit code = %d, want 0; error %s", exitCode, standardError.String())
+	}
+	nestedIgnore, err := os.ReadFile(filepath.Join(nestedWorkspace.Root, ".agent-shipyard", "wayfinder", ".gitignore"))
+	if err != nil {
+		t.Fatalf("read nested wayfinder .gitignore: %v", err)
+	}
+	if string(nestedIgnore) != "*\n!config.json\n" {
+		t.Errorf("nested wayfinder .gitignore = %q, want %q", string(nestedIgnore), "*\n!config.json\n")
 	}
 }

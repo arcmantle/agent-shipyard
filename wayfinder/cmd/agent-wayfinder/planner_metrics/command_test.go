@@ -260,7 +260,7 @@ func TestCopilotMetricsTextOmitsIncompleteMonthlyCreditRecords(t *testing.T) {
 
 func TestCopilotMetricsCommandUsesCurrentDirectoryByDefault(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, nil)
-	database := filepath.Join(workspace.Root, ".agent-wayfinder", "graph.db")
+	database := filepath.Join(workspace.Root, ".agent-shipyard", "wayfinder", "graph.db")
 	if err := os.MkdirAll(filepath.Dir(database), 0o755); err != nil {
 		t.Fatalf("create metrics directory: %v", err)
 	}

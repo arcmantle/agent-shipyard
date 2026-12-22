@@ -182,7 +182,7 @@ func TestMCPGraphModesExecuteSharedSourceContract(t *testing.T) {
 	workspace := testkit.NewWorkspace(t, map[string]string{
 		"package.json":                 `{"name":"fixture"}`,
 		"src/token.ts":                 "export function validateAccessToken(token: string) { return token.length > 0; }",
-		".agent-wayfinder/config.json": string(configuration),
+		".agent-shipyard/wayfinder/config.json": string(configuration),
 	})
 	database := filepath.Join(t.TempDir(), "state", "graph.db")
 	standardOutput := &bytes.Buffer{}

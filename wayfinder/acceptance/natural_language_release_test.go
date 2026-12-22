@@ -79,7 +79,7 @@ func TestAskReleaseCorpus(t *testing.T) {
 				"embedding": map[string]any{"enabled": false},
 				"synopsis":  map[string]any{"enabled": false},
 			})
-			workspace := testkit.NewWorkspace(t, map[string]string{".agent-wayfinder/config.json": string(configuration), "main.go": "package main\nfunc main() {}\nfunc worker() {}\n"})
+			workspace := testkit.NewWorkspace(t, map[string]string{".agent-shipyard/wayfinder/config.json": string(configuration), "main.go": "package main\nfunc main() {}\nfunc worker() {}\n"})
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("USERPROFILE", t.TempDir())
 			database := filepath.Join(t.TempDir(), "graph.db")

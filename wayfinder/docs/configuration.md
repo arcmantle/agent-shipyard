@@ -7,8 +7,8 @@
 Agent Wayfinder reads configuration in this order:
 
 1. Built-in defaults.
-2. User configuration in `~/.agent-wayfinder/config.json`.
-3. Workspace configuration in `.agent-wayfinder/config.json`.
+2. User configuration in `~/.agent-shipyard/wayfinder/config.json`.
+3. Workspace configuration in `.agent-shipyard/wayfinder/config.json`.
 4. Environment variables.
 5. Command flags.
 
