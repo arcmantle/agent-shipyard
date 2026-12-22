@@ -1,6 +1,0 @@
-graphify-*
-reference/
-.agent-shipyard/wayfinder/*.db
-npm/vscode-mcp-provider/dist/
-npm/vscode-mcp-provider/node_modules/
-.benchmark-output/

@@ -2,7 +2,7 @@
 
 **Tools for people and AI coding agents to track work and inspect code.**
 
-[Logbook](logbook-net/README.md) | [Wayfinder](wayfinder/README.md) | [Helm](helm/README.md)
+[Logbook](logbook-net/README.md) | [Wayfinder](wayfinder-net/README.md) | [Helm](helm/README.md)
 
 ## Project Map
 
@@ -32,7 +32,7 @@ flowchart TB
 | Project | Purpose | Location |
 | --- | --- | --- |
 | **Logbook** | Track requirements, decisions, issues, and project terms through the `alog` command, a browser view, and an MCP server. Written in .NET, with PostgreSQL storage. | [logbook-net/](logbook-net/) |
-| **Wayfinder** | Build and query a local code graph with source evidence. Written in Go, with SQLite storage. | [wayfinder/](wayfinder/) |
+| **Wayfinder** | Build and query a local code graph with source evidence. Written in .NET (NativeAOT), with SQLite and PostgreSQL storage. | [wayfinder-net/](wayfinder-net/) |
 | **Helm** | Reserved for the Helm project. Implementation has not started in this folder. | [helm/](helm/) |
 
 ## Repository Structure
@@ -42,7 +42,7 @@ flowchart TB
 |-- logbook-net/            Logbook: .NET source, tests, web client, and documentation
 |-- plugins/agent-logbook/  Agent plugin for Logbook: skills, agents, hooks, and MCP settings
 |-- infra/                  Terraform for a Logbook backend on Azure
-|-- wayfinder/              Wayfinder Go module, npm packages, and documentation
+|-- wayfinder-net/          Wayfinder: .NET source, native libraries, tests, and documentation
 |-- helm/                   Helm project placeholder
 |-- design-explorations/    UI prototypes and design experiments
 `-- .github/workflows/      Product-specific CI and release workflows
@@ -61,5 +61,4 @@ from the product folder. See the project READMEs for setup and development steps
 | [Logbook image](.github/workflows/logbook-net-image.yml) | Manual run on `main` by the repository owner. It builds, tests, and publishes the API image. It never deploys. |
 | [Terraform validate](.github/workflows/logbook-infra-check.yml) | Changes in `infra/` and its workflows. |
 | [Terraform request update](.github/workflows/logbook-deploy.yml), [approve update](.github/workflows/logbook-deploy-approve.yml), [approve initial setup](.github/workflows/logbook-setup-approve.yml) | Manual runs that request and approve a Terraform change in the private infrastructure repository. |
-| [Wayfinder CI](.github/workflows/wayfinder-ci.yml) | Wayfinder changes and changes to its CI or release workflows. |
-| [Wayfinder Release](.github/workflows/wayfinder-release.yml) | Tags that match `v*`. |
+| [Wayfinder CI](.github/workflows/wayfinder-net-ci.yml) | Wayfinder changes. It builds native libraries, tests, publishes NativeAOT binaries, and packs the .NET tool. |
