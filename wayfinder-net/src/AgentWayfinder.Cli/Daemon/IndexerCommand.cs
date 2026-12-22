@@ -31,7 +31,7 @@ internal static class IndexerCommand
 	private static Command BuildServe(Option<string> formatOption, CliIo? io)
 	{
 		var workspaceArg = CreateWorkspaceArgument();
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var endpointOption = CreateEndpointOption();
 		var idleTimeoutOption = new Option<int>("--idle-timeout-seconds")
 		{
@@ -46,7 +46,7 @@ internal static class IndexerCommand
 
 		var subcommand = new Command("serve", "Run the workspace indexer in the foreground");
 		subcommand.Arguments.Add(workspaceArg);
-		subcommand.Options.Add(dbOption);
+		storageOptions.AddTo(subcommand);
 		subcommand.Options.Add(endpointOption);
 		subcommand.Options.Add(idleTimeoutOption);
 		subcommand.Options.Add(noWatchOption);
@@ -58,7 +58,7 @@ internal static class IndexerCommand
 			{
 				_ = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				var workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption));
+				var storageSelection = storageOptions.Bind(parseResult);
 				var endpoint = parseResult.GetValue(endpointOption);
 				var idleSeconds = parseResult.GetValue(idleTimeoutOption);
 				var noWatch = parseResult.GetValue(noWatchOption);
@@ -72,13 +72,13 @@ internal static class IndexerCommand
 					? Timeout.InfiniteTimeSpan
 					: TimeSpan.FromSeconds(idleSeconds);
 
-				using var store = WayfinderRuntime.OpenStore(dbPath, ftsEnabled: true);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true);
 				var indexer = new WorkspaceIndexer(
 					WayfinderRuntime.CreateDefaultRegistry(),
 					WayfinderRuntime.CreateDiscoverer());
 
 				await using var coordinator = new IndexerCoordinator(
-					store,
+					bundle.Graph,
 					indexer,
 					new IndexerCoordinatorOptions
 					{
@@ -110,12 +110,12 @@ internal static class IndexerCommand
 	private static Command BuildStart(Option<string> formatOption, CliIo? io)
 	{
 		var workspaceArg = CreateWorkspaceArgument();
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var endpointOption = CreateEndpointOption();
 
 		var subcommand = new Command("start", "Start the workspace indexer in the background");
 		subcommand.Arguments.Add(workspaceArg);
-		subcommand.Options.Add(dbOption);
+		storageOptions.AddTo(subcommand);
 		subcommand.Options.Add(endpointOption);
 
 		subcommand.SetAction(async (parseResult, cancellationToken) =>
@@ -125,7 +125,7 @@ internal static class IndexerCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				var workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbValue = parseResult.GetValue(dbOption);
+				var storageSelection = storageOptions.Bind(parseResult);
 				var endpoint = parseResult.GetValue(endpointOption);
 
 				var existingStatus = await IndexerLifecycle.GetStatusAsync(workspace, endpoint, cancellationToken).ConfigureAwait(false);
@@ -135,7 +135,7 @@ internal static class IndexerCommand
 					return 0;
 				}
 
-				LaunchBackgroundServeProcess(workspace, dbValue, endpoint);
+				LaunchBackgroundServeProcess(workspace, storageSelection, endpoint);
 
 				var deadline = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * 3.0);
 				IndexerStatus? startedStatus = null;
@@ -262,7 +262,7 @@ internal static class IndexerCommand
 			Description = "Optional control socket endpoint override",
 		};
 
-	private static void LaunchBackgroundServeProcess(string workspace, string? dbValue, string? endpoint)
+	private static void LaunchBackgroundServeProcess(string workspace, CliStorageSelection storageSelection, string? endpoint)
 	{
 		var processPath = Environment.ProcessPath
 			?? throw new InvalidOperationException("start workspace indexer: unable to determine executable path");
@@ -291,11 +291,7 @@ internal static class IndexerCommand
 		startInfo.ArgumentList.Add("indexer");
 		startInfo.ArgumentList.Add("serve");
 		startInfo.ArgumentList.Add(workspace);
-		if (!string.IsNullOrWhiteSpace(dbValue))
-		{
-			startInfo.ArgumentList.Add("--database");
-			startInfo.ArgumentList.Add(Path.GetFullPath(dbValue));
-		}
+		CliStorageOptions.AppendArguments(startInfo.ArgumentList, storageSelection, resolveDatabasePath: true);
 		if (!string.IsNullOrWhiteSpace(endpoint))
 		{
 			startInfo.ArgumentList.Add("--endpoint");

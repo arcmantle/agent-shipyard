@@ -4,7 +4,8 @@ using AgentWayfinder.Core.Extraction;
 using AgentWayfinder.Core.Extraction.TypeScript;
 using AgentWayfinder.Core.Indexing;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Graph;
+using AgentWayfinder.Storage.Sqlite.Infrastructure;
 
 namespace AgentWayfinder.Tests.Benchmarking;
 

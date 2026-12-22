@@ -1,10 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <Project Path="src/AgentWayfinder.Storage.Sqlite/AgentWayfinder.Storage.Sqlite.csproj" />
+    <Project Path="src/AgentWayfinder.Storage.Postgres/AgentWayfinder.Storage.Postgres.csproj" />
     <Project Path="src/AgentWayfinder.Cli/AgentWayfinder.Cli.csproj" />
     <Project Path="src/AgentWayfinder.Tool/AgentWayfinder.Tool.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgentWayfinder.Tests/AgentWayfinder.Tests.csproj" />
+    <Project Path="tests/AgentWayfinder.Storage.Postgres.Tests/AgentWayfinder.Storage.Postgres.Tests.csproj" />
   </Folder>
 </Solution>

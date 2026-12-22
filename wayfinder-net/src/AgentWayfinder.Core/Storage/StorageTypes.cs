@@ -76,7 +76,7 @@ public readonly record struct PublishMeasurement(
 public static class PublishMeasurementNames
 {
 	public const string PublicationPreparation = "publication_preparation";
-	public const string SqliteWrite = "sqlite_write";
+	public const string StorageWrite = "storage_write";
 	public const string Commit = "commit";
 	public const string StagedTransaction = "staged_transaction";
 }
@@ -93,14 +93,14 @@ public sealed class PublishRequest
 
 	public Action<PublishMeasurement>? Measurement { get; init; }
 
-	public Action<PublishMeasurement>? SqliteWriteMeasurement { get; init; }
+	public Action<PublishMeasurement>? StorageWriteMeasurement { get; init; }
 }
 
 public sealed class CommitRequest
 {
 	public Action<PublishMeasurement>? Measurement { get; init; }
 
-	public Action<PublishMeasurement>? SqliteWriteMeasurement { get; init; }
+	public Action<PublishMeasurement>? StorageWriteMeasurement { get; init; }
 }
 
 public readonly record struct FactCounts(int Nodes, int Edges);
@@ -211,4 +211,23 @@ public readonly record struct StoreMemoryLimits(
 	int WorkspaceFactBatchRows,
 	int WorkspaceFactBatchBytes,
 	int LexicalBatchRows,
-	int LexicalBatchBytes);
+	int LexicalBatchBytes)
+{
+	public const long DefaultMaxResolverProjectionCacheBytes = 64L << 20;
+	public const int DefaultContributionBatchRows = 5_000;
+	public const int DefaultContributionBatchBytes = 4 << 20;
+	public const int DefaultContributionBatchSources = 64;
+	public const int DefaultWorkspaceFactBatchRows = 500;
+	public const int DefaultWorkspaceFactBatchBytes = 4 << 20;
+	public const int DefaultLexicalBatchRows = 500;
+	public const int DefaultLexicalBatchBytes = 4 << 20;
+
+	public static StoreMemoryLimits Default { get; } = new(
+		DefaultContributionBatchRows,
+		DefaultContributionBatchBytes,
+		DefaultContributionBatchSources,
+		DefaultWorkspaceFactBatchRows,
+		DefaultWorkspaceFactBatchBytes,
+		DefaultLexicalBatchRows,
+		DefaultLexicalBatchBytes);
+}

@@ -5,7 +5,9 @@ using AgentWayfinder.Core.Catalog;
 using AgentWayfinder.Core.Mcp;
 using AgentWayfinder.Core.Planning;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Catalog;
+using AgentWayfinder.Storage.Sqlite.Graph;
+using AgentWayfinder.Storage.Sqlite.Infrastructure;
 
 namespace AgentWayfinder.Tests.Mcp;
 
@@ -90,6 +92,7 @@ public sealed class McpServerTests
 
 		var options = new McpServerOptions
 		{
+			StorageProviders = StorageProviderRegistry.Create(new SqliteStorageProvider()),
 			PlannerProviderFactory = (_, _, _, _) => stubPlanner,
 		};
 
@@ -275,6 +278,7 @@ public sealed class McpServerTests
 			{
 				DefaultWorkspace = fixture.WorkspaceRoot,
 				DefaultDatabasePath = fixture.DatabasePath,
+				StorageProviders = StorageProviderRegistry.Create(new SqliteStorageProvider()),
 			});
 
 		// Verify DefaultWorkspace & DefaultDatabasePath allow omitting workspace and db!
@@ -313,7 +317,13 @@ public sealed class McpServerTests
 	public async Task ProtocolAndToolErrors_ReturnStructuredJsonRpcAndMcpErrorCodes()
 	{
 		using var fixture = await CreateWorkspaceFixtureAsync();
-		using var server = new McpServer(TextReader.Null, TextWriter.Null);
+		using var server = new McpServer(
+			TextReader.Null,
+			TextWriter.Null,
+			new McpServerOptions
+			{
+				StorageProviders = StorageProviderRegistry.Create(new SqliteStorageProvider()),
+			});
 
 		// Malformed JSON -> -32700
 		var malformed = await server.ProcessLineAsync("{not-valid-json");

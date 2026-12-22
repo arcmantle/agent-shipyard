@@ -3,9 +3,7 @@ using System.Globalization;
 using System.Text;
 using AgentWayfinder.Cli.Infrastructure;
 using AgentWayfinder.Core.Catalog;
-using AgentWayfinder.Core.Configuration;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
 
 namespace AgentWayfinder.Cli.Querying;
 
@@ -29,7 +27,7 @@ internal static class QueryCommand
 			Description = "File containing constrained graph-query source",
 		};
 		var workspaceOption = CliOutput.CreateWorkspaceOption();
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var maxDepthOption = new Option<int>("--max-depth")
 		{
 			Description = "Maximum traversal depth",
@@ -64,7 +62,7 @@ internal static class QueryCommand
 		command.Options.Add(queryOption);
 		command.Options.Add(fileOption);
 		command.Options.Add(workspaceOption);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(maxDepthOption);
 		command.Options.Add(maxNodesOption);
 		command.Options.Add(diagnosticsOption);
@@ -88,7 +86,7 @@ internal static class QueryCommand
 					cancellationToken).ConfigureAwait(false);
 
 				workspace = Path.GetFullPath(parseResult.GetValue(workspaceOption) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 				var maxDepth = parseResult.GetValue(maxDepthOption);
 				var maxNodes = parseResult.GetValue(maxNodesOption);
 				var diagnostics = parseResult.GetValue(diagnosticsOption);
@@ -100,7 +98,7 @@ internal static class QueryCommand
 						"query requires non-negative --max-depth and positive --max-nodes");
 				}
 
-				var config = WayfinderConfig.Load(workspace);
+				var config = WayfinderRuntime.LoadConfig(workspace);
 				using var embeddingProvider = WayfinderRuntime.TryCreateEmbeddingProvider(
 					config,
 					parseResult.GetValue(embeddingProviderOption),
@@ -108,10 +106,9 @@ internal static class QueryCommand
 					parseResult.GetValue(embeddingModelOption),
 					httpMessageHandler);
 
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
-				var catalogStore = new SqliteCatalogStore(store);
-				var executor = new SemanticGraphQueryExecutor(store, catalogStore);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
+				var executor = new SemanticGraphQueryExecutor(bundle.Graph, bundle.Catalog);
 
 				var result = await executor.ExecuteAsync(
 					snapshot,

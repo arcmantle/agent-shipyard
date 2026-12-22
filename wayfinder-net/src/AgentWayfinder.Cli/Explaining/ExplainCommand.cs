@@ -5,7 +5,6 @@ using AgentWayfinder.Cli.Infrastructure;
 using AgentWayfinder.Core.Catalog;
 using AgentWayfinder.Core.Graph;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
 
 namespace AgentWayfinder.Cli.Explaining;
 
@@ -28,7 +27,7 @@ internal static class ExplainCommand
 			DefaultValueFactory = _ => null,
 		};
 		var workspaceOption = CliOutput.CreateWorkspaceOption();
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = CliOutput.CreateFormatOption();
 
 		var command = new Command("explain", "Inspect a graph node, its evidence, and supporting edges");
@@ -36,7 +35,7 @@ internal static class ExplainCommand
 		command.Arguments.Add(firstArg);
 		command.Options.Add(workspaceOption);
 		command.Arguments.Add(secondArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 
 		command.SetAction(async (parseResult, cancellationToken) =>
@@ -67,14 +66,14 @@ internal static class ExplainCommand
 						"explain requires a node query (or workspace path and node query)");
 				}
 
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
+				var storageSelection = storageOptions.Bind(parseResult);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
 
-				var exactMatches = await store.LookupExactNodesAsync(snapshot, term, cancellationToken).ConfigureAwait(false);
+				var exactMatches = await bundle.Graph.LookupExactNodesAsync(snapshot, term, cancellationToken).ConfigureAwait(false);
 				var matches = exactMatches.Count > 0
 					? exactMatches
-					: await store.LookupNodesAsync(
+					: await bundle.Graph.LookupNodesAsync(
 						snapshot,
 						new NodeLookupRequest { Text = term, Limit = MaxCandidates + 1 },
 						cancellationToken).ConfigureAwait(false);
@@ -82,13 +81,12 @@ internal static class ExplainCommand
 				ExplainCommandOutput payload;
 				if (matches.Count == 1)
 				{
-					var explanation = await store.ExplainAsync(
+					var explanation = await bundle.Graph.ExplainAsync(
 						snapshot,
 						new ExplainRequest(matches[0].Node.Id),
 						cancellationToken).ConfigureAwait(false);
 
-					var catalogStore = new SqliteCatalogStore(store);
-					var entries = await catalogStore.ReadCatalogEntriesAsync(
+					var entries = await bundle.Catalog.ReadCatalogEntriesAsync(
 						snapshot,
 						new CatalogEntryReadRequest([explanation.Node.Id]),
 						cancellationToken).ConfigureAwait(false);

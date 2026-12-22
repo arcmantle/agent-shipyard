@@ -2,15 +2,16 @@
   <PropertyGroup>
     <AssemblyName>AgentWayfinder.Core</AssemblyName>
     <RootNamespace>AgentWayfinder.Core</RootNamespace>
-    <IsPackable>false</IsPackable>
+    <PackageId>Arcmantle.AgentWayfinder.Core</PackageId>
+    <Authors>Arcmantle</Authors>
+    <Description>Storage-agnostic code graph core library for Agent Wayfinder.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SQLitePCLRaw.core" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <InternalsVisibleTo Include="AgentWayfinder.Tests" />
   </ItemGroup>
   <Import Project="Extraction/Native/TreeSitter.Native.props" Condition="Exists('Extraction/Native/TreeSitter.Native.props')" />
-  <Import Project="Storage/Sqlite/Sqlite.Native.props" Condition="Exists('Storage/Sqlite/Sqlite.Native.props')" />
 </Project>

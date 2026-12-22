@@ -4,7 +4,8 @@ using AgentWayfinder.Core.Catalog;
 using AgentWayfinder.Core.Daemon;
 using AgentWayfinder.Core.Planning;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Catalog;
+using AgentWayfinder.Storage.Sqlite.Planning;
 
 namespace AgentWayfinder.Tests.Cli;
 

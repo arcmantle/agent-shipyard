@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <ProjectReference Include="../../src/AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <ProjectReference Include="../../src/AgentWayfinder.Storage.Sqlite/AgentWayfinder.Storage.Sqlite.csproj" />
     <ProjectReference Include="../../src/AgentWayfinder.Cli/AgentWayfinder.Cli.csproj" />
   </ItemGroup>
 </Project>

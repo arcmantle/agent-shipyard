@@ -14,8 +14,10 @@
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
     <ProjectReference Include="../AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <ProjectReference Include="../AgentWayfinder.Storage.Sqlite/AgentWayfinder.Storage.Sqlite.csproj" />
+    <ProjectReference Include="../AgentWayfinder.Storage.Postgres/AgentWayfinder.Storage.Postgres.csproj" />
     <InternalsVisibleTo Include="AgentWayfinder.Tests" />
   </ItemGroup>
   <Import Project="../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets')" />
-  <Import Project="../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets')" />
+  <Import Project="../AgentWayfinder.Storage.Sqlite/Infrastructure/Sqlite.NativeAot.targets" Condition="Exists('../AgentWayfinder.Storage.Sqlite/Infrastructure/Sqlite.NativeAot.targets')" />
 </Project>

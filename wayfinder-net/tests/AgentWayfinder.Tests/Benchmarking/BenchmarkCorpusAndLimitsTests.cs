@@ -252,7 +252,7 @@ public sealed class BenchmarkCorpusAndLimitsTests
 		var resolver = BenchmarkLimits.ResolverMeasurementOrder
 			.Select(static name => new BenchmarkMeasurement(name, TimeSpan.FromMilliseconds(1)))
 			.ToArray();
-		var sqliteWrites = BenchmarkLimits.SqliteWriteMeasurementOrder
+		var storageWrites = BenchmarkLimits.StorageWriteMeasurementOrder
 			.Select(static name => new BenchmarkMeasurement(name, TimeSpan.FromMilliseconds(1)))
 			.ToArray();
 
@@ -261,7 +261,7 @@ public sealed class BenchmarkCorpusAndLimitsTests
 			Measurements: measurements,
 			PhaseMeasurements: phases,
 			ResolverMeasurements: resolver,
-			SqliteWriteMeasurements: sqliteWrites,
+			StorageWriteMeasurements: storageWrites,
 			SourceFiles: sourceFiles,
 			NodeCount: sourceFiles * 100,
 			EdgeCount: sourceFiles * 200,
@@ -445,7 +445,7 @@ public sealed class BenchmarkCorpusAndLimitsTests
 		public ValueTask<Snapshot> PublishAsync(PublishRequest request, CancellationToken cancellationToken)
 		{
 			request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.PublicationPreparation, TimeSpan.FromMilliseconds(1)));
-			request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.SqliteWrite, TimeSpan.FromMilliseconds(1)));
+			request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.StorageWrite, TimeSpan.FromMilliseconds(1)));
 			foreach (var c in request.Update.Contributions)
 			{
 				_contributions[c.SourcePath] = c;
@@ -570,9 +570,9 @@ public sealed class BenchmarkCorpusAndLimitsTests
 				File.WriteAllText(owner._databasePath, $"v{owner._version}");
 				request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.Commit, TimeSpan.FromMilliseconds(1)));
 				request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.StagedTransaction, TimeSpan.FromMilliseconds(1)));
-				foreach (var name in BenchmarkLimits.SqliteWriteMeasurementOrder)
+				foreach (var name in BenchmarkLimits.StorageWriteMeasurementOrder)
 				{
-					request.SqliteWriteMeasurement?.Invoke(new PublishMeasurement(name, TimeSpan.FromMilliseconds(1)));
+					request.StorageWriteMeasurement?.Invoke(new PublishMeasurement(name, TimeSpan.FromMilliseconds(1)));
 				}
 				return ValueTask.FromResult(new Snapshot(workspace, owner._version, DateTimeOffset.UtcNow));
 			}

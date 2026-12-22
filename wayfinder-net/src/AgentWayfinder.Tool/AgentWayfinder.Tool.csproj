@@ -21,12 +21,14 @@
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
     <ProjectReference Include="../AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <ProjectReference Include="../AgentWayfinder.Storage.Sqlite/AgentWayfinder.Storage.Sqlite.csproj" />
+    <ProjectReference Include="../AgentWayfinder.Storage.Postgres/AgentWayfinder.Storage.Postgres.csproj" />
     <Compile Include="../AgentWayfinder.Cli/**/*.cs"
              Exclude="../AgentWayfinder.Cli/Program.cs;../AgentWayfinder.Cli/obj/**;../AgentWayfinder.Cli/bin/**"
              LinkBase="Cli" />
   </ItemGroup>
   <Import Project="../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Extraction/Native/TreeSitter.NativeAot.targets')" />
-  <Import Project="../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets" Condition="Exists('../AgentWayfinder.Core/Storage/Sqlite/Sqlite.NativeAot.targets')" />
+  <Import Project="../AgentWayfinder.Storage.Sqlite/Infrastructure/Sqlite.NativeAot.targets" Condition="Exists('../AgentWayfinder.Storage.Sqlite/Infrastructure/Sqlite.NativeAot.targets')" />
   <Target Name="RemoveDebugSymbols" AfterTargets="Publish">
     <ItemGroup>
       <SymbolFile Include="$(PublishDir)*.pdb;$(PublishDir)*.dbg;$(PublishDir)*.dwarf" />

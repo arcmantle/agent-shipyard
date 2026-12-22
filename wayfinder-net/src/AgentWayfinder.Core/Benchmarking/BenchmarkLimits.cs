@@ -72,7 +72,7 @@ public static class BenchmarkLimits
 		"extraction_write_overlap",
 		"resolution",
 		"publication_preparation",
-		"sqlite_write",
+		"storage_write",
 		"commit",
 		"staged_transaction",
 	];
@@ -83,11 +83,11 @@ public static class BenchmarkLimits
 		"contribution_restoration",
 		"workspace_resolution",
 		"publication_preparation",
-		"sqlite_write",
+		"storage_write",
 		"commit",
 	];
 
-	public static IReadOnlyList<string> SqliteWriteMeasurementOrder { get; } =
+	public static IReadOnlyList<string> StorageWriteMeasurementOrder { get; } =
 	[
 		"workspace_nodes",
 		"workspace_edges",
@@ -172,15 +172,15 @@ public static class BenchmarkLimits
 			var run = runs[r];
 			ValidateMeasurementOrder(run.PhaseMeasurements, PhaseMeasurementOrder, "benchmark run phase measurements");
 			ValidateMeasurementOrder(run.ResolverMeasurements, ResolverMeasurementOrder, "benchmark run resolver measurements");
-			ValidateMeasurementOrder(run.SqliteWriteMeasurements, SqliteWriteMeasurementOrder, "benchmark run SQLite write measurements");
+			ValidateMeasurementOrder(run.StorageWriteMeasurements, StorageWriteMeasurementOrder, "benchmark run storage write measurements");
 
-			for (var i = 0; i < run.SqliteWriteMeasurements.Count; i++)
+			for (var i = 0; i < run.StorageWriteMeasurements.Count; i++)
 			{
-				var measurement = run.SqliteWriteMeasurements[i];
+				var measurement = run.StorageWriteMeasurements[i];
 				if (!measurement.NotApplicable && measurement.Duration <= TimeSpan.Zero)
 				{
 					throw new InvalidOperationException(
-						$"benchmark run SQLite write measurement \"{measurement.Name}\" has no measured duration");
+						$"benchmark run storage write measurement \"{measurement.Name}\" has no measured duration");
 				}
 			}
 
@@ -323,10 +323,10 @@ public static class BenchmarkLimits
 	public static IReadOnlyList<BenchmarkMeasurement> ResolverMedians(IReadOnlyList<BenchmarkRun> runs) =>
 		ComputeMedians(runs, ResolverMeasurementOrder, static run => run.ResolverMeasurements);
 
-	public static IReadOnlyList<BenchmarkMeasurement> SqliteWriteMedians(IReadOnlyList<BenchmarkRun> runs) =>
-		ComputeMedians(runs, SqliteWriteMeasurementOrder, static run => run.SqliteWriteMeasurements);
+	public static IReadOnlyList<BenchmarkMeasurement> StorageWriteMedians(IReadOnlyList<BenchmarkRun> runs) =>
+		ComputeMedians(runs, StorageWriteMeasurementOrder, static run => run.StorageWriteMeasurements);
 
-	public static IReadOnlyList<BenchmarkMeasurement> OrderSqliteWriteMeasurements(
+	public static IReadOnlyList<BenchmarkMeasurement> OrderStorageWriteMeasurements(
 		IReadOnlyList<BenchmarkMeasurement> measurements)
 	{
 		ArgumentNullException.ThrowIfNull(measurements);
@@ -349,13 +349,13 @@ public static class BenchmarkLimits
 			aggregates[measurement.Name] = (duration, Seen: true, applicable);
 		}
 
-		var ordered = new BenchmarkMeasurement[SqliteWriteMeasurementOrder.Count];
-		for (var i = 0; i < SqliteWriteMeasurementOrder.Count; i++)
+		var ordered = new BenchmarkMeasurement[StorageWriteMeasurementOrder.Count];
+		for (var i = 0; i < StorageWriteMeasurementOrder.Count; i++)
 		{
-			var name = SqliteWriteMeasurementOrder[i];
+			var name = StorageWriteMeasurementOrder[i];
 			if (!aggregates.TryGetValue(name, out var value) || !value.Seen)
 			{
-				throw new InvalidOperationException($"missing required SQLite write measurement \"{name}\"");
+				throw new InvalidOperationException($"missing required storage write measurement \"{name}\"");
 			}
 			ordered[i] = new BenchmarkMeasurement(name, value.Duration, NotApplicable: !value.Applicable);
 		}

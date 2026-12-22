@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AgentWayfinder.Storage.Postgres</AssemblyName>
+    <RootNamespace>AgentWayfinder.Storage.Postgres</RootNamespace>
+    <PackageId>Arcmantle.AgentWayfinder.Storage.Postgres</PackageId>
+    <Authors>Arcmantle</Authors>
+    <Description>PostgreSQL storage provider for Agent Wayfinder.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <ProjectReference Include="../AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <EmbeddedResource Include="Infrastructure/Migrations/*.sql" />
+    <InternalsVisibleTo Include="AgentWayfinder.Tests" />
+    <InternalsVisibleTo Include="AgentWayfinder.Storage.Postgres.Tests" />
+  </ItemGroup>
+</Project>

@@ -17,7 +17,15 @@ public sealed class McpServerOptions
 
 	public string? DefaultWorkspace { get; init; }
 
+	public StorageProviderRegistry? StorageProviders { get; init; }
+
+	public string? DefaultStorageProvider { get; init; }
+
 	public string? DefaultDatabasePath { get; init; }
+
+	public string? DefaultConnectionString { get; init; }
+
+	public string? DefaultSchema { get; init; }
 
 	public Func<string, string>? DatabasePathResolver { get; init; }
 

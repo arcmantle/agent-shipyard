@@ -34,9 +34,10 @@ internal static class BenchmarkCommand
 		};
 		var ftsOption = new Option<bool>("--fts")
 		{
-			Description = "Enable node FTS5 in temporary benchmark databases",
+			Description = "Enable node lexical index in benchmark storage",
 			DefaultValueFactory = _ => true,
 		};
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = new Option<string>("--format")
 		{
 			Description = "Output format (text or json)",
@@ -55,132 +56,172 @@ internal static class BenchmarkCommand
 		command.Options.Add(exactScaleOption);
 		command.Options.Add(runsOption);
 		command.Options.Add(ftsOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 		command.Options.Add(internalSampleOption);
 
 		command.SetAction(async (parseResult, cancellationToken) =>
 		{
-			var workspaceArgValue = parseResult.GetValue(workspaceArg);
-			var sourceFiles = parseResult.GetValue(sourceFilesOption);
-			var exactScale = parseResult.GetValue(exactScaleOption);
-			var runCount = parseResult.GetValue(runsOption);
-			var ftsEnabled = parseResult.GetValue(ftsOption);
-			var format = parseResult.GetValue(formatOption) ?? "text";
-			var internalSample = parseResult.GetValue(internalSampleOption);
-
-			if (runCount <= 0)
+			try
 			{
-				Console.Error.WriteLine("benchmark run count must be positive");
-				return 2;
-			}
-			if (exactScale && !string.IsNullOrWhiteSpace(workspaceArgValue))
-			{
-				Console.Error.WriteLine("benchmark exact-scale mode does not accept a workspace argument");
-				return 2;
-			}
+				var workspaceArgValue = parseResult.GetValue(workspaceArg);
+				var sourceFiles = parseResult.GetValue(sourceFilesOption);
+				var exactScale = parseResult.GetValue(exactScaleOption);
+				var runCount = parseResult.GetValue(runsOption);
+				var ftsEnabled = parseResult.GetValue(ftsOption);
+				var storageSelection = storageOptions.Bind(parseResult);
+				var format = parseResult.GetValue(formatOption) ?? "text";
+				var internalSample = parseResult.GetValue(internalSampleOption);
 
-			var runs = new List<BenchmarkRun>(runCount);
-			Snapshot lastSnapshot = default;
-
-			if (exactScale && !internalSample)
-			{
-				for (var i = 0; i < runCount; i++)
+				if (runCount <= 0)
 				{
-					Console.Error.WriteLine(string.Create(
-						CultureInfo.InvariantCulture,
-						$"Benchmark run {i + 1}/{runCount}: starting isolated sample ({sourceFiles} source files, fts={ftsEnabled})"));
-					var (run, snapshot) = await RunIsolatedSampleAsync(sourceFiles, ftsEnabled, cancellationToken).ConfigureAwait(false);
-					runs.Add(run);
-					lastSnapshot = snapshot;
+					Console.Error.WriteLine("benchmark run count must be positive");
+					return 2;
 				}
-			}
-			else
-			{
-				var (workspaceRoot, corpus, ownsWorkspace) = PrepareCorpus(workspaceArgValue, sourceFiles);
-				var stateDirectory = Path.Combine(Path.GetTempPath(), $"wayfinder-net-bench-state-{Guid.NewGuid():N}");
-				Directory.CreateDirectory(stateDirectory);
-
-				var updateSourcePath = Path.Combine(workspaceRoot, corpus.UpdatePath.Replace('/', Path.DirectorySeparatorChar));
-				var baselineBytes = await File.ReadAllBytesAsync(updateSourcePath, cancellationToken).ConfigureAwait(false);
-
-				try
+				if (exactScale && !string.IsNullOrWhiteSpace(workspaceArgValue))
 				{
-					var runner = new BenchmarkRunner(
-						WayfinderRuntime.OpenStore,
-						WayfinderRuntime.CreateDefaultRegistry(),
-						WayfinderRuntime.CreateDiscoverer());
+					Console.Error.WriteLine("benchmark exact-scale mode does not accept a workspace argument");
+					return 2;
+				}
 
+				var runs = new List<BenchmarkRun>(runCount);
+				Snapshot lastSnapshot = default;
+
+				if (exactScale && !internalSample)
+				{
+					_ = WayfinderRuntime.CreateBenchmarkStoreFactory(Directory.GetCurrentDirectory(), storageSelection);
 					for (var i = 0; i < runCount; i++)
 					{
-						if (i > 0)
-						{
-							await File.WriteAllBytesAsync(updateSourcePath, baselineBytes, cancellationToken).ConfigureAwait(false);
-						}
-						var dbPath = Path.Combine(stateDirectory, string.Create(CultureInfo.InvariantCulture, $"benchmark-{i + 1}.db"));
-						var sample = await runner.RunSampleAsync(
-							new BenchmarkRunRequest
-							{
-								WorkspaceRoot = workspaceRoot,
-								DatabasePath = dbPath,
-								Corpus = corpus,
-								FtsEnabled = ftsEnabled,
-								ValidateSnapshot = i == 0,
-							},
+						Console.Error.WriteLine(string.Create(
+							CultureInfo.InvariantCulture,
+							$"Benchmark run {i + 1}/{runCount}: starting isolated sample ({sourceFiles} source files, fts={ftsEnabled})"));
+						var (run, snapshot) = await RunIsolatedSampleAsync(
+							sourceFiles,
+							ftsEnabled,
+							storageSelection,
 							cancellationToken).ConfigureAwait(false);
-						runs.Add(sample.Run);
-						lastSnapshot = sample.Snapshot;
+						runs.Add(run);
+						lastSnapshot = snapshot;
 					}
 				}
-				finally
+				else
 				{
-					if (!ownsWorkspace && File.Exists(updateSourcePath))
+					var (workspaceRoot, corpus, ownsWorkspace) = PrepareCorpus(workspaceArgValue, sourceFiles);
+					var stateDirectory = Path.Combine(Path.GetTempPath(), $"wayfinder-net-bench-state-{Guid.NewGuid():N}");
+					Directory.CreateDirectory(stateDirectory);
+
+					var updateSourcePath = Path.Combine(workspaceRoot, corpus.UpdatePath.Replace('/', Path.DirectorySeparatorChar));
+					var baselineBytes = await File.ReadAllBytesAsync(updateSourcePath, cancellationToken).ConfigureAwait(false);
+
+					try
 					{
-						await File.WriteAllBytesAsync(updateSourcePath, baselineBytes, CancellationToken.None).ConfigureAwait(false);
+						var registry = WayfinderRuntime.CreateDefaultRegistry();
+						var discoverer = WayfinderRuntime.CreateDiscoverer();
+
+						for (var i = 0; i < runCount; i++)
+						{
+							if (i > 0)
+							{
+								await File.WriteAllBytesAsync(updateSourcePath, baselineBytes, cancellationToken).ConfigureAwait(false);
+							}
+							var dbPath = ResolveBenchmarkDatabasePath(storageSelection.DatabasePath, runCount, stateDirectory, i);
+							await using var storageScope = WayfinderRuntime.CreateBenchmarkRunScope(workspaceRoot, storageSelection);
+							var runner = new BenchmarkRunner(
+								storageScope.StoreFactory,
+								registry,
+								discoverer);
+							var sample = await runner.RunSampleAsync(
+								new BenchmarkRunRequest
+								{
+									WorkspaceRoot = workspaceRoot,
+									DatabasePath = dbPath,
+									Corpus = corpus,
+									FtsEnabled = ftsEnabled,
+									ValidateSnapshot = i == 0,
+									MeasureStorageBytesAsync = storageScope.MeasureStorageBytesAsync,
+								},
+								cancellationToken).ConfigureAwait(false);
+							runs.Add(sample.Run);
+							lastSnapshot = sample.Snapshot;
+						}
 					}
-					TryDeleteDirectory(stateDirectory);
-					if (ownsWorkspace)
+					finally
 					{
-						TryDeleteDirectory(workspaceRoot);
+						if (!ownsWorkspace && File.Exists(updateSourcePath))
+						{
+							await File.WriteAllBytesAsync(updateSourcePath, baselineBytes, CancellationToken.None).ConfigureAwait(false);
+						}
+						TryDeleteDirectory(stateDirectory);
+						if (ownsWorkspace)
+						{
+							TryDeleteDirectory(workspaceRoot);
+						}
 					}
 				}
-			}
 
-			var validationPassed = true;
-			string? validationError = null;
-			if (!internalSample)
-			{
-				try
+				var validationPassed = true;
+				string? validationError = null;
+				if (!internalSample)
 				{
-					if (exactScale)
+					try
 					{
-						BenchmarkLimits.ValidateExactScaleReport(runs, runs[0].SourceFiles);
+						if (exactScale)
+						{
+							BenchmarkLimits.ValidateExactScaleReport(runs, runs[0].SourceFiles);
+						}
+						else
+						{
+							BenchmarkLimits.ValidateReport(runs, runs[0].SourceFiles);
+						}
 					}
-					else
+					catch (InvalidOperationException ex)
 					{
-						BenchmarkLimits.ValidateReport(runs, runs[0].SourceFiles);
+						validationPassed = false;
+						validationError = ex.Message;
 					}
 				}
-				catch (InvalidOperationException ex)
+
+				var report = BuildReport(exactScale, ftsEnabled, lastSnapshot, runs, validationPassed, validationError);
+				if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
 				{
-					validationPassed = false;
-					validationError = ex.Message;
+					Console.WriteLine(JsonSerializer.Serialize(report, CliJsonContext.Default.BenchmarkReportOutput));
 				}
-			}
+				else
+				{
+					WriteTextReport(report);
+				}
 
-			var report = BuildReport(exactScale, ftsEnabled, lastSnapshot, runs, validationPassed, validationError);
-			if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
-			{
-				Console.WriteLine(JsonSerializer.Serialize(report, CliJsonContext.Default.BenchmarkReportOutput));
+				return validationPassed ? 0 : 1;
 			}
-			else
+			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 			{
-				WriteTextReport(report);
+				throw;
 			}
-
-			return validationPassed ? 0 : 1;
+#pragma warning disable CA1031 // CLI command boundary renders structured errors and exit codes.
+			catch (Exception ex)
+#pragma warning restore CA1031
+			{
+				return CliOutput.WriteError(Console.Error, ex);
+			}
 		});
 
 		return command;
+	}
+
+	private static string ResolveBenchmarkDatabasePath(
+		string? configuredDatabasePath,
+		int runCount,
+		string stateDirectory,
+		int runIndex)
+	{
+		if (!string.IsNullOrWhiteSpace(configuredDatabasePath) && runCount == 1)
+		{
+			return string.Equals(configuredDatabasePath, ":memory:", StringComparison.Ordinal)
+				? ":memory:"
+				: Path.GetFullPath(configuredDatabasePath);
+		}
+
+		return Path.Combine(stateDirectory, string.Create(CultureInfo.InvariantCulture, $"benchmark-{runIndex + 1}.db"));
 	}
 
 	private static (string WorkspaceRoot, Corpus Corpus, bool OwnsWorkspace) PrepareCorpus(string? workspaceArg, int sourceFiles)
@@ -218,6 +259,7 @@ internal static class BenchmarkCommand
 	private static async ValueTask<(BenchmarkRun Run, Snapshot Snapshot)> RunIsolatedSampleAsync(
 		int sourceFiles,
 		bool ftsEnabled,
+		CliStorageSelection storageSelection,
 		CancellationToken cancellationToken)
 	{
 		var processPath = Environment.ProcessPath
@@ -248,6 +290,7 @@ internal static class BenchmarkCommand
 		startInfo.ArgumentList.Add("1");
 		startInfo.ArgumentList.Add("--fts");
 		startInfo.ArgumentList.Add(ftsEnabled ? "true" : "false");
+		CliStorageOptions.AppendArguments(startInfo.ArgumentList, storageSelection, resolveDatabasePath: true);
 		startInfo.ArgumentList.Add("--internal-sample");
 
 		using var process = Process.Start(startInfo)
@@ -282,7 +325,7 @@ internal static class BenchmarkCommand
 			FromDtos(dto.Measurements),
 			FromDtos(dto.PhaseMeasurements),
 			FromDtos(dto.ResolverMeasurements),
-			FromDtos(dto.SqliteWriteMeasurements),
+			FromDtos(dto.StorageWriteMeasurements),
 			dto.SourceFiles,
 			dto.NodeCount,
 			dto.EdgeCount,
@@ -327,7 +370,7 @@ internal static class BenchmarkCommand
 				ToDtos(r.Measurements),
 				ToDtos(r.PhaseMeasurements),
 				ToDtos(r.ResolverMeasurements),
-				ToDtos(r.SqliteWriteMeasurements),
+				ToDtos(r.StorageWriteMeasurements),
 				r.SourceFiles,
 				r.NodeCount,
 				r.EdgeCount,
@@ -357,7 +400,7 @@ internal static class BenchmarkCommand
 			ToDtos(BenchmarkLimits.Medians(runs)),
 			ToDtos(BenchmarkLimits.PhaseMedians(runs)),
 			ToDtos(BenchmarkLimits.ResolverMedians(runs)),
-			ToDtos(BenchmarkLimits.SqliteWriteMedians(runs)),
+			ToDtos(BenchmarkLimits.StorageWriteMedians(runs)),
 			rssValues[mid],
 			heapValues[mid],
 			dbValues[mid],

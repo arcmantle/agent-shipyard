@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AgentWayfinder.Storage.Sqlite</AssemblyName>
+    <RootNamespace>AgentWayfinder.Storage.Sqlite</RootNamespace>
+    <PackageId>Arcmantle.AgentWayfinder.Storage.Sqlite</PackageId>
+    <Authors>Arcmantle</Authors>
+    <Description>SQLite storage provider for Agent Wayfinder.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../artifacts/packages</PackageOutputPath>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SQLitePCLRaw.core" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <ProjectReference Include="../AgentWayfinder.Core/AgentWayfinder.Core.csproj" />
+    <InternalsVisibleTo Include="AgentWayfinder.Tests" />
+  </ItemGroup>
+  <Import Project="Infrastructure/Sqlite.Native.props" Condition="Exists('Infrastructure/Sqlite.Native.props')" />
+</Project>

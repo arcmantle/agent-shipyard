@@ -672,7 +672,7 @@ public sealed class InitialIndexPipelineTests
 		public ValueTask<Snapshot> PublishAsync(PublishRequest request, CancellationToken cancellationToken)
 		{
 			request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.PublicationPreparation, TimeSpan.FromMilliseconds(1)));
-			request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.SqliteWrite, TimeSpan.FromMilliseconds(1)));
+			request.Measurement?.Invoke(new PublishMeasurement(PublishMeasurementNames.StorageWrite, TimeSpan.FromMilliseconds(1)));
 
 			LastReplacedOwners = request.ReplacedWorkspaceFactOwners;
 			var replacedSet = new HashSet<string>(request.ReplacedWorkspaceFactOwners, StringComparer.Ordinal);

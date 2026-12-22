@@ -6,7 +6,7 @@ using AgentWayfinder.Core.Graph;
 using AgentWayfinder.Core.Indexing;
 using AgentWayfinder.Core.Planning;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Graph;
 
 namespace AgentWayfinder.Tests.Planning;
 

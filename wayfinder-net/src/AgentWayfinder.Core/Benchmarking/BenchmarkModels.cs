@@ -29,7 +29,7 @@ public sealed record BenchmarkRun(
 	IReadOnlyList<BenchmarkMeasurement> Measurements,
 	IReadOnlyList<BenchmarkMeasurement> PhaseMeasurements,
 	IReadOnlyList<BenchmarkMeasurement> ResolverMeasurements,
-	IReadOnlyList<BenchmarkMeasurement> SqliteWriteMeasurements,
+	IReadOnlyList<BenchmarkMeasurement> StorageWriteMeasurements,
 	int SourceFiles,
 	int NodeCount,
 	int EdgeCount,

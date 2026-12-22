@@ -22,6 +22,8 @@ public sealed class BenchmarkRunRequest
 	public Action<IndexProgress>? Progress { get; init; }
 
 	public Action<string>? PhaseStarted { get; init; }
+
+	public Func<CancellationToken, ValueTask<long>>? MeasureStorageBytesAsync { get; init; }
 }
 
 public sealed record BenchmarkSampleResult(
@@ -59,7 +61,7 @@ public sealed class BenchmarkRunner
 		var measurements = new List<BenchmarkMeasurement>(5);
 		var phaseMeasurements = new List<BenchmarkMeasurement>(12);
 		var resolverMeasurements = new List<BenchmarkMeasurement>(6);
-		var sqliteWriteMeasurements = new List<BenchmarkMeasurement>(12);
+		var storageWriteMeasurements = new List<BenchmarkMeasurement>(12);
 		PipelineStatistics pipelineStatistics = default;
 		ulong initialIndexPeakRss;
 		ulong initialIndexRetainedHeap;
@@ -82,7 +84,7 @@ public sealed class BenchmarkRunner
 					Progress = request.Progress,
 					Measurement = m => phaseMeasurements.Add(new BenchmarkMeasurement(m.Name, m.Duration)),
 					PipelineStatistics = stats => pipelineStatistics = stats,
-					SqliteWriteMeasurement = m => sqliteWriteMeasurements.Add(
+					StorageWriteMeasurement = m => storageWriteMeasurements.Add(
 						new BenchmarkMeasurement(m.Name, m.Duration, m.NotApplicable)),
 				},
 				cancellationToken).ConfigureAwait(false);
@@ -166,17 +168,19 @@ public sealed class BenchmarkRunner
 			counts = await store.GetFactCountsAsync(snapshot, cancellationToken).ConfigureAwait(false);
 		}
 
-		var orderedSqliteWrites = BenchmarkLimits.OrderSqliteWriteMeasurements(sqliteWriteMeasurements);
-		var databaseBytes = File.Exists(request.DatabasePath)
-			? new FileInfo(request.DatabasePath).Length
-			: 0L;
+		var orderedStorageWrites = BenchmarkLimits.OrderStorageWriteMeasurements(storageWriteMeasurements);
+		var databaseBytes = request.MeasureStorageBytesAsync is not null
+			? await request.MeasureStorageBytesAsync(cancellationToken).ConfigureAwait(false)
+			: File.Exists(request.DatabasePath)
+				? new FileInfo(request.DatabasePath).Length
+				: 0L;
 
 		var run = new BenchmarkRun(
 			NodeFtsEnabled: request.FtsEnabled,
 			Measurements: measurements,
 			PhaseMeasurements: phaseMeasurements,
 			ResolverMeasurements: resolverMeasurements,
-			SqliteWriteMeasurements: orderedSqliteWrites,
+			StorageWriteMeasurements: orderedStorageWrites,
 			SourceFiles: request.Corpus.SourceFiles,
 			NodeCount: counts.Nodes,
 			EdgeCount: counts.Edges,

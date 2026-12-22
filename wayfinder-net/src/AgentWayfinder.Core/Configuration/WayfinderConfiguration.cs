@@ -127,6 +127,17 @@ public sealed record SpendingConfig
 	public ClaudeSpendingConfig? Claude { get; init; }
 }
 
+public sealed record StorageConfig
+{
+	public string Provider { get; init; } = string.Empty;
+
+	public string DatabasePath { get; init; } = string.Empty;
+
+	public string ConnectionString { get; init; } = string.Empty;
+
+	public string Schema { get; init; } = string.Empty;
+}
+
 public sealed record WayfinderConfig
 {
 	public SourcesConfig? Sources { get; init; }
@@ -137,6 +148,8 @@ public sealed record WayfinderConfig
 
 	public SpendingConfig? Spending { get; init; }
 
+	public StorageConfig? Storage { get; init; }
+
 	public static WayfinderConfig Load(string workspaceRoot)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(workspaceRoot);
@@ -144,6 +157,7 @@ public sealed record WayfinderConfig
 		PlanningConfig? planning = null;
 		CatalogConfig? catalog = null;
 		SpendingConfig? spending = null;
+		StorageConfig? storage = null;
 
 		foreach (var path in WayfinderPaths.ConfigPaths(workspaceRoot))
 		{
@@ -219,6 +233,16 @@ public sealed record WayfinderConfig
 						: spending?.Claude,
 				};
 			}
+			if (parsed.Storage is not null)
+			{
+				storage = new StorageConfig
+				{
+					Provider = !string.IsNullOrWhiteSpace(parsed.Storage.Provider) ? parsed.Storage.Provider.Trim() : storage?.Provider ?? string.Empty,
+					DatabasePath = !string.IsNullOrWhiteSpace(parsed.Storage.DatabasePath) ? parsed.Storage.DatabasePath.Trim() : storage?.DatabasePath ?? string.Empty,
+					ConnectionString = !string.IsNullOrWhiteSpace(parsed.Storage.ConnectionString) ? parsed.Storage.ConnectionString.Trim() : storage?.ConnectionString ?? string.Empty,
+					Schema = !string.IsNullOrWhiteSpace(parsed.Storage.Schema) ? parsed.Storage.Schema.Trim() : storage?.Schema ?? string.Empty,
+				};
+			}
 		}
 
 		return new WayfinderConfig
@@ -227,6 +251,7 @@ public sealed record WayfinderConfig
 			Planning = planning,
 			Catalog = catalog,
 			Spending = spending,
+			Storage = storage,
 		};
 	}
 }

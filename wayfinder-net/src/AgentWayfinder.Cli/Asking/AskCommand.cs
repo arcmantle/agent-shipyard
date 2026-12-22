@@ -2,10 +2,8 @@ using System.CommandLine;
 using System.Globalization;
 using System.Text;
 using AgentWayfinder.Cli.Infrastructure;
-using AgentWayfinder.Core.Configuration;
 using AgentWayfinder.Core.Planning;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
 
 namespace AgentWayfinder.Cli.Asking;
 
@@ -20,7 +18,7 @@ internal static class AskCommand
 			Description = "Natural-language architecture question to plan and execute against the graph",
 		};
 		var workspaceOption = CliOutput.CreateWorkspaceOption();
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var maxDepthOption = new Option<int>("--max-depth")
 		{
 			Description = "Maximum traversal depth",
@@ -70,7 +68,7 @@ internal static class AskCommand
 		var command = new Command("ask", "Ask an AI-planned graph question");
 		command.Arguments.Add(questionArg);
 		command.Options.Add(workspaceOption);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(maxDepthOption);
 		command.Options.Add(maxNodesOption);
 		command.Options.Add(diagnosticsOption);
@@ -99,7 +97,7 @@ internal static class AskCommand
 				}
 
 				workspace = Path.GetFullPath(parseResult.GetValue(workspaceOption) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 				var maxDepth = parseResult.GetValue(maxDepthOption);
 				var maxNodes = parseResult.GetValue(maxNodesOption);
 				var diagnostics = parseResult.GetValue(diagnosticsOption);
@@ -112,11 +110,9 @@ internal static class AskCommand
 						"ask requires non-negative --max-depth and positive --max-nodes");
 				}
 
-				var config = WayfinderConfig.Load(workspace);
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
-				var catalogStore = new SqliteCatalogStore(store);
-				var plannerStore = new SqlitePlannerStore(store);
+				var config = WayfinderRuntime.LoadConfig(workspace);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
 
 				using var embeddingProvider = WayfinderRuntime.TryCreateEmbeddingProvider(
 					config,
@@ -127,7 +123,8 @@ internal static class AskCommand
 
 				var planner = WayfinderRuntime.CreatePlannerProvider(
 					config,
-					plannerStore,
+					bundle.Spend,
+					bundle.PlannerMetrics,
 					parseResult.GetValue(providerOption),
 					parseResult.GetValue(modelOption),
 					parseResult.GetValue(endpointOption),
@@ -135,7 +132,7 @@ internal static class AskCommand
 
 				try
 				{
-					var engine = new AskEngine(store, catalogStore, embeddingProvider, planner);
+					var engine = new AskEngine(bundle.Graph, bundle.Catalog, embeddingProvider, planner);
 					var result = await engine.AskAsync(
 						snapshot,
 						new AskRequest

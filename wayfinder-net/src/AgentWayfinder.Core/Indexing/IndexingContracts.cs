@@ -59,7 +59,7 @@ public sealed class IndexRequest
 
 	public Action<PipelineStatistics>? PipelineStatistics { get; init; }
 
-	public Action<PublishMeasurement>? SqliteWriteMeasurement { get; init; }
+	public Action<PublishMeasurement>? StorageWriteMeasurement { get; init; }
 }
 
 public sealed class IndexBatchRequest

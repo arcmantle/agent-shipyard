@@ -20,13 +20,13 @@ internal static class RollbackCommand
 		{
 			Description = "Target published graph version to roll back to",
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = CliOutput.CreateFormatOption();
 
 		var command = new Command("rollback", "Roll back a workspace graph to a prior published version");
 		command.Arguments.Add(workspaceArg);
 		command.Options.Add(versionOption);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 
 		command.SetAction(async (parseResult, cancellationToken) =>
@@ -45,10 +45,10 @@ internal static class RollbackCommand
 				}
 
 				workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.RollbackAsync(
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.RollbackAsync(
 					new RollbackRequest(workspace, targetVersion.Value),
 					cancellationToken).ConfigureAwait(false);
 

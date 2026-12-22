@@ -3,7 +3,7 @@ using AgentWayfinder.Core.Extraction.TypeScript;
 using AgentWayfinder.Core.Indexing;
 using AgentWayfinder.Core.Querying;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Graph;
 
 namespace AgentWayfinder.Tests.Querying;
 
@@ -63,9 +63,9 @@ public sealed class GraphQueryTests
 	[Test]
 	public async Task FindPathAndExplain_WorkAgainstPublishedSqliteGraph()
 	{
-		var tempDir = Path.Combine(Path.GetTempPath(), $"wayfinder-query-test-{Guid.NewGuid():N}");
-		var workspace = Path.Combine(tempDir, "ws");
-		var dbPath = Path.Combine(tempDir, "graph.db");
+		var runDir = Path.Combine(AppContext.BaseDirectory, "query-test-runs", Guid.NewGuid().ToString("N"));
+		var workspace = Path.Combine(runDir, "ws");
+		var dbPath = Path.Combine(runDir, "graph.db");
 		Directory.CreateDirectory(Path.Combine(workspace, "src"));
 
 		try
@@ -143,9 +143,9 @@ public sealed class GraphQueryTests
 		}
 		finally
 		{
-			if (Directory.Exists(tempDir))
+			if (Directory.Exists(runDir))
 			{
-				Directory.Delete(tempDir, recursive: true);
+				Directory.Delete(runDir, recursive: true);
 			}
 		}
 	}

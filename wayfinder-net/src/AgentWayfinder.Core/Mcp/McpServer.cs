@@ -15,7 +15,6 @@ using AgentWayfinder.Core.Indexing;
 using AgentWayfinder.Core.Planning;
 using AgentWayfinder.Core.Querying;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
 
 namespace AgentWayfinder.Core.Mcp;
 
@@ -304,21 +303,20 @@ public sealed class McpServer : IDisposable
 	{
 		var querySource = RequireString(arguments, hasArguments, "query");
 		var workspace = ResolveWorkspace(arguments, hasArguments, allowCurrentDirectoryFallback: true);
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: false);
 		var diagnostics = GetOptionalBool(arguments, hasArguments, "diagnostics", defaultValue: false);
 		var maxDepth = GetOptionalInt(arguments, hasArguments, "maxDepth", defaultValue: 2, minValue: 0);
 		var maxNodes = GetOptionalInt(arguments, hasArguments, "maxNodes", defaultValue: 100, minValue: 1);
 
 		var parsed = GraphQueryParser.Parse(querySource);
 
-		using var store = OpenExistingStore(dbPath, workspace);
-		var snapshot = await OpenSnapshotOrThrowAsync(store, workspace, cancellationToken).ConfigureAwait(false);
-		var catalogStore = new SqliteCatalogStore(store);
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: false, requireExisting: true);
+		await using var bundle = OpenStoreBundle(resolved, workspace);
+		var snapshot = await OpenSnapshotOrThrowAsync(bundle.Graph, workspace, cancellationToken).ConfigureAwait(false);
 
 		var embeddingProvider = ResolveEmbeddingProvider(workspace, out var ownsEmbeddingProvider);
 		try
 		{
-			var executor = new SemanticGraphQueryExecutor(store, catalogStore);
+			var executor = new SemanticGraphQueryExecutor(bundle.Graph, bundle.Catalog);
 			var limits = new GraphQueryLimits(maxDepth, maxNodes);
 			var result = await executor.ExecuteAsync(
 				snapshot,
@@ -364,21 +362,19 @@ public sealed class McpServer : IDisposable
 	{
 		var question = RequireString(arguments, hasArguments, "question");
 		var workspace = ResolveWorkspace(arguments, hasArguments, allowCurrentDirectoryFallback: true);
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: false);
 		var diagnostics = GetOptionalBool(arguments, hasArguments, "diagnostics", defaultValue: false);
 		var maxDepth = GetOptionalInt(arguments, hasArguments, "maxDepth", defaultValue: 2, minValue: 0);
 		var maxNodes = GetOptionalInt(arguments, hasArguments, "maxNodes", defaultValue: 100, minValue: 1);
 
-		using var store = OpenExistingStore(dbPath, workspace);
-		var snapshot = await OpenSnapshotOrThrowAsync(store, workspace, cancellationToken).ConfigureAwait(false);
-		var catalogStore = new SqliteCatalogStore(store);
-		var plannerStore = new SqlitePlannerStore(store);
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: false, requireExisting: true);
+		await using var bundle = OpenStoreBundle(resolved, workspace);
+		var snapshot = await OpenSnapshotOrThrowAsync(bundle.Graph, workspace, cancellationToken).ConfigureAwait(false);
 
-		var planner = ResolvePlannerProvider(workspace, store, plannerStore, out var ownsPlanner);
+		var planner = ResolvePlannerProvider(workspace, bundle.Graph, bundle.Spend, bundle.PlannerMetrics, out var ownsPlanner);
 		var embeddingProvider = ResolveEmbeddingProvider(workspace, out var ownsEmbeddingProvider);
 		try
 		{
-			var engine = new AskEngine(store, catalogStore, embeddingProvider, planner);
+			var engine = new AskEngine(bundle.Graph, bundle.Catalog, embeddingProvider, planner);
 			var result = await engine.AskAsync(
 				snapshot,
 				new AskRequest
@@ -442,13 +438,13 @@ public sealed class McpServer : IDisposable
 		var maxNodes = GetOptionalInt(arguments, hasArguments, "maxNodes", defaultValue: 100, minValue: 1);
 		var projects = GetOptionalStringList(arguments, hasArguments, "projects");
 		var relations = GetOptionalStringList(arguments, hasArguments, "relations");
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: false);
 
-		using var store = OpenExistingStore(dbPath, workspace);
-		var snapshot = await OpenSnapshotOrThrowAsync(store, workspace, cancellationToken).ConfigureAwait(false);
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: false, requireExisting: true);
+		await using var bundle = OpenStoreBundle(resolved, workspace);
+		var snapshot = await OpenSnapshotOrThrowAsync(bundle.Graph, workspace, cancellationToken).ConfigureAwait(false);
 
 		var pathResult = await GraphPathFinder.FindPathAsync(
-			store,
+			bundle.Graph,
 			snapshot,
 			new PathRequest
 			{
@@ -489,15 +485,15 @@ public sealed class McpServer : IDisposable
 	{
 		var workspace = ResolveWorkspace(arguments, hasArguments, allowCurrentDirectoryFallback: false);
 		var nodeQuery = RequireString(arguments, hasArguments, "node");
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: false);
 
-		using var store = OpenExistingStore(dbPath, workspace);
-		var snapshot = await OpenSnapshotOrThrowAsync(store, workspace, cancellationToken).ConfigureAwait(false);
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: false, requireExisting: true);
+		await using var bundle = OpenStoreBundle(resolved, workspace);
+		var snapshot = await OpenSnapshotOrThrowAsync(bundle.Graph, workspace, cancellationToken).ConfigureAwait(false);
 
-		var exact = await store.LookupExactNodesAsync(snapshot, nodeQuery, cancellationToken).ConfigureAwait(false);
+		var exact = await bundle.Graph.LookupExactNodesAsync(snapshot, nodeQuery, cancellationToken).ConfigureAwait(false);
 		var matches = exact.Count > 0
 			? exact
-			: await store.LookupNodesAsync(
+			: await bundle.Graph.LookupNodesAsync(
 				snapshot,
 				new NodeLookupRequest { Text = nodeQuery, Limit = MaxInspectCandidates + 1 },
 				cancellationToken).ConfigureAwait(false);
@@ -529,9 +525,8 @@ public sealed class McpServer : IDisposable
 			return CreateToolSuccess(ambiguousOutput, McpJsonContext.Default.McpInspectToolOutput);
 		}
 
-		var explanation = await store.ExplainAsync(snapshot, new ExplainRequest(matches[0].Node.Id), cancellationToken).ConfigureAwait(false);
-		var catalogStore = new SqliteCatalogStore(store);
-		var catalogEntries = await catalogStore.ReadCatalogEntriesAsync(
+		var explanation = await bundle.Graph.ExplainAsync(snapshot, new ExplainRequest(matches[0].Node.Id), cancellationToken).ConfigureAwait(false);
+		var catalogEntries = await bundle.Catalog.ReadCatalogEntriesAsync(
 			snapshot,
 			new CatalogEntryReadRequest([explanation.Node.Id]),
 			cancellationToken).ConfigureAwait(false);
@@ -561,15 +556,13 @@ public sealed class McpServer : IDisposable
 
 		var ftsEnabled = GetOptionalBool(arguments, hasArguments, "fts", defaultValue: true);
 		var retainCatalogUnits = GetOptionalBool(arguments, hasArguments, "retainCatalogUnits", defaultValue: false);
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: true);
 
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: !ftsEnabled, requireExisting: false);
 		var indexer = new WorkspaceIndexer(_extractorRegistry, _discoverer);
-		using var store = SqliteContributionSessionStore.Open(
-			dbPath,
-			new SqliteStoreOptions { DisableNodeFts = !ftsEnabled });
+		await using var bundle = OpenStoreBundle(resolved, workspace);
 
 		var result = await indexer.IndexAsync(
-			store,
+			bundle.Graph,
 			new IndexRequest
 			{
 				Root = workspace,
@@ -577,14 +570,14 @@ public sealed class McpServer : IDisposable
 			},
 			cancellationToken).ConfigureAwait(false);
 
-		var counts = await store.GetFactCountsAsync(result.Snapshot, cancellationToken).ConfigureAwait(false);
+		var counts = await bundle.Graph.GetFactCountsAsync(result.Snapshot, cancellationToken).ConfigureAwait(false);
 		var publishedAt = FormatTimestamp(result.Snapshot.PublishedAt);
 		var output = new McpIndexToolOutput(
 			result.Snapshot.Version,
 			publishedAt,
 			new McpIndexResultData(
 				workspace,
-				dbPath,
+				bundle.Location,
 				result.Snapshot.Version,
 				publishedAt,
 				counts.Nodes,
@@ -602,13 +595,13 @@ public sealed class McpServer : IDisposable
 		var workspace = ResolveWorkspace(arguments, hasArguments, allowCurrentDirectoryFallback: false);
 		var nodeKinds = GetOptionalStringList(arguments, hasArguments, "nodeKinds");
 		var relations = GetOptionalStringList(arguments, hasArguments, "relations");
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: false);
 
-		using var store = OpenExistingStore(dbPath, workspace);
-		var snapshot = await OpenSnapshotOrThrowAsync(store, workspace, cancellationToken).ConfigureAwait(false);
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: false, requireExisting: true);
+		await using var bundle = OpenStoreBundle(resolved, workspace);
+		var snapshot = await OpenSnapshotOrThrowAsync(bundle.Graph, workspace, cancellationToken).ConfigureAwait(false);
 
 		var collector = new ListExportSink();
-		await store.ExportAsync(
+		await bundle.Graph.ExportAsync(
 			snapshot,
 			new ExportRequest
 			{
@@ -633,17 +626,16 @@ public sealed class McpServer : IDisposable
 		CancellationToken cancellationToken)
 	{
 		var workspace = ResolveWorkspace(arguments, hasArguments, allowCurrentDirectoryFallback: true);
-		var dbPath = ResolveDatabasePath(workspace, GetOptionalDatabase(arguments, hasArguments), createDirectory: false);
+		var resolved = ResolveStorage(workspace, arguments, hasArguments, disableNodeFts: false, requireExisting: true);
 
-		if (!IsMemoryDatabase(dbPath) && !File.Exists(dbPath))
+		if (!StorageExists(resolved))
 		{
 			var notStarted = new McpCatalogStatusToolOutput(new McpCatalogStatusResultData(workspace, "not_started"));
 			return CreateToolSuccess(notStarted, McpJsonContext.Default.McpCatalogStatusToolOutput);
 		}
 
-		using var store = SqliteContributionSessionStore.Open(dbPath);
-		var catalogStore = new SqliteCatalogStore(store);
-		var (task, found) = await catalogStore.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
+		await using var bundle = OpenStoreBundle(resolved, workspace);
+		var (task, found) = await bundle.Catalog.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
 
 		if (!found || task is null)
 		{
@@ -689,80 +681,105 @@ public sealed class McpServer : IDisposable
 		throw new McpToolException(McpErrorCodes.InvalidArgument, "Missing required argument \"workspace\".");
 	}
 
-	private string ResolveDatabasePath(string workspaceRoot, string? explicitDatabase, bool createDirectory)
+	private StorageProviderRegistry RequireStorageProviders() =>
+		_options.StorageProviders ?? throw new McpToolException(
+			McpErrorCodes.ToolInternalError,
+			"No storage providers are configured for the MCP server.");
+
+	private ResolvedStorageOptions ResolveStorage(
+		string workspace,
+		JsonElement arguments,
+		bool hasArguments,
+		bool disableNodeFts,
+		bool requireExisting)
 	{
-		if (!string.IsNullOrWhiteSpace(explicitDatabase))
+		var providerOverride = FirstNonEmpty(
+			GetOptionalString(arguments, hasArguments, "storage"),
+			_options.DefaultStorageProvider);
+		var databasePathOverride = FirstNonEmpty(
+			GetOptionalDatabase(arguments, hasArguments),
+			_options.DefaultDatabasePath);
+		var connectionStringOverride = FirstNonEmpty(
+			GetOptionalString(arguments, hasArguments, "connectionString"),
+			_options.DefaultConnectionString);
+		var schemaOverride = FirstNonEmpty(
+			GetOptionalString(arguments, hasArguments, "schema"),
+			_options.DefaultSchema);
+
+		var config = WayfinderConfig.Load(workspace);
+		var resolved = StorageConfiguration.Resolve(
+			config,
+			workspace,
+			providerOverride: providerOverride,
+			databasePathOverride: databasePathOverride,
+			connectionStringOverride: connectionStringOverride,
+			schemaOverride: schemaOverride,
+			disableNodeFts: disableNodeFts,
+			requireExisting: requireExisting);
+
+		if (databasePathOverride is null &&
+			_options.DatabasePathResolver is not null &&
+			string.Equals(resolved.ProviderName, StorageProviderNames.Sqlite, StringComparison.OrdinalIgnoreCase))
 		{
-			if (IsMemoryDatabase(explicitDatabase))
+			var resolvedDatabasePath = _options.DatabasePathResolver(workspace);
+			if (!string.IsNullOrWhiteSpace(resolvedDatabasePath))
 			{
-				return explicitDatabase;
-			}
-			var fullPath = Path.GetFullPath(explicitDatabase);
-			if (createDirectory)
-			{
-				var parent = Path.GetDirectoryName(fullPath);
-				if (!string.IsNullOrEmpty(parent))
+				resolved = resolved with
 				{
-					Directory.CreateDirectory(parent);
-				}
-			}
-			return fullPath;
-		}
-
-		if (!string.IsNullOrWhiteSpace(_options.DefaultDatabasePath))
-		{
-			if (IsMemoryDatabase(_options.DefaultDatabasePath))
-			{
-				return _options.DefaultDatabasePath;
-			}
-			var fullPath = Path.GetFullPath(_options.DefaultDatabasePath);
-			if (createDirectory)
-			{
-				var parent = Path.GetDirectoryName(fullPath);
-				if (!string.IsNullOrEmpty(parent))
-				{
-					Directory.CreateDirectory(parent);
-				}
-			}
-			return fullPath;
-		}
-
-		if (_options.DatabasePathResolver is not null)
-		{
-			return _options.DatabasePathResolver(workspaceRoot);
-		}
-
-		var canonical = WayfinderPaths.DatabasePath(workspaceRoot);
-		if (!createDirectory && !File.Exists(canonical))
-		{
-			var legacy = Path.Combine(workspaceRoot, ".shipyard", WayfinderPaths.DefaultDatabaseFileName);
-			if (File.Exists(legacy))
-			{
-				return legacy;
+					OpenOptions = new StorageOpenOptions
+					{
+						WorkspaceRoot = resolved.OpenOptions.WorkspaceRoot,
+						DatabasePath = resolvedDatabasePath,
+						ConnectionString = resolved.OpenOptions.ConnectionString,
+						Schema = resolved.OpenOptions.Schema,
+						DisableNodeFts = resolved.OpenOptions.DisableNodeFts,
+						RequireExisting = resolved.OpenOptions.RequireExisting,
+						Now = resolved.OpenOptions.Now,
+						MemoryLimits = resolved.OpenOptions.MemoryLimits,
+						MaxResolverProjectionCacheBytes = resolved.OpenOptions.MaxResolverProjectionCacheBytes,
+					},
+				};
 			}
 		}
 
-		if (createDirectory)
-		{
-			WayfinderPaths.EnsureDirectory(workspaceRoot);
-		}
-
-		return canonical;
+		return resolved;
 	}
 
-	private static SqliteContributionSessionStore OpenExistingStore(string dbPath, string workspace)
+	private IWayfinderStoreBundle OpenStoreBundle(ResolvedStorageOptions resolved, string workspace)
 	{
-		if (!IsMemoryDatabase(dbPath) && !File.Exists(dbPath))
+		var providers = RequireStorageProviders();
+		try
+		{
+			return providers.Open(resolved.ProviderName, resolved.OpenOptions);
+		}
+		catch (StorageException ex) when (ex.ErrorCode is StorageErrorCode.WorkspaceNotFound or StorageErrorCode.GraphVersionNotFound or StorageErrorCode.GraphVersionPruned)
 		{
 			throw new McpToolException(
 				McpErrorCodes.IndexUnavailable,
-				$"No published graph is available for workspace \"{workspace}\".");
+				$"No published graph is available for workspace \"{workspace}\".",
+				ex);
 		}
-		return SqliteContributionSessionStore.Open(dbPath);
+		catch (StorageException ex) when (ex.ErrorCode == StorageErrorCode.InvalidRequest)
+		{
+			throw new McpToolException(McpErrorCodes.InvalidArgument, ex.Message, ex);
+		}
+	}
+
+	private bool StorageExists(ResolvedStorageOptions resolved)
+	{
+		var providers = RequireStorageProviders();
+		try
+		{
+			return providers.Exists(resolved.ProviderName, resolved.OpenOptions);
+		}
+		catch (StorageException ex) when (ex.ErrorCode == StorageErrorCode.InvalidRequest)
+		{
+			throw new McpToolException(McpErrorCodes.InvalidArgument, ex.Message, ex);
+		}
 	}
 
 	private static async ValueTask<Snapshot> OpenSnapshotOrThrowAsync(
-		SqliteContributionSessionStore store,
+		IGraphStore store,
 		string workspace,
 		CancellationToken cancellationToken)
 	{
@@ -781,14 +798,15 @@ public sealed class McpServer : IDisposable
 
 	private IPlannerProvider? ResolvePlannerProvider(
 		string workspace,
-		SqliteContributionSessionStore store,
-		SqlitePlannerStore plannerStore,
+		IGraphStore graphStore,
+		ISpendStore? spendStore,
+		IPlannerMetricsStore? plannerMetricsStore,
 		out bool ownsProvider)
 	{
 		if (_options.PlannerProviderFactory is not null)
 		{
 			ownsProvider = false;
-			return _options.PlannerProviderFactory(workspace, store, plannerStore, plannerStore);
+			return _options.PlannerProviderFactory(workspace, graphStore, spendStore, plannerMetricsStore);
 		}
 
 		var planningConfig = PlanningConfiguration.Load(workspace);
@@ -799,7 +817,7 @@ public sealed class McpServer : IDisposable
 		}
 
 		ownsProvider = true;
-		return planningConfig.CreateProvider(plannerStore, plannerStore);
+		return planningConfig.CreateProvider(spendStore, plannerMetricsStore);
 	}
 
 	private IEmbeddingProvider? ResolveEmbeddingProvider(string workspace, out bool ownsProvider)
@@ -865,8 +883,18 @@ public sealed class McpServer : IDisposable
 			McpToolSchemas.CatalogStatusTool or
 			McpToolSchemas.CatalogStatusAlias;
 
-	private static bool IsMemoryDatabase(string dbPath) =>
-		string.Equals(dbPath, ":memory:", StringComparison.Ordinal);
+	private static string? FirstNonEmpty(string? primary, string? fallback)
+	{
+		if (!string.IsNullOrWhiteSpace(primary))
+		{
+			return primary.Trim();
+		}
+		if (!string.IsNullOrWhiteSpace(fallback))
+		{
+			return fallback.Trim();
+		}
+		return null;
+	}
 
 	private static string MapStorageErrorCode(StorageErrorCode errorCode) =>
 		errorCode switch

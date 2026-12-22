@@ -20,13 +20,13 @@ internal static class PruneCommand
 		{
 			Description = "Prune graph versions strictly older than this version",
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = CliOutput.CreateFormatOption();
 
 		var command = new Command("prune", "Prune historical graph versions older than a specified version");
 		command.Arguments.Add(workspaceArg);
 		command.Options.Add(beforeVersionOption);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 
 		command.SetAction(async (parseResult, cancellationToken) =>
@@ -45,10 +45,10 @@ internal static class PruneCommand
 				}
 
 				workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var result = await store.PruneAsync(
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var result = await bundle.Graph.PruneAsync(
 					new PruneRequest(workspace, beforeVersion.Value),
 					cancellationToken).ConfigureAwait(false);
 

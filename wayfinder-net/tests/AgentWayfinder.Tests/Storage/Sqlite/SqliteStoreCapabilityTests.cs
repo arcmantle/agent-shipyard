@@ -2,7 +2,8 @@ using System.Buffers.Binary;
 using AgentWayfinder.Core.Extraction;
 using AgentWayfinder.Core.Graph;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Graph;
+using AgentWayfinder.Storage.Sqlite.Infrastructure;
 
 namespace AgentWayfinder.Tests.Storage.Sqlite;
 
@@ -76,54 +77,27 @@ public sealed class SqliteStoreCapabilityTests
 	}
 
 	[Test]
-	public async Task SearchNodes_SupportsFts5EnabledAndDisableNodeFtsToggle()
+	public async Task StorageProvider_OpensBundleChecksExistenceAndRegistersInRegistry()
 	{
 		using var scope = new TestDbScope();
+		var provider = new SqliteStorageProvider();
+		var registry = StorageProviderRegistry.Create(provider);
+		var options = new StorageOpenOptions { DatabasePath = scope.DbPath };
 
-		// Enabled FTS5
-		using (var enabledStore = new SqliteContributionSessionStore(scope.DbPath))
+		await Assert.That(provider.Name).IsEqualTo(StorageProviderNames.Sqlite);
+		await Assert.That(registry.Exists(StorageProviderNames.Sqlite, options)).IsFalse();
+
+		await using (var bundle = registry.Open(StorageProviderNames.Sqlite, options))
 		{
-			var snapshot = await enabledStore.PublishAsync(
-				new PublishRequest
-				{
-					Workspace = "ws",
-					Update = GraphUpdate.Create([CreateContribution("src/authService.ts", "validateAccessToken")]),
-				},
-				CancellationToken.None);
-
-			var matches = await enabledStore.SearchNodesAsync(
-				snapshot,
-				new LexicalSearchRequest { Text = "access token", Limit = 10 },
-				CancellationToken.None);
-
-			await Assert.That(matches.Count).IsGreaterThanOrEqualTo(1);
-			await Assert.That(matches[0].Node.Label).IsEqualTo("validateAccessToken");
-			await Assert.That(matches[0].MatchedFields).Contains("label");
+			await Assert.That(bundle.ProviderName).IsEqualTo(StorageProviderNames.Sqlite);
+			await Assert.That(bundle.Location).IsNotEmpty();
+			await Assert.That(bundle.Graph).IsNotNull();
+			await Assert.That(bundle.Catalog).IsNotNull();
+			await Assert.That(bundle.Spend).IsNotNull();
+			await Assert.That(bundle.PlannerMetrics).IsNotNull();
 		}
 
-		// Disabled FTS5 (--fts=false)
-		var disabledPath = Path.Combine(scope.Directory, "disabled-fts.db");
-		using (var disabledStore = new SqliteContributionSessionStore(
-			disabledPath,
-			new SqliteStoreOptions { DisableNodeFts = true }))
-		{
-			await Assert.That(disabledStore.NodeFtsEnabled).IsFalse();
-
-			var snapshot = await disabledStore.PublishAsync(
-				new PublishRequest
-				{
-					Workspace = "ws",
-					Update = GraphUpdate.Create([CreateContribution("src/authService.ts", "validateAccessToken")]),
-				},
-				CancellationToken.None);
-
-			var matches = await disabledStore.SearchNodesAsync(
-				snapshot,
-				new LexicalSearchRequest { Text = "access token", Limit = 10 },
-				CancellationToken.None);
-
-			await Assert.That(matches.Count).IsEqualTo(0);
-		}
+		await Assert.That(registry.Exists(StorageProviderNames.Sqlite, options)).IsTrue();
 	}
 
 	[Test]

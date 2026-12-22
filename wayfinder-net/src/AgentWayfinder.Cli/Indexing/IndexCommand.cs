@@ -17,10 +17,10 @@ internal static class IndexCommand
 			Description = "Workspace directory to index",
 			DefaultValueFactory = _ => Directory.GetCurrentDirectory(),
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var ftsOption = new Option<bool>("--fts")
 		{
-			Description = "Enable contentless FTS5 node lexical index",
+			Description = "Enable node lexical index",
 			DefaultValueFactory = _ => true,
 		};
 		var retainCatalogUnitsOption = new Option<bool>("--retain-catalog-units")
@@ -30,9 +30,9 @@ internal static class IndexCommand
 		};
 		var formatOption = CliOutput.CreateFormatOption();
 
-		var command = new Command("index", "Index a workspace into a local SQLite code graph");
+		var command = new Command("index", "Index a workspace into a code graph");
 		command.Arguments.Add(workspaceArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(ftsOption);
 		command.Options.Add(retainCatalogUnitsOption);
 		command.Options.Add(formatOption);
@@ -44,7 +44,7 @@ internal static class IndexCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				var workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption));
+				var storageSelection = storageOptions.Bind(parseResult);
 				var ftsEnabled = parseResult.GetValue(ftsOption);
 				var retainCatalogUnits = parseResult.GetValue(retainCatalogUnitsOption);
 
@@ -53,21 +53,21 @@ internal static class IndexCommand
 				var discoverer = WayfinderRuntime.CreateDiscoverer();
 				var indexer = new WorkspaceIndexer(registry, discoverer);
 
-				using var store = WayfinderRuntime.OpenStore(dbPath, ftsEnabled);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled);
 				var result = await indexer.IndexAsync(
-					store,
+					bundle.Graph,
 					new IndexRequest
 					{
 						Root = workspace,
 						RetainCatalogUnits = retainCatalogUnits,
 					},
 					cancellationToken).ConfigureAwait(false);
-				var counts = await store.GetFactCountsAsync(result.Snapshot, cancellationToken).ConfigureAwait(false);
+				var counts = await bundle.Graph.GetFactCountsAsync(result.Snapshot, cancellationToken).ConfigureAwait(false);
 				var elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
 				var payload = new IndexCommandOutput(
 					workspace,
-					dbPath,
+					bundle.Location,
 					result.Snapshot.Version,
 					result.Snapshot.PublishedAt,
 					counts.Nodes,
@@ -77,7 +77,7 @@ internal static class IndexCommand
 
 				var text = string.Create(
 					CultureInfo.InvariantCulture,
-					$"Indexed {workspace} -> {dbPath} (v{result.Snapshot.Version}, {counts.Nodes} nodes, {counts.Edges} edges, {elapsedMs:F1} ms)");
+					$"Indexed {workspace} -> {bundle.Location} (v{result.Snapshot.Version}, {counts.Nodes} nodes, {counts.Edges} edges, {elapsedMs:F1} ms)");
 
 				CliOutput.RenderSnapshot(
 					resolvedIo.Out,

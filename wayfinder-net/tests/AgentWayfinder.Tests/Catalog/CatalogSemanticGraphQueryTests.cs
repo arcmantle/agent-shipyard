@@ -2,7 +2,8 @@ using AgentWayfinder.Core.Catalog;
 using AgentWayfinder.Core.Extraction;
 using AgentWayfinder.Core.Graph;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Catalog;
+using AgentWayfinder.Storage.Sqlite.Graph;
 
 namespace AgentWayfinder.Tests.Catalog;
 

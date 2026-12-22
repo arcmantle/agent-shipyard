@@ -18,7 +18,7 @@ internal static class ExportCommand
 			Description = "Workspace directory owning the published graph",
 			DefaultValueFactory = _ => Directory.GetCurrentDirectory(),
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var kindOption = new Option<string[]>("--kind")
 		{
 			Description = "Filter exported nodes by kind",
@@ -39,7 +39,7 @@ internal static class ExportCommand
 
 		var command = new Command("export", "Export nodes and edges from a published graph snapshot");
 		command.Arguments.Add(workspaceArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(kindOption);
 		command.Options.Add(relationOption);
 		command.Options.Add(outputOption);
@@ -53,16 +53,16 @@ internal static class ExportCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 				var kinds = parseResult.GetValue(kindOption) ?? [];
 				var relations = parseResult.GetValue(relationOption) ?? [];
 				var outputPath = parseResult.GetValue(outputOption);
 
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
 
 				var collector = new FactCollector();
-				await store.ExportAsync(
+				await bundle.Graph.ExportAsync(
 					snapshot,
 					new ExportRequest
 					{

@@ -36,7 +36,7 @@ public sealed class InitialIndexPipeline
 	private TimeSpan _overlap;
 	private TimeSpan _resolution;
 	private TimeSpan _preparation;
-	private TimeSpan _sqliteWrite;
+	private TimeSpan _storageWrite;
 	private TimeSpan _commit;
 	private TimeSpan _stagedTransaction;
 	private int _queueHighWater;
@@ -552,13 +552,13 @@ public sealed class InitialIndexPipeline
 							break;
 					}
 				},
-				SqliteWriteMeasurement = measurement =>
+				StorageWriteMeasurement = measurement =>
 				{
 					if (!measurement.NotApplicable)
 					{
-						_sqliteWrite += measurement.Duration;
+						_storageWrite += measurement.Duration;
 					}
-					_request.SqliteWriteMeasurement?.Invoke(measurement);
+					_request.StorageWriteMeasurement?.Invoke(measurement);
 				},
 			},
 			cancellationToken).ConfigureAwait(false);
@@ -588,7 +588,7 @@ public sealed class InitialIndexPipeline
 		ReportMeasurement(_request.Measurement, IndexMeasurementNames.ExtractionWriteOverlap, _overlap);
 		ReportMeasurement(_request.Measurement, IndexMeasurementNames.Resolution, _resolution);
 		ReportMeasurement(_request.Measurement, PublishMeasurementNames.PublicationPreparation, _preparation);
-		ReportMeasurement(_request.Measurement, PublishMeasurementNames.SqliteWrite, _sqliteWrite);
+		ReportMeasurement(_request.Measurement, PublishMeasurementNames.StorageWrite, _storageWrite);
 		ReportMeasurement(_request.Measurement, PublishMeasurementNames.Commit, _commit);
 		ReportMeasurement(_request.Measurement, PublishMeasurementNames.StagedTransaction, _stagedTransaction);
 

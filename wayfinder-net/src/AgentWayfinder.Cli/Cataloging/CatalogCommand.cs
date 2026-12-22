@@ -4,9 +4,7 @@ using System.Globalization;
 using System.Text;
 using AgentWayfinder.Cli.Infrastructure;
 using AgentWayfinder.Core.Catalog;
-using AgentWayfinder.Core.Configuration;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
 
 namespace AgentWayfinder.Cli.Cataloging;
 
@@ -21,7 +19,7 @@ internal static class CatalogCommand
 			Description = "Workspace directory owning the published graph",
 			DefaultValueFactory = _ => Directory.GetCurrentDirectory(),
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = CliOutput.CreateFormatOption();
 		var foregroundOption = new Option<bool>("--foreground")
 		{
@@ -54,7 +52,7 @@ internal static class CatalogCommand
 
 		var command = new Command("catalog", "Build the capability catalog for a published graph");
 		command.Arguments.Add(workspaceArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 		command.Options.Add(foregroundOption);
 		command.Options.Add(concurrencyOption);
@@ -71,7 +69,7 @@ internal static class CatalogCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 				var concurrency = parseResult.GetValue(concurrencyOption);
 				var changedPaths = parseResult.GetValue(changedPathOption) ?? [];
 
@@ -80,17 +78,16 @@ internal static class CatalogCommand
 					return CliOutput.WriteInvalidArgument(resolvedIo.Error, "catalog --concurrency must be positive");
 				}
 
-				var config = WayfinderConfig.Load(workspace);
+				var config = WayfinderRuntime.LoadConfig(workspace);
 				if (concurrency == 1 && config.Catalog is { Concurrency: > 0 })
 				{
 					concurrency = config.Catalog.Concurrency;
 				}
 
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
-				var catalogStore = new SqliteCatalogStore(store);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
 
-				var (existingTask, found) = await catalogStore.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
+				var (existingTask, found) = await bundle.Catalog.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
 				if (found && existingTask is not null &&
 					(string.Equals(existingTask.State, CatalogTaskState.Running, StringComparison.Ordinal) ||
 					 string.Equals(existingTask.State, CatalogTaskState.Queued, StringComparison.Ordinal)))
@@ -106,7 +103,7 @@ internal static class CatalogCommand
 					parseResult.GetValue(embeddingModelOption),
 					httpMessageHandler);
 
-				var runner = new CatalogRunner(store, catalogStore);
+				var runner = new CatalogRunner(bundle.Graph, bundle.Catalog);
 				var result = await runner.RunAsync(
 					new CatalogRunRequest
 					{
@@ -177,12 +174,12 @@ internal static class CatalogCommand
 			Description = "Workspace directory owning the capability catalog",
 			DefaultValueFactory = _ => Directory.GetCurrentDirectory(),
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = CliOutput.CreateFormatOption();
 
 		var command = new Command("catalog-status", "Show latest capability catalog pass status");
 		command.Arguments.Add(workspaceArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 
 		command.SetAction(async (parseResult, cancellationToken) =>
@@ -192,15 +189,14 @@ internal static class CatalogCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				var workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 
 				CatalogTask? task = null;
 				var found = false;
-				if (WayfinderRuntime.DatabaseExists(dbPath))
+				if (WayfinderRuntime.StorageExists(workspace, storageSelection))
 				{
-					using var store = WayfinderRuntime.OpenSqliteStore(dbPath, ftsEnabled: true);
-					var catalogStore = new SqliteCatalogStore(store);
-					(task, found) = await catalogStore.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
+					await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: false);
+					(task, found) = await bundle.Catalog.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
 				}
 
 				CatalogStatusCommandOutput payload;
@@ -272,12 +268,12 @@ internal static class CatalogCommand
 			Description = "Workspace directory owning the capability catalog",
 			DefaultValueFactory = _ => Directory.GetCurrentDirectory(),
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var formatOption = CliOutput.CreateFormatOption();
 
 		var command = new Command("catalog-stop", "Stop a running capability catalog pass");
 		command.Arguments.Add(workspaceArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(formatOption);
 
 		command.SetAction(async (parseResult, cancellationToken) =>
@@ -287,16 +283,15 @@ internal static class CatalogCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				var workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 
-				if (!WayfinderRuntime.DatabaseExists(dbPath))
+				if (!WayfinderRuntime.StorageExists(workspace, storageSelection))
 				{
 					throw new InvalidOperationException($"catalog stop: no running catalog pass for {workspace}");
 				}
 
-				using var store = WayfinderRuntime.OpenSqliteStore(dbPath, ftsEnabled: true);
-				var catalogStore = new SqliteCatalogStore(store);
-				var (task, found) = await catalogStore.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: false);
+				var (task, found) = await bundle.Catalog.ReadCatalogTaskAsync(workspace, cancellationToken).ConfigureAwait(false);
 
 				if (!found || task is null ||
 					(!string.Equals(task.State, CatalogTaskState.Running, StringComparison.Ordinal) &&
@@ -315,7 +310,7 @@ internal static class CatalogCommand
 					Failure = stopped ? "catalog process stopped" : "catalog process was not running",
 				};
 
-				await catalogStore.WriteCatalogTaskAsync(updated, cancellationToken).ConfigureAwait(false);
+				await bundle.Catalog.WriteCatalogTaskAsync(updated, cancellationToken).ConfigureAwait(false);
 
 				var payload = new CatalogStopCommandOutput(workspace, CatalogTaskState.Interrupted, stopped);
 				CliOutput.Render(

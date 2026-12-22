@@ -213,7 +213,7 @@ internal static class CliOutput
 	public static Option<string?> CreateDatabaseOption() =>
 		new("--database", "--db")
 		{
-			Description = "Path to the SQLite graph database",
+			Description = "Path to the graph database file",
 		};
 
 	public static Option<string> CreateFormatOption() =>

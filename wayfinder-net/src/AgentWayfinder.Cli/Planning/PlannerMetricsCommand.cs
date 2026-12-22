@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text;
 using AgentWayfinder.Cli.Infrastructure;
 using AgentWayfinder.Core.Planning;
-using AgentWayfinder.Core.Storage.Sqlite;
 
 namespace AgentWayfinder.Cli.Planning;
 
@@ -18,7 +17,7 @@ internal static class PlannerMetricsCommand
 			Description = "Workspace directory owning the metrics database",
 			DefaultValueFactory = _ => Directory.GetCurrentDirectory(),
 		};
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var dayOption = new Option<string?>("--day")
 		{
 			Description = "UTC day in YYYY-MM-DD format",
@@ -41,7 +40,7 @@ internal static class PlannerMetricsCommand
 
 		var command = new Command("planner-metrics", "Show local Copilot and Claude planner metrics");
 		command.Arguments.Add(workspaceArg);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(dayOption);
 		command.Options.Add(monthOption);
 		command.Options.Add(providerOption);
@@ -55,7 +54,7 @@ internal static class PlannerMetricsCommand
 			{
 				var format = CliOutput.ParseFormat(parseResult.GetValue(formatOption));
 				var workspace = Path.GetFullPath(parseResult.GetValue(workspaceArg) ?? Directory.GetCurrentDirectory());
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
+				var storageSelection = storageOptions.Bind(parseResult);
 				var dayValue = parseResult.GetValue(dayOption)?.Trim() ?? string.Empty;
 				var monthValue = parseResult.GetValue(monthOption)?.Trim() ?? string.Empty;
 				var rawProvider = (parseResult.GetValue(providerOption) ?? "all").Trim();
@@ -111,7 +110,7 @@ internal static class PlannerMetricsCommand
 
 				CopilotMetricsSectionDto? copilotSection = null;
 				ClaudeMetricsSectionDto? claudeSection = null;
-				if (!WayfinderRuntime.DatabaseExists(dbPath))
+				if (!WayfinderRuntime.StorageExists(workspace, storageSelection, requireWorkspace: false))
 				{
 					if (provider is "all" or PlannerProviderNames.Copilot)
 					{
@@ -124,22 +123,21 @@ internal static class PlannerMetricsCommand
 				}
 				else
 				{
-					using var store = WayfinderRuntime.OpenSqliteStore(dbPath, ftsEnabled: true);
-					var plannerStore = new SqlitePlannerStore(store);
+					await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: false);
 
 					if (provider is "all" or PlannerProviderNames.Copilot)
 					{
 						var copilotMetrics = dayFilter.HasValue
-							? await plannerStore.ReadCopilotPlannerDailyMetricsAsync(dayFilter.Value, cancellationToken).ConfigureAwait(false)
-							: await plannerStore.ReadCopilotPlannerMonthlyMetricsAsync(monthFilter!.Value, cancellationToken).ConfigureAwait(false);
+							? await bundle.PlannerMetrics.ReadCopilotPlannerDailyMetricsAsync(dayFilter.Value, cancellationToken).ConfigureAwait(false)
+							: await bundle.PlannerMetrics.ReadCopilotPlannerMonthlyMetricsAsync(monthFilter!.Value, cancellationToken).ConfigureAwait(false);
 						copilotSection = new CopilotMetricsSectionDto(copilotMetrics, SummarizeCopilot(copilotMetrics));
 					}
 
 					if (provider is "all" or PlannerProviderNames.Claude)
 					{
 						var claudeMetrics = dayFilter.HasValue
-							? await plannerStore.ReadClaudePlannerDailyMetricsAsync(dayFilter.Value, cancellationToken).ConfigureAwait(false)
-							: await plannerStore.ReadClaudePlannerMonthlyMetricsAsync(monthFilter!.Value, cancellationToken).ConfigureAwait(false);
+							? await bundle.PlannerMetrics.ReadClaudePlannerDailyMetricsAsync(dayFilter.Value, cancellationToken).ConfigureAwait(false)
+							: await bundle.PlannerMetrics.ReadClaudePlannerMonthlyMetricsAsync(monthFilter!.Value, cancellationToken).ConfigureAwait(false);
 						claudeSection = new ClaudeMetricsSectionDto(claudeMetrics, SummarizeClaude(claudeMetrics));
 					}
 				}

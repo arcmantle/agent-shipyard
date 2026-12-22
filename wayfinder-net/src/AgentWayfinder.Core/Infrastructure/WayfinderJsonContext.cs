@@ -35,6 +35,7 @@ namespace AgentWayfinder.Core.Infrastructure;
 [JsonSerializable(typeof(SpendingConfig))]
 [JsonSerializable(typeof(CopilotSpendingConfig))]
 [JsonSerializable(typeof(ClaudeSpendingConfig))]
+[JsonSerializable(typeof(StorageConfig))]
 [JsonSerializable(typeof(CatalogEntry))]
 [JsonSerializable(typeof(CatalogTask))]
 [JsonSerializable(typeof(CatalogEmbedding))]

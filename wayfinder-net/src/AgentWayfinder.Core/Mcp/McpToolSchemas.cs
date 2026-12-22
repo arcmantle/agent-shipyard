@@ -37,8 +37,11 @@ internal static class McpToolSchemas
 					["diagnostics"] = BooleanSchema("Include generated SQL and parameters."),
 					["maxDepth"] = IntegerSchema("Maximum relationship traversal depth.", minimum: 0),
 					["maxNodes"] = IntegerSchema("Maximum number of traversed nodes.", minimum: 1),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = ["question"],
 				AdditionalProperties = false,
@@ -58,8 +61,11 @@ internal static class McpToolSchemas
 					["diagnostics"] = BooleanSchema("Include generated SQL and parameters."),
 					["maxDepth"] = IntegerSchema("Maximum relationship traversal depth.", minimum: 0),
 					["maxNodes"] = IntegerSchema("Maximum number of traversed nodes.", minimum: 1),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = ["query"],
 				AdditionalProperties = false,
@@ -82,8 +88,11 @@ internal static class McpToolSchemas
 					["maxNodes"] = IntegerSchema("Maximum number of traversed nodes.", minimum: 1),
 					["projects"] = StringArraySchema("Optional project scope IDs."),
 					["relations"] = StringArraySchema("Optional allowed relationship kinds."),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = hasDefaultWorkspace ? ["source", "target"] : ["workspace", "source", "target"],
 				AdditionalProperties = false,
@@ -100,8 +109,11 @@ internal static class McpToolSchemas
 				{
 					["workspace"] = OptionalWorkspaceSchema("Absolute or relative workspace path."),
 					["node"] = RequiredStringSchema("Exact node ID, qualified name, or unambiguous lookup text."),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = hasDefaultWorkspace ? ["node"] : ["workspace", "node"],
 				AdditionalProperties = false,
@@ -110,17 +122,20 @@ internal static class McpToolSchemas
 	private static McpToolDefinition BuildIndexTool() =>
 		new(
 			IndexTool,
-			"Index a workspace into a published local SQLite code graph.",
+			"Index a workspace into a published code graph.",
 			new McpJsonSchema
 			{
 				Type = "object",
 				Properties = new Dictionary<string, McpJsonSchema>(StringComparer.Ordinal)
 				{
 					["workspace"] = OptionalWorkspaceSchema("Workspace directory to index; defaults to the configured workspace or current directory."),
-					["fts"] = BooleanSchema("Enable contentless FTS5 node lexical index (default true)."),
+					["fts"] = BooleanSchema("Enable node lexical full-text index (default true)."),
 					["retainCatalogUnits"] = BooleanSchema("Retain extracted catalog units for cataloging."),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = [],
 				AdditionalProperties = false,
@@ -138,8 +153,11 @@ internal static class McpToolSchemas
 					["workspace"] = OptionalWorkspaceSchema("Absolute or relative workspace path."),
 					["nodeKinds"] = StringArraySchema("Optional node kind filters."),
 					["relations"] = StringArraySchema("Optional edge relation filters."),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = hasDefaultWorkspace ? [] : ["workspace"],
 				AdditionalProperties = false,
@@ -155,8 +173,11 @@ internal static class McpToolSchemas
 				Properties = new Dictionary<string, McpJsonSchema>(StringComparer.Ordinal)
 				{
 					["workspace"] = OptionalWorkspaceSchema("Workspace path; defaults to the configured workspace or current directory."),
+					["storage"] = StorageSchema(),
 					["database"] = DatabaseSchema(),
 					["db"] = DatabaseSchema(),
+					["connectionString"] = ConnectionStringSchema(),
+					["schema"] = SchemaNameSchema(),
 				},
 				Required = [],
 				AdditionalProperties = false,
@@ -178,12 +199,36 @@ internal static class McpToolSchemas
 			Description = description,
 		};
 
+	private static McpJsonSchema StorageSchema() =>
+		new()
+		{
+			Type = "string",
+			MinLength = 1,
+			Description = "Optional storage provider (sqlite or postgres).",
+		};
+
 	private static McpJsonSchema DatabaseSchema() =>
 		new()
 		{
 			Type = "string",
 			MinLength = 1,
 			Description = "Optional SQLite database path.",
+		};
+
+	private static McpJsonSchema ConnectionStringSchema() =>
+		new()
+		{
+			Type = "string",
+			MinLength = 1,
+			Description = "Optional storage connection string.",
+		};
+
+	private static McpJsonSchema SchemaNameSchema() =>
+		new()
+		{
+			Type = "string",
+			MinLength = 1,
+			Description = "Optional storage schema name.",
 		};
 
 	private static McpJsonSchema BooleanSchema(string description) =>

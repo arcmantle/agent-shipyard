@@ -3,7 +3,9 @@ using System.Text;
 using AgentWayfinder.Core.Configuration;
 using AgentWayfinder.Core.Planning;
 using AgentWayfinder.Core.Storage;
-using AgentWayfinder.Core.Storage.Sqlite;
+using AgentWayfinder.Storage.Sqlite.Graph;
+using AgentWayfinder.Storage.Sqlite.Infrastructure;
+using AgentWayfinder.Storage.Sqlite.Planning;
 
 namespace AgentWayfinder.Tests.Planning;
 

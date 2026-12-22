@@ -30,7 +30,7 @@ internal static class PathCommand
 			DefaultValueFactory = _ => null,
 		};
 		var workspaceOption = CliOutput.CreateWorkspaceOption();
-		var dbOption = CliOutput.CreateDatabaseOption();
+		var storageOptions = CliStorageOptions.Create();
 		var undirectedOption = new Option<bool>("--undirected")
 		{
 			Description = "Allow undirected fallback when no directed path exists",
@@ -65,7 +65,7 @@ internal static class PathCommand
 		command.Arguments.Add(secondArg);
 		command.Arguments.Add(thirdArg);
 		command.Options.Add(workspaceOption);
-		command.Options.Add(dbOption);
+		storageOptions.AddTo(command);
 		command.Options.Add(undirectedOption);
 		command.Options.Add(maxDepthOption);
 		command.Options.Add(maxNodesOption);
@@ -113,12 +113,12 @@ internal static class PathCommand
 				var projectIds = parseResult.GetValue(projectOption) ?? [];
 				var relations = parseResult.GetValue(relationOption) ?? [];
 
-				var dbPath = WayfinderRuntime.ResolveDatabasePath(workspace, parseResult.GetValue(dbOption), ensureDirectory: false);
-				using var store = WayfinderRuntime.OpenExistingSqliteStore(dbPath, workspace, ftsEnabled: true);
-				var snapshot = await store.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
+				var storageSelection = storageOptions.Bind(parseResult);
+				await using var bundle = WayfinderRuntime.OpenStorage(workspace, storageSelection, ftsEnabled: true, requireExisting: true);
+				var snapshot = await bundle.Graph.OpenSnapshotAsync(new OpenSnapshotRequest(workspace), cancellationToken).ConfigureAwait(false);
 
 				var pathResult = await GraphPathFinder.FindPathAsync(
-					store,
+					bundle.Graph,
 					snapshot,
 					new PathRequest
 					{
