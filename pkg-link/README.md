@@ -73,6 +73,10 @@ pkg-link unlink --all
 
 State is stored in `~/.config/pkg-link/links.json` (override with `PKG_LINK_STATE`).
 
+## AI Agent Skill
+
+For AI coding agents, copy or symlink [`pkg-link/skills/pkg-link/SKILL.md`](./skills/pkg-link/SKILL.md) into your skills folder (for example `~/.agents/skills/pkg-link`).
+
 ## Releasing
 
 `.github/workflows/pkg-link-release.yml` validates, tests, packs, and publishes `@arcmantle/pkg-link` to npm using OIDC Trusted Publishing (`id-token: write` + `npm publish --provenance --access public`).
