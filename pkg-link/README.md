@@ -15,17 +15,26 @@ bun link
 
 ## Usage
 
-Run from anywhere using `--from` and `--to`, or from inside a library folder (for example `theme-studio/js` or a workspace root):
+Register short names for your libraries and apps once:
 
 ```bash
-# Link from any working directory
-pkg-link link --from /path/to/theme-studio/js --to /path/to/my-app
+pkg-link register theme-studio /path/to/theme-studio/js
+pkg-link register devops /path/to/eye-share-devops-net/client
+pkg-link aliases              # list registered names
+pkg-link unregister devops    # remove a registered name
+```
+
+Then run from anywhere using registered names or paths:
+
+```bash
+# Link using registered names (or full paths)
+pkg-link link --from theme-studio --to devops
 
 # Or from inside the library folder
 pkg-link link ../my-app
 
 # Link a specific package before the app lists it in package.json
-pkg-link link --from /path/to/lib --to /path/to/my-app --pkg @arcmantle/theme-studio
+pkg-link link --from theme-studio --to devops --pkg @arcmantle/theme-studio
 
 # Check watcher status and numbered active links
 pkg-link status

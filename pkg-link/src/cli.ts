@@ -6,8 +6,12 @@ import { fileURLToPath } from "node:url";
 import { inspectLinks, linkApp, relinkApps, unlinkAll, unlinkBySelector } from "./linker.js";
 import {
 	getWatchLogPath,
+	listAliases,
 	readActiveWatchers,
 	readLinkState,
+	registerAlias,
+	resolveAliasOrPath,
+	unregisterAlias,
 	unregisterWatcher
 } from "./state.js";
 import { watchLinks } from "./watch.js";
@@ -15,18 +19,21 @@ import { watchLinks } from "./watch.js";
 const HELP_TEXT = `pkg-link — Link local npm packages into consuming apps without Git diffs.
 
 Usage:
-  pkg-link link [--from <lib-dir>] (--to <app-dir> | <app-dir>) [--pkg <name>...]
-  pkg-link unlink <index | pkg-name | app-dir> [--from <lib-dir>]
-  pkg-link unlink --to <app-dir> [--from <lib-dir>]
-  pkg-link unlink --all [--from <lib-dir>]
-  pkg-link relink [--from <lib-dir>] [--all]
-  pkg-link watch [--from <lib-dir>] [--interval <ms>] [--foreground]
-  pkg-link watch stop [--from <lib-dir>]
-  pkg-link status [--from <lib-dir>] [--all]
+  pkg-link register <name> [dir]
+  pkg-link unregister <name>
+  pkg-link aliases
+  pkg-link link [--from <lib|name>] (--to <app|name> | <app|name>) [--pkg <name>...]
+  pkg-link unlink <index | pkg-name | alias | app-dir> [--from <lib|name>]
+  pkg-link unlink --to <app|name> [--from <lib|name>]
+  pkg-link unlink --all [--from <lib|name>]
+  pkg-link relink [--from <lib|name>] [--all]
+  pkg-link watch [--from <lib|name>] [--interval <ms>] [--foreground]
+  pkg-link watch stop [--from <lib|name>]
+  pkg-link status [--from <lib|name>] [--all]
 
 Options:
-  --from <dir>       Library directory (defaults to current working directory)
-  --to <dir>         Target app directory (alternative to positional <app-dir>)
+  --from <dir|name>  Library directory or registered name (defaults to cwd)
+  --to <dir|name>    Target app directory or registered name
   --pkg <name>       Specific package name to link (repeatable)
   --interval <ms>    Poll interval for watch mode (default: 1500)
   -f, --foreground   Run watch in the foreground instead of detached background
@@ -137,15 +144,55 @@ function run(): void {
 	}
 
 	const invocationCwd = process.env["INIT_CWD"] || process.cwd();
-	const libDir = resolve(invocationCwd, args.fromDir ?? ".");
+	const libDir = args.fromDir ? resolveAliasOrPath(args.fromDir, invocationCwd) : resolve(invocationCwd);
 
 	switch (args.command) {
+		case "register": {
+			const name = args.positional[0];
+			if (!name) {
+				const aliases = listAliases();
+				const entries = Object.entries(aliases).sort(([a], [b]) => a.localeCompare(b));
+				if (entries.length === 0) {
+					console.log("No registered names. Use: pkg-link register <name> [dir]");
+					return;
+				}
+				for (const [alias, dir] of entries) {
+					console.log(`${alias} -> ${dir}`);
+				}
+				return;
+			}
+			const dirArg = args.positional[1] ?? ".";
+			const resolved = registerAlias(name, resolve(invocationCwd, dirArg));
+			console.log(`Registered "${name}" -> ${resolved}`);
+			break;
+		}
+		case "unregister": {
+			const name = args.positional[0];
+			if (!name) {
+				throw new Error("Usage: pkg-link unregister <name>");
+			}
+			const removed = unregisterAlias(name);
+			console.log(removed ? `Unregistered "${name}"` : `Alias "${name}" is not registered.`);
+			break;
+		}
+		case "aliases": {
+			const aliases = listAliases();
+			const entries = Object.entries(aliases).sort(([a], [b]) => a.localeCompare(b));
+			if (entries.length === 0) {
+				console.log("No registered names.");
+				return;
+			}
+			for (const [alias, dir] of entries) {
+				console.log(`${alias} -> ${dir}`);
+			}
+			break;
+		}
 		case "link": {
 			const targetArg = resolveTargetAppArg(
 				args,
-				"Usage: pkg-link link [--from <lib-dir>] (--to <app-dir> | <app-dir>) [--pkg <name>...]"
+				"Usage: pkg-link link [--from <lib|name>] (--to <app|name> | <app|name>) [--pkg <name>...]"
 			);
-			const appDir = resolve(invocationCwd, targetArg);
+			const appDir = resolveAliasOrPath(targetArg, invocationCwd);
 			const linked = linkApp(libDir, appDir, {
 				packages: args.packages.length > 0 ? args.packages : undefined
 			});
@@ -323,6 +370,15 @@ function run(): void {
 				statusMap.set(`${item.libDir}\0${item.appDir}\0${item.packageName}`, item.status);
 			}
 
+			const aliasesByPath = new Map<string, string>();
+			for (const [name, dir] of Object.entries(state.aliases ?? {})) {
+				aliasesByPath.set(resolve(dir), name);
+			}
+			const formatDir = (dir: string) => {
+				const alias = aliasesByPath.get(resolve(dir));
+				return alias ? `${alias} (${dir})` : dir;
+			};
+
 			console.log("Links:");
 			for (let i = 0; i < records.length; i++) {
 				const record = records[i]!;
@@ -333,8 +389,8 @@ function run(): void {
 					})
 					.join(", ");
 				console.log(`  ${i + 1}. ${pkgLabels}`);
-				console.log(`     from: ${record.libDir}`);
-				console.log(`     to:   ${record.appDir}`);
+				console.log(`     from: ${formatDir(record.libDir)}`);
+				console.log(`     to:   ${formatDir(record.appDir)}`);
 			}
 			break;
 		}

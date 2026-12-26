@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -11,6 +11,7 @@ export interface LinkRecord {
 export interface LinkStateFile {
 	version: 1;
 	links: LinkRecord[];
+	aliases?: Record<string, string>;
 }
 
 export interface WatchProcessInfo {
@@ -102,11 +103,19 @@ export function getDefaultStatePath(): string {
 
 export function readLinkState(statePath = getDefaultStatePath()): LinkStateFile {
 	if (!existsSync(statePath)) {
-		return { version: 1, links: [] };
+		return { version: 1, links: [], aliases: {} };
 	}
 	try {
 		const parsed = JSON.parse(readFileSync(statePath, "utf8")) as Partial<LinkStateFile>;
 		if (parsed && Array.isArray(parsed.links)) {
+			const aliases: Record<string, string> = {};
+			if (parsed.aliases && typeof parsed.aliases === "object" && !Array.isArray(parsed.aliases)) {
+				for (const [key, value] of Object.entries(parsed.aliases)) {
+					if (typeof key === "string" && typeof value === "string") {
+						aliases[key] = value;
+					}
+				}
+			}
 			return {
 				version: 1,
 				links: parsed.links.filter(
@@ -115,18 +124,24 @@ export function readLinkState(statePath = getDefaultStatePath()): LinkStateFile 
 						typeof entry.libDir === "string" &&
 						typeof entry.appDir === "string" &&
 						Array.isArray(entry.packages)
-				)
+				),
+				aliases
 			};
 		}
 	} catch {
 		// Treat corrupt state as empty.
 	}
-	return { version: 1, links: [] };
+	return { version: 1, links: [], aliases: {} };
 }
 
 export function writeLinkState(state: LinkStateFile, statePath = getDefaultStatePath()): void {
 	mkdirSync(dirname(statePath), { recursive: true });
-	writeFileSync(statePath, `${JSON.stringify(state, null, "\t")}\n`, "utf8");
+	const normalized: LinkStateFile = {
+		version: 1,
+		links: state.links,
+		...(state.aliases && Object.keys(state.aliases).length > 0 ? { aliases: state.aliases } : {})
+	};
+	writeFileSync(statePath, `${JSON.stringify(normalized, null, "\t")}\n`, "utf8");
 }
 
 export function upsertLinkRecord(
@@ -144,7 +159,7 @@ export function upsertLinkRecord(
 		appDir,
 		packages: [...new Set(record.packages)].sort()
 	});
-	writeLinkState({ version: 1, links: filtered }, statePath);
+	writeLinkState({ version: 1, links: filtered, aliases: state.aliases }, statePath);
 }
 
 export function removeLinkRecord(
@@ -159,6 +174,56 @@ export function removeLinkRecord(
 		(entry) => resolve(entry.libDir) !== resolvedLib || resolve(entry.appDir) !== resolvedApp
 	);
 	if (filtered.length !== state.links.length) {
-		writeLinkState({ version: 1, links: filtered }, statePath);
+		writeLinkState({ version: 1, links: filtered, aliases: state.aliases }, statePath);
 	}
+}
+
+const VALID_ALIAS_REGEX = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+export function registerAlias(
+	name: string,
+	targetDir: string,
+	statePath = getDefaultStatePath()
+): string {
+	const trimmed = name.trim();
+	if (!VALID_ALIAS_REGEX.test(trimmed)) {
+		throw new Error(
+			`Invalid alias name "${name}". Use letters, numbers, '.', '_', or '-' starting with a letter or number.`
+		);
+	}
+	const resolvedTarget = resolve(targetDir);
+	if (!existsSync(resolvedTarget) || !statSync(resolvedTarget).isDirectory()) {
+		throw new Error(`Directory does not exist: ${resolvedTarget}`);
+	}
+	const state = readLinkState(statePath);
+	const aliases = { ...(state.aliases ?? {}), [trimmed]: resolvedTarget };
+	writeLinkState({ version: 1, links: state.links, aliases }, statePath);
+	return resolvedTarget;
+}
+
+export function unregisterAlias(name: string, statePath = getDefaultStatePath()): boolean {
+	const state = readLinkState(statePath);
+	const aliases = { ...(state.aliases ?? {}) };
+	if (!(name in aliases)) {
+		return false;
+	}
+	delete aliases[name];
+	writeLinkState({ version: 1, links: state.links, aliases }, statePath);
+	return true;
+}
+
+export function listAliases(statePath = getDefaultStatePath()): Record<string, string> {
+	return { ...(readLinkState(statePath).aliases ?? {}) };
+}
+
+export function resolveAliasOrPath(
+	input: string,
+	cwd = process.cwd(),
+	statePath = getDefaultStatePath()
+): string {
+	const aliases = readLinkState(statePath).aliases ?? {};
+	if (Object.prototype.hasOwnProperty.call(aliases, input)) {
+		return aliases[input]!;
+	}
+	return resolve(cwd, input);
 }

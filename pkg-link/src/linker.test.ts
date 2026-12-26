@@ -304,4 +304,64 @@ describe("pkg-link", () => {
 			}
 		}
 	});
+
+	it("registers named aliases and links, inspects, and unlinks using those names", () => {
+		const root = makeTempDir("pkg-link-aliases-");
+		const statePath = join(root, "links.json");
+		const libDir = join(root, "theme-studio-js");
+		const appDir = join(root, "devops-client");
+		const unrelatedCwd = makeTempDir("pkg-link-alias-cwd-");
+
+		writeJson(join(libDir, "package.json"), { name: "@arcmantle/theme-studio" });
+		writeFileSync(join(libDir, "marker.txt"), "alias-local", "utf8");
+
+		writeJson(join(appDir, "package.json"), {
+			name: "devops-client",
+			dependencies: { "@arcmantle/theme-studio": "^0.4.0" }
+		});
+		const pkgDir = join(appDir, "node_modules", "@arcmantle", "theme-studio");
+		mkdirSync(pkgDir, { recursive: true });
+		writeFileSync(join(pkgDir, "marker.txt"), "alias-published", "utf8");
+
+		const cliPath = join(dirname(fileURLToPath(import.meta.url)), "cli.js");
+		const env = { ...process.env, PKG_LINK_STATE: statePath };
+
+		execFileSync(process.execPath, [cliPath, "register", "theme-studio", libDir], { cwd: unrelatedCwd, env });
+		execFileSync(process.execPath, [cliPath, "register", "devops", appDir], { cwd: unrelatedCwd, env });
+
+		const aliasesOut = execFileSync(process.execPath, [cliPath, "aliases"], {
+			cwd: unrelatedCwd,
+			env,
+			encoding: "utf8"
+		});
+		assert.match(aliasesOut, /theme-studio -> /);
+		assert.match(aliasesOut, /devops -> /);
+
+		execFileSync(process.execPath, [cliPath, "link", "--from", "theme-studio", "--to", "devops"], {
+			cwd: unrelatedCwd,
+			env
+		});
+		assert.equal(lstatSync(pkgDir).isSymbolicLink(), true);
+		assert.equal(readFileSync(join(pkgDir, "marker.txt"), "utf8"), "alias-local");
+
+		const statusOut = execFileSync(process.execPath, [cliPath, "status"], {
+			cwd: unrelatedCwd,
+			env,
+			encoding: "utf8"
+		});
+		assert.match(statusOut, /from: theme-studio \(/);
+		assert.match(statusOut, /to:\s+devops \(/);
+
+		execFileSync(process.execPath, [cliPath, "unlink", "devops"], { cwd: unrelatedCwd, env });
+		assert.equal(lstatSync(pkgDir).isSymbolicLink(), false);
+		assert.equal(readFileSync(join(pkgDir, "marker.txt"), "utf8"), "alias-published");
+
+		execFileSync(process.execPath, [cliPath, "unregister", "devops"], { cwd: unrelatedCwd, env });
+		const afterUnregister = execFileSync(process.execPath, [cliPath, "aliases"], {
+			cwd: unrelatedCwd,
+			env,
+			encoding: "utf8"
+		});
+		assert.doesNotMatch(afterUnregister, /devops -> /);
+	});
 });

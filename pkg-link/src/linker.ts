@@ -14,6 +14,7 @@ import {
 	getDefaultStatePath,
 	readLinkState,
 	removeLinkRecord,
+	resolveAliasOrPath,
 	upsertLinkRecord,
 	type LinkRecord
 } from "./state.js";
@@ -270,9 +271,9 @@ export function unlinkBySelector(
 		}));
 	}
 
-	// 3. App directory match (without needing `--from`)
-	const resolvedApp = resolve(options.cwd ?? process.cwd(), selector);
-	const byApp = scoped.filter((record) => resolve(record.appDir) === resolvedApp);
+	// 3. Alias or directory match (matches either appDir or libDir without needing `--from`)
+	const resolvedTarget = resolveAliasOrPath(selector, options.cwd ?? process.cwd(), statePath);
+	const byApp = scoped.filter((record) => resolve(record.appDir) === resolvedTarget);
 	if (byApp.length > 0) {
 		return byApp.map((record) => ({
 			libDir: record.libDir,
@@ -281,10 +282,19 @@ export function unlinkBySelector(
 		}));
 	}
 
+	const byLib = scoped.filter((record) => resolve(record.libDir) === resolvedTarget);
+	if (byLib.length > 0) {
+		return byLib.map((record) => ({
+			libDir: record.libDir,
+			appDir: record.appDir,
+			restored: unlinkApp(record.libDir, record.appDir, { statePath })
+		}));
+	}
+
 	// 4. Fallback to explicit `(libDir, appDir)` unlink if `--from` was supplied
 	if (filterLib) {
-		const restored = unlinkApp(filterLib, resolvedApp, { statePath });
-		return [{ libDir: filterLib, appDir: resolvedApp, restored }];
+		const restored = unlinkApp(filterLib, resolvedTarget, { statePath });
+		return [{ libDir: filterLib, appDir: resolvedTarget, restored }];
 	}
 
 	return [];
