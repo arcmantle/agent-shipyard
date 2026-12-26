@@ -364,4 +364,79 @@ describe("pkg-link", () => {
 		});
 		assert.doesNotMatch(afterUnregister, /devops -> /);
 	});
+
+	it("links a .NET library via MSBuild project extension targets, builds and runs with dotnet, and unlinks cleanly", () => {
+		const root = makeTempDir("pkg-link-dotnet-");
+		const statePath = join(root, "links.json");
+		const libDir = join(root, "lib");
+		const appDir = join(root, "app");
+
+		mkdirSync(join(libDir, "src", "Demo.LocalLib"), { recursive: true });
+		writeFileSync(
+			join(libDir, "src", "Demo.LocalLib", "Demo.LocalLib.csproj"),
+			`<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <PackageId>Demo.LocalLib</PackageId>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
+`,
+			"utf8"
+		);
+		writeFileSync(
+			join(libDir, "src", "Demo.LocalLib", "Greeting.cs"),
+			`namespace Demo.LocalLib;
+public static class Greeting
+{
+    public static string Value => "from-local-source";
+}
+`,
+			"utf8"
+		);
+
+		mkdirSync(appDir, { recursive: true });
+		const appCsprojPath = join(appDir, "Demo.App.csproj");
+		const originalAppCsproj = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Demo.LocalLib" Version="99.0.0-nonexistent" />
+  </ItemGroup>
+</Project>
+`;
+		writeFileSync(appCsprojPath, originalAppCsproj, "utf8");
+		writeFileSync(
+			join(appDir, "Program.cs"),
+			`System.Console.WriteLine(Demo.LocalLib.Greeting.Value);\n`,
+			"utf8"
+		);
+
+		const linked = linkApp(libDir, appDir, { statePath });
+		assert.deepEqual(linked, ["Demo.LocalLib"]);
+		assert.equal(readFileSync(appCsprojPath, "utf8"), originalAppCsproj);
+
+		const statuses = inspectLinks({ statePath });
+		assert.equal(statuses.length, 1);
+		assert.equal(statuses[0]?.kind, "dotnet");
+		assert.equal(statuses[0]?.status, "linked");
+
+		execFileSync("dotnet", ["build", appCsprojPath, "-nologo"], {
+			cwd: appDir,
+			encoding: "utf8"
+		});
+		const runOutput = execFileSync("dotnet", [join(appDir, "bin", "Debug", "net11.0", "Demo.App.dll")], {
+			cwd: appDir,
+			encoding: "utf8"
+		}).trim();
+		assert.equal(runOutput, "from-local-source");
+
+		const restored = unlinkApp(libDir, appDir, { statePath });
+		assert.deepEqual(restored, ["Demo.LocalLib"]);
+		assert.equal(existsSync(`${appCsprojPath}.user`), false);
+		assert.equal(inspectLinks({ statePath }).length, 0);
+	});
 });

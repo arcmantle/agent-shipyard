@@ -105,7 +105,14 @@ export function watchLinks(options: WatchLinksOptions = {}): LinkWatcherHandle {
 				if (item.status === "linked") {
 					continue;
 				}
-				if (item.status === "missing" && !existsSync(join(item.appDir, "node_modules"))) {
+				if (
+					item.kind === "npm" &&
+					item.status === "missing" &&
+					!existsSync(join(item.appDir, "node_modules"))
+				) {
+					continue;
+				}
+				if (item.kind === "dotnet" && !existsSync(item.appDir)) {
 					continue;
 				}
 				const key = `${item.libDir}\0${item.appDir}`;

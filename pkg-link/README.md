@@ -1,6 +1,9 @@
 # pkg-link
 
-Link local npm packages (single-package repos or pnpm/npm workspaces) into consuming apps without modifying `package.json` or lockfiles.
+Link local npm packages (single-package repos or pnpm/npm workspaces) and .NET / NuGet libraries (`.csproj`) into consuming apps without modifying Git-tracked files (`package.json`, lockfiles, `.csproj`, or `Directory.Packages.props`).
+
+- **npm**: Backs up `node_modules/<pkg>` to `.published-<pkg>`, symlinks to the local package, and clears `.vite`/`.vitest-cache`.
+- **.NET / NuGet**: Writes `<App>.csproj.user` (standard gitignored MSBuild user file, backing up any pre-existing `.csproj.user`) to swap `<PackageReference>` for `<ProjectReference>`, and invalidates `project.assets.json` so the next `dotnet build` / `dotnet watch` compiles your local C# project directly.
 
 ## Install Globally
 

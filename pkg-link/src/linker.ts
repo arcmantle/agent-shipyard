@@ -11,11 +11,18 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { discoverLibraryPackages, readJsonFile, type PackageManifest } from "./discover.js";
 import {
+	inspectDotnetPackageStatus,
+	isDotnetLibrary,
+	linkDotnetApp,
+	unlinkDotnetApp
+} from "./dotnet.js";
+import {
 	getDefaultStatePath,
 	readLinkState,
 	removeLinkRecord,
 	resolveAliasOrPath,
 	upsertLinkRecord,
+	type LinkKind,
 	type LinkRecord
 } from "./state.js";
 
@@ -33,6 +40,7 @@ export interface PackageLinkStatus {
 	libDir: string;
 	targetDir: string | null;
 	appDir: string;
+	kind: LinkKind;
 	status: "linked" | "overwritten" | "missing";
 }
 
@@ -139,14 +147,45 @@ function resolvePackagesToLink(
 	);
 }
 
+function detectLibraryKind(libDir: string): LinkKind {
+	if (existsSync(join(libDir, "pnpm-workspace.yaml")) || existsSync(join(libDir, "package.json"))) {
+		try {
+			discoverLibraryPackages(libDir);
+			return "npm";
+		} catch {
+			// Fall through to .NET check if root package.json is private without JS workspaces.
+		}
+	}
+	if (isDotnetLibrary(libDir)) {
+		return "dotnet";
+	}
+	return "npm";
+}
+
 /**
- * Links local packages from `libDir` into `appDir/node_modules`, backing up
- * any published copy so `unlinkApp` can restore it cleanly.
+ * Links local npm or .NET packages from `libDir` into `appDir` without
+ * modifying Git-tracked files in `appDir`.
  */
 export function linkApp(libDir: string, appDir: string, options: LinkOptions = {}): string[] {
 	const resolvedLib = resolve(libDir);
 	const resolvedApp = resolve(appDir);
 	const statePath = options.statePath ?? getDefaultStatePath();
+	const kind = detectLibraryKind(resolvedLib);
+
+	if (kind === "dotnet") {
+		const { linkedPackages } = linkDotnetApp(resolvedLib, resolvedApp, options.packages);
+		upsertLinkRecord(
+			{
+				libDir: resolvedLib,
+				appDir: resolvedApp,
+				packages: linkedPackages,
+				kind: "dotnet"
+			},
+			statePath
+		);
+		return linkedPackages;
+	}
+
 	const selected = resolvePackagesToLink(resolvedLib, resolvedApp, options.packages);
 	const linkedNames: string[] = [];
 
@@ -171,7 +210,8 @@ export function linkApp(libDir: string, appDir: string, options: LinkOptions = {
 		{
 			libDir: resolvedLib,
 			appDir: resolvedApp,
-			packages: linkedNames
+			packages: linkedNames,
+			kind: "npm"
 		},
 		statePath
 	);
@@ -180,13 +220,23 @@ export function linkApp(libDir: string, appDir: string, options: LinkOptions = {
 }
 
 /**
- * Removes local symlinks from `appDir/node_modules` and restores backed-up
- * published packages.
+ * Removes local links from `appDir` and restores published npm or NuGet packages.
  */
 export function unlinkApp(libDir: string, appDir: string, options: UnlinkOptions = {}): string[] {
 	const resolvedLib = resolve(libDir);
 	const resolvedApp = resolve(appDir);
 	const statePath = options.statePath ?? getDefaultStatePath();
+	const existingRecord = readLinkState(statePath).links.find(
+		(entry) => resolve(entry.libDir) === resolvedLib && resolve(entry.appDir) === resolvedApp
+	);
+	const kind: LinkKind = existingRecord?.kind ?? detectLibraryKind(resolvedLib);
+
+	if (kind === "dotnet") {
+		const restored = unlinkDotnetApp(resolvedLib, resolvedApp, existingRecord?.packages);
+		removeLinkRecord(resolvedLib, resolvedApp, statePath);
+		return restored;
+	}
+
 	const available = existsSync(resolvedLib) ? discoverLibraryPackages(resolvedLib) : new Map<string, string>();
 	const restoredNames: string[] = [];
 
@@ -354,6 +404,26 @@ export function inspectLinks(options: { libDir?: string; statePath?: string } = 
 		if (filterLib && resolve(record.libDir) !== filterLib) {
 			continue;
 		}
+		const kind: LinkKind = record.kind ?? "npm";
+		if (kind === "dotnet") {
+			for (const packageName of record.packages) {
+				const { targetDir, status } = inspectDotnetPackageStatus(
+					record.libDir,
+					record.appDir,
+					packageName
+				);
+				statuses.push({
+					packageName,
+					libDir: record.libDir,
+					targetDir,
+					appDir: record.appDir,
+					kind: "dotnet",
+					status
+				});
+			}
+			continue;
+		}
+
 		const available = getPackages(record.libDir);
 		for (const packageName of record.packages) {
 			const targetDir = available.get(packageName) ?? null;
@@ -371,6 +441,7 @@ export function inspectLinks(options: { libDir?: string; statePath?: string } = 
 				libDir: record.libDir,
 				targetDir,
 				appDir: record.appDir,
+				kind: "npm",
 				status
 			});
 		}

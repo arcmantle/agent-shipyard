@@ -2,10 +2,13 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+export type LinkKind = "npm" | "dotnet";
+
 export interface LinkRecord {
 	libDir: string;
 	appDir: string;
 	packages: string[];
+	kind?: LinkKind;
 }
 
 export interface LinkStateFile {
@@ -157,7 +160,8 @@ export function upsertLinkRecord(
 	filtered.push({
 		libDir,
 		appDir,
-		packages: [...new Set(record.packages)].sort()
+		packages: [...new Set(record.packages)].sort(),
+		...(record.kind ? { kind: record.kind } : {})
 	});
 	writeLinkState({ version: 1, links: filtered, aliases: state.aliases }, statePath);
 }
