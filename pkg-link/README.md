@@ -15,16 +15,19 @@ bun link
 
 ## Usage
 
-Run from a library folder (for example `theme-studio/js` or a workspace root):
+Run from anywhere using `--from` and `--to`, or from inside a library folder (for example `theme-studio/js` or a workspace root):
 
 ```bash
-# Link into an app (backs up installed copy, creates symlink, clears Vite/Vitest caches)
+# Link from any working directory
+pkg-link link --from /path/to/theme-studio/js --to /path/to/my-app
+
+# Or from inside the library folder
 pkg-link link ../my-app
 
 # Link a specific package before the app lists it in package.json
-pkg-link link ../my-app --pkg @arcmantle/theme-studio
+pkg-link link --from /path/to/lib --to /path/to/my-app --pkg @arcmantle/theme-studio
 
-# Check status across all remembered links
+# Check watcher status and numbered active links
 pkg-link status
 
 # Re-apply links after `pnpm install` in a consuming app
@@ -33,10 +36,10 @@ pkg-link relink
 # Watch linked apps and automatically relink whenever `pnpm install` overwrites them
 pkg-link watch
 
-# Restore the published package in an app
-pkg-link unlink ../my-app
-
-# Restore all remembered links
+# Unlink easily by status index, package name, app folder, or --all
+pkg-link unlink 1
+pkg-link unlink @arcmantle/theme-studio
+pkg-link unlink /path/to/my-app
 pkg-link unlink --all
 ```
 

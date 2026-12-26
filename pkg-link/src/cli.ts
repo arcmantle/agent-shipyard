@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import { resolve } from "node:path";
-import { inspectLinks, linkApp, relinkApps, unlinkAll, unlinkApp } from "./linker.js";
+import { inspectLinks, linkApp, relinkApps, unlinkAll, unlinkBySelector } from "./linker.js";
+import { readActiveWatchers, readLinkState } from "./state.js";
 import { watchLinks } from "./watch.js";
 
 const HELP_TEXT = `pkg-link — Link local npm packages into consuming apps without Git diffs.
 
 Usage:
-  pkg-link link <app-dir> [--from <lib-dir>] [--pkg <name>...]
-  pkg-link unlink <app-dir> [--from <lib-dir>]
+  pkg-link link [--from <lib-dir>] (--to <app-dir> | <app-dir>) [--pkg <name>...]
+  pkg-link unlink <index | pkg-name | app-dir> [--from <lib-dir>]
+  pkg-link unlink --to <app-dir> [--from <lib-dir>]
   pkg-link unlink --all [--from <lib-dir>]
   pkg-link relink [--from <lib-dir>] [--all]
   pkg-link watch [--from <lib-dir>] [--interval <ms>]
@@ -15,6 +17,7 @@ Usage:
 
 Options:
   --from <dir>       Library directory (defaults to current working directory)
+  --to <dir>         Target app directory (alternative to positional <app-dir>)
   --pkg <name>       Specific package name to link (repeatable)
   --interval <ms>    Poll interval for watch mode (default: 1500)
   --all              Apply to all remembered libraries
@@ -25,6 +28,7 @@ interface ParsedArgs {
 	command: string | undefined;
 	positional: string[];
 	fromDir?: string;
+	toDir?: string;
 	intervalMs?: number;
 	packages: string[];
 	all: boolean;
@@ -40,41 +44,75 @@ function parseArgs(argv: string[]): ParsedArgs {
 		help: false
 	};
 
+	const readOptionValue = (
+		flag: string,
+		inlineValue: string | undefined,
+		index: number
+	): { value: string; nextIndex: number } => {
+		if (inlineValue !== undefined) {
+			if (!inlineValue) {
+				throw new Error(`Missing value for ${flag}.`);
+			}
+			return { value: inlineValue, nextIndex: index };
+		}
+		const next = argv[index + 1];
+		if (!next) {
+			throw new Error(`Missing value for ${flag}.`);
+		}
+		return { value: next, nextIndex: index + 1 };
+	};
+
 	for (let i = 0; i < argv.length; i++) {
-		const arg = argv[i]!;
+		const raw = argv[i]!;
+		const eqIndex = raw.startsWith("--") ? raw.indexOf("=") : -1;
+		const arg = eqIndex !== -1 ? raw.slice(0, eqIndex) : raw;
+		const inlineValue = eqIndex !== -1 ? raw.slice(eqIndex + 1) : undefined;
+
 		if (arg === "-h" || arg === "--help") {
 			parsed.help = true;
 		} else if (arg === "--all") {
 			parsed.all = true;
 		} else if (arg === "--from") {
-			const next = argv[++i];
-			if (!next) {
-				throw new Error("Missing value for --from.");
-			}
-			parsed.fromDir = next;
+			const result = readOptionValue("--from", inlineValue, i);
+			parsed.fromDir = result.value;
+			i = result.nextIndex;
+		} else if (arg === "--to") {
+			const result = readOptionValue("--to", inlineValue, i);
+			parsed.toDir = result.value;
+			i = result.nextIndex;
 		} else if (arg === "--pkg") {
-			const next = argv[++i];
-			if (!next) {
-				throw new Error("Missing value for --pkg.");
-			}
-			parsed.packages.push(next);
+			const result = readOptionValue("--pkg", inlineValue, i);
+			parsed.packages.push(result.value);
+			i = result.nextIndex;
 		} else if (arg === "--interval") {
-			const next = argv[++i];
-			const value = next ? Number(next) : Number.NaN;
+			const result = readOptionValue("--interval", inlineValue, i);
+			const value = Number(result.value);
 			if (!Number.isFinite(value) || value < 100) {
 				throw new Error("Invalid value for --interval (must be >= 100 ms).");
 			}
 			parsed.intervalMs = value;
+			i = result.nextIndex;
 		} else if (arg.startsWith("-")) {
 			throw new Error(`Unknown option: ${arg}`);
 		} else if (!parsed.command) {
 			parsed.command = arg;
 		} else {
-			parsed.positional.push(arg);
+			parsed.positional.push(raw);
 		}
 	}
 
 	return parsed;
+}
+
+function resolveTargetAppArg(args: ParsedArgs, usage: string): string {
+	if (args.toDir && args.positional[0]) {
+		throw new Error("Specify either --to <app-dir> or a positional <app-dir>, not both.");
+	}
+	const targetArg = args.toDir ?? args.positional[0];
+	if (!targetArg) {
+		throw new Error(usage);
+	}
+	return targetArg;
 }
 
 function run(): void {
@@ -89,10 +127,10 @@ function run(): void {
 
 	switch (args.command) {
 		case "link": {
-			const targetArg = args.positional[0];
-			if (!targetArg) {
-				throw new Error("Usage: pkg-link link <app-dir> [--from <lib-dir>] [--pkg <name>...]");
-			}
+			const targetArg = resolveTargetAppArg(
+				args,
+				"Usage: pkg-link link [--from <lib-dir>] (--to <app-dir> | <app-dir>) [--pkg <name>...]"
+			);
 			const appDir = resolve(invocationCwd, targetArg);
 			const linked = linkApp(libDir, appDir, {
 				packages: args.packages.length > 0 ? args.packages : undefined
@@ -116,17 +154,25 @@ function run(): void {
 				}
 				return;
 			}
-			const targetArg = args.positional[0];
-			if (!targetArg) {
-				throw new Error("Usage: pkg-link unlink <app-dir> [--from <lib-dir>]  or  pkg-link unlink --all");
-			}
-			const appDir = resolve(invocationCwd, targetArg);
-			const restored = unlinkApp(libDir, appDir);
-			console.log(
-				restored.length > 0
-					? `Restored ${restored.join(", ")} in ${appDir}`
-					: `Nothing was linked in ${appDir}`
+			const selector = resolveTargetAppArg(
+				args,
+				"Usage: pkg-link unlink <index | pkg-name | app-dir> [--from <lib-dir>]  or  pkg-link unlink --all"
 			);
+			const results = unlinkBySelector(selector, {
+				libDir: args.fromDir ? libDir : undefined,
+				cwd: invocationCwd
+			});
+			if (results.length === 0) {
+				console.log(`Nothing was linked matching "${selector}".`);
+				return;
+			}
+			for (const item of results) {
+				console.log(
+					item.restored.length > 0
+						? `Restored ${item.restored.join(", ")} in ${item.appDir}`
+						: `Cleaned link record for ${item.appDir}`
+				);
+			}
 			break;
 		}
 		case "relink": {
@@ -170,13 +216,45 @@ function run(): void {
 			break;
 		}
 		case "status": {
-			const statuses = inspectLinks({ libDir: args.all ? undefined : (args.fromDir ? libDir : undefined) });
-			if (statuses.length === 0) {
-				console.log("No active links recorded.");
+			const filterLib = args.all ? undefined : (args.fromDir ? libDir : undefined);
+			const watchers = readActiveWatchers();
+			if (watchers.length === 0) {
+				console.log("Watch: not running");
+			} else {
+				for (const watcher of watchers) {
+					console.log(
+						`Watch: running (PID ${watcher.pid}, scope: ${watcher.libDir ?? "all"})`
+					);
+				}
+			}
+
+			const state = readLinkState();
+			const records = filterLib
+				? state.links.filter((record) => resolve(record.libDir) === filterLib)
+				: state.links;
+			if (records.length === 0) {
+				console.log("Links: none");
 				return;
 			}
+
+			const statuses = inspectLinks({ libDir: filterLib });
+			const statusMap = new Map<string, string>();
 			for (const item of statuses) {
-				console.log(`[${item.status}] ${item.packageName}  (${item.libDir} -> ${item.appDir})`);
+				statusMap.set(`${item.libDir}\0${item.appDir}\0${item.packageName}`, item.status);
+			}
+
+			console.log("Links:");
+			for (let i = 0; i < records.length; i++) {
+				const record = records[i]!;
+				const pkgLabels = record.packages
+					.map((pkg) => {
+						const st = statusMap.get(`${record.libDir}\0${record.appDir}\0${pkg}`) ?? "missing";
+						return `[${st}] ${pkg}`;
+					})
+					.join(", ");
+				console.log(`  ${i + 1}. ${pkgLabels}`);
+				console.log(`     from: ${record.libDir}`);
+				console.log(`     to:   ${record.appDir}`);
 			}
 			break;
 		}

@@ -229,6 +229,67 @@ export function unlinkAll(options: { libDir?: string; statePath?: string } = {})
 	return results;
 }
 
+/**
+ * Unlinks remembered entries matching a 1-based status index, a package name,
+ * or an app directory path (without requiring `--from`).
+ */
+export function unlinkBySelector(
+	selector: string,
+	options: { libDir?: string; cwd?: string; statePath?: string } = {}
+): Array<{ libDir: string; appDir: string; restored: string[] }> {
+	const statePath = options.statePath ?? getDefaultStatePath();
+	const filterLib = options.libDir ? resolve(options.libDir) : null;
+	const state = readLinkState(statePath);
+	const scoped = filterLib
+		? state.links.filter((record) => resolve(record.libDir) === filterLib)
+		: state.links;
+
+	// 1. 1-based index from `pkg-link status` (e.g. `1` or `#1`)
+	const indexMatch = /^#?(\d+)$/.exec(selector.trim());
+	if (indexMatch) {
+		const idx = Number(indexMatch[1]) - 1;
+		const record = scoped[idx];
+		if (!record) {
+			throw new Error(
+				scoped.length === 0
+					? "No active links recorded."
+					: `Invalid link index "${selector}". Run "pkg-link status" (valid range: 1-${scoped.length}).`
+			);
+		}
+		const restored = unlinkApp(record.libDir, record.appDir, { statePath });
+		return [{ libDir: record.libDir, appDir: record.appDir, restored }];
+	}
+
+	// 2. Package name match (e.g. `@arcmantle/theme-studio`)
+	const byPackage = scoped.filter((record) => record.packages.includes(selector));
+	if (byPackage.length > 0) {
+		return byPackage.map((record) => ({
+			libDir: record.libDir,
+			appDir: record.appDir,
+			restored: unlinkApp(record.libDir, record.appDir, { statePath })
+		}));
+	}
+
+	// 3. App directory match (without needing `--from`)
+	const resolvedApp = resolve(options.cwd ?? process.cwd(), selector);
+	const byApp = scoped.filter((record) => resolve(record.appDir) === resolvedApp);
+	if (byApp.length > 0) {
+		return byApp.map((record) => ({
+			libDir: record.libDir,
+			appDir: record.appDir,
+			restored: unlinkApp(record.libDir, record.appDir, { statePath })
+		}));
+	}
+
+	// 4. Fallback to explicit `(libDir, appDir)` unlink if `--from` was supplied
+	if (filterLib) {
+		const restored = unlinkApp(filterLib, resolvedApp, { statePath });
+		return [{ libDir: filterLib, appDir: resolvedApp, restored }];
+	}
+
+	return [];
+}
+
 export function relinkApps(options: { libDir?: string; statePath?: string } = {}): Array<{
 	libDir: string;
 	appDir: string;

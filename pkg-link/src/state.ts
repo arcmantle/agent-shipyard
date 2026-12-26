@@ -13,6 +13,80 @@ export interface LinkStateFile {
 	links: LinkRecord[];
 }
 
+export interface WatchProcessInfo {
+	pid: number;
+	libDir: string | null;
+	startedAt: string;
+}
+
+export function getWatchStatePath(statePath = getDefaultStatePath()): string {
+	return join(dirname(statePath), "watch.json");
+}
+
+function isPidAlive(pid: number): boolean {
+	if (!Number.isInteger(pid) || pid <= 0) {
+		return false;
+	}
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+export function readActiveWatchers(statePath = getDefaultStatePath()): WatchProcessInfo[] {
+	const watchPath = getWatchStatePath(statePath);
+	if (!existsSync(watchPath)) {
+		return [];
+	}
+	try {
+		const parsed = JSON.parse(readFileSync(watchPath, "utf8")) as unknown;
+		if (!Array.isArray(parsed)) {
+			return [];
+		}
+		const valid = parsed.filter(
+			(item): item is WatchProcessInfo =>
+				Boolean(item) &&
+				typeof (item as WatchProcessInfo).pid === "number" &&
+				((item as WatchProcessInfo).libDir === null || typeof (item as WatchProcessInfo).libDir === "string") &&
+				typeof (item as WatchProcessInfo).startedAt === "string"
+		);
+		const alive = valid.filter((item) => isPidAlive(item.pid));
+		if (alive.length !== valid.length) {
+			writeFileSync(watchPath, `${JSON.stringify(alive, null, "\t")}\n`, "utf8");
+		}
+		return alive;
+	} catch {
+		return [];
+	}
+}
+
+export function registerWatcher(info: WatchProcessInfo, statePath = getDefaultStatePath()): void {
+	const watchPath = getWatchStatePath(statePath);
+	const existing = readActiveWatchers(statePath).filter(
+		(entry) => entry.pid !== info.pid || entry.libDir !== info.libDir
+	);
+	existing.push(info);
+	mkdirSync(dirname(watchPath), { recursive: true });
+	writeFileSync(watchPath, `${JSON.stringify(existing, null, "\t")}\n`, "utf8");
+}
+
+export function unregisterWatcher(
+	pid: number,
+	libDir: string | null,
+	statePath = getDefaultStatePath()
+): void {
+	const watchPath = getWatchStatePath(statePath);
+	if (!existsSync(watchPath)) {
+		return;
+	}
+	const remaining = readActiveWatchers(statePath).filter(
+		(entry) => !(entry.pid === pid && entry.libDir === libDir)
+	);
+	writeFileSync(watchPath, `${JSON.stringify(remaining, null, "\t")}\n`, "utf8");
+}
+
 export function getDefaultStatePath(): string {
 	const override = process.env["PKG_LINK_STATE"];
 	if (override && override.trim().length > 0) {

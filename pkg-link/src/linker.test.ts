@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
 	existsSync,
 	lstatSync,
@@ -10,10 +11,12 @@ import {
 	writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { discoverLibraryPackages } from "./discover.js";
-import { inspectLinks, linkApp, relinkApps, unlinkAll, unlinkApp } from "./linker.js";
+import { inspectLinks, linkApp, relinkApps, unlinkAll, unlinkApp, unlinkBySelector } from "./linker.js";
+import { readActiveWatchers } from "./state.js";
 import { watchLinks } from "./watch.js";
 
 const tempDirs: string[] = [];
@@ -156,6 +159,11 @@ describe("pkg-link", () => {
 		});
 
 		try {
+			const activeWatchers = readActiveWatchers(statePath);
+			assert.equal(activeWatchers.length, 1);
+			assert.equal(activeWatchers[0]?.pid, process.pid);
+			assert.equal(activeWatchers[0]?.libDir, null);
+
 			// Simulate pnpm install overwriting the symlink.
 			rmSync(pkgDir, { recursive: true, force: true });
 			mkdirSync(pkgDir, { recursive: true });
@@ -173,5 +181,78 @@ describe("pkg-link", () => {
 		} finally {
 			watcher.stop();
 		}
+		assert.equal(readActiveWatchers(statePath).length, 0);
+	});
+
+	it("supports unlinking by status index, package name, or app directory without --from", () => {
+		const root = makeTempDir("pkg-link-selectors-");
+		const statePath = join(root, "links.json");
+		const libA = join(root, "lib-a");
+		const libB = join(root, "lib-b");
+		const appA = join(root, "app-a");
+		const appB = join(root, "app-b");
+
+		writeJson(join(libA, "package.json"), { name: "@acme/alpha" });
+		writeJson(join(libB, "package.json"), { name: "@acme/beta" });
+		writeJson(join(appA, "package.json"), { name: "app-a", dependencies: { "@acme/alpha": "1.0.0" } });
+		writeJson(join(appB, "package.json"), { name: "app-b", dependencies: { "@acme/beta": "1.0.0" } });
+		mkdirSync(join(appA, "node_modules", "@acme", "alpha"), { recursive: true });
+		mkdirSync(join(appB, "node_modules", "@acme", "beta"), { recursive: true });
+
+		linkApp(libA, appA, { statePath });
+		linkApp(libB, appB, { statePath });
+
+		// Unlink #1 by index
+		const byIndex = unlinkBySelector("1", { statePath });
+		assert.equal(byIndex.length, 1);
+		assert.deepEqual(byIndex[0]?.restored, ["@acme/alpha"]);
+
+		// Re-link A, then unlink B by package name
+		linkApp(libA, appA, { statePath });
+		const byPkg = unlinkBySelector("@acme/beta", { statePath });
+		assert.equal(byPkg.length, 1);
+		assert.deepEqual(byPkg[0]?.restored, ["@acme/beta"]);
+
+		// Unlink A by app path alone (no --from)
+		const byApp = unlinkBySelector(appA, { statePath });
+		assert.equal(byApp.length, 1);
+		assert.deepEqual(byApp[0]?.restored, ["@acme/alpha"]);
+		assert.equal(inspectLinks({ statePath }).length, 0);
+	});
+
+	it("supports --from and --to in the CLI from any working directory", () => {
+		const root = makeTempDir("pkg-link-cli-");
+		const statePath = join(root, "links.json");
+		const libDir = join(root, "lib");
+		const appDir = join(root, "app");
+		const unrelatedCwd = makeTempDir("pkg-link-cwd-");
+
+		writeJson(join(libDir, "package.json"), { name: "@arcmantle/theme-studio" });
+		writeFileSync(join(libDir, "marker.txt"), "cli-local", "utf8");
+
+		writeJson(join(appDir, "package.json"), {
+			name: "consumer-app",
+			dependencies: { "@arcmantle/theme-studio": "^0.4.0" }
+		});
+		const pkgDir = join(appDir, "node_modules", "@arcmantle", "theme-studio");
+		mkdirSync(pkgDir, { recursive: true });
+		writeFileSync(join(pkgDir, "marker.txt"), "cli-published", "utf8");
+
+		const cliPath = join(dirname(fileURLToPath(import.meta.url)), "cli.js");
+		const env = { ...process.env, PKG_LINK_STATE: statePath };
+
+		execFileSync(process.execPath, [cliPath, "link", "--from", libDir, "--to", appDir], {
+			cwd: unrelatedCwd,
+			env
+		});
+		assert.equal(lstatSync(pkgDir).isSymbolicLink(), true);
+		assert.equal(readFileSync(join(pkgDir, "marker.txt"), "utf8"), "cli-local");
+
+		execFileSync(process.execPath, [cliPath, "unlink", `--from=${libDir}`, `--to=${appDir}`], {
+			cwd: unrelatedCwd,
+			env
+		});
+		assert.equal(lstatSync(pkgDir).isSymbolicLink(), false);
+		assert.equal(readFileSync(join(pkgDir, "marker.txt"), "utf8"), "cli-published");
 	});
 });

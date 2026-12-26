@@ -1,7 +1,7 @@
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { inspectLinks, linkApp } from "./linker.js";
-import { getDefaultStatePath, readLinkState } from "./state.js";
+import { getDefaultStatePath, readLinkState, registerWatcher, unregisterWatcher } from "./state.js";
 
 export interface WatchLinksOptions {
 	libDir?: string;
@@ -156,6 +156,16 @@ export function watchLinks(options: WatchLinksOptions = {}): LinkWatcherHandle {
 		}, debounceMs);
 	};
 
+	const watcherLibDir = filterLib ?? null;
+	registerWatcher(
+		{
+			pid: process.pid,
+			libDir: watcherLibDir,
+			startedAt: new Date().toISOString()
+		},
+		statePath
+	);
+
 	checkAndRelink();
 	const pollTimer = setInterval(() => {
 		checkAndRelink();
@@ -176,6 +186,7 @@ export function watchLinks(options: WatchLinksOptions = {}): LinkWatcherHandle {
 				watcher.close();
 			}
 			fsWatchers.clear();
+			unregisterWatcher(process.pid, watcherLibDir, statePath);
 		}
 	};
 }
