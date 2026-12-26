@@ -1,7 +1,15 @@
 #!/usr/bin/env node
-import { resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { closeSync, mkdirSync, openSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { inspectLinks, linkApp, relinkApps, unlinkAll, unlinkBySelector } from "./linker.js";
-import { readActiveWatchers, readLinkState } from "./state.js";
+import {
+	getWatchLogPath,
+	readActiveWatchers,
+	readLinkState,
+	unregisterWatcher
+} from "./state.js";
 import { watchLinks } from "./watch.js";
 
 const HELP_TEXT = `pkg-link — Link local npm packages into consuming apps without Git diffs.
@@ -12,7 +20,8 @@ Usage:
   pkg-link unlink --to <app-dir> [--from <lib-dir>]
   pkg-link unlink --all [--from <lib-dir>]
   pkg-link relink [--from <lib-dir>] [--all]
-  pkg-link watch [--from <lib-dir>] [--interval <ms>]
+  pkg-link watch [--from <lib-dir>] [--interval <ms>] [--foreground]
+  pkg-link watch stop [--from <lib-dir>]
   pkg-link status [--from <lib-dir>] [--all]
 
 Options:
@@ -20,6 +29,7 @@ Options:
   --to <dir>         Target app directory (alternative to positional <app-dir>)
   --pkg <name>       Specific package name to link (repeatable)
   --interval <ms>    Poll interval for watch mode (default: 1500)
+  -f, --foreground   Run watch in the foreground instead of detached background
   --all              Apply to all remembered libraries
   -h, --help         Show this help message
 `;
@@ -31,6 +41,7 @@ interface ParsedArgs {
 	toDir?: string;
 	intervalMs?: number;
 	packages: string[];
+	foreground: boolean;
 	all: boolean;
 	help: boolean;
 }
@@ -40,6 +51,7 @@ function parseArgs(argv: string[]): ParsedArgs {
 		command: undefined,
 		positional: [],
 		packages: [],
+		foreground: false,
 		all: false,
 		help: false
 	};
@@ -70,6 +82,8 @@ function parseArgs(argv: string[]): ParsedArgs {
 
 		if (arg === "-h" || arg === "--help") {
 			parsed.help = true;
+		} else if (arg === "-f" || arg === "--foreground") {
+			parsed.foreground = true;
 		} else if (arg === "--all") {
 			parsed.all = true;
 		} else if (arg === "--from") {
@@ -192,10 +206,76 @@ function run(): void {
 		}
 		case "watch": {
 			const filterLib = args.fromDir ? libDir : undefined;
+			const subcommand = args.positional[0];
+
+			if (subcommand === "stop") {
+				const active = readActiveWatchers().filter(
+					(watcher) => !filterLib || watcher.libDir === filterLib
+				);
+				if (active.length === 0) {
+					console.log("Watch is not running.");
+					return;
+				}
+				for (const watcher of active) {
+					try {
+						process.kill(watcher.pid, "SIGTERM");
+					} catch {
+						// Process already exited.
+					}
+					unregisterWatcher(watcher.pid, watcher.libDir);
+					console.log(`Stopped pkg-link watch (PID ${watcher.pid}, scope: ${watcher.libDir ?? "all"})`);
+				}
+				return;
+			}
+
+			if (subcommand) {
+				throw new Error(`Unknown watch subcommand: ${subcommand}. Use "pkg-link watch" or "pkg-link watch stop".`);
+			}
+
+			if (!args.foreground) {
+				const desiredScope = filterLib ?? null;
+				const existing = readActiveWatchers().find(
+					(watcher) => watcher.libDir === desiredScope || watcher.libDir === null
+				);
+				if (existing) {
+					console.log(
+						`Watch is already running (PID ${existing.pid}, scope: ${existing.libDir ?? "all"}).`
+					);
+					return;
+				}
+
+				const cliPath = fileURLToPath(import.meta.url);
+				const childArgs = [cliPath, "watch", "--foreground"];
+				if (filterLib) {
+					childArgs.push("--from", filterLib);
+				}
+				if (args.intervalMs !== undefined) {
+					childArgs.push("--interval", String(args.intervalMs));
+				}
+
+				const logPath = getWatchLogPath();
+				mkdirSync(dirname(logPath), { recursive: true });
+				const logFd = openSync(logPath, "a");
+				try {
+					const child = spawn(process.execPath, childArgs, {
+						detached: true,
+						stdio: ["ignore", logFd, logFd],
+						env: process.env
+					});
+					child.unref();
+					console.log(
+						`Started pkg-link watch in background (PID ${child.pid}, scope: ${desiredScope ?? "all"}, log: ${logPath})`
+					);
+				} finally {
+					closeSync(logFd);
+				}
+				return;
+			}
+
 			console.log(
 				filterLib
-					? `Watching linked apps for ${filterLib} (Ctrl+C to stop)...`
-					: "Watching all remembered links (Ctrl+C to stop)..."
+					? `[pkg-link] Watching linked apps for ${filterLib}...`
+					: "[pkg-link] Watching all remembered links..."
 			);
 			const handle = watchLinks({
 				libDir: filterLib,

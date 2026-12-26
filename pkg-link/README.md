@@ -33,8 +33,14 @@ pkg-link status
 # Re-apply links after `pnpm install` in a consuming app
 pkg-link relink
 
-# Watch linked apps and automatically relink whenever `pnpm install` overwrites them
+# Watch linked apps in the background (does not lock your terminal)
 pkg-link watch
+
+# Stop the background watcher
+pkg-link watch stop
+
+# Or run watch in the foreground for live logs
+pkg-link watch --foreground
 
 # Unlink easily by status index, package name, app folder, or --all
 pkg-link unlink 1

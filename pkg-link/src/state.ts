@@ -23,6 +23,10 @@ export function getWatchStatePath(statePath = getDefaultStatePath()): string {
 	return join(dirname(statePath), "watch.json");
 }
 
+export function getWatchLogPath(statePath = getDefaultStatePath()): string {
+	return join(dirname(statePath), "watch.log");
+}
+
 function isPidAlive(pid: number): boolean {
 	if (!Number.isInteger(pid) || pid <= 0) {
 		return false;

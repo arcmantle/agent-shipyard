@@ -255,4 +255,53 @@ describe("pkg-link", () => {
 		assert.equal(lstatSync(pkgDir).isSymbolicLink(), false);
 		assert.equal(readFileSync(join(pkgDir, "marker.txt"), "utf8"), "cli-published");
 	});
+
+	it("starts watch detached in the background, reports it in status, and stops it via watch stop", async () => {
+		const root = makeTempDir("pkg-link-daemon-");
+		const statePath = join(root, "links.json");
+		const cliPath = join(dirname(fileURLToPath(import.meta.url)), "cli.js");
+		const env = { ...process.env, PKG_LINK_STATE: statePath };
+
+		try {
+			const startOut = execFileSync(process.execPath, [cliPath, "watch", "--interval", "120"], {
+				env,
+				encoding: "utf8"
+			});
+			assert.match(startOut, /Started pkg-link watch in background/);
+
+			// Wait briefly for the detached child to register its PID in watch.json.
+			let statusOut = "";
+			const deadline = Date.now() + 2000;
+			while (Date.now() < deadline) {
+				statusOut = execFileSync(process.execPath, [cliPath, "status"], {
+					env,
+					encoding: "utf8"
+				});
+				if (statusOut.includes("Watch: running")) {
+					break;
+				}
+				await new Promise((resolve) => setTimeout(resolve, 40));
+			}
+			assert.match(statusOut, /Watch: running \(PID \d+, scope: all\)/);
+
+			const stopOut = execFileSync(process.execPath, [cliPath, "watch", "stop"], {
+				env,
+				encoding: "utf8"
+			});
+			assert.match(stopOut, /Stopped pkg-link watch/);
+
+			const afterStop = execFileSync(process.execPath, [cliPath, "status"], {
+				env,
+				encoding: "utf8"
+			});
+			assert.match(afterStop, /Watch: not running/);
+		} finally {
+			// Ensure no stray background watcher survives if an assertion fails.
+			try {
+				execFileSync(process.execPath, [cliPath, "watch", "stop"], { env });
+			} catch {
+				// Ignore cleanup errors.
+			}
+		}
+	});
 });
