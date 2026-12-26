@@ -1,0 +1,309 @@
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+	unlinkSync
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { discoverLibraryPackages, readJsonFile, type PackageManifest } from "./discover.js";
+import {
+	getDefaultStatePath,
+	readLinkState,
+	removeLinkRecord,
+	upsertLinkRecord,
+	type LinkRecord
+} from "./state.js";
+
+export interface LinkOptions {
+	packages?: string[];
+	statePath?: string;
+}
+
+export interface UnlinkOptions {
+	statePath?: string;
+}
+
+export interface PackageLinkStatus {
+	packageName: string;
+	libDir: string;
+	targetDir: string | null;
+	appDir: string;
+	status: "linked" | "overwritten" | "missing";
+}
+
+function safeLstat(filePath: string) {
+	return lstatSync(filePath, { throwIfNoEntry: false });
+}
+
+function removeEntry(filePath: string): void {
+	const entry = safeLstat(filePath);
+	if (entry?.isSymbolicLink()) {
+		unlinkSync(filePath);
+	} else if (entry) {
+		rmSync(filePath, { recursive: true, force: true });
+	}
+}
+
+function pointsTo(link: string, target: string): boolean {
+	return Boolean(
+		safeLstat(link)?.isSymbolicLink() &&
+		existsSync(link) &&
+		existsSync(target) &&
+		realpathSync(link) === realpathSync(target)
+	);
+}
+
+function packageLinkPath(appDir: string, packageName: string): string {
+	return join(appDir, "node_modules", ...packageName.split("/"));
+}
+
+function packageBackupPath(link: string): string {
+	return join(dirname(link), `.published-${basename(link)}`);
+}
+
+function isWorkspaceRoot(dir: string): boolean {
+	return existsSync(join(dir, "pnpm-workspace.yaml")) || existsSync(join(dir, ".git"));
+}
+
+function appAndRootDirs(appDir: string): string[] {
+	const dirs = [appDir];
+	for (let dir = appDir; !isWorkspaceRoot(dir); dirs.push(dir)) {
+		const parent = dirname(dir);
+		if (parent === dir) {
+			return [appDir];
+		}
+		dir = parent;
+	}
+	return dirs;
+}
+
+function clearBundlerCaches(appDir: string): void {
+	for (const dir of appAndRootDirs(appDir)) {
+		for (const cache of [".vite", ".vitest-cache"]) {
+			rmSync(join(dir, "node_modules", cache), { recursive: true, force: true });
+		}
+	}
+}
+
+function resolvePackagesToLink(
+	libDir: string,
+	appDir: string,
+	requestedPackages?: string[]
+): Array<[string, string]> {
+	const manifestPath = join(appDir, "package.json");
+	if (!existsSync(manifestPath)) {
+		throw new Error(`No package.json in ${appDir}.`);
+	}
+	if (!existsSync(join(appDir, "node_modules"))) {
+		throw new Error(`No node_modules in ${appDir}. Run package install in the app first.`);
+	}
+
+	const available = discoverLibraryPackages(libDir);
+
+	if (requestedPackages && requestedPackages.length > 0) {
+		const selected: Array<[string, string]> = [];
+		for (const name of requestedPackages) {
+			const target = available.get(name);
+			if (!target) {
+				throw new Error(
+					`Package "${name}" not found in ${libDir}. Available: ${[...available.keys()].join(", ")}`
+				);
+			}
+			selected.push([name, target]);
+		}
+		return selected;
+	}
+
+	const manifest = readJsonFile<PackageManifest>(manifestPath);
+	const listed = {
+		...manifest.dependencies,
+		...manifest.devDependencies,
+		...manifest.peerDependencies
+	};
+	const matched = [...available].filter(([name]) => name in listed);
+	if (matched.length > 0) {
+		return matched;
+	}
+
+	if (available.size === 1) {
+		return [...available];
+	}
+
+	throw new Error(
+		`App ${appDir} does not list any package from ${libDir}. Pass --pkg <name> to select one of: ${[...available.keys()].join(", ")}`
+	);
+}
+
+/**
+ * Links local packages from `libDir` into `appDir/node_modules`, backing up
+ * any published copy so `unlinkApp` can restore it cleanly.
+ */
+export function linkApp(libDir: string, appDir: string, options: LinkOptions = {}): string[] {
+	const resolvedLib = resolve(libDir);
+	const resolvedApp = resolve(appDir);
+	const statePath = options.statePath ?? getDefaultStatePath();
+	const selected = resolvePackagesToLink(resolvedLib, resolvedApp, options.packages);
+	const linkedNames: string[] = [];
+
+	for (const [name, target] of selected) {
+		linkedNames.push(name);
+		const link = packageLinkPath(resolvedApp, name);
+		if (pointsTo(link, target)) {
+			continue;
+		}
+
+		mkdirSync(dirname(link), { recursive: true });
+		if (safeLstat(link)) {
+			removeEntry(packageBackupPath(link));
+			renameSync(link, packageBackupPath(link));
+		}
+
+		symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+		clearBundlerCaches(resolvedApp);
+	}
+
+	upsertLinkRecord(
+		{
+			libDir: resolvedLib,
+			appDir: resolvedApp,
+			packages: linkedNames
+		},
+		statePath
+	);
+
+	return linkedNames;
+}
+
+/**
+ * Removes local symlinks from `appDir/node_modules` and restores backed-up
+ * published packages.
+ */
+export function unlinkApp(libDir: string, appDir: string, options: UnlinkOptions = {}): string[] {
+	const resolvedLib = resolve(libDir);
+	const resolvedApp = resolve(appDir);
+	const statePath = options.statePath ?? getDefaultStatePath();
+	const available = existsSync(resolvedLib) ? discoverLibraryPackages(resolvedLib) : new Map<string, string>();
+	const restoredNames: string[] = [];
+
+	for (const [name, target] of available) {
+		const link = packageLinkPath(resolvedApp, name);
+		const backup = packageBackupPath(link);
+		if (pointsTo(link, target)) {
+			unlinkSync(link);
+			if (safeLstat(backup)) {
+				renameSync(backup, link);
+			}
+			restoredNames.push(name);
+			clearBundlerCaches(resolvedApp);
+		} else {
+			removeEntry(backup);
+		}
+	}
+
+	removeLinkRecord(resolvedLib, resolvedApp, statePath);
+	return restoredNames;
+}
+
+export function unlinkAll(options: { libDir?: string; statePath?: string } = {}): Array<{
+	libDir: string;
+	appDir: string;
+	restored: string[];
+}> {
+	const statePath = options.statePath ?? getDefaultStatePath();
+	const filterLib = options.libDir ? resolve(options.libDir) : null;
+	const state = readLinkState(statePath);
+	const results: Array<{ libDir: string; appDir: string; restored: string[] }> = [];
+
+	for (const record of state.links) {
+		if (filterLib && resolve(record.libDir) !== filterLib) {
+			continue;
+		}
+		const restored = unlinkApp(record.libDir, record.appDir, { statePath });
+		results.push({ libDir: record.libDir, appDir: record.appDir, restored });
+	}
+
+	return results;
+}
+
+export function relinkApps(options: { libDir?: string; statePath?: string } = {}): Array<{
+	libDir: string;
+	appDir: string;
+	linked: string[];
+	error?: string;
+}> {
+	const statePath = options.statePath ?? getDefaultStatePath();
+	const filterLib = options.libDir ? resolve(options.libDir) : null;
+	const state = readLinkState(statePath);
+	const results: Array<{ libDir: string; appDir: string; linked: string[]; error?: string }> = [];
+
+	for (const record of state.links) {
+		if (filterLib && resolve(record.libDir) !== filterLib) {
+			continue;
+		}
+		try {
+			const linked = linkApp(record.libDir, record.appDir, {
+				packages: record.packages,
+				statePath
+			});
+			results.push({ libDir: record.libDir, appDir: record.appDir, linked });
+		} catch (error) {
+			results.push({
+				libDir: record.libDir,
+				appDir: record.appDir,
+				linked: [],
+				error: error instanceof Error ? error.message : String(error)
+			});
+		}
+	}
+
+	return results;
+}
+
+export function inspectLinks(options: { libDir?: string; statePath?: string } = {}): PackageLinkStatus[] {
+	const statePath = options.statePath ?? getDefaultStatePath();
+	const filterLib = options.libDir ? resolve(options.libDir) : null;
+	const state = readLinkState(statePath);
+	const statuses: PackageLinkStatus[] = [];
+
+	const packageCache = new Map<string, Map<string, string>>();
+	const getPackages = (libDir: string) => {
+		let found = packageCache.get(libDir);
+		if (!found) {
+			found = existsSync(libDir) ? discoverLibraryPackages(libDir) : new Map<string, string>();
+			packageCache.set(libDir, found);
+		}
+		return found;
+	};
+
+	for (const record of state.links as LinkRecord[]) {
+		if (filterLib && resolve(record.libDir) !== filterLib) {
+			continue;
+		}
+		const available = getPackages(record.libDir);
+		for (const packageName of record.packages) {
+			const targetDir = available.get(packageName) ?? null;
+			const link = packageLinkPath(record.appDir, packageName);
+			let status: PackageLinkStatus["status"];
+			if (targetDir && pointsTo(link, targetDir)) {
+				status = "linked";
+			} else if (safeLstat(link)) {
+				status = "overwritten";
+			} else {
+				status = "missing";
+			}
+			statuses.push({
+				packageName,
+				libDir: record.libDir,
+				targetDir,
+				appDir: record.appDir,
+				status
+			});
+		}
+	}
+
+	return statuses;
+}

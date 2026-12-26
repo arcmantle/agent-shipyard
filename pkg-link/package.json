@@ -1,0 +1,24 @@
+{
+	"name": "@arcmantle/pkg-link",
+	"version": "0.1.0",
+	"description": "Link local npm packages into consuming apps without changing package.json or lockfiles.",
+	"license": "MIT",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"bin": {
+		"pkg-link": "./dist/cli.js"
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.json && chmod +x dist/cli.js",
+		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"test": "pnpm run build && node --test dist/linker.test.js"
+	},
+	"devDependencies": {
+		"@types/node": "^22.0.0",
+		"typescript": "^5.8.0"
+	}
+}
