@@ -47,6 +47,7 @@ public class SiteHostingTests
 			await Assert.That(response.Headers.GetValues("X-Content-Type-Options").Single()).IsEqualTo("nosniff");
 			await Assert.That(response.Headers.GetValues("Content-Security-Policy").Single()).Contains("frame-ancestors 'none'");
 			await Assert.That(response.Headers.GetValues("Content-Security-Policy").Single()).Contains("worker-src 'self' blob:");
+			await Assert.That(response.Headers.GetValues("Content-Security-Policy").Single()).Contains("script-src 'self' 'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='");
 			await Assert.That((await response.Content.ReadAsByteArrayAsync()).AsSpan().SequenceEqual(asset.Content)).IsTrue();
 		}
 

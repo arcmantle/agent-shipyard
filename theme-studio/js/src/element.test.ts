@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	CANVAS_ERROR_EVENT,
 	CANVAS_PARAMETERS_EVENT,
-	setCanvasWorkerFactoryForTest,
 	type CanvasWorkerLike,
 	type ThemeItem
 } from "./index.js";
@@ -74,7 +73,6 @@ describe("@arcmantle/theme-studio/element", () => {
 	});
 
 	afterEach(() => {
-		setCanvasWorkerFactoryForTest(undefined);
 		document.body.replaceChildren();
 		sessionStorage.clear();
 		vi.restoreAllMocks();
@@ -110,13 +108,13 @@ describe("@arcmantle/theme-studio/element", () => {
 	it("renders canvas scripts via CanvasBackdropController and forwards property updates and events", () => {
 		defineCanvasBackdrop();
 		const workers: FakeWorker[] = [];
-		setCanvasWorkerFactoryForTest(() => {
+
+		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		el.workerFactory = () => {
 			const worker = new FakeWorker();
 			workers.push(worker);
 			return { worker };
-		});
-
-		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		};
 		const elementParamEvents: unknown[] = [];
 		const elementErrorEvents: Array<string | null> = [];
 		const windowErrorEvents: Array<string | null> = [];
@@ -185,13 +183,13 @@ describe("@arcmantle/theme-studio/element", () => {
 	it("renders image backgrounds with opacity and blur and toggles cleanly between image, canvas, and none", () => {
 		defineCanvasBackdrop();
 		const workers: FakeWorker[] = [];
-		setCanvasWorkerFactoryForTest(() => {
+
+		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		el.workerFactory = () => {
 			const worker = new FakeWorker();
 			workers.push(worker);
 			return { worker };
-		});
-
-		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		};
 		el.theme = makeTheme({
 			backgroundMode: "image",
 			backgroundImageId: "bg-1",
@@ -235,13 +233,13 @@ describe("@arcmantle/theme-studio/element", () => {
 	it("responds to observed HTML attribute updates and removals", () => {
 		defineCanvasBackdrop();
 		const workers: FakeWorker[] = [];
-		setCanvasWorkerFactoryForTest(() => {
+
+		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		el.workerFactory = () => {
 			const worker = new FakeWorker();
 			workers.push(worker);
 			return { worker };
-		});
-
-		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		};
 		el.setAttribute("background-image-url", "/images/hero.png");
 		el.setAttribute("background-opacity", "0.5");
 		el.setAttribute("background-blur-px", "10");
@@ -280,13 +278,13 @@ describe("@arcmantle/theme-studio/element", () => {
 	it("cleans up worker and listeners on disconnect and restarts cleanly on reconnect", () => {
 		defineCanvasBackdrop();
 		const workers: FakeWorker[] = [];
-		setCanvasWorkerFactoryForTest(() => {
+
+		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		el.workerFactory = () => {
 			const worker = new FakeWorker();
 			workers.push(worker);
 			return { worker };
-		});
-
-		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		};
 		el.theme = makeTheme();
 		document.body.append(el);
 
@@ -310,5 +308,24 @@ describe("@arcmantle/theme-studio/element", () => {
 		expect(workers).toHaveLength(2);
 		expect(slot?.querySelector("canvas")).not.toBeNull();
 		expect(workers[1]!.messages[0]).toMatchObject({ type: "init" });
+	});
+
+	it("forwards a public workerFactory property to the underlying controller", () => {
+		defineCanvasBackdrop();
+		const customWorkers: FakeWorker[] = [];
+		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		el.workerFactory = () => {
+			const worker = new FakeWorker();
+			customWorkers.push(worker);
+			return { worker };
+		};
+		el.theme = makeTheme();
+		document.body.append(el);
+
+		expect(customWorkers).toHaveLength(1);
+		expect(customWorkers[0]!.messages[0]).toMatchObject({ type: "init" });
+
+		el.remove();
+		expect(customWorkers[0]!.terminated).toBe(true);
 	});
 });

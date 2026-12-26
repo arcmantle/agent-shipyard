@@ -73,6 +73,23 @@ For AI coding agents, copy or reference [`theme-studio/skills/theme-studio/SKILL
 
 Both `Arcmantle.ThemeStudio` (as embedded resources) and `@arcmantle/theme-studio/animations` consume this directory directly so both ecosystems ship identical built-in scripts and type declarations.
 
+## Canvas Worker Sandbox & CSP
+
+`CanvasBackdropController` and `<theme-canvas-backdrop>` run untrusted canvas scripts inside a hidden `<iframe sandbox="allow-scripts">` (opaque `null` origin, no `allow-same-origin`) that spawns a `blob:` Web Worker under `default-src 'none'; connect-src 'none'; worker-src blob:`. In addition, the worker bootstrap neuters network, messaging, worker-spawning, and storage APIs across the `globalThis`, `self`, and `navigator` prototype chains before user code runs.
+
+Strict-CSP hosts need two directives for the default `srcdoc` sandbox:
+
+- `worker-src 'self' blob:` (allows the sandboxed `blob:` worker)
+- `script-src 'self' 'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='` (allows the static bridge script exported as `SANDBOX_IFRAME_SCRIPT_SHA256` without `'unsafe-inline'`)
+
+Example CSP header:
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='; worker-src 'self' blob:
+```
+
+Hosts that prefer not to allow hashed `srcdoc` scripts can serve `SANDBOX_IFRAME_HTML` from a same-origin route (with `frame-src 'self'`) and pass `sandboxUrl` on `CanvasBackdropController` or `sandbox-url="/path/to/sandbox.html"` on `<theme-canvas-backdrop>`. For custom worker runtimes or unit tests, pass `workerFactory`.
+
 ## Releasing
 
 `.github/workflows/theme-studio-release.yml` validates, packs, and publishes `@arcmantle/theme-studio`, `Arcmantle.ThemeStudio`, `Arcmantle.ThemeStudio.Postgres`, and `Arcmantle.ThemeStudio.Sqlite` together with one shared SemVer version.

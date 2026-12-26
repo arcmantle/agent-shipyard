@@ -7,4 +7,5 @@ export * from "./three-loader.js";
 export * from "./canvas-parameters.js";
 export * from "./screen-hide.js";
 export * from "./canvas-backdrop-controller.js";
+export * from "./sandboxed-iframe-worker.js";
 export * from "./theme-studio-controller.js";

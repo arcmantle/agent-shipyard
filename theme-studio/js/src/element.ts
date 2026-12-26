@@ -3,7 +3,8 @@ import {
 	CANVAS_PARAMETERS_EVENT,
 	CanvasBackdropController,
 	type CanvasBackdropErrorDetail,
-	type CanvasBackdropParametersDetail
+	type CanvasBackdropParametersDetail,
+	type CanvasWorkerFactory
 } from "./canvas-backdrop-controller.js";
 import type { CanvasParamValues, ThemeItem } from "./types.js";
 
@@ -58,7 +59,8 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 		"preview-script-source",
 		"background-image-url",
 		"background-opacity",
-		"background-blur-px"
+		"background-blur-px",
+		"sandbox-url"
 	] as const;
 
 	protected readonly root: ShadowRoot;
@@ -68,6 +70,8 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 	protected _theme: ThemeItem | null = null;
 	protected _previewScriptSource: string | null = null;
 	protected _previewParams: CanvasParamValues | null = null;
+	protected _workerFactory: CanvasWorkerFactory | null = null;
+	protected _sandboxUrl: string | null = null;
 	protected _backgroundImageUrlAttr: string | null = null;
 	protected _backgroundOpacityAttr: number | null = null;
 	protected _backgroundBlurPxAttr: number | null = null;
@@ -136,6 +140,24 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 		this.renderBackdrop();
 	}
 
+	get workerFactory(): CanvasWorkerFactory | null {
+		return this._workerFactory;
+	}
+
+	set workerFactory(value: CanvasWorkerFactory | null) {
+		this._workerFactory = value ?? null;
+		this.controller.workerFactory = this._workerFactory;
+	}
+
+	get sandboxUrl(): string | null {
+		return this._sandboxUrl;
+	}
+
+	set sandboxUrl(value: string | null) {
+		this._sandboxUrl = value && value.length > 0 ? value : null;
+		this.controller.sandboxUrl = this._sandboxUrl;
+	}
+
 	get error(): string | null {
 		return this.controller.error;
 	}
@@ -144,6 +166,8 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 		this.upgradeProperty("theme");
 		this.upgradeProperty("previewScriptSource");
 		this.upgradeProperty("previewParams");
+		this.upgradeProperty("workerFactory");
+		this.upgradeProperty("sandboxUrl");
 		this.renderBackdrop();
 		this.controller.mount(this.canvasSlot);
 	}
@@ -173,10 +197,20 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 				this._backgroundBlurPxAttr = parseOptionalNumber(newValue);
 				this.renderBackdrop();
 				break;
+			case "sandbox-url":
+				this.sandboxUrl = newValue && newValue.length > 0 ? newValue : null;
+				break;
 		}
 	}
 
-	protected upgradeProperty<K extends "theme" | "previewScriptSource" | "previewParams">(prop: K): void {
+	protected upgradeProperty<
+		K extends
+			| "theme"
+			| "previewScriptSource"
+			| "previewParams"
+			| "workerFactory"
+			| "sandboxUrl"
+	>(prop: K): void {
 		if (Object.prototype.hasOwnProperty.call(this, prop)) {
 			const value = this[prop];
 			delete (this as unknown as Record<string, unknown>)[prop];

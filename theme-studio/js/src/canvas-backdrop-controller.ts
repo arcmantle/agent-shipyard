@@ -1,5 +1,6 @@
 import type { CanvasParameterEntry } from "./canvas-parameters.js";
 import { buildCanvasWorkerSource, scriptUsesThree } from "./canvas-worker-source.js";
+import { createSandboxedIframeWorker } from "./sandboxed-iframe-worker.js";
 import { DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS } from "./theme-engine.js";
 import { loadThreeBundleSource } from "./three-loader.js";
 import type {
@@ -171,40 +172,6 @@ export interface CanvasWorkerLike {
 
 export type CanvasWorkerFactory = (workerSource: string) => { worker: CanvasWorkerLike; revokeUrl?: () => void };
 
-let testWorkerFactory: CanvasWorkerFactory | undefined;
-
-export function setCanvasWorkerFactoryForTest(factory: CanvasWorkerFactory | undefined): void {
-	testWorkerFactory = factory;
-}
-
-function createBlobCanvasWorker(workerSource: string): { worker: CanvasWorkerLike; revokeUrl?: () => void } {
-	if (testWorkerFactory) {
-		return testWorkerFactory(workerSource);
-	}
-
-	if (typeof Worker === "undefined" || typeof Blob === "undefined" || typeof URL.createObjectURL !== "function") {
-		throw new Error("OffscreenCanvas Web Worker is not supported in this browser.");
-	}
-
-	const blob = new Blob([workerSource], { type: "text/javascript" });
-	const blobUrl = URL.createObjectURL(blob);
-	let revoked = false;
-	const revokeUrl = () => {
-		if (revoked) {
-			return;
-		}
-		revoked = true;
-		URL.revokeObjectURL(blobUrl);
-	};
-	try {
-		const worker = new Worker(blobUrl);
-		return { worker, revokeUrl };
-	} catch (error) {
-		revokeUrl();
-		throw error;
-	}
-}
-
 export interface CanvasBackdropErrorDetail {
 	error: string | null;
 }
@@ -227,6 +194,8 @@ export interface CanvasBackdropControllerOptions {
 	previewParams?: CanvasParamValues | null;
 	stateStorageKey?: string;
 	dispatchWindowEvents?: boolean;
+	workerFactory?: CanvasWorkerFactory | null;
+	sandboxUrl?: string | null;
 	onError?: (error: string | null) => void;
 	onParameters?: (detail: CanvasBackdropParametersDetail) => void;
 }
@@ -236,6 +205,8 @@ export class CanvasBackdropController {
 	protected _theme: ThemeItem | null;
 	protected _previewScriptSource: string | null;
 	protected _previewParams: CanvasParamValues | null;
+	protected _workerFactory: CanvasWorkerFactory | null;
+	protected _sandboxUrl: string | null;
 	protected readonly stateStorageKey: string;
 	protected readonly dispatchWindowEvents: boolean;
 	protected readonly onErrorCallback?: (error: string | null) => void;
@@ -268,10 +239,46 @@ export class CanvasBackdropController {
 		this._theme = options.theme ?? null;
 		this._previewScriptSource = options.previewScriptSource ?? null;
 		this._previewParams = options.previewParams ?? null;
+		this._workerFactory = options.workerFactory ?? null;
+		this._sandboxUrl = options.sandboxUrl ?? null;
 		this.stateStorageKey = options.stateStorageKey ?? CANVAS_STATE_STORAGE_KEY;
 		this.dispatchWindowEvents = options.dispatchWindowEvents ?? true;
 		this.onErrorCallback = options.onError;
 		this.onParametersCallback = options.onParameters;
+	}
+
+	get workerFactory(): CanvasWorkerFactory | null {
+		return this._workerFactory;
+	}
+
+	set workerFactory(value: CanvasWorkerFactory | null) {
+		const next = value ?? null;
+		if (this._workerFactory === next) {
+			return;
+		}
+		this._workerFactory = next;
+		if (this.mounted) {
+			this.failedSignature = "";
+			this.stopCanvas();
+			this.sync();
+		}
+	}
+
+	get sandboxUrl(): string | null {
+		return this._sandboxUrl;
+	}
+
+	set sandboxUrl(value: string | null) {
+		const next = value && value.length > 0 ? value : null;
+		if (this._sandboxUrl === next) {
+			return;
+		}
+		this._sandboxUrl = next;
+		if (this.mounted) {
+			this.failedSignature = "";
+			this.stopCanvas();
+			this.sync();
+		}
 	}
 
 	get theme(): ThemeItem | null {
@@ -579,7 +586,12 @@ export class CanvasBackdropController {
 
 		let created: { worker: CanvasWorkerLike; revokeUrl?: () => void };
 		try {
-			created = createBlobCanvasWorker(workerSource);
+			created = this._workerFactory
+				? this._workerFactory(workerSource)
+				: createSandboxedIframeWorker(
+						workerSource,
+						this._sandboxUrl ? { sandboxUrl: this._sandboxUrl } : undefined
+					);
 		} catch (error) {
 			this.failedSignature = sourceTs;
 			this.reportError(error);

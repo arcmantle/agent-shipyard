@@ -4,7 +4,6 @@ import {
 	CANVAS_PARAMETERS_EVENT,
 	CANVAS_STATE_STORAGE_KEY,
 	CanvasBackdropController,
-	setCanvasWorkerFactoryForTest,
 	setThreeBundleLoaderForTest,
 	type CanvasWorkerLike,
 	type ThemeItem
@@ -72,7 +71,6 @@ describe("CanvasBackdropController", () => {
 	});
 
 	afterEach(() => {
-		setCanvasWorkerFactoryForTest(undefined);
 		setThreeBundleLoaderForTest(null);
 		document.body.replaceChildren();
 		sessionStorage.clear();
@@ -93,11 +91,11 @@ describe("CanvasBackdropController", () => {
 	it("mounts OffscreenCanvas worker, forwards pointer, resize, theme, params, visibility, and reduced-motion events, and cleans up", () => {
 		const workers: FakeWorker[] = [];
 		const revoked = vi.fn();
-		setCanvasWorkerFactoryForTest(() => {
+		const workerFactory = () => {
 			const worker = new FakeWorker();
 			workers.push(worker);
 			return { worker, revokeUrl: revoked };
-		});
+		};
 
 		const mqlListeners = new Set<(e: MediaQueryListEvent) => void>();
 		vi.spyOn(window, "matchMedia").mockReturnValue({
@@ -117,6 +115,7 @@ describe("CanvasBackdropController", () => {
 
 		const controller = new CanvasBackdropController({
 			theme: makeCanvasTheme(),
+			workerFactory,
 			onParameters: (detail) => callbackParams.push(detail)
 		});
 		controller.mount(container);
@@ -175,16 +174,17 @@ describe("CanvasBackdropController", () => {
 
 	it("persists and restores canvas session state and clears corrupt saved state if script errors before first frame", () => {
 		const workers: FakeWorker[] = [];
-		setCanvasWorkerFactoryForTest(() => {
+		const workerFactory = () => {
 			const worker = new FakeWorker();
 			workers.push(worker);
 			return { worker };
-		});
+		};
 
 		const container1 = document.createElement("div");
 		document.body.append(container1);
 		const ctrl1 = new CanvasBackdropController({
 			container: container1,
+			workerFactory,
 			theme: makeCanvasTheme({ canvasScriptSource: "export function render() { /* state-test */ }" })
 		});
 		ctrl1.mount();
@@ -203,6 +203,7 @@ describe("CanvasBackdropController", () => {
 		document.body.append(container2);
 		const ctrl2 = new CanvasBackdropController({
 			container: container2,
+			workerFactory,
 			theme: makeCanvasTheme({ canvasScriptSource: "export function render() { /* state-test */ }" })
 		});
 		ctrl2.mount();
@@ -226,12 +227,6 @@ describe("CanvasBackdropController", () => {
 		const capturedSources: string[] = [];
 		const workers: FakeWorker[] = [];
 		setThreeBundleLoaderForTest(async () => "globalThis.__THEME_STUDIO_THREE__ = { REVISION: '187' };");
-		setCanvasWorkerFactoryForTest((source) => {
-			capturedSources.push(source);
-			const worker = new FakeWorker();
-			workers.push(worker);
-			return { worker };
-		});
 
 		const container = document.createElement("div");
 		document.body.append(container);
@@ -239,7 +234,13 @@ describe("CanvasBackdropController", () => {
 		const controller = new CanvasBackdropController({
 			theme: makeCanvasTheme({ backgroundMode: "none", canvasScriptSource: null }),
 			previewScriptSource: "export function render() { void THREE; }",
-			previewParams: { zoom: 2 }
+			previewParams: { zoom: 2 },
+			workerFactory: (source) => {
+				capturedSources.push(source);
+				const worker = new FakeWorker();
+				workers.push(worker);
+				return { worker };
+			}
 		});
 		controller.mount(container);
 
@@ -255,5 +256,41 @@ describe("CanvasBackdropController", () => {
 
 		controller.destroy();
 		expect(workers[0]!.terminated).toBe(true);
+	});
+
+	it("supports a public workerFactory option and restarts cleanly when workerFactory changes", () => {
+		const customWorkersA: FakeWorker[] = [];
+		const customWorkersB: FakeWorker[] = [];
+		const revokeA = vi.fn();
+
+		const container = document.createElement("div");
+		document.body.append(container);
+
+		const controller = new CanvasBackdropController({
+			theme: makeCanvasTheme(),
+			workerFactory: () => {
+				const worker = new FakeWorker();
+				customWorkersA.push(worker);
+				return { worker, revokeUrl: revokeA };
+			}
+		});
+		controller.mount(container);
+
+		expect(customWorkersA).toHaveLength(1);
+		customWorkersA[0]!.emit({ type: "ready", rendered: true, parameters: [] });
+		expect(revokeA).toHaveBeenCalledTimes(1);
+
+		controller.workerFactory = () => {
+			const worker = new FakeWorker();
+			customWorkersB.push(worker);
+			return { worker };
+		};
+
+		expect(customWorkersA[0]!.terminated).toBe(true);
+		expect(customWorkersB).toHaveLength(1);
+		expect(customWorkersB[0]!.messages[0]).toMatchObject({ type: "init" });
+
+		controller.unmount();
+		expect(customWorkersB[0]!.terminated).toBe(true);
 	});
 });

@@ -90,21 +90,65 @@ ${options.threeBundleSource}
 (function __themeStudioCanvasWorkerBootstrap() {
 	const __postMessage = self.postMessage.bind(self);
 	const __addEventListener = self.addEventListener.bind(self);
+	const __setTimeout = self.setTimeout.bind(self);
+	const __clearTimeout = self.clearTimeout.bind(self);
 	const __raf = typeof self.requestAnimationFrame === 'function'
 		? self.requestAnimationFrame.bind(self)
-		: (cb) => self.setTimeout(() => cb(performance.now()), 16);
+		: (cb) => __setTimeout(() => cb(performance.now()), 16);
 	const __caf = typeof self.cancelAnimationFrame === 'function'
 		? self.cancelAnimationFrame.bind(self)
-		: (id) => self.clearTimeout(id);
+		: (id) => __clearTimeout(id);
 
-	// Neuter network, storage, and escape-hatch globals before evaluating user script.
+	// Neuter network, storage, messaging, and worker-spawning APIs across the
+	// global and navigator prototype chains before evaluating user script.
 	const __blocked = function () {
 		throw new Error('Network and storage APIs are disabled in canvas backdrop scripts.');
 	};
-	for (const __name of [
+	const __hasOwn = typeof Object.hasOwn === 'function'
+		? Object.hasOwn
+		: (target, key) => Object.prototype.hasOwnProperty.call(target, key);
+	const __replaceBlockedProperty = (target, name) => {
+		try {
+			Object.defineProperty(target, name, {
+				value: __blocked,
+				writable: false,
+				configurable: false,
+			});
+		} catch {
+			try {
+				target[name] = __blocked;
+			} catch {
+				// Ignore non-configurable, non-writable runtime properties.
+			}
+		}
+	};
+	const __neuterPrototypeChain = (roots, names, defineOnRoot) => {
+		const visited = new Set();
+		for (const root of roots) {
+			if (!root || (typeof root !== 'object' && typeof root !== 'function')) continue;
+			let current = root;
+			let isRoot = true;
+			while (current !== null) {
+				if (!visited.has(current)) {
+					visited.add(current);
+					for (const name of names) {
+						if ((isRoot && defineOnRoot) || __hasOwn(current, name)) {
+							__replaceBlockedProperty(current, name);
+						}
+					}
+				}
+				current = Object.getPrototypeOf(current);
+				isRoot = false;
+			}
+		}
+	};
+
+	const __blockedGlobalNames = [
 		'fetch',
 		'XMLHttpRequest',
 		'WebSocket',
+		'WebSocketStream',
+		'WebTransport',
 		'EventSource',
 		'importScripts',
 		'BroadcastChannel',
@@ -112,22 +156,53 @@ ${options.threeBundleSource}
 		'SharedWorker',
 		'indexedDB',
 		'caches',
+		'CacheStorage',
+		'IDBFactory',
+		'StorageManager',
+		'StorageBucketManager',
+		'StorageBucket',
 		'postMessage',
-	]) {
-		try {
-			Object.defineProperty(globalThis, __name, {
-				value: __blocked,
-				writable: false,
-				configurable: false,
-			});
-		} catch {
-			try {
-				globalThis[__name] = __blocked;
-			} catch {
-				// Ignore non-configurable runtime properties.
-			}
-		}
+		'MessageChannel',
+		'MessagePort',
+		'FileReaderSync',
+		'FileReader',
+		'FontFace',
+		'FontFaceSet',
+		'fonts',
+		'storage',
+		'localStorage',
+		'sessionStorage',
+		'cookieStore',
+		'webkitRequestFileSystem',
+		'webkitRequestFileSystemSync',
+		'requestFileSystem',
+		'requestFileSystemSync',
+	];
+	const __blockedNavigatorNames = [
+		'sendBeacon',
+		'storage',
+		'storageBuckets',
+		'locks',
+		'serviceWorker',
+		'credentials',
+		'permissions',
+	];
+
+	__neuterPrototypeChain([globalThis, self], __blockedGlobalNames, true);
+	const __navigatorRoots = [];
+	try {
+		if (globalThis && globalThis.navigator) __navigatorRoots.push(globalThis.navigator);
+	} catch {
+		// Ignore inaccessible navigator getter.
 	}
+	try {
+		if (self && self.navigator && !__navigatorRoots.includes(self.navigator)) {
+			__navigatorRoots.push(self.navigator);
+		}
+	} catch {
+		// Ignore inaccessible navigator getter.
+	}
+	__neuterPrototypeChain(__navigatorRoots, __blockedNavigatorNames, true);
 
 ${threeBootstrap}
 ${CANVAS_KIT_WORKER_SOURCE}
@@ -140,6 +215,8 @@ ${CANVAS_KIT_WORKER_SOURCE}
 			fetch,
 			XMLHttpRequest,
 			WebSocket,
+			WebSocketStream,
+			WebTransport,
 			EventSource,
 			importScripts,
 			BroadcastChannel,
@@ -148,12 +225,24 @@ ${CANVAS_KIT_WORKER_SOURCE}
 			indexedDB,
 			caches,
 			postMessage,
+			MessageChannel,
+			FileReaderSync,
+			FontFace,
+			localStorage,
+			sessionStorage,
 		) {
 ${transformed.code}
 		})(
 			__userExports,
 			__THREE,
 			__CanvasKit,
+			__blocked,
+			__blocked,
+			__blocked,
+			__blocked,
+			__blocked,
+			__blocked,
+			__blocked,
 			__blocked,
 			__blocked,
 			__blocked,
@@ -449,7 +538,7 @@ ${transformed.code}
 		const retryDelays = [0, 120, 250];
 		for (let attempt = 0; attempt < retryDelays.length; attempt++) {
 			if (retryDelays[attempt] > 0) {
-				await new Promise((resolve) => self.setTimeout(resolve, retryDelays[attempt]));
+				await new Promise((resolve) => __setTimeout(resolve, retryDelays[attempt]));
 				if (__stopped) return null;
 			}
 			let device = null;
