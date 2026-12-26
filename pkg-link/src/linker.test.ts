@@ -365,7 +365,22 @@ describe("pkg-link", () => {
 		assert.doesNotMatch(afterUnregister, /devops -> /);
 	});
 
-	it("links a .NET library via MSBuild project extension targets, builds and runs with dotnet, and unlinks cleanly", () => {
+	it("links a .NET library via MSBuild project extension targets, builds and runs with dotnet, and unlinks cleanly", (t) => {
+		let targetFramework: string | null = null;
+		try {
+			const sdks = execFileSync("dotnet", ["--list-sdks"], { encoding: "utf8" });
+			const majors = [...sdks.matchAll(/^(\d+)\./gm)].map((m) => Number(m[1]));
+			if (majors.length > 0) {
+				targetFramework = `net${Math.max(...majors)}.0`;
+			}
+		} catch {
+			// dotnet SDK not installed in this environment.
+		}
+		if (!targetFramework) {
+			t.skip("dotnet SDK is not installed.");
+			return;
+		}
+
 		const root = makeTempDir("pkg-link-dotnet-");
 		const statePath = join(root, "links.json");
 		const libDir = join(root, "lib");
@@ -376,7 +391,7 @@ describe("pkg-link", () => {
 			join(libDir, "src", "Demo.LocalLib", "Demo.LocalLib.csproj"),
 			`<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework>${targetFramework}</TargetFramework>
     <PackageId>Demo.LocalLib</PackageId>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -400,7 +415,7 @@ public static class Greeting
 		const originalAppCsproj = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework>${targetFramework}</TargetFramework>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
@@ -428,7 +443,7 @@ public static class Greeting
 			cwd: appDir,
 			encoding: "utf8"
 		});
-		const runOutput = execFileSync("dotnet", [join(appDir, "bin", "Debug", "net11.0", "Demo.App.dll")], {
+		const runOutput = execFileSync("dotnet", [join(appDir, "bin", "Debug", targetFramework, "Demo.App.dll")], {
 			cwd: appDir,
 			encoding: "utf8"
 		}).trim();

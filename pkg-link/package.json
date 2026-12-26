@@ -1,21 +1,47 @@
 {
 	"name": "@arcmantle/pkg-link",
 	"version": "0.1.0",
-	"description": "Link local npm packages into consuming apps without changing package.json or lockfiles.",
+	"description": "Link local npm and .NET/NuGet packages into consuming apps without changing Git-tracked files.",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/arcmantle/agent-shipyard.git",
+		"directory": "pkg-link"
+	},
+	"homepage": "https://github.com/arcmantle/agent-shipyard/tree/main/pkg-link",
+	"keywords": [
+		"npm",
+		"pnpm",
+		"nuget",
+		"dotnet",
+		"link",
+		"monorepo",
+		"cli"
+	],
+	"engines": {
+		"node": ">=22"
+	},
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		}
+	},
 	"bin": {
 		"pkg-link": "./dist/cli.js"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"README.md"
 	],
 	"scripts": {
-		"build": "tsc -p tsconfig.json && chmod +x dist/cli.js",
+		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
-		"test": "pnpm run build && node --test dist/linker.test.js"
+		"test": "tsc -p tsconfig.json && chmod +x dist/cli.js && node --test dist/linker.test.js"
 	},
 	"devDependencies": {
 		"@types/node": "^22.0.0",

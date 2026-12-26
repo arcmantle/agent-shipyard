@@ -7,6 +7,16 @@ Link local npm packages (single-package repos or pnpm/npm workspaces) and .NET /
 
 ## Install Globally
 
+From npm:
+
+```bash
+npm install -g @arcmantle/pkg-link
+# or: pnpm add -g @arcmantle/pkg-link
+# or: bun add -g @arcmantle/pkg-link
+```
+
+From this repository:
+
 ```bash
 cd pkg-link
 pnpm install
@@ -62,3 +72,12 @@ pkg-link unlink --all
 ```
 
 State is stored in `~/.config/pkg-link/links.json` (override with `PKG_LINK_STATE`).
+
+## Releasing
+
+`.github/workflows/pkg-link-release.yml` validates, tests, packs, and publishes `@arcmantle/pkg-link` to npm using OIDC Trusted Publishing (`id-token: write` + `npm publish --provenance --access public`).
+
+- **Tag trigger**: Push a scoped `pkg-link/v<version>` Git tag (for example `pkg-link/v0.1.0`).
+- **Manual trigger**: Run `workflow_dispatch` with a `version` input and optional `dry_run: true`.
+- **First publish note**: For a brand-new npm package, npm OIDC Trusted Publishing must be configured on `https://www.npmjs.com/package/@arcmantle/pkg-link/access` (matching workflow filename `pkg-link-release.yml`) after the initial package creation, or via an initial manual `npm publish --access public`.
+

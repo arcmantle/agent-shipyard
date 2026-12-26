@@ -1,0 +1,141 @@
+name: pkg-link Release
+
+on:
+  push:
+    tags:
+      - 'pkg-link/v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'SemVer version to publish (for example 0.1.0 or 0.1.0-rc.1)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run validation and packing without publishing to npm'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pkg-link-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  prepare:
+    name: Resolve release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+    steps:
+      - name: Resolve and validate SemVer version
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION="${REF_NAME#pkg-link/v}"
+            if [ "$VERSION" = "$REF_NAME" ]; then
+              echo "::error::Expected tag starting with 'pkg-link/v', got '${REF_NAME}'."
+              exit 1
+            fi
+            DRY_RUN="false"
+          else
+            VERSION="$INPUT_VERSION"
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              DRY_RUN="true"
+            else
+              DRY_RUN="false"
+            fi
+          fi
+
+          SEMVER_REGEX='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if ! [[ "$VERSION" =~ $SEMVER_REGEX ]]; then
+            echo "::error::Invalid SemVer version '${VERSION}'."
+            exit 1
+          fi
+
+          echo "Resolved release version: ${VERSION} (dry_run=${DRY_RUN})"
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+          printf 'dry_run=%s\n' "$DRY_RUN" >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate and pack @arcmantle/pkg-link
+    needs: prepare
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pkg-link
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.10.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: pkg-link/pnpm-lock.yaml
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Stamp version onto package.json
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Test
+        run: pnpm test
+      - name: Build release output
+        run: pnpm run build
+      - name: Pack tarball
+        run: |
+          mkdir -p "${RUNNER_TEMP}/npm-pack"
+          npm pack --pack-destination "${RUNNER_TEMP}/npm-pack"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-link-npm
+          path: ${{ runner.temp }}/npm-pack/*.tgz
+          if-no-files-found: error
+
+  publish-npm:
+    name: Publish @arcmantle/pkg-link to npm
+    needs: [prepare, validate]
+    if: needs.prepare.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pkg-link-npm
+          path: npm-pack
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publish npm package
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$VERSION" == *-* ]]; then
+            npm publish ./npm-pack/*.tgz --provenance --access public --registry https://registry.npmjs.org --tag next
+          else
+            npm publish ./npm-pack/*.tgz --provenance --access public --registry https://registry.npmjs.org
+          fi
