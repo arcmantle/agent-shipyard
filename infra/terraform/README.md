@@ -1,4 +1,13 @@
-# Azure Terraform
+# Logbook Terraform
+
+You can run your own Logbook in two ways:
+
+| Target | Module | Example root |
+| --- | --- | --- |
+| Azure Container Apps | [modules/logbook-backend](modules/logbook-backend) | [examples/logbook-backend](examples/logbook-backend) |
+| Your own Incus server | [modules/incus-postgres](modules/incus-postgres) and [modules/logbook-incus](modules/logbook-incus) | [examples/logbook-incus](examples/logbook-incus) |
+
+Both sign users in with Entra ID.
 
 ## Run Your Own Logbook Backend
 
@@ -8,6 +17,8 @@ backend to your own Azure subscription and Entra ID tenant. It creates:
 - The Entra ID app registration, its `access_as_user` scope, the Reader, Writer,
   and Admin app roles, and optional role assignments (`user_roles`).
 - PostgreSQL Flexible Server with Entra-only sign-in and the `logbook` database.
+  The server allows the `pg_trgm` extension (`azure.extensions = PG_TRGM`). The
+  module sets this list. Add your other extensions to it if the server has some.
 - Three managed identities for database setup, runtime, and migration. The API
   prepares the database itself on each start.
 - A Container Apps environment and the API Container App, which also serves the
@@ -23,13 +34,246 @@ Owner) on the subscription, and permission to create Entra app registrations.
    `ghcr.io/arcmantle/logbook-api@sha256:<digest>` from a Logbook release.
 3. Set `user_roles` to map your Entra object ID to `admin`.
 4. Run `terraform init` and `terraform apply`.
-5. Run `agent-issues auth login --name <name> --url <service_url output>`.
+5. Run `alog auth login --name <name> --url <service_url output>`.
+
+This module does not grant admin consent. With `assignment_required` (the
+default), a user who is not an administrator can sign in only after an
+administrator runs these commands with the `entra_client_id` output:
+
+```sh
+az ad app permission grant --id <client id> --api <client id> --scope access_as_user
+az ad app permission grant --id <client id> --api 00000003-0000-0000-c000-000000000000 --scope "openid profile offline_access"
+```
 
 For a custom domain, apply once without it. Create a CNAME record to the
 `container_app_fqdn` output and a TXT record `asuid.<domain>` with the
 `custom_domain_verification_id` output. Then set `custom_domain` and apply again.
 
-The rest of this document describes the deployment of the Arcmantle instance.
+## Run Logbook On An Incus Server
+
+This flow runs Logbook on your own Linux server, for example a Beelink mini PC
+that you reach over Tailscale. It needs no paid cloud service.
+
+- [modules/incus-postgres](modules/incus-postgres) runs one PostgreSQL 16 OCI
+  container (`postgres:16-alpine`) for all your applications. It has a static
+  address, a generated superuser password, and its data on a separate storage
+  volume with an optional snapshot schedule. Its outputs `host`, `port`,
+  `admin_username`, and `admin_password` are for the applications.
+- [modules/logbook-incus](modules/logbook-incus) creates the Entra ID app
+  registration and the `agent_logbook` database, runs the database setup, and
+  runs the API OCI container as a non-root user on a static address, port 8080.
+
+Terraform uses only the Incus API. It needs no network route to the bridge. The
+database creation and the database setup run as commands in two idle containers,
+`logbook-database` and `logbook-setup`. A command that fails also fails the
+apply. The API container gets only the password of the runtime role.
+
+### Requirements
+
+- An Incus server with OCI application containers (for example Incus 7), a
+  managed bridge network (`incusbr0`), and a storage pool. A ZFS pool gives cheap
+  snapshots. The server needs `skopeo` to download OCI images.
+- The Incus API on HTTPS, for example
+  `incus config set core.https_address :8443`. Do not open this port to the
+  internet. A private network such as Tailscale is sufficient.
+- A trust token for the machine that runs Terraform:
+  `incus config trust add terraform`.
+- Terraform 1.11 or later and the Azure CLI. Sign in to your own tenant with
+  `az login --tenant <tenant id> --allow-no-subscriptions`. A free Entra ID
+  tenant is sufficient. The account must be able to create app registrations.
+  It must also have the Global Administrator role to grant admin consent (see
+  [Sign-In Consent](#sign-in-consent)).
+- An API image digest from a release that has database password login and
+  `--setup-only`.
+
+### Apply
+
+1. Copy [examples/logbook-incus](examples/logbook-incus). Keep the state and saved
+   plans private, because they hold the database passwords.
+2. Copy `terraform.tfvars.example` to `terraform.tfvars` and set the values.
+3. **Choose two static addresses outside the DHCP range of the bridge.** The
+   helper containers take DHCP addresses before the API reserves its address, so
+   one could take it. By default the DHCP range of an Incus bridge is the whole
+   subnet. Set a smaller range first, for example the upper part of a `/24`:
+   `incus network set incusbr0 ipv4.dhcp.ranges=<first>-<last>`. Then choose
+   free addresses outside it (`incus network list-leases incusbr0`).
+4. For the first run, set `export TF_VAR_incus_token=<token>` and
+   `accept_remote_certificate = true`. Remove both afterwards.
+5. Run `terraform init`, `terraform plan`, and `terraform apply`. An apply that
+   creates or replaces the API succeeds only when the API answers `/health/ready`
+   on its static address.
+6. Configure the reverse proxy (below).
+7. Run `alog auth login --name <name> --url <service_url output>`.
+
+### Sign-In Consent
+
+A new app registration allows only assigned users to sign in
+(`assignment_required`). Entra ID does not let such users consent themselves. A
+Reader or Writer can sign in only after an administrator grants tenant-wide
+consent.
+
+For a new app registration, the module grants it: `access_as_user` for the app
+itself, and `openid`, `profile`, and `offline_access` of Microsoft Graph. This
+needs the Global Administrator role. Without that role, set
+`grant_admin_consent = false`. **Then nobody but an administrator can sign in**
+until an administrator runs the commands in the `admin_consent_commands` output.
+
+`user_roles` accepts users on a free tenant. To assign a group, the tenant needs
+Entra ID P1.
+
+### Use An Existing App Registration
+
+Set `existing_entra_client_id`, for example to the registration of an earlier
+deployment. The module then manages its app roles, the `user_roles`
+assignments, and its SPA redirect URIs. It does not change these settings, and
+the plan fails when one is missing:
+
+| Setting | Portal page | Value |
+| --- | --- | --- |
+| Delegated scope | Expose an API | `access_as_user` |
+| Identifier URI | Expose an API | `api://<client id>` |
+| `requestedAccessTokenVersion` | Manifest | `2` |
+| Allow public client flows | Authentication | Yes |
+
+The registration also needs its enterprise application
+(`az ad sp create --id <client id>` creates a missing one).
+
+**Consent:** the module does not grant it unless `grant_admin_consent = true`.
+Run the commands of the `admin_consent_commands` output, unless an
+administrator has consented before. With `grant_admin_consent = true`, an
+existing consent makes the apply fail. Import it, or leave the variable unset.
+
+**Redirect URIs:** the module adds `https://<public_domain>/` and keeps the SPA
+redirect URIs that the registration has. Terraform then owns that list:
+
+- When another Terraform state manages the list, set
+  `manage_existing_redirect_uris = false` and add the URI there.
+- The module does not remove an old domain. Remove it in the portal.
+- A destroy removes **all** SPA redirect URIs. To keep them, first run
+  `terraform state rm 'module.logbook.azuread_application_redirect_uris.site'`.
+
+**Import first:** Terraform does not take over app roles, redirect URIs, or role
+assignments that exist. Import them before the first apply. A registration of an
+earlier Logbook deployment has these three role IDs:
+
+```sh
+CLIENT_ID=<client id>
+APP="/applications/$(az ad app show --id "$CLIENT_ID" --query id --output tsv)"
+terraform import 'module.logbook.azuread_application_app_role.logbook["reader"]' "$APP/appRoles/d7515f52-8908-4f2d-b198-9abef697cd00"
+terraform import 'module.logbook.azuread_application_app_role.logbook["writer"]' "$APP/appRoles/53b85db7-4789-4a71-9e1b-6a4fc0871f5c"
+terraform import 'module.logbook.azuread_application_app_role.logbook["admin"]' "$APP/appRoles/7e8f467f-8d34-416e-9a54-4bb29c31be78"
+```
+
+Skip a role that the registration does not have. When the registration has SPA
+redirect URIs (`az ad app show --id "$CLIENT_ID" --query spa.redirectUris`):
+
+```sh
+terraform import 'module.logbook.azuread_application_redirect_uris.site[0]' "$APP/redirectUris/SPA"
+```
+
+For each entry of `user_roles` that already has its role, find the assignment ID
+and import it:
+
+```sh
+SP=$(az ad sp show --id "$CLIENT_ID" --query id --output tsv)
+az rest --method get --url "https://graph.microsoft.com/v1.0/servicePrincipals/$SP/appRoleAssignedTo"
+terraform import 'module.logbook.azuread_app_role_assignment.users["<object id>"]' "/servicePrincipals/$SP/appRoleAssignedTo/<assignment id>"
+```
+
+An existing consent, only with `grant_admin_consent = true`:
+
+```sh
+az ad app permission list-grants --id "$CLIENT_ID"
+terraform import 'module.logbook.azuread_service_principal_delegated_permission_grant.api[0]' "/oauth2PermissionGrants/<grant id>"
+terraform import 'module.logbook.azuread_service_principal_delegated_permission_grant.sign_in[0]' "/oauth2PermissionGrants/<grant id of Microsoft Graph>"
+```
+
+### Reverse Proxy
+
+The API serves plain HTTP on the bridge. A reverse proxy and a tunnel give it
+HTTPS, for example nginx-proxy-manager and cloudflared in one container on the
+same bridge.
+
+In nginx-proxy-manager, add a proxy host:
+
+- Domain names: your `public_domain`.
+- Scheme `http`, forward host and port: the `upstream_url` output.
+- Caching off.
+- Do not force SSL in nginx-proxy-manager when the tunnel reaches it over HTTP.
+  That causes a redirect loop.
+
+Add this text on the **Advanced** tab, with the address of the API:
+
+```nginx
+client_max_body_size 50m;
+
+location /events {
+    proxy_pass http://<api address>:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 24h;
+}
+```
+
+`/events` is a stream of server-sent events, so the proxy must not buffer it or
+close it when it is idle. `client_max_body_size` allows the 50 MiB requests of
+the API.
+
+For cloudflared, add a public hostname for `public_domain` with the service URL
+of the proxy, for example `http://localhost:80`. Cloudflare can close an idle
+stream before nginx does. The site then connects again.
+
+### Operate
+
+- **Upgrade:** set a new `api_image` and apply. The API is stopped, the setup
+  runs the schema migrations, and a new API container starts. A migration cannot
+  be undone by an older image, so take a snapshot first:
+  `incus storage volume snapshot create default postgres-data before-upgrade`.
+- **Failed setup or readiness check:** the API stays absent, or the next apply
+  replaces it. Read the error (`incus console --show-log logbook-api` shows the
+  log of the API), correct the cause, and apply again.
+- **Run the setup again:**
+  `terraform apply -replace=module.logbook.incus_instance.setup`. If the
+  database is gone, also replace `module.logbook.incus_instance.database`.
+- **New runtime or migration password:**
+  `terraform apply -replace='module.logbook.random_password.database["runtime"]'`
+  (or `["migration"]`).
+- **Superuser password:** PostgreSQL reads it only when the volume is empty. Do
+  not replace `module.postgres.random_password.admin` without a change of the
+  password in PostgreSQL first.
+- **New address or network:** the containers are replaced, because they read
+  these settings only at a start. The data volume stays. Change the address in
+  the reverse proxy also.
+- **Backups:** volume snapshots stay on the same disk. Also copy a `pg_dump` to
+  another machine.
+- **Remove:** the data volume has `prevent_destroy`. Remove that guard in
+  `modules/incus-postgres` only when you want to delete the data.
+
+Secrets are in the Terraform state and in the environment settings of the
+containers. Every Incus administrator can read them.
+
+### Share The PostgreSQL Server
+
+Give another application the outputs of `module.postgres`. It creates its own
+database and roles, and it revokes the default access:
+
+```sql
+REVOKE CONNECT ON DATABASE <database> FROM PUBLIC;
+```
+
+The setup of Logbook does this for `agent_logbook`, and the module does it for
+`postgres` and `template1`. PostgreSQL lets every role connect to a database that
+does not revoke this, also the Logbook roles. Role names are shared by the whole
+server, so one server can hold only one `agent_logbook` installation.
+
+The rest of this document describes the deployment of the Arcmantle instance on
+Azure.
 
 ## Arcmantle Deployment
 
@@ -84,8 +328,9 @@ files. A state file can contain secrets even when outputs are marked sensitive.
   and assign Azure roles in the private subscription.
 - The Azure tenant must permit device-code sign-in for the one-time identity action.
 
-All Azure operations and Terraform execution must run in GitHub Actions. Do not
-sign in to Azure or run Terraform locally. Every Azure apply requires RoenLie approval.
+All Azure operations and Terraform execution of the Arcmantle instance must run in
+GitHub Actions. Do not sign in to Azure or run Terraform locally for it. Every Azure
+apply requires RoenLie approval.
 
 The bootstrap grants its current Azure principal Storage Blob Data Contributor on
 the dedicated state account. Use the same principal for later bootstrap changes.
@@ -183,9 +428,11 @@ Do not run `terraform destroy` on the bootstrap as routine application cleanup.
 
 ## Validation
 
-Public **Logbook Infrastructure Checks** validates these roots in GitHub Actions
-without Azure sign-in or resource creation. Private **Check Infrastructure**
-validates the private roots and runs the deployment and bootstrap contract tests.
+The `Terraform - Validate` workflow (`.github/workflows/logbook-infra-check.yml`)
+checks the format, validates the bootstrap root, the modules, and the example roots,
+and runs their `terraform test` files with mock providers. It needs no sign-in and
+creates no resources. Private **Check Infrastructure** validates the private roots and
+runs the deployment and bootstrap contract tests.
 
 Validation does not prove that live Azure permissions, firewall access, state
 migration, recovery, or locking work. Verify those through approved Actions runs

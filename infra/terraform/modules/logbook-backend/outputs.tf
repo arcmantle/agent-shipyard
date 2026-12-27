@@ -1,5 +1,5 @@
 output "service_url" {
-  description = "URL for `agent-issues auth login --url` and the hosted site."
+  description = "URL for `alog auth login --url` and the hosted site."
   value       = var.custom_domain == null ? "https://${azurerm_container_app.api.ingress[0].fqdn}" : "https://${var.custom_domain}"
 }
 

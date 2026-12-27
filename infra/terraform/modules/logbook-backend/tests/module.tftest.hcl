@@ -48,6 +48,14 @@ run "new_backend" {
 
   assert {
     condition = (
+      azurerm_postgresql_flexible_server_configuration.extensions.name == "azure.extensions" &&
+      azurerm_postgresql_flexible_server_configuration.extensions.value == "PG_TRGM"
+    )
+    error_message = "The server must allow the pg_trgm extension that the database setup installs."
+  }
+
+  assert {
+    condition = (
       azurerm_postgresql_flexible_server_firewall_rule.azure_services.start_ip_address == "0.0.0.0" &&
       azurerm_postgresql_flexible_server_firewall_rule.azure_services.end_ip_address == "0.0.0.0" &&
       azurerm_postgresql_flexible_server_active_directory_administrator.setup.principal_name == "logbook-db-setup" &&

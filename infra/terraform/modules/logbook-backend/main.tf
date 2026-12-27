@@ -204,6 +204,13 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "se
   principal_type      = "ServicePrincipal"
 }
 
+# Database setup installs pg_trgm for search. Azure refuses an extension that is not in this list.
+resource "azurerm_postgresql_flexible_server_configuration" "extensions" {
+  name      = "azure.extensions"
+  server_id = azurerm_postgresql_flexible_server.logbook.id
+  value     = "PG_TRGM"
+}
+
 # The API requires the database name "logbook".
 resource "azurerm_postgresql_flexible_server_database" "logbook" {
   name      = "logbook"
@@ -248,6 +255,7 @@ resource "azurerm_container_app" "api" {
     azurerm_postgresql_flexible_server_active_directory_administrator.setup,
     azurerm_postgresql_flexible_server_firewall_rule.azure_services,
     azurerm_postgresql_flexible_server_database.logbook,
+    azurerm_postgresql_flexible_server_configuration.extensions,
   ]
 
   name                         = local.names.container_app

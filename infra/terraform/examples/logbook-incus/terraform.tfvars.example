@@ -1,0 +1,20 @@
+# Copy to terraform.tfvars and replace each <placeholder>. Git ignores terraform.tfvars.
+entra_tenant_id = "<tenant id>"
+incus_address   = "https://<incus host>:8443"
+public_domain   = "<logbook.example.com>"
+
+# A digest of a release that has database password login and --setup-only.
+api_image = "ghcr.io/arcmantle/logbook-api@sha256:<digest>"
+
+# Two free addresses in the subnet of the network (`incus network get incusbr0 ipv4.address`), outside its
+# DHCP range (`incus network get incusbr0 ipv4.dhcp.ranges`).
+postgres_ipv4_address = "<address>"
+api_ipv4_address      = "<address>"
+
+# Your Entra user object ID (`az ad signed-in-user show --query id --output tsv`).
+user_roles = {
+  "<object id>" = "admin"
+}
+
+# First run only. Set the token in the environment: export TF_VAR_incus_token=<token>
+# accept_remote_certificate = true

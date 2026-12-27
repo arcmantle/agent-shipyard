@@ -34,13 +34,22 @@ jobs:
         run: node --test .github/scripts/initial-setup.test.mjs
       - name: Check formatting
         run: terraform -chdir=infra/terraform fmt -check -recursive
-      - name: Validate Terraform roots
+      - name: Validate and test Terraform roots
         shell: bash
         run: |
           set -euo pipefail
-          for root in bootstrap examples/logbook-backend modules/logbook-backend; do
+          roots=(
+            bootstrap
+            modules/incus-postgres
+            modules/logbook-backend
+            modules/logbook-incus
+          )
+          for example in infra/terraform/examples/*/; do
+            roots+=("examples/$(basename "$example")")
+          done
+          # The tests use mock providers, so they need no sign-in and create nothing.
+          for root in "${roots[@]}"; do
             terraform -chdir="infra/terraform/$root" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="infra/terraform/$root" validate
+            terraform -chdir="infra/terraform/$root" test
           done
-      - name: Test the Logbook backend module
-        run: terraform -chdir=infra/terraform/modules/logbook-backend test
