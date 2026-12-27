@@ -8,7 +8,7 @@
     <BuildSiteFromSource Condition="'$(BuildSiteFromSource)' == '' And '$(Configuration)' == 'Debug' And Exists('$(WebRoot)node_modules')">true</BuildSiteFromSource>
   </PropertyGroup>
   <ItemGroup>
-    <SiteSource Include="$(WebRoot)site/src/**;$(WebRoot)site/public/**;$(WebRoot)site/index.html;$(WebRoot)site/vite*.ts;$(WebRoot)packages/theme-studio/src/**;$(WebRoot)core/src/**" />
+    <SiteSource Include="$(WebRoot)site/src/**;$(WebRoot)site/public/**;$(WebRoot)site/index.html;$(WebRoot)site/vite*.ts;$(WebRoot)core/src/**" />
   </ItemGroup>
   <!-- The build output of web/site, copied by tools/export-site-assets.ts. The logical name is site/ and the path below the output folder, for example site/assets/index-ABC.js.
        The item is declared in a target, so it sees the files that the export step writes in the same build. -->

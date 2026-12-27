@@ -152,6 +152,39 @@ Use `--write` (or run the export without `--check`) to update the committed file
 
 The skill and agent sources are in `plugin/`. `AgentLogbook.Instructions` embeds them. After a change, run the tests, then run `alog plugin export` and commit the changed files in `plugins/agent-logbook` and the marketplace files. A test and CI fail when the committed files differ (`alog plugin export --check`).
 
+## Local Theme Studio development with pkg-link
+
+`logbook-net` consumes the published `Arcmantle.ThemeStudio` and `Arcmantle.ThemeStudio.Postgres` NuGet packages and the published `@arcmantle/theme-studio` npm package. To test local changes in `theme-studio` without modifying tracked files, use the global `pkg-link` tool (`@arcmantle/pkg-link`).
+
+Register aliases once if they are not already present (`pkg-link aliases` lists them):
+
+```sh
+pkg-link register theme-studio /path/to/theme-studio/js
+pkg-link register theme-studio-dotnet /path/to/theme-studio/dotnet
+pkg-link register logbook-net /path/to/logbook-net
+pkg-link register logbook-site /path/to/logbook-net/web/site
+```
+
+Link the local .NET and npm Theme Studio packages into `logbook-net`:
+
+```sh
+pkg-link link --from theme-studio-dotnet --to logbook-net
+pkg-link link --from theme-studio --to logbook-site
+```
+
+You can also pass folder paths directly to `--to` (for example `--to /path/to/logbook-net` and `--to /path/to/logbook-net/web/site`).
+
+- For .NET, `pkg-link` writes `*.csproj.user` files that replace `<PackageReference>` items with `<ProjectReference>` items. `logbook-net/.gitignore` ignores `*.csproj.user`, so Git stays clean.
+- For npm, `pkg-link` links `node_modules/@arcmantle/theme-studio` to the local `theme-studio/js` package. Run `pkg-link relink --from theme-studio` (or `pkg-link relink --all` or `pkg-link watch`) if you run `pnpm install` while linked.
+
+Inspect active links and remove them when you want to build against the published packages again:
+
+```sh
+pkg-link status
+pkg-link unlink logbook-net
+pkg-link unlink logbook-site
+```
+
 ## Do not
 
 - Do not add a database driver to the CLI or the MCP server. Only the API host has one.

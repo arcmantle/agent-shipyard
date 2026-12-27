@@ -27,7 +27,7 @@ internal static class LocalTenantPersonalSettingsCopier
 	{
 		var backgrounds = new List<(Guid Id, string OwnerId, string FileName, string StoredFileName, string ContentType, long SizeBytes, byte[] Data, DateTimeOffset CreatedAt)>();
 		var scripts = new List<(Guid Id, string OwnerId, string Name, string Slug, string Description, string SourceTs, bool IsSystem, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)>();
-		var themes = new List<(Guid Id, string OwnerId, string Name, string Slug, string BaseMode, bool IsSystem, bool IsActive, string TokensJson, string BackgroundMode, Guid? BackgroundImageId, Guid? CanvasScriptId, string CanvasScriptParamsJson, double BackgroundOpacity, int BackgroundBlurPx, double SurfaceOpacity, int SurfaceBlurPx, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)>();
+		var themes = new List<(Guid Id, string OwnerId, string Name, string Slug, string BaseMode, bool IsSystem, bool IsActive, string TokensJson, string BackgroundMode, Guid? BackgroundImageId, Guid? CanvasScriptId, string CanvasScriptParamsJson, double BackgroundOpacity, int BackgroundBlurPx, double SurfaceOpacity, int SurfaceBlurPx, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string BackgroundImageFit, string? BackgroundImageCropJson)>();
 
 		await using (var sourceConn = await source.OpenConnectionAsync(cancellationToken))
 		{
@@ -74,7 +74,7 @@ internal static class LocalTenantPersonalSettingsCopier
 				SELECT id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json::text,
 					background_mode, background_image_id, canvas_script_id, canvas_script_params_json::text,
 					background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-					created_at, updated_at
+					created_at, updated_at, background_image_fit, background_image_crop_json::text
 				FROM theme_studio_themes
 				""", sourceConn))
 			await using (var reader = await cmd.ExecuteReaderAsync(cancellationToken))
@@ -99,7 +99,9 @@ internal static class LocalTenantPersonalSettingsCopier
 						reader.GetDouble(14),
 						reader.GetInt32(15),
 						reader.GetFieldValue<DateTimeOffset>(16),
-						reader.GetFieldValue<DateTimeOffset>(17)));
+						reader.GetFieldValue<DateTimeOffset>(17),
+						reader.GetString(18),
+						reader.IsDBNull(19) ? null : reader.GetString(19)));
 				}
 			}
 		}
@@ -154,8 +156,8 @@ internal static class LocalTenantPersonalSettingsCopier
 					id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json,
 					background_mode, background_image_id, canvas_script_id, canvas_script_params_json,
 					background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-					created_at, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+					created_at, updated_at, background_image_fit, background_image_crop_json)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 				""", targetConn, transaction);
 			cmd.Parameters.AddWithValue(theme.Id);
 			cmd.Parameters.AddWithValue(theme.OwnerId);
@@ -175,6 +177,8 @@ internal static class LocalTenantPersonalSettingsCopier
 			cmd.Parameters.AddWithValue(theme.SurfaceBlurPx);
 			cmd.Parameters.AddWithValue(theme.CreatedAt);
 			cmd.Parameters.AddWithValue(theme.UpdatedAt);
+			cmd.Parameters.AddWithValue(theme.BackgroundImageFit);
+			cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)theme.BackgroundImageCropJson ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Jsonb });
 			await cmd.ExecuteNonQueryAsync(cancellationToken);
 		}
 

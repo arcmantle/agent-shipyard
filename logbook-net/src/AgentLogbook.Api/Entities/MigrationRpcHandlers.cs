@@ -11,6 +11,7 @@ internal static class MigrationRpcHandlers
 	// import takes carries the instructions of the importer, and an export or a count shows only the instructions of the caller.
 	public static RpcMethodRegistry AddMigrationMethods(this RpcMethodRegistry registry) => registry
 		.Add(MigrationRpc.ExportMigrationBundleMethod, async call => await call.Stores.Migrations.ExportAsync(call.Identity.TenantId, call.Identity.UserName, call.CancellationToken))
+		.Add(MigrationRpc.ExportTenantMigrationBundleMethod, async call => await call.Stores.Migrations.ExportTenantMigrationAsync(call.Identity.TenantId, call.Identity.UserName, call.CancellationToken))
 		.Add(MigrationRpc.CountMigrationRecordsMethod, async call => await call.Stores.Migrations.CountAsync(call.Identity.TenantId, call.Identity.UserName, call.CancellationToken))
 		.Add(MigrationRpc.ImportMigrationBundleMethod, async call =>
 		{

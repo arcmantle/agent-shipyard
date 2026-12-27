@@ -1,8 +1,4 @@
 <Solution>
-  <Folder Name="/libs/">
-    <Project Path="../theme-studio/dotnet/src/Arcmantle.ThemeStudio/Arcmantle.ThemeStudio.csproj" />
-    <Project Path="../theme-studio/dotnet/src/Arcmantle.ThemeStudio.Postgres/Arcmantle.ThemeStudio.Postgres.csproj" />
-  </Folder>
   <Folder Name="/src/">
     <Project Path="src/AgentLogbook.Core/AgentLogbook.Core.csproj" />
     <Project Path="src/AgentLogbook.Api/AgentLogbook.Api.csproj" />

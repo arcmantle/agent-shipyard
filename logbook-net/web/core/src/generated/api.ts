@@ -3491,6 +3491,15 @@ export interface paths {
                         "application/json": components["schemas"]["SiteError"];
                     };
                 };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
+                    };
+                };
                 /** @description Not Found */
                 404: {
                     headers: {
@@ -3580,6 +3589,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SiteError"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteProjectGroupError"];
                     };
                 };
                 /** @description Not Found */
@@ -5730,6 +5748,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        BackgroundImageCrop: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+        };
         CanvasScriptDto: {
             /** Format: uuid */
             id: string;
@@ -5944,7 +5972,7 @@ export interface components {
             source: string;
             environmentConfigured: boolean;
             localFileConfigured: boolean;
-            localFilePath: string;
+            localFilePath?: null | string;
         };
         ExternalTrackerInitiativeSiteRequest: {
             initiativeId: string;
@@ -6669,6 +6697,9 @@ export interface components {
             surfaceBlurPx: number;
             /** Format: date-time */
             updatedAt: string;
+            /** @default cover */
+            backgroundImageFit: string;
+            backgroundImageCrop?: null | components["schemas"]["BackgroundImageCrop"];
         };
         UnassignProjectGroupMutationResponse: {
             event: components["schemas"]["ProjectChangeEvent"];
@@ -6706,6 +6737,8 @@ export interface components {
             surfaceOpacity: number;
             /** Format: int32 */
             surfaceBlurPx: number;
+            backgroundImageFit?: null | string;
+            backgroundImageCrop?: null | components["schemas"]["BackgroundImageCrop"];
         };
         UserDirectoryRecord: {
             id: string;

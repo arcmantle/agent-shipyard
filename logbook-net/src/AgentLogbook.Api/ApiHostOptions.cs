@@ -1,5 +1,6 @@
 using System.Net;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Core.Asana;
 using Arcmantle.ThemeStudio;
 using Npgsql;
 
@@ -52,8 +53,14 @@ public sealed class ApiHostOptions
 	/// <summary>Optional Asana REST API client override for External-tracker and Project settings operations (used by tests).</summary>
 	public AgentLogbook.Core.Asana.IAsanaApiClient? AsanaClient { get; init; }
 
-	/// <summary>Optional Asana credential provider override for read-only credential status checks (used by tests).</summary>
+	/// <summary>
+	/// The Asana credential of the host. The Local and Development API hosts set the local user credential. Null takes the local
+	/// credential with <see cref="Auth.LocalNoAuthProvider"/>, and the token of each request with every other login.
+	/// </summary>
 	public AgentLogbook.Core.Asana.IAsanaCredentialProvider? AsanaCredentialProvider { get; init; }
+
+	/// <summary>The client that calls the Asana API when <see cref="AsanaClient"/> is null. Null makes one (used by tests).</summary>
+	public HttpClient? AsanaHttpClient { get; init; }
 
 	public required IPAddress ListenAddress { get; init; }
 
@@ -71,6 +78,15 @@ public sealed class ApiHostOptions
 	/// The host is never ready after a stop was requested, whatever the check says.
 	/// </summary>
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
+
+	/// <summary>
+	/// <see cref="AsanaCredentialProvider"/>, or the default of the login: only a host without a login may use the files and
+	/// environment of its own machine.
+	/// </summary>
+	internal AgentLogbook.Core.Asana.IAsanaCredentialProvider ResolveAsanaCredentialProvider() =>
+		AsanaCredentialProvider ?? (AuthProvider is LocalNoAuthProvider
+			? ExternalTracker.ExternalTrackerLinkRpcHandlers.CreateLocalCredentialProvider()
+			: new ExternalTracker.RequestHeaderAsanaCredentialProvider(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
 
 	/// <summary>The stores that the host uses: <see cref="Stores"/>, or the PostgreSQL stores on <see cref="DataSource"/>.</summary>
 	internal AgentLogbook.Storage.ILogbookStores ResolveStores() =>

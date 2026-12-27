@@ -1,7 +1,6 @@
 packages:
   - core
   - kanban
-  - ../../theme-studio/js
   - site
 
 catalog:
@@ -20,3 +19,6 @@ catalog:
 
 allowBuilds:
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@arcmantle/theme-studio@0.5.0'

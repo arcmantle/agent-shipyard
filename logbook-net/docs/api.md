@@ -2,7 +2,7 @@
 
 The API host serves the HTTP API for the CLI, the MCP server, and the web site. The Local API host and the production API host run the same API code. They differ in authentication.
 
-This guide uses the Local API host. Production examples need the production host (available after cutover).
+This guide uses the Local API host. Production examples need a deployed [production host](#production-host).
 
 ## Start the host and find the URL
 
@@ -71,6 +71,21 @@ The site uses `/api` routes. The host serves the embedded site at `GET /`.
 
 A record that does not exist, or that is outside the selected project, gives `{"kind":"unavailable"}`.
 
+## Asana access token
+
+A hosted API takes the Asana Personal Access Token of the caller from the `X-Asana-Access-Token` request header. It never uses a token of its own. It reads the header on these routes:
+
+- `POST /rpc`
+- `/api/external-tracker/...`
+- `POST /api/project-settings/asana`
+- `POST /api/project-mutation`
+
+The header must have one value of visible ASCII characters with no spaces. Without it, an operation that calls Asana fails. When Auto-push is on, a write that would push to Asana still succeeds, and the host does not push.
+
+On a hosted API, `getExternalTrackerCredentialStatus` and `GET /api/external-tracker/credential-status` report the `source` as `requestHeader` or `none`, and they have no `localFilePath`.
+
+The Local API host does not use the header. It uses the token of your computer. To set your token, see [auth.md](auth.md#asana-access-token).
+
 ## OpenAPI document
 
 The host has no OpenAPI route. Write the document to a file with the OpenAPI tool:
@@ -88,6 +103,8 @@ Only the Local API host has these endpoints. A deployment does not have them. Th
 - `POST /direct-query` runs one read-only SQL statement. The body is `{"statement":"..."}` and the content type must be `application/json`. Only loopback host names are accepted. The answer is `{"rows":[...]}`. A statement that changes data fails with SQL state `25006`. The command `alog sql "<statement>"` uses this endpoint.
 - `GET /local/host` and `POST /local/host/stop` control the host. `alog status` and `alog stop` use them.
 
-## Production host (available after cutover)
+## Production host
 
-The release plan gives the production host these properties. The host is not built yet, so check them after the cutover. It runs in a container image and listens on port 8080. It reads these settings: `DATABASE_URL`, `DATABASE_MANAGED_IDENTITY_CLIENT_ID`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `DATABASE_SETUP_CONFIG`, `HOST`, `PORT`, and `SHUTDOWN_TIMEOUT_MS`. Each request needs an Entra ID bearer token. See [auth.md](auth.md).
+The production host is `AgentLogbook.ProductionApi`. It runs in a container image (`ghcr.io/arcmantle/logbook-api`) and listens on port 8080. It serves plain HTTP, so a platform ingress or a reverse proxy gives it HTTPS. It reads these settings: `DATABASE_URL`, `DATABASE_MANAGED_IDENTITY_CLIENT_ID` or `DATABASE_PASSWORD`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `DATABASE_SETUP_CONFIG`, `HOST`, `PORT`, and `SHUTDOWN_TIMEOUT_MS`. The password mode setup also reads `DATABASE_SETUP_PASSWORD` and `DATABASE_MIGRATION_PASSWORD`. With the argument `--setup-only`, it runs the database setup and ends without a listener. See [database.md](database.md#database-login-modes). Each request needs an Entra ID bearer token. See [auth.md](auth.md).
+
+To deploy it to Azure Container Apps or to your own Incus server, see [the Terraform guide](../../infra/terraform/README.md).

@@ -29,6 +29,8 @@
 	--content-max-width: 1120px;
 	--surface-backdrop: none;
 	--surface-blur-px: 0px;
+	--entity-surface: transparent;
+	--entity-gutter: 0px;
 	--page-bg: var(--bg-canvas);
 	--surface: var(--bg-surface);
 	--surface-muted: var(--bg-elevated);

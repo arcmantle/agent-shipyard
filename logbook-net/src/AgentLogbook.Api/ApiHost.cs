@@ -40,6 +40,8 @@ public static class ApiHost
 			kestrel.Listen(options.ListenAddress, options.ListenPort);
 		});
 		builder.Services.AddRoutingCore();
+		// A hosted request reads the Asana token of its user from its own headers.
+		builder.Services.AddHttpContextAccessor();
 		builder.Services.AddSingleton<Site.ChangeEventBroadcaster>();
 		builder.Services.AddSingleton(options.ResolveThemeStore());
 		if (options.AuthProvider is LocalNoAuthProvider && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
@@ -94,7 +96,9 @@ public static class ApiHost
 			new { auth = options.AuthProvider.Metadata, version = options.ToolVersion },
 			statusCode: StatusCodes.Status200OK));
 
-		var registry = options.Rpc ?? RpcMethodRegistry.CreateDefault(options.AsanaClient, options.AsanaCredentialProvider);
+		var asanaCredentials = options.ResolveAsanaCredentialProvider();
+		var asanaClient = options.AsanaClient ?? (options.AsanaHttpClient is { } asanaHttp ? new Core.Asana.AsanaApiClient(asanaCredentials, asanaHttp) : null);
+		var registry = options.Rpc ?? RpcMethodRegistry.CreateDefault(asanaClient, asanaCredentials);
 		var stores = options.ResolveStores();
 		var changeEvents = Site.ChangeEventBroadcaster.From(endpoints);
 		var tenantRouter = options.TenantRouter;

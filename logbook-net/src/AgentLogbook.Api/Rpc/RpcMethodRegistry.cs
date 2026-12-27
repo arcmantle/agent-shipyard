@@ -50,13 +50,13 @@ public sealed class RpcMethodRegistry
 
 	public bool TryGet(string name, out Func<RpcCall, Task<object?>> handler) => methods.TryGetValue(name, out handler!);
 
-	/// <summary>The registry of this release.</summary>
+	/// <summary>The registry of this release. Without a credential provider, a method takes the Asana token only from the request.</summary>
 	public static RpcMethodRegistry CreateDefault(
 		IAsanaApiClient? asanaClient = null,
 		IAsanaCredentialProvider? asanaCredentialProvider = null)
 	{
-		var defaultCredentialProvider = new Lazy<IAsanaCredentialProvider>(ExternalTrackerLinkRpcHandlers.CreateDefaultCredentialProvider);
-		IAsanaCredentialProvider ResolveCredentialProvider() => asanaCredentialProvider ?? defaultCredentialProvider.Value;
+		var credentialProvider = asanaCredentialProvider ?? new RequestHeaderAsanaCredentialProvider(new Microsoft.AspNetCore.Http.HttpContextAccessor());
+		IAsanaCredentialProvider ResolveCredentialProvider() => credentialProvider;
 		var defaultAsanaClient = new Lazy<IAsanaApiClient>(() => new AsanaApiClient(ResolveCredentialProvider()));
 		IAsanaApiClient ResolveAsanaClient() => asanaClient ?? defaultAsanaClient.Value;
 

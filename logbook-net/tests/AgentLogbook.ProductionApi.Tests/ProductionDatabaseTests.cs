@@ -1,10 +1,12 @@
 using System.Net;
+using System.Net.Sockets;
+using AgentLogbook.Storage.Postgres;
 using Npgsql;
 
 namespace AgentLogbook.ProductionApi.Tests;
 
 /// <summary>
-/// The startup setup and the readiness check of the production host against a real PostgreSQL. This is the only test class of the project that
+/// The startup setup, the password mode, <c>--setup-only</c>, and the readiness check of the production host against a real PostgreSQL. This is the only test class of the project that
 /// needs a database server: the order of the setup steps, the role contract, and the readiness check with a changed role right. The rest
 /// of the host behavior is in <see cref="ProductionHostTests"/> with fake stores.
 /// </summary>
@@ -24,7 +26,7 @@ public class ProductionDatabaseTests
 		using var client = new HttpClient();
 
 		await Assert.That((await client.GetAsync(new Uri(host.Url, "/health/ready"))).StatusCode).IsEqualTo(HttpStatusCode.OK);
-		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT string_agg(id, ',') FROM schema_migrations")).IsEqualTo("agent-logbook-baseline-1,agent-logbook-search-trigram-1,agent-logbook-theme-studio-1");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT string_agg(id, ',' ORDER BY applied_at, id) FROM schema_migrations")).IsEqualTo(string.Join(",", PostgresSchemaInitializer.Chain.Ids));
 		await Assert.That(await ScalarAsync(deployment.Admin, $"SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'public'")).IsEqualTo(deployment.OwnerRole);
 		await Assert.That(await ScalarAsync(deployment.Admin, $"SELECT count(*) FROM instruction_bundles WHERE version = '0.0.0-production-test'")).IsEqualTo("1");
 
@@ -41,6 +43,63 @@ public class ProductionDatabaseTests
 		await Assert.That(requested.IndexOf(deployment.RuntimeClient)).IsGreaterThan(requested.LastIndexOf(deployment.MigrationClient));
 	}
 
+	private static async Task<ProductionHost> StartPasswordHostAsync(TestDeployment deployment, Dictionary<string, string?> environment) =>
+		await ProductionHost.StartAsync(ProductionSettings.Parse(name => environment.GetValueOrDefault(name)), deployment.PasswordDependencies());
+
+	[Test]
+	public async Task A_new_password_takes_effect_at_the_next_setup()
+	{
+		await using var deployment = await TestDeployment.CreateAsync();
+		using var client = new HttpClient();
+		await using (await StartPasswordHostAsync(deployment, deployment.PasswordEnvironment()))
+		{
+		}
+
+		await using var rotated = await StartPasswordHostAsync(deployment, deployment.PasswordEnvironment(overrides: ("DATABASE_PASSWORD", "rotated-secret")));
+		await using var old = await StartPasswordHostAsync(deployment, deployment.PasswordEnvironment(setup: false));
+
+		await Assert.That((await client.GetAsync(new Uri(rotated.Url, "/health/ready"))).StatusCode).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That((await client.GetAsync(new Uri(old.Url, "/health/ready"))).StatusCode).IsEqualTo(HttpStatusCode.ServiceUnavailable);
+	}
+
+	[Test]
+	public async Task Setup_only_prepares_the_database_without_a_listener_and_the_API_then_starts_with_the_runtime_password_only()
+	{
+		await using var deployment = await TestDeployment.CreateAsync();
+		// The port is taken, so a setup that opened it would fail.
+		using var taken = new TcpListener(IPAddress.Loopback, 0);
+		taken.Start();
+		var port = ((IPEndPoint)taken.LocalEndpoint).Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+		var (exitCode, output, error) = await ProductionExecutable.RunAsync(deployment.PasswordEnvironment(overrides: ("PORT", port)), "--setup-only");
+
+		await Assert.That(error).IsEqualTo("");
+		await Assert.That(exitCode).IsEqualTo(0);
+		await Assert.That(output.Trim()).IsEqualTo("Database setup completed.");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM instruction_bundles")).IsEqualTo("1");
+		await Assert.That(await ScalarAsync(deployment.Admin, $"""
+			SELECT string_agg(concat_ws(' ', rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls), '; ' ORDER BY rolname)
+			FROM pg_roles WHERE rolname LIKE '{deployment.Prefix}\_%'
+			""")).IsEqualTo($"{deployment.MigrationRole} t f f f f f f; {deployment.OwnerRole} f f f f f f f; {deployment.RuntimeRole} t f f f f f f");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) > 0 FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relrowsecurity AND relforcerowsecurity")).IsEqualTo("True");
+
+		await using var host = await StartPasswordHostAsync(deployment, deployment.PasswordEnvironment(setup: false));
+		using var client = new HttpClient();
+		await Assert.That((await client.GetAsync(new Uri(host.Url, "/health/ready"))).StatusCode).IsEqualTo(HttpStatusCode.OK);
+	}
+
+	[Test]
+	public async Task A_failed_setup_only_run_exits_with_code_1_and_prints_no_password()
+	{
+		await using var deployment = await TestDeployment.CreateAsync();
+
+		var (exitCode, output, error) = await ProductionExecutable.RunAsync(deployment.PasswordEnvironment(overrides: ("DATABASE_SETUP_PASSWORD", "wrong-setup-secret")), "--setup-only");
+
+		await Assert.That(exitCode).IsEqualTo(1);
+		await Assert.That(error.Trim()).IsEqualTo("Database setup failed at stage 'role registration': PostgresException (SQLSTATE 28P01).");
+		await Assert.That(output + error).DoesNotContain("secret");
+	}
+
 	[Test]
 	public async Task A_second_start_finds_the_current_schema_and_changes_nothing()
 	{
@@ -51,7 +110,7 @@ public class ProductionDatabaseTests
 
 		await using var host = await deployment.StartAsync();
 
-		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM schema_migrations")).IsEqualTo("3");
+		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM schema_migrations")).IsEqualTo(PostgresSchemaInitializer.Chain.Ids.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
 	}
 
 	[Test]

@@ -7,6 +7,7 @@ import { when } from "lit/directives/when.js";
 import {
 	ScreenHideController,
 	THEME_CHANGED_EVENT,
+	backgroundModeUsesImage,
 	getCurrentTheme,
 	getThemeApiClient,
 	type CanvasParamValues,
@@ -38,6 +39,7 @@ import "./components/project-assign-slot.js";
 import type { ProjectAssignDetail, ProjectAssignOption } from "./components/project-assign-slot.js";
 import "./components/project-group-dialog.js";
 import type { ProjectGroupDialogSaveDetail } from "./components/project-group-dialog.js";
+import { AuthenticatedImageController } from "./services/authenticated-image.js";
 
 interface ProjectGroupTreeNode {
 	group: ProjectGroupRecord;
@@ -97,9 +99,13 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	protected projectGroupBusy = false;
 	protected theme: SiteTheme = "light";
 	protected activeTheme: ThemeItem | null = null;
+	protected cachedBackdropThemeSource: ThemeItem | null = null;
+	protected cachedBackdropThemeImageUrl: string | null = null;
+	protected cachedBackdropTheme: ThemeItem | null = null;
 	protected previewCanvasSource: string | null = null;
 	protected previewCanvasParams: CanvasParamValues | null = null;
 	protected globalSearchTrigger: HTMLElement | null = null;
+	protected readonly authImages = new AuthenticatedImageController(this);
 	protected screenHide = new ScreenHideController({
 		host: this,
 		canAutoHide: () => false,
@@ -894,7 +900,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	}
 
 	protected renderProjectGroupBadgeIcon(group: ProjectGroupRecord, size = 18) {
-		const customIconUrl = this.store.getProjectGroupIconUrl(group);
+		const customIconUrl = this.authImages.resolve(this.store.getProjectGroupIconUrl(group));
 		return when(
 			customIconUrl,
 			(src) => html`
@@ -2395,10 +2401,38 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		);
 	}
 
+	protected getBackdropTheme(): ThemeItem | null {
+		const theme = this.activeTheme;
+		if (!theme || !backgroundModeUsesImage(theme.backgroundMode) || !theme.backgroundImageUrl) {
+			this.cachedBackdropThemeSource = theme;
+			this.cachedBackdropThemeImageUrl = null;
+			this.cachedBackdropTheme = theme;
+			return theme;
+		}
+		const resolvedUrl = this.authImages.resolve(theme.backgroundImageUrl);
+		if (resolvedUrl === theme.backgroundImageUrl) {
+			this.cachedBackdropThemeSource = theme;
+			this.cachedBackdropThemeImageUrl = resolvedUrl;
+			this.cachedBackdropTheme = theme;
+			return theme;
+		}
+		if (this.cachedBackdropThemeSource === theme && this.cachedBackdropThemeImageUrl === resolvedUrl) {
+			return this.cachedBackdropTheme;
+		}
+		const derived: ThemeItem = {
+			...theme,
+			backgroundImageUrl: resolvedUrl
+		};
+		this.cachedBackdropThemeSource = theme;
+		this.cachedBackdropThemeImageUrl = resolvedUrl;
+		this.cachedBackdropTheme = derived;
+		return derived;
+	}
+
 	render() {
 		return html`
 		<theme-canvas-backdrop
-			.theme=${this.activeTheme}
+			.theme=${this.getBackdropTheme()}
 			.previewScriptSource=${this.previewCanvasSource}
 			.previewParams=${this.previewCanvasParams}
 		></theme-canvas-backdrop>

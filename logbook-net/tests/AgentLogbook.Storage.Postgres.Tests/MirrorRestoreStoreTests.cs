@@ -149,7 +149,8 @@ public class MirrorRestoreStoreTests
 			{
 				await Assert.That(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(left.TokensJson), System.Text.Json.Nodes.JsonNode.Parse(right.TokensJson))).IsTrue();
 				await Assert.That(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(left.CanvasScriptParamsJson), System.Text.Json.Nodes.JsonNode.Parse(right.CanvasScriptParamsJson))).IsTrue();
-				await Assert.That(JsonSerializer.Serialize(left with { TokensJson = "", CanvasScriptParamsJson = "" }, RpcWire.JsonOptions)).IsEqualTo(JsonSerializer.Serialize(right with { TokensJson = "", CanvasScriptParamsJson = "" }, RpcWire.JsonOptions));
+				await Assert.That(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(left.BackgroundImageCropJson ?? "null"), System.Text.Json.Nodes.JsonNode.Parse(right.BackgroundImageCropJson ?? "null"))).IsTrue();
+				await Assert.That(JsonSerializer.Serialize(left with { TokensJson = "", CanvasScriptParamsJson = "", BackgroundImageCropJson = null }, RpcWire.JsonOptions)).IsEqualTo(JsonSerializer.Serialize(right with { TokensJson = "", CanvasScriptParamsJson = "", BackgroundImageCropJson = null }, RpcWire.JsonOptions));
 			}
 
 			await Assert.That(JsonSerializer.Serialize(restored.CanvasScripts.OrderBy(item => item.Id, StringComparer.Ordinal), RpcWire.JsonOptions)).IsEqualTo(JsonSerializer.Serialize(redacted.CanvasScripts.OrderBy(item => item.Id, StringComparer.Ordinal), RpcWire.JsonOptions));

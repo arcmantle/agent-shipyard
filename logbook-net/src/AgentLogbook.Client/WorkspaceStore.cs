@@ -1,4 +1,5 @@
 using AgentLogbook.Client.SavedLogins;
+using AgentLogbook.Core.Asana;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.ShipyardData;
@@ -17,12 +18,22 @@ public static class WorkspaceStore
 	/// It never starts a host. Without a running host the route fails and says to run <c>alog start</c>.
 	/// The caller disposes the store.
 	/// </summary>
-	public static async Task<HttpStore> OpenAsync(
+	public static Task<HttpStore> OpenAsync(
 		string workspaceRoot,
 		Func<string, string?> getEnvironmentVariable,
 		string? projectIdentity = null,
 		string? tenant = null,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default) =>
+		OpenAsync(workspaceRoot, getEnvironmentVariable, projectIdentity, tenant, savedLogins: null, cancellationToken);
+
+	/// <summary>As the public method, with the saved logins to route by. Null takes those of the Shipyard data folder. A test replaces them.</summary>
+	internal static async Task<HttpStore> OpenAsync(
+		string workspaceRoot,
+		Func<string, string?> getEnvironmentVariable,
+		string? projectIdentity,
+		string? tenant,
+		SavedLoginRouting? savedLogins,
+		CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(workspaceRoot);
 		ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
@@ -31,7 +42,7 @@ public static class WorkspaceStore
 		var route = await BackendRouter.ResolveAsync(
 			getEnvironmentVariable,
 			folder,
-			savedLogins: SavedLoginRouting.Default(folder, getEnvironmentVariable),
+			savedLogins: savedLogins ?? SavedLoginRouting.Default(folder, getEnvironmentVariable),
 			tenant: tenant,
 			cancellationToken: cancellationToken);
 		var resolvedProject = projectIdentity ?? ProjectIdentityResolver.Resolve(workspaceRoot, getEnvironmentVariable).Identity;
@@ -46,6 +57,10 @@ public static class WorkspaceStore
 			ProjectIdentity = resolvedProject,
 			WorkspaceRoot = workspaceRoot,
 			Tenant = resolvedTenant,
+			// Only a remote service needs the token from here. The Local API host reads the same credential itself.
+			AsanaCredentials = route.Source == BackendRouteSource.SavedLogin
+				? new LocalAsanaCredentialProvider(folder, getEnvironmentVariable)
+				: null,
 		});
 	}
 

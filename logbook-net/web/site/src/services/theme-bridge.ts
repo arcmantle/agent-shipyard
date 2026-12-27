@@ -99,6 +99,8 @@ export function buildLogbookBridgeTokens(context: Omit<ThemeTokenBridgeContext, 
 		"--surface-chrome": surfaceChrome,
 		"--surface-subtle": surfaceSubtle,
 		"--surface-input": surfaceInput,
+		"--entity-surface": hasBackdrop ? surfaces.effectiveSurface : "transparent",
+		"--entity-gutter": hasBackdrop ? "16px" : "0px",
 
 		// Logbook semantic tokens
 		"--page-bg": surfaces.effectiveCanvas,

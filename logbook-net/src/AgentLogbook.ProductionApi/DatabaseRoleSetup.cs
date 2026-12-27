@@ -1,8 +1,10 @@
+using System.Security.Cryptography;
+using System.Text;
 using Npgsql;
 
 namespace AgentLogbook.ProductionApi;
 
-/// <summary>Makes a database login role exist for a managed identity of the deployment.</summary>
+/// <summary>Makes a database login role exist for an identity of the deployment.</summary>
 internal interface IPrincipalRegistrar
 {
 	/// <summary>Creates the login role <see cref="DatabaseIdentity.Role"/> for the identity when it does not exist. An existing role is accepted.</summary>
@@ -14,15 +16,11 @@ internal interface IPrincipalRegistrar
 /// functions in the <c>postgres</c> database only, so this uses a separate connection to it as the setup identity. Nothing in this repository
 /// runs against Azure: the statement follows the Azure documentation, and a live deployment must confirm it.
 /// </summary>
-internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider tokens, SslMode sslMode) : IPrincipalRegistrar
+internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider tokens, SslMode? sslMode) : IPrincipalRegistrar
 {
 	public async Task EnsureRoleAsync(DatabaseIdentity identity, CancellationToken cancellationToken)
 	{
-		await using var registration = ProductionDatabase.Create(
-			setup.Target with { Database = "postgres", Username = setup.Setup.Role },
-			setup.Setup.ClientId,
-			tokens,
-			sslMode);
+		await using var registration = ProductionDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, tokens, sslMode);
 		await using var exists = registration.CreateCommand("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)");
 		exists.Parameters.AddWithValue(identity.Role);
 		if ((bool)(await exists.ExecuteScalarAsync(cancellationToken))!)
@@ -32,7 +30,7 @@ internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, 
 
 		await using var create = registration.CreateCommand("SELECT * FROM pgaadauth_create_principal_with_oid($1, $2, 'service', false, false)");
 		create.Parameters.AddWithValue(identity.Role);
-		create.Parameters.AddWithValue(identity.PrincipalId);
+		create.Parameters.AddWithValue(identity.PrincipalId!);
 		try
 		{
 			await create.ExecuteNonQueryAsync(cancellationToken);
@@ -41,6 +39,43 @@ internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, 
 		{
 			// Another replica registered the same identity first.
 		}
+	}
+}
+
+/// <summary>
+/// Registers a password role on a standard PostgreSQL server: it creates the role, or sets the password of an existing role, so a new password
+/// in the settings takes effect at the next setup. The statement carries a SCRAM-SHA-256 verifier, not the password, so a server log of the
+/// statement shows no password.
+/// </summary>
+internal sealed class PasswordPrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider tokens, SslMode? sslMode) : IPrincipalRegistrar
+{
+	private const int Iterations = 4096;
+
+	public async Task EnsureRoleAsync(DatabaseIdentity identity, CancellationToken cancellationToken)
+	{
+		await using var registration = ProductionDatabase.Create(setup.Target, setup.Setup, tokens, sslMode);
+		await using var connection = await registration.OpenConnectionAsync(cancellationToken);
+		await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+		// Replicas that start together run this one after the other, under the lock of the role setup.
+		await DatabaseRoleSetup.LockAsync(connection, transaction, cancellationToken);
+		await using var exists = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)", connection, transaction);
+		exists.Parameters.AddWithValue(identity.Role);
+		var verb = (bool)(await exists.ExecuteScalarAsync(cancellationToken))! ? "ALTER" : "CREATE";
+
+		// A role statement accepts no parameters. The role name is checked by the settings and quoted; the verifier is base64 text.
+		await using var write = new NpgsqlCommand($"{verb} ROLE {DatabaseRoleSetup.Quote(identity.Role)} LOGIN PASSWORD '{Verifier(identity.Password!.Value)}'", connection, transaction);
+		await write.ExecuteNonQueryAsync(cancellationToken);
+		await transaction.CommitAsync(cancellationToken);
+	}
+
+	/// <summary>The stored form of a password in PostgreSQL. Npgsql normalizes the password in the same way when it signs in.</summary>
+	private static string Verifier(string password)
+	{
+		var salt = RandomNumberGenerator.GetBytes(16);
+		var salted = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password.Normalize(NormalizationForm.FormKC)), salt, Iterations, HashAlgorithmName.SHA256, SHA256.HashSizeInBytes);
+		var storedKey = SHA256.HashData(HMACSHA256.HashData(salted, "Client Key"u8));
+		var serverKey = HMACSHA256.HashData(salted, "Server Key"u8);
+		return $"SCRAM-SHA-256${Iterations}:{Convert.ToBase64String(salt)}${Convert.ToBase64String(storedKey)}:{Convert.ToBase64String(serverKey)}";
 	}
 }
 
@@ -70,7 +105,7 @@ internal static class DatabaseRoleSetup
 
 		await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 		// Replicas that start together run this one after the other.
-		await ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext('agent_logbook_role_setup'))", cancellationToken);
+		await LockAsync(connection, transaction, cancellationToken);
 		var owner = Quote(setup.OwnerRole);
 		var runtime = Quote(setup.Runtime.Role);
 		var migration = Quote(setup.Migration.Role);
@@ -105,11 +140,14 @@ internal static class DatabaseRoleSetup
 		await transaction.CommitAsync(cancellationToken);
 	}
 
+	internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken) =>
+		ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext('agent_logbook_role_setup'))", cancellationToken);
+
 	private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, CancellationToken cancellationToken)
 	{
 		await using var command = new NpgsqlCommand(sql, connection, transaction);
 		await command.ExecuteNonQueryAsync(cancellationToken);
 	}
 
-	private static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+	internal static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 }

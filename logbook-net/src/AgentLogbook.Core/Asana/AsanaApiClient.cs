@@ -115,7 +115,8 @@ public sealed partial class AsanaApiClient : IAsanaApiClient, IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(credentialProvider);
 		_credentialProvider = credentialProvider;
-		_httpClient = httpClient ?? new HttpClient();
+		// One client serves every user of a hosted API, so it keeps no cookie of one user for the next.
+		_httpClient = httpClient ?? new HttpClient(new SocketsHttpHandler { UseCookies = false });
 		_ownsHttpClient = httpClient is null;
 		_baseUri = EnsureTrailingSlash(baseUri ?? DefaultBaseUri);
 	}

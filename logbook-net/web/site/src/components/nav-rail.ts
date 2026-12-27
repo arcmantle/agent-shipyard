@@ -8,6 +8,7 @@ import "./theme-studio/popover.js";
 import type { PopoverToggleDetail } from "./theme-studio/popover.js";
 import type { ConsoleSection } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import { writeAsanaToken } from "../services/asana-token.js";
 import { getHostedSession } from "../services/hosted-session.js";
 import { renderIcon, sectionIconName, themeIconName, type LogbookIconName } from "./icons.js";
 
@@ -127,6 +128,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 	};
 
 	protected onSignOut = () => {
+		writeAsanaToken(null);
 		void getHostedSession()?.signOut();
 	};
 

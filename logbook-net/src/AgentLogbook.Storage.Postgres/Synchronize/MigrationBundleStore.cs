@@ -2,6 +2,7 @@ using AgentLogbook.Core.Identity;
 using AgentLogbook.Core.RevisionLedger;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using Dapper;
 using Npgsql;
 
@@ -21,6 +22,13 @@ public static class MigrationBundleStore
 	/// <summary>Every record of the tenant: the chains, the relations, the drafts, the project settings, and the instructions of the owner.</summary>
 	public static Task<MigrationBundle> ExportAsync(NpgsqlDataSource dataSource, string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default) =>
 		TenantTransaction.RunAsync(dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).ExportAsync(), cancellationToken);
+
+	/// <summary>
+	/// <see cref="ExportAsync"/> with the <see cref="MigrationTenantData"/> of the tenant, for a whole-tenant migration. The Theme Studio rows are those of
+	/// <paramref name="instructionOwnerId"/>; without an owner there are none.
+	/// </summary>
+	public static Task<MigrationBundle> ExportTenantMigrationAsync(NpgsqlDataSource dataSource, string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).ExportTenantMigrationAsync(), cancellationToken);
 
 	/// <summary>The record count of every feature.</summary>
 	public static Task<MigrationRecordCounts> CountAsync(NpgsqlDataSource dataSource, string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default) =>
@@ -121,8 +129,35 @@ public static class MigrationBundleStore
 		public long InstructionHistory { get; init; }
 	}
 
+	private sealed class TenantDataCountRow
+	{
+		public long ProjectGroups { get; init; }
+		public long ProjectGroupMembers { get; init; }
+		public long ExternalTrackerLinks { get; init; }
+		public long Themes { get; init; }
+		public long CanvasScripts { get; init; }
+		public long BackgroundImages { get; init; }
+	}
+
+	private sealed class MigrationExternalTrackerLinkRow
+	{
+		public string Id { get; init; } = "";
+		public string ProjectId { get; init; } = "";
+		public string InitiativeId { get; init; } = "";
+		public string Provider { get; init; } = "";
+		public string ParentExternalId { get; init; } = "";
+		public string? ManagedSubtaskId { get; init; }
+		public string? LastPushAt { get; init; }
+		public string? LastPushHash { get; init; }
+		public string CreatedAt { get; init; } = "";
+		public string UpdatedAt { get; init; } = "";
+	}
+
 	private sealed class Session(NpgsqlConnection connection, NpgsqlTransaction transaction, string tenantId, string? instructionOwnerId, CancellationToken cancellationToken)
 	{
+		// The Theme Studio owner of the login, or empty (which owns no row) without a login.
+		private string ThemeOwner => string.IsNullOrEmpty(instructionOwnerId) ? "" : TenantContent.ThemeOwnerId(tenantId, instructionOwnerId);
+
 		private static readonly string SeededProject = StableIdentity.DeriveEntity(ReferenceKind.Project, "PROJ0").StableId;
 		private static readonly string SeededEpic = StableIdentity.DeriveEntity(ReferenceKind.Epic, "EPIC0").StableId;
 
@@ -153,7 +188,77 @@ public static class MigrationBundleStore
 				await ExportInstructionsAsync());
 		}
 
-		public async Task<MigrationRecordCounts> CountAsync()
+		public async Task<MigrationBundle> ExportTenantMigrationAsync()
+		{
+			var bundle = await ExportAsync();
+			var groups = await ProjectGroupStore.ListInTransactionAsync(connection, transaction, tenantId, cancellationToken);
+			var icons = await ProjectGroupStore.ListCustomIconsInTransactionAsync(connection, transaction, tenantId, cancellationToken);
+			var links = await Query<MigrationExternalTrackerLinkRow>(
+				"""
+				SELECT id::text AS Id, project_id::text AS ProjectId, initiative_id::text AS InitiativeId, provider AS Provider, parent_external_id AS ParentExternalId,
+					managed_subtask_id AS ManagedSubtaskId, last_push_at AS LastPushAt, last_push_hash AS LastPushHash, created_at AS CreatedAt, updated_at AS UpdatedAt
+				FROM external_tracker_links WHERE tenant_id = @tenantId ORDER BY id
+				""",
+				new { tenantId });
+			var members = await Query<MigrationProjectGroupMember>(
+				"SELECT project_id::text AS ProjectId, created_at AS CreatedAt FROM project_group_members WHERE tenant_id = @tenantId ORDER BY project_id",
+				new { tenantId });
+			var rows = ThemeOwner is { Length: > 0 } owner
+				? await TenantContentStore.ReadRowsAsync(connection, transaction, owner, cancellationToken)
+				: TenantThemeRows.Empty;
+			return bundle with
+			{
+				TenantData = new MigrationTenantData(
+					groups,
+					[.. icons.Select(entry => new ArchiveProjectGroupCustomIcon(entry.GroupId, entry.Icon.ContentType, entry.Icon.Hash, entry.Icon.Bytes))],
+					[.. members],
+					[.. links.Select(row => new MigrationExternalTrackerLink(row.Id, row.ProjectId, row.InitiativeId, row.Provider, row.ParentExternalId, row.ManagedSubtaskId, row.LastPushAt, row.LastPushHash, row.CreatedAt, row.UpdatedAt))],
+					rows.Themes,
+					rows.CanvasScripts,
+					rows.BackgroundImages),
+			};
+		}
+
+		public async Task<MigrationRecordCounts> CountAsync() => await AddTenantDataCountsAsync(await CountBundleRecordsAsync(), sent: null);
+
+		// The tenant data of the whole tenant, or only the rows of <paramref name="sent"/>: a target can hold theme rows that a first visit of the web UI seeded.
+		private async Task<MigrationRecordCounts> AddTenantDataCountsAsync(MigrationRecordCounts counts, MigrationTenantData? sent)
+		{
+			static Guid[] Ids<T>(IReadOnlyList<T>? records, Func<T, string> id) => records is null ? [] : [.. records.Select(record => Guid.Parse(id(record)))];
+			var row = (await Query<TenantDataCountRow>(
+				"""
+				SELECT
+					(SELECT count(*) FROM project_groups WHERE tenant_id = @tenantId AND (@all OR id = ANY(@groupIds))) AS ProjectGroups,
+					(SELECT count(*) FROM project_group_members m JOIN entities e ON e.tenant_id = m.tenant_id AND e.id = m.project_id
+						WHERE m.tenant_id = @tenantId AND e.kind = 'project' AND e.tombstone = false AND (@all OR m.group_id = ANY(@groupIds))) AS ProjectGroupMembers,
+					(SELECT count(*) FROM external_tracker_links WHERE tenant_id = @tenantId AND (@all OR id = ANY(@linkIds))) AS ExternalTrackerLinks,
+					(SELECT count(*) FROM theme_studio_themes WHERE owner_id = @owner AND (@all OR id = ANY(@themeIds))) AS Themes,
+					(SELECT count(*) FROM theme_studio_canvas_scripts WHERE owner_id = @owner AND (@all OR id = ANY(@scriptIds))) AS CanvasScripts,
+					(SELECT count(*) FROM theme_studio_backgrounds WHERE owner_id = @owner AND (@all OR id = ANY(@imageIds))) AS BackgroundImages
+				""",
+				new
+				{
+					tenantId,
+					owner = ThemeOwner,
+					all = sent is null,
+					groupIds = Ids(sent?.ProjectGroups, group => group.Id),
+					linkIds = Ids(sent?.ExternalTrackerLinks, link => link.Id),
+					themeIds = Ids(sent?.Themes, theme => theme.Id),
+					scriptIds = Ids(sent?.CanvasScripts, script => script.Id),
+					imageIds = Ids(sent?.BackgroundImages, image => image.Id),
+				})).Single();
+			return counts with
+			{
+				ProjectGroups = (int)row.ProjectGroups,
+				ProjectGroupMembers = (int)row.ProjectGroupMembers,
+				ExternalTrackerLinks = (int)row.ExternalTrackerLinks,
+				Themes = (int)row.Themes,
+				CanvasScripts = (int)row.CanvasScripts,
+				BackgroundImages = (int)row.BackgroundImages,
+			};
+		}
+
+		private async Task<MigrationRecordCounts> CountBundleRecordsAsync()
 		{
 			var owner = await SelectInstructionOwnerAsync() ? instructionOwnerId! : "";
 			var row = (await Query<CountRow>(
@@ -200,7 +305,7 @@ public static class MigrationBundleStore
 					(SELECT count(*) FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner)
 				""",
 				new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic, owner }, transaction, cancellationToken: cancellationToken));
-			if (existing > 0)
+			if (existing > 0 || (bundle.TenantData is not null && await HasTenantDataAsync()))
 			{
 				throw new SynchronizeException("The migration target already contains records. Migrate only into an empty tenant.");
 			}
@@ -231,7 +336,79 @@ public static class MigrationBundleStore
 			}
 
 			await WriteBundleContentsAsync(bundle, restoreProject ? bundle.Chains.Entities.First(chain => chain.Head.Kind == "project").Head.Id : null, upsertInstructions: false);
-			return await CountAsync();
+			if (restoreProject)
+			{
+				// A project restore carries no tenant data.
+				return await CountBundleRecordsAsync();
+			}
+
+			if (bundle.TenantData is { } tenant)
+			{
+				await WriteTenantDataAsync(tenant);
+			}
+
+			return await AddTenantDataCountsAsync(await CountBundleRecordsAsync(), bundle.TenantData);
+		}
+
+		// The rows of the owner that a person made. The rows that a first visit of the web UI seeds do not make a tenant non-empty.
+		private async Task<bool> HasTenantDataAsync() => await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+			"""
+			SELECT
+				(SELECT count(*) FROM project_groups WHERE tenant_id = @tenantId) +
+				(SELECT count(*) FROM external_tracker_links WHERE tenant_id = @tenantId) +
+				(SELECT count(*) FROM theme_studio_themes WHERE owner_id = @owner AND NOT is_system) +
+				(SELECT count(*) FROM theme_studio_canvas_scripts WHERE owner_id = @owner AND NOT is_system) +
+				(SELECT count(*) FROM theme_studio_backgrounds WHERE owner_id = @owner)
+			""",
+			new { tenantId, owner = ThemeOwner }, transaction, cancellationToken: cancellationToken)) > 0;
+
+		// The entities are written before this: members and links refer to them.
+		private async Task WriteTenantDataAsync(MigrationTenantData tenant)
+		{
+			foreach (var link in tenant.ExternalTrackerLinks)
+			{
+				await Execute(
+					"""
+					INSERT INTO external_tracker_links (
+						tenant_id, id, project_id, initiative_id, provider, parent_external_id, managed_subtask_id, last_push_at, last_push_hash, created_at, updated_at)
+					VALUES (@tenantId, @id::uuid, @projectId::uuid, @initiativeId::uuid, @provider, @parentExternalId, @managedSubtaskId, @lastPushAt, @lastPushHash, @createdAt, @updatedAt)
+					""",
+					new
+					{
+						tenantId, id = link.Id, projectId = link.ProjectId, initiativeId = link.InitiativeId, provider = link.Provider, parentExternalId = link.ParentExternalId,
+						managedSubtaskId = link.ManagedSubtaskId, lastPushAt = link.LastPushAt, lastPushHash = link.LastPushHash, createdAt = link.CreatedAt, updatedAt = link.UpdatedAt,
+					});
+			}
+
+			await TenantContentStore.WriteProjectGroupsAsync(connection, transaction, tenantId, tenant.ProjectGroups, tenant.ProjectGroupCustomIcons, cancellationToken);
+			// The group writer gives each member the time of its group. The migration keeps the time of the member, which sets the member order.
+			foreach (var member in tenant.ProjectGroupMembers)
+			{
+				await Execute(
+					"UPDATE project_group_members SET created_at = @createdAt WHERE tenant_id = @tenantId AND project_id = @projectId::uuid",
+					new { tenantId, projectId = member.ProjectId, createdAt = member.CreatedAt });
+			}
+
+			var rows = new TenantThemeRows(tenant.Themes, tenant.CanvasScripts, tenant.BackgroundImages);
+			if (rows.Themes.Count + rows.CanvasScripts.Count + rows.BackgroundImages.Count == 0)
+			{
+				return;
+			}
+
+			if (ThemeOwner.Length == 0)
+			{
+				throw new SynchronizeException("Importing Theme Studio data requires an authenticated owner.");
+			}
+
+			if (ThemeOwner.Length > Arcmantle.ThemeStudio.ThemeLimits.MaxOwnerIdLength)
+			{
+				throw new SynchronizeException($"The owner ID of the login is longer than {Arcmantle.ThemeStudio.ThemeLimits.MaxOwnerIdLength} characters.");
+			}
+
+			if (!await TenantContentStore.TryWriteThemeRowsAsync(connection, transaction, ThemeOwner, rows, cancellationToken))
+			{
+				throw new SynchronizeException("A theme, canvas script or background image has the same ID as a row of another login in the target database.");
+			}
 		}
 
 		public async Task<MigrationRecordCounts> CopyAsync(MigrationBundle bundle)

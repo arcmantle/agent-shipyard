@@ -54,7 +54,21 @@ Read `local-api.log` in the `logbook/` subfolder for the full text. A setting th
 
 ## Schema
 
-The host creates the schema when it starts. All work runs in one transaction under one advisory lock, so two hosts that start together do not conflict. The ledger table `schema_migrations` records the applied steps. The migrations run in this order: `agent-logbook-baseline-1` (the baseline schema), `agent-logbook-search-trigram-1` (installs the `pg_trgm` extension and the trigram indexes of search), `agent-logbook-theme-studio-1` (the Theme Studio tables) `agent-logbook-orchestration-runs-1` (the live orchestration tracking tables) and `agent-logbook-drop-revision-hashes-1` (drops `source_hash`, `target_hash` and their length constraints from `revision_entries`; `patch_format` stays, because the patch bytes carry a format number). The database user must be allowed to create `pg_trgm`. On a managed server such as Azure Database for PostgreSQL, add `PG_TRGM` to the allow-list of extensions first. The host checks the schema signature before and after each upgrade.
+The host creates the schema when it starts. All work runs in one transaction under one advisory lock, so two hosts that start together do not conflict. The ledger table `schema_migrations` records the applied steps. The migrations run in this order:
+
+1. `agent-logbook-baseline-1`: the baseline schema.
+2. `agent-logbook-search-trigram-1`: installs the `pg_trgm` extension and the trigram indexes of search.
+3. `agent-logbook-theme-studio-1`: the Theme Studio tables.
+4. `agent-logbook-orchestration-runs-1`: the live orchestration tracking tables.
+5. `agent-logbook-drop-revision-hashes-1`: drops `source_hash`, `target_hash` and their length constraints from `revision_entries`. `patch_format` stays, because the patch bytes carry a format number.
+6. `agent-logbook-external-tracker-links-1`: the links of initiatives to an external tracker.
+7. `agent-logbook-project-settings-1`: the JSON settings of a project.
+8. `agent-logbook-project-groups-1`: the project groups of a tenant.
+9. `agent-logbook-project-group-custom-icons-1`: uploaded icons of project groups.
+10. `agent-logbook-nested-project-groups-1`: a parent group for a project group.
+11. `agent-logbook-theme-image-layout-1`: the fit and crop of the background image of a theme.
+
+The database user must be allowed to create `pg_trgm`. On a managed server such as Azure Database for PostgreSQL, add `PG_TRGM` to the allow-list of extensions first. The `logbook-backend` Terraform module does this. The host checks the schema signature before and after each upgrade.
 
 The user of the connection must own the schema objects, because the host creates them. A superuser is not necessary. Without `BYPASSRLS` or superuser rights, the host does not remove old development instruction releases. This does not stop normal use.
 
@@ -149,12 +163,71 @@ alog import-legacy ./legacy-bundle.json
 - The old counter rows are not imported. The host does not use them.
 - One request is at most 49 MB.
 
-## Production database (available after cutover)
+## Production database
 
-The release plan gives the production database these properties. The host is not built yet, so check them after the cutover. The production API host uses a new, empty database named `agent_logbook` on the current PostgreSQL server. The cutover copies no data from the old `logbook` database and then removes that database.
+The production API host (`AgentLogbook.ProductionApi`) has its own database. The `logbook-incus` Terraform module uses a database named `agent_logbook`. The `logbook-backend` module for Azure connects the API to a database named `logbook`. A new deployment starts with an empty database. To move local data into it, see [auth.md](auth.md#move-local-data-to-a-remote-service).
 
-- Three roles limit access to this database: `agent_logbook_owner`, `agent_logbook_runtime`, and `agent_logbook_migration`. The runtime role has only the reviewed table privileges.
-- The host connects with `DATABASE_URL`. A managed identity can supply the database token, so no password is stored. See [api.md](api.md).
-- The host sets up the schema at startup with the `setup` identity.
+- Three roles limit access to this database: an owner role, a runtime role, and a migration role. In the Incus deployment they are `agent_logbook_owner`, `agent_logbook_runtime`, and `agent_logbook_migration`. The Azure module derives the names from its `name_prefix`. The runtime role has only the reviewed table privileges.
+- The host connects with `DATABASE_URL`. A managed identity can supply the database token, so no password is stored. A self-hosted server uses passwords (see below). See [api.md](api.md).
+- The host sets up the schema at startup with the `setup` identity, when `DATABASE_SETUP_CONFIG` is set. `--setup-only` runs only this setup.
 - Users sign in again with new credentials. See [auth.md](auth.md).
 - The local `sql` command, the direct query endpoint, and no-auth mode do not exist on the production host.
+- The database does not store Asana access tokens. See [auth.md](auth.md#asana-access-token).
+
+### Database login modes
+
+The host has two login modes. Set only one of `DATABASE_MANAGED_IDENTITY_CLIENT_ID` and `DATABASE_PASSWORD`. No mode accepts a password in a database URL.
+
+| Mode | Runtime login | `sslmode` in the URLs |
+| --- | --- | --- |
+| Azure Managed Identity | `DATABASE_MANAGED_IDENTITY_CLIENT_ID` | `verify-full` only |
+| Password | `DATABASE_PASSWORD` | `verify-full`, `require`, or `disable` |
+
+Use `disable` only on a private network that you trust. `require` encrypts the connection but does not check the server certificate.
+
+### Self-hosted PostgreSQL with passwords
+
+The setup does not create the database. Create an empty database first, for example `CREATE DATABASE agent_logbook`. The setup login must be a PostgreSQL superuser. Role names are shared by all databases of the server.
+
+The API needs these variables:
+
+```sh
+DATABASE_URL=postgres://agent_logbook_runtime@<host>:5432/agent_logbook?sslmode=disable
+DATABASE_PASSWORD=<runtime password>
+ENTRA_TENANT_ID=<tenant id>
+ENTRA_CLIENT_ID=<client id>
+```
+
+The setup needs the same variables and these:
+
+```sh
+DATABASE_SETUP_CONFIG='{"database_url":"postgres://<host>:5432/agent_logbook?sslmode=disable","owner_role":"agent_logbook_owner","identities":{"setup":{"role":"postgres"},"runtime":{"role":"agent_logbook_runtime"},"migration":{"role":"agent_logbook_migration"}}}'
+DATABASE_SETUP_PASSWORD=<password of the setup login>
+DATABASE_MIGRATION_PASSWORD=<migration password>
+```
+
+- `database_url` has no user and no password. Its host, port, and database must be the same as in `DATABASE_URL`. The role of `runtime` must be the user of `DATABASE_URL`.
+- `DATABASE_PASSWORD` is always necessary in password mode, also for `--setup-only`: it selects the mode. The `password` field of the `runtime` identity is optional.
+- An identity can have a `password` field. For `setup` and `migration`, it can replace `DATABASE_SETUP_PASSWORD` or `DATABASE_MIGRATION_PASSWORD`. When a field and its variable are both set, they must be equal.
+- The three passwords must be different.
+- The setup creates the runtime and migration roles, or sets their passwords again. To change one of these passwords, change the setting and run the setup again. The setup does not change the password of the setup login.
+
+Run the setup one time, then start the API without the setup variables:
+
+```sh
+dotnet AgentLogbook.ProductionApi.dll --setup-only
+dotnet AgentLogbook.ProductionApi.dll
+```
+
+`--setup-only` opens no HTTP port. It exits with 0 when the setup is complete, 1 when the setup fails, and 2 when a setting is missing or wrong, which includes a missing `DATABASE_SETUP_CONFIG`.
+
+### Deploy on an Incus server (Beelink flow)
+
+Terraform can run all of this on your own Linux server with Incus, for example a Beelink mini PC:
+
+1. The `incus-postgres` module runs a PostgreSQL 16 OCI container with its data on a storage volume. Several applications can share it.
+2. The `logbook-incus` module creates the Entra ID app registration and the empty `agent_logbook` database, with `postgres` as the setup login.
+3. It runs `--setup-only` one time in a helper container with the API image. The three passwords are different and generated.
+4. It runs the API container with the runtime settings only. A reverse proxy gives it HTTPS.
+
+A new API image runs the setup again, so the schema migrations run before the new API starts. See [the Terraform guide](../../infra/terraform/README.md#run-logbook-on-an-incus-server).

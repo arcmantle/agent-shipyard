@@ -8,8 +8,8 @@
     <ProjectReference Include="../AgentLogbook.Core/AgentLogbook.Core.csproj" />
     <ProjectReference Include="../AgentLogbook.Storage/AgentLogbook.Storage.csproj" />
     <ProjectReference Include="../AgentLogbook.Instructions/AgentLogbook.Instructions.csproj" />
-    <ProjectReference Include="../../../theme-studio/dotnet/src/Arcmantle.ThemeStudio/Arcmantle.ThemeStudio.csproj" />
-    <ProjectReference Include="../../../theme-studio/dotnet/src/Arcmantle.ThemeStudio.Postgres/Arcmantle.ThemeStudio.Postgres.csproj" />
+    <PackageReference Include="Arcmantle.ThemeStudio" />
+    <PackageReference Include="Arcmantle.ThemeStudio.Postgres" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Npgsql" />
     <EmbeddedResource Include="Schema/baseline.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.baseline.sql" />
@@ -22,5 +22,6 @@
     <EmbeddedResource Include="Schema/008-project-group-custom-icons.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.008-project-group-custom-icons.sql" />
     <EmbeddedResource Include="Schema/009-nested-project-groups.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.009-nested-project-groups.sql" />
     <InternalsVisibleTo Include="AgentLogbook.Storage.Postgres.Tests" />
+    <InternalsVisibleTo Include="AgentLogbook.ProductionApi.Tests" />
   </ItemGroup>
 </Project>

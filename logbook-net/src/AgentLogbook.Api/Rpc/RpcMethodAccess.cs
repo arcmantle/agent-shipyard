@@ -103,6 +103,7 @@ public static class RpcMethodAccess
 		["restoreProjectBundle"] = RpcAccess.Admin,
 		["copyMigrationBundle"] = RpcAccess.Admin,
 		["exportMigrationBundle"] = RpcAccess.Read,
+		["exportTenantMigrationBundle"] = RpcAccess.Read,
 		["countMigrationRecords"] = RpcAccess.Read,
 		["exportTenantContent"] = RpcAccess.Read,
 		["checkTenantContent"] = RpcAccess.Admin,

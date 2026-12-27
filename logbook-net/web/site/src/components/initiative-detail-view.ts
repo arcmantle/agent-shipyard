@@ -16,7 +16,8 @@ import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
 import type { AsanaSectionInfo, Entity, ExternalTrackerProgressPreviewResult, InitiativeBundle, InitiativeTab, OrchestrationRunRecord, OrchestrationSubRunRecord, ProgressSummaryIssue, ProjectGraphKind } from "../models.js";
 import { ExternalTrackerPushToBoardError, type AgentLogbookStore } from "../services/agent-logbook-store.js";
-import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { entitySurfaceStyles, issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { recordRowStyles, recordTreeStyles } from "../styles/record-list-styles.js";
 import { ASANA_APP_URL, asanaBoardUrl, asanaSyncStyles, asanaTaskUrl, formatPushFeedback, formatPushToBoardFeedback, type AsanaFeedbackState } from "./initiative-asana-sync.js";
 import {
 	TRACKER_ONLY_STOP_NOTICE,
@@ -2101,6 +2102,7 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 	static styles = [
 		issueBrowserTypographyStyles,
 		issueBrowserControlStyles,
+		entitySurfaceStyles,
 		orchestrationSharedStyles,
 		asanaSyncStyles,
 		css`
@@ -2459,10 +2461,6 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			gap: 8px;
 			padding: 8px;
 		}
-		.record-tree {
-			display: grid;
-			gap: 8px;
-		}
 		.context-tab-summary {
 			padding: 14px 16px 0;
 		}
@@ -2545,37 +2543,27 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		.context-sec {
 			padding: 16px;
 		}
-		.story-head:hover,
-		.child:hover {
-			border-color: var(--accent);
-			background: var(--surface-muted);
-		}
-		.story-head.is-active-ref,
-		.child.is-active-ref,
 		.handoff-focus.is-active-ref {
 			border-color: var(--accent);
 			background: var(--surface-muted);
 		}
-		.issue-branch {
-			display: grid;
-			gap: 8px;
-		}
 		.issue-branch-row {
 			display: flex;
-			gap: 8px;
+			gap: 4px;
 			align-items: stretch;
 		}
 		.branch-toggle,
 		.branch-spacer {
 			flex-shrink: 0;
-			width: 24px;
+			width: 20px;
 			height: 24px;
 			margin-top: 8px;
 		}
 		.branch-toggle {
-			border: 1px solid var(--border-muted);
+			padding: 0;
+			border: 1px solid transparent;
 			border-radius: 6px;
-			background: var(--surface);
+			background: transparent;
 			color: var(--muted);
 			cursor: pointer;
 			font: inherit;
@@ -2584,20 +2572,6 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 		.branch-toggle:hover {
 			border-color: var(--accent);
 			color: var(--accent);
-		}
-		.issue-branch-children {
-			display: grid;
-			gap: 8px;
-			margin-left: 22px;
-			padding-left: 12px;
-			border-left: 1px solid var(--border-muted);
-		}
-		.children {
-			padding: 0 8px 8px 28px;
-		}
-		.issue-tree {
-			display: grid;
-			gap: 8px;
 		}
 		.empty-children {
 			padding: 12px 8px;
@@ -2618,31 +2592,6 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 			.context-count {
 				padding-bottom: 0;
 			}
-		}
-		.child {
-			display: flex;
-			gap: 12px;
-			align-items: center;
-			box-sizing: border-box;
-			width: 100%;
-			padding: 10px 12px;
-			border: 1px solid var(--border);
-			border-radius: 8px;
-			background: var(--surface);
-			color: inherit;
-			cursor: pointer;
-			font: inherit;
-			text-align: left;
-		}
-		.child-title {
-			flex: 1;
-			font-weight: 600;
-		}
-		.idtag {
-			min-width: 56px;
-			color: var(--muted);
-			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-			font-size: 12px;
 		}
 		.subtab-count {
 			box-sizing: border-box;
@@ -2787,7 +2736,9 @@ class InitiativeDetailView extends SignalWatcher(LitElement) {
 				padding: 20px 16px 48px;
 			}
 		}
-		`
+		`,
+		recordRowStyles,
+		recordTreeStyles
 	];
 }
 

@@ -1,15 +1,18 @@
 // Checks the production API image by its reference, with a real PostgreSQL that uses TLS.
 //
-//   bun logbook-net/tests/verify-api-image.ts <image> [--pg-name <container>] [--pg-port <port>] [--env NAME=VALUE]
+//   bun logbook-net/tests/verify-api-image.ts <image> [--expected-version <semver>] [--second-image <image2>] [--second-expected-version <semver>] [--pg-name <container>] [--pg-port <port>] [--env NAME=VALUE]
 //
 // <image> is a registry digest reference (ghcr.io/arcmantle/logbook-api@sha256:...), or a local image id
-// (sha256:..., from `docker image inspect --format '{{.Id}}' <tag>`) for a local build. The script starts its own
+// (sha256:..., from `docker image inspect --format '{{.Id}}' <tag>`) for a local build. Pass --second-image <image2>
+// built with a bumped APP_VERSION to verify a real two-image upgrade against the same database. The script starts its own
 // PostgreSQL container (default name logbook-net-image-pg, default port 5485 on 127.0.0.1) and removes it at the end.
 //
 // It checks: every base image of the Dockerfile has a digest; the image sets a non-root user and the process runs as it;
-// missing and wrong settings stop the image with exit code 2 and the output has no setting value; the startup setup runs
-// with PostgreSQL (roles, schema, instruction defaults) with sslmode=verify-full; the live and ready probes answer;
-// the embedded site is served at `/`; and SIGTERM stops the image with exit code 0.
+// missing and wrong settings stop the image with exit code 2 and the output has no setting value; the Azure Managed Identity
+// startup setup runs with PostgreSQL (roles, schema, instruction defaults) with sslmode=verify-full; the live and ready probes answer;
+// the embedded site is served at `/`; SIGTERM stops the image with exit code 0; self-hosted PostgreSQL password mode runs
+// --setup-only (exit 0, no HTTP listener) followed by runtime-only startup without DATABASE_SETUP_CONFIG; and a second image
+// version imports updated instruction defaults without immutable-bundle failure.
 //
 // On a host with another CPU architecture (for example Apple silicon) the emulated JIT of the linux/amd64 image can crash at random;
 // run it there with --env DOTNET_EnableHWIntrinsic=0. The workflow runs it on a native amd64 runner with no extra setting.
@@ -31,23 +34,38 @@ const option = (name: string, fallback: string) => {
 };
 const pgName = option("--pg-name", "logbook-net-image-pg");
 const pgPort = option("--pg-port", "5485");
+const expectedVersion = option("--expected-version", "");
+const secondImage = option("--second-image", "");
+const secondExpectedVersion = option("--second-expected-version", "");
 // Extra environment variables for the started image, for example --env DOTNET_EnableHWIntrinsic=0. Only a local run on a host with another CPU
 // architecture needs them (the emulated JIT of the linux/amd64 image can crash there); the workflow runs the image on a native amd64 runner.
 const extraEnv: string[] = [];
 for (let index = args.indexOf("--env"); index >= 0; index = args.indexOf("--env")) extraEnv.push(...["-e", args.splice(index, 2)[1] ?? ""]);
 const image = args[0];
-if (!image) throw new Error("Usage: bun verify-api-image.ts <image digest reference or local image id> [--pg-name n] [--pg-port p]");
+if (!image) throw new Error("Usage: bun verify-api-image.ts <image digest reference or local image id> [--expected-version <semver>] [--second-image <image2>] [--second-expected-version <semver>] [--pg-name n] [--pg-port p]");
+if (secondExpectedVersion && !secondImage) throw new Error("--second-expected-version requires --second-image");
 
 const platform = "linux/amd64";
 const suffix = Math.random().toString(36).slice(2, 8);
 const network = `logbook-net-image-check-${suffix}`;
 const apiName = `logbook-net-image-api-${suffix}`;
+const pwApiName = `logbook-net-image-pw-api-${suffix}`;
 const pgHost = "pg.logbook-check.test";
 const database = "agent_logbook";
 const owner = "lbcheck_owner";
 const runtimeRole = "lbcheck_runtime";
 const migrationRole = "lbcheck_migration";
-const passwords: Record<string, string> = { postgres: "check-only-super", [runtimeRole]: "check-only-runtime", [migrationRole]: "check-only-migration" };
+const pwDatabase = "agent_logbook_pw";
+const pwOwner = "lbpw_owner";
+const pwRuntimeRole = "lbpw_runtime";
+const pwMigrationRole = "lbpw_migration";
+const passwords: Record<string, string> = {
+	postgres: "check-only-super",
+	[runtimeRole]: "check-only-runtime",
+	[migrationRole]: "check-only-migration",
+	[pwRuntimeRole]: "check-only-pw-runtime",
+	[pwMigrationRole]: "check-only-pw-migration",
+};
 const clients = { setup: "cccccccc-0000-4000-8000-000000000001", runtime: "aaaaaaaa-0000-4000-8000-000000000001", migration: "bbbbbbbb-0000-4000-8000-000000000001" };
 const tenantId = "11111111-1111-4111-8111-111111111111";
 const entraClientId = "22222222-2222-4222-8222-222222222222";
@@ -75,6 +93,7 @@ let tokenServer: ReturnType<typeof Bun.serve> | undefined;
 function cleanup() {
 	tokenServer?.stop(true);
 	docker("rm", "--force", apiName);
+	docker("rm", "--force", pwApiName);
 	docker("rm", "--force", pgName);
 	docker("network", "rm", network);
 	rmSync(work, { recursive: true, force: true });
@@ -91,7 +110,7 @@ async function main() {
 	check("the image is linux/amd64", inspected.Os === "linux" && inspected.Architecture === "amd64", `${inspected.Os}/${inspected.Architecture}`);
 	check("the image sets a non-root user", !!inspected.Config.User && inspected.Config.User !== "root" && inspected.Config.User !== "0", `User=${inspected.Config.User}`);
 
-	const missing = docker("run", "--rm", "--platform", platform, image);
+	const missing = docker("run", "--rm", "--platform", platform, ...extraEnv, image);
 	check("missing settings stop the image with exit code 2", missing.code === 2, `exit ${missing.code}\n${missing.err}`);
 	check("the missing-settings message names the setting", missing.err.includes("Invalid production configuration: DATABASE_URL"), missing.err);
 
@@ -100,6 +119,7 @@ async function main() {
 		"run", "--rm", "--platform", platform,
 		"-e", `DATABASE_URL=postgres://user:${secret}@db.example/agent_logbook?sslmode=verify-full`,
 		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		...extraEnv,
 		image);
 	check("a setting with a password stops the image with exit code 2", wrong.code === 2 && wrong.err.includes("DATABASE_URL"), `exit ${wrong.code}\n${wrong.err}`);
 	check("the output has no setting value", !wrong.out.includes(secret) && !wrong.err.includes(secret));
@@ -201,8 +221,21 @@ async function main() {
 	check("the setup created the schema", Number(tables) > 0, `tables ${tables}`);
 	check("the schema tables belong to the owner role", psql(`select count(*) from pg_tables where schemaname = 'public' and tableowner <> '${owner}'`, database).out.trim() === "0");
 	check("the runtime role has no special right", psql(`select not (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls) from pg_roles where rolname = '${runtimeRole}'`).out.trim() === "t");
-	const defaults = psql("select count(*) from instruction_bundles", database);
-	check("the setup installed the instruction defaults", defaults.code === 0 && Number(defaults.out.trim()) > 0, defaults.err || defaults.out);
+	const sqlLiteral = (value: string) => `'${value.replace(/'/g, "''")}'`;
+	const miBundles = psql("select version from instruction_bundles order by version", database);
+	const miVersions = miBundles.out.trim().split("\n").filter(Boolean);
+	check("the setup installed the instruction bundle", miBundles.code === 0 && miVersions.length > 0, miBundles.err || miBundles.out);
+	if (expectedVersion) {
+		check(`managed-identity instruction_bundles records expected version ${expectedVersion}`,
+			miVersions.length === 1 && miVersions[0] === expectedVersion,
+			miVersions.join(", "));
+	}
+	const miDefaults = miVersions.length > 0
+		? psql(`select count(*) from instruction_defaults where version = ${sqlLiteral(miVersions[0])}`, database)
+		: { code: 1, out: "0", err: "no instruction bundle installed" };
+	check("the setup installed instruction_defaults rows for the release version",
+		miDefaults.code === 0 && Number(miDefaults.out.trim()) > 0,
+		miDefaults.err || miDefaults.out);
 
 	// 5. The embedded site.
 	const root = await fetch(`${base}/`);
@@ -217,6 +250,149 @@ async function main() {
 	const stop = docker("stop", "--time", "20", apiName);
 	const exit = docker("inspect", "--format", "{{.State.ExitCode}}", apiName).out.trim();
 	check("SIGTERM stops the image with exit code 0", stop.code === 0 && exit === "0", `exit ${exit}\n${docker("logs", apiName).err}`);
+
+	// 7. Self-hosted PostgreSQL password mode: --setup-only followed by runtime-only startup without DATABASE_SETUP_CONFIG.
+	const createPwDb = psql(`CREATE DATABASE ${pwDatabase}`);
+	if (createPwDb.code !== 0) throw new Error(`PostgreSQL password-mode database setup failed: ${createPwDb.err}`);
+
+	const pwSetupConfig = JSON.stringify({
+		database_url: `postgres://${pgHost}:5432/${pwDatabase}?sslmode=require`,
+		owner_role: pwOwner,
+		identities: {
+			setup: { role: "postgres" },
+			runtime: { role: pwRuntimeRole },
+			migration: { role: pwMigrationRole },
+		},
+	});
+	const runPwSetup = (targetImage: string) => docker(
+		"run", "--rm", "--platform", platform, "--network", network,
+		"-e", `DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwDatabase}?sslmode=require`,
+		"-e", `DATABASE_PASSWORD=${passwords[pwRuntimeRole]}`,
+		"-e", `DATABASE_SETUP_PASSWORD=${passwords.postgres}`,
+		"-e", `DATABASE_MIGRATION_PASSWORD=${passwords[pwMigrationRole]}`,
+		"-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		"-e", `DATABASE_SETUP_CONFIG=${pwSetupConfig}`,
+		...extraEnv,
+		targetImage, "--setup-only");
+
+	const pwSetup = runPwSetup(image);
+	check("password-mode --setup-only exits with code 0", pwSetup.code === 0, `exit ${pwSetup.code}\n${pwSetup.out}${pwSetup.err}`);
+	check("password-mode --setup-only completes without starting an HTTP listener",
+		pwSetup.out.includes("Database setup completed.") && !pwSetup.out.includes("listening on"),
+		pwSetup.out + pwSetup.err);
+	check("password-mode --setup-only output contains no passwords",
+		![passwords.postgres, passwords[pwRuntimeRole], passwords[pwMigrationRole]].some((pw) => pwSetup.out.includes(pw) || pwSetup.err.includes(pw)));
+
+	const pwTables = psql("select count(*) from pg_tables where schemaname = 'public'", pwDatabase).out.trim();
+	check("password-mode --setup-only created the schema", Number(pwTables) > 0, `tables ${pwTables}`);
+	check("password-mode schema tables belong to the owner role",
+		psql(`select count(*) from pg_tables where schemaname = 'public' and tableowner <> '${pwOwner}'`, pwDatabase).out.trim() === "0");
+	check("password-mode runtime role has no special right",
+		psql(`select not (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls) from pg_roles where rolname = '${pwRuntimeRole}'`).out.trim() === "t");
+	const v1Bundles = psql("select version from instruction_bundles order by version", pwDatabase);
+	const v1Versions = v1Bundles.out.trim().split("\n").filter(Boolean);
+	const v1Version = v1Versions[0] ?? "";
+	check("password-mode --setup-only installed the instruction bundle", v1Bundles.code === 0 && v1Version.length > 0, v1Bundles.err || `version=${v1Version}`);
+	if (expectedVersion) {
+		check(`password-mode instruction_bundles records expected version ${expectedVersion}`,
+			v1Versions.length === 1 && v1Version === expectedVersion,
+			v1Versions.join(", "));
+	}
+	const v1Defaults = v1Version
+		? psql(`select count(*) from instruction_defaults where version = ${sqlLiteral(v1Version)}`, pwDatabase)
+		: { code: 1, out: "0", err: "no instruction bundle installed" };
+	check("password-mode --setup-only installed instruction_defaults rows for v1",
+		v1Defaults.code === 0 && Number(v1Defaults.out.trim()) > 0,
+		v1Defaults.err || v1Defaults.out);
+
+	// Start runtime-only without DATABASE_SETUP_CONFIG or setup/migration passwords.
+	dockerOk(
+		"create", "--name", pwApiName, "--platform", platform, "--network", network, "-p", "127.0.0.1::8080",
+		"-e", `DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwDatabase}?sslmode=require`,
+		"-e", `DATABASE_PASSWORD=${passwords[pwRuntimeRole]}`,
+		"-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		...extraEnv,
+		image);
+	dockerOk("start", pwApiName);
+
+	const pwMapped = () => /:(\d+)\s*$/m.exec(docker("port", pwApiName, "8080/tcp").out)?.[1];
+	let pwPort: string | undefined;
+	let pwReady = false;
+	for (let attempt = 0; attempt < 120 && !pwReady; attempt++) {
+		if (docker("inspect", "--format", "{{.State.Running}}", pwApiName).out.trim() !== "true") break;
+		pwPort ??= pwMapped();
+		if (pwPort) pwReady = await fetch(`http://127.0.0.1:${pwPort}/health/ready`).then((r) => r.status === 200, () => false);
+		if (!pwReady) await sleep(1000);
+	}
+	const pwLogs = docker("logs", pwApiName);
+	check("password-mode runtime-only start (without DATABASE_SETUP_CONFIG) answers 200 on /health/ready", pwReady, pwLogs.out + pwLogs.err);
+	if (pwReady && pwPort) {
+		const pwBase = `http://127.0.0.1:${pwPort}`;
+		check("password-mode runtime-only /health/live answers 200", (await fetch(`${pwBase}/health/live`)).status === 200);
+	}
+	docker("stop", "--time", "20", pwApiName);
+
+	// 8. Second image version imports updated instruction defaults without immutable-bundle failure.
+	if (secondImage) {
+		const secondInspected = JSON.parse(dockerOk("image", "inspect", secondImage))[0];
+		check("the second image is linux/amd64", secondInspected.Os === "linux" && secondInspected.Architecture === "amd64", `${secondInspected.Os}/${secondInspected.Architecture}`);
+		// Simulate that the first release had older instruction content so the same version fails as immutable.
+		const mutate = psql(`UPDATE instruction_bundles SET content_hash = '${"0".repeat(64)}' WHERE version = ${sqlLiteral(v1Version)}`, pwDatabase);
+		if (mutate.code !== 0) throw new Error(`Failed to simulate prior bundle hash: ${mutate.err}`);
+
+		const v1MutatedSetup = runPwSetup(image);
+		const v1MutatedOutput = v1MutatedSetup.out + v1MutatedSetup.err;
+		check("re-running v1 --setup-only after bundle mutation fails with immutable-bundle error",
+			v1MutatedSetup.code !== 0
+				&& (v1MutatedOutput.includes("Instruction bundle is immutable")
+					|| v1MutatedOutput.includes("Database setup failed at stage 'instruction defaults': InvalidOperationException")),
+			`exit ${v1MutatedSetup.code}\n${v1MutatedOutput}`);
+
+		const v2Setup = runPwSetup(secondImage);
+		check("second image version --setup-only imports updated instruction defaults without immutable-bundle failure",
+			v2Setup.code === 0 && v2Setup.out.includes("Database setup completed."),
+			`exit ${v2Setup.code}\n${v2Setup.out}${v2Setup.err}`);
+		const versions = psql("select version from instruction_bundles order by version", pwDatabase).out.trim().split("\n").filter(Boolean);
+		const v2Version = versions.find((v) => v !== v1Version) ?? "";
+		check("instruction_bundles contains both distinct release versions",
+			versions.length === 2 && versions.includes(v1Version) && v2Version.length > 0,
+			versions.join(", "));
+		if (secondExpectedVersion) {
+			check(`instruction_bundles records expected second version ${secondExpectedVersion}`,
+				v2Version === secondExpectedVersion,
+				versions.join(", "));
+		}
+		const v1DefaultsAfterUpgrade = psql(`select count(*) from instruction_defaults where version = ${sqlLiteral(v1Version)}`, pwDatabase);
+		check("instruction_defaults retains rows for v1 after upgrade",
+			v1DefaultsAfterUpgrade.code === 0 && Number(v1DefaultsAfterUpgrade.out.trim()) > 0,
+			v1DefaultsAfterUpgrade.err || v1DefaultsAfterUpgrade.out);
+		const v2Defaults = v2Version
+			? psql(`select count(*) from instruction_defaults where version = ${sqlLiteral(v2Version)}`, pwDatabase)
+			: { code: 1, out: "0", err: "missing v2 version" };
+		check("instruction_defaults contains rows for v2",
+			v2Defaults.code === 0 && Number(v2Defaults.out.trim()) > 0,
+			v2Defaults.err || v2Defaults.out);
+	} else {
+		// Single-image mode (e.g. CI): simulate a prior release with a different content hash and verify this image imports its own release alongside it.
+		const priorVersion = v1Version === "0.0.0-prior" ? "0.0.0-prior-prev" : "0.0.0-prior";
+		const reset = psql(
+			`DELETE FROM instruction_defaults; DELETE FROM instruction_bundles; INSERT INTO instruction_bundles (version, content_hash) VALUES (${sqlLiteral(priorVersion)}, '${"0".repeat(64)}');`,
+			pwDatabase);
+		if (reset.code !== 0) throw new Error(`Failed to seed prior instruction bundle: ${reset.err}`);
+
+		const upgradeSetup = runPwSetup(image);
+		check("image --setup-only imports its release version alongside a prior release without immutable-bundle failure",
+			upgradeSetup.code === 0 && upgradeSetup.out.includes("Database setup completed."),
+			`exit ${upgradeSetup.code}\n${upgradeSetup.out}${upgradeSetup.err}`);
+		const versions = psql("select version from instruction_bundles order by version", pwDatabase).out.trim().split("\n").filter(Boolean);
+		check("instruction_bundles contains both the prior release and this image release",
+			versions.length === 2 && versions.includes(priorVersion) && versions.includes(v1Version),
+			versions.join(", "));
+		const upgradeDefaults = psql(`select count(*) from instruction_defaults where version = ${sqlLiteral(v1Version)}`, pwDatabase);
+		check("instruction_defaults contains rows for the imported release version",
+			upgradeDefaults.code === 0 && Number(upgradeDefaults.out.trim()) > 0,
+			upgradeDefaults.err || upgradeDefaults.out);
+	}
 }
 
 try {

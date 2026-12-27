@@ -3,6 +3,7 @@ import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
 import { themeStudioBaseStyles, themeStudioLayoutStyles } from "./studio-styles.js";
 import { formatByteLimit, formatBytes, type BackgroundAssetItem } from "@arcmantle/theme-studio";
+import { AuthenticatedImageController } from "../../services/authenticated-image.js";
 
 export class ThemeStudioBackgroundsTab extends LitElement {
 	static properties = {
@@ -11,9 +12,18 @@ export class ThemeStudioBackgroundsTab extends LitElement {
 		busy: { type: Boolean }
 	};
 
-	public backgrounds: readonly BackgroundAssetItem[] = [];
-	public maxUploadBytes = 5 * 1024 * 1024;
-	public busy = false;
+	constructor() {
+		super();
+		this.backgrounds = [];
+		this.maxUploadBytes = 5 * 1024 * 1024;
+		this.busy = false;
+		this.authImages = new AuthenticatedImageController(this);
+	}
+
+	public backgrounds: readonly BackgroundAssetItem[];
+	public maxUploadBytes: number;
+	public busy: boolean;
+	protected readonly authImages: AuthenticatedImageController;
 
 	protected emit<T>(name: string, detail?: T): void {
 		this.dispatchEvent(
@@ -65,9 +75,21 @@ export class ThemeStudioBackgroundsTab extends LitElement {
 						<div class="gallery">
 							${map(
 								this.backgrounds,
-								(img) => html`
+								(img) => {
+									const resolvedUrl = this.authImages.resolve(img.url);
+									return html`
 									<div class="img-card">
-										<img src=${img.url} alt=${img.fileName} loading="lazy" />
+										${when(
+											resolvedUrl,
+											(src) => html`
+											<img
+												alt=${img.fileName}
+												loading="lazy"
+												src=${src}
+											/>
+											`,
+											() => html`<div aria-hidden="true" class="img-placeholder"></div>`
+										)}
 										<div class="img-card-body">
 											<strong class="img-name">${img.fileName}</strong>
 											<span class="item-meta">${formatBytes(img.sizeBytes)}</span>
@@ -96,7 +118,8 @@ export class ThemeStudioBackgroundsTab extends LitElement {
 											</div>
 										</div>
 									</div>
-								`
+								`;
+								}
 							)}
 						</div>
 					`
@@ -137,6 +160,11 @@ export class ThemeStudioBackgroundsTab extends LitElement {
 				height: 136px;
 				object-fit: cover;
 				display: block;
+			}
+			.img-placeholder {
+				width: 100%;
+				height: 136px;
+				background: var(--bg-surface);
 			}
 			.img-card-body {
 				padding: 10px;

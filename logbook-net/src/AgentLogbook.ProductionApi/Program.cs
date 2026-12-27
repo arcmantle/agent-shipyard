@@ -3,17 +3,23 @@ using AgentLogbook.ProductionApi;
 
 // The production API host. It reads the deployment settings from the environment, refuses to start when one is missing or wrong, and stops
 // on SIGTERM or Ctrl+C: it reports not ready, drains the active requests until SHUTDOWN_TIMEOUT_MS, and closes the database connections.
-// Exit codes: 0 normal stop, 1 start failure or a drain that missed the deadline, 2 invalid settings.
-return await ProductionProgram.RunAsync(Environment.GetEnvironmentVariable, Console.Out, Console.Error);
+// With --setup-only it runs the database setup of DATABASE_SETUP_CONFIG and ends without a listener.
+// Exit codes: 0 normal stop or completed setup, 1 start or setup failure or a drain that missed the deadline, 2 invalid settings.
+return await ProductionProgram.RunAsync(args, Environment.GetEnvironmentVariable, Console.Out, Console.Error);
 
 internal static class ProductionProgram
 {
-	public static async Task<int> RunAsync(Func<string, string?> getEnvironmentVariable, TextWriter stdout, TextWriter stderr, ProductionHostDependencies? dependencies = null, CancellationToken stopRequested = default)
+	public static async Task<int> RunAsync(string[] args, Func<string, string?> getEnvironmentVariable, TextWriter stdout, TextWriter stderr, ProductionHostDependencies? dependencies = null, CancellationToken stopRequested = default)
 	{
+		var setupOnly = args.Contains("--setup-only", StringComparer.Ordinal);
 		ProductionSettings settings;
 		try
 		{
 			settings = ProductionSettings.Parse(getEnvironmentVariable);
+			if (setupOnly && settings.Setup is null)
+			{
+				throw new ProductionSettingsException(ProductionSettings.SetupVariable);
+			}
 		}
 		catch (ProductionSettingsException exception)
 		{
@@ -28,6 +34,27 @@ internal static class ProductionProgram
 			context.Cancel = true;
 			ThreadPool.QueueUserWorkItem(_ => shutdown.Cancel());
 		});
+
+		if (setupOnly)
+		{
+			try
+			{
+				await ProductionHost.RunSetupAsync(settings.Setup!, dependencies ?? new ProductionHostDependencies(), shutdown.Token);
+			}
+			catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
+			{
+				stderr.WriteLine("Database setup was stopped before it completed.");
+				return 1;
+			}
+			catch (ProductionStartupException exception)
+			{
+				stderr.WriteLine(exception.Message);
+				return 1;
+			}
+
+			stdout.WriteLine("Database setup completed.");
+			return 0;
+		}
 
 		ProductionHost host;
 		try

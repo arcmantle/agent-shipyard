@@ -17,9 +17,23 @@ const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const never = <T>() => new Promise<T>(() => {});
 
 let current: HostedSession | undefined;
+const sessionEndedListeners = new Set<() => void>();
 
 export function getHostedSession(): HostedSession | undefined {
 	return current;
+}
+
+export function onHostedSessionEnded(listener: () => void): () => void {
+	sessionEndedListeners.add(listener);
+	return () => {
+		sessionEndedListeners.delete(listener);
+	};
+}
+
+function notifyHostedSessionEnded(): void {
+	for (const listener of Array.from(sessionEndedListeners)) {
+		listener();
+	}
 }
 
 function isProtectedPath(pathname: string): boolean {
@@ -33,9 +47,21 @@ function isProtectedPath(pathname: string): boolean {
 export async function startHostedSession(options: HostedSessionOptions = {}): Promise<HostedSession | undefined> {
 	const win = options.win ?? window;
 	const discovery = await win.fetch("/.well-known/agent-logbook", { cache: "no-store" }).catch(() => undefined);
-	if (!discovery?.ok) return undefined;
+	if (!discovery?.ok) {
+		if (current) {
+			current = undefined;
+			notifyHostedSessionEnded();
+		}
+		return undefined;
+	}
 	const auth = ((await discovery.json().catch(() => undefined)) as { auth?: { provider?: string; tenantId?: string; clientId?: string } } | undefined)?.auth;
-	if (auth?.provider !== "entra" || !GUID.test(auth.tenantId ?? "") || !GUID.test(auth.clientId ?? "")) return undefined;
+	if (auth?.provider !== "entra" || !GUID.test(auth.tenantId ?? "") || !GUID.test(auth.clientId ?? "")) {
+		if (current) {
+			current = undefined;
+			notifyHostedSessionEnded();
+		}
+		return undefined;
+	}
 
 	const origin = win.location.origin;
 	const client = (options.createClient ?? ((configuration) => new PublicClientApplication(configuration)))({
@@ -87,7 +113,10 @@ export async function startHostedSession(options: HostedSessionOptions = {}): Pr
 
 	current = {
 		account: { name: account.name, username: account.username },
-		signOut: () => client.logoutRedirect({ account }),
+		signOut: async () => {
+			notifyHostedSessionEnded();
+			await client.logoutRedirect({ account });
+		},
 		getAuthHeaders: async () => ({ authorization: `Bearer ${await accessToken()}` })
 	};
 	return current;

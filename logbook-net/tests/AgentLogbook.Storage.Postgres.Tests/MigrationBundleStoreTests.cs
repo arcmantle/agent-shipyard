@@ -1,9 +1,14 @@
+using System.Text.Json;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.ProjectSettings;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.Synchronize;
 using AgentLogbook.Storage.Postgres.Entities;
+using AgentLogbook.Storage.Postgres.ExternalTracker;
+using AgentLogbook.Storage.Postgres.ProjectGroups;
 using AgentLogbook.Storage.Postgres.ProjectSettings;
 using AgentLogbook.Storage.Postgres.Synchronize;
+using Arcmantle.ThemeStudio;
 using Dapper;
 using Npgsql;
 
@@ -440,5 +445,99 @@ public class MigrationBundleStoreTests
 		await Assert.That(copiedCounts.Contexts).IsEqualTo(1);
 		await Assert.That(copiedCounts.ContextTerms).IsEqualTo(1);
 		await Assert.That(copiedCounts).IsEqualTo(MigrationRecordCounts.Of(bundleWithoutProj0));
+	}
+
+	// The local login and the cloud login have different tenant IDs and user names, so the Theme Studio owner changes on the way.
+	private const string CloudUser = "cloud-subject";
+	private static readonly byte[] PngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x01];
+
+	private static async Task<MigrationBundle> OverTheWireAsync(NpgsqlDataSource source) =>
+		MigrationBundles.AssignAuthorship(JsonSerializer.Deserialize<MigrationBundle>(
+			JsonSerializer.Serialize(await MigrationBundleStore.ExportTenantMigrationAsync(source, Source, Actor), RpcWire.JsonOptions), RpcWire.JsonOptions)!);
+
+	private static string Json<T>(T value) => JsonSerializer.Serialize(value, RpcWire.JsonOptions);
+
+	[Test]
+	public async Task A_tenant_migration_moves_nested_groups_icons_members_tracker_links_and_theme_studio_items_to_the_cloud_login()
+	{
+		// Two databases, as for a local host and the cloud. The Theme Studio rows have one key for a whole database.
+		await using var runtime = await StartAsync();
+		await using var cloud = await StartAsync();
+		var (projectId, _) = await FillSourceAsync(runtime);
+		var initiativeId = (await CanonicalChainStore.ExportAsync(runtime, Source)).Entities.Single(chain => chain.Head.Title == "Initiative").Head.Id;
+
+		// The child is created first, so its row is older than the row of its parent.
+		var child = await ProjectGroupStore.CreateAsync(runtime, Source, new CreateProjectGroupRequest { Name = "Child" });
+		var root = await ProjectGroupStore.CreateAsync(runtime, Source, new CreateProjectGroupRequest { Name = "Root" });
+		var grandchild = await ProjectGroupStore.CreateAsync(runtime, Source, new CreateProjectGroupRequest { Name = "Grandchild", ParentGroupId = child.Id });
+		await ProjectGroupStore.EditAsync(runtime, Source, child.Id, new EditProjectGroupRequest { ParentGroupId = root.Id });
+		await ProjectGroupStore.SetCustomIconAsync(runtime, Source, root.Id, "image/png", PngBytes);
+		await ProjectGroupStore.SetCustomIconAsync(runtime, Source, grandchild.Id, "image/png", PngBytes);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Source, grandchild.Id, Project);
+		await ProjectGroupStore.AssignProjectAsync(runtime, Source, root.Id, "Other");
+
+		await ExternalTrackerLinkStore.CreateAsync(runtime, Source, Project, new CreateExternalTrackerLinkRequest { InitiativeId = initiativeId, Provider = "asana", ParentExternalId = "1200" });
+		await ExternalTrackerLinkStore.UpdatePushMetadataAsync(runtime, Source, Project, new UpdateExternalTrackerLinkPushRequest { InitiativeId = initiativeId, Provider = "asana", ManagedSubtaskId = "1201", LastPushHash = "abc" });
+
+		var themes = new PostgresThemeStore(runtime);
+		var sourceOwner = TenantContent.ThemeOwnerId(Source, Actor);
+		await themes.EnsureSeededAsync(sourceOwner);
+		var script = await themes.CreateCanvasScriptAsync(sourceOwner, new CanvasScriptUpsertInput("Waves", "Mine.", "export default () => {};\n"));
+		var image = await themes.CreateBackgroundAsync(sourceOwner, new BackgroundAssetRecord(Guid.NewGuid(), sourceOwner, "sky.png", "", "image/png", PngBytes.Length, DateTimeOffset.UtcNow, PngBytes));
+		var theme = await themes.CreateThemeAsync(sourceOwner, new ThemeUpsertInput(
+			"Night", "dark", new Dictionary<string, string> { ["--accent"] = "#112233" }, "image", image.Id, script.Id, 0.5, 4, 0.9, 8,
+			BackgroundImageFit: "contain", BackgroundImageCrop: new BackgroundImageCrop(0.1, 0.2, 0.5, 0.6)));
+		await themes.ActivateThemeAsync(sourceOwner, theme.Id);
+
+		// A first visit of the cloud web UI seeds rows with other IDs for the cloud login.
+		var cloudOwner = TenantContent.ThemeOwnerId(Target, CloudUser);
+		await new PostgresThemeStore(cloud).EnsureSeededAsync(cloudOwner);
+
+		var bundle = await OverTheWireAsync(runtime);
+		var sourceCounts = await MigrationBundleStore.CountAsync(runtime, Source, Actor);
+		var counts = await MigrationBundleStore.ImportAsync(cloud, Target, bundle, CloudUser);
+
+		await Assert.That(MigrationRecordCounts.Differences(sourceCounts, counts)).IsEmpty();
+		await Assert.That((counts.ProjectGroups, counts.ProjectGroupMembers, counts.ExternalTrackerLinks, counts.BackgroundImages)).IsEqualTo<(int?, int?, int?, int?)>((3, 2, 1, 1));
+		await Assert.That(counts.Themes).IsEqualTo(bundle.TenantData!.Themes.Count);
+		await Assert.That(counts.CanvasScripts).IsEqualTo(bundle.TenantData.CanvasScripts.Count);
+
+		// The cloud login reads the same groups (parents, icons, members), links and theme rows, and no seeded row is left beside them.
+		var restored = (await MigrationBundleStore.ExportTenantMigrationAsync(cloud, Target, CloudUser)).TenantData!;
+		await Assert.That(Json(restored)).IsEqualTo(Json(bundle.TenantData));
+		var groups = restored.ProjectGroups.ToDictionary(group => group.Name);
+		await Assert.That(groups["Child"].ParentGroupId).IsEqualTo(root.Id);
+		await Assert.That(groups["Grandchild"].ParentGroupId).IsEqualTo(child.Id);
+		await Assert.That(groups["Grandchild"].ProjectIds).IsEquivalentTo([projectId]);
+		await Assert.That(restored.ProjectGroupCustomIcons.Count).IsEqualTo(2);
+		await Assert.That(restored.ExternalTrackerLinks.Single().ManagedSubtaskId).IsEqualTo("1201");
+		var restoredTheme = restored.Themes.Single(item => item.Id == theme.Id.ToString("D"));
+		await Assert.That((restoredTheme.IsActive, restoredTheme.BackgroundImageFit)).IsEqualTo((true, "contain"));
+		await Assert.That(restoredTheme.BackgroundImageCropJson).IsNotNull();
+	}
+
+	[Test]
+	public async Task A_tenant_migration_keeps_the_seeded_theme_rows_when_the_source_has_none_and_refuses_a_target_with_groups_or_theme_rows()
+	{
+		await using var runtime = await StartAsync();
+		await using var cloud = await StartAsync();
+		await FillSourceAsync(runtime);
+		var cloudThemes = new PostgresThemeStore(cloud);
+		await cloudThemes.EnsureSeededAsync(TenantContent.ThemeOwnerId(Target, CloudUser));
+		await ProjectGroupStore.CreateAsync(cloud, "busy-tenant", new CreateProjectGroupRequest { Name = "Existing" });
+		var paintedOwner = TenantContent.ThemeOwnerId("painted-tenant", CloudUser);
+		await cloudThemes.CreateBackgroundAsync(paintedOwner, new BackgroundAssetRecord(Guid.NewGuid(), paintedOwner, "sky.png", "", "image/png", PngBytes.Length, DateTimeOffset.UtcNow, PngBytes));
+		var bundle = await OverTheWireAsync(runtime);
+
+		var counts = await MigrationBundleStore.ImportAsync(cloud, Target, bundle, CloudUser);
+
+		await Assert.That(MigrationRecordCounts.Differences(await MigrationBundleStore.CountAsync(runtime, Source, Actor), counts)).IsEmpty();
+		await Assert.That((await cloudThemes.ListThemesAsync(TenantContent.ThemeOwnerId(Target, CloudUser))).Count).IsGreaterThan(0);
+		foreach (var tenant in new[] { "busy-tenant", "painted-tenant" })
+		{
+			var refused = async () => await MigrationBundleStore.ImportAsync(cloud, tenant, bundle, CloudUser);
+			await Assert.That((await Assert.ThrowsAsync<SynchronizeException>(refused))!.Message).IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
+			await Assert.That(await CountAsync(cloud, tenant, "entities")).IsEqualTo(0);
+		}
 	}
 }

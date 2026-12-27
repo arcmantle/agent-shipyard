@@ -1,3 +1,4 @@
+using AgentLogbook.Core.Asana;
 using AgentLogbook.Core.Json;
 using System.Net.Http.Headers;
 using System.Text;
@@ -30,6 +31,13 @@ public sealed class HttpStoreOptions
 
 	/// <summary>The client to use. The store does not dispose a client that the caller supplies.</summary>
 	public HttpClient? HttpClient { get; init; }
+
+	/// <summary>
+	/// The user's own Asana credential, for a remote API host only: the store sends its token in <see cref="RpcWire.AsanaAccessTokenHeader"/>
+	/// with the methods that can call Asana there. Null sends no such header. A caller that sets this and <see cref="HttpClient"/> turns
+	/// the redirects of that client off, so the token stays with the configured host.
+	/// </summary>
+	public IAsanaCredentialProvider? AsanaCredentials { get; init; }
 }
 
 /// <summary>
@@ -49,9 +57,41 @@ public sealed class HttpStore : IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		this.options = options;
-		client = options.HttpClient ?? new HttpClient();
+		// .NET drops the authorization header on a redirect, but not other headers. With an Asana token the client follows none.
+		client = options.HttpClient
+			?? (options.AsanaCredentials is null ? new HttpClient() : new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }));
 		ownsClient = options.HttpClient is null;
 		rpcUrl = new Uri(options.BaseUrl.GetLeftPart(UriPartial.Path).TrimEnd('/') + RpcWire.Path);
+	}
+
+	/// <summary>The External-tracker methods that reach Asana, and the writes after which the host can push to Asana by itself.</summary>
+	private static readonly HashSet<string> MethodsThatCanCallAsana = new(StringComparer.Ordinal)
+	{
+		ExternalTrackerLinkRpc.LinkMethod,
+		ExternalTrackerLinkRpc.RelinkMethod,
+		ExternalTrackerLinkRpc.PushMethod,
+		ExternalTrackerLinkRpc.PushToBoardMethod,
+		ExternalTrackerLinkRpc.GetCredentialStatusMethod,
+		ExternalTrackerLinkRpc.ListBoardsMethod,
+		ExternalTrackerLinkRpc.ListSectionsMethod,
+		ProjectSettingsRpc.SetAsanaMethod,
+		EntityRpc.CreateMethod,
+		EntityLifecycleRpc.UpdateStatusMethod,
+		EntityLifecycleRpc.ArchiveMethod,
+	};
+
+	/// <summary>The token, or null without a usable one. The host then says that the request has none, and a write still succeeds.</summary>
+	private static async Task<string?> ReadAsanaTokenAsync(IAsanaCredentialProvider credentials, CancellationToken cancellationToken)
+	{
+		try
+		{
+			var token = await credentials.GetAccessTokenAsync(cancellationToken);
+			return token.All(character => character is > ' ' and < '\u007f') ? token : null;
+		}
+		catch (AsanaCredentialException)
+		{
+			return null;
+		}
 	}
 
 	/// <summary>The API base URL of this store, as it was given.</summary>
@@ -80,6 +120,10 @@ public sealed class HttpStore : IDisposable
 		AddHeader(request, RpcWire.CorrelationIdHeader, options.CorrelationId);
 		AddHeader(request, RpcWire.WorkspaceRootHeader, options.WorkspaceRoot);
 		AddHeader(request, RpcWire.TenantHeader, options.Tenant);
+		if (options.AsanaCredentials is { } asana && MethodsThatCanCallAsana.Contains(method))
+		{
+			AddHeader(request, RpcWire.AsanaAccessTokenHeader, await ReadAsanaTokenAsync(asana, cancellationToken));
+		}
 
 		HttpResponseMessage response;
 		try
@@ -174,6 +218,11 @@ public sealed class HttpStore : IDisposable
 	public async Task<MigrationBundle> ExportMigrationBundleAsync(CancellationToken cancellationToken = default) =>
 		await CallAsync<MigrationBundle>(MigrationRpc.ExportMigrationBundleMethod, null, cancellationToken)
 		?? throw new HttpStoreProtocolException(MigrationRpc.ExportMigrationBundleMethod, "the result is empty.");
+
+	/// <summary><see cref="ExportMigrationBundleAsync"/> with the project groups, External-tracker links and Theme Studio rows of a whole-tenant migration.</summary>
+	public async Task<MigrationBundle> ExportTenantMigrationBundleAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationBundle>(MigrationRpc.ExportTenantMigrationBundleMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.ExportTenantMigrationBundleMethod, "the result is empty.");
 
 	/// <summary>Imports a migration bundle into an empty tenant and returns the record counts.</summary>
 	public async Task<MigrationRecordCounts> ImportMigrationBundleAsync(MigrationBundle bundle, CancellationToken cancellationToken = default) =>

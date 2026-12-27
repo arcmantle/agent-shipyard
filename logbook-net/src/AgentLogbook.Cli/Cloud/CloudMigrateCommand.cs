@@ -41,8 +41,9 @@ internal static class CloudSpecs
 		[
 			"The command is one time and push only. It needs an active remote saved login; run auth login or auth switch first.",
 			"The source is the local login (the Local API host). The destination is the tenant of the active remote saved login.",
+			"The migration also moves the project groups with their members and custom icons, the External-tracker links, and your Theme Studio themes, background images and canvas scripts.",
 			"After the import, the record counts of each feature are compared on both sides. The command exits with 1 when a count differs.",
-			"The cloud accepts one request of at most 49 MB.",
+			"The cloud accepts one request of at most 49 MB. Background images and custom icons count toward it.",
 		],
 		Output: new OutputSpec(
 			Human: ["Migrated <size> to <service URL> (tenant <tenant>).", "One line for each feature with the local and the cloud count"],
@@ -90,7 +91,7 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
 
 		progress.Report("Reading the data of the local tenant");
-		var bundle = await local.ExportMigrationBundleAsync(cancellationToken);
+		var bundle = await local.ExportTenantMigrationBundleAsync(cancellationToken);
 		progress.Report("Counting the local records");
 		var localCounts = await local.CountMigrationRecordsAsync(cancellationToken);
 		var bytes = JsonTypes.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions).LongLength;
@@ -108,6 +109,13 @@ internal sealed class CloudMigrateCommand : EntityCommand
 			return 0;
 		}
 
+		// A cloud host from before the tenant data drops that section without an error, and its tenant is then not empty for a second try.
+		progress.Report("Checking the cloud service");
+		if ((await cloud.CountMigrationRecordsAsync(cancellationToken)).ProjectGroups is null)
+		{
+			throw new SynchronizeException($"The cloud service ({destination.ServiceUrl}) cannot take project groups, External-tracker links and Theme Studio items. Update it and run the command again. Nothing was sent.");
+		}
+
 		progress.Report("Sending the data to the cloud");
 		var cloudCounts = await cloud.ImportMigrationBundleAsync(bundle, cancellationToken);
 		var result = new CloudMigrateOutput(
@@ -123,8 +131,9 @@ internal sealed class CloudMigrateCommand : EntityCommand
 	{
 		using var local = JsonDocument.Parse(CliJson.Serialize(result.Local, pretty: false));
 		using var cloud = result.Cloud is null ? null : JsonDocument.Parse(CliJson.Serialize(result.Cloud, pretty: false));
+		// A count that the cloud does not give is zero, as in MigrationRecordCounts.Differences.
 		var rows = local.RootElement.EnumerateObject().Select(feature =>
-			$"  {feature.Name}: {feature.Value.GetInt32()} local{(cloud is null ? "" : $", {cloud.RootElement.GetProperty(feature.Name).GetInt32()} cloud")}");
+			$"  {feature.Name}: {feature.Value.GetInt32()} local{(cloud is null ? "" : $", {(cloud.RootElement.TryGetProperty(feature.Name, out var count) ? count.GetInt32() : 0)} cloud")}");
 		var size = $"{Megabytes(result.Bytes)} MB";
 		if (result.DryRun)
 		{

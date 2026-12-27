@@ -13,7 +13,8 @@ import "./relationship-graph.js";
 import "./relationship-graph-filters.js";
 import { PROJECT_GRAPH_KINDS, type ContextDetails, type Entity, type InitiativeBundle, type IssueComment, type PlanEntry, type ProjectGraphKind, type RelationshipGraph } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
-import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { entitySurfaceStyles, issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { recordRowStyles, recordTreeStyles } from "../styles/record-list-styles.js";
 
 type RankedRecord = { index: number; rank: number; record: Entity };
 
@@ -836,6 +837,7 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 	static styles = [
 		issueBrowserTypographyStyles,
 		issueBrowserControlStyles,
+		entitySurfaceStyles,
 		css`
 		:host {
 			display: block;
@@ -1328,52 +1330,23 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 			font-size: 12px;
 			font-weight: 600;
 		}
-		.ai-refs {
-			display: grid;
-			gap: 8px;
-		}
-		.ai-story-block {
-			display: grid;
-			gap: 8px;
-		}
-		.ai-story-issues {
-			display: grid;
-			gap: 8px;
-			margin-left: 18px;
-			padding-left: 14px;
-			border-left: 1px solid var(--border-muted);
-		}
-		.ai-issue-tree {
-			display: grid;
-			gap: 8px;
-		}
-		.ai-issue-tree-node {
-			display: grid;
-			gap: 8px;
-		}
 		.ai-issue-tree-row {
 			display: flex;
-			gap: 8px;
+			gap: 4px;
 			align-items: flex-start;
-		}
-		.ai-issue-tree-children {
-			display: grid;
-			gap: 8px;
-			margin-left: 18px;
-			padding-left: 14px;
-			border-left: 1px solid var(--border-muted);
 		}
 		.branch-toggle,
 		.branch-spacer {
 			flex-shrink: 0;
-			width: 24px;
+			width: 20px;
 			height: 24px;
-			margin-top: 10px;
+			margin-top: 8px;
 		}
 		.branch-toggle {
-			border: 1px solid var(--border-muted);
+			padding: 0;
+			border: 1px solid transparent;
 			border-radius: 6px;
-			background: var(--surface);
+			background: transparent;
 			color: var(--muted);
 			cursor: pointer;
 			font: inherit;
@@ -1382,39 +1355,6 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 		.branch-toggle:hover {
 			border-color: var(--accent);
 			color: var(--accent);
-		}
-		.ai-ref {
-			display: flex;
-			gap: 12px;
-			align-items: center;
-			box-sizing: border-box;
-			width: 100%;
-			padding: 10px 12px;
-			border: 1px solid var(--border);
-			border-radius: 8px;
-			background: var(--surface);
-			color: inherit;
-			cursor: pointer;
-			font: inherit;
-			text-align: left;
-		}
-		.ai-ref:hover {
-			border-color: var(--accent);
-			background: var(--surface-muted);
-		}
-		.ai-ref.is-active-ref {
-			border-color: var(--accent);
-			background: var(--surface-muted);
-		}
-		.ai-ref .r-id {
-			min-width: 56px;
-			color: var(--muted);
-			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-			font-size: 12px;
-		}
-		.ai-ref .r-title {
-			flex: 1;
-			font-weight: 600;
 		}
 		.ai-empty {
 			color: var(--muted);
@@ -1436,7 +1376,9 @@ class IssueDetailView extends SignalWatcher(LitElement) {
 				align-items: flex-start;
 			}
 		}
-		`
+		`,
+		recordRowStyles,
+		recordTreeStyles
 	];
 }
 

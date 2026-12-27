@@ -292,13 +292,14 @@ public sealed record GetExternalTrackerCredentialStatusRequest
 }
 
 /// <summary>Non-secret credential configuration status returned over RPC and Site routes without exposing any token value.</summary>
+/// <param name="LocalFilePath">The local credential file. Only a host without a login has one: a hosted answer leaves the member out.</param>
 public sealed record ExternalTrackerCredentialStatusResult(
 	string Provider,
 	bool Configured,
 	string Source,
 	bool EnvironmentConfigured,
 	bool LocalFileConfigured,
-	string LocalFilePath);
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LocalFilePath = null);
 
 /// <summary>Wire request to list live boards accessible to the configured external tracker credential.</summary>
 public sealed record ListExternalTrackerBoardsRequest

@@ -8,14 +8,21 @@ namespace AgentLogbook.Storage.Postgres;
 /// <summary>Reads the schema of the current database schema and reduces it to a signature.</summary>
 internal static class PostgresSchemaCatalog
 {
+	/// <summary>
+	/// True for a function <c>p</c> that no extension owns. The set of functions of an extension changes
+	/// between PostgreSQL distributions and extension versions, so they are not part of the schema contract.
+	/// </summary>
+	private const string FunctionNotOfExtensionSql =
+		"NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')";
+
 	/// <summary>Number of schema objects, whatever their kind. Zero means a schema with nothing in it.</summary>
-	private const string ObjectCountSql = """
+	private const string ObjectCountSql = $"""
 		SELECT
 			(SELECT count(*) FROM pg_class relation WHERE relation.relnamespace = current_schema()::regnamespace
 				AND relation.relkind IN ('r', 'p', 'v', 'm', 'S', 'f', 'c')
 				AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = relation.oid AND d.deptype IN ('e', 'a', 'i')))
 			+ (SELECT count(*) FROM pg_proc p WHERE p.pronamespace = current_schema()::regnamespace
-				AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e'))
+				AND {FunctionNotOfExtensionSql})
 			+ (SELECT count(*) FROM pg_type t WHERE t.typnamespace = current_schema()::regnamespace AND t.typtype IN ('d', 'e', 'm', 'r'))
 			+ (SELECT count(*) FROM pg_extension e WHERE e.extnamespace = current_schema()::regnamespace)
 		""";
@@ -24,7 +31,7 @@ internal static class PostgresSchemaCatalog
 	/// One line for each schema fact that the contract depends on. Names are free of the schema name so
 	/// that the same schema gives the same signature in any database schema.
 	/// </summary>
-	private const string SignatureSql = """
+	private const string SignatureSql = $"""
 		SELECT line FROM (
 			SELECT 'relation ' || relation.relkind::text || ' ' || relation.relname
 				|| ' rls=' || relation.relrowsecurity || ' force=' || relation.relforcerowsecurity AS line
@@ -58,6 +65,7 @@ internal static class PostgresSchemaCatalog
 			SELECT 'function ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
 			FROM pg_proc p
 			WHERE p.pronamespace = current_schema()::regnamespace
+				AND {FunctionNotOfExtensionSql}
 			UNION ALL
 			SELECT 'trigger ' || relation.relname || ' ' || pg_get_triggerdef(trigger_row.oid)
 			FROM pg_trigger trigger_row

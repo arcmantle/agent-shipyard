@@ -77,6 +77,66 @@ public class ProductionAuthTests
 		await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("This change requires the Logbook.Writer role.");
 	}
 
+	private const string IconPath = "/api/project-groups/44444444-4444-4444-8444-444444444444/icon";
+
+	private static async Task<(HttpStatusCode Status, string Body)> IconAsync(HttpClient client, Uri url, HttpMethod method, string token)
+	{
+		using var request = new HttpRequestMessage(method, new Uri(url, IconPath));
+		request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+		if (method == HttpMethod.Post)
+		{
+			var file = new ByteArrayContent([1, 2, 3]);
+			file.Headers.ContentType = new("image/png");
+			request.Content = new MultipartFormDataContent { { file, "file", "icon.png" } };
+		}
+
+		using var response = await client.SendAsync(request);
+		return (response.StatusCode, await response.Content.ReadAsStringAsync());
+	}
+
+	[Test]
+	public async Task A_login_without_the_writer_role_cannot_upload_or_delete_a_project_group_icon_but_can_read_it()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+
+		foreach (var token in new[] { deployment.Signing.Token([Reader]), deployment.Signing.Token() })
+		{
+			foreach (var method in new[] { HttpMethod.Post, HttpMethod.Delete })
+			{
+				var (status, body) = await IconAsync(client, host.Url, method, token);
+
+				await Assert.That(status).IsEqualTo(HttpStatusCode.Forbidden);
+				using var document = JsonDocument.Parse(body);
+				await Assert.That(document.RootElement.GetProperty("error").GetString()).IsEqualTo("This change requires the Logbook.Writer role.");
+			}
+
+			var read = await IconAsync(client, host.Url, HttpMethod.Get, token);
+			await Assert.That(read.Status).IsEqualTo(HttpStatusCode.OK);
+		}
+
+		await Assert.That(deployment.Stores.IconWrites).IsEmpty();
+	}
+
+	[Test]
+	public async Task A_writer_or_an_admin_uploads_and_deletes_a_project_group_icon()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+
+		foreach (var role in new[] { Writer, Admin })
+		{
+			foreach (var method in new[] { HttpMethod.Post, HttpMethod.Delete })
+			{
+				var (status, _) = await IconAsync(client, host.Url, method, deployment.Signing.Token([role]));
+
+				await Assert.That(status).IsEqualTo(HttpStatusCode.OK).Because($"{method} with {role}");
+			}
+		}
+	}
+
 	[Test]
 	public async Task A_bad_token_a_wrong_tenant_a_wrong_audience_and_a_wrong_scope_are_rejected_with_401()
 	{

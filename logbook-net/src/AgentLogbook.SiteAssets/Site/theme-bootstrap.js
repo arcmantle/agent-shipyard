@@ -99,8 +99,8 @@
 
 		var hasBackdrop = Boolean(
 			cached && (
-				(cached.backgroundMode === "image" && cached.backgroundImageUrl) ||
-				(cached.backgroundMode === "canvas" && cached.canvasScriptSource)
+				((cached.backgroundMode === "image" || cached.backgroundMode === "image-canvas") && cached.backgroundImageUrl) ||
+				((cached.backgroundMode === "canvas" || cached.backgroundMode === "image-canvas") && cached.canvasScriptSource)
 			)
 		);
 		var surfaceOpacity = cached && typeof cached.surfaceOpacity === "number" ? cached.surfaceOpacity : 0.86;

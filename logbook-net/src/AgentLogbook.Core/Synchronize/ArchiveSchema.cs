@@ -69,7 +69,8 @@ public static partial class ArchiveSchema
 				Field("id", Uuid), Field("name", Text(minimum: 1)), Field("slug", Text(minimum: 1)), Field("baseMode", Text(minimum: 1)), Field("isSystem", Bool), Field("isActive", Bool),
 				Field("tokens", AnyJson), Field("backgroundMode", Text()), Field("backgroundImageId", Nullable(Uuid)), Field("canvasScriptId", Nullable(Uuid)), Field("canvasScriptParams", AnyJson),
 				Field("backgroundOpacity", Number), Field("backgroundBlurPx", Integer), Field("surfaceOpacity", Number), Field("surfaceBlurPx", Integer),
-				Field("createdAt", Time), Field("updatedAt", Time)))),
+				Field("createdAt", Time), Field("updatedAt", Time),
+				Field("backgroundImageFit", Text(), Optional: true), Field("backgroundImageCrop", Nullable(AnyJson), Optional: true)))),
 			Field("canvasScripts", Arr(Obj(
 				Field("id", Uuid), Field("name", Text(minimum: 1)), Field("slug", Text(minimum: 1)), Field("description", Text()), Field("isSystem", Bool),
 				Field("file", Text(minimum: 1)), Field("createdAt", Time), Field("updatedAt", Time)))),

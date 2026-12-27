@@ -81,6 +81,56 @@ public class ProductionSettingsTests
 		}
 	}
 
+	private static Dictionary<string, string?> ValidPassword(string setupPassword = "\"password\":\"setup-secret\",", string migrationPassword = "") => new()
+	{
+		["DATABASE_URL"] = "postgres://agent_logbook_runtime@postgres/agent_logbook?sslmode=require",
+		["DATABASE_PASSWORD"] = "runtime-secret",
+		["DATABASE_MIGRATION_PASSWORD"] = "migration-secret",
+		["DATABASE_SETUP_CONFIG"] = $$$"""
+			{"database_url":"postgres://postgres/agent_logbook?sslmode=disable","owner_role":"agent_logbook_owner",
+			"identities":{
+			"setup":{{{{setupPassword}}}"role":"postgres"},
+			"runtime":{"role":"agent_logbook_runtime"},
+			"migration":{{{{migrationPassword}}}"role":"agent_logbook_migration"} }
+			}
+			""",
+		["ENTRA_TENANT_ID"] = Other,
+		["ENTRA_CLIENT_ID"] = Uuid,
+	};
+
+	[Test]
+	public async Task Password_mode_takes_each_password_from_its_field_or_variable_and_never_prints_one()
+	{
+		var settings = Parse(ValidPassword());
+
+		await Assert.That(settings.Database.SslMode).IsEqualTo(Npgsql.SslMode.Require);
+		await Assert.That(settings.Setup!.Target.SslMode).IsEqualTo(Npgsql.SslMode.Disable);
+		await Assert.That(settings.Setup.Setup.Password!.Value).IsEqualTo("setup-secret");
+		await Assert.That(settings.Setup.Runtime.Password!.Value).IsEqualTo("runtime-secret");
+		await Assert.That(settings.Setup.Migration.Password!.Value).IsEqualTo("migration-secret");
+		await Assert.That(settings.ToString()).DoesNotContain("secret");
+	}
+
+	[Test]
+	[Arguments("DATABASE_PASSWORD", "", "DATABASE_PASSWORD")]
+	[Arguments("DATABASE_PASSWORD", null, "DATABASE_PASSWORD")]
+	[Arguments("DATABASE_MANAGED_IDENTITY_CLIENT_ID", Uuid, "DATABASE_PASSWORD")]
+	[Arguments("DATABASE_URL", "postgres://agent_logbook_runtime:url-secret@postgres/agent_logbook?sslmode=require", "DATABASE_URL")]
+	[Arguments("DATABASE_URL", "postgres://agent_logbook_runtime@postgres/agent_logbook?sslmode=prefer", "DATABASE_URL")]
+	[Arguments("DATABASE_MIGRATION_PASSWORD", null, "DATABASE_MIGRATION_PASSWORD")]
+	[Arguments("DATABASE_MIGRATION_PASSWORD", "runtime-secret", "DATABASE_SETUP_CONFIG")]
+	[Arguments("DATABASE_SETUP_PASSWORD", "other-secret", "DATABASE_SETUP_CONFIG")]
+	public async Task A_wrong_password_mode_setting_is_named_without_any_password(string name, string? value, string setting)
+	{
+		var environment = ValidPassword();
+		environment[name] = value;
+
+		var error = Assert.Throws<ProductionSettingsException>(() => Parse(environment));
+
+		await Assert.That(error.Message).IsEqualTo($"Invalid production configuration: {setting}");
+		await Assert.That(error.ToString()).DoesNotContain("secret");
+	}
+
 	[Test]
 	public async Task The_setup_configuration_must_match_the_runtime_identity_and_database()
 	{
@@ -103,6 +153,18 @@ public class ProductionSettingsTests
 			environment["DATABASE_SETUP_CONFIG"] = wrong;
 			Assert.Throws<ProductionSettingsException>(() => Parse(environment));
 		}
+	}
+
+	[Test]
+	public async Task The_executable_exits_with_code_2_on_setup_only_without_a_setup_configuration()
+	{
+		var environment = Valid();
+		environment["PORT"] = "0";
+
+		var (exitCode, _, error) = await ProductionExecutable.RunAsync(environment, "--setup-only");
+
+		await Assert.That(exitCode).IsEqualTo(2);
+		await Assert.That(error.Trim()).IsEqualTo("Invalid production configuration: DATABASE_SETUP_CONFIG");
 	}
 
 	[Test]

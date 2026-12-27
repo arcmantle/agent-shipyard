@@ -26,11 +26,11 @@ Destination: local
 
 Use `--json` for a machine-readable result. No output of an `auth` command contains a raw access token.
 
-## Remote login (available after cutover)
+## Remote login
 
-A remote service needs the production API host. It does not exist before the approved cutover. The commands in this section work as written, but they have no target service before the cutover.
+A remote service runs the [production API host](api.md#production-host). Deploy your own with [the Terraform guide](../../infra/terraform/README.md), to Azure Container Apps or to an Incus server.
 
-Sign in after the cutover. The production service uses a new, empty database and new credentials. The sign-in is an Entra ID device-code login.
+A new service has an empty database and its own credentials. The sign-in is an Entra ID device-code login. When the app registration requires user assignment, an administrator must grant admin consent before other users can sign in. See [Sign-In Consent](../../infra/terraform/README.md#sign-in-consent).
 
 ```sh
 alog auth login --name <name> --url <service-url>
@@ -80,15 +80,40 @@ A name that does not exist gives an error: `No saved login named "<name>".`
 
 Set `AGENT_LOGBOOK_API_URL` to an `http` or `https` URL. The process then sends requests to that URL with no token. The setting does not change the saved logins. It is for development. See [local-development.md](local-development.md).
 
-## Move local data to a remote service (available after cutover)
+## Asana access token
+
+The Asana integration needs a Personal Access Token from Asana. A remote service has no Asana token of its own. Each user brings their own token. The service does not store it.
+
+**Web app of a remote service:**
+
+1. Open **Settings** for a project. Find the **Asana credential status** card under **Integrations**.
+2. Enter the token in **Your Asana personal access token** and select **Save token**.
+3. To remove the token, select **Clear token**.
+
+The web app keeps the token in that browser tab until you sign out or close the tab.
+
+**CLI and MCP server:** Save the token on your computer, or set the `ASANA_ACCESS_TOKEN` environment variable. The variable has priority over the saved token.
+
+```sh
+alog asana token set --stdin
+alog asana token status
+```
+
+With a remote login active, the CLI and the MCP server send this token to the service of that login, only with requests that can use Asana. With the local login, the Local API host reads the token itself. With `AGENT_LOGBOOK_API_URL`, no token is sent.
+
+The token travels in the `X-Asana-Access-Token` header. A reverse proxy in front of the service must pass this header and must not log it.
+
+## Move local data to a remote service
 
 ```sh
 alog cloud migrate --dry-run
 alog cloud migrate
 ```
 
-Make a remote login active first. Without one, the command fails: `Synchronization requires an active remote saved login.` The command moves the whole local tenant to the empty tenant of the remote login, one time. It compares the record counts after the import. Use `--dry-run` first.
+Make a remote login active first. Without one, the command fails: `Synchronization requires an active remote saved login.` The command moves the whole local tenant to the empty tenant of the remote login, one time. This includes the project groups with their members and custom icons, the External-tracker links, and your Theme Studio themes, background images and canvas scripts. It compares the record counts after the import. Use `--dry-run` first.
 
-## Roles (available after cutover)
+The data goes in one request of at most 49 MB. Background images and custom icons count toward this limit.
 
-The release plan says that the production service validates Entra v2 tokens for the scope `access_as_user`. It uses the roles Reader, Writer, and Admin. The service has no local no-auth mode and no direct query endpoint.
+## Roles
+
+The production service validates Entra v2 tokens for the scope `access_as_user`. It uses the app roles `Logbook.Reader`, `Logbook.Writer`, and `Logbook.Admin`. A token with no Logbook role can only read. The service has no local no-auth mode and no direct query endpoint.

@@ -42,6 +42,7 @@ public static class PostgresSchemaInitializer
 		new PostgresMigration(ProjectGroupsId, ReadScript("007-project-groups.sql"), ProjectGroupsSignature),
 		new PostgresMigration(ProjectGroupCustomIconsId, ReadScript("008-project-group-custom-icons.sql"), ProjectGroupCustomIconsSignature),
 		new PostgresMigration(NestedProjectGroupsId, ReadScript("009-nested-project-groups.sql"), NestedProjectGroupsSignature),
+		new PostgresMigration(ThemeImageLayoutId, ThemeSchema.ImageLayoutSchemaSql, ThemeImageLayoutSignature),
 	]);
 
 	/// <summary>The ledger entry of the trigram search indexes.</summary>
@@ -71,32 +72,38 @@ public static class PostgresSchemaInitializer
 	/// <summary>The ledger entry of the parent_group_id nesting column on project groups.</summary>
 	public const string NestedProjectGroupsId = "agent-logbook-nested-project-groups-1";
 
+	/// <summary>The ledger entry of the background image fit and crop columns of the themes.</summary>
+	public const string ThemeImageLayoutId = "agent-logbook-theme-image-layout-1";
+
+	/// <summary>The signature of the schema after the theme image layout migration.</summary>
+	internal const string ThemeImageLayoutSignature = "205456ea455f934211062312702a78bca7cd95af05f63efaff9adcfa586c8165";
+
 	/// <summary>The signature of the schema after the trigram search migration.</summary>
-	internal const string SearchTrigramSignature = "1fa02096261a3af04a07f794cd463fc9d612805d59b5bcbd2a3e59abeebebda9";
+	internal const string SearchTrigramSignature = "69be10d8a29a7569b25c3fc8b8329d19f6a97f40269615a50fd5f89a17e5373d";
 
 	/// <summary>The signature of the schema after the Theme Studio migration.</summary>
-	internal const string ThemeStudioSignature = "e57f2442368a6f71412b20ef7b9b77ab55cc31af17135d6fc1439698480f7de4";
+	internal const string ThemeStudioSignature = "88e71b10225bd909960101b1b77986215ec897aa845a4795d5a7e3f2d53486d9";
 
 	/// <summary>The signature of the schema after the orchestration runs migration.</summary>
-	internal const string OrchestrationRunsSignature = "4b839d89c9dabd73ea163dbeeb7a6853162a84333e7210e513dd01d87a3e00b9";
+	internal const string OrchestrationRunsSignature = "9ef1c3786f3540a25fc342d8ce5ddf6386b2898230c4abf35114f7934c0568df";
 
 	/// <summary>The signature of the schema after the migration that drops the revision hash columns.</summary>
-	internal const string DropRevisionHashesSignature = "6239de389bb6e66f584b1fc718e7ec4eb88be13684e63083dcf9ba99666f41ba";
+	internal const string DropRevisionHashesSignature = "aab204b8d8f6cd81b761c201ef8e99037cfa3f9973ea41609dd15053f7db3676";
 
 	/// <summary>The signature of the schema after the external-tracker link migration.</summary>
-	internal const string ExternalTrackerLinksSignature = "4d1c160cfb9c921f1475b2fc1bbfc8c7386392ef84e98b27a5a70e7c47c6b4aa";
+	internal const string ExternalTrackerLinksSignature = "bcef1128e0d7d46906d7f0c034db3dd6347781e8aafb3c05459702ef5dfc2b69";
 
 	/// <summary>The signature of the schema after the generic Project settings migration.</summary>
-	internal const string ProjectSettingsSignature = "628c0b15d6397df43fe7f1b45cd2b3028ab14425e4661b22f804378787ccae90";
+	internal const string ProjectSettingsSignature = "5c5b2d4b34e101b7fe22031ba4726496008957f0376478e467be76f05dcfbc66";
 
 	/// <summary>The signature of the schema after the project groups migration.</summary>
-	internal const string ProjectGroupsSignature = "8aee8972d43fadbe0d905dcbc82a34db34eb62ca7290293bbc7775452c8927ea";
+	internal const string ProjectGroupsSignature = "9c2f79959aca3cdfff915744d230fbb62821b10d1d72e17629021b9bce12b7e1";
 
 	/// <summary>The signature of the schema after the project group custom icons migration.</summary>
-	internal const string ProjectGroupCustomIconsSignature = "b31ecc4430b883a3827a339f861cd9c15e5cf5205de3cff9c00acfc56985f50c";
+	internal const string ProjectGroupCustomIconsSignature = "654cbd85d5532fd6eb132f653581df5e89a40ab7737419f194cfbfe4b065e9e0";
 
 	/// <summary>The signature of the schema after the nested project groups migration.</summary>
-	internal const string NestedProjectGroupsSignature = "8641ce7ab4c852f8a7a3e9fd1239bbd033abefd10caf840866b1240bce903a51";
+	internal const string NestedProjectGroupsSignature = "9369b0def9918ef80d220f5e36ad2e64db90a55ddb98926eb48143d7a0f0dc23";
 
 	/// <summary>The signature of the schema that the baseline script creates.</summary>
 	internal const string BaselineSignature = "22367ba1b048aa18db5ff505027e3bb8c6583111eb5d3d3c4367db95c07332e0";

@@ -215,6 +215,20 @@ public class PostgresMigrationTests
 	}
 
 	[Test]
+	public async Task An_upgrade_of_one_migration_at_a_time_passes_the_signature_check_of_every_step()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+
+		for (var count = 1; count <= Current.Count; count++)
+		{
+			await database.InitializeAsync(new PostgresMigrationChain([.. Current.Take(count)]));
+		}
+
+		await Assert.That(await database.InitializeAsync()).IsEqualTo(PostgresSchemaInitialization.AlreadyCurrent);
+		await Assert.That(await database.LedgerAsync()).IsEquivalentTo(CurrentIds);
+	}
+
+	[Test]
 	public async Task A_wrong_signature_of_a_middle_migration_fails_even_on_a_fresh_database()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();

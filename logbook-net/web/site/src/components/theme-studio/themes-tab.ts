@@ -1,15 +1,18 @@
 import "./canvas-params-form.js";
+import "./image-cropper.js";
 import "./popover.js";
 
 import { LitElement, css, html, type TemplateResult } from "lit";
-import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
 import { live } from "lit/directives/live.js";
 import { map } from "lit/directives/map.js";
 import { when } from "lit/directives/when.js";
 import {
 	DESIGN_TOKENS,
+	backgroundModeUsesCanvas,
+	backgroundModeUsesImage,
 	formatSizeTokenValue,
+	normalizeBackgroundImageFit,
 	normalizeColorInput,
 	parseSizeTokenValue,
 	type BackgroundAssetItem,
@@ -24,6 +27,7 @@ import {
 import { LOGBOOK_DEFAULT_SIZE_TOKENS, LOGBOOK_SIZE_TOKENS } from "../../services/theme-bridge.js";
 import { themeStudioBaseStyles, themeStudioLayoutStyles } from "./studio-styles.js";
 import type { CanvasParamsChangeDetail } from "./canvas-params-form.js";
+import type { CropChangeDetail } from "./image-cropper.js";
 import type { LogbookSelect, PopoverSelectOption } from "./popover.js";
 
 export type { ThemeDraftState };
@@ -36,7 +40,16 @@ const BASE_MODE_OPTIONS: readonly PopoverSelectOption[] = [
 const BACKGROUND_MODE_OPTIONS: readonly PopoverSelectOption[] = [
 	{ value: "none", label: "Solid Color (No Backdrop)" },
 	{ value: "image", label: "Uploaded Background Image" },
-	{ value: "canvas", label: "Animated TypeScript Canvas" }
+	{ value: "canvas", label: "Animated TypeScript Canvas" },
+	{ value: "image-canvas", label: "Image + Animated Canvas" }
+];
+
+const IMAGE_FIT_OPTIONS: readonly PopoverSelectOption[] = [
+	{ value: "cover", label: "Fill (crop edges to cover)" },
+	{ value: "contain", label: "Fit (show whole image)" },
+	{ value: "stretch", label: "Stretch" },
+	{ value: "center", label: "Center (original size)" },
+	{ value: "tile", label: "Tile (repeat)" }
 ];
 
 export class ThemeStudioThemesTab extends LitElement {
@@ -118,12 +131,21 @@ export class ThemeStudioThemesTab extends LitElement {
 
 	protected handleBackgroundModeChange(event: Event): void {
 		const val = (event.target as LogbookSelect).value;
-		const nextMode: ThemeBackgroundMode = val === "image" || val === "canvas" ? val : "none";
+		const nextMode: ThemeBackgroundMode =
+			val === "image" || val === "canvas" || val === "image-canvas" ? val : "none";
 		this.handleFieldChange("backgroundMode", nextMode);
 	}
 
 	protected handleBackgroundImageChange(event: Event): void {
 		this.handleFieldChange("backgroundImageId", (event.target as LogbookSelect).value || null);
+	}
+
+	protected handleImageFitChange(event: Event): void {
+		this.handleFieldChange("backgroundImageFit", normalizeBackgroundImageFit((event.target as LogbookSelect).value));
+	}
+
+	protected handleCropChange(event: CustomEvent<CropChangeDetail>): void {
+		this.handleFieldChange("backgroundImageCrop", event.detail.crop);
 	}
 
 	protected handleCanvasScriptChange(event: Event): void {
@@ -141,6 +163,7 @@ export class ThemeStudioThemesTab extends LitElement {
 		}
 
 		const selectedScript = this.scripts.find((s) => s.id === draft.canvasScriptId);
+		const selectedImage = this.backgrounds.find((b) => b.id === draft.backgroundImageId);
 
 		return html`
 			<div class="split">
@@ -186,7 +209,7 @@ export class ThemeStudioThemesTab extends LitElement {
 								</div>
 								<div class="item-meta">
 									${theme.baseMode} · bg: ${theme.backgroundMode}${when(
-										theme.backgroundMode === "canvas" && Boolean(theme.canvasScriptId),
+										backgroundModeUsesCanvas(theme.backgroundMode) && Boolean(theme.canvasScriptId),
 										() => this.formatCanvasScriptSuffix(theme)
 									)}
 								</div>
@@ -246,55 +269,81 @@ export class ThemeStudioThemesTab extends LitElement {
 								@change=${this.handleBackgroundModeChange}
 							></logbook-select>
 						</div>
-						${choose(draft.backgroundMode, [
-							[
-								"image",
-								() => html`
-								<div>
-									<label
-										class="field-label"
-										for="theme-bg-image"
-									>
-										Background Image
-									</label>
-									<logbook-select
-										aria-label="Background Image"
-										id="theme-bg-image"
-										.options=${[
-											{ value: "", label: "(Choose an uploaded image)" },
-											...this.backgrounds.map((b) => ({ value: b.id, label: b.fileName }))
-										]}
-										.value=${live(draft.backgroundImageId ?? "")}
-										@change=${this.handleBackgroundImageChange}
-									></logbook-select>
-								</div>
-								`
-							],
-							[
-								"canvas",
-								() => html`
-								<div>
-									<label
-										class="field-label"
-										for="theme-canvas-script"
-									>
-										Canvas Animation Script
-									</label>
-									<logbook-select
-										aria-label="Canvas Animation Script"
-										id="theme-canvas-script"
-										.options=${[
-											{ value: "", label: "(Choose a TypeScript script)" },
-											...this.scripts.map((s) => ({ value: s.id, label: s.name }))
-										]}
-										.value=${live(draft.canvasScriptId ?? "")}
-										@change=${this.handleCanvasScriptChange}
-									></logbook-select>
-								</div>
-								`
-							]
-						])}
+						${when(
+							backgroundModeUsesImage(draft.backgroundMode),
+							() => html`
+							<div>
+								<label
+									class="field-label"
+									for="theme-bg-image"
+								>
+									Background Image
+								</label>
+								<logbook-select
+									aria-label="Background Image"
+									id="theme-bg-image"
+									.options=${[
+										{ value: "", label: "(Choose an uploaded image)" },
+										...this.backgrounds.map((b) => ({ value: b.id, label: b.fileName }))
+									]}
+									.value=${live(draft.backgroundImageId ?? "")}
+									@change=${this.handleBackgroundImageChange}
+								></logbook-select>
+							</div>
+							<div>
+								<label
+									class="field-label"
+									for="theme-bg-fit"
+								>
+									Image Layout
+								</label>
+								<logbook-select
+									aria-label="Image Layout"
+									id="theme-bg-fit"
+									.options=${IMAGE_FIT_OPTIONS}
+									.value=${live(draft.backgroundImageFit)}
+									@change=${this.handleImageFitChange}
+								></logbook-select>
+							</div>
+							`
+						)}
+						${when(
+							backgroundModeUsesCanvas(draft.backgroundMode),
+							() => html`
+							<div>
+								<label
+									class="field-label"
+									for="theme-canvas-script"
+								>
+									Canvas Animation Script
+								</label>
+								<logbook-select
+									aria-label="Canvas Animation Script"
+									id="theme-canvas-script"
+									.options=${[
+										{ value: "", label: "(Choose a TypeScript script)" },
+										...this.scripts.map((s) => ({ value: s.id, label: s.name }))
+									]}
+									.value=${live(draft.canvasScriptId ?? "")}
+									@change=${this.handleCanvasScriptChange}
+								></logbook-select>
+							</div>
+							`
+						)}
 					</div>
+
+					${when(
+						backgroundModeUsesImage(draft.backgroundMode) && selectedImage !== undefined,
+						() => html`
+							<div class="section-sep">Image Crop</div>
+							<theme-image-cropper
+								.src=${selectedImage!.url}
+								.crop=${draft.backgroundImageCrop}
+								?disabled=${this.busy}
+								@crop-change=${this.handleCropChange}
+							></theme-image-cropper>
+						`
+					)}
 
 					${when(
 						draft.backgroundMode !== "none",
@@ -317,7 +366,7 @@ export class ThemeStudioThemesTab extends LitElement {
 									/>
 								</div>
 								${when(
-									draft.backgroundMode === "image",
+									backgroundModeUsesImage(draft.backgroundMode),
 									() => html`
 										<div>
 											<label class="field-label" for="bg-blur">Background Image Blur (${draft.backgroundBlurPx}px)</label>
@@ -364,7 +413,7 @@ export class ThemeStudioThemesTab extends LitElement {
 								</div>
 							</div>
 							${when(
-								draft.backgroundMode === "canvas" && Boolean(selectedScript),
+								backgroundModeUsesCanvas(draft.backgroundMode) && Boolean(selectedScript),
 								() => html`
 									<theme-canvas-params-form
 										.heading=${`Animation Parameters: ${selectedScript!.name}`}

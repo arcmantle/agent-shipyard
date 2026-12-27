@@ -17,13 +17,13 @@ internal sealed class ProductionHostDependencies
 {
 	public IDatabaseTokenProvider Tokens { get; init; } = new ManagedIdentityTokenProvider();
 
-	/// <summary>The deployment always verifies the server certificate. Only a test against a local PostgreSQL without TLS changes it.</summary>
-	public SslMode DatabaseSslMode { get; init; } = SslMode.VerifyFull;
+	/// <summary>Null uses the <c>sslmode</c> of the database URL, which a managed identity fixes to verify-full. Only a test against a local PostgreSQL without TLS sets it.</summary>
+	public SslMode? DatabaseSslMode { get; init; }
 
 	/// <summary>The signing keys of the tenant. Null reads them from the discovery document of the tenant.</summary>
 	public IConfigurationManager<OpenIdConnectConfiguration>? SigningKeys { get; init; }
 
-	/// <summary>Makes the runtime and migration login roles exist. Null registers the managed identities with Azure.</summary>
+	/// <summary>Makes the runtime and migration login roles exist. Null registers the managed identities with Azure, or the password roles with PostgreSQL.</summary>
 	public IPrincipalRegistrar? Registrar { get; init; }
 
 	public string ToolVersion { get; init; } = ProductionHost.ReleaseVersion;
@@ -36,10 +36,13 @@ internal sealed class ProductionHostDependencies
 
 	/// <summary>The readiness check. Null checks that the database role of the API is restricted. Only a test sets it.</summary>
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
+
+	/// <summary>The client that calls the Asana API. Null makes one. Only a test sets it.</summary>
+	public HttpClient? AsanaHttpClient { get; init; }
 }
 
 /// <summary>
-/// The production API host: the shared <see cref="ApiHost"/> with Entra v2 login, a database that uses only managed-identity tokens, startup setup,
+/// The production API host: the shared <see cref="ApiHost"/> with Entra v2 login, a database login with a managed-identity token or a password, startup setup,
 /// and a deadline for the shutdown. Local no-auth and direct SQL are not part of this executable, because only the Local API host and the
 /// Development API host give the shared host the provider that turns them on.
 /// </summary>
@@ -77,7 +80,7 @@ internal sealed class ProductionHost : IAsyncDisposable
 			await RunSetupAsync(setup, dependencies, cancellationToken);
 		}
 
-		var dataSource = ProductionDatabase.Create(settings.Database, settings.DatabaseManagedIdentityClientId, dependencies.Tokens, dependencies.DatabaseSslMode);
+		var dataSource = ProductionDatabase.Create(settings.Database, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
 		try
 		{
 			var host = await ApiHost.StartAsync(
@@ -87,6 +90,7 @@ internal sealed class ProductionHost : IAsyncDisposable
 					DataSource = dataSource,
 					Stores = dependencies.Stores,
 					ThemeStore = dependencies.ThemeStore,
+					AsanaHttpClient = dependencies.AsanaHttpClient,
 					ToolVersion = dependencies.ToolVersion,
 					ListenAddress = settings.Host,
 					ListenPort = settings.Port,
@@ -140,32 +144,31 @@ internal sealed class ProductionHost : IAsyncDisposable
 
 	/// <summary>
 	/// The startup setup: register the runtime and migration roles and apply the role contract as the setup identity, then, as the migration identity, set up the schema as the owner role (one transaction under the lock; an unrecognized
-	/// schema is refused), grant the runtime role its reviewed access, and install the instruction defaults of this release.
+	/// schema is refused), grant the runtime role its reviewed access, and install the instruction defaults of this release. It opens no listener.
 	/// </summary>
-	private static async Task RunSetupAsync(DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
+	/// <exception cref="ProductionStartupException">A step failed.</exception>
+	public static async Task RunSetupAsync(DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
 	{
 		var stage = "schema setup";
 		try
 		{
 			var roles = new PostgresSchemaRoles(setup.OwnerRole, setup.Runtime.Role, setup.Migration.Role);
-			var registrar = dependencies.Registrar ?? new AzurePrincipalRegistrar(setup, dependencies.Tokens, dependencies.DatabaseSslMode);
+			IPrincipalRegistrar registrar = dependencies.Registrar
+				?? (setup.Setup.Password is null
+					? new AzurePrincipalRegistrar(setup, dependencies.Tokens, dependencies.DatabaseSslMode)
+					: new PasswordPrincipalRegistrar(setup, dependencies.Tokens, dependencies.DatabaseSslMode));
 			stage = "role registration";
 			await registrar.EnsureRoleAsync(setup.Runtime, cancellationToken);
 			await registrar.EnsureRoleAsync(setup.Migration, cancellationToken);
 
 			stage = "role setup";
-			await using (var setupSource = ProductionDatabase.Create(
-				setup.Target with { Username = setup.Setup.Role }, setup.Setup.ClientId, dependencies.Tokens, dependencies.DatabaseSslMode))
+			await using (var setupSource = ProductionDatabase.Create(setup.Target, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode))
 			{
 				await DatabaseRoleSetup.ConfigureAsync(setupSource, setup, cancellationToken);
 			}
 
 			stage = "schema setup";
-			await using var migration = ProductionDatabase.Create(
-				setup.Target with { Username = setup.Migration.Role },
-				setup.Migration.ClientId,
-				dependencies.Tokens,
-				dependencies.DatabaseSslMode);
+			await using var migration = ProductionDatabase.Create(setup.Target, setup.Migration, dependencies.Tokens, dependencies.DatabaseSslMode);
 
 			await PostgresSchemaInitializer.InitializeAsync(migration, roles, cancellationToken);
 			stage = "instruction defaults";

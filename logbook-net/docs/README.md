@@ -22,11 +22,11 @@ Agent Logbook is the .NET release of Logbook. The package is `Arcmantle.AgentLog
 
 ## Availability
 
-The production API host and its container image do not exist before the approved cutover. A step that needs them has the note "available after cutover". The install command in [installation.md](installation.md) needs the released package on nuget.org (available after cutover). Before that, pack the tool yourself. See [local-development.md](local-development.md). Until then, the tool runs with the Local API host and your own PostgreSQL database.
+The production API host is built. You deploy it yourself, see [API](api.md#production-host). The install command in [installation.md](installation.md) needs the released package on nuget.org (available after cutover). Before that, pack the tool yourself. See [local-development.md](local-development.md). Without a deployed service, the tool runs with the Local API host and your own PostgreSQL database.
 
-## Sign in again (available after cutover)
+## Sign in again
 
-The production service uses a new, empty database. It has no data and no saved login. After the cutover, sign in with `alog auth login`. See [Auth](auth.md).
+A new production service has an empty database. It has no data and no saved login. Sign in with `alog auth login`. See [Auth](auth.md).
 
 ## Terms
 

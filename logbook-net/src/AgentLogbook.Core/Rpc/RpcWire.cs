@@ -27,6 +27,9 @@ public static class RpcWire
 	/// <summary>The request header that selects the registered local tenant.</summary>
 	public const string TenantHeader = "x-agent-logbook-tenant";
 
+	/// <summary>The request header that carries the caller's own Asana Personal Access Token to a hosted API. The host never stores or logs it.</summary>
+	public const string AsanaAccessTokenHeader = "x-asana-access-token";
+
 	/// <summary>
 	/// Settings for the typed parameters and results: camelCase names, and a null stays a JSON <c>null</c>
 	/// (the wire contract has fields such as <c>category: null</c>).

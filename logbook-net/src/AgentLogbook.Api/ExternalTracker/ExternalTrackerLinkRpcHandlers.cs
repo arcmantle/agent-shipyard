@@ -314,7 +314,8 @@ internal static class ExternalTrackerLinkRpcHandlers
 					Source: FormatCredentialSource(status.Source),
 					EnvironmentConfigured: status.EnvironmentConfigured,
 					LocalFileConfigured: status.LocalFileConfigured,
-					LocalFilePath: status.LocalFilePath);
+					// A request-header credential has no file, so a hosted answer has no server path.
+					LocalFilePath: string.IsNullOrEmpty(status.LocalFilePath) ? null : status.LocalFilePath);
 			})
 			.Add(ExternalTrackerLinkRpc.ListBoardsMethod, async call =>
 			{
@@ -338,7 +339,8 @@ internal static class ExternalTrackerLinkRpcHandlers
 			});
 	}
 
-	internal static IAsanaCredentialProvider CreateDefaultCredentialProvider()
+	/// <summary>The credential of the user of this machine. Only a host without a login uses it.</summary>
+	internal static IAsanaCredentialProvider CreateLocalCredentialProvider()
 	{
 		var folder = ShipyardLogbookFolder.Resolve(
 			Environment.GetEnvironmentVariable,
@@ -457,6 +459,7 @@ internal static class ExternalTrackerLinkRpcHandlers
 	{
 		AsanaCredentialSource.Environment => "environment",
 		AsanaCredentialSource.LocalFile => "localFile",
+		AsanaCredentialSource.RequestHeader => "requestHeader",
 		_ => "none",
 	};
 

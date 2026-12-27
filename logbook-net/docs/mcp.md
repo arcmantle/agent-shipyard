@@ -127,4 +127,4 @@ If the server prints a warning on standard error about the plugin version, the i
 
 ## Remote service
 
-The MCP server runs as `alog --mcp`. Remote service use after the cutover needs a saved login. See [auth.md](auth.md) (available after cutover).
+The MCP server runs as `alog --mcp`. Remote service use needs a saved login. See [auth.md](auth.md#remote-login).

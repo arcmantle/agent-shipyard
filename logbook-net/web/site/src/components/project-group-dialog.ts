@@ -18,6 +18,7 @@ import {
 	type ProjectGroupRecord
 } from "../models.js";
 import { issueBrowserControlStyles, issueBrowserTypographyStyles } from "../styles/issue-browser-shared-styles.js";
+import { AuthenticatedImageController } from "../services/authenticated-image.js";
 import {
 	DEFAULT_PROJECT_GROUP_ICON,
 	PROJECT_GROUP_ICON_KEYS,
@@ -78,6 +79,7 @@ export class ProjectGroupDialog extends LitElement {
 		this.pendingIconPreviewUrl = null;
 		this.removeExistingCustomIcon = false;
 		this.validationError = "";
+		this.authImages = new AuthenticatedImageController(this);
 	}
 
 	public group: ProjectGroupRecord | null;
@@ -96,6 +98,7 @@ export class ProjectGroupDialog extends LitElement {
 	protected pendingIconPreviewUrl: string | null;
 	protected removeExistingCustomIcon: boolean;
 	protected validationError: string;
+	protected readonly authImages: AuthenticatedImageController;
 
 	public override disconnectedCallback() {
 		this.clearPendingIconPreview();
@@ -114,7 +117,8 @@ export class ProjectGroupDialog extends LitElement {
 			return this.pendingIconPreviewUrl;
 		}
 		if (!this.removeExistingCustomIcon && this.group?.customIconHash) {
-			return this.customIconUrl || buildProjectGroupIconUrl(this.group.id, this.group.customIconHash);
+			const rawUrl = this.customIconUrl || buildProjectGroupIconUrl(this.group.id, this.group.customIconHash);
+			return this.authImages.resolve(rawUrl);
 		}
 		return null;
 	}

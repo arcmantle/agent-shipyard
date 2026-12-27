@@ -224,7 +224,8 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			var result = await ExecuteProjectGroupIconUploadAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
+			var result = DenyProjectGroupIconWrite(identity)
+				?? await ExecuteProjectGroupIconUploadAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
 		})
@@ -238,6 +239,7 @@ internal static partial class SiteRoutes
 				Method: "POST",
 				Failure: typeof(SiteProjectGroupError),
 				RequestContentType: "multipart/form-data"))
+			.Produces<SiteProjectGroupError>(StatusCodes.Status403Forbidden)
 			.Produces<SiteProjectGroupError>(StatusCodes.Status404NotFound)
 			.Produces<SiteProjectGroupError>(StatusCodes.Status413PayloadTooLarge);
 
@@ -251,7 +253,8 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			var result = await ExecuteProjectGroupIconDeleteAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
+			var result = DenyProjectGroupIconWrite(identity)
+				?? await ExecuteProjectGroupIconDeleteAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
 		})
@@ -262,7 +265,22 @@ internal static partial class SiteRoutes
 				[],
 				Method: "DELETE",
 				Failure: typeof(SiteProjectGroupError)))
+			.Produces<SiteProjectGroupError>(StatusCodes.Status403Forbidden)
 			.Produces<SiteProjectGroupError>(StatusCodes.Status404NotFound);
+	}
+
+	// The icon routes write to the store without an RPC method, so they apply the role of a project group edit here.
+	private static IResult? DenyProjectGroupIconWrite(ApiIdentity identity)
+	{
+		try
+		{
+			RpcMethodAccess.Require(identity, ProjectGroupRpc.EditMethod);
+			return null;
+		}
+		catch (RpcAccessDeniedException exception)
+		{
+			return ProjectGroupFailure(StatusCodes.Status403Forbidden, exception);
+		}
 	}
 
 	private static async Task<IResult> ExecuteProjectGroupIconUploadAsync(

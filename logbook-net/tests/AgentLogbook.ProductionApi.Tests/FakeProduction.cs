@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Reflection;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage;
 using Npgsql;
@@ -30,7 +32,7 @@ internal class HandlerStore : DispatchProxy
 
 #pragma warning restore CA1852
 
-/// <summary>Stores that answer the two reads of the tests and nothing else. <see cref="ListGate"/> keeps a <c>listEntities</c> call active until a test releases it.</summary>
+/// <summary>Stores that answer only the calls of the tests. <see cref="ListGate"/> keeps a <c>listEntities</c> call active until a test releases it.</summary>
 internal sealed class FakeStores : ILogbookStores
 {
 	private readonly Lazy<IEntityStore> entities;
@@ -44,7 +46,25 @@ internal sealed class FakeStores : ILogbookStores
 			["ListUsersAsync"] = _ => Task.FromResult<IReadOnlyList<UserDirectoryRecord>>([]),
 			["ListAsync"] = _ => ListAsync(),
 		}));
+		// One group with a custom icon. It answers the icon read, upload, and delete.
+		ProjectGroups = HandlerStore.Create<IProjectGroupStore>(new()
+		{
+			["GetCustomIconAsync"] = _ => Task.FromResult<ProjectGroupCustomIcon?>(new("image/png", [1, 2, 3], "hash")),
+			["SetCustomIconAsync"] = args =>
+			{
+				IconWrites.Enqueue("set");
+				return Task.FromResult(IconGroup((string)args[1]!));
+			},
+			["DeleteCustomIconAsync"] = args =>
+			{
+				IconWrites.Enqueue("delete");
+				return Task.FromResult(new ProjectGroupCustomIconDeleteResult(IconGroup((string)args[1]!), true));
+			},
+		});
 	}
+
+	/// <summary>The icon changes that reached the store.</summary>
+	public ConcurrentQueue<string> IconWrites { get; } = [];
 
 	public TaskCompletionSource ListEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -70,7 +90,10 @@ internal sealed class FakeStores : ILogbookStores
 
 	public IProjectSettingsStore ProjectSettings { get; } = HandlerStore.Create<IProjectSettingsStore>([]);
 
-	public IProjectGroupStore ProjectGroups { get; } = HandlerStore.Create<IProjectGroupStore>([]);
+	public IProjectGroupStore ProjectGroups { get; }
+
+	private static ProjectGroupRecord IconGroup(string id) =>
+		new(id, "Group", null, "#000000", "folder", 0, [], "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
 
 	private async Task<IReadOnlyList<EntitySummary>> ListAsync()
 	{
@@ -86,6 +109,9 @@ internal sealed class FakeDeployment
 	public FakeStores Stores { get; } = new();
 
 	public TestSigning Signing { get; } = new();
+
+	/// <summary>The client that calls Asana. Null uses the real one, which no test with an Asana token may do.</summary>
+	public HttpClient? AsanaHttpClient { get; init; }
 
 	private static Dictionary<string, string?> Environment(params (string Name, string? Value)[] overrides)
 	{
@@ -116,6 +142,7 @@ internal sealed class FakeDeployment
 		ToolVersion = "0.0.0-production-test",
 		Stores = fakeStores ? Stores : null,
 		ReadinessCheck = fakeStores ? _ => Task.CompletedTask : null,
+		AsanaHttpClient = AsanaHttpClient,
 	};
 
 	/// <summary>Starts the host on the fake stores. The readiness check passes.</summary>

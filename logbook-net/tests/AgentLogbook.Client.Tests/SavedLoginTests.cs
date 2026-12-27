@@ -2,8 +2,12 @@ using System.ComponentModel;
 using System.Net;
 using System.Text;
 using AgentLogbook.Client.SavedLogins;
+using AgentLogbook.Core.Asana;
+using AgentLogbook.Core.LocalApi;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Testing;
+using TUnit.Assertions.Enums;
 
 namespace AgentLogbook.Client.Tests;
 
@@ -11,9 +15,9 @@ public class SavedLoginTests
 {
 	private const string Token = "secret-access-token-1";
 
-	private static ShipyardLogbookFolder NewFolder()
+	private static ShipyardLogbookFolder NewFolder(string? home = null)
 	{
-		var home = Directory.CreateTempSubdirectory("saved-logins-").FullName;
+		home ??= Directory.CreateTempSubdirectory("saved-logins-").FullName;
 		return ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? home : null, home);
 	}
 
@@ -252,6 +256,58 @@ public class SavedLoginTests
 
 		await Assert.That(route).IsEqualTo(new BackendRoute(new Uri("https://logbook.example.test"), Token, BackendRouteSource.SavedLogin));
 		await Assert.That(overridden).IsEqualTo(new BackendRoute(new Uri("http://127.0.0.1:6000"), null, BackendRouteSource.ProcessOverride));
+	}
+
+	[Test]
+	public async Task A_remote_login_sends_the_users_Asana_token_to_its_own_service_with_the_methods_that_call_Asana()
+	{
+		var home = Directory.CreateTempSubdirectory("saved-logins-").FullName;
+		var folder = NewFolder(home);
+		await new LocalAsanaCredentialProvider(folder, _ => null).SetLocalTokenAsync("pat-of-ada");
+		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeEntra());
+		Func<string, string?> environment = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
+		await using var service = await RpcTestServer.StartAsync();
+		await using var elsewhere = await RpcTestServer.StartAsync();
+		await routing.Store.SaveAsync(Login() with { ServiceUrl = service.Url.OriginalString });
+
+		using var store = await WorkspaceStore.OpenAsync(home, environment, "project", null, routing, CancellationToken.None);
+		string[] withToken =
+		[
+			"linkExternalTracker", "relinkExternalTracker", "pushExternalTrackerProgress", "pushExternalTrackerToBoard",
+			"getExternalTrackerCredentialStatus", "listExternalTrackerBoards", "listExternalTrackerSections", "setProjectSettingsAsana",
+			// Writes that the host may push to Asana by itself.
+			"createEntity", "updateEntityStatus", "archiveEntity",
+		];
+		foreach (var method in withToken.Append("getEntityDetails").Append("previewExternalTrackerProgress"))
+		{
+			await store.CallAsync(method);
+		}
+
+		service.Answer = _ => (307, new Uri(elsewhere.Url, "/rpc").ToString());
+		await Assert.That(async () => await store.CallAsync("createEntity")).Throws<HttpStoreStatusException>();
+
+		var sent = service.Requests.Select(request => request.Headers.GetValueOrDefault(RpcWire.AsanaAccessTokenHeader)).ToList();
+		await Assert.That(sent).IsEquivalentTo([.. withToken.Select(_ => "pat-of-ada"), null, null, "pat-of-ada"], CollectionOrdering.Matching);
+		// A redirect would take the token to a host that the user did not log in to.
+		await Assert.That(elsewhere.Requests).IsEmpty();
+	}
+
+	[Test]
+	public async Task The_local_login_sends_no_Asana_token()
+	{
+		var home = Directory.CreateTempSubdirectory("saved-logins-").FullName;
+		var folder = NewFolder(home);
+		await new LocalAsanaCredentialProvider(folder, _ => null).SetLocalTokenAsync("pat-of-ada");
+		await using var host = await RpcTestServer.StartAsync();
+		new LocalApiDiscovery(host.Url.GetLeftPart(UriPartial.Authority), host.Url.Port, Environment.ProcessId, "1.0.0", DateTimeOffset.UtcNow)
+			.Write(folder);
+		Func<string, string?> environment = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
+		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeEntra());
+
+		using var store = await WorkspaceStore.OpenAsync(home, environment, "project", null, routing, CancellationToken.None);
+		await store.CallAsync("pushExternalTrackerProgress");
+
+		await Assert.That(host.Requests.Single().Headers.ContainsKey(RpcWire.AsanaAccessTokenHeader)).IsFalse();
 	}
 
 	[Test]

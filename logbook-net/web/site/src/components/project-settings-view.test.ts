@@ -3,6 +3,28 @@ import type { LogbookSearchSelect, LogbookSelect } from "./theme-studio/index.js
 import "./project-settings-view.js";
 import type { ProjectSettingsView } from "./project-settings-view.js";
 import { AgentLogbookStore, ExternalTrackerPushToBoardError } from "../services/agent-logbook-store.js";
+import { getHostedSession } from "../services/hosted-session.js";
+
+vi.mock("../services/hosted-session.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../services/hosted-session.js")>()),
+	getHostedSession: vi.fn(() => undefined)
+}));
+
+function signIn(username: string | null): void {
+	vi.mocked(getHostedSession).mockReturnValue(username === null ? undefined : { account: { username }, signOut: async () => {} });
+}
+
+/** Answers every request and records the Asana token that each path was sent with. */
+function recordAsanaTokens(): Record<string, string | null> {
+	const sent: Record<string, string | null> = {};
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+		const url = new URL(String(input), "http://localhost");
+		const method = url.pathname === "/api/project-mutation" ? `:${(JSON.parse(String(init?.body)) as { method: string }).method}` : "";
+		sent[`${url.pathname}${method}`] = new Headers(init?.headers).get("x-asana-access-token");
+		return new Response(JSON.stringify(method ? { event: { correlationId: "c" }, result: null } : { boards: [], sections: [] }), { status: 200 });
+	});
+	return sent;
+}
 
 function makeStore(): AgentLogbookStore {
 	const store = new AgentLogbookStore();
@@ -519,5 +541,75 @@ describe("ProjectSettingsView and Project settings store flows", () => {
 		}
 		expect(store.externalTrackerLinkForInitiative("INIT1")?.data?.linked).toBe(true);
 		expect(store.externalTrackerLinkForInitiative("INIT1")?.data?.link?.parentExternalId).toBe("8800001");
+	});
+});
+
+describe("The Asana token of a hosted user", () => {
+	afterEach(() => {
+		document.body.innerHTML = "";
+		sessionStorage.clear();
+		signIn(null);
+		vi.restoreAllMocks();
+	});
+
+	async function useAsana(store: AgentLogbookStore): Promise<void> {
+		await store.listExternalTrackerBoards();
+		await store.saveProjectSettingsAsana("1200001");
+		await store.mutateProject("updateEntityStatus", {});
+		await store.mutateProject("setEntityBody", {});
+		await store.loadProjectSettings(true);
+	}
+
+	it("sends the token of the signed-in user with the requests that can reach Asana and no other", async () => {
+		const sent = recordAsanaTokens();
+		const store = makeStore();
+		signIn("ada@example.com");
+		store.setAsanaToken(" pat-ada ");
+
+		await useAsana(store);
+
+		expect(Object.fromEntries(Object.entries(sent).filter(([, token]) => token !== null))).toEqual({
+			"/api/external-tracker/credential-status": "pat-ada",
+			"/api/external-tracker/boards": "pat-ada",
+			"/api/project-settings/asana": "pat-ada",
+			"/api/project-mutation:updateEntityStatus": "pat-ada"
+		});
+		expect(sent).toMatchObject({ "/api/project-mutation:setEntityBody": null, "/api/project-settings": null });
+	});
+
+	it.each([
+		["another user in the same tab", "grace@example.com"],
+		["a local site", null]
+	])("is not sent for %s", async (_, username) => {
+		const sent = recordAsanaTokens();
+		const store = makeStore();
+		signIn("ada@example.com");
+		store.setAsanaToken("pat-ada");
+		// The status read of the sign-in above is not part of what the next user sends.
+		delete sent["/api/external-tracker/credential-status"];
+		signIn(username);
+
+		await useAsana(store);
+
+		expect(Object.values(sent).filter((token) => token !== null)).toEqual([]);
+		expect(Object.keys(sent)).toEqual(expect.arrayContaining(["/api/external-tracker/boards", "/api/project-mutation:updateEntityStatus"]));
+	});
+
+	it("is set and cleared in Project settings", async () => {
+		const sent = recordAsanaTokens();
+		signIn("ada@example.com");
+		const view = await mountSettingsView(makeStore());
+		const find = <T extends Element>(selector: string) => view.shadowRoot!.querySelector<T>(selector)!;
+		const input = find<HTMLInputElement>("[data-asana-token-input]");
+
+		input.value = "pat-ada";
+		find<HTMLFormElement>("[data-asana-token-form]").dispatchEvent(new Event("submit", { cancelable: true }));
+		await vi.waitFor(() => expect(sent["/api/external-tracker/credential-status"]).toBe("pat-ada"));
+		await view.updateComplete;
+		expect(input.type).toBe("password");
+		expect(input.value).toBe("");
+
+		find<HTMLButtonElement>('[data-asana-action="clear-token"]').click();
+		await vi.waitFor(() => expect(sent["/api/external-tracker/credential-status"]).toBeNull());
 	});
 });

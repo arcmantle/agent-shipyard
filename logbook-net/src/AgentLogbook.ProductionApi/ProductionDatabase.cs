@@ -2,29 +2,34 @@ using Npgsql;
 
 namespace AgentLogbook.ProductionApi;
 
-/// <summary>Opens the database connections of the production host. Every connection uses a managed-identity token as its only password.</summary>
+/// <summary>
+/// Opens the database connections of the production host. The only password of a connection is the password setting of its login, or a
+/// managed-identity token. The password is never part of the connection string.
+/// </summary>
 internal static class ProductionDatabase
 {
-	/// <param name="target">The server, database, and role to connect as.</param>
-	/// <param name="managedIdentityClientId">The identity that gives the token for the role.</param>
+	/// <param name="target">The server and database to connect to, and the TLS mode.</param>
+	/// <param name="login">The role to connect as, with its password or the identity that gives the token.</param>
 	/// <param name="tokens">The token source.</param>
-	/// <param name="sslMode">The deployment always uses <see cref="SslMode.VerifyFull"/>. Only a test of the host changes it.</param>
-	public static NpgsqlDataSource Create(DatabaseTarget target, string managedIdentityClientId, IDatabaseTokenProvider tokens, SslMode sslMode)
+	/// <param name="sslMode">Null uses the mode of <paramref name="target"/>. Only a test of the host sets it.</param>
+	public static NpgsqlDataSource Create(DatabaseTarget target, DatabaseIdentity login, IDatabaseTokenProvider tokens, SslMode? sslMode)
 	{
 		var connection = new NpgsqlConnectionStringBuilder
 		{
 			Host = target.Host,
 			Port = target.Port,
 			Database = target.Database,
-			Username = target.Username,
-			SslMode = sslMode,
+			Username = login.Role,
+			SslMode = sslMode ?? target.SslMode,
 			Timeout = 5,
 		};
+		ValueTask<string> PasswordAsync(CancellationToken cancellationToken) =>
+			login.Password is { } password ? ValueTask.FromResult(password.Value) : tokens.GetTokenAsync(login.ClientId!, cancellationToken);
 		return new NpgsqlDataSourceBuilder(connection.ConnectionString)
 			.UsePasswordProvider(
 				// Npgsql needs both forms. The host opens connections asynchronously only.
-				_ => tokens.GetTokenAsync(managedIdentityClientId, CancellationToken.None).AsTask().GetAwaiter().GetResult(),
-				async (_, cancellationToken) => await tokens.GetTokenAsync(managedIdentityClientId, cancellationToken))
+				_ => PasswordAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult(),
+				(_, cancellationToken) => PasswordAsync(cancellationToken))
 			.Build();
 	}
 }

@@ -28,7 +28,7 @@ internal static partial class SiteRoutes
 		("Content-Security-Policy", string.Join("; ",
 			"default-src 'self'",
 			// Allow the static @arcmantle/theme-studio opaque-origin canvas sandbox iframe bridge script.
-			"script-src 'self' 'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='",
+			"script-src 'self' 'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='",
 			"worker-src 'self' blob:",
 			"style-src 'self' 'unsafe-inline'",
 			"img-src 'self' data: blob:",

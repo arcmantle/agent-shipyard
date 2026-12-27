@@ -3339,8 +3339,10 @@ describe("Unified console shell", () => {
 			expect(button).not.toBeNull();
 			expect(button!.querySelector("svg")).not.toBeNull();
 			expect(button!.title).toContain("ada@example.com");
+			sessionStorage.setItem("agent-logbook-asana-token:ada@example.com", "pat-ada");
 			button!.click();
 			expect(signOut).toHaveBeenCalledTimes(1);
+			expect(sessionStorage.getItem("agent-logbook-asana-token:ada@example.com")).toBeNull();
 		} finally {
 			vi.mocked(getHostedSession).mockReturnValue(undefined);
 		}

@@ -6,6 +6,8 @@ import "./theme-studio/search-select.js";
 import type { LogbookSearchSelect, LogbookSelect, PopoverSearchSelectOption, PopoverSelectOption } from "./theme-studio/index.js";
 import type { AsanaBoardInfo, AsanaProjectSettings, AsanaSectionInfo, ExternalTrackerCredentialStatusResult } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import { readAsanaToken } from "../services/asana-token.js";
+import { getHostedSession } from "../services/hosted-session.js";
 import { ASANA_APP_URL, asanaBoardUrl } from "./initiative-asana-sync.js";
 
 type SettingsFeedback = {
@@ -27,7 +29,8 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 		sectionsLoading: { state: true },
 		sectionsError: { state: true },
 		busyAction: { state: true },
-		feedback: { state: true }
+		feedback: { state: true },
+		tokenError: { state: true }
 	};
 
 	constructor() {
@@ -44,6 +47,7 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 		this.sectionsError = null;
 		this.busyAction = null;
 		this.feedback = null;
+		this.tokenError = null;
 	}
 
 	declare store: AgentLogbookStore;
@@ -59,6 +63,7 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 	declare sectionsError: string | null;
 	declare busyAction: "save" | "clear" | null;
 	declare feedback: SettingsFeedback | null;
+	declare tokenError: string | null;
 
 	protected syncedProjectKey: string | null = null;
 	protected hydratedSettingsRevision: number | null = null;
@@ -220,6 +225,9 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 		if (source === "environment") {
 			return "Environment variable (ASANA_ACCESS_TOKEN)";
 		}
+		if (source === "requestHeader") {
+			return "Your token in this browser tab";
+		}
 		if (source === "local_file" || source === "local-file") {
 			return "Local credential file";
 		}
@@ -234,6 +242,88 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 	protected onRefreshCredentialStatus = () => {
 		void this.store?.loadExternalTrackerCredentialStatus(true);
 	};
+
+	protected onSaveToken = (event: Event) => {
+		event.preventDefault();
+		const input = (event.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>("[data-asana-token-input]");
+		if (input?.value.trim()) {
+			this.changeToken(input.value);
+			input.value = "";
+		}
+	};
+
+	protected onClearToken = () => {
+		this.changeToken(null);
+	};
+
+	/** The boards and columns belong to the previous token, so they load again for the new one. */
+	protected changeToken(token: string | null) {
+		this.tokenError = null;
+		try {
+			this.store?.setAsanaToken(token);
+		} catch (error) {
+			this.tokenError = error instanceof Error ? error.message : String(error);
+			return;
+		}
+		this.autoLoadedBoardsForKey = null;
+		this.autoLoadedSectionsForBoard = null;
+		this.boards = [];
+		this.boardsError = null;
+		this.sections = [];
+		this.sectionsBoardLabel = null;
+		this.sectionsError = null;
+	}
+
+	/** A hosted user brings an own token. The server reads none of its own for them. */
+	protected renderTokenForm() {
+		return html`
+		<form
+			class="settings-field"
+			data-asana-token-form="true"
+			@submit=${this.onSaveToken}
+		>
+			<label
+				class="settings-label"
+				for="asana-token-input"
+			>
+				Your Asana personal access token
+			</label>
+			<div class="settings-input-row">
+				<input
+					autocomplete="off"
+					class="settings-input"
+					data-asana-token-input="true"
+					id="asana-token-input"
+					type="password"
+				>
+				<button
+					class="settings-button"
+					data-asana-action="save-token"
+					type="submit"
+				>
+					Save token
+				</button>
+				<button
+					class="settings-button"
+					data-asana-action="clear-token"
+					?disabled=${readAsanaToken() === null}
+					type="button"
+					@click=${this.onClearToken}
+				>
+					Clear token
+				</button>
+			</div>
+			${when(
+				this.tokenError,
+				(message) => html`<p class="settings-inline-error" role="alert">${message}</p>`,
+				() => nothing
+			)}
+			<p class="settings-note">
+				The token stays in this browser tab until you sign out or close the tab. Requests that use Asana send it to this server, which does not store it.
+			</p>
+		</form>
+		`;
+	}
 
 	protected onBoardInput = (event: Event) => {
 		const input = event.target as HTMLInputElement;
@@ -388,6 +478,7 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 		error: string | null
 	) {
 		const configured = status?.configured === true;
+		const hosted = getHostedSession() !== undefined;
 		return html`
 		<div
 			class="settings-card"
@@ -442,6 +533,7 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 							${this.formatCredentialSource(current.source)}
 						</span>
 					</span>
+					${when(!hosted, () => html`
 					<span class="settings-meta-item">
 						<span>ASANA_ACCESS_TOKEN:</span>
 						<span class="settings-meta-value">
@@ -454,6 +546,7 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 							${when(current.localFileConfigured, () => html`Set`, () => html`Not set`)}
 						</span>
 					</span>
+					`)}
 					${when(
 						Boolean(current.localFilePath),
 						() => html`
@@ -468,9 +561,15 @@ export class ProjectSettingsView extends SignalWatcher(LitElement) {
 				`,
 				() => nothing
 			)}
-			<p class="settings-note">
-				Read-only status. The Web UI never accepts or stores Asana tokens. Configure credentials with ASANA_ACCESS_TOKEN or run alog asana token set.
-			</p>
+			${when(
+				hosted,
+				() => this.renderTokenForm(),
+				() => html`
+				<p class="settings-note">
+					Read-only status. The Web UI never accepts or stores Asana tokens. Configure credentials with ASANA_ACCESS_TOKEN or run alog asana token set.
+				</p>
+				`
+			)}
 		</div>
 		`;
 	}

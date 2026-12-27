@@ -26,6 +26,7 @@ public class MigrationRpcTests
 		var imported = false;
 		stores.Migration
 			.Returns("ExportAsync", Bundle())
+			.Returns("ExportTenantMigrationAsync", Bundle() with { TenantData = new MigrationTenantData([], [], [], [], [], [], []) })
 			.Returns("CountAsync", Wire.Read<MigrationRecordCounts>(Counts))
 			.On("ImportAsync", _ =>
 			{
@@ -48,6 +49,7 @@ public class MigrationRpcTests
 		await using var host = await TestApi.StartAsync(stores, "migration-wire");
 
 		var exported = await TestApi.ResultAsync(host, MigrationRpc.ExportMigrationBundleMethod);
+		var tenantExported = await TestApi.ResultAsync(host, MigrationRpc.ExportTenantMigrationBundleMethod);
 		var counts = await TestApi.ResultAsync(host, MigrationRpc.CountMigrationRecordsMethod);
 		var imported = await TestApi.ResultAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
 		var again = await TestApi.CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
@@ -58,7 +60,9 @@ public class MigrationRpcTests
 			.IsEquivalentTo(["history", "overrides", "personalFragments"]);
 		await Assert.That(imported.GetRawText()).IsEqualTo(counts.GetRawText());
 		await Assert.That(again.GetProperty("error").GetProperty("message").GetString()).IsEqualTo(AlreadyHoldsRecords);
+		await Assert.That(tenantExported.GetProperty("tenantData").GetProperty("projectGroups").GetArrayLength()).IsEqualTo(0);
 		await Assert.That(stores.Migration.Single("ExportAsync").Arguments[1]).IsEqualTo("migration-wire");
+		await Assert.That(stores.Migration.Single("ExportTenantMigrationAsync").Arguments[1]).IsEqualTo("migration-wire");
 		await Assert.That(stores.Migration.Single("CountAsync").Arguments[1]).IsEqualTo("migration-wire");
 		await Assert.That(stores.Migration.CallsTo("ImportAsync")[0].Arguments[0]).IsEqualTo("local-migration-wire");
 		await Assert.That(stores.Migration.CallsTo("ImportAsync")[0].Arguments[2]).IsEqualTo("migration-wire");

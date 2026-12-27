@@ -113,10 +113,30 @@ public static class TenantContentStore
 			throw new SynchronizeException("The tenant already has tenant-level data (themes, canvas scripts, background images, shared contexts or project groups). Restore it only into a tenant that has none.");
 		}
 
-		// The ID of a Theme Studio row is the key of its table in the whole database, not of one owner. A copy of the same rows (the live tenant in this database) would clash.
-		var themeIds = tenant.Themes.Select(item => Guid.Parse(item.Id)).ToArray();
-		var scriptIds = tenant.CanvasScripts.Select(item => Guid.Parse(item.Id)).ToArray();
-		var imageIds = tenant.BackgroundImages.Select(item => Guid.Parse(item.Id)).ToArray();
+		if (!await TryWriteThemeRowsAsync(connection, transaction, owner, new TenantThemeRows(tenant.Themes, tenant.CanvasScripts, tenant.BackgroundImages), cancellationToken))
+		{
+			throw new SynchronizeException("A theme, canvas script or background image of the archive has the same ID as a row of another login in this database. Restore the tenant-level data into a database that does not hold the live rows.");
+		}
+
+		await WriteProjectGroupsAsync(connection, transaction, tenantId, tenant.ProjectGroups, tenant.ProjectGroupCustomIcons, cancellationToken);
+		await CanonicalChainStore.ImportAsync(connection, transaction, tenantId, TenantContent.Chains(tenant), null, cancellationToken);
+		return TenantContentCounts.Of(tenant);
+	}
+
+	private static string Format(DateTimeOffset time) => time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+	private static DateTimeOffset Parse(string time) => DateTimeOffset.Parse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+
+	/// <summary>
+	/// Writes the theme rows for <paramref name="owner"/>. The rows that a first visit of the web UI seeds have new random IDs, so the new rows replace them.
+	/// Returns false, and writes nothing, when an ID is taken by a row of another owner: the ID is the key of its table in the whole database.
+	/// </summary>
+	internal static async Task<bool> TryWriteThemeRowsAsync(
+		NpgsqlConnection connection, NpgsqlTransaction transaction, string owner, TenantThemeRows rows, CancellationToken cancellationToken)
+	{
+		var themeIds = rows.Themes.Select(item => Guid.Parse(item.Id)).ToArray();
+		var scriptIds = rows.CanvasScripts.Select(item => Guid.Parse(item.Id)).ToArray();
+		var imageIds = rows.BackgroundImages.Select(item => Guid.Parse(item.Id)).ToArray();
 		var taken = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
 			"""
 			SELECT
@@ -127,31 +147,24 @@ public static class TenantContentStore
 			new { themeIds, scriptIds, imageIds, owner }, transaction, cancellationToken: cancellationToken));
 		if (taken > 0)
 		{
-			throw new SynchronizeException("A theme, canvas script or background image of the archive has the same ID as a row of another login in this database. Restore the tenant-level data into a database that does not hold the live rows.");
+			return false;
 		}
 
-		// The default rows that a first visit of the web UI seeds have new random IDs. The archive rows replace them.
-		if (tenant.Themes.Count > 0)
+		if (rows.Themes.Count > 0)
 		{
 			await connection.ExecuteAsync(new CommandDefinition("DELETE FROM theme_studio_themes WHERE owner_id = @owner AND is_system", new { owner }, transaction, cancellationToken: cancellationToken));
 		}
 
-		if (tenant.CanvasScripts.Count > 0)
+		if (rows.CanvasScripts.Count > 0)
 		{
 			await connection.ExecuteAsync(new CommandDefinition("DELETE FROM theme_studio_canvas_scripts WHERE owner_id = @owner AND is_system", new { owner }, transaction, cancellationToken: cancellationToken));
 		}
 
-		await WriteRowsAsync(connection, transaction, owner, tenant, cancellationToken);
-		await WriteProjectGroupsAsync(connection, transaction, tenantId, tenant.ProjectGroups, tenant.ProjectGroupCustomIcons, cancellationToken);
-		await CanonicalChainStore.ImportAsync(connection, transaction, tenantId, TenantContent.Chains(tenant), null, cancellationToken);
-		return TenantContentCounts.Of(tenant);
+		await WriteRowsAsync(connection, transaction, owner, rows, cancellationToken);
+		return true;
 	}
 
-	private static string Format(DateTimeOffset time) => time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
-
-	private static DateTimeOffset Parse(string time) => DateTimeOffset.Parse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-
-	private static async Task<TenantThemeRows> ReadRowsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string owner, CancellationToken cancellationToken)
+	internal static async Task<TenantThemeRows> ReadRowsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string owner, CancellationToken cancellationToken)
 	{
 		var images = new List<ArchiveBackgroundImage>();
 		await using (var command = new NpgsqlCommand("SELECT id, file_name, content_type, created_at, data FROM theme_studio_backgrounds WHERE owner_id = $1 ORDER BY id", connection, transaction))
@@ -181,7 +194,7 @@ public static class TenantContentStore
 		await using (var command = new NpgsqlCommand(
 			"""
 			SELECT id, name, slug, base_mode, is_system, is_active, tokens_json::text, background_mode, background_image_id, canvas_script_id, canvas_script_params_json::text,
-				background_opacity, background_blur_px, surface_opacity, surface_blur_px, created_at, updated_at
+				background_opacity, background_blur_px, surface_opacity, surface_blur_px, created_at, updated_at, background_image_fit, background_image_crop_json::text
 			FROM theme_studio_themes WHERE owner_id = $1 ORDER BY id
 			""", connection, transaction))
 		{
@@ -192,14 +205,15 @@ public static class TenantContentStore
 				themes.Add(new ArchiveTheme(
 					reader.GetGuid(0).ToString("D"), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetBoolean(4), reader.GetBoolean(5), reader.GetString(6),
 					reader.GetString(7), reader.IsDBNull(8) ? null : reader.GetGuid(8).ToString("D"), reader.IsDBNull(9) ? null : reader.GetGuid(9).ToString("D"), reader.GetString(10),
-					reader.GetDouble(11), reader.GetInt32(12), reader.GetDouble(13), reader.GetInt32(14), Format(reader.GetFieldValue<DateTimeOffset>(15)), Format(reader.GetFieldValue<DateTimeOffset>(16))));
+					reader.GetDouble(11), reader.GetInt32(12), reader.GetDouble(13), reader.GetInt32(14), Format(reader.GetFieldValue<DateTimeOffset>(15)), Format(reader.GetFieldValue<DateTimeOffset>(16)),
+					reader.GetString(17), reader.IsDBNull(18) ? null : reader.GetString(18)));
 			}
 		}
 
 		return new TenantThemeRows(themes, scripts, images);
 	}
 
-	private static async Task WriteRowsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string owner, TenantArchiveContent tenant, CancellationToken cancellationToken)
+	private static async Task WriteRowsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string owner, TenantThemeRows tenant, CancellationToken cancellationToken)
 	{
 		foreach (var image in tenant.BackgroundImages)
 		{
@@ -238,8 +252,8 @@ public static class TenantContentStore
 			await using var command = new NpgsqlCommand(
 				"""
 				INSERT INTO theme_studio_themes (id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json, background_mode, background_image_id, canvas_script_id,
-					canvas_script_params_json, background_opacity, background_blur_px, surface_opacity, surface_blur_px, created_at, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+					canvas_script_params_json, background_opacity, background_blur_px, surface_opacity, surface_blur_px, created_at, updated_at, background_image_fit, background_image_crop_json)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 				""", connection, transaction);
 			command.Parameters.AddWithValue(Guid.Parse(theme.Id));
 			command.Parameters.AddWithValue(owner);
@@ -259,11 +273,14 @@ public static class TenantContentStore
 			command.Parameters.AddWithValue(theme.SurfaceBlurPx);
 			command.Parameters.AddWithValue(Parse(theme.CreatedAt));
 			command.Parameters.AddWithValue(Parse(theme.UpdatedAt));
+			command.Parameters.AddWithValue(theme.BackgroundImageFit);
+			command.Parameters.Add(new NpgsqlParameter { Value = (object?)theme.BackgroundImageCropJson ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Jsonb });
 			await command.ExecuteNonQueryAsync(cancellationToken);
 		}
 	}
 
-	private static async Task WriteProjectGroupsAsync(
+	/// <summary>Writes the groups, parents first, with their custom icons, and then the members whose project exists.</summary>
+	internal static async Task WriteProjectGroupsAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction transaction,
 		string tenantId,

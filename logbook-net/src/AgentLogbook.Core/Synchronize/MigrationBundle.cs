@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using AgentLogbook.Core.Identity;
+using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Core.Synchronize;
@@ -7,6 +9,7 @@ namespace AgentLogbook.Core.Synchronize;
 public static class MigrationRpc
 {
 	public const string ExportMigrationBundleMethod = "exportMigrationBundle";
+	public const string ExportTenantMigrationBundleMethod = "exportTenantMigrationBundle";
 	public const string ImportMigrationBundleMethod = "importMigrationBundle";
 	public const string RestoreProjectBundleMethod = "restoreProjectBundle";
 	public const string CopyMigrationBundleMethod = "copyMigrationBundle";
@@ -54,13 +57,43 @@ public sealed record MigrationInstructions(
 	public int Count => Overrides.Count + PersonalFragments.Count + History.Count;
 }
 
+/// <summary>A stored External-tracker link of one initiative.</summary>
+public sealed record MigrationExternalTrackerLink(
+	string Id,
+	string ProjectId,
+	string InitiativeId,
+	string Provider,
+	string ParentExternalId,
+	string? ManagedSubtaskId,
+	string? LastPushAt,
+	string? LastPushHash,
+	string CreatedAt,
+	string UpdatedAt);
+
+/// <summary>The time at which a project joined its group. The members of a group are read in this order.</summary>
+public sealed record MigrationProjectGroupMember(string ProjectId, string CreatedAt);
+
+/// <summary>
+/// The records that only a whole-tenant migration carries: the project groups with their members and custom icons, the External-tracker links, and
+/// the Theme Studio rows of the login. The importer becomes the owner of the Theme Studio rows.
+/// </summary>
+public sealed record MigrationTenantData(
+	IReadOnlyList<ProjectGroupRecord> ProjectGroups,
+	IReadOnlyList<ArchiveProjectGroupCustomIcon> ProjectGroupCustomIcons,
+	IReadOnlyList<MigrationProjectGroupMember> ProjectGroupMembers,
+	IReadOnlyList<MigrationExternalTrackerLink> ExternalTrackerLinks,
+	IReadOnlyList<ArchiveTheme> Themes,
+	IReadOnlyList<ArchiveCanvasScript> CanvasScripts,
+	IReadOnlyList<ArchiveBackgroundImage> BackgroundImages);
+
 /// <summary>Everything that a one-time migration, or a project archive, carries for one tenant.</summary>
 public sealed record MigrationBundle(
 	CanonicalChainBundle Chains,
 	IReadOnlyList<RelationRecord> Relations,
 	IReadOnlyList<MigrationIssueBreakdownDraft> IssueBreakdownDrafts,
 	IReadOnlyList<MigrationProjectSettings> ProjectSettings,
-	MigrationInstructions Instructions);
+	MigrationInstructions Instructions,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MigrationTenantData? TenantData = null);
 
 /// <summary>The request of <see cref="MigrationRpc.ImportMigrationBundleMethod"/> and <see cref="MigrationRpc.RestoreProjectBundleMethod"/>.</summary>
 public sealed record MigrationBundleRequest(MigrationBundle? Bundle);
@@ -79,7 +112,14 @@ public sealed record MigrationRecordCounts(
 	int ProjectSettings,
 	int InstructionOverrides,
 	int InstructionPersonalFragments,
-	int InstructionHistory)
+	int InstructionHistory,
+	// The counts of the tenant data (MigrationTenantData). Null when an operation does not carry that data, as a project restore or a tenant copy.
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ProjectGroups = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ProjectGroupMembers = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ExternalTrackerLinks = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Themes = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CanvasScripts = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BackgroundImages = null)
 {
 	/// <summary>The counts of the records that a bundle holds. A revision entry is one delta of any chain.</summary>
 	public static MigrationRecordCounts Of(MigrationBundle bundle) => new(
@@ -96,7 +136,13 @@ public sealed record MigrationRecordCounts(
 		bundle.ProjectSettings.Count,
 		bundle.Instructions.Overrides.Count,
 		bundle.Instructions.PersonalFragments.Count,
-		bundle.Instructions.History.Count);
+		bundle.Instructions.History.Count,
+		bundle.TenantData?.ProjectGroups.Count,
+		bundle.TenantData?.ProjectGroups.Sum(group => group.ProjectIds.Count),
+		bundle.TenantData?.ExternalTrackerLinks.Count,
+		bundle.TenantData?.Themes.Count,
+		bundle.TenantData?.CanvasScripts.Count,
+		bundle.TenantData?.BackgroundImages.Count);
 
 	/// <summary>The names (as on the wire) of the features whose counts differ.</summary>
 	public static IReadOnlyList<string> Differences(MigrationRecordCounts source, MigrationRecordCounts destination)
@@ -123,6 +169,22 @@ public sealed record MigrationRecordCounts(
 		Compare("instructionOverrides", source.InstructionOverrides, destination.InstructionOverrides);
 		Compare("instructionPersonalFragments", source.InstructionPersonalFragments, destination.InstructionPersonalFragments);
 		Compare("instructionHistory", source.InstructionHistory, destination.InstructionHistory);
+
+		// A source that does not carry the tenant data has nothing to compare. A destination that gives no count holds none of it.
+		void CompareCarried(string name, int? left, int? right)
+		{
+			if (left is { } carried)
+			{
+				Compare(name, carried, right ?? 0);
+			}
+		}
+
+		CompareCarried("projectGroups", source.ProjectGroups, destination.ProjectGroups);
+		CompareCarried("projectGroupMembers", source.ProjectGroupMembers, destination.ProjectGroupMembers);
+		CompareCarried("externalTrackerLinks", source.ExternalTrackerLinks, destination.ExternalTrackerLinks);
+		CompareCarried("themes", source.Themes, destination.Themes);
+		CompareCarried("canvasScripts", source.CanvasScripts, destination.CanvasScripts);
+		CompareCarried("backgroundImages", source.BackgroundImages, destination.BackgroundImages);
 		return names;
 	}
 }
@@ -174,6 +236,21 @@ public static class MigrationBundles
 			if (section is null)
 			{
 				throw new SynchronizeException($"Invalid migration bundle: instructions.{name} must be an array.");
+			}
+		}
+
+		if (bundle.TenantData is { } tenant)
+		{
+			foreach (var (name, section) in new (string, object?)[]
+			{
+				("projectGroups", tenant.ProjectGroups), ("projectGroupCustomIcons", tenant.ProjectGroupCustomIcons), ("projectGroupMembers", tenant.ProjectGroupMembers),
+				("externalTrackerLinks", tenant.ExternalTrackerLinks), ("themes", tenant.Themes), ("canvasScripts", tenant.CanvasScripts), ("backgroundImages", tenant.BackgroundImages),
+			})
+			{
+				if (section is null)
+				{
+					throw new SynchronizeException($"Invalid migration bundle: tenantData.{name} must be an array.");
+				}
 			}
 		}
 

@@ -63,7 +63,7 @@ internal static class TenantFixture
 
 	/// <summary>One of each: a theme that uses the canvas script and the image, the script, the image, a shared context with one term, its author, and a project group. It holds no secret.</summary>
 	public static TenantArchiveContent Clean(string themeName = "Night") => new(
-		[new ArchiveTheme(ThemeId, themeName, "night", "dark", false, true, """{"--accent":"#112233"}""", "image", ImageId, ScriptId, """{"speed":2}""", 0.5, 4, 0.9, 8, Stamp, Stamp)],
+		[new ArchiveTheme(ThemeId, themeName, "night", "dark", false, true, """{"--accent":"#112233"}""", "image", ImageId, ScriptId, """{"speed":2}""", 0.5, 4, 0.9, 8, Stamp, Stamp, "tile", """{"x":0.1,"y":0.2,"width":0.5,"height":0.5}""")],
 		[new ArchiveCanvasScript(ScriptId, "Waves", "waves", "A script.", "export default () => {};\n", false, Stamp, Stamp)],
 		[new ArchiveBackgroundImage(ImageId, "sky.png", "image/png", Stamp, ImageBytes)],
 		[Context("Shared glossary", "Shared terms.")],

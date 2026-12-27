@@ -114,6 +114,7 @@ describe("Logbook Theme Studio token bridge and bootstrap", () => {
 		expect(rootStyle.getPropertyValue("--page-bg")).toContain("color-mix(");
 		expect(rootStyle.getPropertyValue("--surface")).toContain("color-mix(");
 		expect(rootStyle.getPropertyValue("--rail-bg")).toContain("color-mix(");
+		expect(rootStyle.getPropertyValue("--entity-surface")).toContain("78%, transparent)");
 		expect(rootStyle.getPropertyValue("--text")).toBe(DEFAULT_DARK_TOKENS["--text-primary"]);
 		expect(rootStyle.getPropertyValue("--muted")).toBe(`color-mix(in srgb, ${DEFAULT_DARK_TOKENS["--text-muted"]} 80%, ${DEFAULT_DARK_TOKENS["--text-primary"]})`);
 		expect(rootStyle.getPropertyValue("--accent")).toBe("#38bdf8");
@@ -133,6 +134,7 @@ describe("Logbook Theme Studio token bridge and bootstrap", () => {
 		expect(document.documentElement.dataset.hasBackdrop).toBe("false");
 		expect(rootStyle.getPropertyValue("--surface-backdrop")).toBe("none");
 		expect(rootStyle.getPropertyValue("--surface-blur-px")).toBe("0px");
+		expect(rootStyle.getPropertyValue("--entity-surface")).toBe("transparent");
 		expect(rootStyle.getPropertyValue("--page-bg")).toBe(DEFAULT_LIGHT_TOKENS["--bg-canvas"]);
 		expect(rootStyle.getPropertyValue("--surface")).toBe(DEFAULT_LIGHT_TOKENS["--bg-surface"]);
 

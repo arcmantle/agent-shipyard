@@ -49,7 +49,10 @@ internal sealed class RpcTestServer : IAsyncDisposable
 			}
 
 			var (status, body) = server.Answer(recorded);
-			return Results.Text(body, "application/json", Encoding.UTF8, status);
+			// The body of a 307 answer is the address that it redirects to.
+			return status == 307
+				? Results.Redirect(body, preserveMethod: true)
+				: Results.Text(body, "application/json", Encoding.UTF8, status);
 		});
 
 		await app.StartAsync();

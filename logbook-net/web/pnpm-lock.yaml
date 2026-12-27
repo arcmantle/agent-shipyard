@@ -54,25 +54,6 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
 
-  ../../theme-studio/js:
-    dependencies:
-      sucrase:
-        specifier: ^3.35.1
-        version: 3.35.1
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.12
-        version: 26.6.12
-      happy-dom:
-        specifier: 20.11.12
-        version: 20.11.12
-      typescript:
-        specifier: ^7.0.0
-        version: 7.0.2
-      vitest:
-        specifier: 4.1.11
-        version: 4.1.11(@types/node@26.6.12)(happy-dom@20.11.12)(jsdom@30.1.1)(vite@7.3.6(@types/node@26.6.12))
-
   core: {}
 
   kanban:
@@ -115,8 +96,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@arcmantle/theme-studio':
-        specifier: workspace:*
-        version: link:../../../theme-studio/js
+        specifier: ^0.5.0
+        version: 0.5.0
       '@azure/msal-browser':
         specifier: 5.26.0
         version: 5.26.0
@@ -207,6 +188,10 @@ importers:
         version: 4.1.11(@types/node@26.6.12)(happy-dom@20.11.12)(jsdom@30.1.1)(vite@7.3.6(@types/node@26.6.12))
 
 packages:
+
+  '@arcmantle/theme-studio@0.5.0':
+    resolution: {integrity: sha512-YFpwsKyLRD1X3BYiE/q8J7sKsVloJpho0zAdkZsSUuhD/3zZ4bfiTmAp5HgZkcGlmFiUr3bi+bRodK8J8FE+iA==}
+    hasBin: true
 
   '@asamuzakjp/css-color@7.2.0':
     resolution: {integrity: sha512-+JNLVlzePs1XiBT5s9aVkEjOePRoB//tk3bc69BGdzQCz7EICVSQuVPZu6tjc7vAJxBx5fama67LbOltwnXzPQ==}
@@ -1995,6 +1980,10 @@ packages:
     engines: {node: '>=12'}
 
 snapshots:
+
+  '@arcmantle/theme-studio@0.5.0':
+    dependencies:
+      sucrase: 3.35.1
 
   '@asamuzakjp/css-color@7.2.0':
     dependencies:

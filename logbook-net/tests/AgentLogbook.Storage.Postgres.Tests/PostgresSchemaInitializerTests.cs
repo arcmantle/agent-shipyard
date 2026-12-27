@@ -236,6 +236,25 @@ public class PostgresSchemaInitializerTests
 	}
 
 	[Test]
+	public async Task The_signature_ignores_the_functions_of_an_extension_but_not_other_functions()
+	{
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		await database.InitializeAsync();
+		// Another PostgreSQL distribution can ship a pg_trgm that has a different set of functions.
+		await database.ExecuteAsync(
+			"""
+			CREATE FUNCTION distribution_only() RETURNS int LANGUAGE sql AS 'SELECT 1';
+			ALTER EXTENSION pg_trgm ADD FUNCTION distribution_only();
+			""");
+
+		var withExtensionFunction = await database.InitializeAsync();
+		await database.ExecuteAsync("CREATE FUNCTION stray() RETURNS int LANGUAGE sql AS 'SELECT 1'");
+
+		await Assert.That(withExtensionFunction).IsEqualTo(PostgresSchemaInitialization.AlreadyCurrent);
+		await Assert.ThrowsAsync<UnrecognizedSchemaException>(async () => await database.InitializeAsync());
+	}
+
+	[Test]
 	public async Task A_current_schema_with_another_owner_is_rejected_instead_of_silently_skipping_grants()
 	{
 		var database = await PostgresFixture.CreateDatabaseAsync();

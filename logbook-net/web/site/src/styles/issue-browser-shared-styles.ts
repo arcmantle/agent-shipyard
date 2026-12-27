@@ -60,6 +60,19 @@ h3 {
 }
 `;
 
+export const entitySurfaceStyles = css`
+:host {
+	padding: var(--entity-gutter);
+}
+.detail-inner {
+	/* The theme's subtle border is darker than the surface, so dividers would read as black lines. */
+	--border-muted: color-mix(in srgb, var(--text) 12%, transparent);
+	border-radius: var(--radius-lg);
+	background: var(--entity-surface);
+	backdrop-filter: var(--surface-backdrop);
+}
+`;
+
 export const issueBrowserControlStyles = css`
 input,
 select {

@@ -6,6 +6,7 @@ import type { LogbookSelect, PopoverSelectOption } from "./theme-studio/popover.
 
 import type { Entity } from "../models.js";
 import { issueBrowserControlStyles } from "../styles/issue-browser-shared-styles.js";
+import { recordRowStyles } from "../styles/record-list-styles.js";
 
 export type RecordBrowserView = "list" | "tree";
 
@@ -57,40 +58,7 @@ class RecordListItem extends LitElement {
 	:host {
 		display: block;
 	}
-	.line {
-		display: flex;
-		gap: 12px;
-		align-items: center;
-		box-sizing: border-box;
-		width: 100%;
-		padding: 10px 12px;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--surface);
-		color: inherit;
-		cursor: pointer;
-		font: inherit;
-		text-align: left;
-	}
-	.line:hover {
-		border-color: var(--accent);
-		background: var(--surface-muted);
-	}
-	.line.active {
-		border-color: var(--accent);
-		background: var(--surface-muted);
-	}
-	.line-title {
-		flex: 1;
-		font-weight: 600;
-	}
-	.idtag {
-		min-width: 56px;
-		color: var(--muted);
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 12px;
-	}
-	`];
+	`, recordRowStyles];
 }
 
 class RecordFilterToolbar extends LitElement {
@@ -214,70 +182,67 @@ class RecordFilterToolbar extends LitElement {
 		display: block;
 	}
 	.toolbar {
+		--border: var(--border-muted);
 		display: flex;
-		gap: 12px;
-		align-items: end;
-		padding: 12px 16px;
-		border-bottom: 1px solid var(--border-muted);
+		gap: 8px;
+		align-items: center;
 	}
 	.filter {
 		display: grid;
-		gap: 4px;
 	}
 	.filter:first-child {
 		flex: 1;
 	}
 	.filter > span {
-		color: var(--muted);
-		font-size: 12px;
-		font-weight: 600;
+		position: absolute;
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.filter input {
 		box-sizing: border-box;
 		min-height: 32px;
-		padding: 6px 8px;
+		padding: 6px 10px;
 		border: 1px solid var(--border);
 		border-radius: 6px;
-		background: var(--surface);
+		background: color-mix(in srgb, var(--text) 4%, transparent);
 		color: var(--text);
 		font: inherit;
 	}
 	.filter logbook-select {
 		min-width: 140px;
 		--select-min-height: 32px;
-		--select-padding: 6px 8px;
-		--select-bg: var(--surface);
+		--select-padding: 6px 10px;
+		--select-bg: color-mix(in srgb, var(--text) 4%, transparent);
 		--select-font-size: inherit;
 	}
 	.view-toggle {
 		display: inline-flex;
-		align-self: end;
 		overflow: hidden;
 		border: 1px solid var(--border);
 		border-radius: 6px;
 	}
 	.view-button {
-		min-height: 32px;
-		padding: 6px 10px;
+		min-height: 30px;
+		padding: 5px 10px;
 		border: 0;
-		border-right: 1px solid var(--border);
-		background: var(--surface);
+		background: transparent;
 		color: var(--muted);
 		cursor: pointer;
 		font: inherit;
 	}
-	.view-button:last-child {
-		border-right: 0;
-	}
 	.view-button.active {
-		background: var(--surface-muted);
+		background: color-mix(in srgb, var(--text) 10%, transparent);
 		color: var(--text);
 		font-weight: 600;
 	}
 	.count {
-		padding-bottom: 7px;
+		min-width: 6ch;
 		color: var(--muted);
 		font-size: 12px;
+		text-align: right;
 		white-space: nowrap;
 	}
 	@media (max-width: 640px) {
@@ -286,7 +251,7 @@ class RecordFilterToolbar extends LitElement {
 			flex-direction: column;
 		}
 		.count {
-			padding-bottom: 0;
+			text-align: left;
 		}
 	}
 	`;

@@ -13,6 +13,9 @@ public enum AsanaCredentialSource
 	None,
 	Environment,
 	LocalFile,
+
+	/// <summary>A hosted request brought the token of its user in <see cref="Rpc.RpcWire.AsanaAccessTokenHeader"/>.</summary>
+	RequestHeader,
 }
 
 /// <summary>Non-secret status of Asana credential resolution.</summary>

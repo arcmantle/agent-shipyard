@@ -16,3 +16,6 @@ web/*/dist/
 
 # Result files and project state that agent-logbook writes in a workspace.
 .agent-logbook/
+
+# Local .NET user overrides (including pkg-link NuGet-to-ProjectReference swaps).
+*.csproj.user

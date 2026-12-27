@@ -3,6 +3,7 @@ import { getThemeApiClient, loadActiveTheme } from "@arcmantle/theme-studio";
 import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
 import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayout } from "./shell-layout.js";
 import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
+import { addAsanaTokenHeader, writeAsanaToken } from "./asana-token.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
 import { PROJECT_GRAPH_KINDS, buildProjectGroupIconUrl, isConsoleSection, type AdrRailEntry, type AsanaProjectSettings, type AssignProjectGroupRpcRequest, type ClearProjectSettingsProviderSiteRequest, type ConsoleSection, type ContextDetails, type ContextPageTab, type CreateProjectGroupRpcRequest, type DebtFilter, type DeleteProjectGroupMutationResponse, type DeleteProjectGroupRpcRequest, type EditProjectGroupRpcRequest, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerBoardsResult, type ExternalTrackerCredentialStatusResult, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerPushToBoardResult, type ExternalTrackerPushToBoardSiteRequest, type ExternalTrackerSectionsResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectGroupMutationResponse, type ProjectGroupRecord, type ProjectSettingsRecord, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SetProjectSettingsAsanaSiteRequest, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type UnassignProjectGroupMutationResponse, type UnassignProjectGroupRpcRequest, type ViewMode } from "../models.js";
@@ -13,6 +14,8 @@ const GLOBAL_SEARCH_RECENTS_LIMIT = 5;
 const GLOBAL_SEARCH_RECENTS_STORAGE_PREFIX = "agent-logbook-global-search-recents";
 const INITIATIVE_TAB_PREFETCH_DELAY_MS = 400;
 const LOCAL_CHANGE_CORRELATION_TTL_MS = 5 * 60 * 1000;
+/** The writes after which the host can push to Asana by itself, when Auto-push is on. */
+const ASANA_AUTO_PUSH_METHODS = new Set(["createEntity", "updateEntityStatus", "archiveEntity"]);
 const PLAN_CURRENT_GROUPS = [
 	{ key: "questions", title: "Questions" },
 	{ key: "decisions", title: "Decisions" },
@@ -1834,10 +1837,15 @@ export class AgentLogbookStore {
 		this.registerLocalChangeCorrelation(correlationId);
 
 		try {
+			const headers = new Headers({ "content-type": "application/json" });
+			// The host can push to Asana by itself after these writes.
+			if (ASANA_AUTO_PUSH_METHODS.has(method)) {
+				addAsanaTokenHeader(headers);
+			}
 			const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/project-mutation"), {
 				body: JSON.stringify({ correlationId, method, params }),
 				cache: "no-store",
-				headers: { "content-type": "application/json" },
+				headers,
 				method: "POST"
 			});
 			if (!response.ok) {
@@ -4209,6 +4217,13 @@ export class AgentLogbookStore {
 		return result;
 	}
 
+	/** Keeps or, with null, removes the Asana token of the hosted user, then reads the credential status that the server sees. */
+	public setAsanaToken(token: string | null): void {
+		writeAsanaToken(token);
+		this.externalTrackerCredentialStatusCache.set({ data: null, error: null, loading: false });
+		void this.loadExternalTrackerCredentialStatus(true);
+	}
+
 	public async loadExternalTrackerCredentialStatus(
 		force = false,
 		provider = "asana"
@@ -5201,6 +5216,9 @@ export class AgentLogbookStore {
 
 	protected fetchWithTenant(input: string, init: RequestInit = {}): Promise<Response> {
 		const headers = buildTenantHeaders(this.selectedTenant.get(), init.headers);
+		if (input.startsWith("/api/external-tracker/") || input.startsWith("/api/project-settings/asana")) {
+			addAsanaTokenHeader(headers);
+		}
 		return fetch(input, { ...init, headers });
 	}
 

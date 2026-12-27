@@ -284,7 +284,7 @@ public static class CodeModeApiCatalog
 			"Read non-secret Asana credential configuration status without exposing any token value.",
 			"logbook.entities.asanaCredentialStatus(): Promise<AsanaCredentialStatusResult>",
 			null,
-			"interface AsanaCredentialStatusResult { provider: string; configured: boolean; source: string; environmentConfigured: boolean; localFileConfigured: boolean; localFilePath: string; }",
+			"interface AsanaCredentialStatusResult { provider: string; configured: boolean; source: string; environmentConfigured: boolean; localFileConfigured: boolean; localFilePath?: string; }",
 			[]),
 		Op("entities", "asanaBoards", ModeRead, "asana_boards",
 			"List live Asana boards accessible to the configured Asana credential.",

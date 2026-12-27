@@ -11,6 +11,9 @@ public sealed class PostgresMigrationBundleStore(NpgsqlDataSource dataSource) : 
 	public Task<MigrationBundle> ExportAsync(string tenantId, string? instructionOwnerId, CancellationToken cancellationToken) =>
 		MigrationBundleStore.ExportAsync(dataSource, tenantId, instructionOwnerId, cancellationToken);
 
+	public Task<MigrationBundle> ExportTenantMigrationAsync(string tenantId, string? instructionOwnerId, CancellationToken cancellationToken) =>
+		MigrationBundleStore.ExportTenantMigrationAsync(dataSource, tenantId, instructionOwnerId, cancellationToken);
+
 	public Task<MigrationRecordCounts> CountAsync(string tenantId, string? instructionOwnerId, CancellationToken cancellationToken) =>
 		MigrationBundleStore.CountAsync(dataSource, tenantId, instructionOwnerId, cancellationToken);
 

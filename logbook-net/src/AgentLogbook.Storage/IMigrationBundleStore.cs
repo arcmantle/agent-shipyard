@@ -6,6 +6,9 @@ namespace AgentLogbook.Storage;
 public interface IMigrationBundleStore
 {
 	Task<MigrationBundle> ExportAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
+
+	/// <summary><see cref="ExportAsync"/> with the tenant data of a whole-tenant migration: project groups, External-tracker links and the Theme Studio rows of the owner.</summary>
+	Task<MigrationBundle> ExportTenantMigrationAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> CountAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> ImportAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> RestoreProjectAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);

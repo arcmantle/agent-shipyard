@@ -270,6 +270,72 @@ describe("theme-studio", () => {
 		expect(studio.shadowRoot?.querySelector("theme-studio-backgrounds-tab")).not.toBeNull();
 	});
 
+	it("layers an image with a canvas and saves the image layout and a crop made with the pointer and keyboard", async () => {
+		const { apiClient } = createFixtureApi();
+		vi.mocked(apiClient.getBackgrounds).mockResolvedValue([
+			{
+				id: "bg-1",
+				fileName: "sky.png",
+				contentType: "image/png",
+				sizeBytes: 3,
+				url: "/api/themes/backgrounds/bg-1",
+				createdAt: "2026-01-01T00:00:00Z"
+			}
+		]);
+		const studio = document.createElement("theme-studio") as ThemeStudio;
+		studio.apiClient = apiClient;
+		document.body.append(studio);
+		await settle(studio);
+
+		const themesTab = studio.shadowRoot!.querySelector("theme-studio-themes-tab")!;
+		await themesTab.updateComplete;
+		const choose = async (id: string, value: string) => {
+			const select = themesTab.shadowRoot!.querySelector(`logbook-select#${id}`) as HTMLElement & { value: string };
+			select.value = value;
+			select.dispatchEvent(new Event("change"));
+			await settle(studio);
+			await themesTab.updateComplete;
+		};
+
+		await choose("theme-bg-mode", "image-canvas");
+		expect(themesTab.shadowRoot!.querySelector("#theme-canvas-script")).not.toBeNull();
+		await choose("theme-bg-fit", "contain");
+
+		const cropper = themesTab.shadowRoot!.querySelector("theme-image-cropper")!;
+		await cropper.updateComplete;
+		const stage = cropper.shadowRoot!.querySelector<HTMLElement>(".stage")!;
+		stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 }) as DOMRect;
+		const pointer = (type: string, clientX: number, clientY: number) =>
+			stage.dispatchEvent(new PointerEvent(type, { clientX, clientY, button: 0, pointerId: 1 }));
+
+		// Drawing from the bottom right towards the top left gives the same area as the other direction.
+		pointer("pointerdown", 150, 75);
+		pointer("pointermove", 50, 25);
+		pointer("pointerup", 50, 25);
+		await settle(studio);
+		await themesTab.updateComplete;
+		await cropper.updateComplete;
+		expect(cropper.crop).toEqual({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+
+		cropper.shadowRoot!.querySelector(".selection")!.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "ArrowRight" })
+		);
+		await settle(studio);
+
+		themesTab.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="save-theme"]')!.click();
+		await settle(studio);
+
+		expect(apiClient.updateTheme).toHaveBeenCalledWith(
+			"t-dark",
+			expect.objectContaining({
+				backgroundMode: "image-canvas",
+				backgroundImageId: "bg-1",
+				backgroundImageFit: "contain",
+				backgroundImageCrop: { x: 0.27, y: 0.25, width: 0.5, height: 0.5 }
+			})
+		);
+	});
+
 	it("validates 5 MB background upload limit and applies uploaded images as backdrop", async () => {
 		const { apiClient } = createFixtureApi();
 		const studio = document.createElement("theme-studio") as ThemeStudio;

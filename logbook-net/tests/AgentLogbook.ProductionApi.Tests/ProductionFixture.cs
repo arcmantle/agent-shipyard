@@ -1,9 +1,48 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace AgentLogbook.ProductionApi.Tests;
+
+/// <summary>Runs the built executable with only the settings of <paramref name="environment"/>, and ends it when it does not stop by itself.</summary>
+internal static class ProductionExecutable
+{
+	public static async Task<(int ExitCode, string Output, string Error)> RunAsync(Dictionary<string, string?> environment, params string[] arguments)
+	{
+		var start = new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "AgentLogbook.ProductionApi.dll"), .. arguments])
+		{
+			RedirectStandardError = true,
+			RedirectStandardOutput = true,
+		};
+		foreach (var name in start.Environment.Keys.Where(name => name.StartsWith("DATABASE_", StringComparison.Ordinal)).ToArray())
+		{
+			start.Environment.Remove(name);
+		}
+
+		foreach (var (name, value) in environment)
+		{
+			start.Environment[name] = value;
+		}
+
+		using var process = Process.Start(start)!;
+		var output = process.StandardOutput.ReadToEndAsync();
+		var error = process.StandardError.ReadToEndAsync();
+		using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+		try
+		{
+			await process.WaitForExitAsync(deadline.Token);
+		}
+		catch (OperationCanceledException)
+		{
+			process.Kill(entireProcessTree: true);
+			throw;
+		}
+
+		return (process.ExitCode, await output, await error);
+	}
+}
 
 /// <summary>A token source with no Azure: each managed identity gets the database password of its test role, and every request is recorded.</summary>
 internal sealed class FakeTokenProvider(IReadOnlyDictionary<string, string> passwords) : IDatabaseTokenProvider
@@ -142,6 +181,57 @@ internal sealed class TestDeployment : IAsyncDisposable
 		var environment = Environment(overrides: overrides);
 		return ProductionSettings.Parse(name => environment.GetValueOrDefault(name));
 	}
+
+	// The self-hosted password mode. The setup login is the superuser of the test server.
+	public const string SetupPassword = "postgres";
+
+	public const string RuntimePassword = "runtime'secret\\one";
+
+	public const string MigrationPassword = "migration'secret\\two";
+
+	/// <summary>The environment of a self-hosted deployment with password login and no TLS, as the test server has none.</summary>
+	public Dictionary<string, string?> PasswordEnvironment(bool setup = true, params (string Name, string? Value)[] overrides)
+	{
+		var settings = new Dictionary<string, string?>
+		{
+			["DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{Database}?sslmode=disable",
+			["DATABASE_PASSWORD"] = RuntimePassword,
+			["ENTRA_TENANT_ID"] = TestIds.TenantId,
+			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
+			["HOST"] = "127.0.0.1",
+			["PORT"] = "0",
+		};
+		if (setup)
+		{
+			settings["DATABASE_SETUP_CONFIG"] = JsonSerializer.Serialize(new
+			{
+				database_url = $"postgres://{Host}:{Port}/{Database}?sslmode=disable",
+				owner_role = OwnerRole,
+				identities = new
+				{
+					setup = new { role = "postgres" },
+					runtime = new { role = RuntimeRole },
+					migration = new { role = MigrationRole },
+				},
+			});
+			settings["DATABASE_SETUP_PASSWORD"] = SetupPassword;
+			settings["DATABASE_MIGRATION_PASSWORD"] = MigrationPassword;
+		}
+
+		foreach (var (name, value) in overrides)
+		{
+			settings[name] = value;
+		}
+
+		return settings;
+	}
+
+	/// <summary>The dependencies of a password deployment: only the sign-in and the release version are replaced, never the database login.</summary>
+	public ProductionHostDependencies PasswordDependencies() => new()
+	{
+		SigningKeys = Signing.Keys,
+		ToolVersion = "0.0.0-production-test",
+	};
 
 	public TestSigning Signing { get; } = new();
 

@@ -4,6 +4,11 @@ name: Build Logbook .NET API Image
 # It never deploys, and it uses no secret except the built-in GITHUB_TOKEN of the run.
 on:
   workflow_dispatch:
+    inputs:
+      app_version:
+        description: 'Optional SemVer release version (defaults to 0.1.0-sha.g<short-sha>)'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -53,6 +58,30 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compute release version
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.app_version }}
+        run: |
+          SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [ -n "$INPUT_VERSION" ]; then
+            case "$INPUT_VERSION" in
+              *$'\n'*|*$'\r'*)
+                echo "::error::Invalid app_version input: multiline values are not allowed." >&2
+                exit 1
+                ;;
+            esac
+            APP_VERSION="${INPUT_VERSION#"${INPUT_VERSION%%[![:space:]]*}"}"
+            APP_VERSION="${APP_VERSION%"${APP_VERSION##*[![:space:]]}"}"
+            if [ -z "$APP_VERSION" ] || ! [[ "$APP_VERSION" =~ $SEMVER_RE ]]; then
+              echo "::error::Invalid app_version input '$APP_VERSION': must be a valid SemVer string (for example 1.2.3 or 0.1.0-sha.g1234567)." >&2
+              exit 1
+            fi
+          else
+            APP_VERSION="0.1.0-sha.g${GITHUB_SHA:0:7}"
+          fi
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
       - name: Publish the .NET API image
         id: image
         uses: docker/build-push-action@v6
@@ -61,6 +90,8 @@ jobs:
           file: logbook-net/docker/api.Dockerfile
           platforms: linux/amd64
           push: true
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.app_version }}
           tags: ${{ env.IMAGE }}:dotnet-source-${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/arcmantle/agent-shipyard
           provenance: mode=max
@@ -72,7 +103,7 @@ jobs:
           REFERENCE: ${{ env.IMAGE }}@${{ steps.image.outputs.digest }}
         run: |
           docker pull --quiet "$REFERENCE"
-          bun logbook-net/tests/verify-api-image.ts "$REFERENCE"
+          bun logbook-net/tests/verify-api-image.ts "$REFERENCE" --expected-version "${{ steps.version.outputs.app_version }}"
       - uses: actions/attest-build-provenance@v3
         with:
           subject-name: ${{ env.IMAGE }}
@@ -81,10 +112,11 @@ jobs:
       - name: Write the release manifest
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
-          jq -n --arg image "$IMAGE@$DIGEST" --arg source_sha "$GITHUB_SHA" \
+          jq -n --arg image "$IMAGE@$DIGEST" --arg app_version "$APP_VERSION" --arg source_sha "$GITHUB_SHA" \
             --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
-            '{image: $image, source_sha: $source_sha, run_id: $run_id, run_attempt: $run_attempt}' > release-manifest.json
+            '{image: $image, app_version: $app_version, source_sha: $source_sha, run_id: $run_id, run_attempt: $run_attempt}' > release-manifest.json
           cat release-manifest.json
       - uses: actions/upload-artifact@v4
         with:

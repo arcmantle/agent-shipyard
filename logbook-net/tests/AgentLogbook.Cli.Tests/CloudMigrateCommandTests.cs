@@ -18,7 +18,7 @@ public class CloudMigrateCommandTests
 {
 	private const string Token = "fake-cloud-token-not-a-secret";
 
-	private static readonly MigrationRecordCounts LocalCounts = new(3, 1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0);
+	private static readonly MigrationRecordCounts LocalCounts = new(3, 1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, ProjectGroups: 2, ProjectGroupMembers: 1, ExternalTrackerLinks: 1, Themes: 1, CanvasScripts: 1, BackgroundImages: 1);
 
 	/// <summary>A loopback JSON-RPC service. It records each call and answers from <paramref name="answers"/>.</summary>
 	private sealed class FakeRpcService : IDisposable
@@ -126,17 +126,32 @@ public class CloudMigrateCommandTests
 		}
 	}
 
-	private static MigrationBundle SampleBundle() => new(new CanonicalChainBundle([], [], [], [], [], null, []), [], [], [], MigrationInstructions.Empty);
+	// A nested group with a custom icon, one tracker link and one item of each Theme Studio kind.
+	private static MigrationTenantData SampleTenantData() => new(
+		[
+			new("root", "Root", null, "blue", "folder", 0, [], "t", "t", "hash"),
+			new("child", "Child", null, "blue", "folder", 0, ["project"], "t", "t", null, "root"),
+		],
+		[new("root", "image/png", "hash", [1, 2, 3])],
+		[new("project", "t")],
+		[new("link", "project", "initiative", "asana", "1200", "1201", "t", "abc", "t", "t")],
+		[new("theme", "Night", "night", "dark", false, true, "{}", "image", "image", "script", "{}", 0.5, 4, 0.9, 8, "t", "t", "contain", """{"x":0.1}""")],
+		[new("script", "Waves", "waves", "", "export default () => {};", false, "t", "t")],
+		[new("image", "sky.png", "image/png", "t", [4, 5, 6])]);
+
+	private static MigrationBundle SampleBundle() => new(new CanonicalChainBundle([], [], [], [], [], null, []), [], [], [], MigrationInstructions.Empty, SampleTenantData());
 
 	private static FakeRpcService Local() => new(method => method switch
 	{
-		MigrationRpc.ExportMigrationBundleMethod => SampleBundle(),
+		MigrationRpc.ExportTenantMigrationBundleMethod => SampleBundle(),
 		MigrationRpc.CountMigrationRecordsMethod => LocalCounts,
 		_ => throw new InvalidOperationException($"The fake local host has no method {method}."),
 	});
 
+	// The cloud answers the check before the import with the counts of an empty tenant.
 	private static FakeRpcService Cloud(MigrationRecordCounts imported) => new(method => method switch
 	{
+		MigrationRpc.CountMigrationRecordsMethod => new MigrationRecordCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ProjectGroups: 0),
 		MigrationRpc.ImportMigrationBundleMethod => imported,
 		_ => throw new InvalidOperationException($"The fake cloud has no method {method}."),
 	});
@@ -201,7 +216,7 @@ public class CloudMigrateCommandTests
 		var (exit, output, error) = session.Run("cloud", "migrate", "--json");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nSending the data to the cloud\n");
+		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nChecking the cloud service\nSending the data to the cloud\n");
 		using var json = JsonDocument.Parse(output);
 		var root = json.RootElement;
 		await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("cloud migrate");
@@ -212,13 +227,14 @@ public class CloudMigrateCommandTests
 		await Assert.That(root.GetProperty("cloud").GetProperty("entities").GetInt32()).IsEqualTo(3);
 		await Assert.That(root.GetProperty("local").GetProperty("revisionEntries").GetInt32()).IsEqualTo(3);
 		// The remote login only reaches the cloud, with its token; the local host never gets the token.
-		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.ImportMigrationBundleMethod]);
-		await Assert.That(cloud.Calls.Single().Authorization).IsEqualTo($"Bearer {Token}");
-		await Assert.That(local.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.ExportMigrationBundleMethod, MigrationRpc.CountMigrationRecordsMethod]);
+		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.CountMigrationRecordsMethod, MigrationRpc.ImportMigrationBundleMethod]);
+		await Assert.That(cloud.Calls.All(call => call.Authorization == $"Bearer {Token}")).IsTrue();
+		await Assert.That(local.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.ExportTenantMigrationBundleMethod, MigrationRpc.CountMigrationRecordsMethod]);
 		await Assert.That(local.Calls.All(call => call.Authorization is null)).IsTrue();
 		await Assert.That(local.Calls.All(call => call.Tenant == "default")).IsTrue();
-		await Assert.That(cloud.Calls.Single().Tenant).IsNull();
-		await Assert.That(cloud.ImportedBundle).IsNotNull();
+		await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
+		// The cloud gets the tenant data of the local host unchanged: the nesting, the icon bytes, the links and the Theme Studio items.
+		await Assert.That(JsonSerializer.Serialize(cloud.ImportedBundle!.TenantData, RpcWire.JsonOptions)).IsEqualTo(JsonSerializer.Serialize(SampleTenantData(), RpcWire.JsonOptions));
 		await Assert.That(output).DoesNotContain(Token);
 	}
 
@@ -234,9 +250,9 @@ public class CloudMigrateCommandTests
 		var (exit, _, error) = session.Run("cloud", "migrate", "--tenant", "work", "--json");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nSending the data to the cloud\n");
+		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nChecking the cloud service\nSending the data to the cloud\n");
 		await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
-		await Assert.That(cloud.Calls.Single().Tenant).IsNull();
+		await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
 
 		using var rejectingLocal = new FakeRpcService(_ => throw new AgentLogbook.Core.LocalApi.UnknownLocalTenantException("missing"));
 		using var rejectingSession = new Session(rejectingLocal.Url);
@@ -246,7 +262,24 @@ public class CloudMigrateCommandTests
 
 		await Assert.That(missingExit).IsEqualTo(1);
 		await Assert.That(missingError).Contains("Tenant 'missing' is not registered.");
-		await Assert.That(cloud.Calls.Count).IsEqualTo(1);
+		await Assert.That(cloud.Calls.Count).IsEqualTo(2);
+	}
+
+	[Test]
+	public async Task A_cloud_service_that_cannot_count_the_tenant_data_gets_nothing()
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = new FakeRpcService(_ => new MigrationRecordCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		var (exit, output, error) = session.Run("cloud", "migrate");
+
+		await Assert.That(exit).IsEqualTo(1);
+		await Assert.That(output).IsEmpty();
+		await Assert.That(error).Contains("Nothing was sent.");
+		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.CountMigrationRecordsMethod]);
 	}
 
 	[Test]
@@ -263,6 +296,7 @@ public class CloudMigrateCommandTests
 		await Assert.That(exit).IsEqualTo(0);
 		await Assert.That(cloud.Calls).IsEmpty();
 		await Assert.That(output).StartsWith($"Dry run: would migrate 0.0 MB to {cloud.Url} (tenant tenant-7).\n  entities: 3 local\n  relations: 1 local\n");
+		await Assert.That(output).EndsWith("  projectGroups: 2 local\n  projectGroupMembers: 1 local\n  externalTrackerLinks: 1 local\n  themes: 1 local\n  canvasScripts: 1 local\n  backgroundImages: 1 local\n");
 		await Assert.That(output).DoesNotContain("cloud,");
 	}
 
@@ -271,7 +305,8 @@ public class CloudMigrateCommandTests
 	{
 		RequireFakeTools();
 		using var local = Local();
-		using var cloud = Cloud(LocalCounts with { Entities = 2, ContextTerms = 4 });
+		// A cloud host from before the tenant data gives no count for it.
+		using var cloud = Cloud(LocalCounts with { Entities = 2, ContextTerms = 4, Themes = null });
 		using var session = new Session(local.Url);
 		await session.SaveRemoteLoginAsync(cloud.Url);
 
@@ -279,7 +314,8 @@ public class CloudMigrateCommandTests
 
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(output).StartsWith($"Migrated 0.0 MB to {cloud.Url} (tenant tenant-7).\n  entities: 3 local, 2 cloud\n");
-		await Assert.That(output).EndsWith("Counts differ for: entities, contextTerms.\n");
+		await Assert.That(output).Contains("  themes: 1 local, 0 cloud\n");
+		await Assert.That(output).EndsWith("Counts differ for: entities, contextTerms, themes.\n");
 	}
 
 	[Test]
@@ -347,9 +383,9 @@ public class CloudMigrateCommandTests
 			var exit = CliApp.Run(["cloud", "migrate", "--json"], stdout, stderr, boundFolder, env);
 
 			await Assert.That(exit).IsEqualTo(0);
-			await Assert.That(stderr.ToString()).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nSending the data to the cloud\n");
+			await Assert.That(stderr.ToString()).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nChecking the cloud service\nSending the data to the cloud\n");
 			await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
-			await Assert.That(cloud.Calls.Single().Tenant).IsNull();
+			await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
 		}
 		finally
 		{

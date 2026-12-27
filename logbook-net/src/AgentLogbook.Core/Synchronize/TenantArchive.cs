@@ -26,7 +26,9 @@ public sealed record ArchiveTheme(
 	double SurfaceOpacity,
 	int SurfaceBlurPx,
 	string CreatedAt,
-	string UpdatedAt);
+	string UpdatedAt,
+	string BackgroundImageFit = "cover",
+	string? BackgroundImageCropJson = null);
 
 /// <summary>One canvas script. The source is a <c>.ts</c> file in the archive.</summary>
 public sealed record ArchiveCanvasScript(string Id, string Name, string Slug, string Description, string SourceTs, bool IsSystem, string CreatedAt, string UpdatedAt);
@@ -127,7 +129,7 @@ public static class TenantArchive
 		var themes = new JsonArray();
 		foreach (var theme in tenant.Themes.OrderBy(item => item.Id, StringComparer.Ordinal))
 		{
-			themes.Add((JsonNode)new JsonObject
+			var themeNode = new JsonObject
 			{
 				["id"] = theme.Id, ["name"] = theme.Name, ["slug"] = theme.Slug, ["baseMode"] = theme.BaseMode, ["isSystem"] = theme.IsSystem, ["isActive"] = theme.IsActive,
 				["tokens"] = ParseJson(theme.TokensJson, $"theme {theme.Slug} tokens"), ["backgroundMode"] = theme.BackgroundMode,
@@ -135,7 +137,20 @@ public static class TenantArchive
 				["canvasScriptParams"] = ParseJson(theme.CanvasScriptParamsJson, $"theme {theme.Slug} canvas script parameters"),
 				["backgroundOpacity"] = theme.BackgroundOpacity, ["backgroundBlurPx"] = theme.BackgroundBlurPx, ["surfaceOpacity"] = theme.SurfaceOpacity,
 				["surfaceBlurPx"] = theme.SurfaceBlurPx, ["createdAt"] = theme.CreatedAt, ["updatedAt"] = theme.UpdatedAt,
-			});
+			};
+
+			// Written only when set, so that a reader without these members still accepts an archive that does not use them.
+			if (theme.BackgroundImageFit != "cover")
+			{
+				themeNode["backgroundImageFit"] = theme.BackgroundImageFit;
+			}
+
+			if (theme.BackgroundImageCropJson is { } crop)
+			{
+				themeNode["backgroundImageCrop"] = ParseJson(crop, $"theme {theme.Slug} background image crop");
+			}
+
+			themes.Add((JsonNode)themeNode);
 		}
 
 		var groupIconsById = tenant.ProjectGroupCustomIcons.ToDictionary(item => item.GroupId, StringComparer.Ordinal);
@@ -272,7 +287,8 @@ public static class TenantArchive
 			Text(item, "id"), Text(item, "name"), Text(item, "slug"), Text(item, "baseMode"), item!["isSystem"]!.GetValue<bool>(), item["isActive"]!.GetValue<bool>(),
 			item["tokens"]!.ToJsonString(), Text(item, "backgroundMode"), item["backgroundImageId"]?.GetValue<string>(), item["canvasScriptId"]?.GetValue<string>(),
 			item["canvasScriptParams"]!.ToJsonString(), item["backgroundOpacity"]!.GetValue<double>(), item["backgroundBlurPx"]!.GetValue<int>(),
-			item["surfaceOpacity"]!.GetValue<double>(), item["surfaceBlurPx"]!.GetValue<int>(), Text(item, "createdAt"), Text(item, "updatedAt"))).ToList();
+			item["surfaceOpacity"]!.GetValue<double>(), item["surfaceBlurPx"]!.GetValue<int>(), Text(item, "createdAt"), Text(item, "updatedAt"),
+			item["backgroundImageFit"]?.GetValue<string>() ?? "cover", item["backgroundImageCrop"]?.ToJsonString())).ToList();
 		var chains = index["chains"]!;
 		var tenant = new TenantArchiveContent(
 			themes,
