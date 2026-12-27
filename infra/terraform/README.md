@@ -283,17 +283,10 @@ repository deploys the Arcmantle instance through
 
 ## Isolated agent_logbook Database
 
-Set `agent_logbook_database_enabled = true` to add a new empty `agent_logbook`
-database on the same PostgreSQL server, and new runtime and migration identities
-(`agent-logbook-db-runtime`, `agent-logbook-db-migration`). The setup identity is
-reused. The PostgreSQL roles `agent_logbook_owner`, `agent_logbook_runtime`, and
-`agent_logbook_migration` are created by the API setup, not by Terraform. The
-outputs `agent_logbook_database` and `agent_logbook_setup_config` give the names
-and the setup settings for the later cutover change.
-
-The switch does not change the old `logbook` database or the container app. A
-later approved change must attach the new identities and switch the app settings.
-Review the saved plan: it must add only the new database and two identities.
+[modules/logbook-backend](modules/logbook-backend) creates and targets the
+`agent_logbook` database directly by default, using the PostgreSQL roles
+`agent_logbook_owner`, `agent_logbook_runtime`, and `agent_logbook_migration`.
+Set `database_name` only when attaching to a legacy database name.
 `logbook-net/tests/verify-database-roles.ts` checks the role boundaries and row
 level security on a throwaway PostgreSQL server.
 

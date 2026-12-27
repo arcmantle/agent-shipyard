@@ -41,9 +41,9 @@ run "new_backend" {
       one(azurerm_postgresql_flexible_server.logbook.authentication).active_directory_auth_enabled &&
       !one(azurerm_postgresql_flexible_server.logbook.authentication).password_auth_enabled &&
       one(azurerm_postgresql_flexible_server.logbook.authentication).tenant_id == "00000000-0000-4000-8000-000000000002" &&
-      azurerm_postgresql_flexible_server_database.logbook.name == "logbook"
+      azurerm_postgresql_flexible_server_database.logbook.name == "agent_logbook"
     )
-    error_message = "PostgreSQL must be version 16 with Entra-only sign-in and the logbook database."
+    error_message = "PostgreSQL must be version 16 with Entra-only sign-in and the agent_logbook database."
   }
 
   assert {
@@ -94,9 +94,12 @@ run "new_backend" {
     condition = (
       toset([for item in azurerm_container_app.api.template[0].container[0].env : item.name]) == toset(["DATABASE_URL", "DATABASE_MANAGED_IDENTITY_CLIENT_ID", "ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "DATABASE_SETUP_CONFIG"]) &&
       alltrue([for item in azurerm_container_app.api.template[0].container[0].env : item.secret_name == null]) &&
-      length(azurerm_container_app.api.template[0].container[0].startup_probe) == 1
+      length(azurerm_container_app.api.template[0].container[0].startup_probe) == 1 &&
+      local.database_owner_role == "agent_logbook_owner" &&
+      local.database_roles.runtime == "agent_logbook_runtime" &&
+      local.database_roles.migration == "agent_logbook_migration"
     )
-    error_message = "The API must receive only identifiers and passwordless database settings, with a startup probe for database setup."
+    error_message = "The API must receive only identifiers and passwordless database settings for agent_logbook, with a startup probe for database setup."
   }
 
   assert {
@@ -178,92 +181,20 @@ run "existing_resources" {
   }
 }
 
-run "agent_logbook_database_is_off_by_default" {
-  command = plan
-
-  assert {
-    condition = (
-      length(azurerm_postgresql_flexible_server_database.agent_logbook) == 0 &&
-      length(azurerm_user_assigned_identity.agent_logbook) == 0 &&
-      output.agent_logbook_database == null &&
-      nonsensitive(output.agent_logbook_setup_config) == null
-    )
-    error_message = "Without the switch, the module must create no agent_logbook database and no extra identities."
-  }
-}
-
-run "agent_logbook_database" {
+run "custom_database_name" {
   command = plan
 
   variables {
-    agent_logbook_database_enabled = true
-    existing_database_identities = {
-      owner_role = "logbook_owner"
-      identities = {
-        setup     = { id = "/subscriptions/s/resourceGroups/g/providers/Microsoft.ManagedIdentity/userAssignedIdentities/logbook-db-setup", client_id = "00000000-0000-4000-8000-000000000011", principal_id = "00000000-0000-4000-8000-000000000021", role = "logbook-db-setup" }
-        runtime   = { id = "/subscriptions/s/resourceGroups/g/providers/Microsoft.ManagedIdentity/userAssignedIdentities/logbook-db-runtime", client_id = "00000000-0000-4000-8000-000000000012", principal_id = "00000000-0000-4000-8000-000000000022", role = "logbook_runtime" }
-        migration = { id = "/subscriptions/s/resourceGroups/g/providers/Microsoft.ManagedIdentity/userAssignedIdentities/logbook-db-migration", client_id = "00000000-0000-4000-8000-000000000013", principal_id = "00000000-0000-4000-8000-000000000023", role = "logbook_migration" }
-      }
-    }
-  }
-
-  assert {
-    condition = (
-      length(azurerm_postgresql_flexible_server_database.agent_logbook) == 1 &&
-      azurerm_postgresql_flexible_server_database.agent_logbook[0].name == "agent_logbook" &&
-      azurerm_postgresql_flexible_server_database.agent_logbook[0].charset == "UTF8" &&
-      azurerm_postgresql_flexible_server_database.agent_logbook[0].collation == "en_US.utf8"
-    )
-    error_message = "The module must create the empty agent_logbook database on the existing server."
-  }
-
-  assert {
-    condition = (
-      toset(keys(azurerm_user_assigned_identity.agent_logbook)) == toset(["runtime", "migration"]) &&
-      azurerm_user_assigned_identity.agent_logbook["runtime"].name == "agent-logbook-db-runtime" &&
-      azurerm_user_assigned_identity.agent_logbook["migration"].name == "agent-logbook-db-migration" &&
-      length(azurerm_user_assigned_identity.database) == 0
-    )
-    error_message = "The module must create only a new runtime identity and a new migration identity, and reuse the setup identity."
-  }
-
-  assert {
-    condition = (
-      output.agent_logbook_database.database == "agent_logbook" &&
-      output.agent_logbook_database.owner_role == "agent_logbook_owner" &&
-      output.agent_logbook_database.runtime == "agent_logbook_runtime" &&
-      output.agent_logbook_database.migration == "agent_logbook_migration"
-    )
-    error_message = "The roles must be agent_logbook_owner, agent_logbook_runtime, and agent_logbook_migration."
+    database_name = "logbook"
   }
 
   assert {
     condition = (
       azurerm_postgresql_flexible_server_database.logbook.name == "logbook" &&
-      azurerm_postgresql_flexible_server_active_directory_administrator.setup.object_id == "00000000-0000-4000-8000-000000000021" &&
-      azurerm_container_app.api.template[0].container[0].image == var.api_image &&
-      toset([for item in azurerm_container_app.api.template[0].container[0].env : item.name]) == toset(["DATABASE_URL", "DATABASE_MANAGED_IDENTITY_CLIENT_ID", "ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "DATABASE_SETUP_CONFIG"]) &&
-      one([for item in azurerm_container_app.api.template[0].container[0].env : item.value if item.name == "DATABASE_MANAGED_IDENTITY_CLIENT_ID"]) == "00000000-0000-4000-8000-000000000012" &&
-      one(azurerm_container_app.api.identity).identity_ids == toset([for kind in ["setup", "runtime", "migration"] : "/subscriptions/s/resourceGroups/g/providers/Microsoft.ManagedIdentity/userAssignedIdentities/logbook-db-${kind}"])
+      local.database_owner_role == "logbook_owner" &&
+      local.database_roles.runtime == "logbook_runtime" &&
+      local.database_roles.migration == "logbook_migration"
     )
-    error_message = "The old logbook database, its setup administrator, and the container app identities and settings must not change."
-  }
-}
-
-run "agent_logbook_database_with_new_identities" {
-  command = plan
-
-  variables {
-    agent_logbook_database_enabled = true
-  }
-
-  assert {
-    condition = (
-      length(azurerm_user_assigned_identity.database) == 3 &&
-      length(azurerm_user_assigned_identity.agent_logbook) == 2 &&
-      length(azurerm_postgresql_flexible_server_database.agent_logbook) == 1 &&
-      azurerm_postgresql_flexible_server_database.logbook.name == "logbook"
-    )
-    error_message = "A new backend must keep the three old identities and the logbook database, and add two identities and the agent_logbook database."
+    error_message = "Setting database_name must override the database and default role names."
   }
 }
