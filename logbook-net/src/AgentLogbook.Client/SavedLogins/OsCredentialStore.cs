@@ -108,7 +108,41 @@ public sealed partial class OsCredentialStore : ICredentialStore
 		}
 
 		var text = result.Stdout;
-		return text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2] : text.EndsWith('\n') ? text[..^1] : text;
+		text = text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2] : text.EndsWith('\n') ? text[..^1] : text;
+		return platform == OsPlatform.MacOs ? DecodeMacOsSecret(text) : text;
+	}
+
+	/// <summary>
+	/// macOS <c>security find-generic-password -w</c> hex-encodes any secret containing a byte outside printable ASCII (such as JSON newlines).
+	/// Decode lowercase even-length hex only when its decoded bytes actually contain a byte outside <c>0x20..0x7E</c>, so literal hex secrets stay untouched.
+	/// </summary>
+	internal static string DecodeMacOsSecret(string text)
+	{
+		if (text.Length == 0 || (text.Length & 1) != 0)
+		{
+			return text;
+		}
+
+		foreach (var ch in text)
+		{
+			if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')))
+			{
+				return text;
+			}
+		}
+
+		var bytes = Convert.FromHexString(text);
+		var requiresHexEncoding = false;
+		foreach (var b in bytes)
+		{
+			if (b < 0x20 || b > 0x7E)
+			{
+				requiresHexEncoding = true;
+				break;
+			}
+		}
+
+		return requiresHexEncoding ? Encoding.UTF8.GetString(bytes) : text;
 	}
 
 	public async Task DeleteAsync(string service, string account, CancellationToken cancellationToken = default)

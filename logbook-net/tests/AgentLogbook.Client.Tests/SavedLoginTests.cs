@@ -414,6 +414,17 @@ public class SavedLoginTests
 	}
 
 	[Test]
+	public async Task MacOs_hex_decoding_restores_multiline_secrets_and_leaves_plain_hex_untouched()
+	{
+		const string MultilineJson = "{\n  \"accessToken\": \"tok\"\n}";
+		var hex = Convert.ToHexStringLower(System.Text.Encoding.UTF8.GetBytes(MultilineJson));
+
+		await Assert.That(OsCredentialStore.DecodeMacOsSecret(hex)).IsEqualTo(MultilineJson);
+		await Assert.That(OsCredentialStore.DecodeMacOsSecret("7b2261227d")).IsEqualTo("7b2261227d");
+		await Assert.That(OsCredentialStore.DecodeMacOsSecret("{\"a\":1}")).IsEqualTo("{\"a\":1}");
+	}
+
+	[Test]
 	public async Task The_Linux_credential_branch_stores_reads_and_clears_through_secret_tool()
 	{
 		if (!FakeCredentialTools.IsSupported)
