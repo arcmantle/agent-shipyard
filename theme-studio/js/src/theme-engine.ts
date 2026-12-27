@@ -1,3 +1,4 @@
+import { backgroundModeUsesCanvas, backgroundModeUsesImage } from "./backgrounds.js";
 import { createHttpThemeApiClient } from "./theme-api.js";
 import type {
 	FrostedSurfaceMetrics,
@@ -332,8 +333,8 @@ export function computeFrostedSurfaceMetrics(
 	resolvedTokens: Record<string, string>
 ): FrostedSurfaceMetrics {
 	const hasBackdrop =
-		(theme.backgroundMode === "image" && Boolean(theme.backgroundImageUrl)) ||
-		(theme.backgroundMode === "canvas" && Boolean(theme.canvasScriptSource));
+		(backgroundModeUsesImage(theme.backgroundMode) && Boolean(theme.backgroundImageUrl)) ||
+		(backgroundModeUsesCanvas(theme.backgroundMode) && Boolean(theme.canvasScriptSource));
 
 	const surfacePct = Math.round(Math.min(1, Math.max(0.35, theme.surfaceOpacity ?? 0.86)) * 100);
 	const canvasPct = Math.max(8, Math.min(45, Math.round((surfacePct - 35) * 0.55)));

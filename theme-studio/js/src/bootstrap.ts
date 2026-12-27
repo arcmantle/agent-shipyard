@@ -142,8 +142,10 @@ export function applyPrePaintTheme(options: PrePaintBootstrapOptions = {}): PreP
 
 		const hasBackdrop = Boolean(
 			cached &&
-				((cached.backgroundMode === "image" && cached.backgroundImageUrl) ||
-					(cached.backgroundMode === "canvas" && cached.canvasScriptSource))
+				(((cached.backgroundMode === "image" || cached.backgroundMode === "image-canvas") &&
+					cached.backgroundImageUrl) ||
+					((cached.backgroundMode === "canvas" || cached.backgroundMode === "image-canvas") &&
+						cached.canvasScriptSource))
 		);
 		const surfaceOpacity = cached && typeof cached.surfaceOpacity === "number" ? cached.surfaceOpacity : 0.86;
 		const surfaceBlurPx = cached && typeof cached.surfaceBlurPx === "number" ? cached.surfaceBlurPx : 14;
@@ -320,8 +322,8 @@ export function createPrePaintBootstrapScript(options: PrePaintBootstrapScriptOp
 
 		var hasBackdrop = Boolean(
 			cached && (
-				(cached.backgroundMode === "image" && cached.backgroundImageUrl) ||
-				(cached.backgroundMode === "canvas" && cached.canvasScriptSource)
+				((cached.backgroundMode === "image" || cached.backgroundMode === "image-canvas") && cached.backgroundImageUrl) ||
+				((cached.backgroundMode === "canvas" || cached.backgroundMode === "image-canvas") && cached.canvasScriptSource)
 			)
 		);
 		var surfaceOpacity = cached && typeof cached.surfaceOpacity === "number" ? cached.surfaceOpacity : 0.86;

@@ -60,6 +60,16 @@ public static class ThemeSchema
 			ON theme_studio_canvas_scripts (owner_id, is_system DESC, name ASC);
 		""";
 
+	/// <summary>
+	/// Adds the background image fit and crop columns to tables created by <see cref="CreateSchemaSql"/>. Idempotent.
+	/// Kept separate so that hosts with their own migration ledger can apply it as a new step.
+	/// </summary>
+	public const string ImageLayoutSchemaSql = """
+		ALTER TABLE theme_studio_themes
+			ADD COLUMN IF NOT EXISTS background_image_fit text NOT NULL DEFAULT 'cover',
+			ADD COLUMN IF NOT EXISTS background_image_crop_json jsonb;
+		""";
+
 	/// <summary>Creates the Theme Studio PostgreSQL tables and indexes idempotently under an advisory transaction lock.</summary>
 	public static async Task EnsureSchemaAsync(NpgsqlDataSource source, CancellationToken cancellationToken = default)
 	{
@@ -75,7 +85,7 @@ public static class ThemeSchema
 			await advisoryLock.ExecuteNonQueryAsync(cancellationToken);
 		}
 
-		await using (var command = new NpgsqlCommand(CreateSchemaSql, connection, transaction))
+		await using (var command = new NpgsqlCommand(CreateSchemaSql + "\n" + ImageLayoutSchemaSql, connection, transaction))
 		{
 			await command.ExecuteNonQueryAsync(cancellationToken);
 		}

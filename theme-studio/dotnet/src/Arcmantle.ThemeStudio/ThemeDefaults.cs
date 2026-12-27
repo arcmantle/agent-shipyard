@@ -53,6 +53,7 @@ public sealed class ThemeDefaultsOptions
 public static partial class ThemeDefaults
 {
 	public const string DefaultDarkThemeName = "Default Dark";
+	private const double MinBackgroundCropSize = 0.05;
 	public const string DefaultLightThemeName = "Default Light";
 
 	public const string DefaultCanvasScriptSlug = "constellation-mesh";
@@ -384,7 +385,7 @@ public static partial class ThemeDefaults
 				TokensJson: tokensJson,
 				BackgroundMode: backgroundMode,
 				BackgroundImageId: null,
-				CanvasScriptId: backgroundMode == "canvas" ? resolvedScriptId : null,
+				CanvasScriptId: backgroundMode is "canvas" or "image-canvas" ? resolvedScriptId : null,
 				BackgroundOpacity: ClampBackgroundOpacity(preset.BackgroundOpacity),
 				BackgroundBlurPx: ClampBackgroundBlurPx(preset.BackgroundBlurPx),
 				SurfaceOpacity: ClampSurfaceOpacity(preset.SurfaceOpacity),
@@ -605,8 +606,78 @@ public static partial class ThemeDefaults
 		{
 			"image" => "image",
 			"canvas" => "canvas",
+			"image-canvas" => "image-canvas",
 			_ => "none",
 		};
+
+	public static string SanitizeBackgroundImageFit(string? fit) =>
+		(fit ?? "cover").Trim().ToLowerInvariant() switch
+		{
+			"contain" => "contain",
+			"stretch" => "stretch",
+			"center" => "center",
+			"tile" => "tile",
+			_ => "cover",
+		};
+
+	/// <summary>Clamps a crop into the image bounds and returns its JSON, or null when there is nothing to crop.</summary>
+	public static string? SerializeBackgroundImageCrop(BackgroundImageCrop? crop)
+	{
+		if (crop is null
+			|| !double.IsFinite(crop.X) || !double.IsFinite(crop.Y)
+			|| !double.IsFinite(crop.Width) || !double.IsFinite(crop.Height))
+		{
+			return null;
+		}
+
+		var width = Math.Round(Math.Clamp(crop.Width, MinBackgroundCropSize, 1), 4);
+		var height = Math.Round(Math.Clamp(crop.Height, MinBackgroundCropSize, 1), 4);
+		if (width >= 1 && height >= 1)
+		{
+			return null;
+		}
+
+		var x = Math.Round(Math.Clamp(crop.X, 0, 1 - width), 4);
+		var y = Math.Round(Math.Clamp(crop.Y, 0, 1 - height), 4);
+		return JsonSerializer.Serialize(new BackgroundImageCrop(x, y, width, height), JsonSerializerOptions.Web);
+	}
+
+	public static BackgroundImageCrop? ParseBackgroundImageCrop(string? json)
+	{
+		if (string.IsNullOrWhiteSpace(json))
+		{
+			return null;
+		}
+
+		try
+		{
+			return JsonSerializer.Deserialize<BackgroundImageCrop>(json, JsonSerializerOptions.Web);
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Resolves the stored image fit and crop for a theme update. A client that sends neither field
+	/// keeps the stored crop as long as the image stays the same.
+	/// </summary>
+	public static (string Fit, string? CropJson) ResolveBackgroundImageLayout(
+		ThemeUpsertInput input,
+		ThemeDefinitionRecord existing)
+	{
+		ArgumentNullException.ThrowIfNull(input);
+		ArgumentNullException.ThrowIfNull(existing);
+
+		var fit = input.BackgroundImageFit is null
+			? existing.BackgroundImageFit
+			: SanitizeBackgroundImageFit(input.BackgroundImageFit);
+		var keepCrop = input.BackgroundImageFit is null
+			&& input.BackgroundImageCrop is null
+			&& input.BackgroundImageId == existing.BackgroundImageId;
+		return (fit, keepCrop ? existing.BackgroundImageCropJson : SerializeBackgroundImageCrop(input.BackgroundImageCrop));
+	}
 
 	public static double ClampBackgroundOpacity(double value) =>
 		double.IsFinite(value) ? Math.Clamp(value, 0.05, 1.0) : 0.85;

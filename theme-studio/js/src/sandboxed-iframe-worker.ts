@@ -8,8 +8,9 @@ export const SANDBOX_TERMINATE_MESSAGE = "__theme_studio_sandbox_terminate__";
 /**
  * Static bridge script executed inside the opaque-origin sandboxed iframe.
  * Receives the transpiled worker source over a dedicated MessagePort, spawns a
- * `blob:null/...` Web Worker inside the opaque origin, and forwards messages
- * (including OffscreenCanvas transfer on `init`) between the host and worker.
+ * `blob:null/...` Web Worker inside the opaque origin, creates the `<canvas>`
+ * inside the iframe (keeping `OffscreenCanvas` in the same renderer process),
+ * and forwards messages between the host and worker.
  */
 export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
 (function () {
@@ -17,6 +18,17 @@ export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
 	var worker = null;
 	var blobUrl = null;
 	var port = null;
+	var canvas = null;
+
+	function styleFull(el) {
+		if (!el || !el.style) return;
+		el.style.margin = "0";
+		el.style.padding = "0";
+		el.style.width = "100%";
+		el.style.height = "100%";
+		el.style.overflow = "hidden";
+		el.style.background = "transparent";
+	}
 
 	function cleanup() {
 		if (worker) {
@@ -40,6 +52,20 @@ export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
 			} catch (_) {}
 			port = null;
 		}
+		if (canvas) {
+			try {
+				canvas.remove();
+			} catch (_) {}
+			canvas = null;
+		}
+	}
+
+	function reportError(message) {
+		if (!port) return;
+		port.postMessage({
+			type: "${SANDBOX_ERROR_MESSAGE}",
+			message: message
+		});
 	}
 
 	window.addEventListener("message", function (event) {
@@ -56,10 +82,7 @@ export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
 			blobUrl = URL.createObjectURL(blob);
 			worker = new Worker(blobUrl);
 		} catch (err) {
-			port.postMessage({
-				type: "${SANDBOX_ERROR_MESSAGE}",
-				message: err instanceof Error ? err.message : String(err)
-			});
+			reportError(err instanceof Error ? err.message : String(err));
 			cleanup();
 			return;
 		}
@@ -80,11 +103,7 @@ export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
 			if (typeof workerError.preventDefault === "function") {
 				workerError.preventDefault();
 			}
-			if (!port) return;
-			port.postMessage({
-				type: "${SANDBOX_ERROR_MESSAGE}",
-				message: (workerError && workerError.message) || "Canvas worker execution failed."
-			});
+			reportError((workerError && workerError.message) || "Canvas worker execution failed.");
 		};
 
 		port.onmessage = function (portEvent) {
@@ -95,8 +114,30 @@ export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
 				return;
 			}
 			if (!worker) return;
-			if (msg.type === "init" && msg.canvas) {
-				worker.postMessage(msg, [msg.canvas]);
+			if (msg.type === "init") {
+				if (msg.canvas) {
+					worker.postMessage(msg, [msg.canvas]);
+					return;
+				}
+				try {
+					styleFull(document.documentElement);
+					styleFull(document.body);
+					canvas = document.createElement("canvas");
+					styleFull(canvas);
+					canvas.style.display = "block";
+					document.body.appendChild(canvas);
+					if (typeof canvas.transferControlToOffscreen !== "function") {
+						reportError("OffscreenCanvas is not supported in this browser.");
+						cleanup();
+						return;
+					}
+					var offscreen = canvas.transferControlToOffscreen();
+					msg.canvas = offscreen;
+					worker.postMessage(msg, [offscreen]);
+				} catch (err) {
+					reportError(err instanceof Error ? err.message : String(err));
+					cleanup();
+				}
 			} else {
 				worker.postMessage(msg);
 			}
@@ -112,7 +153,7 @@ export const SANDBOX_IFRAME_SCRIPT_SOURCE = `"use strict";
  * instead of `'unsafe-inline'`, or serve `SANDBOX_IFRAME_HTML` at a dedicated
  * same-origin URL via `sandboxUrl`.
  */
-export const SANDBOX_IFRAME_SCRIPT_SHA256 = "'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='";
+export const SANDBOX_IFRAME_SCRIPT_SHA256 = "'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='";
 
 /**
  * Static HTML document loaded inside `<iframe sandbox="allow-scripts">` to
@@ -128,10 +169,16 @@ export interface SandboxedIframeWorkerOptions {
 	 */
 	sandboxUrl?: string;
 	/**
-	 * Optional DOM node where the hidden sandbox iframe is appended.
+	 * Optional DOM node where the sandbox iframe is appended.
 	 * Defaults to `document.body ?? document.documentElement`.
 	 */
 	mountTarget?: Node;
+	/**
+	 * When true, styles the iframe to fill `mountTarget` with a transparent background
+	 * so the `<canvas>` can live inside the sandboxed iframe in the same renderer process
+	 * as the Web Worker.
+	 */
+	embedCanvas?: boolean;
 	/**
 	 * Maximum time in milliseconds to wait for the sandbox iframe ready handshake
 	 * before reporting an error. Defaults to `3000`.
@@ -161,8 +208,9 @@ export class SandboxedIframeWorker implements CanvasWorkerLike {
 		this.iframe.setAttribute("sandbox", "allow-scripts");
 		this.iframe.setAttribute("aria-hidden", "true");
 		this.iframe.setAttribute("tabindex", "-1");
-		this.iframe.style.cssText =
-			"display:none;width:0;height:0;border:0;position:absolute;pointer-events:none;";
+		this.iframe.style.cssText = options.embedCanvas
+			? "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;pointer-events:none;background:transparent;color-scheme:light;"
+			: "display:none;width:0;height:0;border:0;position:absolute;pointer-events:none;";
 
 		if (options.sandboxUrl) {
 			this.iframe.src = options.sandboxUrl;

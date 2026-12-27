@@ -15,7 +15,7 @@ public sealed class SqliteThemeStore(
 		id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json,
 		background_mode, background_image_id, canvas_script_id,
 		background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-		created_at, updated_at, canvas_script_params_json
+		created_at, updated_at, canvas_script_params_json, background_image_fit, background_image_crop_json
 		""";
 
 	private const int MaxSeededOwnerCacheSize = 4096;
@@ -252,7 +252,9 @@ public sealed class SqliteThemeStore(
 			SurfaceBlurPx: ThemeDefaults.ClampSurfaceBlurPx(input.SurfaceBlurPx),
 			CreatedAt: now,
 			UpdatedAt: now,
-			CanvasScriptParamsJson: canvasScriptParamsJson);
+			CanvasScriptParamsJson: canvasScriptParamsJson,
+			BackgroundImageFit: ThemeDefaults.SanitizeBackgroundImageFit(input.BackgroundImageFit),
+			BackgroundImageCropJson: ThemeDefaults.SerializeBackgroundImageCrop(input.BackgroundImageCrop));
 
 		await InsertThemeAsync(connection, transaction, theme, ignoreConflict: false, cancellationToken);
 
@@ -302,6 +304,7 @@ public sealed class SqliteThemeStore(
 		var canvasScriptParamsJson = input.CanvasScriptParams is not null
 			? JsonSerializer.Serialize(ThemeDefaults.SanitizeCanvasScriptParams(input.CanvasScriptParams))
 			: (input.CanvasScriptId == existing.CanvasScriptId ? existing.CanvasScriptParamsJson : "{}");
+		var (backgroundImageFit, backgroundImageCropJson) = ThemeDefaults.ResolveBackgroundImageLayout(input, existing);
 
 		ThemeDefinitionRecord? updated = null;
 		await using (var command = new SqliteCommand($"""
@@ -317,7 +320,9 @@ public sealed class SqliteThemeStore(
 				surface_opacity = @surfaceOpacity,
 				surface_blur_px = @surfaceBlurPx,
 				updated_at = @updatedAt,
-				canvas_script_params_json = @canvasScriptParamsJson
+				canvas_script_params_json = @canvasScriptParamsJson,
+				background_image_fit = @backgroundImageFit,
+				background_image_crop_json = @backgroundImageCropJson
 			WHERE owner_id = @ownerId AND id = @id
 			RETURNING {ThemeColumnsSql}
 			""", connection, transaction))
@@ -336,6 +341,8 @@ public sealed class SqliteThemeStore(
 			command.Parameters.AddWithValue("@surfaceBlurPx", surfaceBlurPx);
 			command.Parameters.AddWithValue("@updatedAt", FormatTimestamp(now));
 			command.Parameters.AddWithValue("@canvasScriptParamsJson", canvasScriptParamsJson);
+			command.Parameters.AddWithValue("@backgroundImageFit", backgroundImageFit);
+			command.Parameters.AddWithValue("@backgroundImageCropJson", (object?)backgroundImageCropJson ?? DBNull.Value);
 
 			await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 			if (await reader.ReadAsync(cancellationToken))
@@ -548,7 +555,8 @@ public sealed class SqliteThemeStore(
 		await using (var clearRefs = new SqliteCommand("""
 			UPDATE theme_studio_themes
 			SET background_image_id = NULL,
-				background_mode = CASE WHEN background_mode = 'image' THEN 'none' ELSE background_mode END,
+				background_image_crop_json = NULL,
+				background_mode = CASE background_mode WHEN 'image' THEN 'none' WHEN 'image-canvas' THEN 'canvas' ELSE background_mode END,
 				updated_at = @updatedAt
 			WHERE owner_id = @ownerId AND background_image_id = @id
 			""", connection, transaction))
@@ -760,7 +768,7 @@ public sealed class SqliteThemeStore(
 			UPDATE theme_studio_themes
 			SET canvas_script_id = NULL,
 				canvas_script_params_json = '{}',
-				background_mode = CASE WHEN background_mode = 'canvas' THEN 'none' ELSE background_mode END,
+				background_mode = CASE background_mode WHEN 'canvas' THEN 'none' WHEN 'image-canvas' THEN 'image' ELSE background_mode END,
 				updated_at = @updatedAt
 			WHERE owner_id = @ownerId AND canvas_script_id = @id
 			""", connection, transaction))
@@ -814,12 +822,12 @@ public sealed class SqliteThemeStore(
 					id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json,
 					background_mode, background_image_id, canvas_script_id,
 					background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-					created_at, updated_at, canvas_script_params_json)
+					created_at, updated_at, canvas_script_params_json, background_image_fit, background_image_crop_json)
 				VALUES (
 					@id, @ownerId, @name, @slug, @baseMode, @isSystem, @isActive, @tokensJson,
 					@backgroundMode, @backgroundImageId, @canvasScriptId,
 					@backgroundOpacity, @backgroundBlurPx, @surfaceOpacity, @surfaceBlurPx,
-					@createdAt, @updatedAt, @canvasScriptParamsJson)
+					@createdAt, @updatedAt, @canvasScriptParamsJson, @backgroundImageFit, @backgroundImageCropJson)
 				ON CONFLICT (owner_id, slug) DO NOTHING
 				"""
 			: """
@@ -827,15 +835,17 @@ public sealed class SqliteThemeStore(
 					id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json,
 					background_mode, background_image_id, canvas_script_id,
 					background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-					created_at, updated_at, canvas_script_params_json)
+					created_at, updated_at, canvas_script_params_json, background_image_fit, background_image_crop_json)
 				VALUES (
 					@id, @ownerId, @name, @slug, @baseMode, @isSystem, @isActive, @tokensJson,
 					@backgroundMode, @backgroundImageId, @canvasScriptId,
 					@backgroundOpacity, @backgroundBlurPx, @surfaceOpacity, @surfaceBlurPx,
-					@createdAt, @updatedAt, @canvasScriptParamsJson)
+					@createdAt, @updatedAt, @canvasScriptParamsJson, @backgroundImageFit, @backgroundImageCropJson)
 				""";
 
 		await using var insert = new SqliteCommand(sql, connection, transaction);
+		insert.Parameters.AddWithValue("@backgroundImageFit", theme.BackgroundImageFit);
+		insert.Parameters.AddWithValue("@backgroundImageCropJson", (object?)theme.BackgroundImageCropJson ?? DBNull.Value);
 		insert.Parameters.AddWithValue("@id", FormatGuid(theme.Id));
 		insert.Parameters.AddWithValue("@ownerId", theme.OwnerId);
 		insert.Parameters.AddWithValue("@name", theme.Name);
@@ -948,7 +958,9 @@ public sealed class SqliteThemeStore(
 			SurfaceBlurPx: reader.GetInt32(14),
 			CreatedAt: ParseTimestamp(reader.GetString(15)),
 			UpdatedAt: ParseTimestamp(reader.GetString(16)),
-			CanvasScriptParamsJson: reader.IsDBNull(17) ? "{}" : reader.GetString(17));
+			CanvasScriptParamsJson: reader.IsDBNull(17) ? "{}" : reader.GetString(17),
+			BackgroundImageFit: reader.GetString(18),
+			BackgroundImageCropJson: reader.IsDBNull(19) ? null : reader.GetString(19));
 
 	private static BackgroundAssetRecord ReadBackground(SqliteDataReader reader, bool includeData = false) =>
 		new(

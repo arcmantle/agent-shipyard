@@ -153,7 +153,9 @@ public sealed class InMemoryThemeStore(TimeProvider? clock = null, ThemeDefaults
 				SurfaceBlurPx: ThemeDefaults.ClampSurfaceBlurPx(input.SurfaceBlurPx),
 				CreatedAt: now,
 				UpdatedAt: now,
-				CanvasScriptParamsJson: JsonSerializer.Serialize(ThemeDefaults.SanitizeCanvasScriptParams(input.CanvasScriptParams)));
+				CanvasScriptParamsJson: JsonSerializer.Serialize(ThemeDefaults.SanitizeCanvasScriptParams(input.CanvasScriptParams)),
+				BackgroundImageFit: ThemeDefaults.SanitizeBackgroundImageFit(input.BackgroundImageFit),
+				BackgroundImageCropJson: ThemeDefaults.SerializeBackgroundImageCrop(input.BackgroundImageCrop));
 			themes[id] = record;
 			return Task.FromResult(record);
 		}
@@ -174,9 +176,12 @@ public sealed class InMemoryThemeStore(TimeProvider? clock = null, ThemeDefaults
 			var canvasScriptParamsJson = input.CanvasScriptParams is not null
 				? JsonSerializer.Serialize(ThemeDefaults.SanitizeCanvasScriptParams(input.CanvasScriptParams))
 				: (input.CanvasScriptId == existing.CanvasScriptId ? existing.CanvasScriptParamsJson : "{}");
+			var (backgroundImageFit, backgroundImageCropJson) = ThemeDefaults.ResolveBackgroundImageLayout(input, existing);
 
 			var updated = existing with
 			{
+				BackgroundImageFit = backgroundImageFit,
+				BackgroundImageCropJson = backgroundImageCropJson,
 				Name = string.IsNullOrWhiteSpace(input.Name) ? existing.Name : input.Name.Trim(),
 				BaseMode = ThemeDefaults.SanitizeBaseMode(input.BaseMode),
 				TokensJson = JsonSerializer.Serialize(ThemeDefaults.SanitizeTokens(input.Tokens)),
@@ -310,7 +315,13 @@ public sealed class InMemoryThemeStore(TimeProvider? clock = null, ThemeDefaults
 					themes[key] = theme with
 					{
 						BackgroundImageId = null,
-						BackgroundMode = string.Equals(theme.BackgroundMode, "image", StringComparison.Ordinal) ? "none" : theme.BackgroundMode,
+						BackgroundImageCropJson = null,
+						BackgroundMode = theme.BackgroundMode switch
+						{
+							"image" => "none",
+							"image-canvas" => "canvas",
+							var mode => mode,
+						},
 						UpdatedAt = now,
 					};
 				}
@@ -451,7 +462,12 @@ public sealed class InMemoryThemeStore(TimeProvider? clock = null, ThemeDefaults
 					{
 						CanvasScriptId = null,
 						CanvasScriptParamsJson = "{}",
-						BackgroundMode = string.Equals(theme.BackgroundMode, "canvas", StringComparison.Ordinal) ? "none" : theme.BackgroundMode,
+						BackgroundMode = theme.BackgroundMode switch
+						{
+							"canvas" => "none",
+							"image-canvas" => "image",
+							var mode => mode,
+						},
 						UpdatedAt = now,
 					};
 				}

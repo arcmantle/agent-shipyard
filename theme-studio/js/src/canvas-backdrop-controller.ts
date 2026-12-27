@@ -1,3 +1,4 @@
+import { backgroundModeUsesCanvas } from "./backgrounds.js";
 import type { CanvasParameterEntry } from "./canvas-parameters.js";
 import { buildCanvasWorkerSource, scriptUsesThree } from "./canvas-worker-source.js";
 import { createSandboxedIframeWorker } from "./sandboxed-iframe-worker.js";
@@ -326,7 +327,7 @@ export class CanvasBackdropController {
 		if (this._previewScriptSource !== null) {
 			return this._previewScriptSource;
 		}
-		if (this._theme?.backgroundMode === "canvas" && this._theme.canvasScriptSource) {
+		if (backgroundModeUsesCanvas(this._theme?.backgroundMode) && this._theme?.canvasScriptSource) {
 			return this._theme.canvasScriptSource;
 		}
 		return null;
@@ -564,38 +565,51 @@ export class CanvasBackdropController {
 			return;
 		}
 
-		const canvas = this.mountFreshCanvas();
-		if (!canvas) {
-			return;
-		}
-
-		if (typeof canvas.transferControlToOffscreen !== "function") {
-			this.failedSignature = sourceTs;
-			this.reportError(new Error("OffscreenCanvas is not supported in this browser."));
-			return;
-		}
-
-		let offscreen: OffscreenCanvas;
-		try {
-			offscreen = canvas.transferControlToOffscreen();
-		} catch (error) {
-			this.failedSignature = sourceTs;
-			this.reportError(error);
-			return;
-		}
-
+		let offscreen: OffscreenCanvas | null = null;
 		let created: { worker: CanvasWorkerLike; revokeUrl?: () => void };
-		try {
-			created = this._workerFactory
-				? this._workerFactory(workerSource)
-				: createSandboxedIframeWorker(
-						workerSource,
-						this._sandboxUrl ? { sandboxUrl: this._sandboxUrl } : undefined
-					);
-		} catch (error) {
-			this.failedSignature = sourceTs;
-			this.reportError(error);
-			return;
+		if (this._workerFactory) {
+			const canvas = this.mountFreshCanvas();
+			if (!canvas) {
+				return;
+			}
+
+			if (typeof canvas.transferControlToOffscreen !== "function") {
+				this.failedSignature = sourceTs;
+				this.reportError(new Error("OffscreenCanvas is not supported in this browser."));
+				return;
+			}
+
+			try {
+				offscreen = canvas.transferControlToOffscreen();
+			} catch (error) {
+				this.failedSignature = sourceTs;
+				this.reportError(error);
+				return;
+			}
+
+			try {
+				created = this._workerFactory(workerSource);
+			} catch (error) {
+				this.failedSignature = sourceTs;
+				this.reportError(error);
+				return;
+			}
+		} else {
+			if (!this.container) {
+				return;
+			}
+			this.container.replaceChildren();
+			try {
+				created = createSandboxedIframeWorker(workerSource, {
+					...(this._sandboxUrl ? { sandboxUrl: this._sandboxUrl } : {}),
+					mountTarget: this.container,
+					embedCanvas: true
+				});
+			} catch (error) {
+				this.failedSignature = sourceTs;
+				this.reportError(error);
+				return;
+			}
 		}
 
 		const worker = created.worker;
@@ -693,23 +707,25 @@ export class CanvasBackdropController {
 		this.lastThemeSignature = JSON.stringify(themeInfo);
 		const params = this.effectiveParams;
 		this.lastParamsSignature = JSON.stringify(params);
-		worker.postMessage(
-			{
-				type: "init",
-				canvas: offscreen,
-				width: window.innerWidth,
-				height: window.innerHeight,
-				dpr: Math.min(window.devicePixelRatio || 1, 2),
-				theme: themeInfo,
-				params,
-				pointer: this.pointer,
-				reducedMotion: this.prefersReducedMotion,
-				hidden: document.hidden,
-				initialTime: saved?.time ?? 0,
-				savedState: saved?.state ?? null
-			},
-			[offscreen]
-		);
+		const initPayload = {
+			type: "init",
+			...(offscreen ? { canvas: offscreen } : {}),
+			width: window.innerWidth,
+			height: window.innerHeight,
+			dpr: Math.min(window.devicePixelRatio || 1, 2),
+			theme: themeInfo,
+			params,
+			pointer: this.pointer,
+			reducedMotion: this.prefersReducedMotion,
+			hidden: document.hidden,
+			initialTime: saved?.time ?? 0,
+			savedState: saved?.state ?? null
+		};
+		if (offscreen) {
+			worker.postMessage(initPayload, [offscreen]);
+		} else {
+			worker.postMessage(initPayload);
+		}
 	}
 
 	protected persistCurrentState(force: boolean): void {

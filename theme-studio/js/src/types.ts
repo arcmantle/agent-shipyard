@@ -1,6 +1,15 @@
 export type ThemeBaseMode = "dark" | "light";
 export type ThemeModePreference = "system" | ThemeBaseMode;
-export type ThemeBackgroundMode = "none" | "image" | "canvas";
+export type ThemeBackgroundMode = "none" | "image" | "canvas" | "image-canvas";
+export type ThemeBackgroundImageFit = "cover" | "contain" | "stretch" | "center" | "tile";
+
+/** Visible part of a background image, as fractions (0 to 1) of the source image. */
+export interface ThemeBackgroundImageCrop {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
 export type CanvasParamValue = boolean | number | string;
 export type CanvasParamValues = Record<string, CanvasParamValue>;
 export type CanvasContextType = "2d" | "webgl2" | "webgpu";
@@ -70,6 +79,8 @@ export interface ThemeItem {
 	backgroundMode: ThemeBackgroundMode;
 	backgroundImageId: string | null;
 	backgroundImageUrl: string | null;
+	backgroundImageFit?: ThemeBackgroundImageFit;
+	backgroundImageCrop?: ThemeBackgroundImageCrop | null;
 	canvasScriptId: string | null;
 	canvasScriptName: string | null;
 	canvasScriptSource: string | null;
@@ -87,6 +98,8 @@ export interface UpsertThemePayload {
 	tokens: Record<string, string>;
 	backgroundMode: ThemeBackgroundMode;
 	backgroundImageId: string | null;
+	backgroundImageFit?: ThemeBackgroundImageFit;
+	backgroundImageCrop?: ThemeBackgroundImageCrop | null;
 	canvasScriptId: string | null;
 	canvasScriptParams?: CanvasParamValues;
 	backgroundOpacity: number;

@@ -89,7 +89,37 @@ public static class SqliteThemeSchema
 			await command.ExecuteNonQueryAsync(cancellationToken);
 		}
 
+		await AddColumnIfMissingAsync(connection, transaction, "background_image_fit", "TEXT NOT NULL DEFAULT 'cover'", cancellationToken);
+		await AddColumnIfMissingAsync(connection, transaction, "background_image_crop_json", "TEXT", cancellationToken);
+
 		await transaction.CommitAsync(cancellationToken);
+	}
+
+	// SQLite has no ADD COLUMN IF NOT EXISTS.
+	private static async Task AddColumnIfMissingAsync(
+		SqliteConnection connection,
+		SqliteTransaction transaction,
+		string column,
+		string definition,
+		CancellationToken cancellationToken)
+	{
+		await using (var check = new SqliteCommand(
+			"SELECT 1 FROM pragma_table_info('theme_studio_themes') WHERE name = @name",
+			connection,
+			transaction))
+		{
+			check.Parameters.AddWithValue("@name", column);
+			if (await check.ExecuteScalarAsync(cancellationToken) is not null)
+			{
+				return;
+			}
+		}
+
+		await using var alter = new SqliteCommand(
+			$"ALTER TABLE theme_studio_themes ADD COLUMN {column} {definition}",
+			connection,
+			transaction);
+		await alter.ExecuteNonQueryAsync(cancellationToken);
 	}
 
 	internal static async Task ConfigureConnectionAsync(SqliteConnection connection, CancellationToken cancellationToken)

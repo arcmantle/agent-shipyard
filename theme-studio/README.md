@@ -24,6 +24,17 @@ theme-studio/
 └── README.md
 ```
 
+## Background Layers
+
+A theme sets `backgroundMode` to `none`, `image`, `canvas`, or `image-canvas`. With `image-canvas`, the canvas script draws over the image, so the script must leave its background transparent. All built-in animations do this.
+
+The image has two more settings. `<theme-canvas-backdrop>` applies both:
+
+- `backgroundImageFit`: `cover` (default), `contain`, `stretch`, `center`, or `tile`.
+- `backgroundImageCrop`: `null`, or a rectangle `{ x, y, width, height }` in fractions of the source image. The uploaded image does not change.
+
+Hosts that already have Theme Studio tables get the two new columns from `ThemeSchema.EnsureSchemaAsync` or `SqliteThemeSchema.EnsureSchemaAsync`. PostgreSQL hosts with their own migration ledger apply `ThemeSchema.ImageLayoutSchemaSql` as a new step and keep the step for `CreateSchemaSql` unchanged.
+
 ## AI Agent Authoring (CLI & Skill)
 
 `@arcmantle/theme-studio` ships a zero-extra-dependency `theme-studio` CLI so developers and AI agents can validate, upload, and activate custom canvas animations and themes against any Theme Studio host app.
@@ -80,12 +91,12 @@ Both `Arcmantle.ThemeStudio` (as embedded resources) and `@arcmantle/theme-studi
 Strict-CSP hosts need two directives for the default `srcdoc` sandbox:
 
 - `worker-src 'self' blob:` (allows the sandboxed `blob:` worker)
-- `script-src 'self' 'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='` (allows the static bridge script exported as `SANDBOX_IFRAME_SCRIPT_SHA256` without `'unsafe-inline'`)
+- `script-src 'self' 'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='` (allows the static bridge script exported as `SANDBOX_IFRAME_SCRIPT_SHA256` without `'unsafe-inline'`)
 
 Example CSP header:
 
 ```http
-Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='; worker-src 'self' blob:
+Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='; worker-src 'self' blob:
 ```
 
 Hosts that prefer not to allow hashed `srcdoc` scripts can serve `SANDBOX_IFRAME_HTML` from a same-origin route (with `frame-src 'self'`) and pass `sandboxUrl` on `CanvasBackdropController` or `sandbox-url="/path/to/sandbox.html"` on `<theme-canvas-backdrop>`. For custom worker runtimes or unit tests, pass `workerFactory`.

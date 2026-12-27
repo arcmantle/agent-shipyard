@@ -46,7 +46,9 @@ public sealed record ThemeItemDto(
 	int BackgroundBlurPx,
 	double SurfaceOpacity,
 	int SurfaceBlurPx,
-	DateTimeOffset UpdatedAt);
+	DateTimeOffset UpdatedAt,
+	string BackgroundImageFit = "cover",
+	BackgroundImageCrop? BackgroundImageCrop = null);
 
 public sealed record UpsertThemePayload(
 	string Name,
@@ -59,7 +61,9 @@ public sealed record UpsertThemePayload(
 	double BackgroundOpacity,
 	int BackgroundBlurPx,
 	double SurfaceOpacity,
-	int SurfaceBlurPx);
+	int SurfaceBlurPx,
+	string? BackgroundImageFit = null,
+	BackgroundImageCrop? BackgroundImageCrop = null);
 
 public sealed record BackgroundAssetDto(
 	Guid Id,
@@ -715,7 +719,9 @@ public static class ThemeEndpoints
 			BackgroundBlurPx: payload.BackgroundBlurPx,
 			SurfaceOpacity: payload.SurfaceOpacity,
 			SurfaceBlurPx: payload.SurfaceBlurPx,
-			CanvasScriptParams: payload.CanvasScriptParams);
+			CanvasScriptParams: payload.CanvasScriptParams,
+			BackgroundImageFit: payload.BackgroundImageFit,
+			BackgroundImageCrop: payload.BackgroundImageCrop);
 
 	private static ThemeItemDto ToThemeDto(
 		ThemeDefinitionRecord theme,
@@ -743,7 +749,9 @@ public static class ThemeEndpoints
 			BackgroundBlurPx: theme.BackgroundBlurPx,
 			SurfaceOpacity: theme.SurfaceOpacity,
 			SurfaceBlurPx: theme.SurfaceBlurPx,
-			UpdatedAt: theme.UpdatedAt);
+			UpdatedAt: theme.UpdatedAt,
+			BackgroundImageFit: theme.BackgroundImageFit,
+			BackgroundImageCrop: ThemeDefaults.ParseBackgroundImageCrop(theme.BackgroundImageCropJson));
 
 	private static BackgroundAssetDto ToBackgroundDto(BackgroundAssetRecord asset, string urlPrefix) =>
 		new(

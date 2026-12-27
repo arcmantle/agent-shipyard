@@ -1,4 +1,5 @@
 export * from "./types.js";
+export * from "./backgrounds.js";
 export * from "./theme-api.js";
 export * from "./theme-engine.js";
 export * from "./canvas-kit-source.js";

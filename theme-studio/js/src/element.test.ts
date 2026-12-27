@@ -275,6 +275,45 @@ describe("@arcmantle/theme-studio/element", () => {
 		expect(el.shadowRoot?.querySelector("img.bg-image")).toBeNull();
 	});
 
+	it("layers the image under the canvas and applies the fit and crop settings", () => {
+		defineCanvasBackdrop();
+		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
+		el.workerFactory = () => ({ worker: new FakeWorker() });
+		const theme = makeTheme({
+			backgroundMode: "image-canvas",
+			backgroundImageId: "bg-1",
+			backgroundImageUrl: "/images/hero.png",
+			backgroundImageFit: "contain"
+		});
+		el.theme = theme;
+		document.body.append(el);
+		const root = el.shadowRoot!;
+
+		const img = root.querySelector<HTMLImageElement>("img.bg-image")!;
+		expect(img.getAttribute("style")).toContain("object-fit:contain");
+		expect(img.nextElementSibling).toBe(root.querySelector(".canvas-slot"));
+		expect(root.querySelector<HTMLElement>(".canvas-slot")?.style.display).toBe("block");
+
+		// A crop needs the natural image size, so the SVG appears after the image loads.
+		el.theme = { ...theme, backgroundImageCrop: { x: 0.25, y: 0.5, width: 0.5, height: 0.25 } };
+		expect(root.querySelector("svg.bg-image")).toBeNull();
+		Object.defineProperties(img, { naturalWidth: { value: 800 }, naturalHeight: { value: 400 } });
+		img.dispatchEvent(new Event("load"));
+
+		const svg = root.querySelector("svg.bg-image")!;
+		expect(img.getAttribute("style")).toBe("display:none");
+		expect(svg.getAttribute("viewBox")).toBe("200 200 400 100");
+		expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid meet");
+
+		el.theme = { ...el.theme!, backgroundImageFit: "tile" };
+		expect(svg.hasAttribute("viewBox")).toBe(false);
+		expect(svg.querySelector("pattern")?.getAttribute("width")).toBe("400");
+		expect(svg.querySelector("pattern image")?.getAttribute("x")).toBe("-200");
+
+		el.theme = { ...theme, backgroundMode: "canvas" };
+		expect(root.querySelector(".bg-image")).toBeNull();
+	});
+
 	it("cleans up worker and listeners on disconnect and restarts cleanly on reconnect", () => {
 		defineCanvasBackdrop();
 		const workers: FakeWorker[] = [];

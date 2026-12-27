@@ -284,6 +284,97 @@ describe("sandboxed-iframe-worker", () => {
 		worker.terminate();
 	});
 
+	it("creates the canvas inside the sandboxed iframe when init omits canvas and keeps it in the iframe process", () => {
+		const mountTarget = document.createElement("div");
+		document.body.append(mountTarget);
+
+		const { worker } = createSandboxedIframeWorker("/* worker-source */", {
+			mountTarget,
+			embedCanvas: true
+		});
+		const iframe = mountTarget.querySelector("iframe")!;
+		expect(iframe.style.pointerEvents).toBe("none");
+		expect(iframe.style.background).toBe("transparent");
+
+		worker.postMessage({ type: "init", width: 400, height: 300, dpr: 1 });
+
+		const iframeListeners: Array<(e: { source: unknown; data: unknown; ports?: unknown[] }) => void> = [];
+		const innerWorkerMessages: Array<{ msg: unknown; transfer?: unknown[] }> = [];
+		const fakeOffscreen = { fromIframeCanvas: true } as unknown as OffscreenCanvas;
+		const appended: unknown[] = [];
+		const fakeCanvas = {
+			style: {} as Record<string, string>,
+			transferControlToOffscreen: () => fakeOffscreen,
+			remove: vi.fn()
+		};
+		const fakeDocument = {
+			documentElement: { style: {} as Record<string, string> },
+			body: {
+				style: {} as Record<string, string>,
+				appendChild(node: unknown) {
+					appended.push(node);
+				}
+			},
+			createElement(tag: string) {
+				expect(tag).toBe("canvas");
+				return fakeCanvas;
+			}
+		};
+		const fakeIframeWindow = {
+			parent: {
+				postMessage(data: unknown) {
+					window.dispatchEvent(
+						new MessageEvent("message", { data, source: fakeIframeWindow as unknown as Window })
+					);
+				}
+			},
+			addEventListener(type: string, fn: (e: { source: unknown; data: unknown; ports?: unknown[] }) => void) {
+				if (type === "message") iframeListeners.push(fn);
+			},
+			postMessage(data: unknown, _targetOrigin: string, transfer?: unknown[]) {
+				for (const fn of iframeListeners) {
+					fn({ source: fakeIframeWindow.parent, data, ports: transfer });
+				}
+			}
+		};
+		Object.defineProperty(iframe, "contentWindow", { configurable: true, value: fakeIframeWindow });
+
+		class FakeInnerWorker {
+			onmessage: ((e: { data: unknown }) => void) | null = null;
+			onerror: ((e: { message: string }) => void) | null = null;
+			postMessage(msg: unknown, transfer?: unknown[]) {
+				innerWorkerMessages.push({ msg, transfer });
+			}
+			terminate() {}
+		}
+
+		const runBridge = new Function("window", "document", "Worker", "Blob", "URL", SANDBOX_IFRAME_SCRIPT_SOURCE) as (
+			w: typeof fakeIframeWindow,
+			d: typeof fakeDocument,
+			W: typeof FakeInnerWorker,
+			B: typeof Blob,
+			U: { createObjectURL: () => string; revokeObjectURL: () => void }
+		) => void;
+		runBridge(fakeIframeWindow, fakeDocument, FakeInnerWorker, Blob, {
+			createObjectURL: () => "blob:null/test-worker",
+			revokeObjectURL: () => {}
+		});
+
+		expect(appended).toEqual([fakeCanvas]);
+		expect(innerWorkerMessages).toHaveLength(1);
+		expect(innerWorkerMessages[0]?.msg).toEqual({
+			type: "init",
+			canvas: fakeOffscreen,
+			width: 400,
+			height: 300,
+			dpr: 1
+		});
+		expect(innerWorkerMessages[0]?.transfer).toEqual([fakeOffscreen]);
+
+		worker.terminate();
+		expect(fakeCanvas.remove).toHaveBeenCalledTimes(1);
+	});
+
 	it("uses the opaque-origin sandboxed iframe by default on CanvasBackdropController and <theme-canvas-backdrop>, and supports sandboxUrl", () => {
 		const container = document.createElement("div");
 		document.body.append(container);
@@ -293,27 +384,28 @@ describe("sandboxed-iframe-worker", () => {
 		});
 		controller.mount(container);
 
-		const controllerIframe = document.body.querySelector("iframe");
+		const controllerIframe = container.querySelector("iframe");
 		expect(controllerIframe?.getAttribute("sandbox")).toBe("allow-scripts");
 		expect(controllerIframe?.srcdoc).toBe(SANDBOX_IFRAME_HTML);
+		expect(container.querySelector("canvas")).toBeNull();
 
 		controller.sandboxUrl = "about:blank#custom-sandbox";
-		const updatedIframe = document.body.querySelector("iframe");
+		const updatedIframe = container.querySelector("iframe");
 		expect(updatedIframe?.getAttribute("src")).toBe("about:blank#custom-sandbox");
 		controller.unmount();
-		expect(document.body.querySelector("iframe")).toBeNull();
+		expect(container.querySelector("iframe")).toBeNull();
 
 		defineCanvasBackdrop();
 		const el = document.createElement(CANVAS_BACKDROP_TAG_NAME) as ThemeCanvasBackdrop;
 		el.theme = makeCanvasTheme();
 		document.body.append(el);
 
-		expect(document.body.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts");
-		expect(document.body.querySelector("iframe")?.srcdoc).toBe(SANDBOX_IFRAME_HTML);
+		expect(el.shadowRoot?.querySelector(".canvas-slot iframe")?.getAttribute("sandbox")).toBe("allow-scripts");
+		expect(el.shadowRoot?.querySelector<HTMLIFrameElement>(".canvas-slot iframe")?.srcdoc).toBe(SANDBOX_IFRAME_HTML);
 		el.setAttribute("sandbox-url", "about:blank#hosted-sandbox");
-		expect(document.body.querySelector("iframe")?.getAttribute("src")).toBe("about:blank#hosted-sandbox");
+		expect(el.shadowRoot?.querySelector(".canvas-slot iframe")?.getAttribute("src")).toBe("about:blank#hosted-sandbox");
 
 		el.remove();
-		expect(document.body.querySelector("iframe")).toBeNull();
+		expect(el.shadowRoot?.querySelector(".canvas-slot iframe")).toBeNull();
 	});
 });

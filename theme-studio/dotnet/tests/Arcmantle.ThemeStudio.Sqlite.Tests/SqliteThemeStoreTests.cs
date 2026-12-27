@@ -103,6 +103,47 @@ public sealed class SqliteThemeStoreTests
 	}
 
 	[Fact]
+	public async Task Sqlite_store_upgrades_old_tables_and_persists_layered_background_settings()
+	{
+		await using var db = TempSqliteDatabase.Create();
+		await using (var connection = new SqliteConnection(db.ConnectionString))
+		{
+			await connection.OpenAsync();
+			await using var createOldTables = new SqliteCommand(SqliteThemeSchema.CreateSchemaSql, connection);
+			await createOldTables.ExecuteNonQueryAsync();
+		}
+
+		await SqliteThemeSchema.EnsureSchemaAsync(db.ConnectionString);
+		await SqliteThemeSchema.EnsureSchemaAsync(db.ConnectionString);
+
+		var store = new SqliteThemeStore(db.ConnectionString);
+		var image = await store.CreateBackgroundAsync(
+			"alice",
+			new BackgroundAssetRecord(Guid.NewGuid(), "alice", "a.png", "a.png", "image/png", 3, DateTimeOffset.UtcNow, [1, 2, 3]));
+		var script = (await store.ListCanvasScriptsAsync("alice"))[0];
+		var input = new ThemeUpsertInput(
+			"Layered", "dark", [], "image-canvas", image.Id, script.Id, 0.8, 0, 0.9, 10,
+			BackgroundImageFit: "tile",
+			BackgroundImageCrop: new BackgroundImageCrop(0.75, 0.1, 0.5, 0.5));
+
+		var created = await store.CreateThemeAsync("alice", input);
+		Assert.Equal("image-canvas", created.BackgroundMode);
+		Assert.Equal("tile", created.BackgroundImageFit);
+		Assert.Equal(new BackgroundImageCrop(0.5, 0.1, 0.5, 0.5), ThemeDefaults.ParseBackgroundImageCrop(created.BackgroundImageCropJson));
+
+		// A client that does not know these fields keeps them.
+		var renamed = await store.UpdateThemeAsync(
+			"alice", created.Id, input with { Name = "Renamed", BackgroundImageFit = null, BackgroundImageCrop = null });
+		Assert.Equal("tile", renamed!.BackgroundImageFit);
+		Assert.Equal(created.BackgroundImageCropJson, renamed.BackgroundImageCropJson);
+
+		await store.DeleteBackgroundAsync("alice", image.Id);
+		var withoutImage = await store.GetThemeAsync("alice", created.Id);
+		Assert.Equal("canvas", withoutImage!.BackgroundMode);
+		Assert.Null(withoutImage.BackgroundImageCropJson);
+	}
+
+	[Fact]
 	public async Task Sqlite_store_persists_theme_crud_activation_and_active_delete_fallback()
 	{
 		await using var db = TempSqliteDatabase.Create();

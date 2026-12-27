@@ -39,7 +39,12 @@ public sealed record ThemeDefinitionRecord(
 	int SurfaceBlurPx,
 	DateTimeOffset CreatedAt,
 	DateTimeOffset UpdatedAt,
-	string CanvasScriptParamsJson = "{}");
+	string CanvasScriptParamsJson = "{}",
+	string BackgroundImageFit = "cover",
+	string? BackgroundImageCropJson = null);
+
+/// <summary>Visible part of a background image, as fractions (0 to 1) of the source image.</summary>
+public sealed record BackgroundImageCrop(double X, double Y, double Width, double Height);
 
 /// <summary>Stored metadata and optional binary payload for an uploaded background image.</summary>
 public sealed record BackgroundAssetRecord(
@@ -76,7 +81,9 @@ public sealed record ThemeUpsertInput(
 	int BackgroundBlurPx,
 	double SurfaceOpacity,
 	int SurfaceBlurPx,
-	Dictionary<string, JsonElement>? CanvasScriptParams = null);
+	Dictionary<string, JsonElement>? CanvasScriptParams = null,
+	string? BackgroundImageFit = null,
+	BackgroundImageCrop? BackgroundImageCrop = null);
 
 /// <summary>Input payload for creating or updating a canvas backdrop script.</summary>
 public sealed record CanvasScriptUpsertInput(

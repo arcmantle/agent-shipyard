@@ -1,3 +1,4 @@
+import { backgroundModeUsesCanvas, backgroundModeUsesImage, normalizeBackgroundImageFit } from "./backgrounds.js";
 import { CANVAS_ERROR_EVENT, CANVAS_PARAMETERS_EVENT } from "./canvas-backdrop-controller.js";
 import {
 	STARTER_CANVAS_SCRIPT_TS,
@@ -23,6 +24,8 @@ import type {
 	CanvasParamValues,
 	CanvasScriptItem,
 	ThemeApiClient,
+	ThemeBackgroundImageCrop,
+	ThemeBackgroundImageFit,
 	ThemeBackgroundMode,
 	ThemeBaseMode,
 	ThemeItem,
@@ -38,6 +41,8 @@ export interface ThemeDraftState {
 	tokens: Record<string, string>;
 	backgroundMode: ThemeBackgroundMode;
 	backgroundImageId: string | null;
+	backgroundImageFit: ThemeBackgroundImageFit;
+	backgroundImageCrop: ThemeBackgroundImageCrop | null;
 	canvasScriptId: string | null;
 	canvasScriptParams: CanvasParamValues;
 	backgroundOpacity: number;
@@ -120,6 +125,8 @@ function createInitialThemeDraft(): ThemeDraftState {
 		tokens: {},
 		backgroundMode: "none",
 		backgroundImageId: null,
+		backgroundImageFit: "cover",
+		backgroundImageCrop: null,
 		canvasScriptId: null,
 		canvasScriptParams: {},
 		backgroundOpacity: 0.85,
@@ -208,7 +215,9 @@ export class ThemeStudioController {
 
 	protected buildSnapshot(): ThemeStudioState {
 		const activeTheme = this.committedActiveTheme ?? this.themes.find((t) => t.isActive) ?? null;
-		const activeCanvasScriptId = activeTheme?.backgroundMode === "canvas" ? activeTheme.canvasScriptId : null;
+		const activeCanvasScriptId = backgroundModeUsesCanvas(activeTheme?.backgroundMode)
+			? (activeTheme?.canvasScriptId ?? null)
+			: null;
 		const selectedThemeScript = this.scripts.find((s) => s.id === this.themeDraft.canvasScriptId);
 		const selectedThemeScriptParams = selectedThemeScript ? this.getScriptParameters(selectedThemeScript.sourceTs) : [];
 
@@ -348,14 +357,17 @@ export class ThemeStudioController {
 	public updateThemeDraftField<K extends keyof ThemeDraftState>(field: K, value: ThemeDraftState[K]): void {
 		const next: ThemeDraftState = { ...this.themeDraft, [field]: value };
 		if (field === "backgroundMode") {
-			if (value === "canvas" && !next.canvasScriptId && this.scripts.length > 0) {
+			const mode = value as ThemeBackgroundMode;
+			if (backgroundModeUsesCanvas(mode) && !next.canvasScriptId && this.scripts.length > 0) {
 				next.canvasScriptId = this.getDefaultCanvasScript()?.id ?? null;
 			}
-			if (value === "image" && !next.backgroundImageId && this.backgrounds.length > 0) {
+			if (backgroundModeUsesImage(mode) && !next.backgroundImageId && this.backgrounds.length > 0) {
 				next.backgroundImageId = this.backgrounds[0]?.id ?? null;
 			}
 		} else if (field === "canvasScriptId" && value !== this.themeDraft.canvasScriptId) {
 			next.canvasScriptParams = {};
+		} else if (field === "backgroundImageId" && value !== this.themeDraft.backgroundImageId) {
+			next.backgroundImageCrop = null;
 		}
 		this.themeDraft = next;
 		if (field !== "name") {
@@ -549,10 +561,12 @@ export class ThemeStudioController {
 		try {
 			await this.client.deleteBackground(asset.id);
 			if (this.themeDraft.backgroundImageId === asset.id) {
+				const mode = this.themeDraft.backgroundMode;
 				this.themeDraft = {
 					...this.themeDraft,
 					backgroundImageId: null,
-					backgroundMode: this.themeDraft.backgroundMode === "image" ? "none" : this.themeDraft.backgroundMode
+					backgroundImageCrop: null,
+					backgroundMode: mode === "image" ? "none" : mode === "image-canvas" ? "canvas" : mode
 				};
 			}
 			await this.refreshActiveThemeAfterDelete();
@@ -750,10 +764,11 @@ export class ThemeStudioController {
 				this.canvasDraft = { ...this.canvasDraft, editingScriptId: null };
 			}
 			if (this.themeDraft.canvasScriptId === id) {
+				const mode = this.themeDraft.backgroundMode;
 				this.themeDraft = {
 					...this.themeDraft,
 					canvasScriptId: null,
-					backgroundMode: this.themeDraft.backgroundMode === "canvas" ? "none" : this.themeDraft.backgroundMode
+					backgroundMode: mode === "canvas" ? "none" : mode === "image-canvas" ? "image" : mode
 				};
 			}
 			await this.refreshActiveThemeAfterDelete();
@@ -957,6 +972,8 @@ export class ThemeStudioController {
 			tokens: { ...theme.tokens },
 			backgroundMode: theme.backgroundMode,
 			backgroundImageId: theme.backgroundImageId,
+			backgroundImageFit: normalizeBackgroundImageFit(theme.backgroundImageFit),
+			backgroundImageCrop: theme.backgroundImageCrop ?? null,
 			canvasScriptId: theme.canvasScriptId,
 			canvasScriptParams: { ...(theme.canvasScriptParams ?? {}) },
 			backgroundOpacity: theme.backgroundOpacity,
@@ -975,6 +992,8 @@ export class ThemeStudioController {
 			current.id !== next.id ||
 			current.backgroundMode !== next.backgroundMode ||
 			current.backgroundImageId !== next.backgroundImageId ||
+			current.backgroundImageFit !== next.backgroundImageFit ||
+			JSON.stringify(current.backgroundImageCrop ?? null) !== JSON.stringify(next.backgroundImageCrop ?? null) ||
 			current.canvasScriptId !== next.canvasScriptId ||
 			current.canvasScriptSource !== next.canvasScriptSource ||
 			JSON.stringify(current.canvasScriptParams ?? {}) !== JSON.stringify(next.canvasScriptParams ?? {}) ||
@@ -1049,14 +1068,19 @@ export class ThemeStudioController {
 				: nextScriptId === target.canvasScriptId
 					? (target.canvasScriptParams ?? {})
 					: {};
+		const nextImageId = backgroundImageId !== undefined ? backgroundImageId : target.backgroundImageId;
+		// A theme that already layers both keeps the other layer.
+		const nextMode = target.backgroundMode === "image-canvas" ? target.backgroundMode : backgroundMode;
 		const payload: UpsertThemePayload = {
 			name: target.name,
 			baseMode: target.baseMode,
 			tokens: target.tokens,
-			backgroundMode,
-			backgroundImageId: backgroundImageId !== undefined ? backgroundImageId : target.backgroundImageId,
+			backgroundMode: nextMode,
+			backgroundImageId: nextImageId,
+			backgroundImageFit: normalizeBackgroundImageFit(target.backgroundImageFit),
+			backgroundImageCrop: nextImageId === target.backgroundImageId ? (target.backgroundImageCrop ?? null) : null,
 			canvasScriptId: nextScriptId,
-			canvasScriptParams: backgroundMode === "canvas" ? nextScriptParams : {},
+			canvasScriptParams: backgroundModeUsesCanvas(nextMode) ? nextScriptParams : {},
 			backgroundOpacity: target.backgroundOpacity,
 			backgroundBlurPx: target.backgroundBlurPx,
 			surfaceOpacity: target.surfaceOpacity,
@@ -1103,8 +1127,10 @@ export class ThemeStudioController {
 			tokens: d.tokens,
 			backgroundMode: d.backgroundMode,
 			backgroundImageId: d.backgroundImageId,
+			backgroundImageFit: d.backgroundImageFit,
+			backgroundImageCrop: d.backgroundImageCrop,
 			canvasScriptId: d.canvasScriptId,
-			canvasScriptParams: d.backgroundMode === "canvas" ? { ...d.canvasScriptParams } : {},
+			canvasScriptParams: backgroundModeUsesCanvas(d.backgroundMode) ? { ...d.canvasScriptParams } : {},
 			backgroundOpacity: d.backgroundOpacity,
 			backgroundBlurPx: d.backgroundBlurPx,
 			surfaceOpacity: d.surfaceOpacity,
@@ -1134,10 +1160,12 @@ export class ThemeStudioController {
 				backgroundImageId: d.backgroundImageId,
 				backgroundImageUrl:
 					img?.url ?? fallbackImageUrl ?? (d.backgroundImageId ? `/api/themes/backgrounds/${d.backgroundImageId}` : null),
+				backgroundImageFit: d.backgroundImageFit,
+				backgroundImageCrop: d.backgroundImageCrop,
 				canvasScriptId: d.canvasScriptId,
 				canvasScriptName: script?.name ?? null,
 				canvasScriptSource: script?.sourceTs ?? null,
-				canvasScriptParams: d.backgroundMode === "canvas" ? { ...d.canvasScriptParams } : {},
+				canvasScriptParams: backgroundModeUsesCanvas(d.backgroundMode) ? { ...d.canvasScriptParams } : {},
 				backgroundOpacity: d.backgroundOpacity,
 				backgroundBlurPx: d.backgroundBlurPx,
 				surfaceOpacity: d.surfaceOpacity,

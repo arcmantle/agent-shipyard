@@ -70,7 +70,7 @@ Use the injected `CanvasKit` namespace instead of rewriting boilerplate:
 
 ### Worker Sandbox, Theming, and Motion
 - **No DOM, network, or origin storage**: Scripts execute in a dedicated Web Worker inside an opaque-origin `<iframe sandbox="allow-scripts">` (`connect-src 'none'`) on an `OffscreenCanvas`. `window` and `document` do not exist, and network, messaging, worker-spawning, and storage APIs (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `WebTransport`, `EventSource`, `importScripts`, `BroadcastChannel`, `Worker`, `SharedWorker`, `indexedDB`, `caches`, `postMessage`, `MessageChannel`, `FileReaderSync`, `FontFace`, `navigator.sendBeacon`, `navigator.storage`, `navigator.storageBuckets`, `navigator.locks`, `localStorage`, `sessionStorage`) are blocked across the full prototype chain.
-- **Host CSP**: Strict-CSP hosts using the default `srcdoc` sandbox must allow `worker-src 'self' blob:` and `SANDBOX_IFRAME_SCRIPT_SHA256` (`'sha256-HXU+QNr9/WktwpB8w2uomKsfeh2IO7+2L9sFzo1T0tk='`) in `script-src`, or serve `SANDBOX_IFRAME_HTML` via `sandboxUrl` / `sandbox-url`.
+- **Host CSP**: Strict-CSP hosts using the default `srcdoc` sandbox must allow `worker-src 'self' blob:` and the `SANDBOX_IFRAME_SCRIPT_SHA256` constant exported by `@arcmantle/theme-studio` in `script-src`, or serve `SANDBOX_IFRAME_HTML` via `sandboxUrl` / `sandbox-url`.
 - **Respect theme tokens**: Read `frame.theme` (`baseMode`, `accent`, `bgCanvas`, `bgSurface`, `textPrimary`, `tokens`) or `CanvasKit.ThemePalette` so the backdrop adapts cleanly to both dark and light modes.
 - **Delta-time and reduced motion**: Advance simulation state using `frame.dt` (seconds) or `frame.time`, never raw frame counts. Always render a complete, balanced composition on the first `render()` call because reduced-motion mode renders one frame and pauses the loop.
 
@@ -102,7 +102,9 @@ Use the injected `CanvasKit` namespace instead of rewriting boilerplate:
    npx @arcmantle/theme-studio themes get > theme.json
 
    # Edit theme.json: set "backgroundMode": "canvas", "canvasScriptId": "<script-id>",
-   # and optional "canvasScriptParams": { "speed": 1.2 }
+   # and optional "canvasScriptParams": { "speed": 1.2 }.
+   # To draw the script over a background image, set "backgroundMode": "image-canvas"
+   # and "backgroundImageId" (see Background Layers below).
 
    # Save and activate in one step
    npx @arcmantle/theme-studio themes save --file theme.json --id <theme-id> --activate
@@ -110,6 +112,16 @@ Use the injected `CanvasKit` namespace instead of rewriting boilerplate:
    # Or activate an existing theme
    npx @arcmantle/theme-studio themes activate --id <theme-id>
    ```
+
+### Background Layers
+
+| Theme field | Values |
+| --- | --- |
+| `backgroundMode` | `none`, `image`, `canvas`, `image-canvas` (canvas drawn over the image) |
+| `backgroundImageFit` | `cover` (default), `contain`, `stretch`, `center`, `tile` |
+| `backgroundImageCrop` | `null`, or `{ "x", "y", "width", "height" }` as fractions (0 to 1) of the source image |
+
+`themes save` replaces the theme, so keep the `backgroundImageFit` and `backgroundImageCrop` values from `themes get` if you do not want to change them. A script used with `image-canvas` must leave its background transparent (start each frame with `ctx.clearRect`), or it hides the image.
 
 ## 4. CLI Command Reference
 

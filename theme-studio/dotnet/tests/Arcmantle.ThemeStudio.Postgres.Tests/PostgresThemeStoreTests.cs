@@ -246,6 +246,38 @@ public sealed class PostgresThemeStoreTests(PostgresFixture fixture) : IClassFix
 	}
 
 	[Fact]
+	public async Task Postgres_store_persists_layered_background_settings_and_clears_them_with_the_image()
+	{
+		await using var db = await fixture.CreateDatabaseAsync();
+		await ThemeSchema.EnsureSchemaAsync(db.DataSource);
+		var store = new PostgresThemeStore(db.DataSource);
+		var image = await store.CreateBackgroundAsync(
+			"alice",
+			new BackgroundAssetRecord(Guid.NewGuid(), "alice", "a.png", "a.png", "image/png", 3, DateTimeOffset.UtcNow, [1, 2, 3]));
+		var script = (await store.ListCanvasScriptsAsync("alice"))[0];
+		var input = new ThemeUpsertInput(
+			"Layered", "dark", [], "image-canvas", image.Id, script.Id, 0.8, 0, 0.9, 10,
+			BackgroundImageFit: "contain",
+			BackgroundImageCrop: new BackgroundImageCrop(0.1, 0.2, 0.5, 0.5));
+
+		var created = await store.CreateThemeAsync("alice", input);
+		var updated = await store.UpdateThemeAsync("alice", created.Id, input with { BackgroundImageFit = "tile" });
+		Assert.Equal("tile", updated!.BackgroundImageFit);
+		Assert.Equal(new BackgroundImageCrop(0.1, 0.2, 0.5, 0.5), ThemeDefaults.ParseBackgroundImageCrop(updated.BackgroundImageCropJson));
+
+		await store.DeleteBackgroundAsync("alice", image.Id);
+		var withoutImage = await store.GetThemeAsync("alice", created.Id);
+		Assert.Equal("canvas", withoutImage!.BackgroundMode);
+		Assert.Null(withoutImage.BackgroundImageCropJson);
+
+		var custom = await store.CreateCanvasScriptAsync(
+			"alice", new CanvasScriptUpsertInput("Mine", null, "export function render() {}"));
+		var withoutScriptImage = await store.CreateThemeAsync("alice", input with { Name = "Other", CanvasScriptId = custom.Id });
+		await store.DeleteCanvasScriptAsync("alice", custom.Id);
+		Assert.Equal("image", (await store.GetThemeAsync("alice", withoutScriptImage.Id))!.BackgroundMode);
+	}
+
+	[Fact]
 	public async Task Postgres_store_persists_scripts_and_isolates_owners_completely()
 	{
 		await using var db = await fixture.CreateDatabaseAsync();

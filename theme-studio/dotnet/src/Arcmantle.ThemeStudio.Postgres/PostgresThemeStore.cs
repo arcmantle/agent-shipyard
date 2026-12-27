@@ -16,7 +16,7 @@ public sealed class PostgresThemeStore(
 		id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json::text,
 		background_mode, background_image_id, canvas_script_id,
 		background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-		created_at, updated_at, canvas_script_params_json::text
+		created_at, updated_at, canvas_script_params_json::text, background_image_fit, background_image_crop_json::text
 		""";
 
 	private const int MaxSeededOwnerCacheSize = 4096;
@@ -261,7 +261,9 @@ public sealed class PostgresThemeStore(
 			SurfaceBlurPx: ThemeDefaults.ClampSurfaceBlurPx(input.SurfaceBlurPx),
 			CreatedAt: now,
 			UpdatedAt: now,
-			CanvasScriptParamsJson: canvasScriptParamsJson);
+			CanvasScriptParamsJson: canvasScriptParamsJson,
+			BackgroundImageFit: ThemeDefaults.SanitizeBackgroundImageFit(input.BackgroundImageFit),
+			BackgroundImageCropJson: ThemeDefaults.SerializeBackgroundImageCrop(input.BackgroundImageCrop));
 
 		await InsertThemeAsync(connection, transaction, theme, ignoreConflict: false, cancellationToken);
 
@@ -311,6 +313,7 @@ public sealed class PostgresThemeStore(
 		var canvasScriptParamsJson = input.CanvasScriptParams is not null
 			? JsonSerializer.Serialize(ThemeDefaults.SanitizeCanvasScriptParams(input.CanvasScriptParams))
 			: (input.CanvasScriptId == existing.CanvasScriptId ? existing.CanvasScriptParamsJson : "{}");
+		var (backgroundImageFit, backgroundImageCropJson) = ThemeDefaults.ResolveBackgroundImageLayout(input, existing);
 
 		ThemeDefinitionRecord? updated = null;
 		await using (var command = new NpgsqlCommand($"""
@@ -326,7 +329,9 @@ public sealed class PostgresThemeStore(
 				surface_opacity = $11,
 				surface_blur_px = $12,
 				updated_at = $13,
-				canvas_script_params_json = $14
+				canvas_script_params_json = $14,
+				background_image_fit = $15,
+				background_image_crop_json = $16
 			WHERE owner_id = $1 AND id = $2
 			RETURNING {ThemeColumnsSql}
 			""", connection, transaction))
@@ -345,6 +350,8 @@ public sealed class PostgresThemeStore(
 			command.Parameters.AddWithValue(surfaceBlurPx);
 			command.Parameters.AddWithValue(now);
 			command.Parameters.Add(new NpgsqlParameter { Value = canvasScriptParamsJson, NpgsqlDbType = NpgsqlDbType.Jsonb });
+			command.Parameters.AddWithValue(backgroundImageFit);
+			command.Parameters.Add(new NpgsqlParameter { Value = (object?)backgroundImageCropJson ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Jsonb });
 
 			await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 			if (await reader.ReadAsync(cancellationToken))
@@ -556,7 +563,8 @@ public sealed class PostgresThemeStore(
 		await using (var clearRefs = new NpgsqlCommand("""
 			UPDATE theme_studio_themes
 			SET background_image_id = NULL,
-				background_mode = CASE WHEN background_mode = 'image' THEN 'none' ELSE background_mode END,
+				background_image_crop_json = NULL,
+				background_mode = CASE background_mode WHEN 'image' THEN 'none' WHEN 'image-canvas' THEN 'canvas' ELSE background_mode END,
 				updated_at = $3
 			WHERE owner_id = $1 AND background_image_id = $2
 			""", connection, transaction))
@@ -774,7 +782,7 @@ public sealed class PostgresThemeStore(
 			UPDATE theme_studio_themes
 			SET canvas_script_id = NULL,
 				canvas_script_params_json = '{}'::jsonb,
-				background_mode = CASE WHEN background_mode = 'canvas' THEN 'none' ELSE background_mode END,
+				background_mode = CASE background_mode WHEN 'canvas' THEN 'none' WHEN 'image-canvas' THEN 'image' ELSE background_mode END,
 				updated_at = $3
 			WHERE owner_id = $1 AND canvas_script_id = $2
 			""", connection, transaction))
@@ -826,8 +834,8 @@ public sealed class PostgresThemeStore(
 					id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json,
 					background_mode, background_image_id, canvas_script_id,
 					background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-					created_at, updated_at, canvas_script_params_json)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+					created_at, updated_at, canvas_script_params_json, background_image_fit, background_image_crop_json)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 				ON CONFLICT (owner_id, slug) DO NOTHING
 				"""
 			: """
@@ -835,8 +843,8 @@ public sealed class PostgresThemeStore(
 					id, owner_id, name, slug, base_mode, is_system, is_active, tokens_json,
 					background_mode, background_image_id, canvas_script_id,
 					background_opacity, background_blur_px, surface_opacity, surface_blur_px,
-					created_at, updated_at, canvas_script_params_json)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+					created_at, updated_at, canvas_script_params_json, background_image_fit, background_image_crop_json)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 				""";
 
 		await using var insert = new NpgsqlCommand(sql, connection, transaction);
@@ -858,6 +866,8 @@ public sealed class PostgresThemeStore(
 		insert.Parameters.AddWithValue(theme.CreatedAt);
 		insert.Parameters.AddWithValue(theme.UpdatedAt);
 		insert.Parameters.Add(new NpgsqlParameter { Value = theme.CanvasScriptParamsJson, NpgsqlDbType = NpgsqlDbType.Jsonb });
+		insert.Parameters.AddWithValue(theme.BackgroundImageFit);
+		insert.Parameters.Add(new NpgsqlParameter { Value = (object?)theme.BackgroundImageCropJson ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Jsonb });
 		await insert.ExecuteNonQueryAsync(cancellationToken);
 	}
 
@@ -937,7 +947,9 @@ public sealed class PostgresThemeStore(
 			SurfaceBlurPx: reader.GetInt32(14),
 			CreatedAt: reader.GetFieldValue<DateTimeOffset>(15),
 			UpdatedAt: reader.GetFieldValue<DateTimeOffset>(16),
-			CanvasScriptParamsJson: reader.IsDBNull(17) ? "{}" : reader.GetString(17));
+			CanvasScriptParamsJson: reader.IsDBNull(17) ? "{}" : reader.GetString(17),
+			BackgroundImageFit: reader.GetString(18),
+			BackgroundImageCropJson: reader.IsDBNull(19) ? null : reader.GetString(19));
 
 	private static BackgroundAssetRecord ReadBackground(NpgsqlDataReader reader, bool includeData = false) =>
 		new(

@@ -371,6 +371,43 @@ describe("ThemeStudioController", () => {
 		expect(controller.getState().isError).toBe(false);
 	});
 
+	it("keeps both layers of an image-canvas theme and ties the crop to its image", async () => {
+		const { apiClient } = createFixtureApi();
+		const controller = new ThemeStudioController({ apiClient });
+		await controller.load();
+		const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.5 };
+
+		controller.updateThemeDraftField("backgroundMode", "image-canvas");
+		expect(controller.getState().themeDraft).toMatchObject({ backgroundImageId: "bg-1", canvasScriptId: "sc-1" });
+		controller.updateThemeCanvasParams({ nodes: 64 });
+		controller.updateThemeDraftField("backgroundImageFit", "tile");
+		controller.updateThemeDraftField("backgroundImageCrop", crop);
+		await controller.saveTheme(true);
+
+		expect(apiClient.updateTheme).toHaveBeenLastCalledWith(
+			"t-dark",
+			expect.objectContaining({
+				backgroundMode: "image-canvas",
+				backgroundImageFit: "tile",
+				backgroundImageCrop: crop,
+				canvasScriptParams: { nodes: 64 }
+			})
+		);
+		expect(controller.getState().activeCanvasScriptId).toBe("sc-1");
+
+		// Applying an image from the gallery keeps the canvas; a different image drops the old crop.
+		await controller.useBackground("bg-other");
+		expect(apiClient.updateTheme).toHaveBeenLastCalledWith(
+			"t-dark",
+			expect.objectContaining({
+				backgroundMode: "image-canvas",
+				backgroundImageId: "bg-other",
+				backgroundImageCrop: null,
+				canvasScriptId: "sc-1"
+			})
+		);
+	});
+
 	it("validates background upload size, uploads and applies images, and clears draft reference on delete", async () => {
 		const { apiClient } = createFixtureApi();
 		const controller = new ThemeStudioController({ apiClient });

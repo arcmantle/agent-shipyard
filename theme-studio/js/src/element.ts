@@ -1,4 +1,9 @@
 import {
+	backgroundModeUsesImage,
+	normalizeBackgroundImageCrop,
+	normalizeBackgroundImageFit
+} from "./backgrounds.js";
+import {
 	CANVAS_ERROR_EVENT,
 	CANVAS_PARAMETERS_EVENT,
 	CanvasBackdropController,
@@ -6,7 +11,12 @@ import {
 	type CanvasBackdropParametersDetail,
 	type CanvasWorkerFactory
 } from "./canvas-backdrop-controller.js";
-import type { CanvasParamValues, ThemeItem } from "./types.js";
+import type {
+	CanvasParamValues,
+	ThemeBackgroundImageCrop,
+	ThemeBackgroundImageFit,
+	ThemeItem
+} from "./types.js";
 
 export const CANVAS_BACKDROP_TAG_NAME = "theme-canvas-backdrop";
 
@@ -32,12 +42,16 @@ const BACKDROP_STYLES = `
 	width: 100%;
 	height: 100%;
 }
-.canvas-slot canvas {
+.canvas-slot canvas,
+.canvas-slot iframe {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
+	border: 0;
 	display: block;
+	pointer-events: none;
+	background: transparent;
 }
 `;
 
@@ -54,6 +68,100 @@ function parseOptionalNumber(value: string | null): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
+const IMAGE_OBJECT_FIT: Record<ThemeBackgroundImageFit, string> = {
+	cover: "cover",
+	contain: "contain",
+	stretch: "fill",
+	center: "none",
+	tile: "none"
+};
+
+const IMAGE_ASPECT_RATIO: Partial<Record<ThemeBackgroundImageFit, string>> = {
+	cover: "xMidYMid slice",
+	contain: "xMidYMid meet",
+	stretch: "none"
+};
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function createSvgElement<K extends keyof SVGElementTagNameMap>(
+	tag: K,
+	attributes: Record<string, string> = {}
+): SVGElementTagNameMap[K] {
+	const element = document.createElementNS(SVG_NS, tag);
+	setAttributes(element, attributes);
+	return element;
+}
+
+function setAttributes(element: Element, attributes: Record<string, string | number>): void {
+	for (const [name, value] of Object.entries(attributes)) {
+		if (element.getAttribute(name) !== String(value)) {
+			element.setAttribute(name, String(value));
+		}
+	}
+}
+
+function createCroppedImageElement(): SVGSVGElement {
+	const svg = createSvgElement("svg", { class: "bg-image", "aria-hidden": "true" });
+
+	const defs = createSvgElement("defs");
+	const clip = createSvgElement("clipPath", { id: "bg-crop" });
+	clip.append(createSvgElement("rect"));
+	const pattern = createSvgElement("pattern", { id: "bg-tile", patternUnits: "userSpaceOnUse" });
+	pattern.append(createSvgElement("image"));
+	defs.append(clip, pattern);
+
+	const placed = createSvgElement("svg", { class: "placed", overflow: "visible" });
+	const group = createSvgElement("g");
+	group.append(createSvgElement("image", { "clip-path": "url(#bg-crop)" }));
+	placed.append(group);
+
+	svg.append(
+		defs,
+		placed,
+		createSvgElement("rect", { class: "tiles", width: "100%", height: "100%", fill: "url(#bg-tile)" })
+	);
+	return svg;
+}
+
+function updateCroppedImageElement(
+	svg: SVGSVGElement,
+	url: string,
+	fit: ThemeBackgroundImageFit,
+	crop: ThemeBackgroundImageCrop,
+	naturalWidth: number,
+	naturalHeight: number
+): void {
+	const x = crop.x * naturalWidth;
+	const y = crop.y * naturalHeight;
+	const width = crop.width * naturalWidth;
+	const height = crop.height * naturalHeight;
+
+	for (const image of svg.querySelectorAll("image")) {
+		setAttributes(image, { href: url, width: naturalWidth, height: naturalHeight });
+	}
+	setAttributes(svg.querySelector("clipPath rect")!, { x, y, width, height });
+	setAttributes(svg.querySelector("pattern")!, { width, height });
+	setAttributes(svg.querySelector("pattern image")!, { x: -x, y: -y });
+
+	const aspectRatio = IMAGE_ASPECT_RATIO[fit];
+	if (aspectRatio) {
+		setAttributes(svg, { viewBox: `${x} ${y} ${width} ${height}`, preserveAspectRatio: aspectRatio });
+	} else {
+		svg.removeAttribute("viewBox");
+		svg.removeAttribute("preserveAspectRatio");
+	}
+
+	const centered = fit === "center";
+	const placed = svg.querySelector<SVGSVGElement>(".placed")!;
+	setAttributes(placed, { x: centered ? "50%" : "0", y: centered ? "50%" : "0" });
+	setAttributes(placed.querySelector("g")!, {
+		transform: centered ? `translate(${-(x + width / 2)} ${-(y + height / 2)})` : "translate(0 0)"
+	});
+	placed.style.display = fit === "tile" ? "none" : "";
+	svg.querySelector<SVGRectElement>(".tiles")!.style.display = fit === "tile" ? "" : "none";
+}
+
 export class ThemeCanvasBackdrop extends BaseHTMLElement {
 	static readonly observedAttributes = [
 		"preview-script-source",
@@ -67,6 +175,7 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 	protected readonly canvasSlot: HTMLDivElement;
 	protected readonly controller: CanvasBackdropController;
 	protected imageEl: HTMLImageElement | null = null;
+	protected croppedImageEl: SVGSVGElement | null = null;
 	protected _theme: ThemeItem | null = null;
 	protected _previewScriptSource: string | null = null;
 	protected _previewParams: CanvasParamValues | null = null;
@@ -221,33 +330,89 @@ export class ThemeCanvasBackdrop extends BaseHTMLElement {
 	protected renderBackdrop(): void {
 		const showCanvas = this.controller.effectiveScriptSource !== null;
 		const themeImageUrl =
-			this._theme?.backgroundMode === "image" && this._theme.backgroundImageUrl
+			backgroundModeUsesImage(this._theme?.backgroundMode) && this._theme?.backgroundImageUrl
 				? this._theme.backgroundImageUrl
 				: null;
-		const imageUrl = !showCanvas ? (this._backgroundImageUrlAttr ?? themeImageUrl) : null;
+		// A running canvas replaces the image unless the theme layers both.
+		const hideImage = showCanvas && this._theme?.backgroundMode !== "image-canvas";
+		const imageUrl = hideImage ? null : (this._backgroundImageUrlAttr ?? themeImageUrl);
 
 		const opacity = this._backgroundOpacityAttr ?? this._theme?.backgroundOpacity ?? 0.85;
 		const blurPx = this._backgroundBlurPxAttr ?? this._theme?.backgroundBlurPx ?? 0;
 
 		if (imageUrl) {
-			if (!this.imageEl) {
-				this.imageEl = document.createElement("img");
-				this.imageEl.className = "bg-image";
-				this.imageEl.alt = "";
-				this.root.insertBefore(this.imageEl, this.canvasSlot);
-			}
-			if (this.imageEl.getAttribute("src") !== imageUrl) {
-				this.imageEl.setAttribute("src", imageUrl);
-			}
-			const filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
-			this.imageEl.setAttribute("style", `opacity:${opacity};filter:${filter}`);
-		} else if (this.imageEl) {
-			this.imageEl.remove();
+			// The crop and fit belong to the theme image, not to an attribute override.
+			const isThemeImage = imageUrl === themeImageUrl;
+			this.renderImage(
+				imageUrl,
+				normalizeBackgroundImageFit(isThemeImage ? this._theme?.backgroundImageFit : undefined),
+				isThemeImage ? normalizeBackgroundImageCrop(this._theme?.backgroundImageCrop) : null,
+				opacity,
+				blurPx
+			);
+		} else {
+			this.imageEl?.remove();
 			this.imageEl = null;
+			this.croppedImageEl?.remove();
+			this.croppedImageEl = null;
 		}
 
 		this.canvasSlot.style.display = showCanvas ? "block" : "none";
 		this.canvasSlot.style.opacity = String(opacity);
+	}
+
+	protected renderImage(
+		url: string,
+		fit: ThemeBackgroundImageFit,
+		crop: ThemeBackgroundImageCrop | null,
+		opacity: number,
+		blurPx: number
+	): void {
+		if (!this.imageEl) {
+			this.imageEl = document.createElement("img");
+			this.imageEl.className = "bg-image";
+			this.imageEl.alt = "";
+			this.imageEl.addEventListener("load", () => this.renderBackdrop());
+			this.root.insertBefore(this.imageEl, this.canvasSlot);
+		}
+		if (this.imageEl.getAttribute("src") !== url) {
+			this.imageEl.setAttribute("src", url);
+		}
+
+		const filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
+		// The image bleeds past the viewport to hide soft blur edges. That would cut off
+		// part of an image that must stay fully visible.
+		const bleed = fit === "cover" || fit === "tile" || (fit === "stretch" && blurPx > 0);
+		const style =
+			`opacity:${opacity};filter:${filter}` + (bleed ? "" : ";inset:0;width:100%;height:100%");
+
+		// A plain <img> cannot tile or show only part of its source, so those cases use SVG.
+		const needsSvg = crop !== null || fit === "tile";
+		this.imageEl.setAttribute(
+			"style",
+			needsSvg ? "display:none" : `${style};object-fit:${IMAGE_OBJECT_FIT[fit]}`
+		);
+
+		const { naturalWidth, naturalHeight } = this.imageEl;
+		if (!needsSvg || !naturalWidth || !naturalHeight) {
+			this.croppedImageEl?.remove();
+			this.croppedImageEl = null;
+			return;
+		}
+
+		if (!this.croppedImageEl) {
+			this.croppedImageEl = createCroppedImageElement();
+			this.root.insertBefore(this.croppedImageEl, this.canvasSlot);
+		}
+		this.croppedImageEl.setAttribute("style", style);
+		updateCroppedImageElement(
+			this.croppedImageEl,
+			url,
+			fit,
+			crop ?? { x: 0, y: 0, width: 1, height: 1 },
+			naturalWidth,
+			naturalHeight
+		);
 	}
 }
 
