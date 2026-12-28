@@ -66,7 +66,7 @@ import "./components/relationship-graph-filters.js";
 import "./tenancy/tenants-access-view.js";
 import { renderTenantBlocked, renderTenantNotice, tenantNoticeStyles } from "./tenancy/tenant-notice.js";
 import { writeAsanaToken } from "./services/asana-token.js";
-import { getHostedSession } from "./services/hosted-session.js";
+import { getHostedSession, getLocalDevUser, getLocalSession } from "./services/hosted-session.js";
 import { getTenantSelection } from "./services/tenant-storage.js";
 import { themeClientOfSelection } from "./tenancy/tenant-theme.js";
 import type { GlobalSearchOpenTargetDetail } from "./components/global-search-overlay.js";
@@ -116,6 +116,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	protected previewCanvasParams: CanvasParamValues | null = null;
 	protected globalSearchTrigger: HTMLElement | null = null;
 	protected shownTenant: string | null = null;
+	protected shownSelection = -1;
 	protected readonly authImages = new AuthenticatedImageController(this);
 	protected screenHide = new ScreenHideController({
 		host: this,
@@ -634,6 +635,10 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		void getHostedSession()?.signOut();
 	};
 
+	protected onResetLocalDevUser = () => {
+		void this.store.selectDevUser(null);
+	};
+
 	protected onDismissTenantNotice = () => {
 		this.store.tenantNotice.set(null);
 	};
@@ -774,13 +779,15 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 	}
 
-	/** A dialog or a pending confirmation of one tenant never applies to the next one. */
+	/** A dialog or a pending confirmation of one tenant or Dev user never applies to the next one. */
 	protected override willUpdate() {
 		const tenant = this.store.selectedTenant.get();
-		if (tenant === this.shownTenant) {
+		const selection = getTenantSelection();
+		if (tenant === this.shownTenant && selection === this.shownSelection) {
 			return;
 		}
 		this.shownTenant = tenant;
+		this.shownSelection = selection;
 		this.projectGroupDialogMode = null;
 		this.editingProjectGroup = null;
 		this.projectGroupDialogError = "";
@@ -2416,7 +2423,9 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 				...base,
 				detail: html`
 				<section class="detail" data-view="tenants">
+					${keyed(`${getTenantSelection()}:${store.activeDevUser.get() ?? ""}`, html`
 					<agent-logbook-tenants-view .store=${store}></agent-logbook-tenants-view>
+					`)}
 				</section>
 				`,
 				hasDetail: true,
@@ -2494,6 +2503,18 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		return derived;
 	}
 
+	protected renderBlockedState() {
+		const message = this.store.tenantBlocked.get()!;
+		if (getHostedSession()) {
+			return renderTenantBlocked(message, this.onSignOut, "Sign out");
+		}
+		const localSession = getLocalSession();
+		if (localSession && getLocalDevUser()) {
+			return renderTenantBlocked(message, this.onResetLocalDevUser, `Switch to ${localSession.osUser}`);
+		}
+		return renderTenantBlocked(message, null);
+	}
+
 	render() {
 		return html`
 		<theme-canvas-backdrop
@@ -2505,7 +2526,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			<div class="nav-progress" ?hidden=${!this.store.navigationPending.get()} role="progressbar" aria-label="Loading"></div>
 			${when(
 				this.store.tenantBlocked.get(),
-				() => renderTenantBlocked(this.store.tenantBlocked.get()!, this.onSignOut),
+				() => this.renderBlockedState(),
 				() => this.renderShellContent()
 			)}
 			${this.renderGlobalSearch()}

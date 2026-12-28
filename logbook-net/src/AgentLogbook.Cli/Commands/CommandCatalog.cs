@@ -12,6 +12,7 @@ public sealed class CommandCatalog
 
 	public const string JsonOption = "--json";
 	public const string PrettyOption = "--pretty";
+	public const string AsUserOption = "--as-user";
 	public const string HelpOption = "--help";
 	public const string ProjectIdentityOption = "--project-identity";
 	public const string VersionOption = "--version";
@@ -20,6 +21,7 @@ public sealed class CommandCatalog
 	[
 		new(JsonOption, "Print machine-readable JSON."),
 		new(PrettyOption, "Pretty-print JSON when used with --json."),
+		new("--as-user <name>", "Act as this local dev user on a local login. Refused on remote Entra logins."),
 		new("--help, -h", "Show help for the whole CLI or the selected command."),
 	];
 
@@ -168,7 +170,8 @@ public sealed class CommandCatalog
 	{
 		command.Options.Add(new Option<bool>(JsonOption) { Description = GlobalOptions[0].Description, Arity = ArgumentArity.Zero });
 		command.Options.Add(new Option<bool>(PrettyOption) { Description = GlobalOptions[1].Description, Arity = ArgumentArity.Zero });
-		command.Options.Add(new Option<bool>(HelpOption, "-h") { Description = GlobalOptions[2].Description, Arity = ArgumentArity.Zero });
+		command.Options.Add(new Option<string>(AsUserOption) { Description = GlobalOptions[2].Description, Arity = ArgumentArity.ExactlyOne });
+		command.Options.Add(new Option<bool>(HelpOption, "-h") { Description = GlobalOptions[3].Description, Arity = ArgumentArity.Zero });
 		// Every command accepts this option, and its help does not list it, so no spec names it either.
 		command.Options.Add(new Option<string>(ProjectIdentityOption, "--project") { Description = "Use this project instead of the project of the current folder.", Arity = ArgumentArity.ExactlyOne, Hidden = true });
 	}

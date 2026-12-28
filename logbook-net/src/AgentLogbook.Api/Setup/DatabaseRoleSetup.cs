@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Npgsql;
 
-namespace AgentLogbook.ProductionApi;
+namespace AgentLogbook.Api.Setup;
 
 /// <summary>Makes a database login role exist for an identity of the deployment.</summary>
 internal interface IPrincipalRegistrar
@@ -16,11 +16,11 @@ internal interface IPrincipalRegistrar
 /// functions in the <c>postgres</c> database only, so this uses a separate connection to it as the setup identity. Nothing in this repository
 /// runs against Azure: the statement follows the Azure documentation, and a live deployment must confirm it.
 /// </summary>
-internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider tokens, SslMode? sslMode) : IPrincipalRegistrar
+internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider? tokens, SslMode? sslMode) : IPrincipalRegistrar
 {
 	public async Task EnsureRoleAsync(DatabaseIdentity identity, CancellationToken cancellationToken)
 	{
-		await using var registration = ProductionDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, tokens, sslMode);
+		await using var registration = HostedDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, tokens, sslMode);
 		await using var exists = registration.CreateCommand("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)");
 		exists.Parameters.AddWithValue(identity.Role);
 		if ((bool)(await exists.ExecuteScalarAsync(cancellationToken))!)
@@ -47,13 +47,13 @@ internal sealed class AzurePrincipalRegistrar(DatabaseSetupConfiguration setup, 
 /// in the settings takes effect at the next setup. The statement carries a SCRAM-SHA-256 verifier, not the password, so a server log of the
 /// statement shows no password.
 /// </summary>
-internal sealed class PasswordPrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider tokens, SslMode? sslMode) : IPrincipalRegistrar
+internal sealed class PasswordPrincipalRegistrar(DatabaseSetupConfiguration setup, IDatabaseTokenProvider? tokens, SslMode? sslMode) : IPrincipalRegistrar
 {
 	private const int Iterations = 4096;
 
 	public async Task EnsureRoleAsync(DatabaseIdentity identity, CancellationToken cancellationToken)
 	{
-		await using var registration = ProductionDatabase.Create(setup.Target, setup.Setup, tokens, sslMode);
+		await using var registration = HostedDatabase.Create(setup.Target, setup.Setup, tokens, sslMode);
 		await using var connection = await registration.OpenConnectionAsync(cancellationToken);
 		await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 		// Replicas that start together run this one after the other, under the lock of the role setup.

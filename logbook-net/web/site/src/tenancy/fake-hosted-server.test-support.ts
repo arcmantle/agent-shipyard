@@ -13,6 +13,7 @@ export type FakeTenant = {
 	displayName: string;
 	kind: "personal" | "shared";
 	status: "active" | "archived";
+	dedicatedDatabase?: string | null;
 	members: Array<{ userId: string; role: string }>;
 	preassignments: Array<{ id: string; emailOrUpn: string | null; objectId: string | null; role: string }>;
 	/** The accent color of the active theme of the tenant. */
@@ -75,7 +76,14 @@ export function createFakeHostedServer() {
 
 	const roleIn = (tenant: FakeTenant | undefined) => tenant?.status === "active" ? tenant.members.find((member) => member.userId === ADA.id)?.role : undefined;
 	const accessible = (tenant: FakeTenant) => ({ id: tenant.id, slug: tenant.slug, displayName: tenant.displayName, kind: tenant.kind, role: roleIn(tenant)! });
-	const hosted = (tenant: FakeTenant) => ({ id: tenant.id, slug: tenant.slug, displayName: tenant.displayName, kind: tenant.kind, status: tenant.status, dedicatedDatabase: null });
+	const hosted = (tenant: FakeTenant) => ({
+		id: tenant.id,
+		slug: tenant.slug,
+		displayName: tenant.displayName,
+		kind: tenant.kind,
+		status: tenant.status,
+		dedicatedDatabase: tenant.dedicatedDatabase ?? null
+	});
 	const error = (status: number, message: string) => Response.json({ error: message }, { status });
 	const user = (id: unknown) => server.users.find((candidate) => candidate.id === id)!;
 
@@ -171,12 +179,18 @@ export function createFakeHostedServer() {
 	function manage(call: FakeCall, current: FakeTenant, personal: FakeTenant): Response {
 		const body = call.body ?? {};
 		const action = call.path.slice("/api/tenants/".length);
-		if (action === "create" || action === "archive" || action === "reenable") {
+		if (action === "create" || action === "register-dedicated" || action === "archive" || action === "reenable") {
 			if (!server.isInstanceAdmin) {
 				return error(403, "This operation requires the instance admin role.");
 			}
-			if (action === "create") {
-				const tenant = fakeTenant(`t-${String(body.slug)}`, String(body.displayName), body.firstAdmin ? null : "admin");
+			if (action === "create" || action === "register-dedicated") {
+				const slug = String(body.slug ?? "");
+				const database = action === "register-dedicated"
+					? (typeof body.database === "string" && body.database.trim() ? body.database.trim() : `agent_logbook_tenant_${slug.replace(/-/g, "_")}`)
+					: null;
+				const tenant = fakeTenant(`t-${slug}`, String(body.displayName), body.firstAdmin ? null : "admin", {
+					dedicatedDatabase: database
+				});
 				if (server.tenant(tenant.slug)) {
 					return error(422, `The slug '${tenant.slug}' is in use.`);
 				}

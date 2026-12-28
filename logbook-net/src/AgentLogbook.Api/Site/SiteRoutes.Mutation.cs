@@ -21,7 +21,7 @@ internal static partial class SiteRoutes
 {
 	private const int MaximumMutationBodyBytes = 5 * 1024 * 1024;
 
-	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, LocalTenantRouter? tenantRouter)
+	private static void MapProjectMutation(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger)
 	{
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
 		Func<HttpContext, Task> handler = async context =>
@@ -34,7 +34,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await MutateAsync(context, identity, stores, registry, logger, changeEvents, tenantRouter)
+				? await MutateAsync(context, identity, stores, registry, logger, changeEvents)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -51,7 +51,7 @@ internal static partial class SiteRoutes
 		endpoints.Map("/api/project-mutation", handler);
 	}
 
-	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents, LocalTenantRouter? tenantRouter)
+	private static async Task<IResult> MutateAsync(HttpContext context, ApiIdentity identity, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, ChangeEventBroadcaster changeEvents)
 	{
 		var body = await ReadBoundedBodyAsync(context.Request.Body, context.RequestAborted);
 		if (body is null)
@@ -85,7 +85,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			// This host has one tenant for each login: a write cannot name another.
 			return Text(StatusCodes.Status500InternalServerError, "Project mutation failed.");
@@ -103,7 +103,7 @@ internal static partial class SiteRoutes
 			var changeEvent = ProjectChangeEvents.Merge(before, after);
 			if (ProjectChangeEvents.ShouldPublish(method, written))
 			{
-				changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+				changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
 			}
 
 			return Json(new JsonObject { ["event"] = changeEvent, ["result"] = written });

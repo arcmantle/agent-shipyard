@@ -15,7 +15,7 @@ internal static partial class SiteRoutes
 {
 	internal const string CanvasScriptChangedType = "canvas-script-changed";
 
-	internal static void MapCanvasScriptEditor(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, CanvasScriptEditorBridge bridge, LocalTenantRouter? tenantRouter = null)
+	internal static void MapCanvasScriptEditor(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, CanvasScriptEditorBridge bridge)
 	{
 		endpoints.MapCanvasScriptEditorEndpoints(
 			bridge,
@@ -29,7 +29,7 @@ internal static partial class SiteRoutes
 				ResolveNotifyKeyAsync = async context =>
 				{
 					var identity = await authProvider.AuthenticateAsync(context);
-					return identity is null ? null : LocalTenantRouter.ScopeKey(tenantRouter, identity);
+					return identity is null ? null : identity.TenantId;
 				},
 			});
 	}

@@ -1,8 +1,6 @@
-using AgentLogbook.Core.LocalApi;
-
 namespace AgentLogbook.Storage;
 
-/// <summary>Routes each direct SQL query to the <see cref="IDirectQueryStore"/> of the active local tenant.</summary>
+/// <summary>Routes each direct SQL query to the <see cref="IDirectQueryStore"/> of the active routed tenant.</summary>
 public sealed class RoutingDirectQueryStore : IDirectQueryStore
 {
 	private readonly Func<string, IDirectQueryStore> resolveByTenantName;
@@ -13,7 +11,7 @@ public sealed class RoutingDirectQueryStore : IDirectQueryStore
 		ArgumentNullException.ThrowIfNull(storesByTenant);
 		resolveByTenantName = name => storesByTenant.TryGetValue(name, out var found)
 			? found
-			: throw new UnknownLocalTenantException(name);
+			: throw new InvalidOperationException($"Tenant '{name}' is not registered.");
 		this.currentTenantName = currentTenantName ?? (() => TenantRouteContext.Current);
 	}
 

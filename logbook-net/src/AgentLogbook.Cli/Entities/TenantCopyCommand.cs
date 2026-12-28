@@ -2,8 +2,8 @@ using System.Text.Json;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Metadata;
 using AgentLogbook.Client;
-using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Core.Synchronize;
 
@@ -71,20 +71,28 @@ internal sealed class TenantCopyCommand : EntityCommand
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 		var sourceRoute = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: fromTenant, cancellationToken: cancellationToken);
 		var targetRoute = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: toTenant, cancellationToken: cancellationToken);
+		if (!sourceRoute.BaseUrl.IsLoopback || !targetRoute.BaseUrl.IsLoopback)
+		{
+			throw new InvalidBackendRouteException("alog tenant copy is a loopback-only local command and cannot run against a remote host.");
+		}
+
+		var devUser = WorkspaceStore.ResolveDevUser(sourceRoute, runtime.DevUser);
 
 		using var source = new HttpStore(new HttpStoreOptions
 		{
 			BaseUrl = sourceRoute.BaseUrl,
 			BearerToken = sourceRoute.BearerToken,
 			WorkspaceRoot = runtime.WorkingDirectory,
-			Tenant = sourceRoute.Tenant,
+			Tenant = WorkspaceStore.HostedTenant(sourceRoute.Tenant),
+			DevUser = devUser,
 		});
 		using var target = new HttpStore(new HttpStoreOptions
 		{
 			BaseUrl = targetRoute.BaseUrl,
 			BearerToken = targetRoute.BearerToken,
 			WorkspaceRoot = runtime.WorkingDirectory,
-			Tenant = targetRoute.Tenant,
+			Tenant = WorkspaceStore.HostedTenant(targetRoute.Tenant),
+			DevUser = devUser,
 		});
 
 		var sourceBundle = await source.ExportMigrationBundleAsync(cancellationToken);
@@ -159,7 +167,7 @@ internal sealed class TenantCopyCommand : EntityCommand
 		List<string> copiedProjectNames)
 	{
 		var map = new ProjectMap(folder);
-		map.EnsureTenantRegistered(toTenant);
+		ProjectMap.EnsureTenantRegistered(toTenant);
 		var entries = map.LoadEntries();
 
 		if (!copyAll)
@@ -178,7 +186,7 @@ internal sealed class TenantCopyCommand : EntityCommand
 		var result = new List<string>();
 		foreach (var (key, entry) in entries)
 		{
-			var effectiveTenant = entry.Tenant ?? LocalTenantRegistry.DefaultTenantName;
+			var effectiveTenant = entry.Tenant ?? RpcWire.DefaultTenantName;
 			if (string.Equals(effectiveTenant, fromTenant, StringComparison.OrdinalIgnoreCase)
 				&& copiedProjectNames.Any(name => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)))
 			{

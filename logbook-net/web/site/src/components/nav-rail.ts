@@ -5,11 +5,11 @@ import { map } from "lit/directives/map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import "./theme-studio/popover.js";
-import type { PopoverToggleDetail } from "./theme-studio/popover.js";
+import type { LogbookPopover, PopoverToggleDetail } from "./theme-studio/popover.js";
 import { isStandalonePage, type ConsoleSection } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { writeAsanaToken } from "../services/asana-token.js";
-import { getHostedSession } from "../services/hosted-session.js";
+import { getHostedSession, getLocalSession, validateLocalDevUserName, type LocalSession } from "../services/hosted-session.js";
 import { renderIcon, sectionIconName, themeIconName, type LogbookIconName } from "./icons.js";
 
 export const PROJECT_SWITCHER_MENU_ID = "project-switcher-menu";
@@ -36,7 +36,9 @@ export class NavRail extends SignalWatcher(LitElement) {
 		hasMaster: { type: Boolean },
 		theme: { type: String },
 		mobileMasterOpen: { type: Boolean },
-		projectSearch: { state: true }
+		projectSearch: { state: true },
+		customDevUser: { state: true },
+		customDevUserError: { state: true }
 	};
 
 	constructor() {
@@ -48,6 +50,8 @@ export class NavRail extends SignalWatcher(LitElement) {
 		this.theme = "light";
 		this.mobileMasterOpen = false;
 		this.projectSearch = "";
+		this.customDevUser = "";
+		this.customDevUserError = "";
 	}
 
 	declare store: AgentLogbookStore;
@@ -58,6 +62,8 @@ export class NavRail extends SignalWatcher(LitElement) {
 	declare theme: RailTheme;
 	declare mobileMasterOpen: boolean;
 	declare projectSearch: string;
+	declare customDevUser: string;
+	declare customDevUserError: string;
 
 	protected override createRenderRoot() {
 		return this;
@@ -137,6 +143,43 @@ export class NavRail extends SignalWatcher(LitElement) {
 		void getHostedSession()?.signOut();
 	};
 
+	protected onSelectDevUserOption = (event: Event) => {
+		const raw = (event.currentTarget as HTMLElement).dataset.devUserOption ?? "";
+		this.customDevUser = "";
+		this.customDevUserError = "";
+		void this.store.selectDevUser(raw || null);
+		this.emit("rail-navigate");
+	};
+
+	protected onCustomDevUserInput = (event: Event) => {
+		this.customDevUser = (event.target as HTMLInputElement).value;
+		if (this.customDevUserError) {
+			this.customDevUserError = "";
+		}
+	};
+
+	protected onDevUserMenuToggle = (event: Event) => {
+		const open = (event as CustomEvent<PopoverToggleDetail>).detail?.open ?? false;
+		if (!open) {
+			this.customDevUser = "";
+			this.customDevUserError = "";
+		}
+	};
+
+	protected onSubmitCustomDevUser = (event: Event) => {
+		event.preventDefault();
+		const validation = validateLocalDevUserName(this.customDevUser);
+		if (!validation.ok) {
+			this.customDevUserError = validation.error;
+			return;
+		}
+		this.customDevUser = "";
+		this.customDevUserError = "";
+		this.querySelector<LogbookPopover>("[data-dev-user-popover]")?.hide();
+		void this.store.selectDevUser(validation.value);
+		this.emit("rail-navigate");
+	};
+
 	protected onOpenGlobalSearch = (event: Event) => {
 		this.emit("rail-open-search", { trigger: event.currentTarget as HTMLElement });
 	};
@@ -209,8 +252,151 @@ export class NavRail extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected renderDevUserPicker(localSession: LocalSession) {
+		const activeDevUser = this.store.activeDevUser.get();
+		const currentLabel = activeDevUser ?? localSession.osUser;
+		const isCustomActive = activeDevUser !== null && !localSession.builtInDevUsers.includes(activeDevUser);
+		const title = activeDevUser
+			? `Dev user: ${activeDevUser} (local persona)`
+			: `Dev user: ${localSession.osUser} (default OS user)`;
+
+		return html`
+		<logbook-popover
+			class="dev-user-popover"
+			data-dev-user-popover
+			placement="top-start"
+			@popover-toggle=${this.onDevUserMenuToggle}
+		>
+			<button
+				aria-label=${this.collapsed || this.layout !== "desktop" ? title : nothing}
+				class=${classMap({ "nav-item": true, "dev-user-active": activeDevUser !== null })}
+				data-dev-user-picker
+				slot="trigger"
+				title=${title}
+				type="button"
+			>
+				<span class="nav-icon">${renderIcon("devUser", { size: 18 })}</span>
+				<span class="nav-label">Dev user</span>
+				<span
+					class="nav-count dev-user-badge"
+					data-dev-user-active
+				>
+					${currentLabel}
+				</span>
+			</button>
+			<div
+				class="menu dev-user-menu"
+				data-dev-user-menu
+			>
+				<div class="menu-section-label">Local Dev user</div>
+				<button
+					aria-pressed=${activeDevUser === null ? "true" : "false"}
+					class="menu-item"
+					data-dev-user-option=""
+					data-popover-close
+					type="button"
+					@click=${this.onSelectDevUserOption}
+				>
+					<span class="check">
+						${when(activeDevUser === null, () => renderIcon("check", { size: 14 }), () => nothing)}
+					</span>
+					<span class="sw-text">
+						<span class="sw-name">${localSession.osUser}</span>
+						<span class="sw-sub">Default OS user · Logbook.Admin</span>
+					</span>
+				</button>
+				${repeat(
+					localSession.builtInDevUsers,
+					(persona) => persona,
+					(persona) => html`
+					<button
+						aria-pressed=${activeDevUser === persona ? "true" : "false"}
+						class="menu-item"
+						data-dev-user-option=${persona}
+						data-popover-close
+						type="button"
+						@click=${this.onSelectDevUserOption}
+					>
+						<span class="check">
+							${when(activeDevUser === persona, () => renderIcon("check", { size: 14 }), () => nothing)}
+						</span>
+						<span class="sw-text">
+							<span class="sw-name">${persona}</span>
+							<span class="sw-sub">Built-in persona</span>
+						</span>
+					</button>
+					`
+				)}
+				${when(
+					isCustomActive,
+					() => html`
+					<button
+						aria-pressed="true"
+						class="menu-item"
+						data-dev-user-option=${activeDevUser!}
+						data-popover-close
+						type="button"
+						@click=${this.onSelectDevUserOption}
+					>
+						<span class="check">${renderIcon("check", { size: 14 })}</span>
+						<span class="sw-text">
+							<span class="sw-name">${activeDevUser}</span>
+							<span class="sw-sub">Custom Dev user</span>
+						</span>
+					</button>
+					`,
+					() => nothing
+				)}
+				<form
+					class="dev-user-custom-form"
+					data-dev-user-custom-form
+					novalidate
+					@submit=${this.onSubmitCustomDevUser}
+				>
+					<div class="dev-user-custom-row">
+						<input
+							aria-describedby=${this.customDevUserError ? "dev-user-custom-error" : nothing}
+							aria-invalid=${this.customDevUserError ? "true" : nothing}
+							aria-label="Custom dev user"
+							class="menu-project-search dev-user-custom-input"
+							data-dev-user-custom-input
+							maxlength="128"
+							placeholder="Custom user…"
+							type="text"
+							.value=${this.customDevUser}
+							@input=${this.onCustomDevUserInput}
+						/>
+						<button
+							class="dev-user-custom-submit"
+							data-dev-user-custom-submit
+							type="submit"
+						>
+							Use
+						</button>
+					</div>
+					${when(
+						this.customDevUserError,
+						() => html`
+						<div
+							class="dev-user-custom-error"
+							data-dev-user-custom-error
+							id="dev-user-custom-error"
+							role="alert"
+						>
+							${this.customDevUserError}
+						</div>
+						`,
+						() => nothing
+					)}
+				</form>
+			</div>
+		</logbook-popover>
+		`;
+	}
+
 	protected renderPersonalNavigation() {
 		const session = getHostedSession();
+		const localSession = session ? undefined : getLocalSession();
 		const page = this.store.activePage.get();
 
 		return html`
@@ -236,6 +422,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 			label: "Tenants / Access",
 			onClick: this.onOpenTenants
 		}))}
+		${when(localSession, () => this.renderDevUserPicker(localSession!), () => nothing)}
 		${when(session, () => this.renderNavItem({
 			attrs: { "data-sign-out": "" },
 			icon: "signOut",
@@ -928,6 +1115,59 @@ agent-logbook-nav-rail {
 	font-size: 12px;
 }
 .nav-item.active .nav-count {
+	color: var(--accent-text);
+}
+.dev-user-popover {
+	display: block;
+	width: 100%;
+	--popover-max-height: none;
+}
+.nav-item.dev-user-active .dev-user-badge {
+	color: var(--accent-text);
+	font-weight: 600;
+}
+.dev-user-badge {
+	max-width: 96px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dev-user-custom-form {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 10px;
+	border-top: 1px solid var(--border-muted);
+}
+.dev-user-custom-row {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+.dev-user-custom-input {
+	flex: 1;
+	min-width: 0;
+}
+.dev-user-custom-error {
+	color: var(--danger);
+	font-size: 12px;
+	line-height: 1.3;
+}
+.dev-user-custom-submit {
+	flex-shrink: 0;
+	padding: 6px 10px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--surface);
+	color: var(--text);
+	cursor: pointer;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+}
+.dev-user-custom-submit:hover {
+	border-color: var(--accent);
+	background: var(--accent-soft);
 	color: var(--accent-text);
 }
 .rail-foot {

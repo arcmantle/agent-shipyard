@@ -53,8 +53,7 @@ internal static partial class SiteRoutes
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		MapProjectSettingsPost(
 			endpoints,
@@ -71,8 +70,7 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 
 		MapProjectSettingsPost(
 			endpoints,
@@ -89,20 +87,18 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 	}
 
 	private static void MapProjectSettingsPost(
 		IEndpointRouteBuilder endpoints,
 		string path,
 		SiteOperation operation,
-		Func<HttpContext, string, ApiIdentity, ILogbookStores, RpcMethodRegistry, ILogger, LocalTenantRouter?, Task<IResult>> execute,
+		Func<HttpContext, string, ApiIdentity, ILogbookStores, RpcMethodRegistry, ILogger, Task<IResult>> execute,
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		Func<HttpContext, Task> handler = async context =>
 		{
@@ -114,7 +110,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await execute(context, path, identity, stores, registry, logger, tenantRouter)
+				? await execute(context, path, identity, stores, registry, logger)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -130,8 +126,7 @@ internal static partial class SiteRoutes
 		ApiIdentity identity,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		if (DenyWrite(identity, ProjectSettingsRpc.SetAsanaMethod) is { } denied)
 		{
@@ -140,7 +135,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Project settings tenant is not available.");
 		}
@@ -234,8 +229,7 @@ internal static partial class SiteRoutes
 		ApiIdentity identity,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		if (DenyWrite(identity, ProjectSettingsRpc.ClearProviderMethod) is { } denied)
 		{
@@ -244,7 +238,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Project settings tenant is not available.");
 		}

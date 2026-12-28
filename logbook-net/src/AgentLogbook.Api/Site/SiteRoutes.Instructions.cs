@@ -28,7 +28,7 @@ internal static partial class SiteRoutes
 
 	private const string ResetAllConfirmation = "instruction_reset_all";
 
-	private static void MapInstructionRoutes(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, string toolVersion, LocalTenantRouter? tenantRouter)
+	private static void MapInstructionRoutes(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, ILogger logger, string toolVersion)
 	{
 		var tokens = new SiteConfirmationTokens(() => DateTimeOffset.UtcNow);
 
@@ -52,10 +52,10 @@ internal static partial class SiteRoutes
 				else
 				{
 					var query = context.Request.Query;
-					var request = new InstructionRequest(identity, LocalTenantRouter.ScopeKey(tenantRouter, identity), new SiteRequest(identity, null, query, stores, registry, context.RequestAborted), context, toolVersion, tokens);
+					var request = new InstructionRequest(identity, identity.TenantId, new SiteRequest(identity, null, query, stores, registry, context.RequestAborted), context, toolVersion, tokens);
 					try
 					{
-						result = IsOtherTenant(Trimmed(query["tenant"]), identity, tenantRouter)
+						result = IsOtherTenant(Trimmed(query["tenant"]), identity)
 							? Text(StatusCodes.Status400BadRequest, "Instruction tenant is not available.")
 							: await operation.Run(request);
 					}

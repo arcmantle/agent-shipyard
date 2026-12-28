@@ -92,7 +92,7 @@ internal static partial class SiteRoutes
 	private static async Task<IResult> ExecuteTenantRouteAsync(
 		HttpContext context, string path, string method, bool isWrite, SiteRequest site, ApiIdentity identity, ILogger logger)
 	{
-		if (IsOtherTenant(Trimmed(site.Query["tenant"]), identity, tenantRouter: null))
+		if (IsOtherTenant(Trimmed(site.Query["tenant"]), identity))
 		{
 			return isWrite ? Text(StatusCodes.Status400BadRequest, "Tenant management tenant is not available.") : Json(Unavailable());
 		}

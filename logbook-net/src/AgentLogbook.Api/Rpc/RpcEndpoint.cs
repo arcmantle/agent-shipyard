@@ -30,8 +30,7 @@ internal static partial class RpcEndpoint
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
 		ChangeEventBroadcaster changeEvents,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter = null)
+		ILogger logger)
 	{
 		var identity = await authProvider.AuthenticateAsync(context);
 		if (identity is null)
@@ -76,12 +75,7 @@ internal static partial class RpcEndpoint
 				context.RequestAborted);
 			try
 			{
-				if (tenantRouter is not null)
-				{
-					await tenantRouter.EnsureReadyAsync(TenantRouteContext.Current, context.RequestAborted);
-				}
-
-				var eventKey = LocalTenantRouter.ScopeKey(tenantRouter, identity);
+				var eventKey = identity.TenantId;
 
 				if (!string.IsNullOrWhiteSpace(identity.DisplayName) && !string.IsNullOrEmpty(identity.TenantId))
 				{

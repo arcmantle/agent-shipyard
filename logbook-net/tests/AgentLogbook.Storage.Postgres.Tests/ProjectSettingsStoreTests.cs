@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectSettings;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage;
 using AgentLogbook.Storage.Postgres.ProjectSettings;
 using AgentLogbook.Storage.Postgres.Workspaces;
@@ -207,7 +208,7 @@ public class ProjectSettingsStoreTests
 
 		var stores = new RoutingLogbookStores(new Dictionary<string, ILogbookStores>(StringComparer.Ordinal)
 		{
-			[LocalTenantRegistry.DefaultTenantName] = new PostgresLogbookStores(defaultRuntime),
+			[RpcWire.DefaultTenantName] = new PostgresLogbookStores(defaultRuntime),
 			["work"] = new PostgresLogbookStores(workRuntime),
 		});
 

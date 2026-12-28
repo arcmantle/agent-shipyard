@@ -161,7 +161,9 @@ internal sealed class BackupGitRunCommand : BackupGitCommand
 		var settings = new UserSettings(folder);
 		var repo = settings.BackupGitRepo ?? throw new CommandInputException("No repository is set. Run: alog backup git set --repo <url>");
 		var cloneFolder = Path.Combine(folder.Path, CloneFolderName);
-		var local = await LocalRouteAsync(invocation, folder, cancellationToken);
+		var route = await ResolveRouteAsync(invocation, folder, cancellationToken);
+		var devUser = WorkspaceStore.ResolveDevUser(route, invocation.Runtime.DevUser);
+		var local = route.Source == BackendRouteSource.SavedLogin ? null : route;
 		RecordedGitMirrorRun run;
 		// The progress line goes to standard error and is gone before the result or the error is printed.
 		using (var progress = Rendering.CliProgress.Start(invocation, "Starting the Git mirror"))
@@ -177,10 +179,23 @@ internal sealed class BackupGitRunCommand : BackupGitCommand
 			}
 			else
 			{
-				// A local route mirrors every registered tenant. It needs no project and no tenant database: the login comes from the host, and each tenant is read on its own.
-				progress.Report("Reading the login of the host");
-				var login = await LoginOfHostAsync(local, cancellationToken);
-				var all = new GitMirrorRequest(repo, cloneFolder, [.. LocalTenantRegistry.Read(folder, LocalTenantRegistry.DefaultTenantName).Tenants.Select(tenant => TenantOf(invocation, local, tenant.Name, login))]) { Progress = report };
+				// A local route mirrors every active tenant accessible on the local host (backed by agent_logbook_control).
+				progress.Report("Reading active tenants from the Local API host");
+				using var discoveryStore = new HttpStore(new HttpStoreOptions
+				{
+					BaseUrl = local.BaseUrl,
+					BearerToken = local.BearerToken,
+					WorkspaceRoot = invocation.Runtime.WorkingDirectory,
+					DevUser = devUser,
+				});
+				var accessible = await discoveryStore.ListAccessibleTenantsAsync(cancellationToken);
+				var all = new GitMirrorRequest(
+					repo,
+					cloneFolder,
+					[.. accessible.Tenants.Select(tenant => TenantOf(invocation, local, tenant.Slug, tenant.Id, devUser))])
+				{
+					Progress = report,
+				};
 				run = await GitMirrorRecorder.RunAsync(new GitMirror(new ProcessRunner()), all, settings, TimeProvider.System, cancellationToken);
 			}
 		}
@@ -203,48 +218,24 @@ internal sealed class BackupGitRunCommand : BackupGitCommand
 		return 0;
 	}
 
-	/// <summary>The route of the process when it is a local one (the Local API host), or <see langword="null"/> for a saved remote login.</summary>
-	private static async Task<BackendRoute?> LocalRouteAsync(CliInvocation invocation, ShipyardLogbookFolder folder, CancellationToken cancellationToken)
+	private static Task<BackendRoute> ResolveRouteAsync(CliInvocation invocation, ShipyardLogbookFolder folder, CancellationToken cancellationToken)
 	{
 		var environment = invocation.Runtime.GetEnvironmentVariable;
-		var route = await BackendRouter.ResolveAsync(environment, folder, savedLogins: SavedLoginRouting.Default(folder, environment), cancellationToken: cancellationToken);
-		return route.Source == BackendRouteSource.SavedLogin ? null : route;
-	}
-
-	/// <summary>The login (tenant ID) that the host acts as, from its discovery answer. It is the same rule as the scheduler uses (the identity of the host), and it needs no project and no tenant database.</summary>
-	private static async Task<string> LoginOfHostAsync(BackendRoute route, CancellationToken cancellationToken)
-	{
-		try
-		{
-			using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-			using var response = await client.GetAsync(new Uri(route.BaseUrl, "/.well-known/agent-logbook"), cancellationToken);
-			response.EnsureSuccessStatusCode();
-			using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-			if (document.RootElement.TryGetProperty("auth", out var auth) && auth.TryGetProperty("tenant", out var tenant) && tenant.GetString() is { Length: > 0 } login)
-			{
-				return login;
-			}
-		}
-		catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
-		{
-			throw new LocalApiUnavailableException($"The login of the Local API host at {route.BaseUrl} could not be read.", exception);
-		}
-
-		throw new LocalApiUnavailableException($"The Local API host at {route.BaseUrl} did not name its login.");
+		return BackendRouter.ResolveAsync(environment, folder, savedLogins: SavedLoginRouting.Default(folder, environment), cancellationToken: cancellationToken);
 	}
 
 	/// <summary>
-	/// One registered tenant. Every tenant has its own database but the same login, so the folder is <see cref="TenantMirror.FolderFor"/>. Each read opens its own
-	/// store for the tenant (no project is needed: the whole tenant is read), so a tenant that is down fails only its own part of the run.
+	/// One active tenant from <c>agent_logbook_control</c>. Each read opens its own store for the tenant (no project is needed: the whole
+	/// tenant is read), so a tenant whose database is down fails only its own part of the run.
 	/// </summary>
-	private static MirrorTenant TenantOf(CliInvocation invocation, BackendRoute route, string name, string identityTenantId)
+	private static MirrorTenant TenantOf(CliInvocation invocation, BackendRoute route, string slug, string dataTenantId, string? devUser)
 	{
 		var runtime = invocation.Runtime;
 		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable)?.Identity;
-		HttpStore Open() => new(new HttpStoreOptions { BaseUrl = route.BaseUrl, BearerToken = route.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = name });
+		HttpStore Open() => new(new HttpStoreOptions { BaseUrl = route.BaseUrl, BearerToken = route.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = slug, DevUser = devUser });
 		return new MirrorTenant(
-			name,
-			TenantMirror.FolderFor(identityTenantId, name),
+			slug,
+			dataTenantId,
 			async token =>
 			{
 				using var store = Open();

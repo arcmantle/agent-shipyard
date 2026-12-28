@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using AgentLogbook.Api.Setup;
 using Npgsql;
 using Testcontainers.PostgreSql;
 

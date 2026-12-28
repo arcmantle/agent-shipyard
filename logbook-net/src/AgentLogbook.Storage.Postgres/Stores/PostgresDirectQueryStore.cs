@@ -22,6 +22,13 @@ public sealed class PostgresDirectQueryStore(NpgsqlDataSource dataSource) : IDir
 				await readOnly.ExecuteNonQueryAsync(timeout.Token);
 			}
 
+			if (TenantRouteContext.ActiveTenant is { Length: > 0 } tenantId)
+			{
+				await using var setTenant = new NpgsqlCommand("SELECT set_config('app.tenant_id', $1, true)", connection, transaction);
+				setTenant.Parameters.AddWithValue(tenantId);
+				await setTenant.ExecuteNonQueryAsync(timeout.Token);
+			}
+
 			// One batch command is one statement. Text with a second statement, such as COMMIT, would end the read-only
 			// transaction and let the next statement write, so PostgreSQL must refuse it.
 			await using var batch = new NpgsqlBatch(connection, transaction) { BatchCommands = { new NpgsqlBatchCommand(statement) } };

@@ -96,8 +96,7 @@ internal static partial class SiteRoutes
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
 		Func<HttpContext, Task> handler = async context =>
@@ -110,7 +109,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await StopOrchestrationRunAsync(context, identity, stores, registry, logger, changeEvents, tenantRouter)
+				? await StopOrchestrationRunAsync(context, identity, stores, registry, logger, changeEvents)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -133,8 +132,7 @@ internal static partial class SiteRoutes
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
 		ILogger logger,
-		ChangeEventBroadcaster changeEvents,
-		LocalTenantRouter? tenantRouter)
+		ChangeEventBroadcaster changeEvents)
 	{
 		if (DenyWrite(identity, OrchestrationRpc.StopRunMethod) is { } denied)
 		{
@@ -143,7 +141,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Orchestration tenant is not available.");
 		}
@@ -204,7 +202,7 @@ internal static partial class SiteRoutes
 			var written = await scope.CallAsync(OrchestrationRpc.StopRunMethod, stopParams.DeepClone());
 			var after = await ProjectChangeEvents.CaptureAsync(scope, OrchestrationRpc.StopRunMethod, stopParams, written, correlationId, project);
 			var changeEvent = ProjectChangeEvents.Merge(before, after);
-			changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+			changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
 			return Json(new JsonObject { ["event"] = changeEvent, ["result"] = written });
 		}
 		catch (OrchestrationRunClosedError exception)

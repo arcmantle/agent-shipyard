@@ -28,7 +28,7 @@ internal static class CliStore
 		if (project is null && ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable) is null && ProjectPrompt.Ask(runtime) is var (name, folder))
 		{
 			// The user named the project. It is made on the server first, so the map never names a project that failed to be made.
-			using (var creating = await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, name, tenant: tenant, cancellationToken: cancellationToken))
+			using (var creating = await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, name, tenant: tenant, devUser: runtime.DevUser, cancellationToken: cancellationToken))
 			{
 				await creating.CreateProjectAsync(cancellationToken);
 			}
@@ -38,7 +38,7 @@ internal static class CliStore
 			project = name;
 		}
 
-		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, project, tenant: tenant, cancellationToken: cancellationToken);
+		return await WorkspaceStore.OpenAsync(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, project, tenant: tenant, devUser: runtime.DevUser, cancellationToken: cancellationToken);
 	}
 
 	/// <summary>The failures of routing, transport and the API host. Anything else is a defect and is not hidden.</summary>

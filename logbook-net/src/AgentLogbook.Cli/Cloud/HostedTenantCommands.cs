@@ -5,21 +5,21 @@ using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Cli.Cloud;
 
-internal sealed record CloudTenantListOutput(
+internal sealed record TenantListOutput(
 	string Command,
 	IReadOnlyList<AccessibleTenant> Tenants,
 	string PersonalTenantId,
 	string UserId,
 	bool IsInstanceAdmin);
 
-internal sealed record CloudInstanceTenantListOutput(string Command, IReadOnlyList<HostedTenantRecord> Tenants);
+internal sealed record InstanceTenantListOutput(string Command, IReadOnlyList<HostedTenantRecord> Tenants);
 
-internal sealed record CloudTenantOutput(string Command, HostedTenantRecord Tenant);
+internal sealed record TenantOutput(string Command, HostedTenantRecord Tenant);
 
-/// <summary>The help text of the hosted tenant commands: cloud tenant list, create, register, archive and reenable.</summary>
-internal static class CloudTenantSpecs
+/// <summary>The help text of the unified tenant commands: tenant list, create, register, archive and reenable.</summary>
+internal static class TenantManagementSpecs
 {
-	private const string LoginNote = "Needs an active remote saved login to a hosted service; run auth login or auth switch first.";
+	private const string LoginNote = "Works on both local and remote logins.";
 	private const string InstanceAdminNote = "Needs the instance admin role.";
 
 	private static readonly OptionSpec DisplayName = new("--name <display name>", "The display name. Defaults to the slug.");
@@ -27,7 +27,7 @@ internal static class CloudTenantSpecs
 	private static readonly OptionSpec[] FirstAdmin =
 	[
 		new("--admin-email <email-or-upn>", "Make this user the first admin instead of you. Use at most one --admin option."),
-		new("--admin-object-id <guid>", "Make the user with this Entra object ID the first admin."),
+		new("--admin-object-id <guid>", "Make the user with this object ID the first admin."),
 		new("--admin-user-id <id>", "Make this known user the first admin."),
 	];
 
@@ -36,34 +36,34 @@ internal static class CloudTenantSpecs
 	private static readonly PositionalSpec Tenant = new("tenant", "The tenant slug or ID.", Required: true);
 
 	public static CommandSpec List { get; } = new(
-		"cloud tenant list",
-		"List your hosted tenants, or every tenant of the instance with --all.",
-		["alog cloud tenant list [--all] [--status <status>]"],
+		"tenant list",
+		"List your tenants, or every tenant of the instance with --all.",
+		["alog tenant list [--all] [--status <status>]"],
 		Options:
 		[
 			new OptionSpec("--all", "List every tenant of the instance. Needs the instance admin role."),
 			new OptionSpec("--status <status>", "List every tenant of the instance with this status.", AllowedValues: ["active", "archived"]),
 		],
-		Examples: ["alog cloud tenant list", "alog cloud tenant list --status archived"],
+		Examples: ["alog tenant list", "alog tenant list --status archived"],
 		Notes: [LoginNote, "Without options, the list has your active tenants with your role in each one."],
 		Output: new OutputSpec(
 			Human: ["One line for each tenant with its slug, kind, role or status, ID and display name"],
 			Json: ["command", "tenants", "personalTenantId", "userId", "isInstanceAdmin"]));
 
 	public static CommandSpec Create { get; } = new(
-		"cloud tenant create",
-		"Create a shared hosted tenant in the shared data database.",
-		["alog cloud tenant create <slug> [--name <display name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]"],
+		"tenant create",
+		"Create a shared tenant in the shared data database.",
+		["alog tenant create <slug> [--name <display name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]"],
 		Positionals: [Slug],
 		Options: [DisplayName, .. FirstAdmin],
-		Examples: ["alog cloud tenant create team --name \"Team\"", "alog cloud tenant create team --admin-email ada@example.com"],
+		Examples: ["alog tenant create team --name \"Team\"", "alog tenant create team --admin-email ada@example.com"],
 		Notes: [LoginNote, InstanceAdminNote],
 		Output: new OutputSpec(Human: ["The created tenant"], Json: ["command", "tenant"]));
 
 	public static CommandSpec Register { get; } = new(
-		"cloud tenant register",
-		"Register a hosted tenant on a dedicated database that an operator created.",
-		["alog cloud tenant register <slug> [--name <display name>] [--database <name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]"],
+		"tenant register",
+		"Register a tenant on a dedicated database that an operator created.",
+		["alog tenant register <slug> [--name <display name>] [--database <name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]"],
 		Positionals: [Slug],
 		Options:
 		[
@@ -71,32 +71,32 @@ internal static class CloudTenantSpecs
 			new OptionSpec("--database <name>", "The dedicated database. Defaults to agent_logbook_tenant_<slug>."),
 			.. FirstAdmin,
 		],
-		Examples: ["alog cloud tenant register acme --name \"Acme\""],
+		Examples: ["alog tenant register acme --name \"Acme\""],
 		Notes: [LoginNote, InstanceAdminNote, "The command does not create a database. An operator creates and migrates it first."],
 		Output: new OutputSpec(Human: ["The registered tenant"], Json: ["command", "tenant"]));
 
 	public static CommandSpec Archive { get; } = new(
-		"cloud tenant archive",
-		"Archive a hosted tenant. It blocks all access and keeps the data.",
-		["alog cloud tenant archive <tenant>"],
+		"tenant archive",
+		"Archive a tenant. It blocks all access and keeps the data.",
+		["alog tenant archive <tenant>"],
 		Positionals: [Tenant],
-		Examples: ["alog cloud tenant archive team"],
-		Notes: [LoginNote, InstanceAdminNote, "No data is deleted. Use 'alog cloud tenant reenable' to give access again."],
+		Examples: ["alog tenant archive team"],
+		Notes: [LoginNote, InstanceAdminNote, "No data is deleted. Use 'alog tenant reenable' to give access again."],
 		Output: new OutputSpec(Human: ["The archived tenant"], Json: ["command", "tenant"]));
 
 	public static CommandSpec Reenable { get; } = new(
-		"cloud tenant reenable",
-		"Re-enable an archived hosted tenant.",
-		["alog cloud tenant reenable <tenant>"],
+		"tenant reenable",
+		"Re-enable an archived tenant.",
+		["alog tenant reenable <tenant>"],
 		Positionals: [Tenant],
-		Examples: ["alog cloud tenant reenable team"],
+		Examples: ["alog tenant reenable team"],
 		Notes: [LoginNote, InstanceAdminNote],
 		Output: new OutputSpec(Human: ["The re-enabled tenant"], Json: ["command", "tenant"]));
 }
 
-internal sealed class CloudTenantListCommand : HostedCommand
+internal sealed class TenantListCommand : HostedCommand
 {
-	public override CommandSpec Spec => CloudTenantSpecs.List;
+	public override CommandSpec Spec => TenantManagementSpecs.List;
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
@@ -107,7 +107,7 @@ internal sealed class CloudTenantListCommand : HostedCommand
 			var all = await store.ListInstanceTenantsAsync(status, cancellationToken);
 			Print(
 				invocation,
-				new CloudInstanceTenantListOutput("cloud-tenant-list", all),
+				new InstanceTenantListOutput("tenant-list", all),
 				all.Count == 0 ? "No tenants." : string.Join('\n', all.Select(Describe)));
 			return 0;
 		}
@@ -117,7 +117,7 @@ internal sealed class CloudTenantListCommand : HostedCommand
 			$"{tenant.Slug}  {tenant.Kind}  {tenant.Role}  {tenant.Id}  {tenant.DisplayName}{(tenant.Id == own.PersonalTenantId ? "  (your personal tenant)" : string.Empty)}");
 		Print(
 			invocation,
-			new CloudTenantListOutput("cloud-tenant-list", own.Tenants, own.PersonalTenantId, own.UserId, own.IsInstanceAdmin),
+			new TenantListOutput("tenant-list", own.Tenants, own.PersonalTenantId, own.UserId, own.IsInstanceAdmin),
 			string.Join('\n', lines));
 		return 0;
 	}
@@ -127,15 +127,15 @@ internal sealed class CloudTenantListCommand : HostedCommand
 }
 
 /// <summary>The two commands that make a new tenant: create in the shared database, register on a dedicated one.</summary>
-internal abstract class CloudNewTenantCommand : HostedCommand
+internal abstract class NewTenantCommand : HostedCommand
 {
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var slug = RequirePositional(invocation, Spec.Usage[0]);
 		// The reserved name always chooses the personal tenant, so no command could select a tenant with this slug.
-		if (slug == LocalTenantRegistry.DefaultTenantName)
+		if (slug == RpcWire.DefaultTenantName)
 		{
-			throw new CommandInputException($"The name '{LocalTenantRegistry.DefaultTenantName}' is reserved: --tenant {LocalTenantRegistry.DefaultTenantName} selects your personal tenant.");
+			throw new CommandInputException($"The name '{RpcWire.DefaultTenantName}' is reserved: --tenant {RpcWire.DefaultTenantName} selects your personal tenant.");
 		}
 
 		var admins = new[]
@@ -152,8 +152,8 @@ internal abstract class CloudNewTenantCommand : HostedCommand
 		var tenant = await SendAsync(invocation, slug, Option(invocation, "--name") ?? slug, admins.FirstOrDefault().Selector, cancellationToken);
 		PrintInline(
 			invocation,
-			new CloudTenantOutput(Spec.Name.Replace(' ', '-'), tenant),
-			CloudTenantListCommand.Describe(tenant));
+			new TenantOutput(Spec.Name.Replace(' ', '-'), tenant),
+			TenantListCommand.Describe(tenant));
 		return 0;
 	}
 
@@ -161,9 +161,9 @@ internal abstract class CloudNewTenantCommand : HostedCommand
 		CliInvocation invocation, string slug, string displayName, TenantMemberSelector? firstAdmin, CancellationToken cancellationToken);
 }
 
-internal sealed class CloudTenantCreateCommand : CloudNewTenantCommand
+internal sealed class TenantCreateCommand : NewTenantCommand
 {
-	public override CommandSpec Spec => CloudTenantSpecs.Create;
+	public override CommandSpec Spec => TenantManagementSpecs.Create;
 
 	protected override async Task<HostedTenantRecord> SendAsync(
 		CliInvocation invocation, string slug, string displayName, TenantMemberSelector? firstAdmin, CancellationToken cancellationToken)
@@ -173,9 +173,9 @@ internal sealed class CloudTenantCreateCommand : CloudNewTenantCommand
 	}
 }
 
-internal sealed class CloudTenantRegisterCommand : CloudNewTenantCommand
+internal sealed class TenantRegisterCommand : NewTenantCommand
 {
-	public override CommandSpec Spec => CloudTenantSpecs.Register;
+	public override CommandSpec Spec => TenantManagementSpecs.Register;
 
 	protected override async Task<HostedTenantRecord> SendAsync(
 		CliInvocation invocation, string slug, string displayName, TenantMemberSelector? firstAdmin, CancellationToken cancellationToken)
@@ -186,30 +186,30 @@ internal sealed class CloudTenantRegisterCommand : CloudNewTenantCommand
 	}
 }
 
-internal sealed class CloudTenantArchiveCommand : HostedCommand
+internal sealed class TenantArchiveCommand : HostedCommand
 {
-	public override CommandSpec Spec => CloudTenantSpecs.Archive;
+	public override CommandSpec Spec => TenantManagementSpecs.Archive;
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var name = RequirePositional(invocation, Spec.Usage[0]);
 		using var store = await OpenForInstanceAsync(invocation, cancellationToken);
 		var tenant = await store.ArchiveHostedTenantAsync(name, cancellationToken);
-		PrintInline(invocation, new CloudTenantOutput("cloud-tenant-archive", tenant), $"Archived tenant {tenant.Slug}. Its data is kept.");
+		PrintInline(invocation, new TenantOutput("tenant-archive", tenant), $"Archived tenant {tenant.Slug}. Its data is kept.");
 		return 0;
 	}
 }
 
-internal sealed class CloudTenantReenableCommand : HostedCommand
+internal sealed class TenantReenableCommand : HostedCommand
 {
-	public override CommandSpec Spec => CloudTenantSpecs.Reenable;
+	public override CommandSpec Spec => TenantManagementSpecs.Reenable;
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var name = RequirePositional(invocation, Spec.Usage[0]);
 		using var store = await OpenForInstanceAsync(invocation, cancellationToken);
 		var tenant = await store.ReenableHostedTenantAsync(name, cancellationToken);
-		PrintInline(invocation, new CloudTenantOutput("cloud-tenant-reenable", tenant), $"Re-enabled tenant {tenant.Slug}.");
+		PrintInline(invocation, new TenantOutput("tenant-reenable", tenant), $"Re-enabled tenant {tenant.Slug}.");
 		return 0;
 	}
 }

@@ -24,8 +24,14 @@ public static class RpcWire
 	/// <summary>The request header that correlates a write with the browser cache update that started it.</summary>
 	public const string CorrelationIdHeader = "x-agent-logbook-correlation-id";
 
-	/// <summary>The request header that selects the registered local tenant.</summary>
+	/// <summary>The request header that selects the tenant.</summary>
 	public const string TenantHeader = "x-agent-logbook-tenant";
+
+	/// <summary>The reserved tenant alias that selects the caller's personal tenant.</summary>
+	public const string DefaultTenantName = "default";
+
+	/// <summary>The loopback-only request header that selects a local Dev user persona. Ignored under Entra ID authentication.</summary>
+	public const string DevUserHeader = "x-agent-logbook-dev-user";
 
 	/// <summary>The request header that carries the caller's own Asana Personal Access Token to a hosted API. The host never stores or logs it.</summary>
 	public const string AsanaAccessTokenHeader = "x-asana-access-token";

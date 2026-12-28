@@ -2,6 +2,7 @@ using AgentLogbook.Api;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Storage;
+using AgentLogbook.Storage.ControlDatabase;
 
 namespace AgentLogbook.Cli.FakeHost;
 
@@ -49,14 +50,15 @@ public sealed class FakeLocalHost : IAsyncDisposable
 		string? shipyardHome = null,
 		string? toolVersion = null,
 		AgentLogbook.Core.Asana.IAsanaApiClient? asanaClient = null,
-		AgentLogbook.Core.Asana.IAsanaCredentialProvider? asanaCredentialProvider = null)
+		AgentLogbook.Core.Asana.IAsanaCredentialProvider? asanaCredentialProvider = null,
+		IControlStore? controlStore = null)
 	{
 		shipyardHome ??= NewShipyardHome();
 		var host = await LocalApiHost.StartWithStoresAsync(
 			toolVersion ?? CliApp.Version,
 			name => name == ShipyardLogbookFolder.HomeVariable ? shipyardHome : null,
 			System.Environment.UserName,
-			new StoreBackend(stores, stores.DirectQuery, AsanaClient: asanaClient, AsanaCredentialProvider: asanaCredentialProvider));
+			new StoreBackend(stores, stores.DirectQuery, AsanaClient: asanaClient, AsanaCredentialProvider: asanaCredentialProvider, ControlStore: controlStore));
 		return new FakeLocalHost(host, shipyardHome, stores);
 	}
 

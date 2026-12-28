@@ -245,7 +245,7 @@ A start that fails prints `alog start: ...` on stderr, exits with 1, and leaves 
 
 | Route | Answer |
 | --- | --- |
-| `GET /.well-known/agent-logbook` | `{"auth":{"provider":"none","tenant":"local-<OS user name>"},"version":"<tool version>"}` |
+| `GET /.well-known/agent-logbook` | `{"auth":{"provider":"local","user":"<OS user name>","devUsers":["alice","bob"]},"version":"<tool version>"}` |
 | `GET /health/live` | `{"status":"live"}` |
 | `GET /health/ready` | `{"status":"ready"}`, or 503 `{"status":"not-ready"}` when the database does not answer |
 
@@ -393,12 +393,13 @@ The RPC methods `search`, `getSearchCapability` and `getSearchDiagnostics` and t
 
 ## Tenant administration
 
-Local tenants are managed with `alog tenant add <name>`, `alog tenant list`, and `alog tenant remove <name> [--drop --yes]` through the running Local API host (`LocalHostControl.cs`, `LocalTenantRouter.cs`, and `TenantCommands.cs`). The RPC methods `listTenants`, `renameTenant` and `deleteTenant`, the command `current-tenant`, and the tool `tenant_rename` (`alog tool tenant_rename`) are in `TenantAdmin.cs` (storage), `TenantAdminRpc.cs` (wire) and `TenantCommands.cs` (CLI).
+Both the Local API host and hosted deployments run the same control-database tenant and member management (`HostedTenantRouter`, `HostedTenantAdministration`, and `HostedTenantCommands.cs` / `HostedMemberCommands.cs`). The RPC methods `listTenants`, `renameTenant` and `deleteTenant`, the command `current-tenant`, and the tool `tenant_rename` (`alog tool tenant_rename`) are in `TenantAdmin.cs` (storage), `TenantAdminRpc.cs` (wire) and `TenantCommands.cs` (CLI).
 
-- A call acts on the tenant of the login only. A request for another tenant ID fails with `<method> may only act on this store's own tenant (<id>), not <id>.` The Local API host has one tenant ID (`local-<OS user name>`) per database, so `tenant_rename` moves the data away from it, and the next command sees an empty tenant.
+- A call acts on the tenant of the login only. A request for another tenant ID fails with `<method> may only act on this store's own tenant (<id>), not <id>.`
 - `rename` copies each row with all its columns (`to_jsonb` and `jsonb_populate_record`) while row-level security points at the new tenant, then deletes the old rows. It moves the entity metadata columns, the completion observations and the issue-breakdown drafts too. A new tenant that has any row is refused with `Target tenant already exists`.
 - `current-tenant` asks the host for the tenant, and `dbPath` is the API URL, as for `init`.
-- The shared storage-driver suite has no tenant-administration group. `TenantAdminStoreTests`, `TenantAdminRpcTests`, `MultiTenantHostTests`, and `TenantAddAndListCommandTests` cover the guard, the copy, the counts, and the local tenant lifecycle commands.
+- `alog tenant copy` is a loopback-only local command (`TenantCopyCommand.cs`) that copies a project or whole tenant between local control-database tenants.
+- The shared storage-driver suite has no tenant-administration group. `TenantAdminStoreTests`, `TenantAdminRpcTests`, `HostedCommandTests`, `LocalTenantCommandsTests`, and `TenantCopyCommandTests` cover the guard, the copy, the counts, and the unified tenant/member/user lifecycle commands.
 
 ## Local SQL access
 
@@ -591,32 +592,33 @@ The command `alog cloud migrate [--tenant <tenant>] [--from <name>] [--dry-run]`
 - The output has the fields `command`, `dryRun`, `cloudApiUrl`, `tenantId`, `tenant` (the slug), `bytes`, `local`, `cloud` (not with `--dry-run`) and `mismatched`. The human output has one line for each feature.
 - `CloudMigrateCommandTests` run the success path, the tenant and source choice, the dry run, the refusals, the count mismatch and the missing login with fake JSON-RPC services on loopback sockets and the fake credential tools, so no test reaches a real service or the real credential store.
 
-## Hosted tenants
+## Tenants, members, and users
 
-These commands are in `src/AgentLogbook.Cli/Cloud`. They need an active remote saved login to a hosted service. The process override `AGENT_LOGBOOK_API_URL` replaces that login and sends no token, so use it only with a test service that needs no token.
+These unified commands work identically on both local and remote logins. On a local login, pass `--as-user <name>` to act as a local Dev user persona (`x-agent-logbook-dev-user`); `--as-user` is refused on remote Entra logins.
 
 | Command | Use | Role |
 | --- | --- | --- |
-| `alog cloud tenant list` | Your active tenants and your role in each one. | Any user |
-| `alog cloud tenant list --all [--status active\|archived]` | Every tenant of the instance. | Instance admin |
-| `alog cloud tenant create <slug>` | A new tenant in the shared data database. | Instance admin |
-| `alog cloud tenant register <slug> [--database <name>]` | A tenant on a dedicated database that an operator created. | Instance admin |
-| `alog cloud tenant archive <tenant>` / `reenable <tenant>` | Stop or give back all access. The data stays. | Instance admin |
-| `alog cloud member list` | Members and pre-assignments of a tenant. | Tenant admin |
-| `alog cloud member add (--email \| --object-id \| --user-id) <value> --role reader\|writer\|admin` | Add a user. A user who has not signed in yet is pre-assigned. | Tenant admin |
-| `alog cloud member role <user-id> --role <role>` | Change the role of a member. | Tenant admin |
-| `alog cloud member remove <user-id>` / `remove --preassignment <id>` | Remove a member or a pre-assignment. | Tenant admin |
-| `alog cloud user list` | Users who have signed in to the service. | Tenant admin |
+| `alog tenant list` | Your active tenants and your role in each one. | Any user |
+| `alog tenant list --all [--status active\|archived]` | Every tenant of the instance. | Instance admin |
+| `alog tenant create <slug>` | A new tenant in the shared data database. | Instance admin |
+| `alog tenant register <slug> [--database <name>]` | A tenant on a dedicated database that an operator created. | Instance admin |
+| `alog tenant archive <tenant>` / `reenable <tenant>` | Stop or give back all access. The data stays. | Instance admin |
+| `alog tenant copy <project\|--all> --from <tenant> --to <tenant>` | Copy a project or whole tenant between local control-database tenants (loopback-only). | Local login |
+| `alog member list` | Members and pre-assignments of a tenant. | Tenant admin |
+| `alog member add (--email \| --object-id \| --user-id) <value> --role reader\|writer\|admin` | Add a user. A user who has not signed in yet is pre-assigned. | Tenant admin |
+| `alog member role <user-id> --role <role>` | Change the role of a member. | Tenant admin |
+| `alog member remove <user-id>` / `remove --preassignment <id>` | Remove a member or a pre-assignment. | Tenant admin |
+| `alog user list` | Users who have signed in to the service. | Tenant admin |
 
 - `create` and `register` make you the first admin. `--name` sets the display name, and one of `--admin-email`, `--admin-object-id` or `--admin-user-id` names another first admin.
 - The `member` and `user` commands act on `--tenant <slug-or-id>`, else the tenant of the project binding, else your personal tenant. The `tenant` commands send no tenant.
 
-### Tenant of a hosted request
+### Tenant of a request
 
-- With a remote saved login, the CLI and the MCP server send the header `x-agent-logbook-tenant` from `--tenant` or, without it, from the project binding. The MCP server has no `--tenant`; it uses the binding.
+- On both local and remote logins, the CLI and the MCP server send the header `x-agent-logbook-tenant` from `--tenant` or, without it, from the project binding. The MCP server has no `--tenant`; it uses the binding.
 - Without a choice, and for the name `default`, they send no header, and the service uses your personal tenant.
 - The client and the service never use another tenant instead. A blank `--tenant`, or one that starts with `-`, is an error, and the service refuses a tenant that you cannot use.
-- `alog project add <project> [folder] --tenant <tenant>` and `alog project bind <project> --tenant <tenant>` bind a project to a tenant. The name can be a registered local tenant, or with a remote saved login a hosted tenant slug or ID.
+- `alog project add <project> [folder] --tenant <tenant>` and `alog project bind <project> --tenant <tenant>` bind a project to a tenant slug or ID accessible on the active login (or `default` for your personal tenant).
 
 ## Instruction sources (`AgentLogbook.Instructions`)
 

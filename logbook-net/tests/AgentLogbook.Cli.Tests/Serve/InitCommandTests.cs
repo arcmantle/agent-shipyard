@@ -48,7 +48,7 @@ public class InitCommandTests
 		await Assert.That(output).IsEqualTo($"{{\"command\":\"init\",\"dbPath\":\"{host.Url}\",\"status\":\"ok\"}}\n");
 		await Assert.That(error).IsEmpty();
 		var open = Opened(host).Single();
-		await Assert.That((string?)open[0]).IsEqualTo($"local-{System.Environment.UserName}");
+		await Assert.That((string?)open[0]).IsEqualTo("local");
 		await Assert.That((string?)open[1]).IsEqualTo("test-project");
 	}
 

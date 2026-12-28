@@ -1,5 +1,6 @@
 import { SignalWatcher } from "@lit-labs/signals";
 import { LitElement, html } from "lit";
+import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -8,26 +9,42 @@ import { when } from "lit/directives/when.js";
 import "../components/theme-studio/popover.js";
 import type { LogbookSelect } from "../components/theme-studio/popover.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import "./new-tenant-dialog.js";
+import type { NewTenantSubmitDetail } from "./new-tenant-dialog.js";
 import "./tenant-user-picker.js";
-import { TENANT_ROLES, type HostedTenant, type KnownUser, type TenantMember, type TenantMembers, type TenantPreassignment } from "./tenant-api.js";
+import type { HostedTenant, KnownUser, TenantMember, TenantMembers, TenantPreassignment } from "./tenant-api.js";
 import { selectorOfChoice, userName, type TenantUserChoice } from "./tenant-user-picker.js";
+import {
+	ROLE_OPTIONS,
+	buildMasterTenants,
+	capitalize,
+	filterTenantMembers,
+	messageOf,
+	type DetailTab,
+	type Feedback,
+	type MasterTenant,
+	type TenantStatusFilter
+} from "./tenants-access-model.js";
+import { renderKindBadge, renderMasterPane, renderOverviewTab, renderRoleBadge } from "./tenants-access-render.js";
 import { tenantsAccessStyles } from "./tenants-access-styles.js";
 
-type Feedback = { kind: "success" | "error"; message: string };
-type ManagedTenant = { id: string; slug: string; displayName: string; kind: string; canRemove: boolean };
-
-const ROLE_OPTIONS = TENANT_ROLES.map((role) => ({ value: role, label: `${role.charAt(0).toUpperCase()}${role.slice(1)}` }));
-
-const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
+type RunOutcome<T> =
+	| { ok: true; stale: false; value: T }
+	| { ok: false; stale: boolean; error: string };
 
 /**
- * The Tenants / Access panel of the hosted site. It offers the members of each tenant in which the user is an admin, and the
- * tenants of the instance to an instance admin. The host authorizes every action again.
+ * The Tenants / Access panel. Uses a contained master-detail layout: left master tenant list with Active/Archived
+ * filtering, search, kind/role badges, and a + New tenant dialog for instance admins; right tabbed detail card
+ * with Overview, Members, and Pending tabs. The host authorizes every action again.
  */
 export class TenantsAccessView extends SignalWatcher(LitElement) {
 	static properties = {
 		store: { attribute: false },
 		targetId: { state: true },
+		statusFilter: { state: true },
+		tenantSearch: { state: true },
+		activeTab: { state: true },
+		memberSearch: { state: true },
 		members: { state: true },
 		membersError: { state: true },
 		users: { state: true },
@@ -37,9 +54,8 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		instanceTenants: { state: true },
 		instanceUsers: { state: true },
 		instanceError: { state: true },
-		createSlug: { state: true },
-		createName: { state: true },
-		createChoice: { state: true },
+		newTenantOpen: { state: true },
+		newTenantError: { state: true },
 		confirming: { state: true },
 		busy: { state: true },
 		feedback: { state: true }
@@ -48,6 +64,10 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 	constructor() {
 		super();
 		this.targetId = "";
+		this.statusFilter = "active";
+		this.tenantSearch = "";
+		this.activeTab = "overview";
+		this.memberSearch = "";
 		this.members = null;
 		this.membersError = null;
 		this.users = [];
@@ -57,9 +77,8 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		this.instanceTenants = null;
 		this.instanceUsers = [];
 		this.instanceError = null;
-		this.createSlug = "";
-		this.createName = "";
-		this.createChoice = { by: "self", value: "" };
+		this.newTenantOpen = false;
+		this.newTenantError = null;
 		this.confirming = null;
 		this.busy = false;
 		this.feedback = null;
@@ -67,6 +86,10 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 
 	declare store: AgentLogbookStore;
 	declare targetId: string;
+	declare statusFilter: TenantStatusFilter;
+	declare tenantSearch: string;
+	declare activeTab: DetailTab;
+	declare memberSearch: string;
 	declare members: TenantMembers | null;
 	declare membersError: string | null;
 	declare users: KnownUser[];
@@ -76,46 +99,95 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 	declare instanceTenants: HostedTenant[] | null;
 	declare instanceUsers: KnownUser[];
 	declare instanceError: string | null;
-	declare createSlug: string;
-	declare createName: string;
-	declare createChoice: TenantUserChoice;
+	declare newTenantOpen: boolean;
+	declare newTenantError: string | null;
 	declare confirming: string | null;
 	declare busy: boolean;
 	declare feedback: Feedback | null;
 
+	protected seenDevUser: string | null | undefined = undefined;
 	protected seenTenant: string | null = null;
 	protected shownTarget = "";
 	protected loadedTarget = "";
 	protected memberLoad = 0;
+	protected instanceLoad = 0;
+	protected mutationRun = 0;
 	protected instanceRequested = false;
 
+	protected resetInstanceState() {
+		this.instanceLoad += 1;
+		this.instanceTenants = null;
+		this.instanceUsers = [];
+		this.instanceError = null;
+		this.instanceRequested = false;
+		this.newTenantOpen = false;
+		this.newTenantError = null;
+	}
+
 	protected override willUpdate() {
+		const devUser = this.store.activeDevUser.get();
 		const selected = this.store.selectedTenant.get();
-		const managed = this.managedTenants();
+		if (this.seenDevUser === undefined) {
+			this.seenDevUser = devUser;
+		} else if (devUser !== this.seenDevUser) {
+			this.seenDevUser = devUser;
+			this.seenTenant = selected;
+			this.targetId = "";
+			this.shownTarget = "";
+			this.loadedTarget = "";
+			this.statusFilter = "active";
+			this.tenantSearch = "";
+			this.activeTab = "overview";
+			this.memberSearch = "";
+			this.memberLoad += 1;
+			this.mutationRun += 1;
+			this.busy = false;
+			this.members = null;
+			this.membersError = null;
+			this.users = [];
+			this.confirming = null;
+			this.feedback = null;
+			this.resetInstanceState();
+		}
+		if (!this.store.accessibleTenants.get()?.isInstanceAdmin && (this.instanceRequested || this.instanceTenants !== null || this.instanceUsers.length > 0)) {
+			this.resetInstanceState();
+		}
+		const all = this.masterTenants();
+		const inStatus = all.filter((tenant) => tenant.status === this.statusFilter);
 		if (selected !== this.seenTenant) {
 			this.seenTenant = selected;
 			this.targetId = "";
 		}
-		if (!managed.some((tenant) => tenant.id === this.targetId)) {
-			this.targetId = managed.find((tenant) => tenant.id === selected)?.id ?? managed[0]?.id ?? "";
+		const currentTarget = all.find((tenant) => tenant.id === this.targetId);
+		if (!currentTarget || currentTarget.status !== this.statusFilter) {
+			this.targetId = inStatus.find((tenant) => tenant.id === selected)?.id ?? inStatus[0]?.id ?? "";
 		}
 		if (this.targetId !== this.shownTarget) {
 			this.shownTarget = this.targetId;
+			this.loadedTarget = "";
+			this.memberLoad += 1;
 			this.members = null;
 			this.membersError = null;
 			this.users = [];
+			this.memberSearch = "";
 			this.knownUsersAllowed = this.canListKnownUsers(this.targetId);
 			this.addChoice = { by: this.knownUsersAllowed ? "userId" : "emailOrUpn", value: "" };
 			this.addRole = "reader";
 			this.confirming = null;
-			this.feedback = null;
+			const target = all.find((tenant) => tenant.id === this.targetId);
+			if (target && !target.canManageMembers && this.activeTab !== "overview") {
+				this.activeTab = "overview";
+			}
 		}
 	}
 
 	protected override updated() {
+		const target = this.selectedMasterTenant();
 		if (this.targetId !== this.loadedTarget) {
 			this.loadedTarget = this.targetId;
-			if (this.targetId) void this.loadMembers();
+			if (target?.canManageMembers) {
+				void this.loadMembers();
+			}
 		}
 		if (!this.instanceRequested && this.store.accessibleTenants.get()?.isInstanceAdmin) {
 			this.instanceRequested = true;
@@ -123,45 +195,31 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		}
 	}
 
-	protected managedTenants(): ManagedTenant[] {
-		const access = this.store.accessibleTenants.get();
-		const direct: ManagedTenant[] = (access?.tenants.filter((tenant) => tenant.role === "admin") ?? []).map((tenant) => ({
-			id: tenant.id,
-			slug: tenant.slug,
-			displayName: tenant.displayName,
-			kind: tenant.kind,
-			canRemove: true
-		}));
-		if (!access?.isInstanceAdmin || !this.instanceTenants) {
-			return direct;
-		}
-		const seen = new Set(direct.map((tenant) => tenant.id));
-		const repairable: ManagedTenant[] = this.instanceTenants
-			.filter((tenant) => tenant.status === "active" && tenant.kind === "shared" && !seen.has(tenant.id))
-			.map((tenant) => ({
-				id: tenant.id,
-				slug: tenant.slug,
-				displayName: tenant.displayName,
-				kind: tenant.kind,
-				canRemove: false
-			}));
-		return [...direct, ...repairable];
+	protected masterTenants(): MasterTenant[] {
+		return buildMasterTenants(this.store.accessibleTenants.get(), this.instanceTenants);
 	}
 
-	protected canRemoveMembers(targetId = this.targetId): boolean {
-		return this.managedTenants().find((tenant) => tenant.id === targetId)?.canRemove ?? false;
+	protected selectedMasterTenant(): MasterTenant | null {
+		return this.masterTenants().find((tenant) => tenant.id === this.targetId) ?? null;
 	}
 
 	protected canListKnownUsers(targetId = this.targetId): boolean {
 		const access = this.store.accessibleTenants.get();
 		if (access?.isInstanceAdmin) return true;
-		return this.managedTenants().find((tenant) => tenant.id === targetId)?.kind === "shared";
+		return this.masterTenants().find((tenant) => tenant.id === targetId)?.kind === "shared";
+	}
+
+	protected isPersonalTenantOwner(tenant: MasterTenant, member: TenantMember): boolean {
+		const access = this.store.accessibleTenants.get();
+		return Boolean(access && tenant.kind === "personal" && tenant.id === access.personalTenantId && member.user.id === access.userId);
 	}
 
 	protected async loadMembers() {
 		const target = this.targetId;
+		if (!target) return;
 		const load = ++this.memberLoad;
-		const isStale = () => load !== this.memberLoad || target !== this.targetId;
+		const devUser = this.store.activeDevUser.get();
+		const isStale = () => load !== this.memberLoad || target !== this.targetId || devUser !== this.store.activeDevUser.get();
 		const allowUsers = this.canListKnownUsers(target);
 		try {
 			const membersPromise = this.store.tenantApi.listMembers(target);
@@ -191,51 +249,133 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 	protected async loadInstance() {
 		const access = this.store.accessibleTenants.get();
 		if (!access?.isInstanceAdmin) return;
+		const load = ++this.instanceLoad;
+		const devUser = this.store.activeDevUser.get();
+		const isStale = () => load !== this.instanceLoad || devUser !== this.store.activeDevUser.get();
 		try {
-			this.instanceTenants = await this.store.tenantApi.listInstance();
+			const tenants = await this.store.tenantApi.listInstance();
+			if (isStale()) return;
+			this.instanceTenants = tenants;
 			this.instanceError = null;
 		} catch (error) {
+			if (isStale()) return;
 			this.instanceError = messageOf(error);
 		}
 		// The known users are the choices for the first admin. The read needs the admin role in one tenant: the personal tenant
 		// gives it, and any other managed one serves when the personal tenant is archived.
-		const managed = this.managedTenants();
-		const source = managed.find((tenant) => tenant.id === access.personalTenantId) ?? managed[0];
-		this.instanceUsers = source ? await this.store.tenantApi.listUsers(source.id).catch(() => []) : [];
+		const manageable = this.masterTenants().filter((tenant) => tenant.canManageMembers);
+		const source = manageable.find((tenant) => tenant.id === access.personalTenantId) ?? manageable[0];
+		const users = source ? await this.store.tenantApi.listUsers(source.id).catch(() => []) : [];
+		if (isStale()) return;
+		this.instanceUsers = users;
 	}
 
 	/** Runs one change, then reads the stored state again, so the panel also shows the result of a refused change. */
-	protected async run(change: () => Promise<unknown>, done: string): Promise<boolean> {
-		if (this.busy) return false;
+	protected async run<T>(change: () => Promise<T>, done: string): Promise<RunOutcome<T>> {
+		if (this.busy) return { ok: false, stale: false, error: "Another operation is in progress." };
+		const runId = ++this.mutationRun;
+		const devUser = this.store.activeDevUser.get();
+		const isStale = () => runId !== this.mutationRun || devUser !== this.store.activeDevUser.get();
 		this.busy = true;
 		this.confirming = null;
 		this.feedback = null;
-		let succeeded = false;
 		try {
-			await change();
-			succeeded = true;
-			this.feedback = { kind: "success", message: done };
-		} catch (error) {
-			this.feedback = { kind: "error", message: messageOf(error) };
-		}
-		try {
-			await this.store.refreshTenants();
-			// A lost tenant closes this panel. The panel that replaces it reads for itself.
-			if (this.isConnected) await Promise.all([this.targetId ? this.loadMembers() : undefined, this.loadInstance()]);
-		} catch (error) {
-			this.feedback = { kind: "error", message: messageOf(error) };
+			let outcome: RunOutcome<T>;
+			try {
+				const value = await change();
+				if (isStale()) return { ok: false, stale: true, error: "" };
+				outcome = { ok: true, stale: false, value };
+				this.feedback = { kind: "success", message: done };
+			} catch (error) {
+				if (isStale()) return { ok: false, stale: true, error: "" };
+				const message = messageOf(error);
+				outcome = { ok: false, stale: false, error: message };
+				this.feedback = { kind: "error", message };
+			}
+			try {
+				await this.store.refreshTenants();
+				if (isStale()) return { ok: false, stale: true, error: "" };
+				// A lost tenant closes this panel. The panel that replaces it reads for itself.
+				if (this.isConnected) {
+					await this.loadInstance();
+					if (isStale()) return { ok: false, stale: true, error: "" };
+					const selected = this.selectedMasterTenant();
+					if (selected?.canManageMembers) {
+						await this.loadMembers();
+					}
+				}
+			} catch (error) {
+				if (!isStale()) {
+					this.feedback = { kind: "error", message: messageOf(error) };
+				}
+			}
+			return isStale() ? { ok: false, stale: true, error: "" } : outcome;
 		} finally {
-			this.busy = false;
+			if (runId === this.mutationRun) {
+				this.busy = false;
+			}
 		}
-		return succeeded;
 	}
 
-	protected onTargetChange = (event: Event) => {
-		this.targetId = (event.currentTarget as LogbookSelect).value;
+	protected onStatusFilterClick = (event: Event) => {
+		const status = (event.currentTarget as HTMLElement).dataset.statusFilter as TenantStatusFilter | undefined;
+		if (status === "active" || status === "archived") {
+			this.statusFilter = status;
+			this.feedback = null;
+		}
 	};
 
-	protected onManageMembers = (event: Event) => {
-		this.targetId = (event.currentTarget as HTMLElement).dataset.id!;
+	protected onTenantSearchInput = (event: Event) => {
+		this.tenantSearch = (event.currentTarget as HTMLInputElement).value;
+	};
+
+	protected onSelectTenant = (event: Event) => {
+		const id = (event.currentTarget as HTMLElement).dataset.tenantItem;
+		if (id) {
+			this.targetId = id;
+			this.feedback = null;
+		}
+	};
+
+	protected onTabClick = (event: Event) => {
+		const tab = (event.currentTarget as HTMLElement).dataset.tab as DetailTab | undefined;
+		if (tab === "overview" || tab === "members" || tab === "pending") {
+			this.activeTab = tab;
+			this.feedback = null;
+		}
+	};
+
+	protected onMemberSearchInput = (event: Event) => {
+		this.memberSearch = (event.currentTarget as HTMLInputElement).value;
+	};
+
+	protected onOpenNewTenant = () => {
+		this.newTenantError = null;
+		this.newTenantOpen = true;
+	};
+
+	protected onCloseNewTenant = () => {
+		this.newTenantOpen = false;
+		this.newTenantError = null;
+	};
+
+	protected onNewTenantSubmit = async (event: CustomEvent<NewTenantSubmitDetail>) => {
+		const { mode, slug, displayName, database, firstAdmin } = event.detail;
+		this.newTenantError = null;
+		const request = mode === "dedicated"
+			? () => this.store.tenantApi.registerDedicated(slug, displayName, database, firstAdmin)
+			: () => this.store.tenantApi.create(slug, displayName, firstAdmin);
+		const message = mode === "dedicated" ? "Dedicated tenant registered." : "Tenant created.";
+		const result = await this.run(request, message);
+		if (result.stale) return;
+		if (result.ok) {
+			this.newTenantOpen = false;
+			this.newTenantError = null;
+			this.statusFilter = "active";
+			this.targetId = result.value.id;
+		} else {
+			this.newTenantError = result.error;
+		}
 	};
 
 	protected onAddChoice = (event: CustomEvent<TenantUserChoice>) => {
@@ -250,8 +390,10 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		event.preventDefault();
 		const target = this.targetId;
 		const selector = selectorOfChoice(this.addChoice);
-		if (!selector) return;
-		if (await this.run(() => this.store.tenantApi.addMember(target, selector, this.addRole), "Access added.")) {
+		if (!selector || !target) return;
+		const result = await this.run(() => this.store.tenantApi.addMember(target, selector, this.addRole), "Access added.");
+		if (result.stale) return;
+		if (result.ok) {
 			this.addChoice = { by: this.addChoice.by, value: "" };
 			// The next user starts with the least access again.
 			this.addRole = "reader";
@@ -284,41 +426,19 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		void this.run(() => this.store.tenantApi.removePreassignment(target, preassignmentId), "Pre-assignment removed.");
 	};
 
-	protected onSlugInput = (event: Event) => {
-		this.createSlug = (event.currentTarget as HTMLInputElement).value;
-	};
-
-	protected onNameInput = (event: Event) => {
-		this.createName = (event.currentTarget as HTMLInputElement).value;
-	};
-
-	protected onCreateChoice = (event: CustomEvent<TenantUserChoice>) => {
-		this.createChoice = event.detail;
-	};
-
-	protected canCreate() {
-		return Boolean(this.createSlug.trim() && this.createName.trim() && (this.createChoice.by === "self" || selectorOfChoice(this.createChoice)));
-	}
-
-	protected onCreateTenant = async (event: Event) => {
-		event.preventDefault();
-		if (!this.canCreate()) return;
-		const create = () => this.store.tenantApi.create(this.createSlug.trim(), this.createName.trim(), selectorOfChoice(this.createChoice));
-		if (await this.run(create, "Tenant created.")) {
-			this.createSlug = "";
-			this.createName = "";
-			this.createChoice = { by: "self", value: "" };
-		}
-	};
-
 	protected onArchive = (event: Event) => {
 		const tenant = (event.currentTarget as HTMLElement).dataset.id!;
 		void this.run(() => this.store.tenantApi.setArchived(tenant, true), "Tenant archived. Its data stays.");
 	};
 
-	protected onReenable = (event: Event) => {
+	protected onReenable = async (event: Event) => {
 		const tenant = (event.currentTarget as HTMLElement).dataset.id!;
-		void this.run(() => this.store.tenantApi.setArchived(tenant, false), "Tenant enabled again.");
+		const result = await this.run(() => this.store.tenantApi.setArchived(tenant, false), "Tenant enabled again.");
+		if (result.stale) return;
+		if (result.ok) {
+			this.statusFilter = "active";
+			this.targetId = tenant;
+		}
 	};
 
 	/** A destructive action asks for a second click. */
@@ -361,8 +481,13 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		);
 	}
 
-	protected renderMember(member: TenantMember) {
+	protected renderArchiveControl = (tenant: MasterTenant) =>
+		this.renderConfirmable(`tenant:${tenant.id}`, tenant.id, "Archive", "archive", this.onArchive);
+
+	protected renderMember(tenant: MasterTenant, member: TenantMember) {
 		const { user } = member;
+		const isPersonalOwner = this.isPersonalTenantOwner(tenant, member);
+
 		return html`
 		<li
 			class="access-row"
@@ -372,22 +497,143 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 				<span class="access-name">${userName(user)}</span>
 				<span class="access-detail">${user.upn ?? user.email ?? user.objectId}</span>
 			</div>
-			<logbook-select
-				class="access-select"
-				data-member-role
-				data-user-id=${user.id}
-				?disabled=${this.busy}
-				label=${`Role of ${userName(user)}`}
-				.options=${ROLE_OPTIONS}
-				.value=${live(member.role)}
-				@change=${this.onMemberRoleChange}
-			></logbook-select>
-			${when(this.canRemoveMembers(), () => this.renderConfirmable(`member:${user.id}`, user.id, "Remove", "remove", this.onRemoveMember))}
+			${when(
+				isPersonalOwner,
+				() => html`
+				<span
+					class="access-pill owner"
+					data-owner-badge
+				>
+					Owner · Admin
+				</span>
+				`,
+				() => html`
+				<logbook-select
+					class="access-select"
+					data-member-role
+					data-user-id=${user.id}
+					?disabled=${this.busy}
+					label=${`Role of ${userName(user)}`}
+					.options=${ROLE_OPTIONS}
+					.value=${live(member.role)}
+					@change=${this.onMemberRoleChange}
+				></logbook-select>
+				${when(tenant.canRemove, () => this.renderConfirmable(`member:${user.id}`, user.id, "Remove", "remove", this.onRemoveMember))}
+				`
+			)}
 		</li>
 		`;
 	}
 
-	protected renderPreassignment(preassignment: TenantPreassignment) {
+	protected renderMembersTab(tenant: MasterTenant) {
+		if (!tenant.canManageMembers) {
+			return html`
+			<div
+				class="access-tab-panel"
+				data-tab-panel="members"
+				role="tabpanel"
+			>
+				<p class="access-note">
+					${when(
+						tenant.status === "archived",
+						() => html`Enable this tenant in the Overview tab to manage its members.`,
+						() => html`Member management is not available for another user's personal tenant.`
+					)}
+				</p>
+			</div>
+			`;
+		}
+
+		const memberIds = new Set(this.members?.members.map((member) => member.user.id));
+		const visibleMembers = filterTenantMembers(this.members?.members ?? [], this.memberSearch);
+
+		return html`
+		<div
+			class="access-tab-panel"
+			data-tab-panel="members"
+			role="tabpanel"
+		>
+			${when(this.membersError, () => html`
+			<p
+				class="access-error"
+				role="alert"
+			>
+				${this.membersError}
+			</p>
+			`)}
+			${when(
+				this.members,
+				() => html`
+				<section class="access-subsection">
+					<input
+						aria-label="Search members"
+						class="access-search"
+						data-member-search
+						placeholder="Search members by name, email, or ID"
+						type="search"
+						.value=${this.memberSearch}
+						@input=${this.onMemberSearchInput}
+					>
+					${when(
+						visibleMembers.length > 0,
+						() => html`
+						<ul class="access-list">
+							${repeat(visibleMembers, (member) => member.user.id, (member) => this.renderMember(tenant, member))}
+						</ul>
+						`,
+						() => html`
+						<p
+							class="access-note"
+							data-empty-members
+						>
+							No matching members.
+						</p>
+						`
+					)}
+				</section>
+				<section
+					class="access-subsection"
+					data-add-member-section
+				>
+					<h3>+ Add member</h3>
+					<form
+						class="access-form"
+						data-add-member
+						@submit=${this.onAddMember}
+					>
+						<agent-logbook-tenant-user-picker
+							.allowKnownUsers=${this.knownUsersAllowed}
+							.choice=${this.addChoice}
+							?disabled=${this.busy}
+							.users=${this.users.filter((user) => !memberIds.has(user.id))}
+							@tenant-user-choice=${this.onAddChoice}
+						></agent-logbook-tenant-user-picker>
+						<logbook-select
+							class="access-select"
+							data-add-role
+							?disabled=${this.busy}
+							label="Role"
+							.options=${ROLE_OPTIONS}
+							.value=${live(this.addRole)}
+							@change=${this.onAddRoleChange}
+						></logbook-select>
+						<button
+							class="access-button primary"
+							?disabled=${this.busy || selectorOfChoice(this.addChoice) === null}
+							type="submit"
+						>
+							Add
+						</button>
+					</form>
+				</section>
+				`,
+				() => when(!this.membersError, () => html`<p class="access-note">Loading members…</p>`)
+			)}
+		</div>
+		`;
+	}
+
+	protected renderPreassignment(tenant: MasterTenant, preassignment: TenantPreassignment) {
 		return html`
 		<li
 			class="access-row"
@@ -397,190 +643,164 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 				<span class="access-name">${preassignment.emailOrUpn ?? preassignment.objectId}</span>
 				<span class="access-detail">Waits for the first sign-in</span>
 			</div>
-			<span class="access-pill">${preassignment.role}</span>
-			${when(this.canRemoveMembers(), () => this.renderConfirmable(`preassignment:${preassignment.id}`, preassignment.id, "Remove", "remove", this.onRemovePreassignment))}
+			<span class="access-pill">${capitalize(preassignment.role)}</span>
+			${when(tenant.canRemove, () => this.renderConfirmable(`preassignment:${preassignment.id}`, preassignment.id, "Remove", "remove", this.onRemovePreassignment))}
 		</li>
 		`;
 	}
 
-	protected renderMembers() {
-		const selected = this.store.accessibleTenants.get()?.tenants.find((tenant) => tenant.id === this.store.selectedTenant.get());
-		const managed = this.managedTenants();
-		const memberIds = new Set(this.members?.members.map((member) => member.user.id));
+	protected renderPendingTab(tenant: MasterTenant) {
+		if (!tenant.canManageMembers) {
+			return html`
+			<div
+				class="access-tab-panel"
+				data-tab-panel="pending"
+				role="tabpanel"
+			>
+				<p class="access-note">
+					${when(
+						tenant.status === "archived",
+						() => html`Enable this tenant in the Overview tab to manage pending pre-assignments.`,
+						() => html`Pending pre-assignments are not available for another user's personal tenant.`
+					)}
+				</p>
+			</div>
+			`;
+		}
 
 		return html`
-		<section
-			class="access-card"
-			data-tenant-members
+		<div
+			class="access-tab-panel"
+			data-tab-panel="pending"
+			role="tabpanel"
 		>
-			<h2>Members and roles</h2>
-			${when(selected && !managed.some((tenant) => tenant.id === selected.id), () => html`
-				<p class="access-note">You cannot manage the members of ${selected!.displayName}, because your role in it is ${selected!.role}.</p>
+			${when(this.membersError, () => html`
+			<p
+				class="access-error"
+				role="alert"
+			>
+				${this.membersError}
+			</p>
 			`)}
-			<div class="access-field">
-				<span class="access-label">Tenant</span>
-				<logbook-select
-					class="access-select"
-					data-tenant-target
-					label="Tenant to manage"
-					.options=${managed.map((tenant) => ({ value: tenant.id, label: tenant.displayName }))}
-					.value=${live(this.targetId)}
-					@change=${this.onTargetChange}
-				></logbook-select>
-			</div>
-			${when(this.membersError, () => html`<p class="access-error" role="alert">${this.membersError}</p>`)}
 			${when(
 				this.members,
 				() => html`
-				<ul class="access-list">
-					${repeat(this.members!.members, (member) => member.user.id, (member) => this.renderMember(member))}
-				</ul>
-				<h3>Pending pre-assignments</h3>
-				${when(
-					this.members!.preassignments.length > 0,
-					() => html`
-					<ul class="access-list">
-						${repeat(this.members!.preassignments, (preassignment) => preassignment.id, (preassignment) => this.renderPreassignment(preassignment))}
-					</ul>
-					`,
-					() => html`<p class="access-note">No pending pre-assignments.</p>`
-				)}
-				<h3>Add access</h3>
-				<form
-					class="access-form"
-					data-add-member
-					@submit=${this.onAddMember}
-				>
-					<agent-logbook-tenant-user-picker
-						.allowKnownUsers=${this.knownUsersAllowed}
-						.choice=${this.addChoice}
-						?disabled=${this.busy}
-						.users=${this.users.filter((user) => !memberIds.has(user.id))}
-						@tenant-user-choice=${this.onAddChoice}
-					></agent-logbook-tenant-user-picker>
-					<logbook-select
-						class="access-select"
-						data-add-role
-						?disabled=${this.busy}
-						label="Role"
-						.options=${ROLE_OPTIONS}
-						.value=${live(this.addRole)}
-						@change=${this.onAddRoleChange}
-					></logbook-select>
-					<button
-						class="access-button primary"
-						?disabled=${this.busy || selectorOfChoice(this.addChoice) === null}
-						type="submit"
-					>
-						Add
-					</button>
-				</form>
+				<section class="access-subsection">
+					<h3>Pending pre-assignments</h3>
+					${when(
+						this.members!.preassignments.length > 0,
+						() => html`
+						<ul class="access-list">
+							${repeat(this.members!.preassignments, (preassignment) => preassignment.id, (preassignment) => this.renderPreassignment(tenant, preassignment))}
+						</ul>
+						`,
+						() => html`<p class="access-note">No pending pre-assignments.</p>`
+					)}
+				</section>
 				`,
-				() => when(!this.membersError, () => html`<p class="access-note">Loading members…</p>`)
+				() => when(!this.membersError, () => html`<p class="access-note">Loading pending pre-assignments…</p>`)
 			)}
-		</section>
+		</div>
 		`;
 	}
 
-	protected renderInstanceTenant(tenant: HostedTenant, personalTenantId: string) {
-		return html`
-		<li
-			class="access-row"
-			data-instance-tenant=${tenant.id}
-		>
-			<div class="access-identity">
-				<span class="access-name">${tenant.displayName}</span>
-				<span class="access-detail">${tenant.slug} · ${tenant.kind}${when(tenant.dedicatedDatabase, () => html` · database ${tenant.dedicatedDatabase}`)}</span>
-			</div>
-			<span class=${classMap({ "access-pill": true, archived: tenant.status === "archived" })}>${tenant.status}</span>
-			${when(
-				tenant.status === "active" && tenant.kind === "shared",
-				() => html`
-				<button
-					class="access-button"
-					data-id=${tenant.id}
-					data-manage-members
-					?disabled=${this.busy}
-					type="button"
-					@click=${this.onManageMembers}
-				>
-					Manage members
-				</button>
-				`
-			)}
-			${when(
-				tenant.status === "archived",
-				() => html`
-				<button
-					class="access-button"
-					data-id=${tenant.id}
-					data-reenable
-					?disabled=${this.busy}
-					type="button"
-					@click=${this.onReenable}
-				>
-					Enable again
-				</button>
-				`,
-				() => when(
-					tenant.id !== personalTenantId,
-					() => this.renderConfirmable(`tenant:${tenant.id}`, tenant.id, "Archive", "archive", this.onArchive)
-				)
-			)}
-		</li>
-		`;
-	}
+	protected renderDetailPane(isInstanceAdmin: boolean) {
+		const tenant = this.selectedMasterTenant();
+		if (!tenant) {
+			return html`
+			<section
+				aria-label="Tenant details"
+				class="access-card"
+				data-detail-pane
+			>
+				<p class="access-note">Select a tenant to view its details.</p>
+			</section>
+			`;
+		}
 
-	protected renderInstance(personalTenantId: string) {
+		const pendingCount = this.members?.preassignments.length ?? 0;
+
 		return html`
 		<section
+			aria-label="Tenant details"
 			class="access-card"
-			data-instance-tenants
+			data-detail-pane
+			data-selected-tenant=${tenant.id}
 		>
-			<h2>Tenants of this instance</h2>
-			<form
-				class="access-form"
-				data-create-tenant
-				@submit=${this.onCreateTenant}
+			<div class="access-detail-header">
+				<div class="access-detail-title">
+					<h2>${tenant.displayName}</h2>
+					<span class="access-tenant-slug">${tenant.slug}</span>
+				</div>
+				<div class="access-badges">
+					${renderKindBadge(tenant.displayKind)}
+					${renderRoleBadge(tenant.role)}
+					${when(tenant.status === "archived", () => html`<span class="access-pill archived">Archived</span>`)}
+				</div>
+			</div>
+			<div
+				aria-label="Tenant sections"
+				class="access-tabs"
+				role="tablist"
 			>
-				<input
-					aria-label="Slug"
-					class="access-input"
-					name="slug"
-					placeholder="slug"
-					type="text"
-					.value=${this.createSlug}
-					@input=${this.onSlugInput}
-				>
-				<input
-					aria-label="Display name"
-					class="access-input"
-					name="displayName"
-					placeholder="Display name"
-					type="text"
-					.value=${this.createName}
-					@input=${this.onNameInput}
-				>
-				<span class="access-label">First admin</span>
-				<agent-logbook-tenant-user-picker
-					allowSelf
-					.choice=${this.createChoice}
-					?disabled=${this.busy}
-					.users=${this.instanceUsers}
-					@tenant-user-choice=${this.onCreateChoice}
-				></agent-logbook-tenant-user-picker>
 				<button
-					class="access-button primary"
-					?disabled=${this.busy || !this.canCreate()}
-					type="submit"
+					aria-selected=${String(this.activeTab === "overview")}
+					class=${classMap({ "access-tab": true, active: this.activeTab === "overview" })}
+					data-tab="overview"
+					role="tab"
+					type="button"
+					@click=${this.onTabClick}
 				>
-					Create shared tenant
+					Overview
 				</button>
-			</form>
-			${when(this.instanceError, () => html`<p class="access-error" role="alert">${this.instanceError}</p>`)}
-			<ul class="access-list">
-				${repeat(this.instanceTenants ?? [], (tenant) => tenant.id, (tenant) => this.renderInstanceTenant(tenant, personalTenantId))}
-			</ul>
+				<button
+					aria-selected=${String(this.activeTab === "members")}
+					class=${classMap({ "access-tab": true, active: this.activeTab === "members" })}
+					data-tab="members"
+					role="tab"
+					type="button"
+					@click=${this.onTabClick}
+				>
+					<span>Members</span>
+					${when(tenant.canManageMembers && this.members, () => html`
+						<span
+							class="access-count"
+							data-members-count
+						>
+							${this.members!.members.length}
+						</span>
+					`)}
+				</button>
+				<button
+					aria-selected=${String(this.activeTab === "pending")}
+					class=${classMap({ "access-tab": true, active: this.activeTab === "pending" })}
+					data-tab="pending"
+					role="tab"
+					type="button"
+					@click=${this.onTabClick}
+				>
+					<span>Pending</span>
+					${when(tenant.canManageMembers, () => html`
+						<span
+							class=${classMap({ "access-count": true, attention: pendingCount > 0 })}
+							data-pending-count
+						>
+							${pendingCount}
+						</span>
+					`)}
+				</button>
+			</div>
+			${choose(this.activeTab, [
+				["overview", () => renderOverviewTab({
+					tenant,
+					isInstanceAdmin,
+					busy: this.busy,
+					renderArchiveControl: this.renderArchiveControl,
+					onReenable: this.onReenable
+				})],
+				["members", () => this.renderMembersTab(tenant)],
+				["pending", () => this.renderPendingTab(tenant)]
+			])}
 		</section>
 		`;
 	}
@@ -600,19 +820,55 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 
 	protected override render() {
 		const access = this.store.accessibleTenants.get();
+		const all = this.masterTenants();
+		const selected = access?.tenants.find((tenant) => tenant.id === this.store.selectedTenant.get());
+		const unmanageableSelected = Boolean(selected && !all.some((tenant) => tenant.id === selected.id && tenant.canManageMembers));
 
 		return html`
 		<div
 			class="access-page"
 			data-tenants-view
 		>
-			<h1>Tenants / Access</h1>
+			<div class="access-page-header">
+				<h1>Tenants / Access</h1>
+			</div>
 			${when(this.feedback, () => this.renderFeedback(this.feedback!))}
+			${when(unmanageableSelected && selected, () => html`
+				<p
+					class="access-note"
+					data-unmanageable-note
+				>
+					You cannot manage the members of ${selected!.displayName}, because your role in it is ${selected!.role}.
+				</p>
+			`)}
 			${when(
 				access,
 				() => html`
-				${when(this.managedTenants().length > 0, () => this.renderMembers())}
-				${when(access!.isInstanceAdmin, () => this.renderInstance(access!.personalTenantId))}
+				<div class="access-layout">
+					${renderMasterPane({
+						all,
+						targetId: this.targetId,
+						statusFilter: this.statusFilter,
+						tenantSearch: this.tenantSearch,
+						isInstanceAdmin: access!.isInstanceAdmin,
+						busy: this.busy,
+						instanceError: this.instanceError,
+						onOpenNewTenant: this.onOpenNewTenant,
+						onStatusFilterClick: this.onStatusFilterClick,
+						onTenantSearchInput: this.onTenantSearchInput,
+						onSelectTenant: this.onSelectTenant
+					})}
+					${this.renderDetailPane(access!.isInstanceAdmin)}
+				</div>
+				${when(this.newTenantOpen && access!.isInstanceAdmin, () => html`
+				<agent-logbook-new-tenant-dialog
+					?busy=${this.busy}
+					.error=${this.newTenantError}
+					.users=${this.instanceUsers}
+					@new-tenant-cancel=${this.onCloseNewTenant}
+					@new-tenant-submit=${this.onNewTenantSubmit}
+				></agent-logbook-new-tenant-dialog>
+				`)}
 				`,
 				() => html`<p class="access-note">Tenant management is available on a hosted site only.</p>`
 			)}

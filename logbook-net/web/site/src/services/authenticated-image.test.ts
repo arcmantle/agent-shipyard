@@ -5,6 +5,7 @@ import {
 	isProtectedImageUrl
 } from "./authenticated-image.js";
 import type { HostedSession } from "./hosted-session.js";
+import { DEV_USER_HEADER_NAME, TENANT_HEADER_NAME } from "./tenant-storage.js";
 
 function createHostedSession(token = "token-123"): HostedSession {
 	return {
@@ -132,5 +133,85 @@ describe("AuthenticatedImageCache", () => {
 		});
 		expect(createObjectUrl).not.toHaveBeenCalled();
 		cache.release("/api/themes/backgrounds/missing", listener);
+	});
+
+	it("fetches protected images with x-agent-logbook-dev-user in local Dev user mode and never sends it in Entra mode", async () => {
+		const calls: Array<{ url: string; auth: string | null; devUser: string | null; tenant: string | null }> = [];
+		let devUser: string | null = "alice";
+		let blobCounter = 0;
+		const revoked: string[] = [];
+		const localCache = new AuthenticatedImageCache({
+			fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+				const headers = new Headers(init?.headers);
+				calls.push({
+					url: String(input),
+					auth: headers.get("authorization"),
+					devUser: headers.get(DEV_USER_HEADER_NAME),
+					tenant: headers.get(TENANT_HEADER_NAME)
+				});
+				return new Response(new Blob(["png"], { type: "image/png" }), { status: 200 });
+			}) as typeof fetch,
+			getSession: () => undefined,
+			getLocalSession: () => ({ osUser: "roen", builtInDevUsers: ["alice", "bob"] }),
+			getDevUser: () => devUser,
+			getTenant: () => "t-team",
+			createObjectUrl: () => `blob:dev-${++blobCounter}`,
+			revokeObjectUrl: (url) => {
+				revoked.push(url);
+			}
+		});
+
+		const url = "/api/project-groups/grp-1/icon?v=h1";
+		expect(localCache.shouldUseBlobUrl(url)).toBe(true);
+		localCache.acquire(url, vi.fn());
+		await vi.waitFor(() => {
+			expect(localCache.getResolvedUrl(url)).toBe("blob:dev-1");
+		});
+		expect(calls).toEqual([{ url, auth: null, devUser: "alice", tenant: "t-team" }]);
+
+		// Switching Dev user isolates cache keys and fetches with the new Dev user header.
+		devUser = "bob";
+		expect(localCache.getResolvedUrl(url)).toBeNull();
+		localCache.acquire(url, vi.fn());
+		await vi.waitFor(() => {
+			expect(localCache.getResolvedUrl(url)).toBe("blob:dev-2");
+		});
+		expect(calls.at(-1)).toEqual({ url, auth: null, devUser: "bob", tenant: "t-team" });
+
+		// Default OS user in local mode also uses blob URLs so x-agent-logbook-tenant is sent for shared tenants.
+		devUser = null;
+		expect(localCache.shouldUseBlobUrl(url)).toBe(true);
+		localCache.acquire(url, vi.fn());
+		await vi.waitFor(() => {
+			expect(localCache.getResolvedUrl(url)).toBe("blob:dev-3");
+		});
+		expect(calls.at(-1)).toEqual({ url, auth: null, devUser: null, tenant: "t-team" });
+		localCache.clear();
+		expect(revoked).toEqual(["blob:dev-1", "blob:dev-2", "blob:dev-3"]);
+
+		// Hosted Entra mode never sends x-agent-logbook-dev-user even if getDevUser returns a value.
+		calls.length = 0;
+		const hostedCache = new AuthenticatedImageCache({
+			fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+				const headers = new Headers(init?.headers);
+				calls.push({
+					url: String(input),
+					auth: headers.get("authorization"),
+					devUser: headers.get(DEV_USER_HEADER_NAME),
+					tenant: headers.get(TENANT_HEADER_NAME)
+				});
+				return new Response(new Blob(["png"], { type: "image/png" }), { status: 200 });
+			}) as typeof fetch,
+			getSession: () => createHostedSession("token-ada"),
+			getDevUser: () => "alice",
+			getTenant: () => "t-ada",
+			createObjectUrl: () => `blob:hosted-${++blobCounter}`
+		});
+		hostedCache.acquire(url, vi.fn());
+		await vi.waitFor(() => {
+			expect(hostedCache.getResolvedUrl(url)).toBe("blob:hosted-4");
+		});
+		expect(calls).toEqual([{ url, auth: "Bearer token-ada", devUser: null, tenant: "t-ada" }]);
+		hostedCache.clear();
 	});
 });

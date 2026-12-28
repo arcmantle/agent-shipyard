@@ -114,6 +114,9 @@ internal sealed class FakeDeployment
 	/// <summary>The role that the fake control database gives every user in the one tenant.</summary>
 	public TenantRole Role { get; set; } = TenantRole.Admin;
 
+	/// <summary>The object IDs that signed in through the fake control database.</summary>
+	public ConcurrentQueue<string> SignedInObjectIds { get; } = new();
+
 	/// <summary>The client that calls Asana. Null uses the real one, which no test with an Asana token may do.</summary>
 	public HttpClient? AsanaHttpClient { get; init; }
 
@@ -124,7 +127,12 @@ internal sealed class FakeDeployment
 		var userId = Guid.Parse("77777777-7777-4777-8777-777777777777");
 		return HandlerStore.Create<IControlStore>(new()
 		{
-			["SignInAsync"] = args => Task.FromResult(new SignInResult(new ControlUser(userId, ((SignInIdentity)args[0]!).ObjectId, null, null, null), tenant)),
+			["SignInAsync"] = args =>
+			{
+				var objectId = ((SignInIdentity)args[0]!).ObjectId;
+				SignedInObjectIds.Enqueue(objectId);
+				return Task.FromResult(new SignInResult(new ControlUser(userId, objectId, null, null, null), tenant));
+			},
 			["ResolveAccessAsync"] = _ => Task.FromResult<TenantAccess?>(new TenantAccess(tenant, Role)),
 		});
 	}

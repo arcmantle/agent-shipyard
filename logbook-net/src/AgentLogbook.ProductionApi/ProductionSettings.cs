@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AgentLogbook.Api.Setup;
 using Npgsql;
 
 namespace AgentLogbook.ProductionApi;
@@ -9,34 +10,6 @@ namespace AgentLogbook.ProductionApi;
 public sealed class ProductionSettingsException(string setting) : Exception($"Invalid production configuration: {setting}")
 {
 	public string Setting { get; } = setting;
-}
-
-/// <summary>Where and as which role the API connects to the database. The password is never part of it.</summary>
-internal sealed record DatabaseTarget(string Host, int Port, string Database, string Username, SslMode SslMode = SslMode.VerifyFull);
-
-/// <summary>A database password of a self-hosted deployment. Its text form never shows the value.</summary>
-internal sealed record DatabasePassword(string Value)
-{
-	public override string ToString() => "[redacted]";
-}
-
-/// <summary>One database login: a managed identity (client and principal ID), or a role with a password.</summary>
-internal sealed record DatabaseIdentity(string? ClientId, string? PrincipalId, string Role, DatabasePassword? Password = null);
-
-/// <summary>The <c>DATABASE_SETUP_CONFIG</c> setting: the three identities and the schema owner that startup setup uses.</summary>
-/// <param name="Target">The data database, as the setup and migration identities reach it.</param>
-/// <param name="ControlDatabaseName">The database of <c>CONTROL_DATABASE_URL</c>, on the same server.</param>
-internal sealed record DatabaseSetupConfiguration(
-	DatabaseTarget Target,
-	string ControlDatabaseName,
-	string? TenantId,
-	string OwnerRole,
-	DatabaseIdentity Setup,
-	DatabaseIdentity Runtime,
-	DatabaseIdentity Migration)
-{
-	/// <summary>The control database, as the setup and migration identities reach it.</summary>
-	public DatabaseTarget ControlTarget => Target with { Database = ControlDatabaseName };
 }
 
 /// <summary>

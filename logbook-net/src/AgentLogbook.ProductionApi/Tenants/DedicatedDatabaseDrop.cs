@@ -1,3 +1,4 @@
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Storage.ControlDatabase;
 using Npgsql;
 

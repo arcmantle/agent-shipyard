@@ -1,4 +1,3 @@
-using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage;
 using AgentLogbook.Storage.Postgres;
@@ -22,12 +21,12 @@ public class RoutingLogbookStoresTests
 
 		var stores = new RoutingLogbookStores(new Dictionary<string, ILogbookStores>(StringComparer.Ordinal)
 		{
-			[LocalTenantRegistry.DefaultTenantName] = new PostgresLogbookStores(defaultSource),
+			[RpcWire.DefaultTenantName] = new PostgresLogbookStores(defaultSource),
 			["work"] = new PostgresLogbookStores(workSource),
 		});
 		var directQueries = new RoutingDirectQueryStore(new Dictionary<string, IDirectQueryStore>(StringComparer.Ordinal)
 		{
-			[LocalTenantRegistry.DefaultTenantName] = new PostgresDirectQueryStore(defaultSource),
+			[RpcWire.DefaultTenantName] = new PostgresDirectQueryStore(defaultSource),
 			["work"] = new PostgresDirectQueryStore(workSource),
 		});
 
@@ -72,17 +71,17 @@ public class RoutingLogbookStoresTests
 
 		var stores = new RoutingLogbookStores(new Dictionary<string, ILogbookStores>(StringComparer.Ordinal)
 		{
-			[LocalTenantRegistry.DefaultTenantName] = new PostgresLogbookStores(defaultSource),
+			[RpcWire.DefaultTenantName] = new PostgresLogbookStores(defaultSource),
 		});
 		var directQueries = new RoutingDirectQueryStore(new Dictionary<string, IDirectQueryStore>(StringComparer.Ordinal)
 		{
-			[LocalTenantRegistry.DefaultTenantName] = new PostgresDirectQueryStore(defaultSource),
+			[RpcWire.DefaultTenantName] = new PostgresDirectQueryStore(defaultSource),
 		});
 
 		using (TenantRouteContext.Enter("unregistered"))
 		{
-			await Assert.That(() => stores.Workspaces).Throws<UnknownLocalTenantException>();
-			await Assert.That(async () => await directQueries.RunAsync("SELECT 1")).Throws<UnknownLocalTenantException>();
+			await Assert.That(() => stores.Workspaces).Throws<InvalidOperationException>();
+			await Assert.That(async () => await directQueries.RunAsync("SELECT 1")).Throws<InvalidOperationException>();
 		}
 	}
 }

@@ -6,10 +6,17 @@ Commands:
   sql                           Run a read-only SQL query against the active local PostgreSQL database.
   init                          Initialize the local data store.
   current-tenant                Show which tenant the CLI would use from the current workspace.
-  tenant add                    Create and register a new local tenant with its own PostgreSQL database.
-  tenant list                   List all registered local tenants, their databases, and their state.
-  tenant remove                 Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.
+  tenant list                   List your tenants, or every tenant of the instance with --all.
+  tenant create                 Create a shared tenant in the shared data database.
+  tenant register               Register a tenant on a dedicated database that an operator created.
+  tenant archive                Archive a tenant. It blocks all access and keeps the data.
+  tenant reenable               Re-enable an archived tenant.
   tenant copy                   Copy a project, or a whole tenant, from one local tenant to another.
+  member list                   List the members and pre-assignments of a tenant.
+  member add                    Add a user to a tenant. A user who has not signed in yet is pre-assigned.
+  member role                   Change the role of a member of a tenant.
+  member remove                 Remove a member or a pre-assignment from a tenant.
+  user list                     List the users who have signed in to the service.
   project add                   Add a folder to a project in the project map. A new name makes a new project entry.
   project bind                  Bind an existing project in the project map to a local or hosted tenant.
   project list                  List the projects of the project map and their folders.
@@ -44,16 +51,6 @@ Commands:
   asana push                    Push an initiative's Progress summary on demand to its Managed tracker subtask in Asana.
   asana push-to-board           Create a parent Asana task in the configured board, save the External-tracker link, and push the Managed tracker subtask.
   cloud migrate                 Move the whole local tenant into an empty hosted tenant of the active remote saved login.
-  cloud tenant list             List your hosted tenants, or every tenant of the instance with --all.
-  cloud tenant create           Create a shared hosted tenant in the shared data database.
-  cloud tenant register         Register a hosted tenant on a dedicated database that an operator created.
-  cloud tenant archive          Archive a hosted tenant. It blocks all access and keeps the data.
-  cloud tenant reenable         Re-enable an archived hosted tenant.
-  cloud member list             List the members and pre-assignments of a hosted tenant.
-  cloud member add              Add a user to a hosted tenant. A user who has not signed in yet is pre-assigned.
-  cloud member role             Change the role of a member of a hosted tenant.
-  cloud member remove           Remove a member or a pre-assignment from a hosted tenant.
-  cloud user list               List the users who have signed in to the hosted service.
   import-legacy                 Import the data of the old SQLite tool into the empty tenant of the active login.
   export                        Export a project archive, or an initiative Markdown report.
   import                        Restore a project archive to an empty destination.
@@ -73,13 +70,14 @@ Commands:
 Global options:
   --json             Print machine-readable JSON.
   --pretty           Pretty-print JSON when used with --json.
+  --as-user <name>   Act as this local dev user on a local login. Refused on remote Entra logins.
   --help, -h         Show help for the whole CLI or the selected command.
 
 Discovery:
   Use `alog tool --list` to list the MCP tools that read and write tracker records, and `alog tool <tool> --schema` for the input of one tool.
   Use `alog tool resource_list '{"request":{"requests":[{"resource":"context","view":"directory"}]}}'` to read the current project's shared glossary plus initiative-scoped discovery.
   Use `alog current-tenant --json` to see which workspace-derived tenant the CLI will use by default.
-  Use `alog tenant list --json` to inspect all registered local tenants, their databases, and their state.
+  Use `alog tenant list --json` to inspect accessible tenants on the active login (or `--all` as an instance admin).
   Use `alog tool tenant_rename '{"previousTenantId":"<tenantId>","newTenantId":"<newTenantId>"}'` to normalize a tenant namespace without deleting and recreating it.
   Use `alog tool body_backfill_inspect '{}'` to see which bodies a backfill would fill, then `alog tool body_backfill` with the confirmation token to fill missing issue, PRD, and user story bodies from existing tracker metadata.
   Use `alog tool resource_show '{"request":{"requests":[{"resource":"context"}]}}'` to read only the shared glossary.

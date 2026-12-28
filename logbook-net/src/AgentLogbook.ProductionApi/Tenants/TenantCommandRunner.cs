@@ -1,4 +1,4 @@
-using AgentLogbook.ProductionApi.Setup;
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
 
@@ -20,19 +20,20 @@ internal static class TenantCommandRunner
 	{
 		try
 		{
-			await using var control = ProductionDatabase.Create(setup.ControlTarget, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode);
+			var setupOptions = dependencies.ToSetupOptions();
+			await using var control = HostedDatabase.Create(setup.ControlTarget, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode);
 			await using var setupLock = await DatabaseSetup.LockAsync(control, cancellationToken);
-			await using var owner = DatabaseSetup.CreateOwnerSource(setup, setup.ControlTarget, dependencies);
+			await using var owner = DatabaseSetup.CreateOwnerSource(setup, setup.ControlTarget, setupOptions);
 			var store = new PostgresControlStore(owner, setup.Target.Database);
 
 			switch (command)
 			{
 				case CreateDedicatedTenantCommand create:
-					var tenant = await DedicatedTenantProvisioning.RunAsync(create, store, setup, dependencies, cancellationToken);
+					var tenant = await DedicatedTenantProvisioning.RunAsync(create, store, setup, setupOptions, cancellationToken);
 					stdout.WriteLine($"Created the dedicated tenant '{tenant.Slug}' ({tenant.DataTenantId}) with the database '{tenant.DedicatedDatabase}'.");
 					return 0;
 				case PurgeTenantCommand purge:
-					return await ArchivedTenantPurge.RunAsync(purge, store, setup, dependencies, stdout, cancellationToken);
+					return await ArchivedTenantPurge.RunAsync(purge, store, setup, setupOptions, stdout, cancellationToken);
 				default:
 					throw new InvalidOperationException($"Unknown tenant command: {command.GetType().Name}.");
 			}

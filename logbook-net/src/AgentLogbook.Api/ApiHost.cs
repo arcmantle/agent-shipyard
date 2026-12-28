@@ -44,11 +44,11 @@ public static class ApiHost
 		builder.Services.AddHttpContextAccessor();
 		builder.Services.AddSingleton<Site.ChangeEventBroadcaster>();
 		builder.Services.AddSingleton(options.ResolveThemeStore());
-		if (options.AuthProvider is LocalNoAuthProvider && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
+		if (options.AuthProvider.RequiresLoopback && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
 		{
-			builder.Services.AddSingleton(services => options.TenantRouter is LocalTenantRouter tenantRouter
+			builder.Services.AddSingleton(services => options.ThemeStore is RoutingThemeStore routingThemeStore
 				? new Arcmantle.ThemeStudio.CanvasScriptEditorBridge(
-					tenantRouter.ThemeStore.Resolve,
+					routingThemeStore.Resolve,
 					options.CanvasEditorLauncher ?? new Arcmantle.ThemeStudio.ProcessCanvasEditorLauncher(),
 					options.CanvasScriptsFolder,
 					Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>()))
@@ -58,9 +58,9 @@ public static class ApiHost
 					options.CanvasScriptsFolder,
 					Site.SiteRoutes.CanvasScriptSavedPublisher(services.GetRequiredService<Site.ChangeEventBroadcaster>())));
 		}
-		if (options.AuthProvider is LocalNoAuthProvider && options.GitMirror is { } gitMirror)
+		if (options.AuthProvider.RequiresLoopback && options.GitMirror is { } gitMirror)
 		{
-			// Only the Local API host in no-auth mode mirrors to Git. A production or cloud host has no scheduler.
+			// Only the Local API host on loopback mirrors to Git. A production or cloud host has no scheduler.
 			builder.Services.AddSingleton<IHostedService>(services => new Mirror.GitMirrorScheduler(
 				gitMirror,
 				services.GetRequiredService<ILoggerFactory>().CreateLogger<Mirror.GitMirrorScheduler>()));
@@ -107,38 +107,31 @@ public static class ApiHost
 
 		var stores = options.ResolveStores();
 		var changeEvents = Site.ChangeEventBroadcaster.From(endpoints);
-		// Only the local router has tenant names that the endpoints must know. The hosted router puts its tenant in the identity.
-		var localRouter = options.TenantRouter as LocalTenantRouter;
 		var login = options.TenantRouter is null ? options.AuthProvider : new Tenants.RoutedAuthProvider(options.AuthProvider);
 		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
-			RpcEndpoint.HandleAsync(context, login, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc"), localRouter));
+			RpcEndpoint.HandleAsync(context, login, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc")));
 
-		Site.SiteRoutes.Map(endpoints, login, stores, registry, options.ToolVersion, localRouter);
+		Site.SiteRoutes.Map(endpoints, login, stores, registry, options.ToolVersion);
 		if (options.TenantAdministration is not null)
 		{
 			Site.SiteRoutes.MapTenantManagement(endpoints, login, stores, registry);
 		}
 		Site.SiteRoutes.MapThemes(endpoints, login, endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
-		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
+		if (options.AuthProvider.RequiresLoopback && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
 		{
-			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, login, editorBridge, localRouter);
+			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, login, editorBridge);
 		}
 
-		Site.SiteRoutes.MapHosting(endpoints, login, stores, registry, localRouter);
+		Site.SiteRoutes.MapHosting(endpoints, login, stores, registry);
 
-		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
+		// Only a loopback local host gets the direct query endpoint. A deployment with Entra auth has no such route,
 		// whatever role a user has, because the route does not exist.
-		if (options.AuthProvider is LocalNoAuthProvider && options.ResolveDirectQueryStore() is { } directQueryStore)
+		if (options.AuthProvider.RequiresLoopback && options.ResolveDirectQueryStore() is { } directQueryStore)
 		{
-			DirectQuery.Map(endpoints, directQueryStore);
+			DirectQuery.Map(endpoints, login, directQueryStore);
 		}
 
-		if (options.AuthProvider is LocalNoAuthProvider localAuth && localRouter is not null)
-		{
-			LocalHostControl.MapTenants(endpoints, localRouter, localAuth.Identity);
-		}
-
-		if (options.AuthProvider is LocalNoAuthProvider && options.OnStopRequested is { } requestStop)
+		if (options.AuthProvider.RequiresLoopback && options.OnStopRequested is { } requestStop)
 		{
 			LocalHostControl.Map(endpoints, options.ToolVersion, requestStop);
 		}

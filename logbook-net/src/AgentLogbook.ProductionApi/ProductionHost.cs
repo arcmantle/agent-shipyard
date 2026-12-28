@@ -1,8 +1,7 @@
 using AgentLogbook.Api;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Api.Tenants;
-using AgentLogbook.ProductionApi.Setup;
-using AgentLogbook.ProductionApi.Tenants;
 using AgentLogbook.Storage.Postgres;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
 using Microsoft.IdentityModel.Protocols;
@@ -44,6 +43,14 @@ internal sealed class ProductionHostDependencies
 
 	/// <summary>The client that calls the Asana API. Null makes one. Only a test sets it.</summary>
 	public HttpClient? AsanaHttpClient { get; init; }
+
+	internal DatabaseSetupOptions ToSetupOptions() => new()
+	{
+		Tokens = Tokens,
+		DatabaseSslMode = DatabaseSslMode,
+		Registrar = Registrar,
+		ToolVersion = ToolVersion,
+	};
 }
 
 /// <summary>
@@ -91,15 +98,26 @@ internal sealed class ProductionHost : IAsyncDisposable
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(dependencies);
 
-		var setupWarning = settings.Setup is { } setup ? await DatabaseSetup.RunAsync(setup, dependencies, cancellationToken) : null;
+		string? setupWarning = null;
+		if (settings.Setup is { } setup)
+		{
+			try
+			{
+				setupWarning = await DatabaseSetup.RunAsync(setup, dependencies.ToSetupOptions(), cancellationToken);
+			}
+			catch (DatabaseSetupException exception)
+			{
+				throw new ProductionStartupException(exception.Message, exception.InnerException);
+			}
+		}
 
-		var dataSource = ProductionDatabase.Create(settings.Database, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
-		var controlDataSource = ProductionDatabase.Create(settings.ControlDatabase, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
+		var dataSource = HostedDatabase.Create(settings.Database, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
+		var controlDataSource = HostedDatabase.Create(settings.ControlDatabase, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
 		var shared = dependencies.Stores is null
 			? TenantDatabase.On(dataSource)
 			: new TenantDatabase(dependencies.Stores, new Arcmantle.ThemeStudio.InMemoryThemeStore());
 		var control = dependencies.ControlStore ?? new PostgresControlStore(controlDataSource, settings.Database.Database);
-		NpgsqlDataSource OpenData(string database) => ProductionDatabase.Create(
+		NpgsqlDataSource OpenData(string database) => HostedDatabase.Create(
 			settings.Database with { Database = database }, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
 		var registration = new DedicatedTenantRegistration(control, dataSource, settings.ControlDatabase.Database, settings.Database.Database, OpenData);
 		var router = new HostedTenantRouter(

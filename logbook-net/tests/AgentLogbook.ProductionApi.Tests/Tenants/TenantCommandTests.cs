@@ -1,3 +1,4 @@
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
@@ -45,7 +46,7 @@ public class TenantCommandTests
 		await Assert.That(await Sql.ScalarAsync(dedicated, "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'public.entities'::regclass")).IsEqualTo("True");
 		var environment = deployment.PasswordEnvironment();
 		var settings = ProductionSettings.Parse(name => environment.GetValueOrDefault(name));
-		await using var runtime = ProductionDatabase.Create(settings.Database with { Database = database }, settings.RuntimeLogin, deployment.Tokens, sslMode: null);
+		await using var runtime = HostedDatabase.Create(settings.Database with { Database = database }, settings.RuntimeLogin, deployment.Tokens, sslMode: null);
 		await Assert.That(await PostgresRuntimeRole.IsRestrictedAsync(runtime)).IsTrue();
 	}
 

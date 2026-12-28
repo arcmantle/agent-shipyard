@@ -1,28 +1,48 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Api.Setup;
+using AgentLogbook.Api.Tenants;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Instructions;
+using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres;
+using AgentLogbook.Storage.Postgres.ControlDatabase;
 using AgentLogbook.Storage.Postgres.Instructions;
+using AgentLogbook.Storage.Postgres.Synchronize;
+using Npgsql;
 
 namespace AgentLogbook.Api;
 
-/// <summary>The foreground Local API host: shared API, explicit no-auth, loopback only, user-supplied PostgreSQL.</summary>
+/// <summary>
+/// The foreground Local API host: shared API, two-database multi-tenant control (<c>agent_logbook_control</c> +
+/// <c>agent_logbook_data</c>, <c>agent_logbook_runtime</c> with <c>NOCREATEDB</c> and forced PostgreSQL RLS),
+/// <see cref="HostedTenantRouter"/>, and <see cref="LocalLoopbackAuthProvider"/> on loopback only.
+/// </summary>
 public sealed class LocalApiHost : IForegroundHost
 {
+	public const string OwnerRoleName = "agent_logbook_owner";
+	public const string MigrationRoleName = "agent_logbook_migration";
+	public const string RuntimeRoleName = "agent_logbook_runtime";
+
 	private static readonly TimeSpan StartLockTimeout = TimeSpan.FromSeconds(30);
 
 	private readonly RunningApiHost host;
 	private readonly ShipyardLogbookFolder folder;
-	private readonly LocalTenantRouter? tenantRouter;
+	private readonly HostedTenantRouter? tenantRouter;
+	private readonly NpgsqlDataSource? runtimeDataSource;
+	private readonly NpgsqlDataSource? runtimeControlDataSource;
 
 	private readonly CancellationTokenSource stopRequested;
 
 	private LocalApiHost(
 		RunningApiHost host,
 		ShipyardLogbookFolder folder,
-		LocalTenantRouter? tenantRouter,
+		HostedTenantRouter? tenantRouter,
+		NpgsqlDataSource? runtimeDataSource,
+		NpgsqlDataSource? runtimeControlDataSource,
 		LocalApiDiscovery discovery,
 		CancellationTokenSource stopRequested)
 	{
@@ -30,6 +50,8 @@ public sealed class LocalApiHost : IForegroundHost
 		this.host = host;
 		this.folder = folder;
 		this.tenantRouter = tenantRouter;
+		this.runtimeDataSource = runtimeDataSource;
+		this.runtimeControlDataSource = runtimeControlDataSource;
 		Discovery = discovery;
 	}
 
@@ -38,16 +60,12 @@ public sealed class LocalApiHost : IForegroundHost
 	/// <summary>The services of the running API. A test reads them to see what the host registered.</summary>
 	internal IServiceProvider Services => host.Services;
 
-	/// <summary>Returns the current state of every registered local tenant in registry order.</summary>
-	public IReadOnlyList<LocalTenantStatus> GetTenantStatuses() =>
-		tenantRouter?.GetTenantStatuses() ?? [];
-
 	/// <summary>Is cancelled when a client asks this host to stop through the local control path. The owner then calls <see cref="StopAsync"/>.</summary>
 	public CancellationToken StopRequested => stopRequested.Token;
 
 	/// <summary>
-	/// Selects PostgreSQL, sets up the schema, starts the API on 127.0.0.1 with an OS-assigned port, and only then publishes the
-	/// discovery file. Any failure leaves no discovery file and no running host.
+	/// Selects PostgreSQL, runs two-database setup and any needed one-time legacy migration, starts the API on 127.0.0.1 with an OS-assigned port,
+	/// and only then publishes the discovery file. Any failure leaves no discovery file and no running host.
 	/// </summary>
 	/// <exception cref="LocalApiStartupException">The host cannot start. The message says why.</exception>
 	public static async Task<LocalApiHost> StartAsync(
@@ -102,7 +120,8 @@ public sealed class LocalApiHost : IForegroundHost
 			return await StartCoreAsync(toolVersion, getEnvironmentVariable, osUserName, createBundle, listenPort, backend, cancellationToken);
 		}
 		catch (Exception exception) when (exception is LocalPostgresSettingsException or ShipyardDataFolderException
-			or Npgsql.NpgsqlException or UnrecognizedSchemaException or InvalidOperationException or ArgumentException
+			or DatabaseSetupException or LocalLegacyMigrationException
+			or NpgsqlException or UnrecognizedSchemaException or InvalidOperationException or ArgumentException
 			or System.Security.Authentication.AuthenticationException or IOException
 			or System.Net.Sockets.SocketException or UnauthorizedAccessException)
 		{
@@ -121,7 +140,6 @@ public sealed class LocalApiHost : IForegroundHost
 	{
 		var folder = ShipyardLogbookFolder.Resolve(getEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).EnsureExists();
 		var selection = backend is null ? LocalPostgresSelection.Select(getEnvironmentVariable, folder) : null;
-		var tenantRegistry = selection is null ? null : LocalTenantRegistry.Read(folder, selection.Connection.Database);
 
 		// One start at a time: the check of the discovery file and the write of the new one must not interleave with another start.
 		await using var startLock = await AcquireStartLockAsync(folder, cancellationToken);
@@ -139,23 +157,98 @@ public sealed class LocalApiHost : IForegroundHost
 			File.Delete(folder.DiscoveryFile);
 		}
 
-		LocalTenantRouter? tenantRouter = null;
+		HostedTenantRouter? tenantRouter = null;
+		HostedTenantAdministration? tenantAdministration = null;
+		NpgsqlDataSource? runtimeDataSource = null;
+		NpgsqlDataSource? runtimeControlDataSource = null;
+		IControlStore? controlStore = null;
 		var stopRequested = new CancellationTokenSource();
 		RunningApiHost? host = null;
 		try
 		{
-			if (selection is not null && tenantRegistry is not null)
+			var auth = LocalLoopbackAuthProvider.Enable(osUserName);
+			if (selection is not null)
 			{
-				// The instruction defaults of this tool version. The host serves the instruction reads for that release. A development build has
-				// a version of the form <version>-dev.<sha256 of the text> (CliApp.Version), so changed text is a new release and never a conflict.
-				// A release row is never changed or removed. The development releases that no build and no owner uses any more are removed.
-				tenantRouter = await LocalTenantRouter.OpenAsync(
-					folder,
-					selection.Connection,
-					tenantRegistry,
-					createBundle(toolVersion),
-					toolVersion,
+				var baseConnection = selection.Connection;
+				var controlDb = ControlDatabaseNameFor(baseConnection.Database);
+				var dataDb = DataDatabaseNameFor(baseConnection.Database);
+
+				// Startup setup uses the local container superuser only to create the two databases, configure roles/schemas/RLS,
+				// and prune unused development instruction releases. Hold a server-wide advisory lock on 'postgres' so concurrent
+				// starts against the same PostgreSQL server (including parallel test databases) never race on cluster-wide roles.
+				// All runtime connections below use agent_logbook_runtime only.
+				DatabaseSetupConfiguration setupConfig;
+				await using (var maintenance = LocalPostgresDataSource.Create(baseConnection.WithDatabase("postgres")))
+				await using (var serverLock = await LockServerSetupAsync(maintenance, cancellationToken))
+				{
+					await EnsureDatabaseExistsAsync(maintenance, controlDb, cancellationToken);
+					await EnsureDatabaseExistsAsync(maintenance, dataDb, cancellationToken);
+
+					setupConfig = new DatabaseSetupConfiguration(
+						Target: new DatabaseTarget(baseConnection.Host, baseConnection.Port, dataDb, baseConnection.Username, SslMode.Prefer),
+						ControlDatabaseName: controlDb,
+						TenantId: null,
+						OwnerRole: OwnerRoleName,
+						Setup: new DatabaseIdentity(null, null, baseConnection.Username, new DatabasePassword(baseConnection.Password ?? string.Empty)),
+						Runtime: new DatabaseIdentity(null, null, RuntimeRoleName, DeriveRolePassword(baseConnection, RuntimeRoleName)),
+						Migration: new DatabaseIdentity(null, null, MigrationRoleName, DeriveRolePassword(baseConnection, MigrationRoleName)));
+
+					await DatabaseSetup.RunAsync(
+						setupConfig,
+						new DatabaseSetupOptions
+						{
+							DatabaseSslMode = SslMode.Prefer,
+							ToolVersion = toolVersion,
+							CreateBundle = createBundle,
+						},
+						cancellationToken);
+
+					if (InstructionBuilder.IsDevelopmentVersion(toolVersion))
+					{
+						await using var setupDataSource = HostedDatabase.Create(setupConfig.Target, setupConfig.Setup, sslMode: SslMode.Prefer);
+						await InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync(setupDataSource, toolVersion, cancellationToken);
+					}
+				}
+
+				runtimeControlDataSource = HostedDatabase.Create(setupConfig.ControlTarget, setupConfig.Runtime, sslMode: SslMode.Prefer);
+				runtimeDataSource = HostedDatabase.Create(setupConfig.Target, setupConfig.Runtime, sslMode: SslMode.Prefer);
+				controlStore = new PostgresControlStore(runtimeControlDataSource, dataDb);
+
+				var defaultUser = new SignInIdentity(
+					auth.DefaultIdentity.UserName,
+					auth.DefaultIdentity.DisplayName,
+					auth.DefaultIdentity.Email,
+					auth.DefaultIdentity.Upn);
+				await LocalLegacyMigration.MigrateAsync(
+					LocalLegacyMigrationRequest.FromLocalConnection(
+						folder,
+						baseConnection,
+						defaultUser,
+						osUserName,
+						controlStore,
+						runtimeDataSource),
 					cancellationToken);
+
+				NpgsqlDataSource OpenDedicated(string database) =>
+					HostedDatabase.Create(setupConfig.Target with { Database = database }, setupConfig.Runtime, sslMode: SslMode.Prefer);
+				var registration = new DedicatedTenantRegistration(controlStore, runtimeDataSource, controlDb, dataDb, OpenDedicated);
+				tenantRouter = new HostedTenantRouter(
+					controlStore,
+					TenantDatabase.On(runtimeDataSource),
+					database => TenantDatabase.On(OpenDedicated(database)));
+				tenantAdministration = new HostedTenantAdministration(controlStore, registration.RegisterAsync);
+			}
+			else if (backend?.ControlStore is { } backendControl)
+			{
+				controlStore = backendControl;
+				var shared = new TenantDatabase(backend.Stores, backend.ThemeStore ?? new Arcmantle.ThemeStudio.InMemoryThemeStore())
+				{
+					DirectQueryStore = backend.DirectQueryStore,
+				};
+				tenantRouter = new HostedTenantRouter(controlStore, shared, _ => shared);
+				tenantAdministration = new HostedTenantAdministration(
+					controlStore,
+					(tenant, database, token) => controlStore.RegisterDedicatedTenantAsync(tenant, database, token));
 			}
 
 			if (backend?.Prepare is { } prepare)
@@ -163,19 +256,19 @@ public sealed class LocalApiHost : IForegroundHost
 				await prepare(cancellationToken);
 			}
 
-			var auth = LocalNoAuthProvider.Enable(osUserName);
-			var mirrorStores = tenantRouter?.Stores ?? backend?.Stores;
+			var mirrorStores = tenantRouter?.Routed.Stores ?? backend?.Stores;
 			var asanaCredentialProvider = backend?.AsanaCredentialProvider ?? new AgentLogbook.Core.Asana.LocalAsanaCredentialProvider(folder, getEnvironmentVariable);
 			host = await ApiHost.StartAsync(
 				new ApiHostOptions
 				{
 					AuthProvider = auth,
-					GitMirror = mirrorStores is null ? null : Mirror.GitMirrorScheduleOptions.ForLocalHost(folder, mirrorStores, auth.Identity, tenantRouter),
-					DataSource = tenantRouter?.DefaultDataSource,
-					Stores = tenantRouter?.Stores ?? backend?.Stores,
-					DirectQueryStore = tenantRouter?.DirectQueryStore ?? backend?.DirectQueryStore,
-					ThemeStore = tenantRouter?.ThemeStore ?? backend?.ThemeStore,
+					GitMirror = mirrorStores is null ? null : Mirror.GitMirrorScheduleOptions.ForLocalHost(folder, mirrorStores, auth.DefaultIdentity, controlStore, tenantRouter),
+					DataSource = runtimeDataSource,
+					Stores = tenantRouter?.Routed.Stores ?? backend?.Stores,
+					DirectQueryStore = tenantRouter?.Routed.DirectQueryStore ?? backend?.DirectQueryStore,
+					ThemeStore = tenantRouter?.Routed.ThemeStore ?? backend?.ThemeStore,
 					TenantRouter = tenantRouter,
+					TenantAdministration = tenantAdministration,
 					CanvasScriptsFolder = folder.CanvasScriptsFolder,
 					CanvasEditorLauncher = backend?.CanvasEditorLauncher,
 					AsanaClient = backend?.AsanaClient ?? new AgentLogbook.Core.Asana.AsanaApiClient(asanaCredentialProvider),
@@ -184,6 +277,16 @@ public sealed class LocalApiHost : IForegroundHost
 					ListenAddress = IPAddress.Loopback,
 					ListenPort = listenPort,
 					OnStopRequested = stopRequested.Cancel,
+					ReadinessCheck = runtimeDataSource is not null && runtimeControlDataSource is not null
+						? async check =>
+						{
+							if (!await PostgresRuntimeRole.IsRestrictedAsync(runtimeDataSource, check)
+								|| !await PostgresControlRuntimeRole.IsRestrictedAsync(runtimeControlDataSource, check))
+							{
+								throw new InvalidOperationException("The database role of the API is not restricted.");
+							}
+						}
+						: null,
 				},
 				cancellationToken);
 
@@ -195,7 +298,7 @@ public sealed class LocalApiHost : IForegroundHost
 				DateTimeOffset.UtcNow);
 			discovery.Write(folder);
 
-			return new LocalApiHost(host, folder, tenantRouter, discovery, stopRequested);
+			return new LocalApiHost(host, folder, tenantRouter, runtimeDataSource, runtimeControlDataSource, discovery, stopRequested);
 		}
 		catch
 		{
@@ -209,8 +312,72 @@ public sealed class LocalApiHost : IForegroundHost
 				await tenantRouter.DisposeAsync();
 			}
 
+			if (runtimeDataSource is not null)
+			{
+				await runtimeDataSource.DisposeAsync();
+			}
+
+			if (runtimeControlDataSource is not null)
+			{
+				await runtimeControlDataSource.DisposeAsync();
+			}
+
 			stopRequested.Dispose();
 			throw;
+		}
+	}
+
+	internal static string ControlDatabaseNameFor(string baseDatabase) => $"{baseDatabase}_control";
+
+	internal static string DataDatabaseNameFor(string baseDatabase) => $"{baseDatabase}_data";
+
+	private static DatabasePassword DeriveRolePassword(LocalPostgresConnection connection, string roleName)
+	{
+		var seed = $"agent-logbook:local-role:{connection.Username}:{connection.Password ?? string.Empty}:{roleName}";
+		var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)));
+		return new DatabasePassword($"lb_{hash[..32]}");
+	}
+
+	private static async Task<NpgsqlConnection> LockServerSetupAsync(
+		NpgsqlDataSource maintenance,
+		CancellationToken cancellationToken)
+	{
+		var connection = await maintenance.OpenConnectionAsync(cancellationToken);
+		try
+		{
+			await using var command = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext('agent_logbook_local_setup'), 0)", connection)
+			{
+				CommandTimeout = 0,
+			};
+			await command.ExecuteNonQueryAsync(cancellationToken);
+			return connection;
+		}
+		catch
+		{
+			await connection.DisposeAsync();
+			throw;
+		}
+	}
+
+	private static async Task EnsureDatabaseExistsAsync(
+		NpgsqlDataSource maintenance,
+		string databaseName,
+		CancellationToken cancellationToken)
+	{
+		if (await LocalLegacyMigration.DatabaseExistsAsync(maintenance, databaseName, cancellationToken))
+		{
+			return;
+		}
+
+		var quoted = DatabaseRoleSetup.Quote(databaseName);
+		try
+		{
+			await using var create = maintenance.CreateCommand($"CREATE DATABASE {quoted} TEMPLATE template0");
+			await create.ExecuteNonQueryAsync(cancellationToken);
+		}
+		catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.DuplicateDatabase)
+		{
+			// Another start created the database concurrently.
 		}
 	}
 
@@ -250,6 +417,16 @@ public sealed class LocalApiHost : IForegroundHost
 			await tenantRouter.DisposeAsync();
 		}
 
+		if (runtimeDataSource is not null)
+		{
+			await runtimeDataSource.DisposeAsync();
+		}
+
+		if (runtimeControlDataSource is not null)
+		{
+			await runtimeControlDataSource.DisposeAsync();
+		}
+
 		stopRequested.Dispose();
 	}
 }
@@ -262,4 +439,5 @@ internal sealed record StoreBackend(
 	Arcmantle.ThemeStudio.IThemeStore? ThemeStore = null,
 	Arcmantle.ThemeStudio.ICanvasEditorLauncher? CanvasEditorLauncher = null,
 	AgentLogbook.Core.Asana.IAsanaApiClient? AsanaClient = null,
-	AgentLogbook.Core.Asana.IAsanaCredentialProvider? AsanaCredentialProvider = null);
+	AgentLogbook.Core.Asana.IAsanaCredentialProvider? AsanaCredentialProvider = null,
+	IControlStore? ControlStore = null);

@@ -85,7 +85,7 @@ public class TenantCopyCommandTests
 				using var body = await JsonDocument.ParseAsync(context.Request.InputStream);
 				var id = body.RootElement.GetProperty("id").GetString()!;
 				var method = body.RootElement.GetProperty("method").GetString()!;
-				var tenant = context.Request.Headers[RpcWire.TenantHeader]?.Trim() ?? LocalTenantRegistry.DefaultTenantName;
+				var tenant = context.Request.Headers[RpcWire.TenantHeader]?.Trim() ?? RpcWire.DefaultTenantName;
 				lock (Calls)
 				{
 					Calls.Add((tenant, method));
@@ -94,7 +94,7 @@ public class TenantCopyCommandTests
 				if (!bundlesByTenant.TryGetValue(tenant, out var tenantBundle))
 				{
 					var failure = JsonSerializer.Serialize(
-						new { jsonrpc = "2.0", id, error = new { code = RpcWire.ServerErrorCode, message = new UnknownLocalTenantException(tenant).Message } },
+						new { jsonrpc = "2.0", id, error = new { code = RpcWire.ServerErrorCode, message = $"Tenant '{tenant}' is not registered." } },
 						RpcWire.JsonOptions);
 					await WriteJsonAsync(context.Response, failure);
 					continue;
@@ -214,7 +214,6 @@ public class TenantCopyCommandTests
 		try
 		{
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			LocalTenantRegistry.Add(folder, new("empty", "agent_logbook_empty"));
 			var map = new ProjectMap(folder);
 			map.Add(projectTitle, repo, tenant: "default");
 
@@ -353,7 +352,6 @@ public class TenantCopyCommandTests
 		try
 		{
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
 			var map = new ProjectMap(folder);
 			map.Add(projectTitle, repo, tenant: "default");
 
@@ -381,7 +379,6 @@ public class TenantCopyCommandTests
 		try
 		{
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
 			var map = new ProjectMap(folder);
 			map.Add(projectTitle, repo, tenant: "default");
 
@@ -415,8 +412,6 @@ public class TenantCopyCommandTests
 			Directory.CreateDirectory(unmatchedRepo);
 
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
-			LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
 			var map = new ProjectMap(folder);
 			map.Add(projectTitle, repo, tenant: "default");
 			map.Add("OtherTenantProject", otherRepo, tenant: "other");
@@ -471,6 +466,22 @@ public class TenantCopyCommandTests
 			await Assert.That(bothScopes.Err).Contains("--all");
 
 			await Assert.That(server.Calls).IsEmpty();
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Tenant_copy_refuses_non_loopback_host()
+	{
+		var (root, _, repo, env) = CreateSession("https://logbook.example.com");
+		try
+		{
+			var result = Run(repo, env, "tenant", "copy", "--all", "--from", "default", "--to", "work");
+			await Assert.That(result.Exit).IsEqualTo(1);
+			await Assert.That(result.Err).Contains("loopback-only");
 		}
 		finally
 		{

@@ -1,7 +1,7 @@
 using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.Asana;
-using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Client;
@@ -14,8 +14,8 @@ public static class WorkspaceStore
 {
 	/// <summary>
 	/// Opens the store of <paramref name="workspaceRoot"/>. <paramref name="projectIdentity"/> replaces the resolved identity when it is set.
-	/// <paramref name="tenant"/> selects the tenant; null uses the project's tenant binding in the project map, then <see cref="LocalTenantRegistry.DefaultTenantName"/>.
-	/// With a saved remote login the tenant is a hosted tenant slug or ID, and the default tenant is the personal tenant of the user.
+	/// <paramref name="tenant"/> selects the tenant; null uses the project's tenant binding in the project map, then the personal tenant.
+	/// Both local and remote hosts use the control database, where null or <see cref="RpcWire.DefaultTenantName"/> selects the personal tenant.
 	/// It never starts a host. Without a running host the route fails and says to run <c>alog start</c>.
 	/// The caller disposes the store.
 	/// </summary>
@@ -24,8 +24,9 @@ public static class WorkspaceStore
 		Func<string, string?> getEnvironmentVariable,
 		string? projectIdentity = null,
 		string? tenant = null,
+		string? devUser = null,
 		CancellationToken cancellationToken = default) =>
-		OpenAsync(workspaceRoot, getEnvironmentVariable, projectIdentity, tenant, savedLogins: null, cancellationToken);
+		OpenAsync(workspaceRoot, getEnvironmentVariable, projectIdentity, tenant, savedLogins: null, devUser: devUser, cancellationToken: cancellationToken);
 
 	/// <summary>As the public method, with the saved logins to route by. Null takes those of the Shipyard data folder. A test replaces them.</summary>
 	internal static async Task<HttpStore> OpenAsync(
@@ -34,6 +35,17 @@ public static class WorkspaceStore
 		string? projectIdentity,
 		string? tenant,
 		SavedLoginRouting? savedLogins,
+		CancellationToken cancellationToken) =>
+		await OpenAsync(workspaceRoot, getEnvironmentVariable, projectIdentity, tenant, savedLogins, devUser: null, cancellationToken);
+
+	/// <summary>As the public method, with the saved logins and optional local Dev user persona. A test replaces saved logins.</summary>
+	internal static async Task<HttpStore> OpenAsync(
+		string workspaceRoot,
+		Func<string, string?> getEnvironmentVariable,
+		string? projectIdentity,
+		string? tenant,
+		SavedLoginRouting? savedLogins,
+		string? devUser,
 		CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(workspaceRoot);
@@ -46,6 +58,7 @@ public static class WorkspaceStore
 			savedLogins: savedLogins ?? SavedLoginRouting.Default(folder, getEnvironmentVariable),
 			tenant: tenant,
 			cancellationToken: cancellationToken);
+		var resolvedDevUser = ResolveDevUser(route, devUser);
 		var resolvedProject = projectIdentity ?? ProjectIdentityResolver.Resolve(workspaceRoot, getEnvironmentVariable).Identity;
 		var tenantProject = string.IsNullOrWhiteSpace(resolvedProject)
 			? ProjectIdentityResolver.TryResolve(workspaceRoot, getEnvironmentVariable)?.Identity
@@ -58,6 +71,7 @@ public static class WorkspaceStore
 			ProjectIdentity = resolvedProject,
 			WorkspaceRoot = workspaceRoot,
 			Tenant = resolvedTenant,
+			DevUser = resolvedDevUser,
 			// Only a remote service needs the token from here. The Local API host reads the same credential itself.
 			AsanaCredentials = route.Source == BackendRouteSource.SavedLogin
 				? new LocalAsanaCredentialProvider(folder, getEnvironmentVariable)
@@ -66,18 +80,42 @@ public static class WorkspaceStore
 	}
 
 	/// <summary>
-	/// The tenant header for a saved remote login: a hosted tenant slug or ID, or null to send none. Without a choice, and for
-	/// the reserved name <see cref="LocalTenantRegistry.DefaultTenantName"/>, the service uses the personal tenant of the user.
+	/// Validates <paramref name="devUser"/> and refuses it on remote Entra logins or non-loopback endpoints.
+	/// </summary>
+	/// <exception cref="InvalidBackendRouteException">The value is blank/invalid or the route is not a local loopback login.</exception>
+	public static string? ResolveDevUser(BackendRoute route, string? devUser)
+	{
+		if (devUser is null)
+		{
+			return null;
+		}
+
+		if (string.IsNullOrWhiteSpace(devUser) || devUser.TrimStart().StartsWith('-'))
+		{
+			throw new InvalidBackendRouteException("Dev user name must not be empty or start with '-'. Give --as-user a value, or leave it out.");
+		}
+
+		if (route.Source == BackendRouteSource.SavedLogin || !route.BaseUrl.IsLoopback)
+		{
+			throw new InvalidBackendRouteException("--as-user is only supported on local loopback logins and cannot be used with a remote Entra login.");
+		}
+
+		return devUser.Trim();
+	}
+
+	/// <summary>
+	/// The tenant header for a control-database host (local or remote): a tenant slug or ID, or null to send none. Without a choice,
+	/// and for the reserved name <see cref="RpcWire.DefaultTenantName"/>, the host uses the personal tenant of the user.
 	/// </summary>
 	/// <exception cref="InvalidBackendRouteException">The choice is blank or starts with a hyphen.</exception>
 	public static string? HostedTenant(string? chosen)
 	{
 		RequireTenantName(chosen);
-		return chosen is null || chosen.Trim() == LocalTenantRegistry.DefaultTenantName ? null : chosen.Trim();
+		return chosen is null || chosen.Trim() == RpcWire.DefaultTenantName ? null : chosen.Trim();
 	}
 
 	/// <summary>
-	/// Refuses a value that names no hosted tenant; null means that the user made no choice. A script with an
+	/// Refuses a value that names no tenant; null means that the user made no choice. A script with an
 	/// unset variable gives a blank value, and that must not select another tenant than the one that the user means. In the form
 	/// <c>--tenant=</c> the parser takes the next option as the value, so a value with a leading hyphen is refused too: no tenant
 	/// slug or ID starts with one.
@@ -91,18 +129,16 @@ public static class WorkspaceStore
 		}
 	}
 
-	/// <summary>The tenant header of the store. A local route sends <see cref="LocalTenantRegistry.DefaultTenantName"/> when nothing chooses a tenant.</summary>
+	/// <summary>
+	/// The tenant header of the store. Both local and remote hosts use the control database, so unset or
+	/// <see cref="RpcWire.DefaultTenantName"/> sends no tenant header and routes to the user's personal tenant.
+	/// </summary>
 	private static string? ResolveTenant(ShipyardLogbookFolder folder, BackendRoute route, string? projectIdentity)
 	{
 		var chosen = !string.IsNullOrWhiteSpace(route.Tenant) ? route.Tenant.Trim()
 			: !string.IsNullOrWhiteSpace(projectIdentity) ? new ProjectMap(folder).TenantOf(projectIdentity)
 			: null;
-		if (route.Source == BackendRouteSource.SavedLogin)
-		{
-			// A blank choice of the caller stays blank here, so it is refused and not replaced by the binding.
-			return HostedTenant(route.Tenant ?? chosen);
-		}
-
-		return string.IsNullOrWhiteSpace(chosen) ? LocalTenantRegistry.DefaultTenantName : chosen;
+		// A blank choice of the caller stays blank here, so it is refused and not replaced by the binding.
+		return HostedTenant(route.Tenant ?? chosen);
 	}
 }

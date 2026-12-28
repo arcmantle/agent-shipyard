@@ -1,8 +1,8 @@
 import { computed, signal } from "@lit-labs/signals";
 import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
 import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayout } from "./shell-layout.js";
-import { buildTenantHeaders, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
-import { getHostedSession } from "./hosted-session.js";
+import { buildTenantHeaders, clearActiveTenantSilent, readStoredTenant, resetActiveTenantSelection, setActiveTenant } from "./tenant-storage.js";
+import { getHostedSession, getLocalDevUser, getLocalSession, onLocalDevUserChanged, setLocalDevUser, validateLocalDevUserName } from "./hosted-session.js";
 import { findAccessibleTenant, NO_ACCESSIBLE_TENANTS_MESSAGE, resolveHostedTenant, type HostedTenantResolution } from "../tenancy/hosted-tenants.js";
 import { TenantApi, type AccessibleTenants } from "../tenancy/tenant-api.js";
 import { addAsanaTokenHeader, writeAsanaToken } from "./asana-token.js";
@@ -799,10 +799,14 @@ export class AgentLogbookStore {
 	public tenantNotice = signal<string | null>(null);
 	/** Set when the host refuses the personal tenant too, so the site cannot open. */
 	public tenantBlocked = signal<string | null>(null);
+	/** The active local Dev user name (null when using the default OS user or in hosted Entra mode). */
+	public activeDevUser = signal<string | null>(getLocalDevUser());
 	/** A tenant that the user lost and that is still selected. The tenant list no longer names it. */
 	protected readonly lostTenant = signal<{ id: string; name: string } | null>(null);
 	public readonly tenantApi = new TenantApi(() => this.accessibleTenants.get());
 	protected tenantCheck: Promise<void> | null = null;
+	protected devUserSwitchGeneration = 0;
+	protected unsubscribeDevUser: (() => void) | null = null;
 
 	public canManageTenants = computed(() => {
 		const access = this.accessibleTenants.get();
@@ -1854,6 +1858,10 @@ export class AgentLogbookStore {
 		}
 
 		this.connected = true;
+		this.activeDevUser.set(getLocalDevUser());
+		this.unsubscribeDevUser = onLocalDevUserChanged((devUser) => {
+			this.activeDevUser.set(devUser);
+		});
 		this.applyRoute(this.readRoute(), false);
 		window.addEventListener("hashchange", this.onBrowserNavigation);
 		window.addEventListener("popstate", this.onPopState);
@@ -1866,6 +1874,8 @@ export class AgentLogbookStore {
 		}
 
 		this.connected = false;
+		this.unsubscribeDevUser?.();
+		this.unsubscribeDevUser = null;
 		this.liveSyncStatus.set("offline");
 		this.cancelInitiativeTabPrefetch();
 		window.removeEventListener("hashchange", this.onBrowserNavigation);
@@ -2563,6 +2573,84 @@ export class AgentLogbookStore {
 		this.ensureLiveUpdates();
 		this.activeView.set("overview");
 		this.writeRoute(this.currentRoute());
+	}
+
+	public async selectDevUser(name: string | null) {
+		if (getHostedSession() || !getLocalSession()) {
+			return;
+		}
+		let normalized: string | null = null;
+		if (name !== null) {
+			const validation = validateLocalDevUserName(name);
+			if (!validation.ok) {
+				return;
+			}
+			normalized = validation.value;
+		}
+		if (normalized === this.activeDevUser.get()) {
+			return;
+		}
+		if (!this.allowInstructionNavigation(() => { void this.selectDevUser(normalized); })) return;
+
+		const generation = ++this.devUserSwitchGeneration;
+		this.browserNavigationGeneration += 1;
+		this.stopLiveUpdates();
+		this.errorMessage.set(null);
+		this.tenantBlocked.set(null);
+		this.tenantNotice.set(null);
+		this.lostTenant.set(null);
+		this.accessibleTenants.set(null);
+		this.config.set(null);
+		this.selectedTenant.set(null);
+		this.selectedProjectId.set(null);
+		this.snapshot.set(null);
+		this.projectSummary.set(null);
+		this.projectDiscovery.set(null);
+		this.expandedProjectGroupIds.set(new Set());
+		this.resetScopeDetail();
+		this.activePage.set("list");
+		// Clear the previous user's route hash and active tenant before notifying Dev user listeners.
+		window.history.replaceState({}, "", "/");
+		clearActiveTenantSilent();
+		setLocalDevUser(normalized);
+		this.activeDevUser.set(getLocalDevUser());
+		resetActiveTenantSelection();
+		this.syncLabel.set("loading");
+
+		try {
+			const resolution = await resolveHostedTenant(this.tenantApi, readStoredTenant());
+			if (generation !== this.devUserSwitchGeneration) {
+				return;
+			}
+			if (resolution.kind === "blocked") {
+				this.blockTenants();
+				return;
+			}
+			const nextRoute = resolution.kind === "resolved"
+				? this.adoptHostedTenants(this.tenantHomeRoute(resolution.access.currentTenantId), resolution)
+				: await this.loadSiteConfig();
+			if (generation !== this.devUserSwitchGeneration) {
+				return;
+			}
+			this.activePage.set(nextRoute.page);
+			const nextTenant = nextRoute.tenantId;
+			this.selectedTenant.set(nextTenant);
+			if (nextTenant !== null) {
+				setActiveTenant(nextTenant, { persist: this.tenantById.get().has(nextTenant) });
+			}
+			this.syncLabel.set("choose a project");
+			await this.reloadProjectDiscovery();
+			if (generation !== this.devUserSwitchGeneration) {
+				return;
+			}
+			this.writeRoute(this.currentRoute(), true);
+		} catch (error) {
+			if (generation !== this.devUserSwitchGeneration) {
+				return;
+			}
+			this.errorMessage.set(error instanceof Error ? error.message : String(error));
+			this.syncLabel.set("load failed");
+		}
 	}
 
 	public async selectTenant(tenantId: string) {
@@ -3504,24 +3592,40 @@ export class AgentLogbookStore {
 	}
 
 	protected async bootstrap() {
+		const devUserGen = this.devUserSwitchGeneration;
 		try {
-			const hosted = getHostedSession()
-				? await resolveHostedTenant(this.tenantApi, this.readRoute().tenantId ?? readStoredTenant())
-				: null;
-			if (hosted?.kind === "blocked") {
+			const resolution = await resolveHostedTenant(this.tenantApi, this.readRoute().tenantId ?? readStoredTenant());
+			if (devUserGen !== this.devUserSwitchGeneration) {
+				return;
+			}
+			if (resolution.kind === "blocked") {
 				this.blockTenants();
 				return;
 			}
-			const initialRoute = hosted?.kind === "resolved" ? this.adoptHostedTenants(this.readRoute(), hosted) : await this.loadSiteConfig();
+			const initialRoute = resolution.kind === "resolved"
+				? this.adoptHostedTenants(this.readRoute(), resolution)
+				: await this.loadSiteConfig();
+			if (devUserGen !== this.devUserSwitchGeneration) {
+				return;
+			}
 			const initialTenant = initialRoute.tenantId;
 			this.selectedTenant.set(initialTenant);
 			if (initialTenant !== null) {
 				setActiveTenant(initialTenant, { persist: this.tenantById.get().has(initialTenant) });
 			}
 			await this.reloadProjectDiscovery();
+			if (devUserGen !== this.devUserSwitchGeneration) {
+				return;
+			}
 			await this.navigateToRoute(initialRoute);
+			if (devUserGen !== this.devUserSwitchGeneration) {
+				return;
+			}
 			this.writeRoute(this.currentRoute(), true);
 		} catch (error) {
+			if (devUserGen !== this.devUserSwitchGeneration) {
+				return;
+			}
 			this.errorMessage.set(error instanceof Error ? error.message : String(error));
 			this.syncLabel.set("load failed");
 		}
@@ -3609,12 +3713,13 @@ export class AgentLogbookStore {
 	/** Reads the tenants again. When the selected tenant is no longer available, an available active tenant replaces it. */
 	public async refreshTenants() {
 		const selected = this.selectedTenant.get();
+		const devUserGen = this.devUserSwitchGeneration;
 		if (!this.accessibleTenants.get()) {
 			return;
 		}
 		const resolution = await resolveHostedTenant(this.tenantApi, selected);
-		// A switch during the request makes this answer stale.
-		if (selected !== this.selectedTenant.get()) {
+		// A tenant or Dev user switch during the request makes this answer stale.
+		if (selected !== this.selectedTenant.get() || devUserGen !== this.devUserSwitchGeneration) {
 			return;
 		}
 		if (resolution.kind === "blocked") {

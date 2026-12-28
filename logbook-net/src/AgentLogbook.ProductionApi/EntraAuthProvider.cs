@@ -12,7 +12,7 @@ namespace AgentLogbook.ProductionApi;
 /// Entra ID v2 bearer validation of the production host. A token must be signed by a key of the tenant, be issued by
 /// <c>https://login.microsoftonline.com/&lt;tenant&gt;/v2.0</c> for the audience <c>ENTRA_CLIENT_ID</c>, not be expired, carry the tenant in <c>tid</c>
 /// and a user in <c>oid</c>, and carry the delegated scope <c>access_as_user</c>. The token proves who the user is. The only app role that
-/// counts is <see cref="InstanceAdminRole"/>. <see cref="Tenants.HostedTenantRouter"/> gives the identity its tenant and tenant role.
+/// counts is <see cref="InstanceAdminRole"/>. <see cref="AgentLogbook.Api.Tenants.HostedTenantRouter"/> gives the identity its tenant and tenant role.
 /// </summary>
 internal sealed class EntraAuthProvider : IAuthProvider
 {

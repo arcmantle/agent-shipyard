@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
+using AgentLogbook.Api.Setup;
 using AgentLogbook.ProductionApi;
-using AgentLogbook.ProductionApi.Setup;
 using AgentLogbook.ProductionApi.Tenants;
 
 // The production API host. It reads the deployment settings from the environment, refuses to start when one is missing or wrong, and stops
@@ -67,7 +67,7 @@ internal static class ProductionProgram
 		{
 			try
 			{
-				var failed = await DatabaseSetup.RunAsync(settings.Setup!, dependencies ?? new ProductionHostDependencies(), shutdown.Token);
+				var failed = await DatabaseSetup.RunAsync(settings.Setup!, (dependencies ?? new ProductionHostDependencies()).ToSetupOptions(), shutdown.Token);
 				if (failed is not null)
 				{
 					stderr.WriteLine(failed);
@@ -79,7 +79,7 @@ internal static class ProductionProgram
 				stderr.WriteLine("Database setup was stopped before it completed.");
 				return 1;
 			}
-			catch (ProductionStartupException exception)
+			catch (Exception exception) when (exception is DatabaseSetupException or ProductionStartupException)
 			{
 				stderr.WriteLine(exception.Message);
 				return 1;

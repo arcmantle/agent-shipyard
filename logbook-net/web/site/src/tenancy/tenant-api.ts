@@ -55,6 +55,15 @@ export class TenantApi {
 		return this.write<HostedTenant>("create", { slug, displayName, ...(firstAdmin ? { firstAdmin } : {}) });
 	}
 
+	public registerDedicated(slug: string, displayName: string, database: string | null, firstAdmin: TenantMemberSelector | null) {
+		return this.write<HostedTenant>("register-dedicated", {
+			slug,
+			displayName,
+			...(database ? { database } : {}),
+			...(firstAdmin ? { firstAdmin } : {})
+		});
+	}
+
 	public setArchived(tenant: string, archived: boolean) {
 		return this.write<HostedTenant>(archived ? "archive" : "reenable", { tenant });
 	}

@@ -1,11 +1,11 @@
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage;
 
-namespace AgentLogbook.ProductionApi.Tenants;
+namespace AgentLogbook.Api.Tenants;
 
 /// <summary>
-/// The stores of a hosted data database. The control database owns the tenant ID of the rows and the life of a tenant, so the
-/// API does not delete or rename a tenant: a rename would move rows to another tenant, and a delete would purge them.
+/// The stores of a control-database-managed data database. The control database owns the tenant ID of the rows and the life of a tenant,
+/// so the API does not delete or rename a tenant: a rename would move rows to another tenant, and a delete would purge them.
 /// </summary>
 internal sealed class HostedLogbookStores(ILogbookStores stores) : ILogbookStores
 {

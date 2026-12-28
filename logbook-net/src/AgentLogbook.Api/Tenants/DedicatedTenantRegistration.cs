@@ -3,7 +3,7 @@ using AgentLogbook.Storage.Postgres.ControlDatabase;
 using AgentLogbook.Storage.Postgres.DedicatedDatabases;
 using Npgsql;
 
-namespace AgentLogbook.ProductionApi.Tenants;
+namespace AgentLogbook.Api.Tenants;
 
 /// <summary>
 /// Registers a dedicated tenant database for the running API. An operator creates the database first: the API creates, changes and

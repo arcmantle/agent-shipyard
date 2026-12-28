@@ -1,4 +1,4 @@
-using AgentLogbook.ProductionApi.Setup;
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
@@ -19,7 +19,7 @@ internal static class DedicatedTenantProvisioning
 		CreateDedicatedTenantCommand command,
 		PostgresControlStore store,
 		DatabaseSetupConfiguration setup,
-		ProductionHostDependencies dependencies,
+		DatabaseSetupOptions options,
 		CancellationToken cancellationToken)
 	{
 		var database = PostgresControlStore.DedicatedDatabaseName(command.Tenant, command.Database, setup.Target.Database);
@@ -34,8 +34,8 @@ internal static class DedicatedTenantProvisioning
 			throw new ControlStoreException($"The database '{database}' is already in use.");
 		}
 
-		await CreateDatabaseAsync(database, setup, dependencies, cancellationToken);
-		await DatabaseSetup.PrepareDataDatabaseAsync(setup, database, dependencies, cancellationToken);
+		await CreateDatabaseAsync(database, setup, options, cancellationToken);
+		await DatabaseSetup.PrepareDataDatabaseAsync(setup, database, options, cancellationToken);
 		return await store.RegisterDedicatedTenantAsync(command.Tenant, database, cancellationToken);
 	}
 
@@ -43,9 +43,9 @@ internal static class DedicatedTenantProvisioning
 	/// Creates the database. An existing one must be empty or an Agent Logbook data database with no tenant data: the tenant gets the whole
 	/// database, and a purge of the tenant drops it.
 	/// </summary>
-	private static async Task CreateDatabaseAsync(string database, DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
+	private static async Task CreateDatabaseAsync(string database, DatabaseSetupConfiguration setup, DatabaseSetupOptions options, CancellationToken cancellationToken)
 	{
-		await using var server = ProductionDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode);
+		await using var server = HostedDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, options.Tokens, options.DatabaseSslMode);
 		await using var exists = server.CreateCommand("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)");
 		exists.Parameters.AddWithValue(database);
 		if (!(bool)(await exists.ExecuteScalarAsync(cancellationToken))!)
@@ -58,12 +58,12 @@ internal static class DedicatedTenantProvisioning
 
 		var target = setup.Target with { Database = database };
 		// An empty database has no row to check, and the migration identity may not be able to connect to it before the setup.
-		if (await DatabaseSetup.RequireEmptyOrLogbookAsync(setup with { Target = target }, dependencies, cancellationToken) == DatabaseContent.Empty)
+		if (await DatabaseSetup.RequireEmptyOrLogbookAsync(setup with { Target = target }, options, cancellationToken) == DatabaseContent.Empty)
 		{
 			return;
 		}
 
-		await using var owner = DatabaseSetup.CreateOwnerSource(setup, target, dependencies);
+		await using var owner = DatabaseSetup.CreateOwnerSource(setup, target, options);
 		if (await PostgresDedicatedDatabase.HoldsOtherDataAsync(owner, tenantId: null, cancellationToken))
 		{
 			throw new ControlStoreException($"The database '{database}' already holds data. A dedicated tenant needs a new or empty database. Nothing was changed.");

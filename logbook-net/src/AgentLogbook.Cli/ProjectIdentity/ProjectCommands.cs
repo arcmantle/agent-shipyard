@@ -247,32 +247,35 @@ internal abstract class ProjectMapCommand : EntityCommand
 	protected static ProjectMap OpenMap(CliInvocation invocation) => ProjectIdentityResolver.OpenMap(invocation.Runtime.GetEnvironmentVariable);
 
 	/// <summary>
-	/// The tenant that a project can be bound to: a registered local tenant, or with an active remote saved login also a hosted
-	/// tenant of that login, named by slug or ID.
+	/// The tenant that a project can be bound to: <see cref="RpcWire.DefaultTenantName"/> (personal tenant), or an active tenant
+	/// accessible on the current control-database host (local or remote), named by slug or ID.
 	/// </summary>
 	protected static async Task<string> RequireBindableTenantAsync(CliInvocation invocation, ProjectMap map, string tenant, CancellationToken cancellationToken)
 	{
+		var name = ProjectMap.EnsureTenantRegistered(tenant);
+		if (name == RpcWire.DefaultTenantName)
+		{
+			return name;
+		}
+
 		var runtime = invocation.Runtime;
+		var isHostedLogin = string.IsNullOrWhiteSpace(runtime.GetEnvironmentVariable(BackendRouter.ApiUrlVariable))
+			&& await HostedCommand.HasSavedRemoteLoginAsync(runtime, cancellationToken);
 		try
 		{
-			return map.EnsureTenantRegistered(tenant);
-		}
-		catch (ProjectMapException notLocal) when (!string.IsNullOrWhiteSpace(tenant))
-		{
-			// The process override is no hosted login: it sends every request to another host than the saved login.
-			if (!string.IsNullOrWhiteSpace(runtime.GetEnvironmentVariable(BackendRouter.ApiUrlVariable))
-				|| !await HostedCommand.HasSavedRemoteLoginAsync(runtime, cancellationToken))
-			{
-				throw;
-			}
-
 			using var store = await WorkspaceStore.OpenAsync(
-				runtime.WorkingDirectory, runtime.GetEnvironmentVariable, string.Empty, LocalTenantRegistry.DefaultTenantName, cancellationToken);
-			var name = tenant.Trim();
-			var hosted = await store.ListAccessibleTenantsAsync(cancellationToken);
-			return hosted.Tenants.Any(candidate => candidate.Slug == name || string.Equals(candidate.Id, name, StringComparison.OrdinalIgnoreCase))
+				runtime.WorkingDirectory, runtime.GetEnvironmentVariable, string.Empty, RpcWire.DefaultTenantName, runtime.DevUser, cancellationToken);
+			var accessible = await store.ListAccessibleTenantsAsync(cancellationToken);
+			return accessible.Tenants.Any(candidate => candidate.Slug == name || string.Equals(candidate.Id, name, StringComparison.OrdinalIgnoreCase))
 				? name
-				: throw new ProjectMapException($"{notLocal.Message} Your hosted login has no tenant with this slug or ID either.", notLocal);
+				: throw new ProjectMapException(isHostedLogin
+					? $"Tenant '{name}' is not registered. Your hosted login has no tenant with this slug or ID either."
+					: $"Tenant '{name}' is not registered.");
+		}
+		catch (RpcException exception) when (!isHostedLogin && exception.Code == RpcWire.MethodNotFoundCode)
+		{
+			// Fake or non-control-database test hosts without HostedTenantRpc.
+			return name;
 		}
 	}
 
@@ -282,7 +285,7 @@ internal abstract class ProjectMapCommand : EntityCommand
 		var pair = entries.First(item => string.Equals(item.Key, project, StringComparison.OrdinalIgnoreCase));
 		return new ProjectView(
 			pair.Key,
-			pair.Value.Tenant ?? LocalTenantRegistry.DefaultTenantName,
+			pair.Value.Tenant ?? RpcWire.DefaultTenantName,
 			pair.Value.Paths.Select(folder => new ProjectFolderView(folder, Directory.Exists(folder))).ToList());
 	}
 
@@ -443,7 +446,7 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 		}
 
 		var map = OpenMap(invocation);
-		tenant = map.EnsureTenantRegistered(tenant);
+		tenant = ProjectMap.EnsureTenantRegistered(tenant);
 		EnsureNotBoundToTenant(map, project, tenant);
 
 		var hasConfirmOption = invocation.Parse.Tokens.Any(token =>
@@ -463,7 +466,8 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 			BaseUrl = route.BaseUrl,
 			BearerToken = route.BearerToken,
 			WorkspaceRoot = runtime.WorkingDirectory,
-			Tenant = route.Tenant,
+			Tenant = WorkspaceStore.HostedTenant(route.Tenant),
+			DevUser = WorkspaceStore.ResolveDevUser(route, runtime.DevUser),
 		});
 
 		if (!hasConfirmOption)
@@ -509,7 +513,7 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 			return;
 		}
 
-		var effectiveTenant = entry.Tenant ?? LocalTenantRegistry.DefaultTenantName;
+		var effectiveTenant = entry.Tenant ?? RpcWire.DefaultTenantName;
 		if (string.Equals(effectiveTenant, tenant, StringComparison.OrdinalIgnoreCase))
 		{
 			var key = entries.Keys.First(name => string.Equals(name, projectName.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -573,8 +577,8 @@ internal sealed class ProjectMoveInitiativeCommand : ProjectMapCommand
 		var map = OpenMap(invocation);
 		var tenantOption = Option(invocation, "--tenant");
 		var tenant = tenantOption is null
-			? LocalTenantRegistry.DefaultTenantName
-			: map.EnsureTenantRegistered(tenantOption);
+			? RpcWire.DefaultTenantName
+			: ProjectMap.EnsureTenantRegistered(tenantOption);
 
 		var createProject = invocation.Parse.GetValue<bool>("--create-project");
 		var apply = invocation.Parse.GetValue<bool>("--apply");
@@ -587,7 +591,8 @@ internal sealed class ProjectMoveInitiativeCommand : ProjectMapCommand
 			BaseUrl = route.BaseUrl,
 			BearerToken = route.BearerToken,
 			WorkspaceRoot = runtime.WorkingDirectory,
-			Tenant = route.Tenant,
+			Tenant = WorkspaceStore.HostedTenant(route.Tenant),
+			DevUser = WorkspaceStore.ResolveDevUser(route, runtime.DevUser),
 		});
 
 		if (!apply)

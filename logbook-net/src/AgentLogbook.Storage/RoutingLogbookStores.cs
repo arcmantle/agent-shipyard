@@ -1,10 +1,8 @@
-using AgentLogbook.Core.LocalApi;
-
 namespace AgentLogbook.Storage;
 
 /// <summary>
-/// Routes each store access behind <see cref="ILogbookStores"/> to the store set of the active local tenant.
-/// An unregistered tenant name throws <see cref="UnknownLocalTenantException"/> and never falls back to <c>default</c>.
+/// Routes each store access behind <see cref="ILogbookStores"/> to the store set of the active routed tenant.
+/// An unknown tenant key throws <see cref="InvalidOperationException"/> and never falls back to another tenant.
 /// </summary>
 public sealed class RoutingLogbookStores : ILogbookStores
 {
@@ -16,7 +14,7 @@ public sealed class RoutingLogbookStores : ILogbookStores
 		ArgumentNullException.ThrowIfNull(storesByTenant);
 		resolveByTenantName = name => storesByTenant.TryGetValue(name, out var found)
 			? found
-			: throw new UnknownLocalTenantException(name);
+			: throw new InvalidOperationException($"Tenant '{name}' is not registered.");
 		this.currentTenantName = currentTenantName ?? (() => TenantRouteContext.Current);
 	}
 

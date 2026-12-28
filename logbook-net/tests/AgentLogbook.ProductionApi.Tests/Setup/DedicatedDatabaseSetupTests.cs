@@ -1,3 +1,4 @@
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
@@ -49,7 +50,7 @@ public class DedicatedDatabaseSetupTests
 		// The runtime login can use the dedicated database with the same limits as the shared one.
 		var environment = deployment.PasswordEnvironment();
 		var settings = ProductionSettings.Parse(name => environment.GetValueOrDefault(name));
-		await using var runtime = ProductionDatabase.Create(settings.Database with { Database = older }, settings.RuntimeLogin, deployment.Tokens, sslMode: null);
+		await using var runtime = HostedDatabase.Create(settings.Database with { Database = older }, settings.RuntimeLogin, deployment.Tokens, sslMode: null);
 		await Assert.That(await PostgresRuntimeRole.IsRestrictedAsync(runtime)).IsTrue();
 	}
 

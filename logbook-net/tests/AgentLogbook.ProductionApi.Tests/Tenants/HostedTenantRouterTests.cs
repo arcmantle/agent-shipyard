@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage.ControlDatabase;
 using Microsoft.AspNetCore.Routing;
@@ -57,7 +58,7 @@ public class HostedTenantRouterTests
 		// The runtime role sees only the rows of the tenant that its transaction names, even without a filter.
 		var environment = api.Deployment.Environment(setup: false);
 		var settings = ProductionSettings.Parse(name => environment.GetValueOrDefault(name));
-		await using var runtime = ProductionDatabase.Create(settings.Database, settings.RuntimeLogin, api.Deployment.Tokens, SslMode.Disable);
+		await using var runtime = HostedDatabase.Create(settings.Database, settings.RuntimeLogin, api.Deployment.Tokens, SslMode.Disable);
 		foreach (var (tenant, title) in new[] { (a, "alpha"), (b, "beta") })
 		{
 			await using var connection = await runtime.OpenConnectionAsync();

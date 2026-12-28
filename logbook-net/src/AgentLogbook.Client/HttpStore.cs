@@ -29,6 +29,9 @@ public sealed class HttpStoreOptions
 	/// <summary>The tenant sent in <see cref="RpcWire.TenantHeader"/>: a local tenant name, or a hosted tenant slug or ID. Null leaves the header out.</summary>
 	public string? Tenant { get; init; }
 
+	/// <summary>The loopback-only local Dev user persona sent in <see cref="RpcWire.DevUserHeader"/>. Null leaves the header out.</summary>
+	public string? DevUser { get; init; }
+
 	/// <summary>The client to use. The store does not dispose a client that the caller supplies.</summary>
 	public HttpClient? HttpClient { get; init; }
 
@@ -123,6 +126,7 @@ public sealed class HttpStore : IDisposable
 		AddHeader(request, RpcWire.CorrelationIdHeader, options.CorrelationId);
 		AddHeader(request, RpcWire.WorkspaceRootHeader, options.WorkspaceRoot);
 		AddHeader(request, RpcWire.TenantHeader, options.Tenant);
+		AddHeader(request, RpcWire.DevUserHeader, options.DevUser);
 		if (options.AsanaCredentials is { } asana && MethodsThatCanCallAsana.Contains(method))
 		{
 			AddHeader(request, RpcWire.AsanaAccessTokenHeader, await ReadAsanaTokenAsync(asana, cancellationToken));
@@ -774,6 +778,7 @@ public sealed class HttpStore : IDisposable
 		}
 
 		AddHeader(request, RpcWire.TenantHeader, options.Tenant);
+		AddHeader(request, RpcWire.DevUserHeader, options.DevUser);
 
 		HttpResponseMessage response;
 		try

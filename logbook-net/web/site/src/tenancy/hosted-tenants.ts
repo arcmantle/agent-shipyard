@@ -15,6 +15,10 @@ export function findAccessibleTenant(access: AccessibleTenants, tenant: string) 
 	return access.tenants.find((candidate) => candidate.id === tenant || candidate.slug === tenant);
 }
 
+function isAccessibleTenants(value: unknown): value is AccessibleTenants {
+	return Boolean(value && typeof value === "object" && Array.isArray((value as { tenants?: unknown }).tenants));
+}
+
 /**
  * Asks the host for the requested tenant and, when it refuses or its database does not answer, asks for the user's
  * active tenants without a tenant header. A requested tenant whose database does not answer (HTTP 503) stays selected
@@ -24,7 +28,11 @@ export async function resolveHostedTenant(api: TenantApi, requested: string | nu
 	let refused = false;
 	if (requested !== null) {
 		try {
-			return { kind: "resolved", access: await api.listAccessible(requested), rejected: null };
+			const access = await api.listAccessible(requested);
+			if (!isAccessibleTenants(access)) {
+				return { kind: "unmanaged" };
+			}
+			return { kind: "resolved", access, rejected: null };
 		} catch (error) {
 			const status = statusOf(error);
 			if (status !== 403 && status !== 404 && status !== 503) {
@@ -39,7 +47,11 @@ export async function resolveHostedTenant(api: TenantApi, requested: string | nu
 
 	let access: AccessibleTenants;
 	try {
-		access = await api.listAccessible(null);
+		const candidate = await api.listAccessible(null);
+		if (!isAccessibleTenants(candidate)) {
+			return { kind: "unmanaged" };
+		}
+		access = candidate;
 	} catch (error) {
 		const status = statusOf(error);
 		if (status === 404) {

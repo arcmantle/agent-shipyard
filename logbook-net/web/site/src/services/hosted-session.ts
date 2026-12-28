@@ -1,6 +1,6 @@
 import { InteractionRequiredAuthError, PublicClientApplication, type AccountInfo, type Configuration, type IPublicClientApplication } from "@azure/msal-browser";
 
-import { TENANT_HEADER_NAME } from "../tenancy/tenant-header.js";
+import { DEV_USER_HEADER_NAME, DEV_USER_STORAGE_KEY, TENANT_HEADER_NAME } from "../tenancy/tenant-header.js";
 
 export type HostedSession = {
 	account: { name?: string; username: string };
@@ -8,21 +8,73 @@ export type HostedSession = {
 	getAuthHeaders?: () => Promise<Record<string, string>>;
 };
 
-type HostedWindow = Pick<Window, "fetch" | "location"> & { EventSource: typeof EventSource };
+export type LocalSession = {
+	osUser: string;
+	builtInDevUsers: readonly string[];
+};
+
+type HostedWindow = Pick<Window, "fetch" | "location"> & {
+	EventSource: typeof EventSource;
+	sessionStorage?: Storage;
+};
 
 type HostedSessionOptions = {
 	win?: HostedWindow;
 	createClient?: (configuration: Configuration) => IPublicClientApplication;
 };
 
+type DiscoveryAuth = {
+	provider?: string;
+	tenantId?: string;
+	clientId?: string;
+	user?: string;
+	devUsers?: unknown;
+};
+
 const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const never = <T>() => new Promise<T>(() => {});
 
 let current: HostedSession | undefined;
+let localSession: LocalSession | undefined;
+let localDevUser: string | null = null;
+let localSessionStorage: Storage | undefined;
 const sessionEndedListeners = new Set<() => void>();
+const devUserListeners = new Set<(devUser: string | null) => void>();
 
 export function getHostedSession(): HostedSession | undefined {
 	return current;
+}
+
+export function getLocalSession(): LocalSession | undefined {
+	return current ? undefined : localSession;
+}
+
+export function getLocalDevUser(): string | null {
+	return current || !localSession ? null : localDevUser;
+}
+
+export function setLocalDevUser(name: string | null): boolean {
+	if (current || !localSession) {
+		return false;
+	}
+	let normalized: string | null = null;
+	if (name !== null) {
+		if (typeof name !== "string") {
+			return false;
+		}
+		const validation = validateLocalDevUserName(name);
+		if (!validation.ok) {
+			return false;
+		}
+		normalized = validation.value;
+	}
+	if (normalized === localDevUser) {
+		return true;
+	}
+	localDevUser = normalized;
+	writeStoredDevUser(localSessionStorage, normalized);
+	notifyDevUserChanged(normalized);
+	return true;
 }
 
 export function onHostedSessionEnded(listener: () => void): () => void {
@@ -32,9 +84,81 @@ export function onHostedSessionEnded(listener: () => void): () => void {
 	};
 }
 
+export function onLocalDevUserChanged(listener: (devUser: string | null) => void): () => void {
+	devUserListeners.add(listener);
+	return () => {
+		devUserListeners.delete(listener);
+	};
+}
+
 function notifyHostedSessionEnded(): void {
 	for (const listener of Array.from(sessionEndedListeners)) {
 		listener();
+	}
+}
+
+function notifyDevUserChanged(devUser: string | null): void {
+	for (const listener of Array.from(devUserListeners)) {
+		listener(devUser);
+	}
+}
+
+export const MAX_DEV_USER_NAME_LENGTH = 128;
+const HEADER_SAFE_ASCII = /^[\x20-\x7e]+$/;
+
+export type LocalDevUserValidation =
+	| { ok: true; value: string }
+	| { ok: false; error: string };
+
+export function validateLocalDevUserName(name: string): LocalDevUserValidation {
+	const trimmed = name.trim();
+	if (trimmed.length === 0) {
+		return { ok: false, error: "Enter a Dev user name." };
+	}
+	if (trimmed.length > MAX_DEV_USER_NAME_LENGTH) {
+		return { ok: false, error: `Use at most ${MAX_DEV_USER_NAME_LENGTH} characters.` };
+	}
+	if (!HEADER_SAFE_ASCII.test(trimmed)) {
+		return { ok: false, error: "Use printable ASCII characters only." };
+	}
+	return { ok: true, value: trimmed };
+}
+
+function readStoredDevUser(storage: Storage | undefined): string | null {
+	try {
+		const raw = storage?.getItem(DEV_USER_STORAGE_KEY);
+		if (typeof raw !== "string") {
+			return null;
+		}
+		const validation = validateLocalDevUserName(raw);
+		return validation.ok ? validation.value : null;
+	} catch {
+		return null;
+	}
+}
+
+function writeStoredDevUser(storage: Storage | undefined, value: string | null): void {
+	try {
+		if (!storage) {
+			return;
+		}
+		if (value) {
+			storage.setItem(DEV_USER_STORAGE_KEY, value);
+		} else {
+			storage.removeItem(DEV_USER_STORAGE_KEY);
+		}
+	} catch {
+		// Ignore storage access errors.
+	}
+}
+
+function clearLocalSession(): void {
+	const hadDevUser = localDevUser !== null;
+	localSession = undefined;
+	localDevUser = null;
+	localSessionStorage = undefined;
+	if (hadDevUser) {
+		notifyDevUserChanged(null);
 	}
 }
 
@@ -43,27 +167,70 @@ function isProtectedPath(pathname: string): boolean {
 }
 
 /**
- * Signs the browser in through Entra when the serving host advertises it; the local CLI site has no
- * discovery document, so it keeps its unauthenticated same-origin behavior.
+ * Signs the browser in through Entra when the serving host advertises it, or activates local loopback
+ * session metadata (with Dev user header forwarding) when the host advertises provider "local".
  */
 export async function startHostedSession(options: HostedSessionOptions = {}): Promise<HostedSession | undefined> {
 	const win = options.win ?? window;
 	const discovery = await win.fetch("/.well-known/agent-logbook", { cache: "no-store" }).catch(() => undefined);
 	if (!discovery?.ok) {
+		clearLocalSession();
 		if (current) {
 			current = undefined;
 			notifyHostedSessionEnded();
 		}
 		return undefined;
 	}
-	const auth = ((await discovery.json().catch(() => undefined)) as { auth?: { provider?: string; tenantId?: string; clientId?: string } } | undefined)?.auth;
+	const auth = ((await discovery.json().catch(() => undefined)) as { auth?: DiscoveryAuth } | undefined)?.auth;
+	if (auth?.provider === "local") {
+		if (current) {
+			current = undefined;
+			notifyHostedSessionEnded();
+		}
+		const osUser = typeof auth.user === "string" && auth.user.trim().length > 0 ? auth.user.trim() : "local";
+		const builtInDevUsers = Array.isArray(auth.devUsers)
+			? auth.devUsers
+				.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+				.map((entry) => entry.trim())
+			: [];
+		const storage = win.sessionStorage ?? (typeof sessionStorage !== "undefined" ? sessionStorage : undefined);
+		localSession = { osUser, builtInDevUsers };
+		localSessionStorage = storage;
+		const restored = readStoredDevUser(storage);
+		const changed = restored !== localDevUser;
+		localDevUser = restored;
+		if (changed) {
+			notifyDevUserChanged(restored);
+		}
+
+		const origin = win.location.origin;
+		const baseFetch = win.fetch.bind(win);
+		const localFetch: typeof fetch = (input, init) => {
+			const url = new URL(input instanceof Request ? input.url : String(input), win.location.href);
+			if (url.origin !== origin || !isProtectedPath(url.pathname)) return baseFetch(input, init);
+			const devUser = getLocalDevUser();
+			if (!devUser) return baseFetch(input, init);
+			const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+			if (!headers.has(DEV_USER_HEADER_NAME)) {
+				headers.set(DEV_USER_HEADER_NAME, devUser);
+			}
+			return baseFetch(input, { ...init, headers });
+		};
+		win.fetch = localFetch;
+		win.EventSource = createAuthorizedEventSource(localFetch);
+		return undefined;
+	}
+
 	if (auth?.provider !== "entra" || !GUID.test(auth.tenantId ?? "") || !GUID.test(auth.clientId ?? "")) {
+		clearLocalSession();
 		if (current) {
 			current = undefined;
 			notifyHostedSessionEnded();
 		}
 		return undefined;
 	}
+
+	clearLocalSession();
 
 	const origin = win.location.origin;
 	const client = (options.createClient ?? ((configuration) => new PublicClientApplication(configuration)))({

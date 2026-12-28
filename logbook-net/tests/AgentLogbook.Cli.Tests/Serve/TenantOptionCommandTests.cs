@@ -86,7 +86,7 @@ public class TenantOptionCommandTests
 				}
 
 				var rawHeader = context.Request.Headers[RpcWire.TenantHeader];
-				var tenant = rawHeader is null ? LocalTenantRegistry.DefaultTenantName : rawHeader.Trim();
+				var tenant = rawHeader is null ? RpcWire.DefaultTenantName : rawHeader.Trim();
 				var registered = bundlesByTenant.ContainsKey(tenant);
 
 				if (path == "/direct-query")
@@ -98,7 +98,7 @@ public class TenantOptionCommandTests
 
 					if (!registered)
 					{
-						var message = new UnknownLocalTenantException(tenant).Message;
+						var message = $"Tenant '{tenant}' is not registered.";
 						await WriteJsonAsync(context.Response, 400, JsonSerializer.Serialize(new { error = new { message, sqlState = (string?)null } }, RpcWire.JsonOptions));
 						continue;
 					}
@@ -117,7 +117,7 @@ public class TenantOptionCommandTests
 
 				if (!registered)
 				{
-					var message = new UnknownLocalTenantException(tenant).Message;
+					var message = $"Tenant '{tenant}' is not registered.";
 					var failure = JsonSerializer.Serialize(
 						new { jsonrpc = "2.0", id, error = new { code = RpcWire.ServerErrorCode, message } },
 						RpcWire.JsonOptions);
@@ -238,7 +238,7 @@ public class TenantOptionCommandTests
 		await Assert.That(JsonElement.Parse(workRun.Out).GetProperty("rows")[0].GetProperty("tenant").GetString()).IsEqualTo("work");
 		await Assert.That(unknownRun.Exit).IsEqualTo(1);
 		await Assert.That(unknownRun.Err).Contains("Tenant 'missing' is not registered.");
-		await Assert.That(server.Calls.Select(call => call.TenantHeader ?? string.Empty)).IsEquivalentTo(["default", "work", "missing"]);
+		await Assert.That(server.Calls.Select(call => call.TenantHeader ?? string.Empty)).IsEquivalentTo([string.Empty, "work", "missing"]);
 	}
 
 	[Test]
@@ -285,7 +285,7 @@ public class TenantOptionCommandTests
 		await Assert.That(exportUnknown.Err).Contains("Tenant 'missing' is not registered.");
 
 		var exportCalls = server.Calls.Where(call => call.Method == MigrationRpc.ExportMigrationBundleMethod).Select(call => call.TenantHeader ?? string.Empty).ToList();
-		await Assert.That(exportCalls).IsEquivalentTo(["work", "default"]);
+		await Assert.That(exportCalls).IsEquivalentTo(["work", string.Empty]);
 
 		var archivePath = JsonElement.Parse(exportWork.Out).GetProperty("outputPath").GetString()!;
 		var importWork = Run(workspace, home, server.Url, "import", archivePath, "--tenant", "work", "--json");
@@ -328,8 +328,6 @@ public class TenantOptionCommandTests
 		try
 		{
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
-			LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
 
 			var map = new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder);
 			map.Add("bound-project", firstFolder, tenant: "work");
@@ -394,8 +392,6 @@ public class TenantOptionCommandTests
 		try
 		{
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
-			LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
 			new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder).Add("bound-project", boundFolder, tenant: "work");
 
 			(int Exit, string Out, string Err) RunIn(string dir, params string[] args)

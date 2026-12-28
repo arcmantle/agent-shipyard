@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Core.ProjectIdentity;
@@ -89,9 +88,9 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		return Read().Projects.TryGetValue(project.Trim(), out var entry) ? entry.Tenant : null;
 	}
 
-	/// <summary>Checks that <paramref name="tenant"/> is registered in the local tenant registry and returns its trimmed name.</summary>
-	/// <exception cref="ProjectMapException">The tenant name is empty, not registered, or the tenant registry cannot be read.</exception>
-	public string EnsureTenantRegistered(string tenant)
+	/// <summary>Validates that <paramref name="tenant"/> is a non-empty tenant slug or alias and returns its trimmed name.</summary>
+	/// <exception cref="ProjectMapException">The tenant name is empty or starts with a hyphen.</exception>
+	public static string EnsureTenantRegistered(string tenant)
 	{
 		if (string.IsNullOrWhiteSpace(tenant))
 		{
@@ -99,19 +98,9 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		}
 
 		var trimmed = tenant.Trim();
-		LocalTenantRegistry registry;
-		try
+		if (trimmed.StartsWith('-'))
 		{
-			registry = LocalTenantRegistry.Read(folder, LocalTenantRegistry.DefaultTenantName);
-		}
-		catch (LocalPostgresSettingsException exception)
-		{
-			throw new ProjectMapException(exception.Message, exception);
-		}
-
-		if (!registry.Contains(trimmed))
-		{
-			throw new ProjectMapException($"Tenant '{trimmed}' is not registered.");
+			throw new ProjectMapException($"Tenant name '{trimmed}' is not valid.");
 		}
 
 		return trimmed;

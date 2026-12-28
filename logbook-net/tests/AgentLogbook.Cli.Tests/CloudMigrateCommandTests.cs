@@ -64,6 +64,9 @@ public class CloudMigrateCommandTests
 
 		public List<(string Method, string? Authorization, string? Tenant)> Calls { get; } = [];
 
+		/// <summary>The <c>x-agent-logbook-dev-user</c> header of each call in the same order as <see cref="Calls"/>.</summary>
+		public List<string?> DevUsers { get; } = [];
+
 		/// <summary>The <c>params</c> of each call in the same order as <see cref="Calls"/>, as JSON text; empty without params.</summary>
 		public List<string> Parameters { get; } = [];
 
@@ -89,6 +92,7 @@ public class CloudMigrateCommandTests
 				lock (Calls)
 				{
 					Calls.Add((method, context.Request.Headers["Authorization"], tenant));
+					DevUsers.Add(context.Request.Headers[RpcWire.DevUserHeader]);
 					Parameters.Add(body.RootElement.TryGetProperty("params", out var parameters) ? parameters.GetRawText() : "");
 				}
 
@@ -256,7 +260,7 @@ public class CloudMigrateCommandTests
 		await Assert.That(cloud.Calls.All(call => call.Authorization == $"Bearer {Token}")).IsTrue();
 		await Assert.That(local.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.ExportTenantMigrationBundleMethod, MigrationRpc.CountMigrationRecordsMethod]);
 		await Assert.That(local.Calls.All(call => call.Authorization is null)).IsTrue();
-		await Assert.That(local.Calls.All(call => call.Tenant == "default")).IsTrue();
+		await Assert.That(local.Calls.All(call => call.Tenant is null)).IsTrue();
 		await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
 		// The cloud gets the tenant data of the local host unchanged: the nesting, the icon bytes, the links and the Theme Studio items.
 		await Assert.That(JsonSerializer.Serialize(cloud.ImportedBundle!.TenantData, RpcWire.JsonOptions)).IsEqualTo(JsonSerializer.Serialize(SampleTenantData(), RpcWire.JsonOptions));
@@ -280,7 +284,7 @@ public class CloudMigrateCommandTests
 		await Assert.That(cloud.Calls.Count).IsEqualTo(3);
 		await Assert.That(cloud.Calls.All(call => call.Tenant == "team")).IsTrue();
 
-		using var rejectingLocal = new FakeRpcService((_, _) => throw new AgentLogbook.Core.LocalApi.UnknownLocalTenantException("missing"));
+		using var rejectingLocal = new FakeRpcService((_, _) => throw new SynchronizeException("Tenant 'missing' is not registered."));
 		using var rejectingSession = new Session(rejectingLocal.Url);
 		await rejectingSession.SaveRemoteLoginAsync(cloud.Url);
 
@@ -295,12 +299,13 @@ public class CloudMigrateCommandTests
 	public async Task A_project_binding_that_names_no_local_tenant_needs_from()
 	{
 		RequireFakeTools();
-		using var local = Local();
+		using var local = new FakeRpcService((_, tenant) =>
+			tenant == "team" ? throw new SynchronizeException("Tenant 'team' is not registered.") : throw new NotSupportedException());
 		using var cloud = Cloud(LocalCounts);
 		using var session = new Session(local.Url);
 		await session.SaveRemoteLoginAsync(cloud.Url);
 		var folder = ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? session.Home : null, session.Home).EnsureExists();
-		// A binding to a hosted tenant, as `project bind` saves it with a remote login.
+		// A binding to a hosted tenant that does not exist in the local control database.
 		new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder).Add("test-project", session.Home, "team", tenantChecked: true);
 
 		var (exit, _, error) = session.Run("cloud", "migrate", "--tenant", "team");
@@ -308,7 +313,6 @@ public class CloudMigrateCommandTests
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(error).Contains("Tenant 'team' is not registered.");
 		await Assert.That(error).Contains("--from <name>");
-		await Assert.That(local.Calls).IsEmpty();
 		await Assert.That(cloud.Calls).IsEmpty();
 	}
 
@@ -518,7 +522,6 @@ public class CloudMigrateCommandTests
 		try
 		{
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
-			AgentLogbook.Core.LocalApi.LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
 			new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder).Add("bound-project", boundFolder, tenant: "work");
 			var loginStore = new SavedLoginStore(folder, new OsCredentialStore(env));
 			await loginStore.SaveAsync(new RemoteSavedLogin("work", cloud.Url, "tenant-7", "user-7", "Ada", Token, "2099-01-01T00:00:00.000Z", null));

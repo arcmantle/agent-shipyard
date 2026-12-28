@@ -257,11 +257,13 @@ public class SiteProjectSettingsRoutesTests
 			}
 
 			// Without the environment variable, both Site route and RPC read the local credential file from the configured folder.
+			var fileStores = new FakeStores();
+			fileStores.Entity.Returns(nameof(AgentLogbook.Storage.IEntityStore.UpsertUserAsync), null);
 			await using (var fileHost = await LocalApiHost.StartWithStoresAsync(
 				"9.9.9",
 				name => name == AgentLogbook.Core.ShipyardData.ShipyardLogbookFolder.HomeVariable ? folderPath : null,
 				"tester",
-				new StoreBackend(new FakeStores())))
+				new StoreBackend(fileStores)))
 			{
 				using var client = new HttpClient { BaseAddress = new Uri(fileHost.Discovery.Url) };
 

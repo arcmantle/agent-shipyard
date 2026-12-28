@@ -295,7 +295,7 @@ public class ExternalTrackerLinkStoreTests
 
 		var stores = new RoutingLogbookStores(new Dictionary<string, ILogbookStores>(StringComparer.Ordinal)
 		{
-			[LocalTenantRegistry.DefaultTenantName] = new PostgresLogbookStores(defaultSource),
+			[RpcWire.DefaultTenantName] = new PostgresLogbookStores(defaultSource),
 			["work"] = new PostgresLogbookStores(workSource),
 		});
 

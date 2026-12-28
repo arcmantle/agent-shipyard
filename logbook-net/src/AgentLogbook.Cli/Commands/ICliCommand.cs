@@ -16,7 +16,8 @@ public sealed record CliRuntime(
 	string? ProjectIdentity = null,
 	bool StderrIsTerminal = false,
 	TimeProvider? Clock = null,
-	TextReader? Stdin = null);
+	TextReader? Stdin = null,
+	string? DevUser = null);
 
 /// <summary>One parsed command run.</summary>
 public sealed record CliInvocation(

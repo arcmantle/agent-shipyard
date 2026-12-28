@@ -1,7 +1,8 @@
 import { InteractionRequiredAuthError, type Configuration, type IPublicClientApplication } from "@azure/msal-browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { startHostedSession } from "./hosted-session.js";
+import { DEV_USER_HEADER_NAME, DEV_USER_STORAGE_KEY } from "../tenancy/tenant-header.js";
+import { getHostedSession, getLocalDevUser, getLocalSession, onLocalDevUserChanged, setLocalDevUser, startHostedSession } from "./hosted-session.js";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const CLIENT = "22222222-2222-4222-8222-222222222222";
@@ -28,21 +29,38 @@ function fakeClient(options: { account?: string; token?: string; silentFails?: b
 }
 
 function fakeWindow(routes: Record<string, (init?: RequestInit) => Response>) {
-	const calls: Array<{ url: string; authorization: string | null }> = [];
+	const calls: Array<{ url: string; authorization: string | null; devUser: string | null; tenant: string | null }> = [];
+	const storage = new Map<string, string>();
+	const sessionStorage = {
+		getItem: (key: string) => storage.get(key) ?? null,
+		setItem: (key: string, value: string) => { storage.set(key, value); },
+		removeItem: (key: string) => { storage.delete(key); },
+		clear: () => { storage.clear(); },
+		key: (index: number) => Array.from(storage.keys())[index] ?? null,
+		get length() { return storage.size; }
+	} as Storage;
 	const win = {
 		location: new URL(`${ORIGIN}/#page=list&target=issue`) as unknown as Location,
 		EventSource: undefined as unknown as typeof EventSource,
+		sessionStorage,
 		fetch: vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = new URL(String(input), ORIGIN);
-			calls.push({ url: url.href, authorization: new Headers(init?.headers).get("authorization") });
+			const headers = new Headers(init?.headers);
+			calls.push({
+				url: url.href,
+				authorization: headers.get("authorization"),
+				devUser: headers.get(DEV_USER_HEADER_NAME),
+				tenant: headers.get("x-agent-logbook-tenant")
+			});
 			const route = routes[url.origin === ORIGIN ? url.pathname : url.href];
 			return route ? route(init) : new Response("missing", { status: 404 });
 		}) as unknown as typeof fetch
 	};
-	return { win, calls };
+	return { win, calls, sessionStorage };
 }
 
 const discovery = () => Response.json({ auth: { provider: "entra", tenantId: TENANT, clientId: CLIENT } });
+const localDiscovery = () => Response.json({ auth: { provider: "local", user: "roen", devUsers: ["alice", "bob"] } });
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -248,5 +266,101 @@ describe("startHostedSession", () => {
 		await vi.advanceTimersByTimeAsync(60000);
 		expect(attempts()).toBe(1);
 		expect(events.readyState).toBe(2);
+	});
+
+	it("activates local loopback session metadata and forwards x-agent-logbook-dev-user on same-origin API and SSE requests", async () => {
+		const { win, calls, sessionStorage } = fakeWindow({
+			"/.well-known/agent-logbook": localDiscovery,
+			"/api/tenants": () => Response.json({ tenants: [] }),
+			"/site-config.json": () => Response.json({ localEditor: true }),
+			"/events": () => new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } }),
+			"https://elsewhere.example/data": () => Response.json({})
+		});
+
+		await expect(startHostedSession({ win })).resolves.toBeUndefined();
+		expect(getHostedSession()).toBeUndefined();
+		expect(getLocalSession()).toEqual({ osUser: "roen", builtInDevUsers: ["alice", "bob"] });
+		expect(getLocalDevUser()).toBeNull();
+
+		await win.fetch("/api/tenants");
+		expect(calls.at(-1)?.devUser).toBeNull();
+
+		setLocalDevUser("alice");
+		expect(getLocalDevUser()).toBe("alice");
+		expect(sessionStorage.getItem(DEV_USER_STORAGE_KEY)).toBe("alice");
+
+		await win.fetch("/api/tenants");
+		await win.fetch("/site-config.json");
+		await win.fetch("https://elsewhere.example/data");
+		const events = new win.EventSource("/events?tenant=t-team&project=PROJ1");
+		await vi.waitFor(() => expect(calls.some((call) => call.url.includes("/events"))).toBe(true));
+		events.close();
+
+		const apiCall = calls.find((call) => call.url.endsWith("/api/tenants") && call.devUser === "alice");
+		const configCall = calls.find((call) => call.url.endsWith("/site-config.json"));
+		const externalCall = calls.find((call) => call.url === "https://elsewhere.example/data");
+		const eventsCall = calls.find((call) => call.url.includes("/events"));
+		expect(apiCall?.devUser).toBe("alice");
+		expect(configCall?.devUser).toBe("alice");
+		expect(externalCall?.devUser).toBeNull();
+		expect(eventsCall).toMatchObject({ devUser: "alice", tenant: "t-team" });
+
+		// Restores persisted Dev user on reload in local mode.
+		await startHostedSession({ win });
+		expect(getLocalDevUser()).toBe("alice");
+
+		// Rejects invalid non-null Dev user names without overwriting an active Dev user, changing storage, or notifying listeners.
+		expect(setLocalDevUser("alice")).toBe(true);
+		const listener = vi.fn();
+		const unsubscribe = onLocalDevUserChanged(listener);
+		try {
+			expect(setLocalDevUser("alice\nadmin")).toBe(false);
+			expect(setLocalDevUser("emoji-🚀")).toBe(false);
+			expect(setLocalDevUser("   ")).toBe(false);
+			expect(setLocalDevUser("")).toBe(false);
+			expect(setLocalDevUser("a".repeat(129))).toBe(false);
+			expect(getLocalDevUser()).toBe("alice");
+			expect(sessionStorage.getItem(DEV_USER_STORAGE_KEY)).toBe("alice");
+			expect(listener).not.toHaveBeenCalled();
+
+			// Resetting to default OS user explicitly with null clears header, storage, and notifies listeners.
+			expect(setLocalDevUser(null)).toBe(true);
+			expect(getLocalDevUser()).toBeNull();
+			expect(sessionStorage.getItem(DEV_USER_STORAGE_KEY)).toBeNull();
+			expect(listener).toHaveBeenCalledTimes(1);
+			expect(listener).toHaveBeenCalledWith(null);
+		} finally {
+			unsubscribe();
+		}
+		await win.fetch("/api/tenants");
+		expect(calls.at(-1)?.devUser).toBeNull();
+
+		// Corrupted stored value is ignored on reload.
+		sessionStorage.setItem(DEV_USER_STORAGE_KEY, "emoji-🚀");
+		await startHostedSession({ win });
+		expect(getLocalDevUser()).toBeNull();
+	});
+
+	it("never activates local Dev user state or sends x-agent-logbook-dev-user in hosted Entra mode", async () => {
+		const { win, calls, sessionStorage } = fakeWindow({
+			"/.well-known/agent-logbook": discovery,
+			"/api/tenants": () => Response.json({ tenants: [] }),
+			"/events": () => new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } })
+		});
+		sessionStorage.setItem(DEV_USER_STORAGE_KEY, "alice");
+
+		await startHostedSession({ win, createClient: () => fakeClient({ account: "ada@example.com", token: "token-ada" }) });
+		setLocalDevUser("bob");
+
+		expect(getHostedSession()?.account.username).toBe("ada@example.com");
+		expect(getLocalSession()).toBeUndefined();
+		expect(getLocalDevUser()).toBeNull();
+
+		await win.fetch("/api/tenants");
+		const events = new win.EventSource("/events?tenant=t-team");
+		await vi.waitFor(() => expect(calls.some((call) => call.url.includes("/events"))).toBe(true));
+		events.close();
+
+		expect(calls.filter((call) => call.devUser !== null)).toEqual([]);
 	});
 });

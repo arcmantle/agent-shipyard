@@ -650,7 +650,7 @@ public class McpServerTests
 		await using var host = await FakeLocalHost.StartAsync(stores);
 		await using var mcp = McpProcess.Start(NewWorkspace("mcp-tenant-rename"), host.ShipyardHome, ["--no-code-mode"]);
 		await mcp.InitializeAsync();
-		var tenant = $"local-{Environment.UserName}";
+		const string tenant = "local";
 
 		var other = await mcp.CallToolAsync("tenant_rename", Arguments(("previousTenantId", "someone-else"), ("newTenantId", "renamed")));
 		var renamed = await mcp.CallToolAsync("tenant_rename", Arguments(("previousTenantId", tenant), ("newTenantId", $"{tenant}-renamed")));

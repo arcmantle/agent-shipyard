@@ -80,11 +80,11 @@ public sealed class ApiHostOptions
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
 
 	/// <summary>
-	/// <see cref="AsanaCredentialProvider"/>, or the default of the login: only a host without a login may use the files and
+	/// <see cref="AsanaCredentialProvider"/>, or the default of the login: only a loopback local host may use the files and
 	/// environment of its own machine.
 	/// </summary>
 	internal AgentLogbook.Core.Asana.IAsanaCredentialProvider ResolveAsanaCredentialProvider() =>
-		AsanaCredentialProvider ?? (AuthProvider is LocalNoAuthProvider
+		AsanaCredentialProvider ?? (AuthProvider.RequiresLoopback
 			? ExternalTracker.ExternalTrackerLinkRpcHandlers.CreateLocalCredentialProvider()
 			: new ExternalTracker.RequestHeaderAsanaCredentialProvider(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
 

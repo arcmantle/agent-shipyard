@@ -36,8 +36,7 @@ public class ForegroundStartTests
 
 		await Assert.That(live.GetProperty("status").GetString()).IsEqualTo("live");
 		await Assert.That(ready.GetProperty("status").GetString()).IsEqualTo("ready");
-		await Assert.That(service.GetProperty("auth").GetProperty("provider").GetString()).IsEqualTo("none");
-		await Assert.That(service.GetProperty("auth").GetProperty("tenant").GetString()).IsEqualTo($"local-{Environment.UserName}");
+		await Assert.That(service.GetProperty("auth").GetProperty("provider").GetString()).IsEqualTo("local");
 		await Assert.That(service.GetProperty("version").GetString()).IsEqualTo(CliApp.Version);
 		await Assert.That(process.Output).Contains(discovery.Url);
 	}

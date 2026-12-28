@@ -1,12 +1,20 @@
-import { SELECTED_TENANT_STORAGE_KEY, TENANT_HEADER_NAME } from "../tenancy/tenant-header.js";
-import { getHostedSession } from "./hosted-session.js";
+import { DEV_USER_HEADER_NAME, SELECTED_TENANT_STORAGE_KEY, TENANT_HEADER_NAME } from "../tenancy/tenant-header.js";
+import { getHostedSession, getLocalDevUser, getLocalSession } from "./hosted-session.js";
 
-export { SELECTED_TENANT_STORAGE_KEY, TENANT_HEADER_NAME };
+export { DEV_USER_HEADER_NAME, SELECTED_TENANT_STORAGE_KEY, TENANT_HEADER_NAME };
 
-/** A hosted site keeps its storage entries for each signed-in user of this browser. */
+/** Keeps storage entries isolated per signed-in user or local Dev user of this browser. */
 function userStorageKey(key: string): string {
 	const username = getHostedSession()?.account.username.trim().toLowerCase();
-	return username ? `${key}:${username}` : key;
+	if (username) {
+		return `${key}:${username}`;
+	}
+	const devUser = getLocalDevUser()?.trim().toLowerCase();
+	if (devUser) {
+		return `${key}:dev:${devUser}`;
+	}
+	const localUser = getLocalSession()?.osUser.trim().toLowerCase();
+	return localUser ? `${key}:local:${localUser}` : key;
 }
 
 type ActiveTenantListener = (tenantId: string | null) => void;
@@ -88,10 +96,31 @@ export function setActiveTenant(tenantId: string | null, options: { persist?: bo
 	}
 }
 
+/** Clears the in-memory active tenant without notifying listeners (used before switching Dev user). */
+export function clearActiveTenantSilent(): void {
+	activeTenant = null;
+}
+
+/** Resets the in-memory active tenant and bumps the selection counter so theme and live streams refresh on user switch. */
+export function resetActiveTenantSelection(): void {
+	activeTenant = null;
+	selection++;
+	const next = getActiveTenant();
+	for (const listener of tenantListeners) {
+		listener(next);
+	}
+}
+
 export function buildTenantHeaders(tenantId: string | null, existing?: HeadersInit): Headers {
 	const headers = new Headers(existing);
 	if (tenantId) {
 		headers.set(TENANT_HEADER_NAME, tenantId);
+	}
+	if (!getHostedSession()) {
+		const devUser = getLocalDevUser();
+		if (devUser && !headers.has(DEV_USER_HEADER_NAME)) {
+			headers.set(DEV_USER_HEADER_NAME, devUser);
+		}
 	}
 	return headers;
 }

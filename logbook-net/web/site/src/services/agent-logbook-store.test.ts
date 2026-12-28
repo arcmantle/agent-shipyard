@@ -2128,19 +2128,20 @@ describe("tenant and project route scope", () => {
 	});
 
 	it("persists the chosen tenant in URL and localStorage, restores it on reload, and sends x-agent-logbook-tenant", async () => {
-		const multiTenantConfig = {
-			availableTenants: [
-				{ displayName: "default", id: "default" },
-				{ displayName: "work", id: "work" }
-			],
-			currentTenant: "default",
-			dbPath: ""
-		};
+		const accessibleTenants = (requested: string | null) => ({
+			isInstanceAdmin: true,
+			personalTenantId: "default",
+			currentTenantId: requested === "work" ? "work" : "default",
+			tenants: [
+				{ displayName: "default", id: "default", kind: "personal", role: "admin", slug: "default", status: "active" },
+				{ displayName: "work", id: "work", kind: "shared", role: "admin", slug: "work", status: "active" }
+			]
+		});
 		const store = new AgentLogbookStore();
-		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const url = String(input);
-			if (url.startsWith("site-config.json")) {
-				return new Response(JSON.stringify(multiTenantConfig), { status: 200 });
+			if (url.startsWith("/api/tenants")) {
+				return new Response(JSON.stringify(accessibleTenants(new Headers(init?.headers).get(TENANT_HEADER_NAME))), { status: 200 });
 			}
 			return new Response(JSON.stringify({ kind: "available", projects: [] }), { status: 200 });
 		});
@@ -2148,7 +2149,7 @@ describe("tenant and project route scope", () => {
 		await (store as unknown as { bootstrap(): Promise<void> }).bootstrap();
 		expect(store.selectedTenant.get()).toBe("default");
 		expect(store.hasMultipleTenants.get()).toBe(true);
-		// site-config.json is fetched without x-agent-logbook-tenant.
+		// /api/tenants is fetched without x-agent-logbook-tenant when no tenant is selected yet.
 		expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBeNull();
 		// /api/projects sends x-agent-logbook-tenant: default.
 		expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get(TENANT_HEADER_NAME)).toBe("default");
@@ -2259,7 +2260,12 @@ describe("tenant and project route scope", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValueOnce(
 				new Response(
-					JSON.stringify({ availableTenants: [{ displayName: "Demo", id: "demo" }], currentTenant: "demo", dbPath: "/tmp/agent-logbook.db" }),
+					JSON.stringify({
+						isInstanceAdmin: true,
+						personalTenantId: "demo",
+						currentTenantId: "demo",
+						tenants: [{ displayName: "Demo", id: "demo", kind: "personal", role: "admin", slug: "demo", status: "active" }]
+					}),
 					{ status: 200 }
 				)
 			)
@@ -2290,7 +2296,12 @@ describe("tenant and project route scope", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValueOnce(
 				new Response(
-					JSON.stringify({ availableTenants: [{ displayName: "Demo", id: "demo" }], currentTenant: "demo", dbPath: "/tmp/agent-logbook.db" }),
+					JSON.stringify({
+						isInstanceAdmin: true,
+						personalTenantId: "demo",
+						currentTenantId: "demo",
+						tenants: [{ displayName: "Demo", id: "demo", kind: "personal", role: "admin", slug: "demo", status: "active" }]
+					}),
 					{ status: 200 }
 				)
 			)
@@ -3347,7 +3358,12 @@ describe("tenant and project route scope", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValueOnce(
 				new Response(
-					JSON.stringify({ availableTenants: [{ displayName: "Demo", id: "demo" }], currentTenant: "demo", dbPath: "/tmp/agent-logbook.db" }),
+					JSON.stringify({
+						isInstanceAdmin: true,
+						personalTenantId: "demo",
+						currentTenantId: "demo",
+						tenants: [{ displayName: "Demo", id: "demo", kind: "personal", role: "admin", slug: "demo", status: "active" }]
+					}),
 					{ status: 200 }
 				)
 			)

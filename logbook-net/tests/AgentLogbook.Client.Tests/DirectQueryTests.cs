@@ -67,12 +67,14 @@ public class DirectQueryTests
 		var plainHandler = new StubHandler(HttpStatusCode.OK, """{"rows":[]}""");
 		var tenantHandler = new StubHandler(HttpStatusCode.OK, """{"rows":[]}""");
 		using var plain = new HttpStore(new HttpStoreOptions { BaseUrl = new Uri("http://127.0.0.1:1234/"), HttpClient = new HttpClient(plainHandler) });
-		using var tenant = new HttpStore(new HttpStoreOptions { BaseUrl = new Uri("http://127.0.0.1:1234/"), HttpClient = new HttpClient(tenantHandler), Tenant = "work" });
+		using var tenant = new HttpStore(new HttpStoreOptions { BaseUrl = new Uri("http://127.0.0.1:1234/"), HttpClient = new HttpClient(tenantHandler), Tenant = "work", DevUser = "alice" });
 
 		await plain.DirectQueryAsync("SELECT 1");
 		await tenant.DirectQueryAsync("SELECT 1");
 
 		await Assert.That(plainHandler.Request!.Headers.Contains(RpcWire.TenantHeader)).IsFalse();
+		await Assert.That(plainHandler.Request.Headers.Contains(RpcWire.DevUserHeader)).IsFalse();
 		await Assert.That(tenantHandler.Request!.Headers.GetValues(RpcWire.TenantHeader).Single()).IsEqualTo("work");
+		await Assert.That(tenantHandler.Request.Headers.GetValues(RpcWire.DevUserHeader).Single()).IsEqualTo("alice");
 	}
 }

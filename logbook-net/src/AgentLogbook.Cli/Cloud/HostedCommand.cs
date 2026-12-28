@@ -2,26 +2,26 @@ using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
-using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Cloud;
 
 /// <summary>
-/// The base of the commands that manage hosted tenants and members. They need a hosted service: the active remote saved login,
-/// or the process override of the service URL. They never need a project.
+/// The base of the unified tenant, member, and user commands. They work identically on both local and remote logins
+/// and never need a project.
 /// </summary>
 internal abstract class HostedCommand : EntityCommand
 {
-	/// <summary>What the help of every hosted command says about the login.</summary>
-	protected const string LoginNote = "Needs an active remote saved login to a hosted service; run auth login or auth switch first.";
+	/// <summary>What the help of every tenant, member, and user command says about the login.</summary>
+	protected const string LoginNote = "Works on both local and remote logins.";
 
 	/// <summary>
 	/// Opens the store of a command on the whole instance. It sends no tenant, so a stale project binding cannot stop the command.
 	/// </summary>
 	protected static Task<HttpStore> OpenForInstanceAsync(CliInvocation invocation, CancellationToken cancellationToken) =>
-		OpenAsync(invocation, LocalTenantRegistry.DefaultTenantName, cancellationToken);
+		OpenAsync(invocation, RpcWire.DefaultTenantName, cancellationToken);
 
 	/// <summary>
 	/// Opens the store without a tenant header (routing on the personal tenant) and resolves the target tenant
@@ -59,18 +59,16 @@ internal abstract class HostedCommand : EntityCommand
 		return WorkspaceStore.HostedTenant(bound);
 	}
 
-	private static async Task<HttpStore> OpenAsync(CliInvocation invocation, string? tenant, CancellationToken cancellationToken)
+	private static Task<HttpStore> OpenAsync(CliInvocation invocation, string? tenant, CancellationToken cancellationToken)
 	{
 		var runtime = invocation.Runtime;
-		if (string.IsNullOrWhiteSpace(runtime.GetEnvironmentVariable(BackendRouter.ApiUrlVariable))
-			&& !await HasSavedRemoteLoginAsync(runtime, cancellationToken))
-		{
-			throw new CommandInputException(
-				$"This command needs a hosted login. Run \"{CliApp.CommandName} auth login\" or \"{CliApp.CommandName} auth switch <name>\" first.");
-		}
-
-		return await WorkspaceStore.OpenAsync(
-			runtime.WorkingDirectory, runtime.GetEnvironmentVariable, runtime.ProjectIdentity ?? string.Empty, tenant, cancellationToken);
+		return WorkspaceStore.OpenAsync(
+			runtime.WorkingDirectory,
+			runtime.GetEnvironmentVariable,
+			runtime.ProjectIdentity ?? string.Empty,
+			tenant,
+			runtime.DevUser,
+			cancellationToken);
 	}
 
 	/// <summary>True when the active saved login is a remote one.</summary>

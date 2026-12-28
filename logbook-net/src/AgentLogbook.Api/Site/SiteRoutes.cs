@@ -22,7 +22,7 @@ internal static partial class SiteRoutes
 {
 	private const string JsonContentType = "application/json; charset=utf-8";
 
-	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, string toolVersion, LocalTenantRouter? tenantRouter = null)
+	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, string toolVersion)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		void MapRead(string path, SiteOperation operation, Func<SiteRequest, Task<IResult>> read, Func<SiteRequest, IResult>? otherTenant = null)
@@ -43,7 +43,7 @@ internal static partial class SiteRoutes
 				IResult result;
 				try
 				{
-					result = IsOtherTenant(tenant, identity, tenantRouter) ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
+					result = IsOtherTenant(tenant, identity) ? otherTenant?.Invoke(new SiteRequest(identity, Trimmed(query["project"]), query, stores, registry, context.RequestAborted)) ?? Json(Unavailable()) : await read(site);
 				}
 				catch (RpcDomainException exception) when (
 					exception.Message.StartsWith("Entity not found", StringComparison.Ordinal)
@@ -202,12 +202,12 @@ internal static partial class SiteRoutes
 				: Json(Unavailable());
 		});
 
-		MapProjectMutation(endpoints, authProvider, stores, registry, logger, tenantRouter);
-		MapInstructionRoutes(endpoints, authProvider, stores, registry, logger, toolVersion, tenantRouter);
-		MapOrchestrationStop(endpoints, authProvider, stores, registry, logger, tenantRouter);
-		MapExternalTrackerWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
-		MapProjectSettingsWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
-		MapProjectGroupWrites(endpoints, authProvider, stores, registry, logger, tenantRouter);
+		MapProjectMutation(endpoints, authProvider, stores, registry, logger);
+		MapInstructionRoutes(endpoints, authProvider, stores, registry, logger, toolVersion);
+		MapOrchestrationStop(endpoints, authProvider, stores, registry, logger);
+		MapExternalTrackerWrites(endpoints, authProvider, stores, registry, logger);
+		MapProjectSettingsWrites(endpoints, authProvider, stores, registry, logger);
+		MapProjectGroupWrites(endpoints, authProvider, stores, registry, logger);
 
 		MapSearchReads(MapRead);
 		MapProjectReads(MapRead);
@@ -224,12 +224,11 @@ internal static partial class SiteRoutes
 	private static string? Trimmed(Microsoft.Extensions.Primitives.StringValues values) => values.FirstOrDefault() is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
 	/// <summary>True when a query <c>tenant</c> parameter names a tenant other than the tenant of the request.</summary>
-	private static bool IsOtherTenant(string? requestedTenant, ApiIdentity identity, LocalTenantRouter? tenantRouter) =>
+	private static bool IsOtherTenant(string? requestedTenant, ApiIdentity identity) =>
 		requestedTenant is not null
 		&& requestedTenant != identity.TenantId
-		// A hosted request may name its tenant by slug.
-		&& requestedTenant != identity.Tenant?.Slug
-		&& (tenantRouter is null || requestedTenant != TenantRouteContext.Current);
+		// A routed request may name its tenant by slug.
+		&& requestedTenant != identity.Tenant?.Slug;
 
 	/// <summary>
 	/// Every site route that writes asks this before it does anything else. A tenant role that does not allow the write then

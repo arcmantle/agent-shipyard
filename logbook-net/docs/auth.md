@@ -11,7 +11,7 @@ The local login always exists. You cannot remove it. It is the default.
 
 ## Local login
 
-The Local API host runs in explicit no-auth mode. Every request acts as your OS user in the tenant `local-<OS user name>`. The host listens on loopback addresses only. It refuses to start on another address.
+The Local API host runs with local loopback authentication (`provider: "local"`). By default, loopback requests auto-authenticate as your OS user with the `Logbook.Admin` instance admin role in your personal tenant. Pass `--as-user <name>` in the CLI (or the `x-agent-logbook-dev-user` header) to act as a non-admin local Dev user persona (such as `alice` or `bob`) on loopback requests; the CLI refuses `--as-user` on remote Entra logins and non-loopback endpoints. The host listens on loopback addresses only. It refuses to start on another address.
 
 ```sh
 alog auth status
@@ -157,21 +157,21 @@ One user can have a different role in each tenant. A change applies to the next 
 
 ### Manage tenants and members
 
-These commands need a remote login.
+These unified commands work identically on both local and remote logins. On a local login, pass `--as-user <name>` to test another local Dev user persona (`x-agent-logbook-dev-user`); the CLI refuses `--as-user` on remote Entra logins.
 
 ```sh
-alog cloud tenant list [--all] [--status active|archived]
-alog cloud tenant create <slug> [--name <display name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]
-alog cloud tenant register <slug> [--name <display name>] [--database <name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]
-alog cloud tenant archive <tenant>
-alog cloud tenant reenable <tenant>
+alog tenant list [--all] [--status active|archived]
+alog tenant create <slug> [--name <display name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]
+alog tenant register <slug> [--name <display name>] [--database <name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]
+alog tenant archive <tenant>
+alog tenant reenable <tenant>
 
-alog cloud member list [--tenant <tenant>]
-alog cloud member add (--email <email-or-upn> | --object-id <guid> | --user-id <id>) --role <role> [--tenant <tenant>]
-alog cloud member role <user-id> --role <role> [--tenant <tenant>]
-alog cloud member remove <user-id> [--tenant <tenant>]
-alog cloud member remove --preassignment <id> [--tenant <tenant>]
-alog cloud user list [--tenant <tenant>]
+alog member list [--tenant <tenant>]
+alog member add (--email <email-or-upn> | --object-id <guid> | --user-id <id>) --role <role> [--tenant <tenant>]
+alog member role <user-id> --role <role> [--tenant <tenant>]
+alog member remove <user-id> [--tenant <tenant>]
+alog member remove --preassignment <id> [--tenant <tenant>]
+alog user list [--tenant <tenant>]
 ```
 
 - `tenant list` shows your active tenants and your role in each one. `--all` and `--status` show all tenants of the instance and need the instance admin role, as `create`, `register`, `archive`, and `reenable` do.
@@ -183,10 +183,10 @@ alog cloud user list [--tenant <tenant>]
 
 ### Which tenant a command uses
 
-A request to a hosted service names one tenant or none. Without a name, the service uses your personal tenant. A blank value of `--tenant` is an error.
+A request to a local or hosted service names one tenant or none. Without a name (or for `default`), the service uses your personal tenant. A blank value of `--tenant` is an error.
 
 - The `member` and `user list` commands use `--tenant`, else the project binding of the current folder, else your personal tenant.
-- `cloud migrate` uses `--tenant`, else your personal tenant. The `cloud tenant` commands work on the whole instance and send no tenant.
-- Other commands use their `--tenant` option when they have one, else the project binding, else your personal tenant. The MCP server uses the project binding, else your personal tenant. Set a binding with `alog project add <project> --tenant <name>` or `alog project bind <project> --tenant <name>`, where the name is a hosted slug or ID. The name `default` selects your personal tenant.
+- `cloud migrate` uses `--tenant`, else your personal tenant. The `tenant` commands work on the whole instance and send no tenant.
+- Other commands use their `--tenant` option when they have one, else the project binding, else your personal tenant. The MCP server uses the project binding, else your personal tenant. Set a binding with `alog project add <project> --tenant <name>` or `alog project bind <project> --tenant <name>`, where the name is a tenant slug or ID (or `default` for your personal tenant).
 
 The project map has one binding for each project, for local and remote logins. A project that is bound to a local tenant also sends that name to a hosted service. The service refuses it when you have no hosted tenant with that name.

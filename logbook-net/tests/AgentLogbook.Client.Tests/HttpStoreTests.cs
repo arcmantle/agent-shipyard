@@ -89,6 +89,7 @@ public class HttpStoreTests
 			WorkspaceRoot = "/work/space",
 			CorrelationId = "corr-1",
 			Tenant = "work",
+			DevUser = "alice",
 		});
 
 		await plain.CallAsync("a");
@@ -103,6 +104,7 @@ public class HttpStoreTests
 		await Assert.That(withHeaders[RpcWire.WorkspaceRootHeader]).IsEqualTo("/work/space");
 		await Assert.That(withHeaders[RpcWire.CorrelationIdHeader]).IsEqualTo("corr-1");
 		await Assert.That(withHeaders[RpcWire.TenantHeader]).IsEqualTo("work");
+		await Assert.That(withHeaders[RpcWire.DevUserHeader]).IsEqualTo("alice");
 		await Assert.That(withHeaders.Keys.Any(name => name.Contains("build-hash") || name.Contains("db-path"))).IsFalse();
 	}
 

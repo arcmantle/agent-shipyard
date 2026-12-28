@@ -248,4 +248,37 @@ public class ProductionAuthTests
 		using var openResponse = await client.SendAsync(open);
 		await Assert.That(openResponse.StatusCode).IsIn(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
 	}
+
+	[Test]
+	public async Task Entra_auth_provider_completely_ignores_the_dev_user_header()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+
+		// 1. Without a Bearer token, x-agent-logbook-dev-user never authenticates a hosted request.
+		using var unauthenticated = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, AgentLogbook.Core.Rpc.RpcWire.Path))
+		{
+			Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"listUsers","params":{}}""", System.Text.Encoding.UTF8, "application/json"),
+		};
+		unauthenticated.Headers.TryAddWithoutValidation(AgentLogbook.Core.Rpc.RpcWire.DevUserHeader, "alice");
+		using var unauthenticatedResponse = await client.SendAsync(unauthenticated);
+		await Assert.That(unauthenticatedResponse.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+
+		// 2. With a valid Entra Bearer token, x-agent-logbook-dev-user does not override the Entra identity or role.
+		const string entraOid = "11111111-1111-4111-8111-111111111111";
+		var entraToken = deployment.Signing.Token(roles: [EntraAuthProvider.InstanceAdminRole], user: entraOid);
+		using var authenticated = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, AgentLogbook.Core.Rpc.RpcWire.Path))
+		{
+			Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"listUsers","params":{}}""", System.Text.Encoding.UTF8, "application/json"),
+		};
+		authenticated.Headers.TryAddWithoutValidation("Authorization", $"Bearer {entraToken}");
+		authenticated.Headers.TryAddWithoutValidation(AgentLogbook.Core.Rpc.RpcWire.DevUserHeader, "alice");
+		using var authenticatedResponse = await client.SendAsync(authenticated);
+		await Assert.That(authenticatedResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
+
+		await Assert.That(deployment.SignedInObjectIds.ToArray()).IsEquivalentTo([entraOid]);
+		await Assert.That(deployment.SignedInObjectIds)
+			.DoesNotContain(AgentLogbook.Api.Auth.LocalLoopbackAuthProvider.ResolveDevUser("alice").UserName);
+	}
 }

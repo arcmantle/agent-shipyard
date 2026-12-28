@@ -1,16 +1,19 @@
-using AgentLogbook.Core.LocalApi;
+using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Storage;
 
 /// <summary>
-/// Holds the registered local tenant name for the current asynchronous flow. When no scope is active,
-/// <see cref="Current"/> returns <see cref="LocalTenantRegistry.DefaultTenantName"/>.
+/// Holds the routed tenant key for the current asynchronous flow. When no scope is active,
+/// <see cref="Current"/> returns <see cref="RpcWire.DefaultTenantName"/> and <see cref="ActiveTenant"/> is null.
 /// </summary>
 public static class TenantRouteContext
 {
 	private static readonly AsyncLocal<string?> CurrentTenant = new();
 
-	public static string Current => CurrentTenant.Value ?? LocalTenantRegistry.DefaultTenantName;
+	public static string Current => CurrentTenant.Value ?? RpcWire.DefaultTenantName;
+
+	/// <summary>The active routed tenant key, or null when no scope has been entered.</summary>
+	public static string? ActiveTenant => CurrentTenant.Value;
 
 	public static IDisposable Enter(string tenantName)
 	{

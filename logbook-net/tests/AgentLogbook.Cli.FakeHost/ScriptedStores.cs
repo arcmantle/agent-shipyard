@@ -29,6 +29,13 @@ public sealed class ScriptedStores : ILogbookStores
 		WorkspaceScript.On(
 			nameof(IWorkspaceInitializer.CreateProjectAsync),
 			arguments => new Core.Rpc.InitializedWorkspace((string)arguments[0]!, project, epic, true, project, epic));
+		EntityScript.On(
+			nameof(IEntityStore.UpsertUserAsync),
+			arguments => new Core.Rpc.UserDirectoryRecord(
+				Guid.Empty.ToString("D"),
+				(string)arguments[2]!,
+				(string?)arguments[3],
+				DateTimeOffset.UtcNow.ToString("O")));
 	}
 
 	public IEntityStore Entities { get; }

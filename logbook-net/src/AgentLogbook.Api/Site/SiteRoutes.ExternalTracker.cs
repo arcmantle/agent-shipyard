@@ -202,8 +202,7 @@ internal static partial class SiteRoutes
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		MapExternalTrackerPost(
 			endpoints,
@@ -222,8 +221,7 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 
 		MapExternalTrackerPost(
 			endpoints,
@@ -242,8 +240,7 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 
 		MapExternalTrackerPost(
 			endpoints,
@@ -262,8 +259,7 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 
 		MapExternalTrackerPost(
 			endpoints,
@@ -282,8 +278,7 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 
 		MapExternalTrackerPost(
 			endpoints,
@@ -302,8 +297,7 @@ internal static partial class SiteRoutes
 			authProvider,
 			stores,
 			registry,
-			logger,
-			tenantRouter);
+			logger);
 	}
 
 	private static void MapExternalTrackerPost(
@@ -316,8 +310,7 @@ internal static partial class SiteRoutes
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		Func<HttpContext, Task> handler = async context =>
 		{
@@ -329,7 +322,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await ExecuteExternalTrackerPostAsync(context, path, rpcMethod, requireTarget, allowColumn, identity, stores, registry, logger, tenantRouter)
+				? await ExecuteExternalTrackerPostAsync(context, path, rpcMethod, requireTarget, allowColumn, identity, stores, registry, logger)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -348,8 +341,7 @@ internal static partial class SiteRoutes
 		ApiIdentity identity,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		if (DenyWrite(identity, rpcMethod) is { } denied)
 		{
@@ -358,7 +350,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "External-tracker tenant is not available.");
 		}

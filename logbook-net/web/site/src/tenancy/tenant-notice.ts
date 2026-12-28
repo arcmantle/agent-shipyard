@@ -1,7 +1,8 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
+import { when } from "lit/directives/when.js";
 
 /** Replaces the whole site when the host refuses every tenant of this load. */
-export function renderTenantBlocked(message: string, onSignOut: () => void) {
+export function renderTenantBlocked(message: string, onAction: (() => void) | null, actionLabel = "Sign out") {
 	return html`
 	<main
 		class="tenant-blocked"
@@ -10,12 +11,18 @@ export function renderTenantBlocked(message: string, onSignOut: () => void) {
 	>
 		<h1>Tenant not available</h1>
 		<p>${message}</p>
-		<button
-			type="button"
-			@click=${onSignOut}
-		>
-			Sign out
-		</button>
+		${when(
+			onAction !== null,
+			() => html`
+			<button
+				type="button"
+				@click=${onAction}
+			>
+				${actionLabel}
+			</button>
+			`,
+			() => nothing
+		)}
 	</main>
 	`;
 }

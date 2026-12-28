@@ -1,6 +1,7 @@
 import { applyExternalCanvasScriptUpdate, type ThemeApiClient } from "@arcmantle/theme-studio";
 
 import { themeClientOfSelection } from "../tenancy/tenant-theme.js";
+import { onLocalDevUserChanged } from "./hosted-session.js";
 import { getActiveTenant, subscribeActiveTenant } from "./tenant-storage.js";
 
 export interface CanvasLiveReloadOptions {
@@ -46,12 +47,12 @@ export async function startCanvasLiveReload(client: ThemeApiClient, options: Can
 	let currentUrl: string | null = null;
 	let source: Pick<EventSource, "close" | "onmessage" | "onerror"> | null = null;
 
-	const connect = (tenant: string | null) => {
+	const connect = (tenant: string | null, force = false) => {
 		if (stopped) {
 			return;
 		}
 		const url = options.eventsUrl ?? buildCanvasEventsUrl(tenant);
-		if (source && url === currentUrl) {
+		if (!force && source && url === currentUrl) {
 			return;
 		}
 		source?.close();
@@ -61,15 +62,19 @@ export async function startCanvasLiveReload(client: ThemeApiClient, options: Can
 	};
 
 	connect(getActiveTenant());
-	const unsubscribe = options.eventsUrl
+	const unsubscribeTenant = options.eventsUrl
 		? () => {}
 		: subscribeActiveTenant((tenant) => {
 			connect(tenant);
 		});
+	const unsubscribeDevUser = onLocalDevUserChanged(() => {
+		connect(getActiveTenant(), true);
+	});
 
 	return () => {
 		stopped = true;
-		unsubscribe();
+		unsubscribeTenant();
+		unsubscribeDevUser();
 		source?.close();
 		source = null;
 	};

@@ -1,11 +1,10 @@
-using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Storage;
 using Arcmantle.ThemeStudio;
 
 namespace AgentLogbook.Api;
 
 /// <summary>
-/// Routes each <see cref="IThemeStore"/> call to the per-database theme store of the active local tenant.
+/// Routes each <see cref="IThemeStore"/> call to the per-database theme store of the active routed tenant.
 /// Each database keeps its own <see cref="PostgresThemeStore"/> and seeded-owner cache.
 /// </summary>
 internal sealed class RoutingThemeStore : IThemeStore
@@ -18,7 +17,7 @@ internal sealed class RoutingThemeStore : IThemeStore
 		ArgumentNullException.ThrowIfNull(storesByTenant);
 		resolveByTenantName = name => storesByTenant.TryGetValue(name, out var found)
 			? found
-			: throw new UnknownLocalTenantException(name);
+			: throw new InvalidOperationException($"Tenant '{name}' is not registered.");
 		this.currentTenantName = currentTenantName ?? (() => TenantRouteContext.Current);
 	}
 

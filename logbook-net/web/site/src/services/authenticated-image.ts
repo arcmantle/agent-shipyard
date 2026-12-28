@@ -1,7 +1,15 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-import { getHostedSession, onHostedSessionEnded, type HostedSession } from "./hosted-session.js";
-import { TENANT_HEADER_NAME, getActiveTenant } from "./tenant-storage.js";
+import {
+	getHostedSession,
+	getLocalDevUser,
+	getLocalSession,
+	onHostedSessionEnded,
+	onLocalDevUserChanged,
+	type HostedSession,
+	type LocalSession
+} from "./hosted-session.js";
+import { DEV_USER_HEADER_NAME, TENANT_HEADER_NAME, getActiveTenant } from "./tenant-storage.js";
 
 const PROJECT_GROUP_ICON_PATH = /^\/api\/project-groups\/[^/]+\/icon$/;
 const THEME_BACKGROUND_PATH = /^\/api\/themes\/backgrounds\/[^/]+$/;
@@ -9,6 +17,8 @@ const THEME_BACKGROUND_PATH = /^\/api\/themes\/backgrounds\/[^/]+$/;
 export interface AuthenticatedImageCacheOptions {
 	fetch?: typeof fetch;
 	getSession?: () => HostedSession | undefined;
+	getLocalSession?: () => LocalSession | undefined;
+	getDevUser?: () => string | null;
 	getTenant?: () => string | null;
 	getBaseHref?: () => string;
 	createObjectUrl?: (blob: Blob) => string;
@@ -58,6 +68,8 @@ export class AuthenticatedImageCache {
 	constructor(options: AuthenticatedImageCacheOptions = {}) {
 		this.fetchImpl = options.fetch ?? null;
 		this.getSession = options.getSession ?? getHostedSession;
+		this.getLocalSession = options.getLocalSession ?? getLocalSession;
+		this.getDevUser = options.getDevUser ?? getLocalDevUser;
 		this.getTenant = options.getTenant ?? getActiveTenant;
 		this.getBaseHref = options.getBaseHref ?? defaultBaseHref;
 		this.createObjectUrl = options.createObjectUrl ?? defaultCreateObjectUrl;
@@ -67,6 +79,8 @@ export class AuthenticatedImageCache {
 
 	protected readonly fetchImpl: typeof fetch | null;
 	protected readonly getSession: () => HostedSession | undefined;
+	protected readonly getLocalSession: () => LocalSession | undefined;
+	protected readonly getDevUser: () => string | null;
 	protected readonly getTenant: () => string | null;
 	protected readonly getBaseHref: () => string;
 	protected readonly createObjectUrl: (blob: Blob) => string;
@@ -74,24 +88,37 @@ export class AuthenticatedImageCache {
 	protected readonly entries: Map<string, CacheEntry>;
 
 	public shouldUseBlobUrl(url: string | null | undefined): boolean {
-		return Boolean(url && this.getSession() && isProtectedImageUrl(url, this.getBaseHref()));
+		return Boolean(url && (this.getSession() || this.getLocalSession() || this.getDevUser()) && isProtectedImageUrl(url, this.getBaseHref()));
 	}
 
 	public currentTenant(): string | null {
 		return this.getTenant();
 	}
 
-	public getResolvedUrl(url: string, tenant: string | null = this.getTenant()): string | null {
-		return this.entries.get(this.keyFor(url, tenant))?.objectUrl ?? null;
+	public currentDevUser(): string | null {
+		return this.getSession() ? null : this.getDevUser();
 	}
 
-	/** One address can name another image in each tenant, so the tenant is a part of the cache key. */
-	public keyFor(url: string, tenant: string | null): string {
-		return `${tenant ?? ""} ${url}`;
+	public getResolvedUrl(
+		url: string,
+		tenant: string | null = this.getTenant(),
+		devUser: string | null = this.currentDevUser()
+	): string | null {
+		return this.entries.get(this.keyFor(url, tenant, devUser))?.objectUrl ?? null;
 	}
 
-	public acquire(url: string, listener: () => void, tenant: string | null = this.getTenant()): void {
-		const key = this.keyFor(url, tenant);
+	/** One address can name another image per tenant or local Dev user, so both are part of the cache key. */
+	public keyFor(url: string, tenant: string | null, devUser: string | null = this.currentDevUser()): string {
+		return `${devUser ?? ""} ${tenant ?? ""} ${url}`;
+	}
+
+	public acquire(
+		url: string,
+		listener: () => void,
+		tenant: string | null = this.getTenant(),
+		devUser: string | null = this.currentDevUser()
+	): void {
+		const key = this.keyFor(url, tenant, devUser);
 		let entry = this.entries.get(key);
 		if (!entry) {
 			entry = {
@@ -113,11 +140,16 @@ export class AuthenticatedImageCache {
 
 		const abortController = typeof AbortController === "function" ? new AbortController() : null;
 		entry.abortController = abortController;
-		entry.promise = this.loadEntry(key, url, tenant, entry, abortController);
+		entry.promise = this.loadEntry(key, url, tenant, devUser, entry, abortController);
 	}
 
-	public release(url: string, listener: () => void, tenant: string | null = this.getTenant()): void {
-		const key = this.keyFor(url, tenant);
+	public release(
+		url: string,
+		listener: () => void,
+		tenant: string | null = this.getTenant(),
+		devUser: string | null = this.currentDevUser()
+	): void {
+		const key = this.keyFor(url, tenant, devUser);
 		const entry = this.entries.get(key);
 		if (!entry) {
 			return;
@@ -150,7 +182,7 @@ export class AuthenticatedImageCache {
 		this.entries.delete(key);
 	}
 
-	protected async buildHeaders(tenant: string | null): Promise<Headers> {
+	protected async buildHeaders(tenant: string | null, devUser: string | null): Promise<Headers> {
 		const headers = new Headers();
 		const session = this.getSession();
 		if (session?.getAuthHeaders) {
@@ -158,6 +190,8 @@ export class AuthenticatedImageCache {
 			for (const [key, value] of Object.entries(authHeaders)) {
 				headers.set(key, value);
 			}
+		} else if (!session && devUser) {
+			headers.set(DEV_USER_HEADER_NAME, devUser);
 		}
 		if (tenant) {
 			headers.set(TENANT_HEADER_NAME, tenant);
@@ -165,9 +199,16 @@ export class AuthenticatedImageCache {
 		return headers;
 	}
 
-	protected async loadEntry(key: string, url: string, tenant: string | null, entry: CacheEntry, abortController: AbortController | null): Promise<void> {
+	protected async loadEntry(
+		key: string,
+		url: string,
+		tenant: string | null,
+		devUser: string | null,
+		entry: CacheEntry,
+		abortController: AbortController | null
+	): Promise<void> {
 		try {
-			const headers = await this.buildHeaders(tenant);
+			const headers = await this.buildHeaders(tenant, devUser);
 			if (this.entries.get(key) !== entry || entry.refCount <= 0) {
 				return;
 			}
@@ -214,6 +255,10 @@ onHostedSessionEnded(() => {
 	authenticatedImageCache.clear();
 });
 
+onLocalDevUserChanged(() => {
+	authenticatedImageCache.clear();
+});
+
 export function clearAuthenticatedImageCache(): void {
 	authenticatedImageCache.clear();
 }
@@ -232,7 +277,7 @@ export class AuthenticatedImageController implements ReactiveController {
 
 	protected readonly host: ReactiveControllerHost;
 	protected readonly cache: AuthenticatedImageCache;
-	protected readonly held: Map<string, { url: string; tenant: string | null }>;
+	protected readonly held: Map<string, { url: string; tenant: string | null; devUser: string | null }>;
 	protected readonly usedInRender: Set<string>;
 	protected readonly onImageResolved: () => void;
 
@@ -241,10 +286,10 @@ export class AuthenticatedImageController implements ReactiveController {
 	}
 
 	public hostUpdated(): void {
-		for (const [key, { url, tenant }] of this.held) {
+		for (const [key, { url, tenant, devUser }] of this.held) {
 			if (!this.usedInRender.has(key)) {
 				this.held.delete(key);
-				this.cache.release(url, this.onImageResolved, tenant);
+				this.cache.release(url, this.onImageResolved, tenant, devUser);
 			}
 		}
 	}
@@ -261,18 +306,19 @@ export class AuthenticatedImageController implements ReactiveController {
 			return url;
 		}
 		const tenant = this.cache.currentTenant();
-		const key = this.cache.keyFor(url, tenant);
+		const devUser = this.cache.currentDevUser();
+		const key = this.cache.keyFor(url, tenant, devUser);
 		this.usedInRender.add(key);
 		if (!this.held.has(key)) {
-			this.held.set(key, { url, tenant });
-			this.cache.acquire(url, this.onImageResolved, tenant);
+			this.held.set(key, { url, tenant, devUser });
+			this.cache.acquire(url, this.onImageResolved, tenant, devUser);
 		}
-		return this.cache.getResolvedUrl(url, tenant);
+		return this.cache.getResolvedUrl(url, tenant, devUser);
 	}
 
 	protected releaseAll(): void {
-		for (const { url, tenant } of this.held.values()) {
-			this.cache.release(url, this.onImageResolved, tenant);
+		for (const { url, tenant, devUser } of this.held.values()) {
+			this.cache.release(url, this.onImageResolved, tenant, devUser);
 		}
 		this.held.clear();
 		this.usedInRender.clear();

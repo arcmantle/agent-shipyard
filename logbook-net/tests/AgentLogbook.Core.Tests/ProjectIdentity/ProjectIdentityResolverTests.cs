@@ -217,9 +217,6 @@ public class ProjectIdentityResolverTests
 		using var second = new TempWorkspace("clone-two");
 		using var home = new TempWorkspace("home");
 		var env = Env(home.Root);
-		var folder = AgentLogbook.Core.ShipyardData.ShipyardLogbookFolder.Resolve(env, home.Root);
-		AgentLogbook.Core.LocalApi.LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
-		AgentLogbook.Core.LocalApi.LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
 
 		var map = ProjectIdentityResolver.OpenMap(env);
 		map.Add("shipyard", first.Root, tenant: "work");
@@ -239,20 +236,20 @@ public class ProjectIdentityResolverTests
 	}
 
 	[Test]
-	public async Task Binding_to_an_unregistered_tenant_is_refused_without_changing_the_map()
+	public async Task Binding_to_an_invalid_tenant_name_is_refused_without_changing_the_map()
 	{
 		using var workspace = new TempWorkspace("repo");
 		using var home = new TempWorkspace("home");
 		var env = Env(home.Root);
 		var map = ProjectIdentityResolver.OpenMap(env);
 
-		var addError = await Assert.That(() => map.Add("shipyard", workspace.Root, tenant: "missing")).Throws<ProjectMapException>();
-		await Assert.That(addError!.Message).Contains("Tenant 'missing' is not registered.");
+		var addError = await Assert.That(() => map.Add("shipyard", workspace.Root, tenant: "-bad")).Throws<ProjectMapException>();
+		await Assert.That(addError!.Message).Contains("is not valid");
 		await Assert.That(map.Load().ContainsKey("shipyard")).IsFalse();
 
 		map.Add("shipyard", workspace.Root);
-		var setError = await Assert.That(() => map.SetTenant("shipyard", "missing")).Throws<ProjectMapException>();
-		await Assert.That(setError!.Message).Contains("Tenant 'missing' is not registered.");
+		var setError = await Assert.That(() => map.SetTenant("shipyard", "   ")).Throws<ProjectMapException>();
+		await Assert.That(setError!.Message).Contains("must not be empty");
 		await Assert.That(map.TenantOf("shipyard")).IsNull();
 
 		var unknownProject = await Assert.That(() => map.SetTenant("unknown", "default")).Throws<ProjectMapException>();

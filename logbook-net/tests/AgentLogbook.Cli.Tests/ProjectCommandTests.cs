@@ -25,7 +25,8 @@ public class ProjectCommandTests
 			File.WriteAllText(Path.Combine(Workspace, "pnpm-workspace.yaml"), "");
 		}
 
-		public static async Task<Sandbox> CreateAsync() => new(await FakeLocalHost.StartAsync(new ScriptedStores()));
+		public static async Task<Sandbox> CreateAsync(FakeControlStore? controlStore = null) =>
+			new(await FakeLocalHost.StartAsync(new ScriptedStores(), controlStore: controlStore));
 
 		public IReadOnlyList<object?[]> Created => host.Stores.WorkspaceScript.CallsOf(nameof(AgentLogbook.Storage.IWorkspaceInitializer.CreateProjectAsync));
 
@@ -152,9 +153,6 @@ public class ProjectCommandTests
 		await using var sandbox = await Sandbox.CreateAsync();
 		var otherFolder = Path.Combine(Path.GetDirectoryName(sandbox.Workspace)!, "worktree");
 		Directory.CreateDirectory(otherFolder);
-		var folder = ShipyardLogbookFolder.Resolve(sandbox.Environment(), sandbox.Home);
-		LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
-		LocalTenantRegistry.Add(folder, new("other", "agent_logbook_other"));
 
 		var add = sandbox.Run(null, null, "project", "add", "shipyard", "--tenant", "work", "--json");
 		var addSecond = sandbox.Run(null, null, "project", "add", "shipyard", otherFolder, "--json");
@@ -177,7 +175,7 @@ public class ProjectCommandTests
 	[Test]
 	public async Task Project_add_and_project_bind_refuse_an_unregistered_tenant_and_unknown_project()
 	{
-		await using var sandbox = await Sandbox.CreateAsync();
+		await using var sandbox = await Sandbox.CreateAsync(new FakeControlStore());
 
 		var addBad = sandbox.Run(null, null, "project", "add", "shipyard", "--tenant", "missing");
 		await Assert.That(addBad.Exit).IsEqualTo(1);
@@ -204,8 +202,6 @@ public class ProjectCommandTests
 	public async Task Project_delete_refuses_while_project_is_bound_to_that_tenant()
 	{
 		await using var sandbox = await Sandbox.CreateAsync();
-		var folder = ShipyardLogbookFolder.Resolve(sandbox.Environment(), sandbox.Home);
-		LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
 		var counts = new ProjectDeleteCounts(2, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0);
 		var preview = new ProjectDeletePreview("00000000-0000-0000-0000-000000000010", "PROJ_SHIPYARD", "shipyard", counts);
 		sandbox.Stores.TenantScript.On(nameof(ITenantAdmin.InspectProjectDeleteAsync), _ => preview);
@@ -235,8 +231,6 @@ public class ProjectCommandTests
 	public async Task Project_delete_inspects_then_deletes_only_with_valid_confirmation_token()
 	{
 		await using var sandbox = await Sandbox.CreateAsync();
-		var folder = ShipyardLogbookFolder.Resolve(sandbox.Environment(), sandbox.Home);
-		LocalTenantRegistry.Add(folder, new("work", "agent_logbook_work"));
 		var counts = new ProjectDeleteCounts(5, 4, 1, 2, 3, 1, 0, 7, 0, 1, 0);
 		var preview = new ProjectDeletePreview("00000000-0000-0000-0000-000000000020", "PROJ_SHIPYARD", "shipyard", counts);
 		sandbox.Stores.TenantScript

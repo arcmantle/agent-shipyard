@@ -33,7 +33,7 @@ curl "$URL/health/live"
 curl "$URL/health/ready"
 ```
 
-- The discovery document has `auth` and `version`. For the Local API host, it is `{"auth":{"provider":"none","tenant":"local-<OS user name>"},"version":"<tool version>"}`.
+- The discovery document has `auth` and `version`. For the Local API host, `auth.provider` is `"local"` (loopback auto-authentication as the OS user with `Logbook.Admin`, plus optional loopback-only `x-agent-logbook-dev-user`).
 - `/health/live` answers `{"status":"live"}`.
 - `/health/ready` answers `{"status":"ready"}` after a database check. It answers HTTP 503 with `{"status":"not-ready"}` when the database does not answer.
 
@@ -52,6 +52,7 @@ Rules:
 
 - The header `x-agent-logbook-project-identity` carries the project identity. The header `x-agent-logbook-workspace-root` carries the workspace root.
 - The header `x-agent-logbook-tenant` names the tenant of the request. See [Tenants](#tenants).
+- On the Local API host, the optional loopback-only header `x-agent-logbook-dev-user` (CLI `--as-user <name>`) selects a local Dev user persona. It is ignored under Entra ID authentication.
 - A request without a valid login gets HTTP 401. A body that is not a JSON-RPC request gets HTTP 400. A request for a tenant that the login cannot use is refused before the method runs. All other answers are HTTP 200 with `result` or `error`.
 - An unknown method gives `{"error":{"code":-32601,"message":"Method not found: <method>"}}`. Other failures use code `-32000`.
 - The largest request body is 50 MiB.
@@ -60,10 +61,12 @@ Rules:
 
 A request names its tenant in the header `x-agent-logbook-tenant`. `GET /events` can use the query parameter `tenant`, because `EventSource` sends no headers.
 
-- On the Local API host, the value is the name of a registered local tenant.
-- On the production host, the value is the slug or ID of a hosted tenant. Without it, the request acts in the personal tenant of the user. The control database decides for each request if the user is a member and which role the user has: `reader`, `writer`, or `admin`. A method that needs a higher role is refused with a message that names the role.
+Both the Local API host and the production host use the control database (`agent_logbook_control`) and data database (`agent_logbook_data`):
 
-The production host answers these errors before the request runs:
+- The header value is the slug or ID of a tenant. Without it (or for `default`), the request acts in the personal tenant of the user.
+- The control database decides for each request if the user is a member and which role the user has: `reader`, `writer`, or `admin`. A method that needs a higher role is refused with a message that names the role.
+
+The host answers these errors before the request runs:
 
 | Status | Cause |
 | --- | --- |
@@ -72,7 +75,7 @@ The production host answers these errors before the request runs:
 
 ### Tenant and member management
 
-Only a production host has these methods and routes. See [auth.md](auth.md#hosted-tenants-and-roles) for the rules and the CLI commands.
+Both the Local API host and the production host expose these methods and routes. See [auth.md](auth.md#hosted-tenants-and-roles) for the rules and the CLI commands.
 
 | RPC method | Site route | Who can call it |
 | --- | --- | --- |

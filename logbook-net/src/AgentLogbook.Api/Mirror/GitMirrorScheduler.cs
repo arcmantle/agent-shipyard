@@ -1,16 +1,19 @@
 using System.Text.RegularExpressions;
 using AgentLogbook.Api.Auth;
-using AgentLogbook.Core.LocalApi;
+using AgentLogbook.Api.Tenants;
 using AgentLogbook.Core.Mirror;
 using AgentLogbook.Core.Processes;
+using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Storage;
+using AgentLogbook.Storage.ControlDatabase;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgentLogbook.Api.Mirror;
 
-/// <summary>What the daily mirror scheduler needs. Only <see cref="LocalApiHost"/> sets it, and the scheduler exists only with <see cref="LocalNoAuthProvider"/>.</summary>
+/// <summary>What the daily mirror scheduler needs. Only <see cref="LocalApiHost"/> sets it, and the scheduler exists only on loopback local auth.</summary>
 internal sealed class GitMirrorScheduleOptions
 {
 	/// <summary>The user settings. The scheduler reads them again on each check, so a change applies without a restart.</summary>
@@ -31,17 +34,90 @@ internal sealed class GitMirrorScheduleOptions
 	public Func<TimeSpan, CancellationToken, Task>? Delay { get; init; }
 
 	/// <summary>
-	/// The options for the Local API host: each run exports every registered local tenant and mirrors them with git, in one commit.
-	/// The list of tenants is read at the start of each run, so a tenant that was added or removed between two runs counts at once.
-	/// Without a <paramref name="router"/> (a host with one database) the run mirrors the one tenant.
+	/// The options for the Local API host: each run queries active tenants from <paramref name="control"/> (<c>agent_logbook_control</c>)
+	/// and mirrors them with git in one commit. The list of tenants is read at the start of each run, so a tenant that was created or
+	/// archived between two runs counts at once. Without a <paramref name="control"/> store (a test host with fake stores), the run
+	/// mirrors the single default tenant.
 	/// </summary>
-	public static GitMirrorScheduleOptions ForLocalHost(ShipyardLogbookFolder folder, ILogbookStores stores, ApiIdentity identity, LocalTenantRouter? router = null) =>
-		ForLocalHost(
-			folder,
-			stores,
-			identity,
-			() => router is null ? [LocalTenantRegistry.DefaultTenantName] : router.Registry.Tenants.Select(tenant => tenant.Name).ToList(),
-			router is null ? null : router.EnsureReadyAsync);
+	public static GitMirrorScheduleOptions ForLocalHost(
+		ShipyardLogbookFolder folder,
+		ILogbookStores stores,
+		ApiIdentity identity,
+		IControlStore? control = null,
+		HostedTenantRouter? router = null,
+		IProcessRunner? runner = null)
+	{
+		if (control is null || router is null)
+		{
+			return ForLocalHost(
+				folder,
+				stores,
+				identity,
+				() => [RpcWire.DefaultTenantName],
+				ensureReady: null,
+				runner);
+		}
+
+		var settings = new UserSettings(folder);
+		return new GitMirrorScheduleOptions
+		{
+			Settings = settings,
+			Run = async (repo, cancellationToken) =>
+			{
+				var activeTenants = await control.ListTenantsAsync(TenantStatus.Active, cancellationToken);
+				var request = CreateControlRequest(
+					repo,
+					Path.Combine(folder.Path, GitMirror.CloneFolderName),
+					identity,
+					stores,
+					activeTenants,
+					(tenant, token) => router.EnsureDatabaseAsync(tenant, NullLogger.Instance, token));
+				return await GitMirrorRecorder.RunAsync(new GitMirror(runner ?? new ProcessRunner()), request, settings, TimeProvider.System, cancellationToken);
+			},
+		};
+	}
+
+	/// <summary>
+	/// Builds a mirror request from active <see cref="ControlTenant"/> rows in <c>agent_logbook_control</c>.
+	/// Each tenant exports under its own <see cref="ControlTenant.DataTenantId"/> with forced RLS isolation.
+	/// </summary>
+	internal static GitMirrorRequest CreateControlRequest(
+		string repo,
+		string cloneFolder,
+		ApiIdentity identity,
+		ILogbookStores stores,
+		IReadOnlyList<ControlTenant> activeTenants,
+		Func<ControlTenant, CancellationToken, Task>? ensureReady)
+	{
+		var tenants = activeTenants.Select(tenant => new MirrorTenant(
+			tenant.Slug,
+			tenant.DataTenantId,
+			async token =>
+			{
+				if (ensureReady is not null)
+				{
+					await ensureReady(tenant, token);
+				}
+
+				using (TenantRouteContext.Enter(tenant.DataTenantId))
+				{
+					return await stores.Migrations.ExportAsync(tenant.DataTenantId, identity.UserName, token);
+				}
+			},
+			async token =>
+			{
+				if (ensureReady is not null)
+				{
+					await ensureReady(tenant, token);
+				}
+
+				using (TenantRouteContext.Enter(tenant.DataTenantId))
+				{
+					return await stores.Migrations.ExportTenantContentAsync(tenant.DataTenantId, identity.UserName, token);
+				}
+			})).ToList();
+		return new GitMirrorRequest(repo, cloneFolder, tenants);
+	}
 
 	/// <summary><paramref name="tenantNames"/> is called at the start of every run, never once for the host. <paramref name="runner"/> starts git; a test gives its own.</summary>
 	internal static GitMirrorScheduleOptions ForLocalHost(

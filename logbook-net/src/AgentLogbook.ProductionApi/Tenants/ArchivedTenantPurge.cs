@@ -1,4 +1,4 @@
-using AgentLogbook.ProductionApi.Setup;
+using AgentLogbook.Api.Setup;
 using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
 using AgentLogbook.Storage.Postgres.DedicatedDatabases;
@@ -18,7 +18,7 @@ internal static class ArchivedTenantPurge
 		PurgeTenantCommand command,
 		PostgresControlStore store,
 		DatabaseSetupConfiguration setup,
-		ProductionHostDependencies dependencies,
+		DatabaseSetupOptions options,
 		TextWriter stdout,
 		CancellationToken cancellationToken)
 	{
@@ -45,8 +45,8 @@ internal static class ArchivedTenantPurge
 		await store.PurgeArchivedTenantAsync(
 			tenant.Id,
 			locked => locked.DedicatedDatabase is { } database
-				? DropDatabaseAsync(locked, database, setup, dependencies, cancellationToken)
-				: DeleteRowsAsync(locked, setup, dependencies, cancellationToken),
+				? DropDatabaseAsync(locked, database, setup, options, cancellationToken)
+				: DeleteRowsAsync(locked, setup, options, cancellationToken),
 			cancellationToken);
 		stdout.WriteLine(tenant.DedicatedDatabase is { } dropped
 			? $"Purged the tenant '{tenant.Slug}': dropped the database '{dropped}' and deleted its registration."
@@ -54,9 +54,9 @@ internal static class ArchivedTenantPurge
 		return 0;
 	}
 
-	private static async Task DeleteRowsAsync(ControlTenant tenant, DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
+	private static async Task DeleteRowsAsync(ControlTenant tenant, DatabaseSetupConfiguration setup, DatabaseSetupOptions options, CancellationToken cancellationToken)
 	{
-		await using var owner = DatabaseSetup.CreateOwnerSource(setup, setup.Target, dependencies);
+		await using var owner = DatabaseSetup.CreateOwnerSource(setup, setup.Target, options);
 		await PostgresTenantDataPurge.DeleteAsync(owner, tenant.DataTenantId, cancellationToken);
 	}
 
@@ -65,7 +65,7 @@ internal static class ArchivedTenantPurge
 	/// only when it is empty or a data database of this deployment with no row of another tenant.
 	/// </summary>
 	private static async Task DropDatabaseAsync(
-		ControlTenant tenant, string database, DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
+		ControlTenant tenant, string database, DatabaseSetupConfiguration setup, DatabaseSetupOptions options, CancellationToken cancellationToken)
 	{
 		// The registration refuses these names, but the settings of the deployment can change after it.
 		if (database == setup.Target.Database || database == setup.ControlDatabaseName || PostgresDedicatedDatabase.IsServerDatabase(database))
@@ -73,7 +73,7 @@ internal static class ArchivedTenantPurge
 			throw new ControlStoreException($"'{database}' is a database of the deployment or of the server, not a dedicated tenant database. Nothing was changed.");
 		}
 
-		await using var server = ProductionDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode);
+		await using var server = HostedDatabase.Create(setup.Target with { Database = "postgres" }, setup.Setup, options.Tokens, options.DatabaseSslMode);
 		await using (var exists = server.CreateCommand("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)"))
 		{
 			exists.Parameters.AddWithValue(database);
@@ -85,17 +85,17 @@ internal static class ArchivedTenantPurge
 		}
 
 		await DedicatedDatabaseDrop.RequireOwnershipAsync(server, database, setup, cancellationToken);
-		await RequireOnlyTenantDataAsync(tenant, database, setup, dependencies, cancellationToken);
+		await RequireOnlyTenantDataAsync(tenant, database, setup, options, cancellationToken);
 		await DedicatedDatabaseDrop.RunAsync(server, database, setup, cancellationToken);
 	}
 
 	/// <summary>Refuses a database that is of another application or that holds data that is not of the tenant. It changes nothing.</summary>
 	private static async Task RequireOnlyTenantDataAsync(
-		ControlTenant tenant, string database, DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
+		ControlTenant tenant, string database, DatabaseSetupConfiguration setup, DatabaseSetupOptions options, CancellationToken cancellationToken)
 	{
 		var target = setup.Target with { Database = database };
 		DatabaseContent content;
-		await using (var source = ProductionDatabase.Create(target, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode))
+		await using (var source = HostedDatabase.Create(target, setup.Setup, options.Tokens, options.DatabaseSslMode))
 		{
 			content = await PostgresDedicatedDatabase.InspectAsync(source, setup.OwnerRole, cancellationToken);
 		}
@@ -108,7 +108,7 @@ internal static class ArchivedTenantPurge
 		var reason = "is not an Agent Logbook database";
 		if (content == DatabaseContent.Logbook)
 		{
-			await using var owner = DatabaseSetup.CreateOwnerSource(setup, target, dependencies);
+			await using var owner = DatabaseSetup.CreateOwnerSource(setup, target, options);
 			if (!await PostgresDedicatedDatabase.HoldsOtherDataAsync(owner, tenant.DataTenantId, cancellationToken))
 			{
 				return;

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AgentLogbook.Api.Setup;
 
 namespace AgentLogbook.ProductionApi.Tests;
 

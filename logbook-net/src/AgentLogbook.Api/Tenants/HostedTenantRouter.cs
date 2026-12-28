@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using AgentLogbook.Api.Auth;
-using AgentLogbook.Api.Tenants;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres;
@@ -9,13 +8,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace AgentLogbook.ProductionApi.Tenants;
+namespace AgentLogbook.Api.Tenants;
 
 /// <summary>
-/// The tenant router of the production host. The control database decides the tenant and the role of every request, so a change
-/// there applies to the next request. A request never gets another tenant than the one that it names, or than the personal
-/// tenant of its user when it names none. Standard tenants share one data database. A dedicated tenant database is opened on
-/// the first request of its tenant, and one that fails affects that tenant only.
+/// The two-database tenant router shared by local and hosted deployments. The control database decides the tenant and the role of every
+/// request, so a change there applies to the next request. A request never gets another tenant than the one that it names, or than the
+/// personal tenant of its user when it names none. Standard tenants share one data database. A dedicated tenant database is opened on the
+/// first request of its tenant, and one that fails affects that tenant only.
 /// </summary>
 internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposable
 {
@@ -42,6 +41,22 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 	/// <summary>The stores that the endpoints of the host use.</summary>
 	public TenantRoutedStores Routed { get; }
 
+	/// <summary>
+	/// Ensures that the data database of <paramref name="tenant"/> is open and mapped under <see cref="ControlTenant.DataTenantId"/>
+	/// so background services (such as the loopback Git mirror scheduler) can read its routed stores outside an HTTP request.
+	/// </summary>
+	public async Task EnsureDatabaseAsync(ControlTenant tenant, ILogger logger, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(tenant);
+		var database = tenant.DedicatedDatabase is { } name ? await DedicatedAsync(name, logger, cancellationToken) : shared;
+		if (database is null)
+		{
+			throw new InvalidOperationException($"The database of the tenant '{tenant.Slug}' is not available.");
+		}
+
+		databaseOfTenant[tenant.DataTenantId] = database;
+	}
+
 	public async ValueTask<TenantDecision> RouteAsync(HttpContext context, TenantPath path, IAuthProvider login)
 	{
 		// A request without a login gets no route: the endpoint answers it.
@@ -51,7 +66,7 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 		}
 
 		var cancellationToken = context.RequestAborted;
-		var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.ProductionApi.Tenants");
+		var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Tenants");
 		var requestedTenant = TenantRequest.ReadTenant(context.Request, path);
 		ControlUser user;
 		ControlTenant personalTenant;

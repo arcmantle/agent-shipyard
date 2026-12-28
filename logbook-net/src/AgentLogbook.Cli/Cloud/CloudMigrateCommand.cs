@@ -69,6 +69,11 @@ internal sealed class CloudMigrateCommand : EntityCommand
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var runtime = invocation.Runtime;
+		if (runtime.DevUser is not null)
+		{
+			throw new InvalidBackendRouteException("--as-user is only supported on local loopback logins and cannot be used with a remote Entra login.");
+		}
+
 		var dryRun = invocation.Parse.GetValue<bool>("--dry-run");
 		// A blank value must not select the default local source or the personal destination, so it stops the command first.
 		var from = Option(invocation, "--from");
@@ -99,12 +104,27 @@ internal sealed class CloudMigrateCommand : EntityCommand
 			throw new SynchronizeException($"The source and the destination are the same service ({destination.ServiceUrl}). Unset {BackendRouter.ApiUrlVariable} to read the local login.");
 		}
 
-		using var local = new HttpStore(new HttpStoreOptions { BaseUrl = source.BaseUrl, BearerToken = source.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = source.Tenant });
+		using var local = new HttpStore(new HttpStoreOptions
+		{
+			BaseUrl = source.BaseUrl,
+			BearerToken = source.BearerToken,
+			ProjectIdentity = identity,
+			WorkspaceRoot = runtime.WorkingDirectory,
+			Tenant = source.Tenant is null || source.Tenant == RpcWire.DefaultTenantName ? null : source.Tenant,
+		});
 		// The project binding chooses the local source only: the destination is the tenant of the option, else the personal tenant.
 		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = destinationTenant });
 
 		progress.Report("Reading the data of the local tenant");
-		var bundle = await local.ExportTenantMigrationBundleAsync(cancellationToken);
+		MigrationBundle bundle;
+		try
+		{
+			bundle = await local.ExportTenantMigrationBundleAsync(cancellationToken);
+		}
+		catch (RpcException exception) when (Option(invocation, "--from") is null && tenant != RpcWire.DefaultTenantName)
+		{
+			throw new SynchronizeException($"{exception.Message} The project binding names '{tenant}'. Choose the local source with --from <name>.");
+		}
 		progress.Report("Counting the local records");
 		var localCounts = await local.CountMigrationRecordsAsync(cancellationToken);
 		var bytes = JsonTypes.SerializeToUtf8Bytes(bundle, RpcWire.JsonOptions).LongLength;
@@ -144,13 +164,13 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var map = new ProjectMap(folder);
 		if (identity is null || map.TenantOf(identity) is not { } bound)
 		{
-			return LocalTenantRegistry.DefaultTenantName;
+			return RpcWire.DefaultTenantName;
 		}
 
 		// A binding can name a hosted tenant. Another local tenant could be the wrong data, so the user chooses it.
 		try
 		{
-			return map.EnsureTenantRegistered(bound);
+			return ProjectMap.EnsureTenantRegistered(bound);
 		}
 		catch (ProjectMapException exception)
 		{

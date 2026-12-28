@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AgentLogbook.Api.Auth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -9,21 +10,25 @@ namespace AgentLogbook.Api;
 /// <summary>
 /// The direct query endpoint of the Local API host: <c>POST /direct-query</c> with <c>{"statement":"..."}</c> runs one read-only
 /// statement and returns <c>{"rows":[{"column":value}]}</c>. A failure returns <c>{"error":{"message":"...","sqlState":"..."}}</c>.
-/// <see cref="ApiHost"/> maps the endpoint only for <see cref="Auth.LocalNoAuthProvider"/>, so a deployment has no such route.
+/// <see cref="ApiHost"/> maps the endpoint only for loopback local auth, so a deployment has no such route.
 /// </summary>
 internal static class DirectQuery
 {
 	public const string Path = "/direct-query";
 
-	public static void Map(IEndpointRouteBuilder endpoints, IDirectQueryStore store)
+	public static void Map(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, IDirectQueryStore store)
 	{
 		// The explicit delegate type keeps the route on the IResult overload; a bare lambda would bind to RequestDelegate and drop the result.
-		Func<HttpContext, Task<IResult>> handler = context => RunAsync(context, store);
+		Func<HttpContext, Task<IResult>> handler = context => RunAsync(context, authProvider, store);
 		endpoints.MapPost(Path, handler);
 	}
 
-	private static async Task<IResult> RunAsync(HttpContext context, IDirectQueryStore store)
+	private static async Task<IResult> RunAsync(HttpContext context, IAuthProvider authProvider, IDirectQueryStore store)
 	{
+		if (await authProvider.AuthenticateAsync(context) is null)
+		{
+			return Failure(StatusCodes.Status401Unauthorized, "Invalid or expired bearer token.", null);
+		}
 		// A browser page can send a text/plain POST to a loopback address without a preflight, and DNS rebinding changes the Host.
 		// Requiring JSON forces a preflight that the host never allows, and only loopback host names are accepted.
 		if (!context.Request.HasJsonContentType())

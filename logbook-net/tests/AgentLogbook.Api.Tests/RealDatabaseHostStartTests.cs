@@ -21,7 +21,7 @@ namespace AgentLogbook.Api.Tests;
 /// </summary>
 public class RealDatabaseHostStartTests
 {
-	private sealed record TestDatabase(string Url, string ConnectionString);
+	private sealed record TestDatabase(string Name, string Url, string ConnectionString, string DataConnectionString);
 
 	private static Lazy<Task<PostgreSqlContainer>> Server => RealDatabaseServer.Server;
 
@@ -40,14 +40,16 @@ public class RealDatabaseHostStartTests
 			await admin.CreateCommand($"CREATE DATABASE {name}").ExecuteNonQueryAsync();
 		}
 
-		var url = $"postgres://{PostgreSqlBuilder.DefaultUsername}:{PostgreSqlBuilder.DefaultPassword}@{container.Hostname}:{container.GetMappedPublicPort(5432)}/{name}";
-		var connectionString = $"Host={container.Hostname};Port={container.GetMappedPublicPort(5432)};Username={PostgreSqlBuilder.DefaultUsername};Password={PostgreSqlBuilder.DefaultPassword};Database={name};Pooling=false";
-		return new TestDatabase(url, connectionString);
+		var port = container.GetMappedPublicPort(5432);
+		var url = $"postgres://{PostgreSqlBuilder.DefaultUsername}:{PostgreSqlBuilder.DefaultPassword}@{container.Hostname}:{port}/{name}";
+		var connectionString = $"Host={container.Hostname};Port={port};Username={PostgreSqlBuilder.DefaultUsername};Password={PostgreSqlBuilder.DefaultPassword};Database={name};Pooling=false";
+		var dataConnectionString = $"Host={container.Hostname};Port={port};Username={PostgreSqlBuilder.DefaultUsername};Password={PostgreSqlBuilder.DefaultPassword};Database={LocalApiHost.DataDatabaseNameFor(name)};Pooling=false";
+		return new TestDatabase(name, url, connectionString, dataConnectionString);
 	}
 
 	private static async Task<List<string>> VersionsAsync(TestDatabase database)
 	{
-		await using var connection = new NpgsqlConnection(database.ConnectionString);
+		await using var connection = new NpgsqlConnection(database.DataConnectionString);
 		return (await connection.QueryAsync<string>("SELECT version FROM instruction_bundles ORDER BY version")).ToList();
 	}
 
@@ -123,7 +125,7 @@ public class RealDatabaseHostStartTests
 		var second = Bundle("second text");
 
 		await StartAndStopAsync(database, first);
-		await using (var connection = new NpgsqlConnection(database.ConnectionString))
+		await using (var connection = new NpgsqlConnection(database.DataConnectionString))
 		{
 			await connection.ExecuteAsync("INSERT INTO instruction_bundles (version, content_hash) VALUES ('0.0.9', 'x')");
 			await connection.ExecuteAsync(

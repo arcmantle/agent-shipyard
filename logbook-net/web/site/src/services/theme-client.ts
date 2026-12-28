@@ -1,30 +1,34 @@
 import { createHttpThemeApiClient, type ThemeApiClient } from "@arcmantle/theme-studio";
 
-import { getHostedSession, type HostedSession } from "./hosted-session.js";
-import { TENANT_HEADER_NAME, getActiveTenant } from "./tenant-storage.js";
+import { getHostedSession, getLocalDevUser, type HostedSession } from "./hosted-session.js";
+import { DEV_USER_HEADER_NAME, TENANT_HEADER_NAME, getActiveTenant } from "./tenant-storage.js";
 
 export interface LogbookThemeApiClientOptions {
 	baseUrl?: string;
 	fetch?: typeof fetch;
 	getSession?: () => HostedSession | undefined;
+	getDevUser?: () => string | null;
 	getTenant?: () => string | null;
 }
 
 /**
  * Logbook's thin ThemeApiClient adapter over Theme Studio's HTTP client.
  * Includes the bearer Authorization header when an Entra hosted session is active,
- * and the x-agent-logbook-tenant header when a local tenant is selected.
+ * the x-agent-logbook-dev-user header when a local Dev user is active,
+ * and the x-agent-logbook-tenant header when a tenant is selected.
  */
 export function createLogbookThemeApiClient(options: LogbookThemeApiClientOptions = {}): ThemeApiClient {
 	const readSession = options.getSession ?? getHostedSession;
+	const readDevUser = options.getDevUser ?? getLocalDevUser;
 	const readTenant = options.getTenant ?? getActiveTenant;
 
 	const getAuthHeaders = async (): Promise<Record<string, string>> => {
 		const session = readSession();
-		if (!session?.getAuthHeaders) {
-			return {};
+		if (session) {
+			return session.getAuthHeaders ? await session.getAuthHeaders() : {};
 		}
-		return await session.getAuthHeaders();
+		const devUser = readDevUser();
+		return devUser ? { [DEV_USER_HEADER_NAME]: devUser } : {};
 	};
 
 	const getHeaders = async (): Promise<Record<string, string>> => {

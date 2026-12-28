@@ -41,8 +41,7 @@ internal static partial class SiteRoutes
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
-		ILogger logger,
-		LocalTenantRouter? tenantRouter)
+		ILogger logger)
 	{
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
 
@@ -62,8 +61,7 @@ internal static partial class SiteRoutes
 			stores,
 			registry,
 			logger,
-			changeEvents,
-			tenantRouter);
+			changeEvents);
 
 		MapProjectGroupPost(
 			endpoints,
@@ -81,8 +79,7 @@ internal static partial class SiteRoutes
 			stores,
 			registry,
 			logger,
-			changeEvents,
-			tenantRouter);
+			changeEvents);
 
 		MapProjectGroupPost(
 			endpoints,
@@ -100,8 +97,7 @@ internal static partial class SiteRoutes
 			stores,
 			registry,
 			logger,
-			changeEvents,
-			tenantRouter);
+			changeEvents);
 
 		MapProjectGroupPost(
 			endpoints,
@@ -119,8 +115,7 @@ internal static partial class SiteRoutes
 			stores,
 			registry,
 			logger,
-			changeEvents,
-			tenantRouter);
+			changeEvents);
 
 		MapProjectGroupPost(
 			endpoints,
@@ -138,16 +133,14 @@ internal static partial class SiteRoutes
 			stores,
 			registry,
 			logger,
-			changeEvents,
-			tenantRouter);
+			changeEvents);
 
 		MapProjectGroupIconRoutes(
 			endpoints,
 			authProvider,
 			stores,
 			logger,
-			changeEvents,
-			tenantRouter);
+			changeEvents);
 	}
 
 	private static void MapProjectGroupIconRoutes(
@@ -155,8 +148,7 @@ internal static partial class SiteRoutes
 		IAuthProvider authProvider,
 		ILogbookStores stores,
 		ILogger logger,
-		ChangeEventBroadcaster changeEvents,
-		LocalTenantRouter? tenantRouter)
+		ChangeEventBroadcaster changeEvents)
 	{
 		const string iconPath = "/api/project-groups/{id:guid}/icon";
 
@@ -171,7 +163,7 @@ internal static partial class SiteRoutes
 			}
 
 			var tenant = Trimmed(context.Request.Query["tenant"]);
-			if (IsOtherTenant(tenant, identity, tenantRouter))
+			if (IsOtherTenant(tenant, identity))
 			{
 				context.Response.Headers.CacheControl = "no-store";
 				await Results.NotFound().ExecuteAsync(context);
@@ -226,7 +218,7 @@ internal static partial class SiteRoutes
 
 			// The icon routes write to the store without an RPC method, so they apply the role of a project group edit here.
 			var result = DenyWrite(identity, ProjectGroupRpc.EditMethod)
-				?? await ExecuteProjectGroupIconUploadAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
+				?? await ExecuteProjectGroupIconUploadAsync(context, id, iconPath, identity, stores, logger, changeEvents);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
 		})
@@ -255,7 +247,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = DenyWrite(identity, ProjectGroupRpc.EditMethod)
-				?? await ExecuteProjectGroupIconDeleteAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
+				?? await ExecuteProjectGroupIconDeleteAsync(context, id, iconPath, identity, stores, logger, changeEvents);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
 		})
@@ -277,11 +269,10 @@ internal static partial class SiteRoutes
 		ApiIdentity identity,
 		ILogbookStores stores,
 		ILogger logger,
-		ChangeEventBroadcaster changeEvents,
-		LocalTenantRouter? tenantRouter)
+		ChangeEventBroadcaster changeEvents)
 	{
 		var tenant = Trimmed(context.Request.Query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Project group tenant is not available.");
 		}
@@ -340,7 +331,7 @@ internal static partial class SiteRoutes
 				context.RequestAborted);
 
 			var changeEvent = BuildProjectGroupChangeEvent(updated, correlationId);
-			changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+			changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
 
 			return Json(new JsonObject
 			{
@@ -370,11 +361,10 @@ internal static partial class SiteRoutes
 		ApiIdentity identity,
 		ILogbookStores stores,
 		ILogger logger,
-		ChangeEventBroadcaster changeEvents,
-		LocalTenantRouter? tenantRouter)
+		ChangeEventBroadcaster changeEvents)
 	{
 		var tenant = Trimmed(context.Request.Query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Project group tenant is not available.");
 		}
@@ -390,7 +380,7 @@ internal static partial class SiteRoutes
 			var changeEvent = BuildProjectGroupChangeEvent(deleted.Group, correlationId);
 			if (deleted.Removed)
 			{
-				changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+				changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
 			}
 
 			return Json(new JsonObject
@@ -479,8 +469,7 @@ internal static partial class SiteRoutes
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
 		ILogger logger,
-		ChangeEventBroadcaster changeEvents,
-		LocalTenantRouter? tenantRouter)
+		ChangeEventBroadcaster changeEvents)
 	{
 		Func<HttpContext, Task> handler = async context =>
 		{
@@ -492,7 +481,7 @@ internal static partial class SiteRoutes
 			}
 
 			var result = HttpMethods.IsPost(context.Request.Method)
-				? await ExecuteProjectGroupPostAsync(context, path, rpcMethod, identity, stores, registry, logger, changeEvents, tenantRouter)
+				? await ExecuteProjectGroupPostAsync(context, path, rpcMethod, identity, stores, registry, logger, changeEvents)
 				: Text(StatusCodes.Status405MethodNotAllowed, "Method Not Allowed");
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -510,8 +499,7 @@ internal static partial class SiteRoutes
 		ILogbookStores stores,
 		RpcMethodRegistry registry,
 		ILogger logger,
-		ChangeEventBroadcaster changeEvents,
-		LocalTenantRouter? tenantRouter)
+		ChangeEventBroadcaster changeEvents)
 	{
 		if (DenyWrite(identity, rpcMethod) is { } denied)
 		{
@@ -520,7 +508,7 @@ internal static partial class SiteRoutes
 
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
-		if (IsOtherTenant(tenant, identity, tenantRouter))
+		if (IsOtherTenant(tenant, identity))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Project group tenant is not available.");
 		}
@@ -562,7 +550,7 @@ internal static partial class SiteRoutes
 			var changeEvent = ProjectChangeEvents.Merge(before, after);
 			if (ProjectChangeEvents.ShouldPublish(rpcMethod, written))
 			{
-				changeEvents.Publish(LocalTenantRouter.ScopeKey(tenantRouter, identity), changeEvent.ToJsonString(RpcWire.JsonOptions));
+				changeEvents.Publish(identity.TenantId, changeEvent.ToJsonString(RpcWire.JsonOptions));
 			}
 
 			return Json(new JsonObject { ["event"] = changeEvent, ["result"] = written });

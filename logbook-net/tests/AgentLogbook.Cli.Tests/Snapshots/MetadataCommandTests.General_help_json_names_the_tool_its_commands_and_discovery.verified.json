@@ -11,6 +11,10 @@
       "description": "Pretty-print JSON when used with --json."
     },
     {
+      "name": "--as-user \u003Cname\u003E",
+      "description": "Act as this local dev user on a local login. Refused on remote Entra logins."
+    },
+    {
       "name": "--help, -h",
       "description": "Show help for the whole CLI or the selected command."
     }
@@ -38,24 +42,38 @@
       ]
     },
     {
-      "name": "tenant add",
-      "summary": "Create and register a new local tenant with its own PostgreSQL database.",
-      "usage": [
-        "alog tenant add \u003Cname\u003E"
-      ]
-    },
-    {
       "name": "tenant list",
-      "summary": "List all registered local tenants, their databases, and their state.",
+      "summary": "List your tenants, or every tenant of the instance with --all.",
       "usage": [
-        "alog tenant list"
+        "alog tenant list [--all] [--status \u003Cstatus\u003E]"
       ]
     },
     {
-      "name": "tenant remove",
-      "summary": "Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.",
+      "name": "tenant create",
+      "summary": "Create a shared tenant in the shared data database.",
       "usage": [
-        "alog tenant remove \u003Cname\u003E [--drop --yes]"
+        "alog tenant create \u003Cslug\u003E [--name \u003Cdisplay name\u003E] [--admin-email \u003Cemail-or-upn\u003E | --admin-object-id \u003Cguid\u003E | --admin-user-id \u003Cid\u003E]"
+      ]
+    },
+    {
+      "name": "tenant register",
+      "summary": "Register a tenant on a dedicated database that an operator created.",
+      "usage": [
+        "alog tenant register \u003Cslug\u003E [--name \u003Cdisplay name\u003E] [--database \u003Cname\u003E] [--admin-email \u003Cemail-or-upn\u003E | --admin-object-id \u003Cguid\u003E | --admin-user-id \u003Cid\u003E]"
+      ]
+    },
+    {
+      "name": "tenant archive",
+      "summary": "Archive a tenant. It blocks all access and keeps the data.",
+      "usage": [
+        "alog tenant archive \u003Ctenant\u003E"
+      ]
+    },
+    {
+      "name": "tenant reenable",
+      "summary": "Re-enable an archived tenant.",
+      "usage": [
+        "alog tenant reenable \u003Ctenant\u003E"
       ]
     },
     {
@@ -64,6 +82,42 @@
       "usage": [
         "alog tenant copy \u003Cproject\u003E --from \u003Ctenant\u003E --to \u003Ctenant\u003E [--dry-run] [--include-instructions] [--bind]",
         "alog tenant copy --all --from \u003Ctenant\u003E --to \u003Ctenant\u003E [--dry-run] [--include-instructions] [--bind]"
+      ]
+    },
+    {
+      "name": "member list",
+      "summary": "List the members and pre-assignments of a tenant.",
+      "usage": [
+        "alog member list [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "member add",
+      "summary": "Add a user to a tenant. A user who has not signed in yet is pre-assigned.",
+      "usage": [
+        "alog member add (--email \u003Cemail-or-upn\u003E | --object-id \u003Cguid\u003E | --user-id \u003Cid\u003E) --role \u003Crole\u003E [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "member role",
+      "summary": "Change the role of a member of a tenant.",
+      "usage": [
+        "alog member role \u003Cuser-id\u003E --role \u003Crole\u003E [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "member remove",
+      "summary": "Remove a member or a pre-assignment from a tenant.",
+      "usage": [
+        "alog member remove \u003Cuser-id\u003E [--tenant \u003Ctenant\u003E]",
+        "alog member remove --preassignment \u003Cid\u003E [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "user list",
+      "summary": "List the users who have signed in to the service.",
+      "usage": [
+        "alog user list [--tenant \u003Ctenant\u003E]"
       ]
     },
     {
@@ -309,77 +363,6 @@
       ]
     },
     {
-      "name": "cloud tenant list",
-      "summary": "List your hosted tenants, or every tenant of the instance with --all.",
-      "usage": [
-        "alog cloud tenant list [--all] [--status \u003Cstatus\u003E]"
-      ]
-    },
-    {
-      "name": "cloud tenant create",
-      "summary": "Create a shared hosted tenant in the shared data database.",
-      "usage": [
-        "alog cloud tenant create \u003Cslug\u003E [--name \u003Cdisplay name\u003E] [--admin-email \u003Cemail-or-upn\u003E | --admin-object-id \u003Cguid\u003E | --admin-user-id \u003Cid\u003E]"
-      ]
-    },
-    {
-      "name": "cloud tenant register",
-      "summary": "Register a hosted tenant on a dedicated database that an operator created.",
-      "usage": [
-        "alog cloud tenant register \u003Cslug\u003E [--name \u003Cdisplay name\u003E] [--database \u003Cname\u003E] [--admin-email \u003Cemail-or-upn\u003E | --admin-object-id \u003Cguid\u003E | --admin-user-id \u003Cid\u003E]"
-      ]
-    },
-    {
-      "name": "cloud tenant archive",
-      "summary": "Archive a hosted tenant. It blocks all access and keeps the data.",
-      "usage": [
-        "alog cloud tenant archive \u003Ctenant\u003E"
-      ]
-    },
-    {
-      "name": "cloud tenant reenable",
-      "summary": "Re-enable an archived hosted tenant.",
-      "usage": [
-        "alog cloud tenant reenable \u003Ctenant\u003E"
-      ]
-    },
-    {
-      "name": "cloud member list",
-      "summary": "List the members and pre-assignments of a hosted tenant.",
-      "usage": [
-        "alog cloud member list [--tenant \u003Ctenant\u003E]"
-      ]
-    },
-    {
-      "name": "cloud member add",
-      "summary": "Add a user to a hosted tenant. A user who has not signed in yet is pre-assigned.",
-      "usage": [
-        "alog cloud member add (--email \u003Cemail-or-upn\u003E | --object-id \u003Cguid\u003E | --user-id \u003Cid\u003E) --role \u003Crole\u003E [--tenant \u003Ctenant\u003E]"
-      ]
-    },
-    {
-      "name": "cloud member role",
-      "summary": "Change the role of a member of a hosted tenant.",
-      "usage": [
-        "alog cloud member role \u003Cuser-id\u003E --role \u003Crole\u003E [--tenant \u003Ctenant\u003E]"
-      ]
-    },
-    {
-      "name": "cloud member remove",
-      "summary": "Remove a member or a pre-assignment from a hosted tenant.",
-      "usage": [
-        "alog cloud member remove \u003Cuser-id\u003E [--tenant \u003Ctenant\u003E]",
-        "alog cloud member remove --preassignment \u003Cid\u003E [--tenant \u003Ctenant\u003E]"
-      ]
-    },
-    {
-      "name": "cloud user list",
-      "summary": "List the users who have signed in to the hosted service.",
-      "usage": [
-        "alog cloud user list [--tenant \u003Ctenant\u003E]"
-      ]
-    },
-    {
       "name": "import-legacy",
       "summary": "Import the data of the old SQLite tool into the empty tenant of the active login.",
       "usage": [
@@ -496,7 +479,7 @@
     "Use \u0060alog tool --list\u0060 to list the MCP tools that read and write tracker records, and \u0060alog tool \u003Ctool\u003E --schema\u0060 for the input of one tool.",
     "Use \u0060alog tool resource_list \u0027{\u0022request\u0022:{\u0022requests\u0022:[{\u0022resource\u0022:\u0022context\u0022,\u0022view\u0022:\u0022directory\u0022}]}}\u0027\u0060 to read the current project\u0027s shared glossary plus initiative-scoped discovery.",
     "Use \u0060alog current-tenant --json\u0060 to see which workspace-derived tenant the CLI will use by default.",
-    "Use \u0060alog tenant list --json\u0060 to inspect all registered local tenants, their databases, and their state.",
+    "Use \u0060alog tenant list --json\u0060 to inspect accessible tenants on the active login (or \u0060--all\u0060 as an instance admin).",
     "Use \u0060alog tool tenant_rename \u0027{\u0022previousTenantId\u0022:\u0022\u003CtenantId\u003E\u0022,\u0022newTenantId\u0022:\u0022\u003CnewTenantId\u003E\u0022}\u0027\u0060 to normalize a tenant namespace without deleting and recreating it.",
     "Use \u0060alog tool body_backfill_inspect \u0027{}\u0027\u0060 to see which bodies a backfill would fill, then \u0060alog tool body_backfill\u0060 with the confirmation token to fill missing issue, PRD, and user story bodies from existing tracker metadata.",
     "Use \u0060alog tool resource_show \u0027{\u0022request\u0022:{\u0022requests\u0022:[{\u0022resource\u0022:\u0022context\u0022}]}}\u0027\u0060 to read only the shared glossary.",

@@ -45,7 +45,7 @@ internal static partial class SiteRoutes
 		("X-Content-Type-Options", "nosniff"),
 	];
 
-	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry, LocalTenantRouter? tenantRouter = null)
+	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
@@ -82,27 +82,7 @@ internal static partial class SiteRoutes
 			IResult result;
 			try
 			{
-				if (tenantRouter is not null)
-				{
-					var registeredTenants = new JsonArray();
-					foreach (var status in tenantRouter.GetTenantStatuses())
-					{
-						registeredTenants.Add(new JsonObject
-						{
-							["id"] = status.Name,
-							["displayName"] = status.Name,
-						});
-					}
-
-					result = Json(new JsonObject
-					{
-						["availableTenants"] = registeredTenants,
-						["currentTenant"] = TenantRouteContext.Current,
-						["dbPath"] = "",
-						["localEditor"] = localEditor,
-					});
-				}
-				else if (identity.Tenant is { } hostedTenant)
+				if (identity.Tenant is { } hostedTenant)
 				{
 					result = Json(new JsonObject
 					{
@@ -143,17 +123,10 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			if (tenantRouter is not null && !tenantRouter.IsRegistered(TenantRouteContext.Current))
-			{
-				var message = new AgentLogbook.Core.LocalApi.UnknownLocalTenantException(TenantRouteContext.Current).Message;
-				await Results.Json(new { error = message }, statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(context);
-				return;
-			}
-
 			var isStillAllowed = context.Features.Get<TenantRoute>()?.IsStillAllowed;
 			var lifetime = context.RequestServices.GetService<IHostApplicationLifetime>();
 			using var stopped = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime?.ApplicationStopping ?? CancellationToken.None);
-			using var subscription = changeEvents.Subscribe(LocalTenantRouter.ScopeKey(tenantRouter, identity));
+			using var subscription = changeEvents.Subscribe(identity.TenantId);
 			ApplySecurityHeaders(context.Response);
 			context.Response.StatusCode = StatusCodes.Status200OK;
 			context.Response.ContentType = EventStreamContentType;
