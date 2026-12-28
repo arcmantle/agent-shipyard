@@ -194,7 +194,7 @@ public class OrchestrationRpcTests
 		stores.Orchestration
 			.Returns("GetRunAsync", SampleRun)
 			.Returns("ListRunsAsync", new[] { SampleRun });
-		var readerAuth = new FixedAuth(new ApiIdentity("tenant-1", "reader-user", Roles: [RpcMethodAccess.ReaderRole]));
+		var readerAuth = new FixedAuth(new ApiIdentity("tenant-1", "reader-user", Role: AgentLogbook.Storage.ControlDatabase.TenantRole.Reader));
 		await using var host = await TestApi.StartAsync(stores, auth: readerAuth);
 
 		var shown = await TestApi.ResultAsync(host, OrchestrationRpc.GetRunMethod, new { runId = "ORUN_1" });
@@ -204,8 +204,8 @@ public class OrchestrationRpcTests
 
 		await Assert.That(shown.GetProperty("reference").GetString()).IsEqualTo("ORUN_1");
 		await Assert.That(listed.GetArrayLength()).IsEqualTo(1);
-		await Assert.That(startDenied.GetProperty("error").GetProperty("message").GetString()).Contains(RpcMethodAccess.WriterRole);
-		await Assert.That(stopDenied.GetProperty("error").GetProperty("message").GetString()).Contains(RpcMethodAccess.WriterRole);
+		await Assert.That(startDenied.GetProperty("error").GetProperty("message").GetString()).Contains("writer role");
+		await Assert.That(stopDenied.GetProperty("error").GetProperty("message").GetString()).Contains("writer role");
 	}
 
 	private sealed class FixedAuth(ApiIdentity identity) : IAuthProvider

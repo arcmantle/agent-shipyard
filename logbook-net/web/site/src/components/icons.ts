@@ -176,6 +176,7 @@ const LOGBOOK_ICONS = {
 	collapsePane: ChevronsLeft,
 	expandPane: ChevronsRight,
 	switchTenant: ArrowUpDown,
+	tenants: UserCog,
 	signOut: LogOut,
 	back: ArrowLeft,
 	openExternal: ArrowUpRight,

@@ -14,6 +14,8 @@ public static class MigrationRpc
 	public const string RestoreProjectBundleMethod = "restoreProjectBundle";
 	public const string CopyMigrationBundleMethod = "copyMigrationBundle";
 	public const string CountMigrationRecordsMethod = "countMigrationRecords";
+	/// <summary>Asks whether an import of a whole-tenant bundle would find the tenant empty. It only reads.</summary>
+	public const string CheckMigrationTargetMethod = "checkMigrationTarget";
 	public const string ExportTenantContentMethod = "exportTenantContent";
 	public const string CheckTenantContentMethod = "checkTenantContent";
 	public const string RestoreTenantContentMethod = "restoreTenantContent";
@@ -97,6 +99,9 @@ public sealed record MigrationBundle(
 
 /// <summary>The request of <see cref="MigrationRpc.ImportMigrationBundleMethod"/> and <see cref="MigrationRpc.RestoreProjectBundleMethod"/>.</summary>
 public sealed record MigrationBundleRequest(MigrationBundle? Bundle);
+
+/// <summary>The answer of <see cref="MigrationRpc.CheckMigrationTargetMethod"/>. <paramref name="Empty"/> is false when the import would refuse the tenant.</summary>
+public sealed record MigrationTargetCheck(bool Empty);
 
 /// <summary>The record counts of each migrated feature. A migration compares the counts of the source and of the destination.</summary>
 public sealed record MigrationRecordCounts(

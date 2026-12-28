@@ -51,10 +51,40 @@ curl -X POST "$URL/rpc" \
 Rules:
 
 - The header `x-agent-logbook-project-identity` carries the project identity. The header `x-agent-logbook-workspace-root` carries the workspace root.
-- The tenant comes from the login. The body cannot set it.
-- A request without a valid login gets HTTP 401. A body that is not a JSON-RPC request gets HTTP 400. All other answers are HTTP 200 with `result` or `error`.
+- The header `x-agent-logbook-tenant` names the tenant of the request. See [Tenants](#tenants).
+- A request without a valid login gets HTTP 401. A body that is not a JSON-RPC request gets HTTP 400. A request for a tenant that the login cannot use is refused before the method runs. All other answers are HTTP 200 with `result` or `error`.
 - An unknown method gives `{"error":{"code":-32601,"message":"Method not found: <method>"}}`. Other failures use code `-32000`.
 - The largest request body is 50 MiB.
+
+## Tenants
+
+A request names its tenant in the header `x-agent-logbook-tenant`. `GET /events` can use the query parameter `tenant`, because `EventSource` sends no headers.
+
+- On the Local API host, the value is the name of a registered local tenant.
+- On the production host, the value is the slug or ID of a hosted tenant. Without it, the request acts in the personal tenant of the user. The control database decides for each request if the user is a member and which role the user has: `reader`, `writer`, or `admin`. A method that needs a higher role is refused with a message that names the role.
+
+The production host answers these errors before the request runs:
+
+| Status | Cause |
+| --- | --- |
+| 403 | The tenant does not exist, is archived, or the user is not a member. The answer does not say which. |
+| 503 | The control database or the dedicated database of the tenant is not available. |
+
+### Tenant and member management
+
+Only a production host has these methods and routes. See [auth.md](auth.md#hosted-tenants-and-roles) for the rules and the CLI commands.
+
+| RPC method | Site route | Who can call it |
+| --- | --- | --- |
+| `listAccessibleTenants` | `GET /api/tenants` | Each user |
+| `listInstanceTenants` | `GET /api/tenants/instance` | Instance admin |
+| `createSharedTenant` | `POST /api/tenants/create` | Instance admin |
+| `registerDedicatedTenant` | `POST /api/tenants/register-dedicated` | Instance admin |
+| `archiveTenant`, `reenableTenant` | `POST /api/tenants/archive`, `POST /api/tenants/reenable` | Instance admin |
+| `listKnownUsers`, `listTenantMembers` | `GET /api/tenants/users`, `GET /api/tenants/members` | Tenant admin |
+| `addTenantMember`, `setTenantMemberRole`, `removeTenantMember`, `removeTenantPreassignment` | `POST /api/tenants/members/add`, `.../role`, `.../remove`, `POST /api/tenants/preassignments/remove` | Tenant admin |
+
+The member methods act on the tenant in the parameter `tenant` (on a `GET` route, the query parameter `target`), else on the tenant of the request. On the site routes, a refused role is HTTP 403 and a refused operation is HTTP 422. There is no method that deletes a tenant: an operator does that on the server. See [database.md](database.md#delete-a-tenant).
 
 ## Web site routes
 
@@ -105,6 +135,19 @@ Only the Local API host has these endpoints. A deployment does not have them. Th
 
 ## Production host
 
-The production host is `AgentLogbook.ProductionApi`. It runs in a container image (`ghcr.io/arcmantle/logbook-api`) and listens on port 8080. It serves plain HTTP, so a platform ingress or a reverse proxy gives it HTTPS. It reads these settings: `DATABASE_URL`, `DATABASE_MANAGED_IDENTITY_CLIENT_ID` or `DATABASE_PASSWORD`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `DATABASE_SETUP_CONFIG`, `HOST`, `PORT`, and `SHUTDOWN_TIMEOUT_MS`. The password mode setup also reads `DATABASE_SETUP_PASSWORD` and `DATABASE_MIGRATION_PASSWORD`. With the argument `--setup-only`, it runs the database setup and ends without a listener. See [database.md](database.md#database-login-modes). Each request needs an Entra ID bearer token. See [auth.md](auth.md).
+The production host is `AgentLogbook.ProductionApi`. It runs in a container image (`ghcr.io/arcmantle/logbook-api`) and listens on port 8080. It serves plain HTTP, so a platform ingress or a reverse proxy gives it HTTPS.
 
-To deploy it to Azure Container Apps or to your own Incus server, see [the Terraform guide](../../infra/terraform/README.md).
+It reads these settings:
+
+- `CONTROL_DATABASE_URL`: the control database (users, tenants, memberships, roles).
+- `DATABASE_URL`: the shared data database. It has the same host, port, and user as the control database URL.
+- `DATABASE_MANAGED_IDENTITY_CLIENT_ID` or `DATABASE_PASSWORD`.
+- `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`.
+- `DATABASE_SETUP_CONFIG` (setup and `tenant` command only). The password mode setup also reads `DATABASE_SETUP_PASSWORD` and `DATABASE_MIGRATION_PASSWORD`.
+- `HOST`, `PORT`, `SHUTDOWN_TIMEOUT_MS`.
+
+With the argument `--setup-only`, it runs the database setup of all databases and ends without a listener. With the arguments `tenant create-dedicated ...` or `tenant purge ...`, it runs that operator command and ends without a listener. See [database.md](database.md#production-databases).
+
+Each request needs an Entra ID bearer token. See [auth.md](auth.md). Its discovery document has `auth.provider` `entra` with the tenant ID and client ID. `/health/ready` checks the control database, the shared data database, and the restrictions of the database role of the API.
+
+To deploy it to your own Incus server, see [the Terraform guide](../../infra/terraform/README.md#run-logbook-on-an-incus-server). The Azure Container Apps module does not set `CONTROL_DATABASE_URL` yet.

@@ -80,7 +80,8 @@ internal sealed class PasswordPrincipalRegistrar(DatabaseSetupConfiguration setu
 }
 
 /// <summary>
-/// The role and database contract of the isolated <c>agent_logbook</c> database, as the setup identity applies it at every start:
+/// The role contract of one database of the deployment (the control database, the shared data database or a dedicated tenant database), as
+/// the setup identity applies it at every setup:
 /// the schema-owner role without login, the runtime and migration login roles without any special right, the migration role allowed to act
 /// as the owner and not to pass that on, connection to this database for the runtime and migration roles only, and the <c>public</c> schema
 /// owned by the owner role with no creation right for others. The grants on the tables belong to <see cref="AgentLogbook.Storage.Postgres.PostgresSchemaInitializer"/>,

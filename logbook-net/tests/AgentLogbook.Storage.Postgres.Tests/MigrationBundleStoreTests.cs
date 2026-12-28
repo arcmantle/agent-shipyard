@@ -517,6 +517,45 @@ public class MigrationBundleStoreTests
 	}
 
 	[Test]
+	public async Task The_target_check_gives_the_answer_of_the_import_and_writes_nothing()
+	{
+		await using var runtime = await StartAsync();
+		await using var cloud = await StartAsync();
+		await FillSourceAsync(runtime);
+		var bundle = await OverTheWireAsync(runtime);
+		var themes = new PostgresThemeStore(cloud);
+		string Owner(string tenant) => TenantContent.ThemeOwnerId(tenant, CloudUser);
+
+		// The seeded records and system theme rows of a new tenant. A client cannot tell them from the three tenants below by their counts.
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.InitializeAsync(cloud, Target, null);
+		await themes.EnsureSeededAsync(Owner(Target));
+		await themes.CreateThemeAsync(Owner("themed-tenant"), new ThemeUpsertInput("Night", "dark", [], "none", null, null, 0.5, 4, 0.9, 8));
+		await themes.CreateCanvasScriptAsync(Owner("scripted-tenant"), new CanvasScriptUpsertInput("Waves", "Mine.", "export default () => {};\n"));
+		await AgentLogbook.Storage.Postgres.Workspaces.WorkspaceInitializer.CreateProjectAsync(cloud, "project-tenant", "Restored");
+		await EntityStore.UpsertContextAsync(cloud, "context-tenant", null, Actor, new UpsertContextRequest(null, "Language", "Cloud terms.", null, null, null));
+
+		foreach (var (tenant, empty) in new[] { ("themed-tenant", false), ("scripted-tenant", false), ("project-tenant", false), ("context-tenant", false), (Target, true) })
+		{
+			var before = await MigrationBundleStore.CountAsync(cloud, tenant, CloudUser);
+
+			var check = await MigrationBundleStore.CheckTargetAsync(cloud, tenant, CloudUser);
+
+			await Assert.That(check.Empty).IsEqualTo(empty);
+			await Assert.That(await MigrationBundleStore.CountAsync(cloud, tenant, CloudUser)).IsEqualTo(before);
+			var import = async () => await MigrationBundleStore.ImportAsync(cloud, tenant, bundle, CloudUser);
+			if (empty)
+			{
+				await import();
+				await Assert.That((await MigrationBundleStore.CheckTargetAsync(cloud, tenant, CloudUser)).Empty).IsFalse();
+			}
+			else
+			{
+				await Assert.That((await Assert.ThrowsAsync<SynchronizeException>(import))!.Message).IsEqualTo("The migration target already contains records. Migrate only into an empty tenant.");
+			}
+		}
+	}
+
+	[Test]
 	public async Task A_tenant_migration_keeps_the_seeded_theme_rows_when_the_source_has_none_and_refuses_a_target_with_groups_or_theme_rows()
 	{
 		await using var runtime = await StartAsync();

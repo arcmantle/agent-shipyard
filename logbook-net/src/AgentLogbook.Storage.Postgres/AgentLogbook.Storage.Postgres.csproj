@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Schema/007-project-groups.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.007-project-groups.sql" />
     <EmbeddedResource Include="Schema/008-project-group-custom-icons.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.008-project-group-custom-icons.sql" />
     <EmbeddedResource Include="Schema/009-nested-project-groups.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.009-nested-project-groups.sql" />
+    <EmbeddedResource Include="ControlDatabase/control-baseline.sql" LogicalName="AgentLogbook.Storage.Postgres.ControlDatabase.control-baseline.sql" />
     <InternalsVisibleTo Include="AgentLogbook.Storage.Postgres.Tests" />
     <InternalsVisibleTo Include="AgentLogbook.ProductionApi.Tests" />
   </ItemGroup>

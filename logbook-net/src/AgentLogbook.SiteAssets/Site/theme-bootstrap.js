@@ -1,3 +1,19 @@
+(function () {
+	try {
+		var tenant = new URLSearchParams(location.hash.slice(1)).get("tenant") || new URLSearchParams(location.search).get("tenant");
+		var expected = tenant ? [tenant] : [];
+		for (var i = 0; !tenant && i < localStorage.length; i++) {
+			var key = localStorage.key(i);
+			if (key.indexOf("agent-logbook-selected-tenant") === 0) expected.push(localStorage.getItem(key));
+		}
+		var cached = JSON.parse(localStorage.getItem("theme-studio.activeTheme.v1"));
+		if (cached && expected.some(function (id) { return id !== cached.tenantId; })) {
+			window.__THEME_STUDIO_BOOTSTRAP__ = { cacheStorageKey: "theme-studio.none" };
+		}
+	} catch (_error) {
+		// Storage that can not be read has no cached theme.
+	}
+})();
 /* Synchronous pre-paint theme bootstrap. Runs before first paint to avoid light-to-dark flash. */
 (function () {
 	var scriptEl = typeof document !== "undefined" ? document.currentScript : null;

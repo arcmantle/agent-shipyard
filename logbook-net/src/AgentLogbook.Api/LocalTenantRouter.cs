@@ -1,11 +1,10 @@
+using AgentLogbook.Api.Tenants;
 using AgentLogbook.Core.LocalApi;
-using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Instructions;
 using AgentLogbook.Storage;
 using AgentLogbook.Storage.Postgres;
 using AgentLogbook.Storage.Postgres.Instructions;
-using Arcmantle.ThemeStudio;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
 
@@ -24,13 +23,9 @@ internal sealed class LocalTenantOperationException(int statusCode, string messa
 /// Only <c>default</c> opens at host start; every other registered tenant opens on its first request and
 /// remembers whether it opened or failed so one broken database fails only its own tenant's requests.
 /// </summary>
-internal sealed class LocalTenantRouter : IAsyncDisposable
+internal sealed class LocalTenantRouter : ITenantRouter, IAsyncDisposable
 {
-	private sealed record OpenedTenant(
-		NpgsqlDataSource DataSource,
-		ILogbookStores Stores,
-		IDirectQueryStore DirectQueryStore,
-		IThemeStore ThemeStore);
+	private sealed record OpenedTenant(NpgsqlDataSource DataSource, TenantDatabase Database);
 
 	private sealed class TenantSlot(LocalTenantEntry entry)
 	{
@@ -111,9 +106,10 @@ internal sealed class LocalTenantRouter : IAsyncDisposable
 		DefaultDataSource = defaultDataSource;
 		this.orderedSlots = orderedSlots;
 		this.slotsByName = slotsByName;
-		Stores = new RoutingLogbookStores(name => ResolveOpened(name).Stores);
-		DirectQueryStore = new RoutingDirectQueryStore(name => ResolveOpened(name).DirectQueryStore);
-		ThemeStore = new RoutingThemeStore(name => ResolveOpened(name).ThemeStore);
+		var routed = new TenantRoutedStores(name => ResolveOpened(name).Database);
+		Stores = routed.Stores;
+		DirectQueryStore = routed.DirectQueryStore;
+		ThemeStore = routed.ThemeStore;
 	}
 
 	public LocalTenantRegistry Registry
@@ -394,34 +390,36 @@ internal sealed class LocalTenantRouter : IAsyncDisposable
 
 	/// <summary>
 	/// Returns the key for live events and in-memory caches: the registered tenant name when multi-tenant
-	/// routing is active, or <see cref="Auth.ApiIdentity.TenantId"/> on single-database hosts.
+	/// routing is active, or <see cref="Auth.ApiIdentity.TenantId"/> on other hosts.
 	/// </summary>
 	public static string ScopeKey(LocalTenantRouter? router, Auth.ApiIdentity identity) =>
 		router is not null ? TenantRouteContext.Current : identity.TenantId;
 
 	/// <summary>
-	/// Reads <see cref="RpcWire.TenantHeader"/> from <paramref name="request"/>. Absence means <c>default</c>;
-	/// a present blank or multi-valued header returns an unregistered value and never falls back to <c>default</c>.
-	/// When <paramref name="allowQueryFallback"/> is true (for <c>EventSource</c> on <c>/events</c>, which cannot send
-	/// custom headers), an absent header may fall back to the <c>tenant</c> query parameter with the same strict validation.
+	/// The tenant is the registered name in the tenant header. Absence means <c>default</c>, and an unregistered name never
+	/// falls back to it. <c>/rpc</c> is not rejected here: its endpoint answers an unknown or broken tenant as a JSON-RPC error.
 	/// </summary>
-	public static string ReadRequestTenantName(HttpRequest request, bool allowQueryFallback = false)
+	public async ValueTask<TenantDecision> RouteAsync(HttpContext context, TenantPath path, Auth.IAuthProvider login)
 	{
-		if (request.Headers.TryGetValue(RpcWire.TenantHeader, out var values))
+		var tenantName = TenantRequest.ReadTenant(context.Request, path) ?? LocalTenantRegistry.DefaultTenantName;
+		if (path is TenantPath.Events or TenantPath.Site or TenantPath.DirectQuery)
 		{
-			return values.Count == 1 && !string.IsNullOrWhiteSpace(values[0])
-				? values[0]!.Trim()
-				: string.Empty;
+			if (!IsRegistered(tenantName))
+			{
+				return TenantDecision.Reject(StatusCodes.Status400BadRequest, new UnknownLocalTenantException(tenantName).Message);
+			}
+
+			try
+			{
+				await EnsureReadyAsync(tenantName, context.RequestAborted);
+			}
+			catch (LocalTenantUnavailableException exception)
+			{
+				return TenantDecision.Reject(StatusCodes.Status503ServiceUnavailable, exception.Message);
+			}
 		}
 
-		if (allowQueryFallback && request.Query.TryGetValue("tenant", out var queryValues))
-		{
-			return queryValues.Count == 1 && !string.IsNullOrWhiteSpace(queryValues[0])
-				? queryValues[0]!.Trim()
-				: string.Empty;
-		}
-
-		return LocalTenantRegistry.DefaultTenantName;
+		return TenantDecision.To(new TenantRoute(tenantName, await login.AuthenticateAsync(context)));
 	}
 
 	/// <summary>
@@ -585,11 +583,7 @@ internal sealed class LocalTenantRouter : IAsyncDisposable
 				await InstructionDefaultsStore.RemoveUnusedDevelopmentReleasesAsync(dataSource, toolVersion, cancellationToken);
 			}
 
-			return new OpenedTenant(
-				dataSource,
-				new PostgresLogbookStores(dataSource),
-				new PostgresDirectQueryStore(dataSource),
-				new PostgresThemeStore(dataSource));
+			return new OpenedTenant(dataSource, TenantDatabase.On(dataSource));
 		}
 		catch
 		{

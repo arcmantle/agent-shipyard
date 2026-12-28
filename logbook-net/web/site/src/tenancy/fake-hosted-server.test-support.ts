@@ -1,0 +1,268 @@
+import { vi } from "vitest";
+
+import { TENANT_HEADER_NAME } from "./tenant-header.js";
+
+// An in-memory hosted site. It applies the router rule of the production host: a request that names no tenant uses the
+// personal tenant, and a tenant that is archived or not a membership of the caller answers HTTP 403.
+
+export type FakeUser = { id: string; objectId: string; displayName: string; email: string; upn: string };
+
+export type FakeTenant = {
+	id: string;
+	slug: string;
+	displayName: string;
+	kind: "personal" | "shared";
+	status: "active" | "archived";
+	members: Array<{ userId: string; role: string }>;
+	preassignments: Array<{ id: string; emailOrUpn: string | null; objectId: string | null; role: string }>;
+	/** The accent color of the active theme of the tenant. */
+	accent?: string;
+	backgroundImageUrl?: string;
+};
+
+export type FakeCall = { method: string; path: string; query: URLSearchParams; tenant: string | null; body: Record<string, unknown> | null };
+
+export const ADA: FakeUser = { id: "u-ada", objectId: "0ada0000-0000-4000-8000-000000000001", displayName: "Ada", email: "ada@example.com", upn: "ada@example.com" };
+export const BOB: FakeUser = { id: "u-bob", objectId: "0b0b0000-0000-4000-8000-000000000002", displayName: "Bob", email: "bob@example.com", upn: "bob@example.com" };
+export const CY: FakeUser = { id: "u-cy", objectId: "0c1c0000-0000-4000-8000-000000000003", displayName: "Cy", email: "cy@example.com", upn: "cy@example.com" };
+
+/** <paramref name="role"/> is the role of the signed-in user, Ada. Null when she is not a member. */
+export function fakeTenant(id: string, displayName: string, role: string | null, options: Partial<FakeTenant> = {}): FakeTenant {
+	return {
+		id,
+		slug: id.replace("t-", ""),
+		displayName,
+		kind: "shared",
+		status: "active",
+		members: role ? [{ userId: ADA.id, role }] : [],
+		preassignments: [],
+		...options
+	};
+}
+
+export function createFakeHostedServer() {
+	const server = {
+		isInstanceAdmin: false,
+		/** The ID of a tenant whose database does not answer. */
+		unavailable: null as string | null,
+		users: [ADA, BOB, CY],
+		tenants: [
+			fakeTenant("t-ada", "Ada personal", "admin", { kind: "personal", accent: "#111111" }),
+			fakeTenant("t-team", "Team", "writer", { accent: "#222222", backgroundImageUrl: "/api/themes/backgrounds/bg-team" })
+		],
+		calls: [] as FakeCall[],
+		/** The project groups that a test creates, each in the tenant of the request. */
+		groups: [] as Array<{ id: string; tenantId: string; name: string }>,
+		callsTo(path: string) {
+			return server.calls.filter((call) => call.path === path);
+		},
+		tenant(id: string) {
+			return server.tenants.find((tenant) => tenant.id === id || tenant.slug === id)!;
+		},
+		fetch: vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+			const url = new URL(String(input), "http://localhost/");
+			const call: FakeCall = {
+				method: init?.method ?? "GET",
+				path: url.pathname,
+				query: url.searchParams,
+				tenant: new Headers(init?.headers).get(TENANT_HEADER_NAME),
+				body: typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : null
+			};
+			server.calls.push(call);
+			return route(call);
+		})
+	};
+
+	const roleIn = (tenant: FakeTenant | undefined) => tenant?.status === "active" ? tenant.members.find((member) => member.userId === ADA.id)?.role : undefined;
+	const accessible = (tenant: FakeTenant) => ({ id: tenant.id, slug: tenant.slug, displayName: tenant.displayName, kind: tenant.kind, role: roleIn(tenant)! });
+	const hosted = (tenant: FakeTenant) => ({ id: tenant.id, slug: tenant.slug, displayName: tenant.displayName, kind: tenant.kind, status: tenant.status, dedicatedDatabase: null });
+	const error = (status: number, message: string) => Response.json({ error: message }, { status });
+	const user = (id: unknown) => server.users.find((candidate) => candidate.id === id)!;
+
+	function route(call: FakeCall): Response {
+		const personal = server.tenants.find((tenant) => tenant.kind === "personal")!;
+		if (call.path === "/api/tenants" && call.method === "GET" && call.tenant === null) {
+			return Response.json({
+				tenants: server.tenants.filter(roleIn).map(accessible),
+				currentTenantId: roleIn(personal) ? personal.id : "",
+				personalTenantId: personal.id,
+				userId: ADA.id,
+				isInstanceAdmin: server.isInstanceAdmin
+			});
+		}
+		const current = call.tenant === null ? personal : server.tenant(call.tenant);
+		if (!current || !roleIn(current)) {
+			return error(403, "The tenant does not exist, or you do not have access to it.");
+		}
+
+		if (current.id === server.unavailable) {
+			return error(503, "The database of the tenant is not available.");
+		}
+
+		if (call.path === "/api/tenants") {
+			return Response.json({
+				tenants: server.tenants.filter(roleIn).map(accessible),
+				currentTenantId: current.id,
+				personalTenantId: personal.id,
+				userId: ADA.id,
+				isInstanceAdmin: server.isInstanceAdmin
+			});
+		}
+		const theme = {
+			id: `theme-${current.slug}`,
+			name: `${current.displayName} theme`,
+			slug: current.slug,
+			baseMode: "dark",
+			isSystem: false,
+			isActive: true,
+			tokens: current.accent ? { "--accent": current.accent } : {},
+			backgroundMode: current.backgroundImageUrl ? "image" : "none",
+			backgroundImageUrl: current.backgroundImageUrl ?? null
+		};
+		if (call.path === "/api/themes/active") {
+			return Response.json(theme);
+		}
+		if (call.path === "/api/themes") {
+			return Response.json(call.method === "GET" ? [theme] : theme);
+		}
+		if (call.path === "/api/themes/backgrounds" || call.path === "/api/themes/scripts") {
+			return Response.json([]);
+		}
+		if (/^\/api\/themes\/theme-[^/]+(\/activate)?$/.test(call.path)) {
+			return call.method === "DELETE" ? new Response(null, { status: 204 }) : Response.json(theme);
+		}
+		if (call.path === "/api/projects") {
+			const project = { id: `PROJ-${current.slug}`, kind: "project", reference: `PROJ-${current.slug}`, title: `${current.displayName} project`, status: "active" };
+			return Response.json({
+				kind: "available",
+				projects: [{ project, epicCount: 0, initiativeCount: 0, completedInitiativeCount: 0, groupId: `group-${current.slug}` }],
+				groups: [{ id: `group-${current.slug}`, name: `${current.displayName} group`, projectIds: [project.id], sortOrder: 0, customIconHash: "hash" }]
+			});
+		}
+		if (call.path === "/api/project-summary") {
+			return Response.json({
+				kind: "available",
+				projectId: call.query.get("project"),
+				initiatives: [],
+				epics: [],
+				shared: { context: { exists: false, key: "shared", scopeKind: "default", scopeLabel: "Shared", summary: "", title: "Shared Context" }, terms: [] },
+				users: []
+			});
+		}
+		if (call.path === "/api/project-groups/create") {
+			const group = { id: `new-${server.groups.length + 1}`, tenantId: current.id, name: String(call.body?.name) };
+			server.groups.push(group);
+			return Response.json({ result: { id: group.id, name: group.name, projectIds: [], sortOrder: 0 } });
+		}
+		const icon = /^\/api\/project-groups\/([^/]+)\/icon$/.exec(call.path);
+		if (icon) {
+			const group = server.groups.find((candidate) => candidate.id === icon[1] && candidate.tenantId === current.id);
+			return group ? Response.json({ result: { id: group.id, name: group.name, projectIds: [], sortOrder: 0 } }) : error(404, "The project group does not exist.");
+		}
+		if (call.path === "/api/tenants/instance") {
+			return server.isInstanceAdmin ? Response.json(server.tenants.map(hosted)) : error(403, "This operation requires the instance admin role.");
+		}
+		if (call.path.startsWith("/api/tenants/")) {
+			return manage(call, current, personal);
+		}
+		return Response.json({ kind: "unavailable" });
+	}
+
+	function manage(call: FakeCall, current: FakeTenant, personal: FakeTenant): Response {
+		const body = call.body ?? {};
+		const action = call.path.slice("/api/tenants/".length);
+		if (action === "create" || action === "archive" || action === "reenable") {
+			if (!server.isInstanceAdmin) {
+				return error(403, "This operation requires the instance admin role.");
+			}
+			if (action === "create") {
+				const tenant = fakeTenant(`t-${String(body.slug)}`, String(body.displayName), body.firstAdmin ? null : "admin");
+				if (server.tenant(tenant.slug)) {
+					return error(422, `The slug '${tenant.slug}' is in use.`);
+				}
+				server.tenants.push(tenant);
+				return Response.json(hosted(tenant));
+			}
+			const tenant = server.tenant(String(body.tenant));
+			if (tenant === personal) {
+				return error(422, "You cannot archive your own personal tenant.");
+			}
+			tenant.status = action === "archive" ? "archived" : "active";
+			return Response.json(hosted(tenant));
+		}
+
+		const named = call.method === "GET" ? call.query.get("target") : body.tenant;
+		const target = typeof named === "string" ? server.tenant(named) : current;
+		if (action === "users") {
+			if (server.isInstanceAdmin) {
+				return Response.json(server.users);
+			}
+			if (roleIn(target) !== "admin") {
+				return error(403, "This operation requires the admin role in the tenant.");
+			}
+			if (target.kind !== "shared") {
+				return error(403, "Listing known users requires the instance admin role or the admin role in a shared tenant.");
+			}
+			return Response.json(server.users);
+		}
+		const isTenantAdmin = roleIn(target) === "admin";
+		const isInstanceRepair = server.isInstanceAdmin && target?.status === "active" && target.kind === "shared";
+		if (action === "members") {
+			if (!isTenantAdmin && !isInstanceRepair) {
+				return error(403, "This operation requires the admin role in the tenant.");
+			}
+			const tenantInfo = roleIn(target)
+				? accessible(target)
+				: { id: target.id, slug: target.slug, displayName: target.displayName, kind: target.kind, role: "admin" };
+			return Response.json({
+				tenant: tenantInfo,
+				members: target.members.map((member) => ({ user: user(member.userId), role: member.role })),
+				preassignments: target.preassignments
+			});
+		}
+		if (action === "members/add") {
+			if (!isTenantAdmin && !isInstanceRepair) {
+				return error(403, "This operation requires the admin role in the tenant.");
+			}
+			const selector = body.member as { userId?: string; emailOrUpn?: string; objectId?: string };
+			const role = String(body.role);
+			if (selector.userId) {
+				target.members.push({ userId: selector.userId, role });
+				return Response.json({ member: { user: user(selector.userId), role }, preassignment: null });
+			}
+			const preassignment = { id: `pre-${target.preassignments.length + 1}`, emailOrUpn: selector.emailOrUpn ?? null, objectId: selector.objectId ?? null, role };
+			target.preassignments.push(preassignment);
+			return Response.json({ member: null, preassignment });
+		}
+		if (action === "preassignments/remove") {
+			if (!isTenantAdmin) {
+				return error(403, "This operation requires the admin role in the tenant.");
+			}
+			target.preassignments = target.preassignments.filter((preassignment) => preassignment.id !== body.preassignmentId);
+			return Response.json({ removed: true });
+		}
+
+		if (action === "members/role") {
+			if (!isTenantAdmin && !isInstanceRepair) {
+				return error(403, "This operation requires the admin role in the tenant.");
+			}
+			const admins = target.members.filter((member) => member.role === "admin");
+			if (admins.length === 1 && admins[0]!.userId === body.userId && body.role !== "admin") {
+				return error(422, "A tenant needs at least one admin. Give another member the admin role first.");
+			}
+			target.members.find((member) => member.userId === body.userId)!.role = String(body.role);
+			return Response.json({ tenantId: target.id, userId: body.userId, role: body.role });
+		}
+		if (!isTenantAdmin) {
+			return error(403, "This operation requires the admin role in the tenant.");
+		}
+		const admins = target.members.filter((member) => member.role === "admin");
+		if (admins.length === 1 && admins[0]!.userId === body.userId) {
+			return error(422, "A tenant needs at least one admin. Give another member the admin role first.");
+		}
+		target.members = target.members.filter((member) => member.userId !== body.userId);
+		return Response.json({ removed: true });
+	}
+
+	return server;
+}

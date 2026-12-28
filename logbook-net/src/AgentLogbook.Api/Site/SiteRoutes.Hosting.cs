@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Api.Rpc;
+using AgentLogbook.Api.Tenants;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.SiteAssets;
 using Microsoft.AspNetCore.Builder;
@@ -76,7 +77,8 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			var localEditor = authProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is not null;
+			// The host registers the bridge only for the local login, so it is the sign of a local editor.
+			var localEditor = endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is not null;
 			IResult result;
 			try
 			{
@@ -96,6 +98,16 @@ internal static partial class SiteRoutes
 					{
 						["availableTenants"] = registeredTenants,
 						["currentTenant"] = TenantRouteContext.Current,
+						["dbPath"] = "",
+						["localEditor"] = localEditor,
+					});
+				}
+				else if (identity.Tenant is { } hostedTenant)
+				{
+					result = Json(new JsonObject
+					{
+						["availableTenants"] = new JsonArray(new JsonObject { ["id"] = identity.TenantId, ["displayName"] = hostedTenant.DisplayName }),
+						["currentTenant"] = identity.TenantId,
 						["dbPath"] = "",
 						["localEditor"] = localEditor,
 					});
@@ -138,6 +150,7 @@ internal static partial class SiteRoutes
 				return;
 			}
 
+			var isStillAllowed = context.Features.Get<TenantRoute>()?.IsStillAllowed;
 			var lifetime = context.RequestServices.GetService<IHostApplicationLifetime>();
 			using var stopped = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime?.ApplicationStopping ?? CancellationToken.None);
 			using var subscription = changeEvents.Subscribe(LocalTenantRouter.ScopeKey(tenantRouter, identity));
@@ -152,6 +165,12 @@ internal static partial class SiteRoutes
 				await context.Response.Body.FlushAsync(stopped.Token);
 				await foreach (var payload in subscription.Reader.ReadAllAsync(stopped.Token))
 				{
+					// A user who lost the tenant gets no more of its events. The client connects again and is then refused.
+					if (isStillAllowed is not null && !await isStillAllowed(stopped.Token))
+					{
+						break;
+					}
+
 					await context.Response.WriteAsync($"data: {payload}\n\n", stopped.Token);
 					await context.Response.Body.FlushAsync(stopped.Token);
 				}

@@ -215,6 +215,19 @@ public class HttpStoreTests
 	}
 
 	[Test]
+	public async Task A_refused_request_names_the_reason_of_the_host()
+	{
+		await using var server = await RpcTestServer.StartAsync();
+		server.Answer = _ => (403, """{"error":"The tenant does not exist, or you do not have access to it."}""");
+		using var store = Store(server);
+
+		var exception = await Assert.That(async () => await store.CallAsync("createEntity")).Throws<HttpStoreStatusException>();
+
+		await Assert.That(exception!.StatusCode).IsEqualTo(403);
+		await Assert.That(exception.Message).IsEqualTo("HttpStore request to createEntity failed with HTTP 403: The tenant does not exist, or you do not have access to it.");
+	}
+
+	[Test]
 	public async Task A_body_that_is_not_a_json_rpc_response_is_a_protocol_error()
 	{
 		await using var server = await RpcTestServer.StartAsync();

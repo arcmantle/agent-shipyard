@@ -1,7 +1,9 @@
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Core.ShipyardData;
+using TUnit.Assertions.Enums;
 
 namespace AgentLogbook.Client.Tests;
 
@@ -72,6 +74,56 @@ public class WorkspaceStoreTests
 			var headers = server.Requests.Select(request => request.Headers[RpcWire.TenantHeader]).ToList();
 			await Assert.That(headers).IsEquivalentTo(["work", "work", "override", "work", "default", "work"]);
 			await Assert.That(server.Requests[^1].Headers[RpcWire.ProjectIdentityHeader]).IsEmpty();
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task OpenAsync_with_a_saved_login_sends_the_chosen_hosted_tenant_and_no_header_for_the_personal_tenant()
+	{
+		var root = Directory.CreateTempSubdirectory("ws-hosted-tenant-").FullName;
+		var home = Path.Combine(root, "home");
+		var boundFolder = Path.Combine(root, "bound");
+		var resetFolder = Path.Combine(root, "reset");
+		var unboundFolder = Path.Combine(root, "unbound");
+		foreach (var path in new[] { home, boundFolder, resetFolder, unboundFolder })
+		{
+			Directory.CreateDirectory(path);
+		}
+
+		try
+		{
+			await using var server = await RpcTestServer.StartAsync();
+			Func<string, string?> env = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
+			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
+			LocalTenantRegistry.Add(folder, new("team", "agent_logbook_team"));
+			var map = new ProjectMap(folder);
+			map.Add("bound-project", boundFolder, tenant: "team");
+			map.Add("reset-project", resetFolder, tenant: LocalTenantRegistry.DefaultTenantName);
+			map.Add("unbound-project", unboundFolder);
+			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
+			await logins.SaveAsync(new RemoteSavedLogin("cloud", server.Url.OriginalString, "tenant-1", "user-1", "Ada", "fake-token", "2099-01-01T00:00:00.000Z", null));
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+
+			foreach (var (workspace, tenant) in new (string, string?)[]
+			{
+				(boundFolder, null),
+				(boundFolder, "other"),
+				(boundFolder, LocalTenantRegistry.DefaultTenantName),
+				(resetFolder, null),
+				(unboundFolder, null),
+				(unboundFolder, "other"),
+			})
+			{
+				using var store = await WorkspaceStore.OpenAsync(workspace, env, projectIdentity: null, tenant, routing, CancellationToken.None);
+				await store.CallAsync("getEntityDetails");
+			}
+
+			var headers = server.Requests.Select(request => request.Headers.GetValueOrDefault(RpcWire.TenantHeader)).ToList();
+			await Assert.That(headers).IsEquivalentTo(["team", "other", null, null, null, "other"], CollectionOrdering.Matching);
 		}
 		finally
 		{

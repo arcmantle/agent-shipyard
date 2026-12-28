@@ -24,7 +24,7 @@ public class SavedLoginTests
 	private static RemoteSavedLogin Login(string name = "work", string expiresAt = "2099-01-01T00:00:00.000Z", EntraRefreshState? refresh = null) =>
 		new(name, "https://logbook.example.test", "tenant-1", "user-1", "Ada", Token, expiresAt, refresh);
 
-	private sealed class MemoryCredentials : ICredentialStore
+	internal sealed class MemoryCredentials : ICredentialStore
 	{
 		public Dictionary<string, string> Secrets { get; } = [];
 
@@ -44,7 +44,7 @@ public class SavedLoginTests
 		}
 	}
 
-	private sealed class FakeEntra(Func<EntraRefreshState, RefreshedEntraSession>? refresh = null) : IEntraSessionClient
+	internal sealed class FakeEntra(Func<EntraRefreshState, RefreshedEntraSession>? refresh = null) : IEntraSessionClient
 	{
 		public int Refreshes { get; private set; }
 

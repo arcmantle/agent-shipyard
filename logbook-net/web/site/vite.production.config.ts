@@ -1,10 +1,9 @@
-import { createPrePaintBootstrapScript } from "@arcmantle/theme-studio/bootstrap";
 import { defineConfig, type Plugin } from "vite";
 
+import { createTenantPrePaintScript } from "./src/tenancy/pre-paint-theme.js";
+
 function themeBootstrapPlugin(): Plugin {
-	const script = createPrePaintBootstrapScript({
-		legacyModeStorageKey: "agent-logbook-theme"
-	});
+	const script = createTenantPrePaintScript();
 
 	return {
 		name: "theme-studio-pre-paint-bootstrap",

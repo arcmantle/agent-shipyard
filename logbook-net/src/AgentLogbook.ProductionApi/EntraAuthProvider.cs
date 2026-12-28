@@ -11,13 +11,16 @@ namespace AgentLogbook.ProductionApi;
 /// <summary>
 /// Entra ID v2 bearer validation of the production host. A token must be signed by a key of the tenant, be issued by
 /// <c>https://login.microsoftonline.com/&lt;tenant&gt;/v2.0</c> for the audience <c>ENTRA_CLIENT_ID</c>, not be expired, carry the tenant in <c>tid</c>
-/// and a user in <c>oid</c>, and carry the delegated scope <c>access_as_user</c>. The app roles of the token become the roles of the identity;
-/// a token with no Logbook role can read only. The API tenant of the identity is the Entra tenant.
+/// and a user in <c>oid</c>, and carry the delegated scope <c>access_as_user</c>. The token proves who the user is. The only app role that
+/// counts is <see cref="InstanceAdminRole"/>. <see cref="Tenants.HostedTenantRouter"/> gives the identity its tenant and tenant role.
 /// </summary>
 internal sealed class EntraAuthProvider : IAuthProvider
 {
 	/// <summary>The delegated scope that the API app registration exposes.</summary>
 	public const string RequiredScope = "access_as_user";
+
+	/// <summary>The app role of an instance admin.</summary>
+	public const string InstanceAdminRole = "Logbook.Admin";
 
 	private static readonly string[] SigningAlgorithms = [SecurityAlgorithms.RsaSha256];
 
@@ -105,7 +108,34 @@ internal sealed class EntraAuthProvider : IAuthProvider
 			return null;
 		}
 
-		var roles = token.FindAll("roles").Select(claim => claim.Value).ToArray();
-		return new ApiIdentity(tenantId, user, token.FindFirst("name")?.Value, roles);
+		var roles = token.FindAll("roles").Select(claim => claim.Value);
+		return new ApiIdentity(
+			tenantId,
+			user,
+			token.FindFirst("name")?.Value,
+			Email: HasVerifiedEmail(token) ? token.FindFirst("email")?.Value : null,
+			Upn: token.FindFirst("upn")?.Value ?? token.FindFirst("preferred_username")?.Value,
+			IsInstanceAdmin: roles.Contains(InstanceAdminRole, StringComparer.Ordinal));
 	}
+
+	private static bool HasVerifiedEmail(ClaimsIdentity token)
+	{
+		var edov = token.FindFirst("xms_edov")?.Value;
+		var emailVerified = token.FindFirst("email_verified")?.Value;
+		if (edov is not null && !IsVerifiedFlag(edov))
+		{
+			return false;
+		}
+
+		if (emailVerified is not null && !IsVerifiedFlag(emailVerified))
+		{
+			return false;
+		}
+
+		return edov is not null || emailVerified is not null;
+	}
+
+	private static bool IsVerifiedFlag(string value) =>
+		string.Equals(value, "1", StringComparison.Ordinal)
+		|| string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 }

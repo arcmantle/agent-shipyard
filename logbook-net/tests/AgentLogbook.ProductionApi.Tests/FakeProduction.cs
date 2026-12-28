@@ -3,6 +3,7 @@ using System.Reflection;
 using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
 using AgentLogbook.Storage;
+using AgentLogbook.Storage.ControlDatabase;
 using Npgsql;
 
 namespace AgentLogbook.ProductionApi.Tests;
@@ -110,14 +111,30 @@ internal sealed class FakeDeployment
 
 	public TestSigning Signing { get; } = new();
 
+	/// <summary>The role that the fake control database gives every user in the one tenant.</summary>
+	public TenantRole Role { get; set; } = TenantRole.Admin;
+
 	/// <summary>The client that calls Asana. Null uses the real one, which no test with an Asana token may do.</summary>
 	public HttpClient? AsanaHttpClient { get; init; }
+
+	/// <summary>A control database with one tenant: every login is a member with <see cref="Role"/>.</summary>
+	private IControlStore ControlStore()
+	{
+		var tenant = new ControlTenant(Guid.Parse("66666666-6666-4666-8666-666666666666"), "team", "Team", TenantKind.Shared, TenantStatus.Active, null);
+		var userId = Guid.Parse("77777777-7777-4777-8777-777777777777");
+		return HandlerStore.Create<IControlStore>(new()
+		{
+			["SignInAsync"] = args => Task.FromResult(new SignInResult(new ControlUser(userId, ((SignInIdentity)args[0]!).ObjectId, null, null, null), tenant)),
+			["ResolveAccessAsync"] = _ => Task.FromResult<TenantAccess?>(new TenantAccess(tenant, Role)),
+		});
+	}
 
 	private static Dictionary<string, string?> Environment(params (string Name, string? Value)[] overrides)
 	{
 		var settings = new Dictionary<string, string?>
 		{
-			["DATABASE_URL"] = "postgres://runtime@127.0.0.1:1/agent_logbook?sslmode=verify-full",
+			["DATABASE_URL"] = "postgres://runtime@127.0.0.1:1/agent_logbook_data?sslmode=verify-full",
+			["CONTROL_DATABASE_URL"] = "postgres://runtime@127.0.0.1:1/agent_logbook_control?sslmode=verify-full",
 			["DATABASE_MANAGED_IDENTITY_CLIENT_ID"] = ClientIdOfRuntime,
 			["ENTRA_TENANT_ID"] = TestIds.TenantId,
 			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
@@ -141,6 +158,7 @@ internal sealed class FakeDeployment
 		SigningKeys = Signing.Keys,
 		ToolVersion = "0.0.0-production-test",
 		Stores = fakeStores ? Stores : null,
+		ControlStore = fakeStores ? ControlStore() : null,
 		ReadinessCheck = fakeStores ? _ => Task.CompletedTask : null,
 		AsanaHttpClient = AsanaHttpClient,
 	};

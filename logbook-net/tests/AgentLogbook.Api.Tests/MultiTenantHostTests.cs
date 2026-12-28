@@ -684,6 +684,27 @@ public class MultiTenantHostTests
 	}
 
 	[Test]
+	public async Task A_routed_local_host_offers_the_external_editor()
+	{
+		var (host, home, _, _) = await StartTwoTenantHostAsync();
+		try
+		{
+			await using (host)
+			{
+				using var client = new HttpClient { BaseAddress = new Uri(host.Discovery.Url) };
+
+				var config = JsonElement.Parse(await client.GetStringAsync("/site-config.json"));
+
+				await Assert.That(config.GetProperty("localEditor").GetBoolean()).IsTrue();
+			}
+		}
+		finally
+		{
+			Directory.Delete(home, recursive: true);
+		}
+	}
+
+	[Test]
 	public async Task Site_config_lists_registered_tenants_and_site_routes_use_chosen_tenant()
 	{
 		var (host, home, _, _) = await StartTwoTenantHostAsync();

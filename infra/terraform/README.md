@@ -9,10 +9,57 @@ You can run your own Logbook in two ways:
 
 Both sign users in with Entra ID.
 
+**Only the Incus module supports the current API.** The API needs a control
+database (`CONTROL_DATABASE_URL`) in addition to its data database
+(`DATABASE_URL`). [modules/logbook-backend](modules/logbook-backend) does not
+set it yet, so a current API image stops at startup there.
+
+## Databases, Tenants, And Roles
+
+A hosted Logbook uses one PostgreSQL server with these databases:
+
+| Database | Default name | Content |
+| --- | --- | --- |
+| Control database | `agent_logbook_control` | Users, tenants, memberships, pre-assignments, the roles, and the database of each tenant |
+| Data database | `agent_logbook_data` | The data of every tenant without its own database, separated by forced row-level security |
+| Dedicated tenant database (optional) | `agent_logbook_tenant_<slug>` | The data of one tenant |
+
+Each user gets a personal tenant at the first sign-in. The role of a user
+(`reader`, `writer`, or `admin`) is set for each tenant in the control database,
+not in Entra ID. The Entra app role `Logbook.Admin` makes an instance admin, who
+manages tenants. It gives no access to tenant data.
+
+With a remote login, the instance admin creates and manages tenants, and a
+tenant admin manages the members:
+
+```sh
+alog cloud tenant list [--all] [--status active|archived]
+alog cloud tenant create <slug> [--name <display name>]
+alog cloud tenant register <slug> [--database <name>]
+alog cloud tenant archive <tenant>
+alog cloud tenant reenable <tenant>
+alog cloud member list [--tenant <tenant>]
+alog cloud member add --email <email-or-upn> --role <role> [--tenant <tenant>]
+alog cloud member role <user-id> --role <role> [--tenant <tenant>]
+alog cloud member remove <user-id> [--tenant <tenant>]
+alog cloud user list [--tenant <tenant>]
+alog project bind <project> --tenant <name>
+```
+
+See [Hosted tenants and roles](../../logbook-net/docs/auth.md#hosted-tenants-and-roles)
+for the options and the rules, and the
+[database guide](../../logbook-net/docs/database.md#production-databases) for the
+database settings.
+
 ## Run Your Own Logbook Backend
 
-[modules/logbook-backend](modules/logbook-backend) deploys a complete Logbook
-backend to your own Azure subscription and Entra ID tenant. It creates:
+[modules/logbook-backend](modules/logbook-backend) deploys a single-database
+Logbook backend to your own Azure subscription and Entra ID tenant. **It does not
+work with a current API image:** it sets no `CONTROL_DATABASE_URL`. In addition,
+the database setup of the current API needs a PostgreSQL superuser, and Azure
+Database for PostgreSQL gives none. Use it only with an image of an earlier,
+single-database release, and do not upgrade such a deployment to a current image.
+It creates:
 
 - The Entra ID app registration, its `access_as_user` scope, the Reader, Writer,
   and Admin app roles, and optional role assignments (`user_roles`).
@@ -31,7 +78,8 @@ Owner) on the subscription, and permission to create Entra app registrations.
 
 1. Copy the example root and add a remote backend.
 2. Set `subscription_id` and `api_image`, for example
-   `ghcr.io/arcmantle/logbook-api@sha256:<digest>` from a Logbook release.
+   `ghcr.io/arcmantle/logbook-api@sha256:<digest>` from an earlier,
+   single-database release.
 3. Set `user_roles` to map your Entra object ID to `admin`.
 4. Run `terraform init` and `terraform apply`.
 5. Run `alog auth login --name <name> --url <service_url output>`.
@@ -60,13 +108,36 @@ that you reach over Tailscale. It needs no paid cloud service.
   volume with an optional snapshot schedule. Its outputs `host`, `port`,
   `admin_username`, and `admin_password` are for the applications.
 - [modules/logbook-incus](modules/logbook-incus) creates the Entra ID app
-  registration and the `agent_logbook` database, runs the database setup, and
+  registration and the control and data databases, runs the database setup, and
   runs the API OCI container as a non-root user on a static address, port 8080.
+  The variables `control_database_name` and `data_database_name` set the database
+  names. See [Database Names](#database-names).
 
 Terraform uses only the Incus API. It needs no network route to the bridge. The
 database creation and the database setup run as commands in two idle containers,
 `logbook-database` and `logbook-setup`. A command that fails also fails the
-apply. The API container gets only the password of the runtime role.
+apply. The API container gets only the password of the runtime role. That role
+cannot create or drop a database.
+
+### Database Names
+
+Each of `control_database_name` and `data_database_name` must name a database
+that does not exist, or the database that Logbook already uses for that same
+role. The database step creates a missing database. It uses an existing database
+as it is.
+
+**Check the names before you apply**, for example with
+`incus exec homelab:postgres -- psql -U postgres -l`. The setup does not reliably
+refuse the database of another application:
+
+- It changes the connect rights of the database and the owner of the schema
+  `public` before it checks what the database holds. A later failure does not
+  undo this.
+- When the other application keeps nothing in the schema `public`, the setup can
+  succeed and take the database over.
+
+Never give the name of a dedicated tenant database, and never swap the control
+and data names. A new name does not rename or move data.
 
 ### Requirements
 
@@ -83,8 +154,11 @@ apply. The API container gets only the password of the runtime role.
   tenant is sufficient. The account must be able to create app registrations.
   It must also have the Global Administrator role to grant admin consent (see
   [Sign-In Consent](#sign-in-consent)).
-- An API image digest from a release that has database password login and
-  `--setup-only`.
+- An API image digest from a release that has database password login,
+  `--setup-only`, and the control database.
+- PostgreSQL 16 and a superuser setup login, which the `incus-postgres` module
+  gives. The database setup does not work with a login that is not a superuser,
+  or on PostgreSQL 18.
 
 ### Apply
 
@@ -119,7 +193,11 @@ needs the Global Administrator role. Without that role, set
 until an administrator runs the commands in the `admin_consent_commands` output.
 
 `user_roles` accepts users on a free tenant. To assign a group, the tenant needs
-Entra ID P1.
+Entra ID P1. Only the `admin` assignment (`Logbook.Admin`, the instance admin)
+changes what the API allows. A `reader` or `writer` assignment only lets the user
+sign in: set the real role in the tenant with `alog cloud member`. With
+`assignment_required = false`, each user of your Entra tenant can sign in and
+gets a personal tenant.
 
 ### Use An Existing App Registration
 
@@ -229,18 +307,101 @@ For cloudflared, add a public hostname for `public_domain` with the service URL
 of the proxy, for example `http://localhost:80`. Cloudflare can close an idle
 stream before nginx does. The site then connects again.
 
+### Dedicated Tenant Databases
+
+A dedicated tenant has its data in its own database on the same PostgreSQL
+server. Terraform does not manage these databases. The running API cannot create
+them. An operator does it with the `tenant` command of the API image, which needs
+the setup and migration passwords. Those passwords are in the Terraform state,
+not in the settings of a container. So you run the command in the
+`logbook-setup` container with the environment of the setup step.
+
+You need the `incus` client with the server as a remote, `jq`, and access to the
+Terraform state. Run this in your example root, with `bash` or `zsh`:
+
+```sh
+logbook_env=()
+while IFS= read -r pair; do logbook_env+=(--env "$pair"); done < <(
+  terraform show -json | jq -r '.values.root_module.child_modules[].resources[]
+    | select(.address == "module.logbook.incus_instance.setup")
+    | .values.exec["10-setup"].environment | to_entries[] | "\(.key)=\(.value)"')
+
+logbook_operator() {
+  incus exec homelab:logbook-setup "${logbook_env[@]}" --cwd /app --user 1654 --group 1654 -- \
+    dotnet AgentLogbook.ProductionApi.dll "$@"
+}
+
+logbook_operator tenant create-dedicated acme --name "Acme" --admin ada@example.com
+```
+
+Replace `homelab` with your `incus_remote_name`, and `logbook` with your module
+name. The passwords are in the arguments of `incus exec`, so run this only on a
+computer that you alone use. Close the shell afterwards.
+
+`tenant create-dedicated <slug> --name <display name> (--admin <email or UPN> |
+--admin-oid <object ID>) [--database <name>]` creates the database, prepares it
+like the data database, and then registers the tenant. The default database name
+is `agent_logbook_tenant_<slug>`. It needs no restart of the API. When it fails,
+correct the cause and run it again.
+
+To use a database that you create yourself, create it empty, register it with
+`alog cloud tenant register <slug> [--database <name>]`, and then prepare it:
+
+```sh
+incus exec homelab:postgres -- createdb -U postgres agent_logbook_tenant_acme
+alog cloud tenant register acme
+logbook_operator --setup-only
+```
+
+The API answers HTTP 503 for that tenant until the setup has run.
+
+### Delete A Tenant
+
+`alog cloud tenant archive <tenant>` stops all access and keeps the data.
+`alog cloud tenant reenable <tenant>` gives it back. The setup does not migrate
+the database of an archived tenant. So after you enable a dedicated tenant again,
+run `logbook_operator --setup-only` in the same shell as above. To delete an
+archived tenant for good, an operator runs the purge there:
+
+```sh
+logbook_operator tenant purge acme                  # shows what it will delete
+logbook_operator tenant purge acme --confirm acme
+```
+
+A purge deletes the rows of the tenant in the data database, or drops its
+dedicated database, and then deletes the registration. Without `--confirm`, it
+changes nothing and exits with 2. It does not drop a database that holds data of
+another application or tenant.
+
+### Move From A Single-Database Deployment
+
+An earlier release used one database, `agent_logbook`. The current API does not
+read it, and the setup does not migrate it. After the apply, sign in again and
+move your local data with `alog cloud migrate`. See
+[Move local data to a remote service](../../logbook-net/docs/auth.md#move-local-data-to-a-remote-service).
+Data that exists only in the old database does not move. Keep that database until
+you have checked the result, then drop it.
+
 ### Operate
 
 - **Upgrade:** set a new `api_image` and apply. The API is stopped, the setup
-  runs the schema migrations, and a new API container starts. A migration cannot
-  be undone by an older image, so take a snapshot first:
+  migrates the control database, the data database, and every active dedicated
+  tenant database, and a new API container starts. A migration cannot be undone
+  by an older image, so take a snapshot first:
   `incus storage volume snapshot create default postgres-data before-upgrade`.
 - **Failed setup or readiness check:** the API stays absent, or the next apply
   replaces it. Read the error (`incus console --show-log logbook-api` shows the
   log of the API), correct the cause, and apply again.
+- **Failed dedicated database:** the setup prepares all other databases, names
+  each failed one, and fails the apply, so the API stays down for all tenants.
+  Repair that database, or restore it from a backup, and apply again. SQLSTATE
+  `3D000` means that the database does not exist. `alog cloud tenant archive`
+  needs a running API, so archive a tenant that you no longer want before an
+  upgrade.
 - **Run the setup again:**
-  `terraform apply -replace=module.logbook.incus_instance.setup`. If the
-  database is gone, also replace `module.logbook.incus_instance.database`.
+  `terraform apply -replace=module.logbook.incus_instance.setup`. If the control
+  or data database is gone, also replace
+  `module.logbook.incus_instance.database`.
 - **New runtime or migration password:**
   `terraform apply -replace='module.logbook.random_password.database["runtime"]'`
   (or `["migration"]`).
@@ -250,8 +411,10 @@ stream before nginx does. The site then connects again.
 - **New address or network:** the containers are replaced, because they read
   these settings only at a start. The data volume stays. Change the address in
   the reverse proxy also.
-- **Backups:** volume snapshots stay on the same disk. Also copy a `pg_dump` to
-  another machine.
+- **Backups:** volume snapshots stay on the same disk. Also copy a dump to
+  another machine. Include the control database, the data database, and every
+  dedicated tenant database, for example with `pg_dumpall`. A restore needs the
+  control database and the data databases from the same time.
 - **Remove:** the data volume has `prevent_destroy`. Remove that guard in
   `modules/incus-postgres` only when you want to delete the data.
 
@@ -267,10 +430,11 @@ database and roles, and it revokes the default access:
 REVOKE CONNECT ON DATABASE <database> FROM PUBLIC;
 ```
 
-The setup of Logbook does this for `agent_logbook`, and the module does it for
-`postgres` and `template1`. PostgreSQL lets every role connect to a database that
-does not revoke this, also the Logbook roles. Role names are shared by the whole
-server, so one server can hold only one `agent_logbook` installation.
+The setup of Logbook does this for the control database, the data database, and
+each dedicated tenant database, and the module does it for `postgres` and
+`template1`. PostgreSQL lets every role connect to a database that does not
+revoke this, also the Logbook roles. Role names are shared by the whole server,
+so one server can hold only one Logbook installation.
 
 The rest of this document describes the deployment of the Arcmantle instance on
 Azure.
@@ -284,9 +448,10 @@ repository deploys the Arcmantle instance through
 ## Isolated agent_logbook Database
 
 [modules/logbook-backend](modules/logbook-backend) creates and targets the
-`agent_logbook` database directly by default, using the PostgreSQL roles
+single `agent_logbook` database directly by default, using the PostgreSQL roles
 `agent_logbook_owner`, `agent_logbook_runtime`, and `agent_logbook_migration`.
-Set `database_name` only when attaching to a legacy database name.
+Set `database_name` only when attaching to a legacy database name. It has no
+control database, so see the limit at the top of this document.
 `logbook-net/tests/verify-database-roles.ts` checks the role boundaries and row
 level security on a throwaway PostgreSQL server.
 

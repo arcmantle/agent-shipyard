@@ -133,6 +133,25 @@ describe("startHostedSession", () => {
 		expect(bob.calls.filter((call) => call.authorization).map((call) => call.authorization)).toEqual(["Bearer token-bob"]);
 	});
 
+	it("sends the tenant of the change stream address in x-agent-logbook-tenant", async () => {
+		const tenants: Array<string | null> = [];
+		const ada = fakeWindow({
+			"/.well-known/agent-logbook": discovery,
+			"/events": (init) => {
+				tenants.push(new Headers(init?.headers).get("x-agent-logbook-tenant"));
+				return new Response(new ReadableStream({ start() {} }), { headers: { "content-type": "text/event-stream" } });
+			}
+		});
+		await startHostedSession({ win: ada.win, createClient: () => fakeClient({ account: "ada@example.com", token: "token-ada" }) });
+
+		const team = new ada.win.EventSource("/events?tenant=t-team&project=PROJ1");
+		const own = new ada.win.EventSource("/events");
+
+		await vi.waitFor(() => expect(tenants).toEqual(["t-team", null]));
+		team.close();
+		own.close();
+	});
+
 	it("opens the change stream again with backoff after an error", async () => {
 		vi.useFakeTimers();
 		let attempts = 0;

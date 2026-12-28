@@ -103,8 +103,17 @@ public sealed class ApiHostOptions
 	/// <summary>The daily Git mirror. Only <see cref="LocalApiHost"/> sets it, and the host ignores it without <see cref="Auth.LocalNoAuthProvider"/>.</summary>
 	internal Mirror.GitMirrorScheduleOptions? GitMirror { get; init; }
 
-	/// <summary>The local multi-tenant router, set only by <see cref="LocalApiHost"/>.</summary>
-	internal LocalTenantRouter? TenantRouter { get; init; }
+	/// <summary>
+	/// Decides the tenant of each request. The Local API host sets the local router and the production host the hosted router.
+	/// A host without one serves the tenant of the login.
+	/// </summary>
+	internal Tenants.ITenantRouter? TenantRouter { get; init; }
+
+	/// <summary>
+	/// Tenant and membership management. Only the production host, which has a control database, sets it. A host without it
+	/// has no management method and no management route.
+	/// </summary>
+	internal Tenants.HostedTenantAdministration? TenantAdministration { get; init; }
 
 	internal void Validate()
 	{

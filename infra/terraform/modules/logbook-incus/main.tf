@@ -1,4 +1,4 @@
-# The Logbook API on an Incus server, with its own database on an existing PostgreSQL 16 server.
+# The Logbook API on an Incus server, with its control and data databases on an existing PostgreSQL 16 server.
 # Every step runs through the Incus API, so Terraform needs no route to the instance network.
 
 locals {
@@ -10,18 +10,24 @@ locals {
   # The user "app" of the .NET base image.
   api_uid = 1654
 
-  # The names are fixed, so one PostgreSQL server holds one installation.
+  # The role names are fixed and roles belong to the server, so one PostgreSQL server holds one installation.
   database = {
-    database   = "agent_logbook"
-    owner_role = "agent_logbook_owner"
-    runtime    = "agent_logbook_runtime"
-    migration  = "agent_logbook_migration"
+    control_database = var.control_database_name
+    data_database    = var.data_database_name
+    owner_role       = "agent_logbook_owner"
+    runtime          = "agent_logbook_runtime"
+    migration        = "agent_logbook_migration"
   }
   # The bridge is private, and the PostgreSQL server of incus-postgres has no certificate.
-  database_address = "${var.database_host}:${var.database_port}/${local.database.database}?sslmode=disable"
+  database_server         = "${var.database_host}:${var.database_port}"
+  data_database_address   = "${local.database_server}/${local.database.data_database}?sslmode=disable"
+  runtime_database_prefix = "postgres://${local.database.runtime}@${local.database_server}"
 
   api_environment = {
-    DATABASE_URL      = "postgres://${local.database.runtime}@${local.database_address}"
+    # Who may use which tenant is in the control database. Tenant data is in the data database, or in a dedicated tenant database.
+    CONTROL_DATABASE_URL = "${local.runtime_database_prefix}/${local.database.control_database}?sslmode=disable"
+    DATABASE_URL         = "postgres://${local.database.runtime}@${local.data_database_address}"
+
     DATABASE_PASSWORD = random_password.database["runtime"].result
     ENTRA_TENANT_ID   = local.tenant_id
     ENTRA_CLIENT_ID   = local.client_id
@@ -31,7 +37,7 @@ locals {
 
   setup_environment = merge(local.api_environment, {
     DATABASE_SETUP_CONFIG = jsonencode({
-      database_url = "postgres://${local.database_address}"
+      database_url = "postgres://${local.data_database_address}"
       owner_role   = local.database.owner_role
       identities = {
         setup     = { role = var.database_admin_username }
@@ -43,12 +49,14 @@ locals {
     DATABASE_MIGRATION_PASSWORD = random_password.database["migration"].result
   })
 
-  # Does nothing when the database exists.
-  create_database_script = <<-EOT
+  # Does nothing for a database that exists. The command text is constant, as below.
+  create_databases_script = <<-EOT
     set -eu
     until pg_isready -q; do sleep 2; done
-    found="$(psql -v ON_ERROR_STOP=1 -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${local.database.database}'")"
-    [ "$found" = 1 ] || createdb ${local.database.database}
+    for database in "$CONTROL_DATABASE" "$DATA_DATABASE"; do
+      found="$(psql -v ON_ERROR_STOP=1 -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$database'")"
+      [ "$found" = 1 ] || createdb "$database"
+    done
   EOT
 
   # The apply succeeds only when the API answers ready, which includes a database check. The probe uses the
@@ -81,7 +89,8 @@ resource "terraform_data" "api_network" {
   input = [var.network, var.ipv4_address]
 }
 
-# An idle helper with the PostgreSQL client. The setup of the API needs an existing empty database.
+# An idle helper with the PostgreSQL client. The setup of the API needs the two databases to exist, empty before the first run.
+# Dedicated tenant databases are not part of this module: an operator creates them with the tenant command of the API image.
 resource "incus_instance" "database" {
   name  = "${var.name}-database"
   image = local.database_client_image
@@ -106,13 +115,15 @@ resource "incus_instance" "database" {
   }
 
   exec = {
-    "10-create-database" = {
-      command = ["sh", "-c", local.create_database_script]
+    "10-create-databases" = {
+      command = ["sh", "-c", local.create_databases_script]
       environment = {
-        PGHOST     = var.database_host
-        PGPORT     = tostring(var.database_port)
-        PGUSER     = var.database_admin_username
-        PGPASSWORD = var.database_admin_password
+        PGHOST           = var.database_host
+        PGPORT           = tostring(var.database_port)
+        PGUSER           = var.database_admin_username
+        PGPASSWORD       = var.database_admin_password
+        CONTROL_DATABASE = local.database.control_database
+        DATA_DATABASE    = local.database.data_database
       }
       timeout = "5m"
     }

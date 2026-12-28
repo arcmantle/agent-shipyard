@@ -1,3 +1,4 @@
+using AgentLogbook.Cli.Cloud;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Storage;
@@ -89,7 +90,7 @@ internal static class ProjectSpecs
 		],
 		Options:
 		[
-			new OptionSpec("--tenant <name>", "Bind the project to this registered local tenant. All folders of the project share the binding."),
+			new OptionSpec("--tenant <name>", "Bind the project to this tenant: a registered local tenant, or with a remote saved login a hosted tenant slug or ID. All folders of the project share the binding."),
 		],
 		Examples: ["alog project add agent-issues", "alog project add agent-issues ~/worktrees/agent-issues-aot", "alog project add agent-issues --tenant work"],
 		Notes:
@@ -104,7 +105,7 @@ internal static class ProjectSpecs
 
 	public static CommandSpec Bind { get; } = new(
 		"project bind",
-		"Bind an existing project in the project map to a registered local tenant.",
+		"Bind an existing project in the project map to a local or hosted tenant.",
 		["alog project bind <project> --tenant <name>"],
 		Positionals:
 		[
@@ -112,12 +113,13 @@ internal static class ProjectSpecs
 		],
 		Options:
 		[
-			new OptionSpec("--tenant <name>", "The registered local tenant to bind this project to."),
+			new OptionSpec("--tenant <name>", "A registered local tenant, or with a remote saved login a hosted tenant slug or ID."),
 		],
 		Examples: ["alog project bind agent-issues --tenant work", "alog project bind agent-issues --tenant default"],
 		Notes:
 		[
 			"All folders of the project share the same tenant binding.",
+			"A remote saved login sends the binding to the hosted service. The binding 'default' selects your personal tenant there.",
 			"Only the project map changes. The records of the project in any tenant database stay where they are.",
 		],
 		Output: new OutputSpec(
@@ -244,6 +246,36 @@ internal abstract class ProjectMapCommand : EntityCommand
 {
 	protected static ProjectMap OpenMap(CliInvocation invocation) => ProjectIdentityResolver.OpenMap(invocation.Runtime.GetEnvironmentVariable);
 
+	/// <summary>
+	/// The tenant that a project can be bound to: a registered local tenant, or with an active remote saved login also a hosted
+	/// tenant of that login, named by slug or ID.
+	/// </summary>
+	protected static async Task<string> RequireBindableTenantAsync(CliInvocation invocation, ProjectMap map, string tenant, CancellationToken cancellationToken)
+	{
+		var runtime = invocation.Runtime;
+		try
+		{
+			return map.EnsureTenantRegistered(tenant);
+		}
+		catch (ProjectMapException notLocal) when (!string.IsNullOrWhiteSpace(tenant))
+		{
+			// The process override is no hosted login: it sends every request to another host than the saved login.
+			if (!string.IsNullOrWhiteSpace(runtime.GetEnvironmentVariable(BackendRouter.ApiUrlVariable))
+				|| !await HostedCommand.HasSavedRemoteLoginAsync(runtime, cancellationToken))
+			{
+				throw;
+			}
+
+			using var store = await WorkspaceStore.OpenAsync(
+				runtime.WorkingDirectory, runtime.GetEnvironmentVariable, string.Empty, LocalTenantRegistry.DefaultTenantName, cancellationToken);
+			var name = tenant.Trim();
+			var hosted = await store.ListAccessibleTenantsAsync(cancellationToken);
+			return hosted.Tenants.Any(candidate => candidate.Slug == name || string.Equals(candidate.Id, name, StringComparison.OrdinalIgnoreCase))
+				? name
+				: throw new ProjectMapException($"{notLocal.Message} Your hosted login has no tenant with this slug or ID either.", notLocal);
+		}
+	}
+
 	protected static ProjectView View(ProjectMap map, string project)
 	{
 		var entries = map.LoadEntries();
@@ -281,7 +313,7 @@ internal sealed class ProjectAddCommand : ProjectMapCommand
 
 		if (tenant is not null)
 		{
-			tenant = map.EnsureTenantRegistered(tenant);
+			tenant = await RequireBindableTenantAsync(invocation, map, tenant, cancellationToken);
 		}
 
 		// The project is made on the server first, so the map never names a project that failed to be made. It is the only command that makes one, besides the prompt.
@@ -291,7 +323,7 @@ internal sealed class ProjectAddCommand : ProjectMapCommand
 			created = (await store.CreateProjectAsync(cancellationToken)).Created;
 		}
 
-		map.Add(project, full, tenant);
+		map.Add(project, full, tenant, tenantChecked: true);
 		var view = View(map, project);
 		PrintInline(invocation, new ProjectAddOutput("project-add", view, created), $"{(created ? "Made the project and added" : "Added")} {ProjectMap.Normalize(full)} {(created ? "to it" : "to the project")}:\n{Describe(view)}");
 		return 0;
@@ -302,7 +334,7 @@ internal sealed class ProjectBindCommand : ProjectMapCommand
 {
 	public override CommandSpec Spec => ProjectSpecs.Bind;
 
-	protected override Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var project = RequirePositional(invocation, "alog project bind <project> --tenant <name>");
 		var tenant = Option(invocation, "--tenant");
@@ -312,13 +344,13 @@ internal sealed class ProjectBindCommand : ProjectMapCommand
 		}
 
 		var map = OpenMap(invocation);
-		map.SetTenant(project, tenant);
+		map.SetTenant(project, await RequireBindableTenantAsync(invocation, map, tenant, cancellationToken), tenantChecked: true);
 		var view = View(map, project);
 		PrintInline(
 			invocation,
 			new ProjectBindOutput("project-bind", view),
 			$"Bound the project \"{view.Name}\" to tenant \"{view.Tenant}\":\n{Describe(view)}");
-		return Task.FromResult(0);
+		return 0;
 	}
 }
 

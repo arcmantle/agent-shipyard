@@ -224,7 +224,8 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			var result = DenyProjectGroupIconWrite(identity)
+			// The icon routes write to the store without an RPC method, so they apply the role of a project group edit here.
+			var result = DenyWrite(identity, ProjectGroupRpc.EditMethod)
 				?? await ExecuteProjectGroupIconUploadAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -253,7 +254,7 @@ internal static partial class SiteRoutes
 				return;
 			}
 
-			var result = DenyProjectGroupIconWrite(identity)
+			var result = DenyWrite(identity, ProjectGroupRpc.EditMethod)
 				?? await ExecuteProjectGroupIconDeleteAsync(context, id, iconPath, identity, stores, logger, changeEvents, tenantRouter);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
@@ -267,20 +268,6 @@ internal static partial class SiteRoutes
 				Failure: typeof(SiteProjectGroupError)))
 			.Produces<SiteProjectGroupError>(StatusCodes.Status403Forbidden)
 			.Produces<SiteProjectGroupError>(StatusCodes.Status404NotFound);
-	}
-
-	// The icon routes write to the store without an RPC method, so they apply the role of a project group edit here.
-	private static IResult? DenyProjectGroupIconWrite(ApiIdentity identity)
-	{
-		try
-		{
-			RpcMethodAccess.Require(identity, ProjectGroupRpc.EditMethod);
-			return null;
-		}
-		catch (RpcAccessDeniedException exception)
-		{
-			return ProjectGroupFailure(StatusCodes.Status403Forbidden, exception);
-		}
 	}
 
 	private static async Task<IResult> ExecuteProjectGroupIconUploadAsync(
@@ -526,6 +513,11 @@ internal static partial class SiteRoutes
 		ChangeEventBroadcaster changeEvents,
 		LocalTenantRouter? tenantRouter)
 	{
+		if (DenyWrite(identity, rpcMethod) is { } denied)
+		{
+			return denied;
+		}
+
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
 		if (IsOtherTenant(tenant, identity, tenantRouter))

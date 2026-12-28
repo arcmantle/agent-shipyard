@@ -75,7 +75,7 @@
     },
     {
       "name": "project bind",
-      "summary": "Bind an existing project in the project map to a registered local tenant.",
+      "summary": "Bind an existing project in the project map to a local or hosted tenant.",
       "usage": [
         "alog project bind \u003Cproject\u003E --tenant \u003Cname\u003E"
       ]
@@ -303,9 +303,80 @@
     },
     {
       "name": "cloud migrate",
-      "summary": "Move the whole local tenant into the empty tenant of the active remote saved login.",
+      "summary": "Move the whole local tenant into an empty hosted tenant of the active remote saved login.",
       "usage": [
-        "alog cloud migrate [--tenant \u003Cname\u003E] [--dry-run]"
+        "alog cloud migrate [--tenant \u003Ctenant\u003E] [--from \u003Cname\u003E] [--dry-run]"
+      ]
+    },
+    {
+      "name": "cloud tenant list",
+      "summary": "List your hosted tenants, or every tenant of the instance with --all.",
+      "usage": [
+        "alog cloud tenant list [--all] [--status \u003Cstatus\u003E]"
+      ]
+    },
+    {
+      "name": "cloud tenant create",
+      "summary": "Create a shared hosted tenant in the shared data database.",
+      "usage": [
+        "alog cloud tenant create \u003Cslug\u003E [--name \u003Cdisplay name\u003E] [--admin-email \u003Cemail-or-upn\u003E | --admin-object-id \u003Cguid\u003E | --admin-user-id \u003Cid\u003E]"
+      ]
+    },
+    {
+      "name": "cloud tenant register",
+      "summary": "Register a hosted tenant on a dedicated database that an operator created.",
+      "usage": [
+        "alog cloud tenant register \u003Cslug\u003E [--name \u003Cdisplay name\u003E] [--database \u003Cname\u003E] [--admin-email \u003Cemail-or-upn\u003E | --admin-object-id \u003Cguid\u003E | --admin-user-id \u003Cid\u003E]"
+      ]
+    },
+    {
+      "name": "cloud tenant archive",
+      "summary": "Archive a hosted tenant. It blocks all access and keeps the data.",
+      "usage": [
+        "alog cloud tenant archive \u003Ctenant\u003E"
+      ]
+    },
+    {
+      "name": "cloud tenant reenable",
+      "summary": "Re-enable an archived hosted tenant.",
+      "usage": [
+        "alog cloud tenant reenable \u003Ctenant\u003E"
+      ]
+    },
+    {
+      "name": "cloud member list",
+      "summary": "List the members and pre-assignments of a hosted tenant.",
+      "usage": [
+        "alog cloud member list [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "cloud member add",
+      "summary": "Add a user to a hosted tenant. A user who has not signed in yet is pre-assigned.",
+      "usage": [
+        "alog cloud member add (--email \u003Cemail-or-upn\u003E | --object-id \u003Cguid\u003E | --user-id \u003Cid\u003E) --role \u003Crole\u003E [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "cloud member role",
+      "summary": "Change the role of a member of a hosted tenant.",
+      "usage": [
+        "alog cloud member role \u003Cuser-id\u003E --role \u003Crole\u003E [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "cloud member remove",
+      "summary": "Remove a member or a pre-assignment from a hosted tenant.",
+      "usage": [
+        "alog cloud member remove \u003Cuser-id\u003E [--tenant \u003Ctenant\u003E]",
+        "alog cloud member remove --preassignment \u003Cid\u003E [--tenant \u003Ctenant\u003E]"
+      ]
+    },
+    {
+      "name": "cloud user list",
+      "summary": "List the users who have signed in to the hosted service.",
+      "usage": [
+        "alog cloud user list [--tenant \u003Ctenant\u003E]"
       ]
     },
     {

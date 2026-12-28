@@ -136,6 +136,11 @@ internal static partial class SiteRoutes
 		ChangeEventBroadcaster changeEvents,
 		LocalTenantRouter? tenantRouter)
 	{
+		if (DenyWrite(identity, OrchestrationRpc.StopRunMethod) is { } denied)
+		{
+			return denied;
+		}
+
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
 		if (IsOtherTenant(tenant, identity, tenantRouter))

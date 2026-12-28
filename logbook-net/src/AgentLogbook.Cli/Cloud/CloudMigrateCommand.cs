@@ -19,6 +19,7 @@ internal sealed record CloudMigrateOutput(
 	bool DryRun,
 	string CloudApiUrl,
 	string TenantId,
+	string Tenant,
 	long Bytes,
 	MigrationRecordCounts Local,
 	MigrationRecordCounts? Cloud,
@@ -29,29 +30,33 @@ internal static class CloudSpecs
 {
 	public static CommandSpec Migrate { get; } = new(
 		"cloud migrate",
-		"Move the whole local tenant into the empty tenant of the active remote saved login.",
-		["alog cloud migrate [--tenant <name>] [--dry-run]"],
+		"Move the whole local tenant into an empty hosted tenant of the active remote saved login.",
+		["alog cloud migrate [--tenant <tenant>] [--from <name>] [--dry-run]"],
 		Options:
 		[
-			new OptionSpec("--dry-run", "Report what would move without changing the cloud."),
-			new OptionSpec("--tenant <name>", "Export this registered local tenant instead of the default tenant."),
+			new OptionSpec("--tenant <tenant>", "Migrate into this hosted tenant (slug or ID) instead of your personal tenant."),
+			new OptionSpec("--from <name>", "Export this registered local tenant. The default is the tenant of the project binding, else 'default'."),
+			new OptionSpec("--dry-run", "Report what would move and check the cloud tenant without changing it."),
 		],
-		Examples: ["alog cloud migrate --dry-run", "alog cloud migrate"],
+		Examples: ["alog cloud migrate --dry-run", "alog cloud migrate", "alog cloud migrate --tenant team --from work"],
 		Notes:
 		[
 			"The command is one time and push only. It needs an active remote saved login; run auth login or auth switch first.",
-			"The source is the local login (the Local API host). The destination is the tenant of the active remote saved login.",
+			"The source is the local login (the Local API host). The destination is a hosted tenant of the active remote saved login: --tenant, else your personal tenant.",
+			"The destination tenant must be empty, and you need the admin role in it. Before it sends data, also with --dry-run, the command reads your role and asks the service to run the empty-tenant check of its import.",
+			"The check counts entities other than the default project and epic, context summaries and terms, issue comments, plan entries, completion observations, issue-breakdown drafts, project settings, your personal instructions, project groups, External-tracker links, and your own Theme Studio themes, canvas scripts and background images.",
+			"Relations and the system Theme Studio items do not count. The import can still refuse the data for another reason; then nothing is written.",
 			"The migration also moves the project groups with their members and custom icons, the External-tracker links, and your Theme Studio themes, background images and canvas scripts.",
 			"After the import, the record counts of each feature are compared on both sides. The command exits with 1 when a count differs.",
 			"The cloud accepts one request of at most 49 MB. Background images and custom icons count toward it.",
 		],
 		Output: new OutputSpec(
 			Human: ["Migrated <size> to <service URL> (tenant <tenant>).", "One line for each feature with the local and the cloud count"],
-			Json: ["command", "dryRun", "cloudApiUrl", "tenantId", "bytes", "local", "cloud", "mismatched"]));
+			Json: ["command", "dryRun", "cloudApiUrl", "tenantId", "tenant", "bytes", "local", "cloud", "mismatched"]));
 }
 
 /// <summary>
-/// <c>cloud migrate</c>: reads the migration bundle of the local login and pushes it into the tenant of the active remote saved login.
+/// <c>cloud migrate</c>: reads the migration bundle of the local login and pushes it into a hosted tenant of the active remote saved login.
 /// The local side never uses the saved login, so the destination is the only remote side.
 /// </summary>
 internal sealed class CloudMigrateCommand : EntityCommand
@@ -65,12 +70,19 @@ internal sealed class CloudMigrateCommand : EntityCommand
 	{
 		var runtime = invocation.Runtime;
 		var dryRun = invocation.Parse.GetValue<bool>("--dry-run");
+		// A blank value must not select the default local source or the personal destination, so it stops the command first.
+		var from = Option(invocation, "--from");
+		// A local tenant name can start with "-". With the form --from="$NAME" and no value, the parser takes the next option as the value.
+		if (from is not null && (string.IsNullOrWhiteSpace(from) || from.StartsWith("--", StringComparison.Ordinal)))
+		{
+			throw new InvalidBackendRouteException("Tenant name must not be empty or start with '--'. Give --from a value, or leave it out.");
+		}
+
+		var destinationTenant = WorkspaceStore.HostedTenant(Option(invocation, "--tenant"));
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 		// The migration moves the whole tenant, so a folder with no project is fine here: the identity is optional.
 		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable)?.Identity;
-		var tenant = Option(invocation, "--tenant")
-			?? (identity is not null ? new ProjectMap(folder).TenantOf(identity) : null)
-			?? LocalTenantRegistry.DefaultTenantName;
+		var tenant = LocalSource(invocation, folder, identity);
 
 		using var progress = Rendering.CliProgress.Start(invocation, "Checking the saved login");
 		var savedLogins = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
@@ -88,7 +100,8 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		}
 
 		using var local = new HttpStore(new HttpStoreOptions { BaseUrl = source.BaseUrl, BearerToken = source.BearerToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = source.Tenant });
-		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory });
+		// The project binding chooses the local source only: the destination is the tenant of the option, else the personal tenant.
+		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = destinationTenant });
 
 		progress.Report("Reading the data of the local tenant");
 		var bundle = await local.ExportTenantMigrationBundleAsync(cancellationToken);
@@ -101,28 +114,77 @@ internal sealed class CloudMigrateCommand : EntityCommand
 				$"The migration data is {Megabytes(bytes)} MB; the cloud accepts at most {MaximumMigrationBytes / 1024 / 1024} MB in one request.");
 		}
 
+		progress.Report("Checking the cloud service");
+		var target = await CheckTargetAsync(cloud, destination.ServiceUrl, cancellationToken);
 		if (dryRun)
 		{
 			progress.Dispose();
-			var preview = new CloudMigrateOutput("cloud migrate", true, destination.ServiceUrl, destination.TenantId, bytes, localCounts, null, []);
+			var preview = new CloudMigrateOutput("cloud migrate", true, destination.ServiceUrl, target.Id, target.Slug, bytes, localCounts, null, []);
 			Print(invocation, preview, Render(preview));
 			return 0;
-		}
-
-		// A cloud host from before the tenant data drops that section without an error, and its tenant is then not empty for a second try.
-		progress.Report("Checking the cloud service");
-		if ((await cloud.CountMigrationRecordsAsync(cancellationToken)).ProjectGroups is null)
-		{
-			throw new SynchronizeException($"The cloud service ({destination.ServiceUrl}) cannot take project groups, External-tracker links and Theme Studio items. Update it and run the command again. Nothing was sent.");
 		}
 
 		progress.Report("Sending the data to the cloud");
 		var cloudCounts = await cloud.ImportMigrationBundleAsync(bundle, cancellationToken);
 		var result = new CloudMigrateOutput(
-			"cloud migrate", false, destination.ServiceUrl, destination.TenantId, bytes, localCounts, cloudCounts, MigrationRecordCounts.Differences(localCounts, cloudCounts));
+			"cloud migrate", false, destination.ServiceUrl, target.Id, target.Slug, bytes, localCounts, cloudCounts, MigrationRecordCounts.Differences(localCounts, cloudCounts));
 		progress.Dispose();
 		PrintInline(invocation, result, Render(result));
 		return result.Mismatched.Count == 0 ? 0 : 1;
+	}
+
+	/// <summary>The local tenant to export: <c>--from</c>, else the local tenant of the project binding, else the default tenant.</summary>
+	private static string LocalSource(CliInvocation invocation, ShipyardLogbookFolder folder, string? identity)
+	{
+		if (Option(invocation, "--from") is { } from)
+		{
+			return from;
+		}
+
+		var map = new ProjectMap(folder);
+		if (identity is null || map.TenantOf(identity) is not { } bound)
+		{
+			return LocalTenantRegistry.DefaultTenantName;
+		}
+
+		// A binding can name a hosted tenant. Another local tenant could be the wrong data, so the user chooses it.
+		try
+		{
+			return map.EnsureTenantRegistered(bound);
+		}
+		catch (ProjectMapException exception)
+		{
+			throw new ProjectMapException($"{exception.Message} The project binding names it. Choose the local source with --from <name>.", exception);
+		}
+	}
+
+	/// <summary>The destination tenant, after the checks that the role permits the import and that the service finds the tenant empty. It only reads.</summary>
+	private static async Task<AccessibleTenant> CheckTargetAsync(HttpStore cloud, string serviceUrl, CancellationToken cancellationToken)
+	{
+		try
+		{
+			var tenants = await cloud.ListAccessibleTenantsAsync(cancellationToken);
+			var target = tenants.Tenants.FirstOrDefault(tenant => tenant.Id == tenants.CurrentTenantId)
+				?? throw new SynchronizeException($"The cloud service ({serviceUrl}) did not name the tenant of the request. Nothing was sent.");
+
+			// The import needs the admin role (RpcMethodAccess), so a dry run must refuse the same as the live run.
+			if (target.Role != "admin")
+			{
+				throw new SynchronizeException($"You have the {target.Role} role in the cloud tenant {target.Slug}. A migration needs the admin role. Nothing was sent.");
+			}
+
+			// The service runs the rule of its import, so the client has no rule of its own about what an empty tenant holds.
+			if (!(await cloud.CheckMigrationTargetAsync(cancellationToken)).Empty)
+			{
+				throw new SynchronizeException($"The cloud tenant {target.Slug} already contains records. Migrate only into an empty tenant. Nothing was sent.");
+			}
+
+			return target;
+		}
+		catch (RpcException exception) when (exception.Code == RpcWire.MethodNotFoundCode)
+		{
+			throw new SynchronizeException($"The cloud service ({serviceUrl}) is older than this command: it cannot check the destination tenant before the import. Update it and run the command again. Nothing was sent.");
+		}
 	}
 
 	private static string Megabytes(long bytes) => (bytes / 1024d / 1024d).ToString("0.0", CultureInfo.InvariantCulture);
@@ -137,10 +199,10 @@ internal sealed class CloudMigrateCommand : EntityCommand
 		var size = $"{Megabytes(result.Bytes)} MB";
 		if (result.DryRun)
 		{
-			return string.Join('\n', [$"Dry run: would migrate {size} to {result.CloudApiUrl} (tenant {result.TenantId}).", .. rows]);
+			return string.Join('\n', [$"Dry run: would migrate {size} to {result.CloudApiUrl} (tenant {result.Tenant}).", .. rows]);
 		}
 
 		var verdict = result.Mismatched.Count == 0 ? "All counts agree." : $"Counts differ for: {string.Join(", ", result.Mismatched)}.";
-		return string.Join('\n', [$"Migrated {size} to {result.CloudApiUrl} (tenant {result.TenantId}).", .. rows, verdict]);
+		return string.Join('\n', [$"Migrated {size} to {result.CloudApiUrl} (tenant {result.Tenant}).", .. rows, verdict]);
 	}
 }

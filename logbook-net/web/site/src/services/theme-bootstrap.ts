@@ -1,7 +1,6 @@
 import {
 	DEFAULT_DARK_TOKENS,
 	DEFAULT_LIGHT_TOKENS,
-	applyCachedThemeSync,
 	applyTheme,
 	configureThemeEngine,
 	getCurrentTheme,
@@ -19,6 +18,7 @@ import {
 	DEFAULT_BOOTSTRAP_MODE_KEY
 } from "@arcmantle/theme-studio/bootstrap";
 
+import { applyCachedTenantTheme, followSelectedTenantTheme, themeClientOfSelection } from "../tenancy/tenant-theme.js";
 import { LOGBOOK_DEFAULT_SIZE_TOKENS, applyLogbookTokenBridge } from "./theme-bridge.js";
 import { createLogbookThemeApiClient } from "./theme-client.js";
 
@@ -96,14 +96,15 @@ export function initializeLogbookTheme(options: { apiClient?: ThemeApiClient; lo
 		}
 	});
 
-	const cached = applyCachedThemeSync();
+	const defaultTheme = () => createFallbackTheme(resolveThemeMode(getThemeModePreference()));
+	const cached = applyCachedTenantTheme(THEME_CACHE_STORAGE_KEY);
 	if (!cached) {
-		const resolved = resolveThemeMode(getThemeModePreference());
-		applyTheme(createFallbackTheme(resolved), { persistCache: false, isPreview: true, fromCache: true });
+		applyTheme(defaultTheme(), { persistCache: false, isPreview: true, fromCache: true });
 	}
+	followSelectedTenantTheme(defaultTheme);
 
 	if (options.loadRemote !== false) {
-		void loadActiveTheme(client);
+		void loadActiveTheme(themeClientOfSelection(client));
 	}
 
 	return client;

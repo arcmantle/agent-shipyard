@@ -46,7 +46,7 @@ public static class ApiHost
 		builder.Services.AddSingleton(options.ResolveThemeStore());
 		if (options.AuthProvider is LocalNoAuthProvider && !string.IsNullOrWhiteSpace(options.CanvasScriptsFolder))
 		{
-			builder.Services.AddSingleton(services => options.TenantRouter is { } tenantRouter
+			builder.Services.AddSingleton(services => options.TenantRouter is LocalTenantRouter tenantRouter
 				? new Arcmantle.ThemeStudio.CanvasScriptEditorBridge(
 					tenantRouter.ThemeStore.Resolve,
 					options.CanvasEditorLauncher ?? new Arcmantle.ThemeStudio.ProcessCanvasEditorLauncher(),
@@ -72,7 +72,7 @@ public static class ApiHost
 		var app = builder.Build();
 		if (options.TenantRouter is { } activeRouter)
 		{
-			UseLocalTenantRouting(app, activeRouter);
+			UseTenantRouting(app, activeRouter, options.AuthProvider);
 		}
 
 		MapEndpoints(app, options);
@@ -99,20 +99,32 @@ public static class ApiHost
 		var asanaCredentials = options.ResolveAsanaCredentialProvider();
 		var asanaClient = options.AsanaClient ?? (options.AsanaHttpClient is { } asanaHttp ? new Core.Asana.AsanaApiClient(asanaCredentials, asanaHttp) : null);
 		var registry = options.Rpc ?? RpcMethodRegistry.CreateDefault(asanaClient, asanaCredentials);
-		var stores = options.ResolveStores();
-		var changeEvents = Site.ChangeEventBroadcaster.From(endpoints);
-		var tenantRouter = options.TenantRouter;
-		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
-			RpcEndpoint.HandleAsync(context, options.AuthProvider, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc"), tenantRouter));
-
-		Site.SiteRoutes.Map(endpoints, options.AuthProvider, stores, registry, options.ToolVersion, tenantRouter);
-		Site.SiteRoutes.MapThemes(endpoints, options.AuthProvider, endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
-		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
+		if (options.TenantAdministration is { } administration)
 		{
-			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, options.AuthProvider, editorBridge, tenantRouter);
+			Tenants.TenantManagementRpcHandlers.AddTenantManagementMethods(registry, administration);
+			Tenants.TenantMembershipRpcHandlers.AddTenantMembershipMethods(registry, administration.Control);
 		}
 
-		Site.SiteRoutes.MapHosting(endpoints, options.AuthProvider, stores, registry, tenantRouter);
+		var stores = options.ResolveStores();
+		var changeEvents = Site.ChangeEventBroadcaster.From(endpoints);
+		// Only the local router has tenant names that the endpoints must know. The hosted router puts its tenant in the identity.
+		var localRouter = options.TenantRouter as LocalTenantRouter;
+		var login = options.TenantRouter is null ? options.AuthProvider : new Tenants.RoutedAuthProvider(options.AuthProvider);
+		endpoints.MapPost(RpcWire.Path, (HttpContext context, ILoggerFactory loggers) =>
+			RpcEndpoint.HandleAsync(context, login, stores, registry, changeEvents, loggers.CreateLogger("AgentLogbook.Api.Rpc"), localRouter));
+
+		Site.SiteRoutes.Map(endpoints, login, stores, registry, options.ToolVersion, localRouter);
+		if (options.TenantAdministration is not null)
+		{
+			Site.SiteRoutes.MapTenantManagement(endpoints, login, stores, registry);
+		}
+		Site.SiteRoutes.MapThemes(endpoints, login, endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.IThemeStore>() ?? options.ResolveThemeStore());
+		if (options.AuthProvider is LocalNoAuthProvider && endpoints.ServiceProvider.GetService<Arcmantle.ThemeStudio.CanvasScriptEditorBridge>() is { } editorBridge)
+		{
+			Site.SiteRoutes.MapCanvasScriptEditor(endpoints, login, editorBridge, localRouter);
+		}
+
+		Site.SiteRoutes.MapHosting(endpoints, login, stores, registry, localRouter);
 
 		// Only the explicit local no-auth provider gets the direct query endpoint. A deployment has no such route,
 		// whatever role a user has, because the route does not exist.
@@ -121,9 +133,9 @@ public static class ApiHost
 			DirectQuery.Map(endpoints, directQueryStore);
 		}
 
-		if (options.AuthProvider is LocalNoAuthProvider localAuth && tenantRouter is not null)
+		if (options.AuthProvider is LocalNoAuthProvider localAuth && localRouter is not null)
 		{
-			LocalHostControl.MapTenants(endpoints, tenantRouter, localAuth.Identity);
+			LocalHostControl.MapTenants(endpoints, localRouter, localAuth.Identity);
 		}
 
 		if (options.AuthProvider is LocalNoAuthProvider && options.OnStopRequested is { } requestStop)
@@ -165,50 +177,39 @@ public static class ApiHost
 		});
 	}
 
-	private static void UseLocalTenantRouting(WebApplication app, LocalTenantRouter tenantRouter)
+	private static void UseTenantRouting(WebApplication app, Tenants.ITenantRouter router, IAuthProvider login)
 	{
 		app.Use(async (context, next) =>
 		{
-			var rawPath = context.Request.Path.Value ?? string.Empty;
-			var normalizedPath = rawPath.Length > 1 ? rawPath.TrimEnd('/') : rawPath;
-			var isDirectQuery = normalizedPath.Equals(DirectQuery.Path, StringComparison.OrdinalIgnoreCase);
-			var isEvents = normalizedPath.Equals("/events", StringComparison.OrdinalIgnoreCase);
-			var isSiteOrApiRoute = context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-				|| isEvents
-				|| normalizedPath.Equals("/site-config.json", StringComparison.OrdinalIgnoreCase);
-			var tenantName = LocalTenantRouter.ReadRequestTenantName(context.Request, allowQueryFallback: isEvents);
-
-			if (!normalizedPath.Equals(RpcWire.Path, StringComparison.OrdinalIgnoreCase) && (isDirectQuery || isSiteOrApiRoute))
+			var path = Tenants.TenantRequest.PathOf(context.Request);
+			var decision = await router.RouteAsync(context, path, login);
+			if (decision.Rejection is { } rejection)
 			{
-				if (!tenantRouter.IsRegistered(tenantName))
-				{
-					var message = new AgentLogbook.Core.LocalApi.UnknownLocalTenantException(tenantName).Message;
-					await WriteTenantErrorAsync(context, isDirectQuery, StatusCodes.Status400BadRequest, message);
-					return;
-				}
-
-				try
-				{
-					await tenantRouter.EnsureReadyAsync(tenantName, context.RequestAborted);
-				}
-				catch (AgentLogbook.Core.LocalApi.LocalTenantUnavailableException exception)
-				{
-					await WriteTenantErrorAsync(context, isDirectQuery, StatusCodes.Status503ServiceUnavailable, exception.Message);
-					return;
-				}
+				await WriteTenantErrorAsync(context, path == Tenants.TenantPath.DirectQuery, rejection.StatusCode, rejection.Message);
+				return;
 			}
 
-			using (AgentLogbook.Storage.TenantRouteContext.Enter(tenantName))
+			if (decision.Route is not { } route)
+			{
+				await next();
+				return;
+			}
+
+			context.Features.Set(route);
+			using (AgentLogbook.Storage.TenantRouteContext.Enter(route.Key))
 			{
 				await next();
 			}
 		});
 	}
 
-	private static Task WriteTenantErrorAsync(HttpContext context, bool isDirectQuery, int statusCode, string message) =>
-		isDirectQuery
+	private static Task WriteTenantErrorAsync(HttpContext context, bool isDirectQuery, int statusCode, string message)
+	{
+		context.Response.Headers.CacheControl = "no-store";
+		return isDirectQuery
 			? Results.Json(new { error = new { message, sqlState = (string?)null } }, statusCode: statusCode).ExecuteAsync(context)
 			: Results.Json(new { error = message }, statusCode: statusCode).ExecuteAsync(context);
+	}
 }
 
 /// <summary>A started API host.</summary>

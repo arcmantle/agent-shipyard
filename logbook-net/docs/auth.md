@@ -28,9 +28,9 @@ Use `--json` for a machine-readable result. No output of an `auth` command conta
 
 ## Remote login
 
-A remote service runs the [production API host](api.md#production-host). Deploy your own with [the Terraform guide](../../infra/terraform/README.md), to Azure Container Apps or to an Incus server.
+A remote service runs the [production API host](api.md#production-host). Deploy your own to an Incus server with [the Terraform guide](../../infra/terraform/README.md#run-logbook-on-an-incus-server). The Azure Container Apps module of that guide does not work with the current API: it sets no `CONTROL_DATABASE_URL`.
 
-A new service has an empty database and its own credentials. The sign-in is an Entra ID device-code login. When the app registration requires user assignment, an administrator must grant admin consent before other users can sign in. See [Sign-In Consent](../../infra/terraform/README.md#sign-in-consent).
+A new service has empty databases and its own credentials. The sign-in is an Entra ID device-code login. When the app registration requires user assignment, an administrator must grant admin consent before other users can sign in. See [Sign-In Consent](../../infra/terraform/README.md#sign-in-consent).
 
 ```sh
 alog auth login --name <name> --url <service-url>
@@ -108,12 +108,85 @@ The token travels in the `X-Asana-Access-Token` header. A reverse proxy in front
 ```sh
 alog cloud migrate --dry-run
 alog cloud migrate
+alog cloud migrate --tenant <slug or ID> --from <local tenant>
 ```
 
-Make a remote login active first. Without one, the command fails: `Synchronization requires an active remote saved login.` The command moves the whole local tenant to the empty tenant of the remote login, one time. This includes the project groups with their members and custom icons, the External-tracker links, and your Theme Studio themes, background images and canvas scripts. It compares the record counts after the import. Use `--dry-run` first.
+Make a remote login active first. Without one, the command fails: `Synchronization requires an active remote saved login.` The command moves one whole local tenant to one empty hosted tenant, one time. This includes the project groups with their members and custom icons, the External-tracker links, and your Theme Studio themes, background images and canvas scripts. It compares the record counts after the import. Use `--dry-run` first.
+
+The two options name different sides:
+
+- `--tenant <tenant>` is the **target**: a hosted tenant, by slug or ID. Without it, or with `default`, the target is your personal tenant. The project binding does not change the target.
+- `--from <name>` is the **source**: a registered local tenant. Without it, the source is the tenant of the project binding of the current folder, else `default`. When the binding names a tenant that is not a local tenant, the command fails and asks for `--from`.
+
+A blank value of `--tenant` or `--from` is an error, so a script with an unset variable does not select another tenant. `--tenant` also refuses a value that starts with `-`, and `--from` refuses a value that starts with `--`. In an earlier release, `--tenant` selected the local source. Change old scripts to use `--from`.
+
+You need the admin role in the target. Before it sends data, also with `--dry-run`, the command asks the service if the target is empty. The service uses the rule of its import, so a context summary also counts as data. The command refuses a service that does not have this check. The import can still refuse for another reason.
 
 The data goes in one request of at most 49 MB. Background images and custom icons count toward this limit.
 
-## Roles
+## Hosted tenants and roles
 
-The production service validates Entra v2 tokens for the scope `access_as_user`. It uses the app roles `Logbook.Reader`, `Logbook.Writer`, and `Logbook.Admin`. A token with no Logbook role can only read. The service has no local no-auth mode and no direct query endpoint.
+The production service validates Entra v2 tokens for the scope `access_as_user`. Entra ID proves who the user is. The service keeps who can use which tenant, and with which role, in its [control database](database.md#control-database-and-data-databases). The service has no local no-auth mode and no direct query endpoint. Local use does not change.
+
+At the first sign-in, the service records the user and creates a **personal tenant** for the user. The user is its admin. Access to another tenant comes from an instance admin or a tenant admin, as follows.
+
+### Instance admin
+
+The Entra app role `Logbook.Admin` makes a user an instance admin. It is the only app role that the API reads. An instance admin can list all tenants, create a shared tenant, register a dedicated tenant database, archive a tenant, enable it again, and list, add, or change member roles on an active shared tenant to repair admin access. The role gives **no** access to the data of a tenant or to the members of another user's personal tenant.
+
+The app roles `Logbook.Reader` and `Logbook.Writer` have no effect in the API. An assignment of one of them only lets the user sign in when the app registration requires assignment. Without that requirement, each user of your Entra tenant can sign in and gets a personal tenant.
+
+### Tenant roles
+
+| Role | In that tenant |
+| --- | --- |
+| `reader` | Read and export the data of the tenant. Change only the own Theme Studio items. |
+| `writer` | All of `reader`, and change project data: records, plans, contexts, project settings, project groups, External-tracker links, and initiative moves. |
+| `admin` | All of `writer`, and the admin-only actions below. |
+
+Only an `admin` can do these actions:
+
+- Change instructions: save, restore, reset, and add or remove fragments.
+- Delete a project (`alog project delete`).
+- Put data into the tenant as one bundle: `alog cloud migrate`, `alog import`, `alog import --tenant-folder`, and `alog import-legacy`.
+- Change user records.
+- Manage the members of the tenant.
+
+The hosted service does not delete or rename a tenant, for any role. A method that the service does not classify also needs `admin`.
+One user can have a different role in each tenant. A change applies to the next request of the user. A tenant keeps at least one admin, and the owner of a personal tenant stays its admin. A request for a tenant that does not exist, that is archived, or that you are not a member of gets HTTP 403.
+
+### Manage tenants and members
+
+These commands need a remote login.
+
+```sh
+alog cloud tenant list [--all] [--status active|archived]
+alog cloud tenant create <slug> [--name <display name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]
+alog cloud tenant register <slug> [--name <display name>] [--database <name>] [--admin-email <email-or-upn> | --admin-object-id <guid> | --admin-user-id <id>]
+alog cloud tenant archive <tenant>
+alog cloud tenant reenable <tenant>
+
+alog cloud member list [--tenant <tenant>]
+alog cloud member add (--email <email-or-upn> | --object-id <guid> | --user-id <id>) --role <role> [--tenant <tenant>]
+alog cloud member role <user-id> --role <role> [--tenant <tenant>]
+alog cloud member remove <user-id> [--tenant <tenant>]
+alog cloud member remove --preassignment <id> [--tenant <tenant>]
+alog cloud user list [--tenant <tenant>]
+```
+
+- `tenant list` shows your active tenants and your role in each one. `--all` and `--status` show all tenants of the instance and need the instance admin role, as `create`, `register`, `archive`, and `reenable` do.
+- A slug has 1 to 42 lowercase letters, digits, and hyphens, and starts with a letter or digit. Without an `--admin` option, you are the first admin of the new tenant.
+- `register` uses a database that exists. It creates no database. See [dedicated tenant databases](database.md#dedicated-tenant-databases).
+- `archive` stops all access and keeps the data. You cannot archive your own personal tenant. Only an operator can delete an archived tenant, on the server. See [Delete a tenant](database.md#delete-a-tenant).
+- The `member` commands need the admin role in the tenant (or the instance admin role on an active shared tenant for `list`, `add`, and `role`). `user list` shows the users who have signed in to the service and requires the instance admin role or the admin role in a shared tenant.
+- `member add` with an email address, user principal name, or object ID of a user who has not signed in makes a **pre-assignment**. It becomes a membership at the sign-in of that user. The service uses the Entra `email` claim only when Entra marks it as verified (`xms_edov` or `email_verified`); `upn`, `preferred_username`, and `oid` matching always apply. An object ID is the most exact choice.
+
+### Which tenant a command uses
+
+A request to a hosted service names one tenant or none. Without a name, the service uses your personal tenant. A blank value of `--tenant` is an error.
+
+- The `member` and `user list` commands use `--tenant`, else the project binding of the current folder, else your personal tenant.
+- `cloud migrate` uses `--tenant`, else your personal tenant. The `cloud tenant` commands work on the whole instance and send no tenant.
+- Other commands use their `--tenant` option when they have one, else the project binding, else your personal tenant. The MCP server uses the project binding, else your personal tenant. Set a binding with `alog project add <project> --tenant <name>` or `alog project bind <project> --tenant <name>`, where the name is a hosted slug or ID. The name `default` selects your personal tenant.
+
+The project map has one binding for each project, for local and remote logins. A project that is bound to a local tenant also sends that name to a hosted service. The service refuses it when you have no hosted tenant with that name.

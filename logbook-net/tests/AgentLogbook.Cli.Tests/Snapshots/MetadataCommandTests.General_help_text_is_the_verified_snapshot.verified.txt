@@ -11,7 +11,7 @@ Commands:
   tenant remove                 Unregister a local tenant, or also drop its PostgreSQL database with --drop --yes.
   tenant copy                   Copy a project, or a whole tenant, from one local tenant to another.
   project add                   Add a folder to a project in the project map. A new name makes a new project entry.
-  project bind                  Bind an existing project in the project map to a registered local tenant.
+  project bind                  Bind an existing project in the project map to a local or hosted tenant.
   project list                  List the projects of the project map and their folders.
   project remove                Remove a folder from a project, or a whole project, from the project map.
   project delete                Delete all records of one project from one local tenant database in two steps.
@@ -43,7 +43,17 @@ Commands:
   asana preview                 Preview the rendered Asana Progress summary and html_notes for an initiative in dry-run mode without writing to Asana.
   asana push                    Push an initiative's Progress summary on demand to its Managed tracker subtask in Asana.
   asana push-to-board           Create a parent Asana task in the configured board, save the External-tracker link, and push the Managed tracker subtask.
-  cloud migrate                 Move the whole local tenant into the empty tenant of the active remote saved login.
+  cloud migrate                 Move the whole local tenant into an empty hosted tenant of the active remote saved login.
+  cloud tenant list             List your hosted tenants, or every tenant of the instance with --all.
+  cloud tenant create           Create a shared hosted tenant in the shared data database.
+  cloud tenant register         Register a hosted tenant on a dedicated database that an operator created.
+  cloud tenant archive          Archive a hosted tenant. It blocks all access and keeps the data.
+  cloud tenant reenable         Re-enable an archived hosted tenant.
+  cloud member list             List the members and pre-assignments of a hosted tenant.
+  cloud member add              Add a user to a hosted tenant. A user who has not signed in yet is pre-assigned.
+  cloud member role             Change the role of a member of a hosted tenant.
+  cloud member remove           Remove a member or a pre-assignment from a hosted tenant.
+  cloud user list               List the users who have signed in to the hosted service.
   import-legacy                 Import the data of the old SQLite tool into the empty tenant of the active login.
   export                        Export a project archive, or an initiative Markdown report.
   import                        Restore a project archive to an empty destination.

@@ -181,7 +181,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		this.pendingNavigation = null;
 		this.dirty = false;
 		if (this.editTogether) this.clearTogether();
-		navigate?.();
+		this.store.resumeAfterDiscard(navigate);
 	}
 
 	protected async onSaveNavigation() {
@@ -371,6 +371,8 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		const tenant = this.store.selectedTenant.get();
 		if (!revision || !source) return;
 		this.requestNavigation(() => {
+			// The operation would fail, and it would put the draft back.
+			if (this.store.isSelectedTenantLost()) return;
 			this.dirty = this.store.instructionSource.get() === source && dirty;
 			void this.updateComplete.then(() => {
 				if (!this.isConnected || this.store.instructionSource.get()?.key !== source.key || this.store.selectedTenant.get() !== tenant) return;
@@ -444,6 +446,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		if (!all && (!source || source.source.type === "personal")) return;
 		this.shadowRoot?.querySelector<HTMLDetailsElement>(all ? ".set-actions" : ".item-actions")?.removeAttribute("open");
 		this.requestNavigation(() => {
+			if (this.store.isSelectedTenantLost()) return;
 			this.dirty = this.store.instructionSource.get() === source && dirty;
 			void this.updateComplete.then(() => {
 				if (this.isConnected && this.store.instructionSource.get()?.key === source?.key && this.store.selectedTenant.get() === tenant) void this.prepareReset(all);
@@ -689,6 +692,7 @@ export class InstructionsView extends SignalWatcher(LitElement) {
 		const source = this.store.instructionSource.get();
 		const dirty = !this.editTogether && this.dirty;
 		const confirm = () => {
+			if (this.store.isSelectedTenantLost()) return;
 			const catalog = this.store.instructionCatalog.get();
 			const item = catalog?.items.find((candidate) => candidate.key === key);
 			if (!item || item.source.type !== "personal") return;

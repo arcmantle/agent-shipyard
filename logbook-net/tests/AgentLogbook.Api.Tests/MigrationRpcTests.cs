@@ -28,6 +28,7 @@ public class MigrationRpcTests
 			.Returns("ExportAsync", Bundle())
 			.Returns("ExportTenantMigrationAsync", Bundle() with { TenantData = new MigrationTenantData([], [], [], [], [], [], []) })
 			.Returns("CountAsync", Wire.Read<MigrationRecordCounts>(Counts))
+			.Returns("CheckTargetAsync", new MigrationTargetCheck(false))
 			.On("ImportAsync", _ =>
 			{
 				// The store refuses a second import: its target is no longer empty.
@@ -51,6 +52,7 @@ public class MigrationRpcTests
 		var exported = await TestApi.ResultAsync(host, MigrationRpc.ExportMigrationBundleMethod);
 		var tenantExported = await TestApi.ResultAsync(host, MigrationRpc.ExportTenantMigrationBundleMethod);
 		var counts = await TestApi.ResultAsync(host, MigrationRpc.CountMigrationRecordsMethod);
+		var target = await TestApi.ResultAsync(host, MigrationRpc.CheckMigrationTargetMethod);
 		var imported = await TestApi.ResultAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
 		var again = await TestApi.CallAsync(host, MigrationRpc.ImportMigrationBundleMethod, new { bundle = exported });
 
@@ -64,6 +66,9 @@ public class MigrationRpcTests
 		await Assert.That(stores.Migration.Single("ExportAsync").Arguments[1]).IsEqualTo("migration-wire");
 		await Assert.That(stores.Migration.Single("ExportTenantMigrationAsync").Arguments[1]).IsEqualTo("migration-wire");
 		await Assert.That(stores.Migration.Single("CountAsync").Arguments[1]).IsEqualTo("migration-wire");
+		await Assert.That(target.GetRawText()).IsEqualTo("""{"empty":false}""");
+		await Assert.That(stores.Migration.Single("CheckTargetAsync").Arguments[0]).IsEqualTo("local-migration-wire");
+		await Assert.That(stores.Migration.Single("CheckTargetAsync").Arguments[1]).IsEqualTo("migration-wire");
 		await Assert.That(stores.Migration.CallsTo("ImportAsync")[0].Arguments[0]).IsEqualTo("local-migration-wire");
 		await Assert.That(stores.Migration.CallsTo("ImportAsync")[0].Arguments[2]).IsEqualTo("migration-wire");
 	}

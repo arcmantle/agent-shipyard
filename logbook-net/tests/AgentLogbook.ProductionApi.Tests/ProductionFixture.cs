@@ -16,7 +16,7 @@ internal static class ProductionExecutable
 			RedirectStandardError = true,
 			RedirectStandardOutput = true,
 		};
-		foreach (var name in start.Environment.Keys.Where(name => name.StartsWith("DATABASE_", StringComparison.Ordinal)).ToArray())
+		foreach (var name in start.Environment.Keys.Where(name => name.Contains("DATABASE_", StringComparison.Ordinal)).ToArray())
 		{
 			start.Environment.Remove(name);
 		}
@@ -41,6 +41,22 @@ internal static class ProductionExecutable
 		}
 
 		return (process.ExitCode, await output, await error);
+	}
+}
+
+/// <summary>One statement on a test database.</summary>
+internal static class Sql
+{
+	public static async Task<string> ScalarAsync(NpgsqlDataSource source, string sql)
+	{
+		await using var command = source.CreateCommand(sql);
+		return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
+	}
+
+	public static async Task ExecuteAsync(NpgsqlDataSource source, string sql)
+	{
+		await using var command = source.CreateCommand(sql);
+		await command.ExecuteNonQueryAsync();
 	}
 }
 
@@ -72,7 +88,7 @@ internal sealed class FakeRegistrar(NpgsqlDataSource admin, string password) : I
 	}
 }
 
-/// <summary>The database fixture of <see cref="ProductionDatabaseTests"/>, the only test class that needs a server. One production deployment on a real PostgreSQL: its own database and its own role names, so tests do not share state.</summary>
+/// <summary>One production deployment on a real PostgreSQL: its own control and data database and its own role names, so tests do not share state.</summary>
 internal sealed class TestDeployment : IAsyncDisposable
 {
 	private const string RolePassword = "test-only";
@@ -80,11 +96,16 @@ internal sealed class TestDeployment : IAsyncDisposable
 	private static int counter;
 
 	private readonly NpgsqlDataSource admin;
+	private readonly ConcurrentDictionary<string, NpgsqlDataSource> otherAdmins = new(StringComparer.Ordinal);
+	private readonly string adminConnectionString;
 
-	private TestDeployment(NpgsqlDataSource admin, string database, string prefix, string host, int port)
+	private TestDeployment(string adminConnectionString, int number, string prefix, string host, int port)
 	{
-		this.admin = admin;
-		Database = database;
+		this.adminConnectionString = adminConnectionString;
+		Number = number;
+		Database = $"agent_logbook_data_{number}";
+		ControlDatabase = $"agent_logbook_control_{number}";
+		admin = OpenAdmin(Database);
 		Prefix = prefix;
 		Host = host;
 		Port = port;
@@ -100,7 +121,13 @@ internal sealed class TestDeployment : IAsyncDisposable
 		});
 	}
 
+	/// <summary>A number that no other test deployment has. A test adds it to a name that is global on the server.</summary>
+	public int Number { get; }
+
+	/// <summary>The shared data database.</summary>
 	public string Database { get; }
+
+	public string ControlDatabase { get; }
 
 	public string Prefix { get; }
 
@@ -122,22 +149,30 @@ internal sealed class TestDeployment : IAsyncDisposable
 
 	public FakeTokenProvider Tokens { get; }
 
+	/// <summary>The superuser on the shared data database.</summary>
 	public NpgsqlDataSource Admin => admin;
 
-	public static async Task<TestDeployment> CreateAsync()
+	/// <summary>The superuser on the control database.</summary>
+	public NpgsqlDataSource ControlAdmin => AdminOf(ControlDatabase);
+
+	public NpgsqlDataSource AdminOf(string database) => otherAdmins.GetOrAdd(database, OpenAdmin);
+
+	private NpgsqlDataSource OpenAdmin(string database) =>
+		NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = database, Pooling = false });
+
+	public static async Task<TestDeployment> CreateAsync(PostgreSqlContainer? server = null)
 	{
-		var container = await Postgres.Server;
-		var id = Interlocked.Increment(ref counter);
-		var prefix = $"lbt{id}";
-		var database = $"agent_logbook_{id}";
-		var adminSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Pooling = false });
-		await using (var create = adminSource.CreateCommand($"CREATE DATABASE {database}"))
+		var container = server ?? await Postgres.Server;
+		var number = Interlocked.Increment(ref counter);
+		var deployment = new TestDeployment(container.GetConnectionString(), number, $"lbt{number}", container.Hostname, container.GetMappedPublicPort(5432));
+		await using var admin = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Pooling = false });
+		foreach (var database in new[] { deployment.ControlDatabase, deployment.Database })
 		{
+			await using var create = admin.CreateCommand($"CREATE DATABASE {database}");
 			await create.ExecuteNonQueryAsync();
 		}
 
-		var scoped = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = database };
-		return new TestDeployment(NpgsqlDataSource.Create(scoped), database, prefix, container.Hostname, container.GetMappedPublicPort(5432));
+		return deployment;
 	}
 
 	/// <summary>The environment of a deployment with startup setup. <paramref name="overrides"/> replace or remove (null) a setting.</summary>
@@ -146,6 +181,7 @@ internal sealed class TestDeployment : IAsyncDisposable
 		var settings = new Dictionary<string, string?>
 		{
 			["DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{Database}?sslmode=verify-full",
+			["CONTROL_DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{ControlDatabase}?sslmode=verify-full",
 			["DATABASE_MANAGED_IDENTITY_CLIENT_ID"] = RuntimeClient,
 			["ENTRA_TENANT_ID"] = TestIds.TenantId,
 			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
@@ -189,12 +225,19 @@ internal sealed class TestDeployment : IAsyncDisposable
 
 	public const string MigrationPassword = "migration'secret\\two";
 
+	/// <summary>The setup login of the password mode. The default is the superuser of the test server.</summary>
+	public string SetupRole { get; set; } = "postgres";
+
+	/// <summary>The password of <see cref="SetupRole"/>.</summary>
+	public string SetupRolePassword { get; set; } = SetupPassword;
+
 	/// <summary>The environment of a self-hosted deployment with password login and no TLS, as the test server has none.</summary>
 	public Dictionary<string, string?> PasswordEnvironment(bool setup = true, params (string Name, string? Value)[] overrides)
 	{
 		var settings = new Dictionary<string, string?>
 		{
 			["DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{Database}?sslmode=disable",
+			["CONTROL_DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{ControlDatabase}?sslmode=disable",
 			["DATABASE_PASSWORD"] = RuntimePassword,
 			["ENTRA_TENANT_ID"] = TestIds.TenantId,
 			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
@@ -209,12 +252,12 @@ internal sealed class TestDeployment : IAsyncDisposable
 				owner_role = OwnerRole,
 				identities = new
 				{
-					setup = new { role = "postgres" },
+					setup = new { role = SetupRole },
 					runtime = new { role = RuntimeRole },
 					migration = new { role = MigrationRole },
 				},
 			});
-			settings["DATABASE_SETUP_PASSWORD"] = SetupPassword;
+			settings["DATABASE_SETUP_PASSWORD"] = SetupRolePassword;
 			settings["DATABASE_MIGRATION_PASSWORD"] = MigrationPassword;
 		}
 
@@ -235,6 +278,10 @@ internal sealed class TestDeployment : IAsyncDisposable
 
 	public TestSigning Signing { get; } = new();
 
+	/// <summary>Runs the executable with <c>--setup-only</c> in password mode.</summary>
+	public Task<(int ExitCode, string Output, string Error)> SetupOnlyAsync(params (string Name, string? Value)[] overrides) =>
+		ProductionExecutable.RunAsync(PasswordEnvironment(overrides: overrides), "--setup-only");
+
 	public ProductionHostDependencies Dependencies() => new()
 	{
 		Tokens = Tokens,
@@ -250,6 +297,10 @@ internal sealed class TestDeployment : IAsyncDisposable
 	public async ValueTask DisposeAsync()
 	{
 		await admin.DisposeAsync();
+		foreach (var source in otherAdmins.Values)
+		{
+			await source.DisposeAsync();
+		}
 	}
 }
 

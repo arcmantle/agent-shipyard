@@ -36,9 +36,39 @@ internal sealed class TestSigning
 		string? scope = "access_as_user",
 		string? user = "33333333-3333-4333-8333-333333333333",
 		DateTime? expires = null,
-		SecurityKey? signWith = null)
+		SecurityKey? signWith = null,
+		string? email = null,
+		string? preferredUsername = null,
+		string? upn = null,
+		string? xmsEdov = null,
+		string? emailVerified = null)
 	{
 		var claims = new Dictionary<string, object> { ["tid"] = tenant, ["name"] = "Test User" };
+		if (email is not null)
+		{
+			claims["email"] = email;
+		}
+
+		if (preferredUsername is not null)
+		{
+			claims["preferred_username"] = preferredUsername;
+		}
+
+		if (upn is not null)
+		{
+			claims["upn"] = upn;
+		}
+
+		if (xmsEdov is not null)
+		{
+			claims["xms_edov"] = xmsEdov;
+		}
+
+		if (emailVerified is not null)
+		{
+			claims["email_verified"] = emailVerified;
+		}
+
 		if (user is not null)
 		{
 			claims["oid"] = user;

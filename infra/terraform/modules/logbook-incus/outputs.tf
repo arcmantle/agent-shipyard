@@ -30,6 +30,6 @@ output "admin_consent_commands" {
 }
 
 output "database" {
-  description = "Names of the database and its PostgreSQL roles."
+  description = "Names of the control and data databases and of their PostgreSQL roles."
   value       = local.database
 }

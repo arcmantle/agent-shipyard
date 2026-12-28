@@ -1,5 +1,7 @@
 import { InteractionRequiredAuthError, PublicClientApplication, type AccountInfo, type Configuration, type IPublicClientApplication } from "@azure/msal-browser";
 
+import { TENANT_HEADER_NAME } from "../tenancy/tenant-header.js";
+
 export type HostedSession = {
 	account: { name?: string; username: string };
 	signOut: () => Promise<void>;
@@ -162,7 +164,11 @@ function createAuthorizedEventSource(fetchEvents: typeof fetch): typeof EventSou
 
 		private async read() {
 			try {
-				const response = await fetchEvents(this.url, { cache: "no-store", headers: { accept: "text/event-stream" }, signal: this.controller.signal });
+				const headers: Record<string, string> = { accept: "text/event-stream" };
+				// The stream address names its tenant, because a native EventSource cannot send headers. This one can.
+				const tenant = new URL(this.url, "http://localhost/").searchParams.get("tenant");
+				if (tenant) headers[TENANT_HEADER_NAME] = tenant;
+				const response = await fetchEvents(this.url, { cache: "no-store", headers, signal: this.controller.signal });
 				if (!response.ok || !response.body) throw new Error("Change events are unavailable.");
 				this.readyState = 1;
 				this.failures = 0;

@@ -1,5 +1,6 @@
 import { applyExternalCanvasScriptUpdate, type ThemeApiClient } from "@arcmantle/theme-studio";
 
+import { themeClientOfSelection } from "../tenancy/tenant-theme.js";
 import { getActiveTenant, subscribeActiveTenant } from "./tenant-storage.js";
 
 export interface CanvasLiveReloadOptions {
@@ -33,7 +34,7 @@ export async function startCanvasLiveReload(client: ThemeApiClient, options: Can
 		if (event.type !== "canvas-script-changed" || !event.scriptId) {
 			return;
 		}
-		void client
+		void themeClientOfSelection(client)
 			.getCanvasScript(event.scriptId)
 			.then((script) => applyExternalCanvasScriptUpdate(script.id, script.sourceTs))
 			.catch(() => {

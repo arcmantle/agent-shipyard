@@ -2,6 +2,8 @@ import { SignalWatcher } from "@lit-labs/signals";
 import { LitElement, css, html, nothing } from "lit";
 import { choose } from "lit/directives/choose.js";
 import { classMap } from "lit/directives/class-map.js";
+import { guard } from "lit/directives/guard.js";
+import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import {
@@ -61,6 +63,12 @@ import "./components/orchestration-view.js";
 import "./components/project-settings-view.js";
 import "./components/relationship-graph.js";
 import "./components/relationship-graph-filters.js";
+import "./tenancy/tenants-access-view.js";
+import { renderTenantBlocked, renderTenantNotice, tenantNoticeStyles } from "./tenancy/tenant-notice.js";
+import { writeAsanaToken } from "./services/asana-token.js";
+import { getHostedSession } from "./services/hosted-session.js";
+import { getTenantSelection } from "./services/tenant-storage.js";
+import { themeClientOfSelection } from "./tenancy/tenant-theme.js";
 import type { GlobalSearchOpenTargetDetail } from "./components/global-search-overlay.js";
 import { normalizeProjectGroupColor, type AdrRailEntry, type ConsoleSection, type ContextDetails, type ContextPageTab, type DebtFilter, type Entity, type EpicInitiativeGroup, type InitiativeBundle, type InitiativeRollup, type InitiativeSortCriterion, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectGraphKind, type ProjectGroupRecord, type ProjectRollup, type ProjectSummaryEpicGroup } from "./models.js";
 import { AgentLogbookStore } from "./services/agent-logbook-store.js";
@@ -87,6 +95,8 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	protected projectGroupDialogMode: "create" | "edit" | null = null;
 	protected editingProjectGroup: ProjectGroupRecord | null = null;
 	protected projectGroupDialogSaving = false;
+	/** Counts the saves of the dialog, so only the newest one still in the same tenant changes it. */
+	protected projectGroupSave = 0;
 	protected projectGroupDialogError = "";
 	protected confirmingDeleteGroupId: string | null = null;
 	protected removeModeGroupIds = new Set<string>();
@@ -105,6 +115,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	protected previewCanvasSource: string | null = null;
 	protected previewCanvasParams: CanvasParamValues | null = null;
 	protected globalSearchTrigger: HTMLElement | null = null;
+	protected shownTenant: string | null = null;
 	protected readonly authImages = new AuthenticatedImageController(this);
 	protected screenHide = new ScreenHideController({
 		host: this,
@@ -256,34 +267,44 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		this.projectGroupDialogSaving = true;
 		this.projectGroupDialogError = "";
 		this.requestUpdate();
+		const tenant = this.store.selectedTenant.get();
+		const save = ++this.projectGroupSave;
+		// The dialog of a tenant that the user left is gone, so the end of its save changes nothing on screen.
+		const isCurrent = () => save === this.projectGroupSave && tenant === this.store.selectedTenant.get();
 		try {
 			const detail = event.detail;
 			if (detail.mode === "create") {
 				const created = await this.store.createProjectGroup(detail.request);
 				if (detail.customIconFile) {
 					try {
-						await this.store.uploadProjectGroupIcon(created.id, detail.customIconFile);
+						await this.store.uploadProjectGroupIcon(created.id, detail.customIconFile, tenant);
 					} catch (uploadError) {
-						this.projectGroupDialogMode = "edit";
-						this.editingProjectGroup = created;
+						if (isCurrent()) {
+							this.projectGroupDialogMode = "edit";
+							this.editingProjectGroup = created;
+						}
 						throw uploadError;
 					}
 				}
 			} else {
 				const updated = await this.store.editProjectGroup(detail.request);
 				if (detail.customIconFile) {
-					await this.store.uploadProjectGroupIcon(updated.id, detail.customIconFile);
+					await this.store.uploadProjectGroupIcon(updated.id, detail.customIconFile, tenant);
 				} else if (detail.removeCustomIcon) {
-					await this.store.deleteProjectGroupIcon(updated.id);
+					await this.store.deleteProjectGroupIcon(updated.id, tenant);
 				}
 			}
-			this.projectGroupDialogMode = null;
-			this.editingProjectGroup = null;
+			if (isCurrent()) {
+				this.projectGroupDialogMode = null;
+				this.editingProjectGroup = null;
+			}
 		} catch (error) {
-			this.projectGroupDialogError = error instanceof Error ? error.message : String(error);
+			if (isCurrent()) this.projectGroupDialogError = error instanceof Error ? error.message : String(error);
 		} finally {
-			this.projectGroupDialogSaving = false;
-			this.requestUpdate();
+			if (isCurrent()) {
+				this.projectGroupDialogSaving = false;
+				this.requestUpdate();
+			}
 		}
 	};
 
@@ -608,6 +629,15 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 	};
 
+	protected onSignOut = () => {
+		writeAsanaToken(null);
+		void getHostedSession()?.signOut();
+	};
+
+	protected onDismissTenantNotice = () => {
+		this.store.tenantNotice.set(null);
+	};
+
 	protected onToggleTheme = () => {
 		const nextTheme: SiteTheme = this.theme === "light" ? "dark" : "light";
 		this.theme = switchLogbookThemeMode(nextTheme);
@@ -742,6 +772,24 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		if (typeof element.scrollIntoView === "function") {
 			element.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
+	}
+
+	/** A dialog or a pending confirmation of one tenant never applies to the next one. */
+	protected override willUpdate() {
+		const tenant = this.store.selectedTenant.get();
+		if (tenant === this.shownTenant) {
+			return;
+		}
+		this.shownTenant = tenant;
+		this.projectGroupDialogMode = null;
+		this.editingProjectGroup = null;
+		this.projectGroupDialogError = "";
+		this.projectGroupDialogSaving = false;
+		this.projectGroupSave++;
+		this.projectGroupActionError = "";
+		this.confirmingDeleteGroupId = null;
+		this.removeModeGroupIds = new Set();
+		this.projectGroupReorderMode = false;
 	}
 
 	protected override updated() {
@@ -2348,16 +2396,33 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 				dataView: "themes-studio",
 				detail: html`
 				<main class="detail themes-main">
+					${keyed(getTenantSelection(), html`
 					<theme-studio
-						.apiClient=${this.themeApiClient ?? getThemeApiClient()}
+						.apiClient=${guard([this.themeApiClient], () => themeClientOfSelection(this.themeApiClient ?? getThemeApiClient()))}
 						@preview-canvas-script=${this.onPreviewCanvasScript}
 					></theme-studio>
+					`)}
 				</main>
 				`,
 				hasDetail: true,
 				master: null,
 				page: "themes",
 				rail: this.renderRail("themes")
+			});
+		}
+
+		if (page === "tenants") {
+			return renderConsoleShell({
+				...base,
+				detail: html`
+				<section class="detail" data-view="tenants">
+					<agent-logbook-tenants-view .store=${store}></agent-logbook-tenants-view>
+				</section>
+				`,
+				hasDetail: true,
+				master: null,
+				page: "tenants",
+				rail: this.renderRail("tenants")
 			});
 		}
 
@@ -2438,8 +2503,13 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		></theme-canvas-backdrop>
 		<div class=${classMap({ "app-shell": true, "screen-hide-shell": true, "screen-hidden": this.screenHide.hidden })}>
 			<div class="nav-progress" ?hidden=${!this.store.navigationPending.get()} role="progressbar" aria-label="Loading"></div>
-			${this.renderShellContent()}
+			${when(
+				this.store.tenantBlocked.get(),
+				() => renderTenantBlocked(this.store.tenantBlocked.get()!, this.onSignOut),
+				() => this.renderShellContent()
+			)}
 			${this.renderGlobalSearch()}
+			${when(this.store.tenantNotice.get(), () => renderTenantNotice(this.store.tenantNotice.get()!, this.onDismissTenantNotice))}
 		</div>
 		${when(
 			this.screenHide.hidden,
@@ -2455,6 +2525,7 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		screenHideShellStyles,
 		consoleShellStyles,
 		navRailStyles,
+		tenantNoticeStyles,
 		css`
 		:host {
 			display: block;

@@ -44,6 +44,14 @@ public static class MigrationBundleStore
 			dataSource, tenantId, (connection, transaction) => new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).ImportAsync(bundle, restoreProject: false), cancellationToken);
 	}
 
+	/// <summary>The rule of <see cref="ImportAsync"/> for an empty tenant, for a bundle with tenant data. It writes nothing.</summary>
+	public static Task<MigrationTargetCheck> CheckTargetAsync(NpgsqlDataSource dataSource, string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default) =>
+		TenantTransaction.RunAsync(
+			dataSource,
+			tenantId,
+			async (connection, transaction) => new MigrationTargetCheck(await new Session(connection, transaction, tenantId, instructionOwnerId, cancellationToken).IsEmptyTargetAsync(withTenantData: true)),
+			cancellationToken);
+
 	/// <summary>Replaces the default project and epic of an otherwise empty tenant with one project bundle, and verifies the counts.</summary>
 	/// <exception cref="SynchronizeException">The tenant holds records, or the bundle is not one complete project.</exception>
 	public static Task<MigrationRecordCounts> RestoreProjectAsync(
@@ -289,23 +297,7 @@ public static class MigrationBundleStore
 		{
 			MigrationBundles.Require(bundle);
 			await Execute("SELECT pg_advisory_xact_lock(hashtext(@key))", new { key = $"migration:{tenantId}" });
-			var owner = await SelectInstructionOwnerAsync() ? instructionOwnerId! : "";
-			var existing = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
-				"""
-				SELECT
-					(SELECT count(*) FROM entities WHERE tenant_id = @tenantId AND id NOT IN (@seededProject::uuid, @seededEpic::uuid)) +
-					(SELECT count(*) FROM context_terms WHERE tenant_id = @tenantId) +
-					(SELECT count(*) FROM issue_comments WHERE tenant_id = @tenantId) +
-					(SELECT count(*) FROM plan_entries WHERE tenant_id = @tenantId) +
-					(SELECT count(*) FROM completion_observations WHERE tenant_id = @tenantId) +
-					(SELECT count(*) FROM issue_breakdown_drafts WHERE tenant_id = @tenantId) +
-					(SELECT count(*) FROM project_settings WHERE tenant_id = @tenantId) +
-					(SELECT count(*) FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner) +
-					(SELECT count(*) FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner) +
-					(SELECT count(*) FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner)
-				""",
-				new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic, owner }, transaction, cancellationToken: cancellationToken));
-			if (existing > 0 || (bundle.TenantData is not null && await HasTenantDataAsync()))
+			if (!await IsEmptyTargetAsync(withTenantData: bundle.TenantData is not null))
 			{
 				throw new SynchronizeException("The migration target already contains records. Migrate only into an empty tenant.");
 			}
@@ -350,10 +342,33 @@ public static class MigrationBundleStore
 			return await AddTenantDataCountsAsync(await CountBundleRecordsAsync(), bundle.TenantData);
 		}
 
-		// The rows of the owner that a person made. The rows that a first visit of the web UI seeds do not make a tenant non-empty.
+		// The one rule for an empty target: an import runs it before it writes, and a target check runs it alone.
+		public async Task<bool> IsEmptyTargetAsync(bool withTenantData)
+		{
+			var owner = await SelectInstructionOwnerAsync() ? instructionOwnerId! : "";
+			var existing = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+				"""
+				SELECT
+					(SELECT count(*) FROM entities WHERE tenant_id = @tenantId AND id NOT IN (@seededProject::uuid, @seededEpic::uuid)) +
+					(SELECT count(*) FROM context_terms WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM issue_comments WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM plan_entries WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM completion_observations WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM issue_breakdown_drafts WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM project_settings WHERE tenant_id = @tenantId) +
+					(SELECT count(*) FROM instruction_overrides WHERE tenant_id = @tenantId AND user_id = @owner) +
+					(SELECT count(*) FROM instruction_personal_fragments WHERE tenant_id = @tenantId AND user_id = @owner) +
+					(SELECT count(*) FROM instruction_history WHERE tenant_id = @tenantId AND user_id = @owner)
+				""",
+				new { tenantId, seededProject = SeededProject, seededEpic = SeededEpic, owner }, transaction, cancellationToken: cancellationToken));
+			return existing == 0 && !(withTenantData && await HasTenantDataAsync());
+		}
+
+		// The tenant-level contexts and the rows of the owner that a person made. The rows that a first visit of the web UI seeds do not make a tenant non-empty.
 		private async Task<bool> HasTenantDataAsync() => await connection.ExecuteScalarAsync<long>(new CommandDefinition(
 			"""
 			SELECT
+				(SELECT count(*) FROM contexts WHERE tenant_id = @tenantId) +
 				(SELECT count(*) FROM project_groups WHERE tenant_id = @tenantId) +
 				(SELECT count(*) FROM external_tracker_links WHERE tenant_id = @tenantId) +
 				(SELECT count(*) FROM theme_studio_themes WHERE owner_id = @owner AND NOT is_system) +

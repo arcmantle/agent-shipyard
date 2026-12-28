@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <ProjectReference Include="../../src/AgentLogbook.Client/AgentLogbook.Client.csproj" />
     <ProjectReference Include="../../src/AgentLogbook.ProductionApi/AgentLogbook.ProductionApi.csproj" />
   </ItemGroup>
 </Project>

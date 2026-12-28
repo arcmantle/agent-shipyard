@@ -1315,7 +1315,7 @@ describe("three-pane console shell", () => {
 			await settle(app);
 
 			expect(createSpy).toHaveBeenCalledTimes(1);
-			expect(uploadIconSpy).toHaveBeenCalledWith("grp-new", validFile);
+			expect(uploadIconSpy).toHaveBeenCalledWith("grp-new", validFile, "demo");
 			expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:preview-icon");
 
 			// Edit dialog: shows existing custom icon, removing it falls back to Lucide icon and deletes on save.
@@ -1335,7 +1335,7 @@ describe("three-pane console shell", () => {
 			await settle(app);
 
 			expect(editSpy).toHaveBeenCalledWith(expect.objectContaining({ groupId: "grp-a" }));
-			expect(deleteIconSpy).toHaveBeenCalledWith("grp-a");
+			expect(deleteIconSpy).toHaveBeenCalledWith("grp-a", "demo");
 		} finally {
 			createObjectUrlSpy.mockRestore();
 			revokeObjectUrlSpy.mockRestore();
@@ -1400,7 +1400,7 @@ describe("three-pane console shell", () => {
 			await settle(app);
 
 			expect(editSpy).toHaveBeenCalledWith(expect.objectContaining({ groupId: "grp-a" }));
-			expect(uploadIconSpy).toHaveBeenCalledWith("grp-a", replacementFile);
+			expect(uploadIconSpy).toHaveBeenCalledWith("grp-a", replacementFile, "demo");
 			expect(deleteIconSpy).not.toHaveBeenCalled();
 			expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:replacement-icon");
 		} finally {

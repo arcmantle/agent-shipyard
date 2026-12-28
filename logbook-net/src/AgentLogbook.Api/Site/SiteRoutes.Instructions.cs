@@ -107,6 +107,11 @@ internal static partial class SiteRoutes
 				request.ReadKeyedAsync(InstructionRpc.ReadSourceMethod)),
 			(HttpMethods.Post, Write("Saves the body of one instruction. The frontmatter is the stored frontmatter.", typeof(InstructionSourceDocument), typeof(SiteInstructionSaveBody)), async request =>
 			{
+				if (DenyWrite(request.Identity, InstructionRpc.SaveSourceMethod) is { } denied)
+				{
+					return denied;
+				}
+
 				var body = await request.ReadBodyAsync("Invalid instruction save request.");
 				var key = InstructionRequest.RequiredKey(body, "Invalid instruction save request.");
 				var text = InstructionRequest.RequiredString(body, "body", "Invalid instruction save request.");
@@ -139,6 +144,11 @@ internal static partial class SiteRoutes
 
 		MapInstruction("/api/instructions/restore", (HttpMethods.Post, Write("Restores a stored revision of an instruction as a new revision.", typeof(InstructionSourceDocument), typeof(SiteInstructionRestoreBody)), async request =>
 		{
+			if (DenyWrite(request.Identity, InstructionRpc.RestoreRevisionMethod) is { } denied)
+			{
+				return denied;
+			}
+
 			var body = await request.ReadBodyAsync("Invalid instruction restore request.");
 			var key = InstructionRequest.RequiredKey(body, "Invalid instruction restore request.");
 			var revision = InstructionRequest.RequiredRevision(body, "revision", "Invalid instruction restore request.");
@@ -178,6 +188,11 @@ internal static partial class SiteRoutes
 
 		MapInstruction("/api/instructions/changes", (HttpMethods.Post, Write("Saves and removes several instructions in one commit.", typeof(InstructionChangesResult), typeof(SiteInstructionChangesBody)), async request =>
 		{
+			if (DenyWrite(request.Identity, InstructionRpc.CommitChangesMethod) is { } denied)
+			{
+				return denied;
+			}
+
 			const string invalid = "Invalid instruction changes request.";
 			var body = await request.ReadBodyAsync(invalid);
 			if (body["changes"] is not JsonArray { Count: > 0 } changes)
@@ -215,6 +230,11 @@ internal static partial class SiteRoutes
 
 		MapInstruction("/api/instructions/fragments/create", (HttpMethods.Post, Write("Creates a personal fragment.", typeof(InstructionSourceDocument), typeof(SiteInstructionFragmentCreateBody)), async request =>
 		{
+			if (DenyWrite(request.Identity, InstructionRpc.CreateFragmentMethod) is { } denied)
+			{
+				return denied;
+			}
+
 			const string invalid = "Invalid fragment request.";
 			var body = await request.ReadBodyAsync(invalid);
 			var key = InstructionRequest.RequiredFragmentKey(body, invalid);
@@ -229,6 +249,11 @@ internal static partial class SiteRoutes
 
 		MapInstruction("/api/instructions/fragments/remove", (HttpMethods.Post, Write("Removes a personal fragment.", typeof(InstructionSourceDocument), typeof(SiteInstructionFragmentRemoveBody)), async request =>
 		{
+			if (DenyWrite(request.Identity, InstructionRpc.RemoveFragmentMethod) is { } denied)
+			{
+				return denied;
+			}
+
 			const string invalid = "Invalid fragment request.";
 			var body = await request.ReadBodyAsync(invalid);
 			var key = InstructionRequest.RequiredFragmentKey(body, invalid);
@@ -241,6 +266,11 @@ internal static partial class SiteRoutes
 
 		MapInstruction("/api/instructions/reset", (HttpMethods.Post, Write("Resets one instruction to its default of the release.", typeof(InstructionSourceDocument), typeof(SiteInstructionResetBody)), async request =>
 		{
+			if (DenyWrite(request.Identity, InstructionRpc.ResetSourceMethod) is { } denied)
+			{
+				return denied;
+			}
+
 			var body = await request.ReadBodyAsync("Invalid instruction reset revision.");
 			var revision = InstructionRequest.RequiredRevision(body, "expectedRevision", "Invalid instruction reset revision.");
 			var key = InstructionRequest.RequiredKey(body, "An instruction key is required.");
@@ -258,6 +288,11 @@ internal static partial class SiteRoutes
 
 		MapInstruction("/api/instructions/reset-all", (HttpMethods.Post, Write("Resets every override and removes every personal fragment, after the confirmation of an inspection.", typeof(InstructionResetAllInspection), typeof(SiteInstructionResetAllBody)), async request =>
 		{
+			if (DenyWrite(request.Identity, InstructionRpc.ResetAllMethod) is { } denied)
+			{
+				return denied;
+			}
+
 			const string invalid = "Reset All requires inspected revisions and a confirmation token.";
 			var body = await request.ReadBodyAsync(invalid);
 			var token = InstructionRequest.RequiredString(body, "confirmationToken", invalid);

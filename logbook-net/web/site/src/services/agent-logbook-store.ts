@@ -1,12 +1,14 @@
 import { computed, signal } from "@lit-labs/signals";
-import { getThemeApiClient, loadActiveTheme } from "@arcmantle/theme-studio";
 import type { InstructionChange, InstructionChangesResult, InstructionManagedItem, InstructionCatalog, InstructionComparison, InstructionDependencyInspection, InstructionHistory, InstructionKind, InstructionPreview, InstructionResetAllInspection, InstructionResetInspection, InstructionSourceResult } from "@agent-logbook/core/instructions";
 import { MASTER_WIDTH_DEFAULT, clampMasterWidth, readShellLayout, writeShellLayout } from "./shell-layout.js";
-import { buildTenantHeaders, getActiveTenant, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
+import { buildTenantHeaders, readStoredTenant, setActiveTenant } from "./tenant-storage.js";
+import { getHostedSession } from "./hosted-session.js";
+import { findAccessibleTenant, NO_ACCESSIBLE_TENANTS_MESSAGE, resolveHostedTenant, type HostedTenantResolution } from "../tenancy/hosted-tenants.js";
+import { TenantApi, type AccessibleTenants } from "../tenancy/tenant-api.js";
 import { addAsanaTokenHeader, writeAsanaToken } from "./asana-token.js";
 import { InstructionRequestError, instructionText, type InstructionErrorData } from "@agent-logbook/core/instructions";
 import type { ProjectChangeEvent, SearchCapability, SearchNavigationTarget, SearchResponse, SearchResult, SearchSourceType } from "../contract.js";
-import { PROJECT_GRAPH_KINDS, buildProjectGroupIconUrl, isConsoleSection, type AdrRailEntry, type AsanaProjectSettings, type AssignProjectGroupRpcRequest, type ClearProjectSettingsProviderSiteRequest, type ConsoleSection, type ContextDetails, type ContextPageTab, type CreateProjectGroupRpcRequest, type DebtFilter, type DeleteProjectGroupMutationResponse, type DeleteProjectGroupRpcRequest, type EditProjectGroupRpcRequest, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerBoardsResult, type ExternalTrackerCredentialStatusResult, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerPushToBoardResult, type ExternalTrackerPushToBoardSiteRequest, type ExternalTrackerSectionsResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectGroupMutationResponse, type ProjectGroupRecord, type ProjectSettingsRecord, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SetProjectSettingsAsanaSiteRequest, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type UnassignProjectGroupMutationResponse, type UnassignProjectGroupRpcRequest, type ViewMode } from "../models.js";
+import { PROJECT_GRAPH_KINDS, buildProjectGroupIconUrl, isConsoleSection, isStandalonePage, type AdrRailEntry, type AsanaProjectSettings, type AssignProjectGroupRpcRequest, type ClearProjectSettingsProviderSiteRequest, type ConsoleSection, type ContextDetails, type ContextPageTab, type CreateProjectGroupRpcRequest, type DebtFilter, type DeleteProjectGroupMutationResponse, type DeleteProjectGroupRpcRequest, type EditProjectGroupRpcRequest, type Entity, type EntityDetails, type EntitySummary, type EpicInitiativeGroup, type ExternalTrackerBoardsResult, type ExternalTrackerCredentialStatusResult, type ExternalTrackerInitiativeSiteRequest, type ExternalTrackerLinkResult, type ExternalTrackerLinkShowResult, type ExternalTrackerLinkSiteRequest, type ExternalTrackerProgressPreviewResult, type ExternalTrackerProgressPushResult, type ExternalTrackerPushToBoardResult, type ExternalTrackerPushToBoardSiteRequest, type ExternalTrackerSectionsResult, type ExternalTrackerUnlinkResult, type FixLink, type GraphEdge, type GraphNode, type InitiativeBundle, type InitiativeDetail, type InitiativeOrchestrationBadge, type InitiativeRollup, type InitiativeSortCriterion, type InitiativeTab, type InitiativeTabData, type IssueCommentPage, type OrchestrationRunRecord, type OrchestrationRunsResponse, type OrchestrationStopResponse, type PageMode, type PlanEntry, type PlanEntryPage, type ProjectAdrSectionData, type ProjectContextSectionData, type ProjectContextTermEntry, type ProjectContextTermSource, type ProjectDiscovery, type ProjectGraphKind, type ProjectGroupMutationResponse, type ProjectGroupRecord, type ProjectSettingsRecord, type ProjectSummary, type ProjectSummaryEpicGroup, type Relation, type RelationshipGraph, type RootTab, type SetProjectSettingsAsanaSiteRequest, type SiteConfig, type Snapshot, type StopOrchestrationRunSiteRequest, type UnassignProjectGroupMutationResponse, type UnassignProjectGroupRpcRequest, type ViewMode } from "../models.js";
 
 const CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const SHORT_CODE_LENGTH = 6;
@@ -339,6 +341,29 @@ export class AgentLogbookStore {
 		return this.activePage.get() !== "instructions" || !this.instructionNavigationGuard || this.instructionNavigationGuard(navigate);
 	}
 
+	/** Tells that the selected tenant is lost and only a draft holds the switch back. No operation in it can succeed. */
+	public isSelectedTenantLost() {
+		const lost = this.lostTenant.get();
+		return lost !== null && lost.id === this.selectedTenant.get();
+	}
+
+	/** Set by a held Back or Forward. It reads its own address, which leaves a lost tenant by itself. */
+	protected resumedBrowserNavigation = false;
+
+	/** Runs the navigation that a discarded draft held back. Then no draft holds a lost tenant, so the site leaves it. */
+	public resumeAfterDiscard(navigate: (() => void) | null) {
+		this.resumedBrowserNavigation = false;
+		navigate?.();
+		const access = this.accessibleTenants.get();
+		if (this.resumedBrowserNavigation || !access || !this.isSelectedTenantLost()) return;
+		const page = this.activePage.get();
+		void this.selectTenant(access.currentTenantId);
+		// The page that the user asked for stays.
+		if (page === "themes") this.openThemes();
+		else if (page === "tenants") this.openTenants();
+		else if (page === "instructions") void this.openInstructions();
+	}
+
 	public filteredInstructions = computed(() => {
 		const query = this.instructionSearch.get().trim().toLowerCase();
 		return (this.instructionCatalog.get()?.items ?? []).filter((item) =>
@@ -359,6 +384,16 @@ export class AgentLogbookStore {
 	public openThemes() {
 		if (!this.allowInstructionNavigation(() => { this.openThemes(); })) return;
 		this.activePage.set("themes");
+		this.selectedId.set(null);
+		this.selectedInitiativeId.set(null);
+		this.selectedNestedTarget.set(null);
+		this.stopLiveUpdates();
+		this.writeRoute(this.currentRoute());
+	}
+
+	public openTenants() {
+		if (!this.allowInstructionNavigation(() => { this.openTenants(); })) return;
+		this.activePage.set("tenants");
 		this.selectedId.set(null);
 		this.selectedInitiativeId.set(null);
 		this.selectedNestedTarget.set(null);
@@ -758,12 +793,29 @@ export class AgentLogbookStore {
 	protected pendingProjectOrchestrationRefresh = false;
 	protected pendingInitiativeOrchestrationRefresh = new Set<string>();
 
+	/** The tenants that a hosted site lets the user select. Null on a site without tenant management. */
+	public accessibleTenants = signal<AccessibleTenants | null>(null);
+	/** Tells that the personal tenant replaced a tenant that the host refused. */
+	public tenantNotice = signal<string | null>(null);
+	/** Set when the host refuses the personal tenant too, so the site cannot open. */
+	public tenantBlocked = signal<string | null>(null);
+	/** A tenant that the user lost and that is still selected. The tenant list no longer names it. */
+	protected readonly lostTenant = signal<{ id: string; name: string } | null>(null);
+	public readonly tenantApi = new TenantApi(() => this.accessibleTenants.get());
+	protected tenantCheck: Promise<void> | null = null;
+
+	public canManageTenants = computed(() => {
+		const access = this.accessibleTenants.get();
+		return Boolean(access && (access.isInstanceAdmin || access.tenants.some((tenant) => tenant.role === "admin")));
+	});
+
 	public tenantById = computed(() => new Map((this.config.get()?.availableTenants ?? []).map((tenant) => [tenant.id, tenant])));
 
 	public tenantOptions = computed(() => {
 		const tenants = new Map(this.tenantById.get());
 		const selectedTenant = this.selectedTenant.get();
-		if (selectedTenant && !tenants.has(selectedTenant)) {
+		// A hosted site lists only the tenants that the host authorizes.
+		if (!this.accessibleTenants.get() && !this.tenantBlocked.get() && selectedTenant && !tenants.has(selectedTenant)) {
 			tenants.set(selectedTenant, {
 				displayName: this.formatTenantDisplayName(selectedTenant),
 				id: selectedTenant
@@ -825,7 +877,7 @@ export class AgentLogbookStore {
 			return null;
 		}
 
-		return this.tenantById.get().get(selectedTenant)?.displayName ?? this.formatTenantDisplayName(selectedTenant);
+		return this.tenantById.get().get(selectedTenant)?.displayName ?? this.lostTenantName(selectedTenant) ?? this.formatTenantDisplayName(selectedTenant);
 	});
 
 	public selectedProjectDisplayName = computed(() => {
@@ -1942,6 +1994,7 @@ export class AgentLogbookStore {
 		const currentPosition = this.routeHistoryPosition;
 		const knownTraversal = targetPosition !== null && targetPosition !== currentPosition;
 		const allowed = this.allowInstructionNavigation(() => {
+			this.resumedBrowserNavigation = true;
 			if (!knownTraversal) {
 				navigate();
 				return;
@@ -2518,16 +2571,20 @@ export class AgentLogbookStore {
 		}
 		if (!this.allowInstructionNavigation(() => { void this.selectTenant(tenantId); })) return;
 
+		if (!this.leaveLostTenant(tenantId)) this.tenantNotice.set(null);
 		this.selectedTenant.set(tenantId);
 		setActiveTenant(tenantId);
 		this.selectedProjectId.set(null);
+		// Nothing of the previous tenant stays on screen while the next one loads.
+		this.snapshot.set(null);
+		this.projectSummary.set(null);
+		this.projectDiscovery.set(null);
 		this.resetScopeDetail();
 		this.expandedProjectGroupIds.set(new Set());
 		this.writeRoute(this.currentRoute());
 		this.stopLiveUpdates();
 		this.syncLabel.set("choose a project");
 		await this.reloadProjectDiscovery();
-		this.reloadActiveTheme();
 	}
 
 	public async returnToProjectChooser() {
@@ -2552,8 +2609,7 @@ export class AgentLogbookStore {
 			return;
 		}
 		if (projectId === this.selectedProjectId.get()) {
-			const page = this.activePage.get();
-			if (page === "instructions" || page === "themes") {
+			if (isStandalonePage(this.activePage.get())) {
 				if (!this.allowInstructionNavigation(() => { void this.selectProject(projectId, options); })) return;
 				this.activePage.set("list");
 				this.ensureLiveUpdates();
@@ -3447,28 +3503,20 @@ export class AgentLogbookStore {
 		return this.initiativeTabForId(initiativeId, "context")?.context ?? this.initiativeContextById.get().get(initiativeId) ?? null;
 	}
 
-	protected reloadActiveTheme() {
-		const themeClient = getThemeApiClient();
-		if (themeClient) {
-			void loadActiveTheme(themeClient);
-		}
-	}
-
 	protected async bootstrap() {
 		try {
-			const config = await this.fetchJson<SiteConfig>("site-config.json", { includeTenantHeader: false });
-			this.config.set(config);
-			const route = this.readRoute();
-			const availableTenantIds = new Set(config.availableTenants.map((tenant) => tenant.id));
-			const storedTenant = readStoredTenant();
-			const persistedTenant = storedTenant && availableTenantIds.has(storedTenant) ? storedTenant : null;
-			const initialTenant = route.tenantId ?? persistedTenant ?? config.currentTenant;
-			const initialRoute = { ...route, tenantId: initialTenant };
-			const previousActiveTenant = getActiveTenant();
+			const hosted = getHostedSession()
+				? await resolveHostedTenant(this.tenantApi, this.readRoute().tenantId ?? readStoredTenant())
+				: null;
+			if (hosted?.kind === "blocked") {
+				this.blockTenants();
+				return;
+			}
+			const initialRoute = hosted?.kind === "resolved" ? this.adoptHostedTenants(this.readRoute(), hosted) : await this.loadSiteConfig();
+			const initialTenant = initialRoute.tenantId;
 			this.selectedTenant.set(initialTenant);
-			setActiveTenant(initialTenant, { persist: availableTenantIds.has(initialTenant) });
-			if (initialTenant && initialTenant !== previousActiveTenant) {
-				this.reloadActiveTheme();
+			if (initialTenant !== null) {
+				setActiveTenant(initialTenant, { persist: this.tenantById.get().has(initialTenant) });
 			}
 			await this.reloadProjectDiscovery();
 			await this.navigateToRoute(initialRoute);
@@ -3477,6 +3525,131 @@ export class AgentLogbookStore {
 			this.errorMessage.set(error instanceof Error ? error.message : String(error));
 			this.syncLabel.set("load failed");
 		}
+	}
+
+	protected async loadSiteConfig(): Promise<ViewerRoute> {
+		const config = await this.fetchJson<SiteConfig>("site-config.json", { includeTenantHeader: false });
+		this.config.set(config);
+		const route = this.readRoute();
+		const storedTenant = readStoredTenant();
+		const persistedTenant = storedTenant && config.availableTenants.some((tenant) => tenant.id === storedTenant) ? storedTenant : null;
+		return { ...route, tenantId: route.tenantId ?? persistedTenant ?? config.currentTenant };
+	}
+
+	protected adoptHostedTenants(route: ViewerRoute, resolution: Extract<HostedTenantResolution, { kind: "resolved" }>): ViewerRoute {
+		const { access, rejected } = resolution;
+		const rejectedName = rejected === null ? null : this.tenantName(rejected);
+		this.applyAccessibleTenants(access);
+		if (rejectedName !== null) {
+			this.reportLostTenant(rejectedName, access.currentTenantId, access);
+		}
+		// The rest of a refused address belongs to the refused tenant.
+		return rejected === null ? { ...route, tenantId: access.currentTenantId } : this.tenantHomeRoute(access.currentTenantId);
+	}
+
+	protected applyAccessibleTenants(access: AccessibleTenants) {
+		const lost = this.lostTenant.get();
+		if (lost && access.tenants.some((tenant) => tenant.id === lost.id)) this.lostTenant.set(null);
+		this.accessibleTenants.set(access);
+		this.config.set({
+			availableTenants: access.tenants.map(({ id, displayName }) => ({ id, displayName })),
+			currentTenant: access.currentTenantId,
+			dbPath: ""
+		});
+	}
+
+	protected tenantName(tenantId: string) {
+		return this.tenantById.get().get(tenantId)?.displayName ?? this.lostTenantName(tenantId) ?? tenantId;
+	}
+
+	protected lostTenantName(tenantId: string) {
+		const lost = this.lostTenant.get();
+		return lost?.id === tenantId ? lost.name : null;
+	}
+
+	protected reportLostTenant(name: string, replacementTenantId: string, access: AccessibleTenants) {
+		if (replacementTenantId === access.personalTenantId) {
+			this.tenantNotice.set(`You have no access to the tenant "${name}". Your personal tenant is selected.`);
+			return;
+		}
+		const replacement = findAccessibleTenant(access, replacementTenantId)?.displayName ?? replacementTenantId;
+		this.tenantNotice.set(`You have no access to the tenant "${name}". The tenant "${replacement}" is selected.`);
+	}
+
+	/** Ends the loss of a tenant when the site leaves it. A move to the replacement tenant tells what happened. */
+	protected leaveLostTenant(tenantId: string | null): boolean {
+		const lost = this.lostTenant.get();
+		if (!lost || lost.id !== this.selectedTenant.get() || lost.id === tenantId) {
+			return false;
+		}
+		this.lostTenant.set(null);
+		const access = this.accessibleTenants.get();
+		if (access && tenantId === access.currentTenantId) {
+			this.reportLostTenant(lost.name, tenantId, access);
+		} else {
+			this.tenantNotice.set(null);
+		}
+		return true;
+	}
+
+	protected tenantHomeRoute(tenantId: string): ViewerRoute {
+		return { tenantId, projectId: null, page: "list", section: "initiatives", entityId: null, initiativeId: null, initiativeTab: "overview", target: null };
+	}
+
+	protected blockTenants() {
+		this.stopLiveUpdates();
+		this.tenantBlocked.set(NO_ACCESSIBLE_TENANTS_MESSAGE);
+		this.accessibleTenants.set(null);
+		this.config.set(null);
+		this.selectedTenant.set(null);
+		this.selectedProjectId.set(null);
+		this.syncLabel.set("no access");
+	}
+
+	/** Reads the tenants again. When the selected tenant is no longer available, an available active tenant replaces it. */
+	public async refreshTenants() {
+		const selected = this.selectedTenant.get();
+		if (!this.accessibleTenants.get()) {
+			return;
+		}
+		const resolution = await resolveHostedTenant(this.tenantApi, selected);
+		// A switch during the request makes this answer stale.
+		if (selected !== this.selectedTenant.get()) {
+			return;
+		}
+		if (resolution.kind === "blocked") {
+			this.blockTenants();
+			return;
+		}
+		if (resolution.kind !== "resolved") {
+			return;
+		}
+		const lost = resolution.rejected === null ? null : this.tenantName(resolution.rejected);
+		// The new tenant list does not name the lost tenant, which stays selected while a draft holds the switch back.
+		if (lost !== null) this.lostTenant.set({ id: selected!, name: lost });
+		this.applyAccessibleTenants(resolution.access);
+		if (lost !== null) {
+			// An admin who archives or leaves the selected tenant in the access panel stays on that panel.
+			const panelOpen = this.activePage.get() === "tenants";
+			const switched = this.selectTenant(resolution.access.currentTenantId);
+			if (panelOpen) this.openTenants();
+			// The draft guard of the Instructions page holds the switch back.
+			if (this.selectedTenant.get() === selected) {
+				this.tenantNotice.set(`You have no access to the tenant "${lost}". You cannot save changes in it.`);
+			}
+			await switched;
+		}
+	}
+
+	/** HTTP 403 can mean a role that is too low, or a tenant that is lost. Only the tenant list tells which. */
+	protected checkTenantAccess() {
+		this.tenantCheck ??= this.refreshTenants()
+			.catch((error) => {
+				this.errorMessage.set(error instanceof Error ? error.message : String(error));
+			})
+			.finally(() => {
+				this.tenantCheck = null;
+			});
 	}
 
 	protected async reloadProjectSummary() {
@@ -4185,6 +4358,7 @@ export class AgentLogbookStore {
 			...(trimmedColumn.length > 0 ? { defaultColumn: trimmedColumn } : {}),
 			...(autoPush !== undefined ? { autoPush } : {})
 		};
+		const isCurrentScope = this.holdScope();
 		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/project-settings/asana"), {
 			body: JSON.stringify(payload),
 			cache: "no-store",
@@ -4196,12 +4370,20 @@ export class AgentLogbookStore {
 		}
 
 		const result = (await response.json()) as ProjectSettingsRecord;
-		this.projectSettingsCache.set({ data: result, error: null, loading: false });
+		if (isCurrentScope()) this.projectSettingsCache.set({ data: result, error: null, loading: false });
 		return result;
+	}
+
+	/** Returns a check that tells if the tenant and the project are still those of now. */
+	protected holdScope() {
+		const tenantId = this.selectedTenant.get();
+		const projectId = this.selectedProjectId.get();
+		return () => this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId;
 	}
 
 	public async clearProjectSettingsProvider(provider = "asana"): Promise<ProjectSettingsRecord> {
 		const payload: ClearProjectSettingsProviderSiteRequest = { provider };
+		const isCurrentScope = this.holdScope();
 		const response = await this.fetchWithTenant(this.buildTenantScopedPath("/api/project-settings/clear"), {
 			body: JSON.stringify(payload),
 			cache: "no-store",
@@ -4213,7 +4395,7 @@ export class AgentLogbookStore {
 		}
 
 		const result = (await response.json()) as ProjectSettingsRecord;
-		this.projectSettingsCache.set({ data: result, error: null, loading: false });
+		if (isCurrentScope()) this.projectSettingsCache.set({ data: result, error: null, loading: false });
 		return result;
 	}
 
@@ -4609,16 +4791,18 @@ export class AgentLogbookStore {
 		return buildProjectGroupIconUrl(group.id, group.customIconHash, this.selectedTenant.get());
 	}
 
-	public async uploadProjectGroupIcon(groupId: string, file: File): Promise<ProjectGroupRecord> {
+	/** A save can end after the user selects another tenant, so <c>tenantId</c> names the tenant of the group. */
+	public async uploadProjectGroupIcon(groupId: string, file: File, tenantId = this.selectedTenant.get()): Promise<ProjectGroupRecord> {
 		const formData = new FormData();
 		formData.append("file", file);
 		const response = await this.fetchWithTenant(
-			this.buildTenantScopedPath(`/api/project-groups/${encodeURIComponent(groupId)}/icon`),
+			this.buildProjectGroupIconPath(groupId, tenantId),
 			{
 				body: formData,
 				cache: "no-store",
 				method: "POST"
-			}
+			},
+			tenantId
 		);
 		if (!response.ok) {
 			throw new Error(await this.readExternalTrackerError(response, "Could not upload project group icon"));
@@ -4628,13 +4812,14 @@ export class AgentLogbookStore {
 		return payload.result;
 	}
 
-	public async deleteProjectGroupIcon(groupId: string): Promise<ProjectGroupRecord> {
+	public async deleteProjectGroupIcon(groupId: string, tenantId = this.selectedTenant.get()): Promise<ProjectGroupRecord> {
 		const response = await this.fetchWithTenant(
-			this.buildTenantScopedPath(`/api/project-groups/${encodeURIComponent(groupId)}/icon`),
+			this.buildProjectGroupIconPath(groupId, tenantId),
 			{
 				cache: "no-store",
 				method: "DELETE"
-			}
+			},
+			tenantId
 		);
 		if (!response.ok) {
 			throw new Error(await this.readExternalTrackerError(response, "Could not remove project group icon"));
@@ -4642,6 +4827,12 @@ export class AgentLogbookStore {
 		const payload = (await response.json()) as ProjectGroupMutationResponse;
 		await this.reloadProjectDiscovery();
 		return payload.result;
+	}
+
+	protected buildProjectGroupIconPath(groupId: string, tenantId: string | null) {
+		const path = `/api/project-groups/${encodeURIComponent(groupId)}/icon`;
+		// The project of the address belongs to the selected tenant, so a request for another tenant does not name it.
+		return tenantId && tenantId !== this.selectedTenant.get() ? `${path}?${new URLSearchParams({ tenant: tenantId })}` : this.buildTenantScopedPath(path);
 	}
 
 	public async deleteProjectGroup(groupId: string): Promise<void> {
@@ -4779,8 +4970,12 @@ export class AgentLogbookStore {
 	}
 
 	protected async reloadProjectDiscovery() {
+		const tenantId = this.selectedTenant.get();
 		try {
 			const discovery = await this.fetchJson<ProjectDiscovery>(this.buildTenantScopedPath("/api/projects"));
+			if (this.selectedTenant.get() !== tenantId) {
+				return;
+			}
 			this.projectDiscovery.set(discovery);
 			this.ensureValidGlobalSearchScope();
 			if (discovery.kind === "available") {
@@ -4792,25 +4987,56 @@ export class AgentLogbookStore {
 			}
 			this.errorMessage.set(null);
 		} catch (error) {
+			if (this.selectedTenant.get() !== tenantId) {
+				return;
+			}
 			this.projectDiscovery.set({ kind: "unavailable" });
 			this.errorMessage.set(error instanceof Error ? error.message : String(error));
 		}
 	}
 
 	protected async navigateToRoute(route: ViewerRoute) {
+		// A blocked site has no tenant to read from.
+		if (this.tenantBlocked.get()) return;
 		const generation = ++this.browserNavigationGeneration;
-		const previousActiveTenant = getActiveTenant();
+		const access = this.accessibleTenants.get();
+		if (access) {
+			const requested = route.tenantId ?? this.selectedTenant.get();
+			const known = requested ? findAccessibleTenant(access, requested) : undefined;
+			if (known) {
+				route = { ...route, tenantId: known.id };
+			} else {
+				const resolution = await resolveHostedTenant(this.tenantApi, requested);
+				if (generation !== this.browserNavigationGeneration) return;
+				if (resolution.kind === "blocked") {
+					this.blockTenants();
+					return;
+				}
+				if (resolution.kind === "resolved") route = this.adoptHostedTenants(route, resolution);
+			}
+		}
+		const tenantChanged = access !== null && route.tenantId !== this.selectedTenant.get();
 		const scopeChanged = route.tenantId !== this.selectedTenant.get() || route.projectId !== this.selectedProjectId.get();
+		if (tenantChanged) {
+			this.snapshot.set(null);
+			this.projectSummary.set(null);
+			this.projectDiscovery.set(null);
+		}
+		// Without a project, or in another tenant, no stream of the previous scope stays open.
+		if (access && (tenantChanged || !route.projectId)) {
+			this.stopLiveUpdates();
+		}
+		this.leaveLostTenant(route.tenantId);
 		this.selectedTenant.set(route.tenantId);
 		if (route.tenantId) {
 			setActiveTenant(route.tenantId, { persist: this.tenantById.get().has(route.tenantId) });
-			if (route.tenantId !== previousActiveTenant) {
-				this.reloadActiveTheme();
-			}
 		}
 		this.selectedProjectId.set(route.projectId);
 		if (scopeChanged) {
 			this.resetScopeDetail();
+		}
+		if (tenantChanged && route.projectId) {
+			void this.reloadProjectDiscovery();
 		}
 		if (route.page === "instructions") {
 			this.stopLiveUpdates();
@@ -4819,7 +5045,7 @@ export class AgentLogbookStore {
 			if (generation === this.browserNavigationGeneration) this.writeRestoredBrowserRoute(route);
 			return;
 		}
-		if (route.page === "themes") {
+		if (isStandalonePage(route.page)) {
 			this.stopLiveUpdates();
 			this.applyRoute(route, false);
 			if (generation === this.browserNavigationGeneration) this.writeRestoredBrowserRoute(route);
@@ -4923,7 +5149,7 @@ export class AgentLogbookStore {
 			return;
 		}
 		const page = this.activePage.get();
-		if (page === "instructions" || page === "themes") {
+		if (isStandalonePage(page)) {
 			return;
 		}
 		this.connectEvents();
@@ -4933,9 +5159,8 @@ export class AgentLogbookStore {
 		if (this.events !== null) {
 			return;
 		}
-		// Instructions and Themes hold drafts, so no stream may run on those pages.
-		const page = this.activePage.get();
-		if (page === "instructions" || page === "themes") {
+		// Standalone pages hold drafts, so no stream may run on them.
+		if (isStandalonePage(this.activePage.get())) {
 			return;
 		}
 		if (typeof EventSource !== "function") {
@@ -5214,12 +5439,21 @@ export class AgentLogbookStore {
 		return new InstructionRequestError(failure.error ?? `Request failed with status ${response.status}.`, failure.data);
 	}
 
-	protected fetchWithTenant(input: string, init: RequestInit = {}): Promise<Response> {
-		const headers = buildTenantHeaders(this.selectedTenant.get(), init.headers);
+	protected fetchWithTenant(input: string, init: RequestInit = {}, tenantId = this.selectedTenant.get()): Promise<Response> {
+		const headers = buildTenantHeaders(tenantId, init.headers);
 		if (input.startsWith("/api/external-tracker/") || input.startsWith("/api/project-settings/asana")) {
 			addAsanaTokenHeader(headers);
 		}
-		return fetch(input, { ...init, headers });
+		const request = fetch(input, { ...init, headers });
+		if (!this.accessibleTenants.get()) {
+			return request;
+		}
+		return request.then((response) => {
+			if (response.status === 403) {
+				this.checkTenantAccess();
+			}
+			return response;
+		});
 	}
 
 	protected async fetchJson<T>(resourcePath: string, options: { includeTenantHeader?: boolean } = {}): Promise<T> {
@@ -5342,6 +5576,8 @@ export class AgentLogbookStore {
 			? "instructions"
 			: pageParam === "themes"
 				? "themes"
+			: pageParam === "tenants"
+				? "tenants"
 				: pageParam === "entity"
 			? "entity"
 			: pageParam === "initiative"
@@ -5378,7 +5614,7 @@ export class AgentLogbookStore {
 	}
 
 	protected normalizeRoute(route: ViewerRoute): ViewerRoute {
-		if (route.page === "instructions" || route.page === "themes") return { ...route, entityId: null, initiativeId: null, target: null };
+		if (isStandalonePage(route.page)) return { ...route, entityId: null, initiativeId: null, target: null };
 		const entityById = this.entityById.get();
 		if (entityById.size === 0) {
 			return route;
@@ -5428,13 +5664,9 @@ export class AgentLogbookStore {
 		if (normalizedRoute.initiativeId !== this.selectedInitiativeId.get()) {
 			this.cancelInitiativeTabPrefetch();
 		}
-		const previousActiveTenant = getActiveTenant();
 		this.selectedTenant.set(normalizedRoute.tenantId);
 		if (normalizedRoute.tenantId) {
 			setActiveTenant(normalizedRoute.tenantId, { persist: this.tenantById.get().has(normalizedRoute.tenantId) });
-			if (loadData && normalizedRoute.tenantId !== previousActiveTenant) {
-				this.reloadActiveTheme();
-			}
 		}
 		this.selectedProjectId.set(normalizedRoute.projectId);
 		this.activeSection.set(normalizedRoute.section);
@@ -5458,7 +5690,7 @@ export class AgentLogbookStore {
 			if (loadData) void this.loadInstructionCatalog();
 			return normalizedRoute;
 		}
-		if (normalizedRoute.page === "themes") {
+		if (isStandalonePage(normalizedRoute.page)) {
 			return normalizedRoute;
 		}
 		this.activeView.set("overview");
@@ -5504,7 +5736,7 @@ export class AgentLogbookStore {
 		};
 		add("tenant", route.tenantId);
 		add("project", route.projectId);
-		add("page", route.page === "instructions" ? "instructions" : route.page === "themes" ? "themes" : route.projectId ? route.page === "list" ? "project" : route.page : null);
+		add("page", isStandalonePage(route.page) ? route.page : route.projectId ? route.page === "list" ? "project" : route.page : null);
 		add("category", route.page === "instructions" ? route.instructionCategory ?? "agent" : null);
 		add("instruction", route.page === "instructions" ? route.instructionKey ?? null : null);
 		add("section", route.section === "initiatives" ? null : route.section);

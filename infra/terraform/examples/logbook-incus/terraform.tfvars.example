@@ -3,8 +3,12 @@ entra_tenant_id = "<tenant id>"
 incus_address   = "https://<incus host>:8443"
 public_domain   = "<logbook.example.com>"
 
-# A digest of a release that has database password login and --setup-only.
+# A digest of a release that has database password login, --setup-only, and the control database.
 api_image = "ghcr.io/arcmantle/logbook-api@sha256:<digest>"
+
+# The database names. These are the defaults.
+# control_database_name = "agent_logbook_control"
+# data_database_name    = "agent_logbook_data"
 
 # Two free addresses in the subnet of the network (`incus network get incusbr0 ipv4.address`), outside its
 # DHCP range (`incus network get incusbr0 ipv4.dhcp.ranges`).

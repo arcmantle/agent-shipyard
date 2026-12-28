@@ -198,7 +198,9 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	}
 
 	/// <summary>Adds a folder to a project. A new name makes a new project entry. A folder that belongs to another project is refused.</summary>
-	public void Add(string project, string path, string? tenant = null)
+	/// <param name="tenantChecked">True when the caller has checked <paramref name="tenant"/> at the backend that it is for, such as a hosted service.
+	/// Otherwise the local tenant registry must have it.</param>
+	public void Add(string project, string path, string? tenant = null, bool tenantChecked = false)
 	{
 		project = project.Trim();
 		if (project.Length == 0)
@@ -206,7 +208,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 			throw new ProjectMapException("A project name cannot be empty.");
 		}
 
-		var validatedTenant = tenant is null ? null : EnsureTenantRegistered(tenant);
+		var validatedTenant = tenant is null || tenantChecked ? tenant : EnsureTenantRegistered(tenant);
 		var normalized = Normalize(path);
 		using var _ = Lock();
 		var document = Read();
@@ -244,7 +246,8 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	}
 
 	/// <summary>Changes the tenant binding of an existing project in the map. Every folder of the project shares this binding.</summary>
-	public void SetTenant(string project, string? tenant)
+	/// <param name="tenantChecked">As in <see cref="Add"/>.</param>
+	public void SetTenant(string project, string? tenant, bool tenantChecked = false)
 	{
 		project = project.Trim();
 		if (project.Length == 0)
@@ -252,7 +255,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 			throw new ProjectMapException("A project name cannot be empty.");
 		}
 
-		var validatedTenant = tenant is null ? null : EnsureTenantRegistered(tenant);
+		var validatedTenant = tenant is null || tenantChecked ? tenant : EnsureTenantRegistered(tenant);
 		using var _ = Lock();
 		var document = Read();
 		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project, StringComparison.OrdinalIgnoreCase))

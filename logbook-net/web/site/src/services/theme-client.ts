@@ -28,8 +28,9 @@ export function createLogbookThemeApiClient(options: LogbookThemeApiClientOption
 	};
 
 	const getHeaders = async (): Promise<Record<string, string>> => {
-		const headers = await getAuthHeaders();
+		// Read before the token request: a switch during that request must not move this one to another tenant.
 		const tenant = readTenant();
+		const headers = await getAuthHeaders();
 		if (tenant) {
 			return { ...headers, [TENANT_HEADER_NAME]: tenant };
 		}

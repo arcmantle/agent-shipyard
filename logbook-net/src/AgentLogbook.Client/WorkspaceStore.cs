@@ -14,7 +14,8 @@ public static class WorkspaceStore
 {
 	/// <summary>
 	/// Opens the store of <paramref name="workspaceRoot"/>. <paramref name="projectIdentity"/> replaces the resolved identity when it is set.
-	/// <paramref name="tenant"/> selects the local tenant; null uses the project's tenant binding in the project map, then <see cref="LocalTenantRegistry.DefaultTenantName"/> for local routes.
+	/// <paramref name="tenant"/> selects the tenant; null uses the project's tenant binding in the project map, then <see cref="LocalTenantRegistry.DefaultTenantName"/>.
+	/// With a saved remote login the tenant is a hosted tenant slug or ID, and the default tenant is the personal tenant of the user.
 	/// It never starts a host. Without a running host the route fails and says to run <c>alog start</c>.
 	/// The caller disposes the store.
 	/// </summary>
@@ -64,27 +65,44 @@ public static class WorkspaceStore
 		});
 	}
 
+	/// <summary>
+	/// The tenant header for a saved remote login: a hosted tenant slug or ID, or null to send none. Without a choice, and for
+	/// the reserved name <see cref="LocalTenantRegistry.DefaultTenantName"/>, the service uses the personal tenant of the user.
+	/// </summary>
+	/// <exception cref="InvalidBackendRouteException">The choice is blank or starts with a hyphen.</exception>
+	public static string? HostedTenant(string? chosen)
+	{
+		RequireTenantName(chosen);
+		return chosen is null || chosen.Trim() == LocalTenantRegistry.DefaultTenantName ? null : chosen.Trim();
+	}
+
+	/// <summary>
+	/// Refuses a value that names no hosted tenant; null means that the user made no choice. A script with an
+	/// unset variable gives a blank value, and that must not select another tenant than the one that the user means. In the form
+	/// <c>--tenant=</c> the parser takes the next option as the value, so a value with a leading hyphen is refused too: no tenant
+	/// slug or ID starts with one.
+	/// </summary>
+	/// <exception cref="InvalidBackendRouteException">The value is blank or starts with a hyphen.</exception>
+	public static void RequireTenantName(string? value)
+	{
+		if (value is not null && (string.IsNullOrWhiteSpace(value) || value.TrimStart().StartsWith('-')))
+		{
+			throw new InvalidBackendRouteException("Tenant name must not be empty or start with '-'. Give --tenant a value, or leave it out.");
+		}
+	}
+
+	/// <summary>The tenant header of the store. A local route sends <see cref="LocalTenantRegistry.DefaultTenantName"/> when nothing chooses a tenant.</summary>
 	private static string? ResolveTenant(ShipyardLogbookFolder folder, BackendRoute route, string? projectIdentity)
 	{
-		if (!string.IsNullOrWhiteSpace(route.Tenant))
-		{
-			return route.Tenant.Trim();
-		}
-
+		var chosen = !string.IsNullOrWhiteSpace(route.Tenant) ? route.Tenant.Trim()
+			: !string.IsNullOrWhiteSpace(projectIdentity) ? new ProjectMap(folder).TenantOf(projectIdentity)
+			: null;
 		if (route.Source == BackendRouteSource.SavedLogin)
 		{
-			return null;
+			// A blank choice of the caller stays blank here, so it is refused and not replaced by the binding.
+			return HostedTenant(route.Tenant ?? chosen);
 		}
 
-		if (!string.IsNullOrWhiteSpace(projectIdentity))
-		{
-			var bound = new ProjectMap(folder).TenantOf(projectIdentity);
-			if (!string.IsNullOrWhiteSpace(bound))
-			{
-				return bound;
-			}
-		}
-
-		return LocalTenantRegistry.DefaultTenantName;
+		return string.IsNullOrWhiteSpace(chosen) ? LocalTenantRegistry.DefaultTenantName : chosen;
 	}
 }

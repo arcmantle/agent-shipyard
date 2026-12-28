@@ -11,6 +11,9 @@ public interface IMigrationBundleStore
 	Task<MigrationBundle> ExportTenantMigrationAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> CountAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> ImportAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
+
+	/// <summary>Whether <see cref="ImportAsync"/> of a bundle with tenant data would find the tenant empty. It writes nothing.</summary>
+	Task<MigrationTargetCheck> CheckTargetAsync(string tenantId, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> RestoreProjectAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 	Task<MigrationRecordCounts> CopyAsync(string tenantId, MigrationBundle bundle, string? instructionOwnerId = null, CancellationToken cancellationToken = default);
 

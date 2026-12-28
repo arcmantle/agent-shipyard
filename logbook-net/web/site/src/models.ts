@@ -236,7 +236,12 @@ export type ProjectSummary =
 
 export type ViewMode = "overview" | "graph" | "raw";
 
-export type PageMode = "list" | "initiative" | "entity" | "instructions" | "themes";
+export type PageMode = "list" | "initiative" | "entity" | "instructions" | "themes" | "tenants";
+
+/** A page outside the project console. It holds its own drafts, so no change stream runs on it. */
+export function isStandalonePage(page: PageMode): page is "instructions" | "themes" | "tenants" {
+	return page === "instructions" || page === "themes" || page === "tenants";
+}
 
 export type RootTab = "initiatives" | "adrs";
 

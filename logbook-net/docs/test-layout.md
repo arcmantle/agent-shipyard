@@ -147,7 +147,7 @@ All files start the CLI or the MCP server as a process with `LocalPostgresServer
 
 ### AgentLogbook.ProductionApi.Tests
 
-The conversion issue is ISS_5NSHW1FXCN8ZZA4RGE20C7TVKW. Done: probes, site, discovery, unreachable database, drain and all auth tests use fake stores (`FakeProduction.cs`). Only `ProductionDatabaseTests.cs` (startup setup, second start, foreign table, role check, password mode, `--setup-only`) uses a PostgreSQL container (`TestDeployment` in `ProductionFixture.cs`). The public schema belongs to the owner role in this setup (the test asserts that), not to `pg_database_owner`.
+The conversion issue is ISS_5NSHW1FXCN8ZZA4RGE20C7TVKW. Done: probes, site, discovery, unreachable database, drain and all auth tests use fake stores (`FakeProduction.cs`). Only the database setup and operator tests use a PostgreSQL container (`TestDeployment` in `ProductionFixture.cs`): `ProductionDatabaseTests.cs` (startup setup, second start, foreign table, role checks of the control and data database, password mode, `--setup-only`), `Setup/DedicatedDatabaseSetupTests.cs` (dedicated tenant databases in `--setup-only`) and `Tenants/TenantCommandTests.cs` (the `tenant` commands). The public schema belongs to the owner role in this setup (the test asserts that), not to `pg_database_owner`.
 
 | Test (`ProductionHostTests.cs`) | What it checks | Code and covering storage test |
 | --- | --- | --- |

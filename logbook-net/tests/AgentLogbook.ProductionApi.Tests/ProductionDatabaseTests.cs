@@ -1,23 +1,20 @@
 using System.Net;
 using System.Net.Sockets;
 using AgentLogbook.Storage.Postgres;
+using AgentLogbook.Storage.Postgres.ControlDatabase;
 using Npgsql;
+using static AgentLogbook.ProductionApi.Tests.Sql;
 
 namespace AgentLogbook.ProductionApi.Tests;
 
 /// <summary>
-/// The startup setup, the password mode, <c>--setup-only</c>, and the readiness check of the production host against a real PostgreSQL. This is the only test class of the project that
-/// needs a database server: the order of the setup steps, the role contract, and the readiness check with a changed role right. The rest
+/// The startup setup, the password mode, <c>--setup-only</c>, and the readiness check of the production host against a real PostgreSQL:
+/// the order of the setup steps, the role contract, and the readiness check with a changed role right. The dedicated tenant databases are
+/// in <see cref="Setup.DedicatedDatabaseSetupTests"/> and the operator commands in <see cref="Tenants.TenantCommandTests"/>. The rest
 /// of the host behavior is in <see cref="ProductionHostTests"/> with fake stores.
 /// </summary>
 public class ProductionDatabaseTests
 {
-	private static async Task<string> ScalarAsync(NpgsqlDataSource source, string sql)
-	{
-		await using var command = source.CreateCommand(sql);
-		return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
-	}
-
 	[Test]
 	public async Task Startup_setup_creates_the_roles_and_schema_in_order_and_the_host_serves_the_ready_probe()
 	{
@@ -77,6 +74,8 @@ public class ProductionDatabaseTests
 		await Assert.That(exitCode).IsEqualTo(0);
 		await Assert.That(output.Trim()).IsEqualTo("Database setup completed.");
 		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM instruction_bundles")).IsEqualTo("1");
+		await Assert.That(await ScalarAsync(deployment.ControlAdmin, "SELECT string_agg(id, ',') FROM control_schema_migrations")).IsEqualTo(PostgresControlSchemaInitializer.BaselineId);
+		await Assert.That(await ScalarAsync(deployment.ControlAdmin, "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'public'")).IsEqualTo(deployment.OwnerRole);
 		await Assert.That(await ScalarAsync(deployment.Admin, $"""
 			SELECT string_agg(concat_ws(' ', rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls), '; ' ORDER BY rolname)
 			FROM pg_roles WHERE rolname LIKE '{deployment.Prefix}\_%'
@@ -96,7 +95,7 @@ public class ProductionDatabaseTests
 		var (exitCode, output, error) = await ProductionExecutable.RunAsync(deployment.PasswordEnvironment(overrides: ("DATABASE_SETUP_PASSWORD", "wrong-setup-secret")), "--setup-only");
 
 		await Assert.That(exitCode).IsEqualTo(1);
-		await Assert.That(error.Trim()).IsEqualTo("Database setup failed at stage 'role registration': PostgresException (SQLSTATE 28P01).");
+		await Assert.That(error.Trim()).IsEqualTo("Database setup failed at stage 'control database connection': PostgresException (SQLSTATE 28P01).");
 		await Assert.That(output + error).DoesNotContain("secret");
 	}
 
@@ -117,10 +116,7 @@ public class ProductionDatabaseTests
 	public async Task The_host_refuses_to_start_on_a_database_that_it_did_not_create_and_listens_nowhere()
 	{
 		await using var deployment = await TestDeployment.CreateAsync();
-		await using (var create = deployment.Admin.CreateCommand("CREATE TABLE stray (id int)"))
-		{
-			await create.ExecuteNonQueryAsync();
-		}
+		await ExecuteAsync(deployment.Admin, "CREATE TABLE stray (id int)");
 
 		var error = await Assert.ThrowsAsync<ProductionStartupException>(async () => await deployment.StartAsync());
 
@@ -129,24 +125,28 @@ public class ProductionDatabaseTests
 	}
 
 	[Test]
-	public async Task The_host_reports_not_ready_while_the_database_role_is_not_restricted_and_ready_again_after_the_repair()
+	[Arguments(false, "GRANT CREATE ON DATABASE {database} TO {runtime}", "REVOKE CREATE ON DATABASE {database} FROM {runtime}")]
+	[Arguments(true, "GRANT CREATE ON DATABASE {database} TO {runtime}", "REVOKE CREATE ON DATABASE {database} FROM {runtime}")]
+	// The runtime role must not purge a tenant or point it at another database.
+	[Arguments(true, "GRANT DELETE ON control_tenants TO {runtime}", "REVOKE DELETE ON control_tenants FROM {runtime}")]
+	[Arguments(true, "GRANT UPDATE (database_name) ON control_tenants TO {runtime}", "REVOKE UPDATE (database_name) ON control_tenants FROM {runtime}")]
+	[Arguments(true, "GRANT SELECT ON control_schema_migrations TO {runtime}", "REVOKE SELECT ON control_schema_migrations FROM {runtime}")]
+	// Without its grants the API cannot use the control database, as before the first setup.
+	[Arguments(true, "REVOKE SELECT ON control_users FROM {runtime}", "GRANT SELECT ON control_users TO {runtime}")]
+	public async Task The_host_reports_not_ready_while_the_database_role_is_not_restricted_and_ready_again_after_the_repair(
+		bool onControlDatabase, string damage, string repair)
 	{
 		await using var deployment = await TestDeployment.CreateAsync();
 		await using var host = await deployment.StartAsync();
 		using var client = new HttpClient();
 		var ready = new Uri(host.Url, "/health/ready");
+		var database = onControlDatabase ? deployment.ControlDatabase : deployment.Database;
+		string Fill(string statement) => statement.Replace("{database}", database).Replace("{runtime}", deployment.RuntimeRole);
 
-		await using (var grant = deployment.Admin.CreateCommand($"GRANT CREATE ON DATABASE {deployment.Database} TO \"{deployment.RuntimeRole}\""))
-		{
-			await grant.ExecuteNonQueryAsync();
-		}
-
+		await ExecuteAsync(deployment.AdminOf(database), Fill(damage));
 		var broken = await client.GetAsync(ready);
 		var live = await client.GetAsync(new Uri(host.Url, "/health/live"));
-		await using (var revoke = deployment.Admin.CreateCommand($"REVOKE CREATE ON DATABASE {deployment.Database} FROM \"{deployment.RuntimeRole}\""))
-		{
-			await revoke.ExecuteNonQueryAsync();
-		}
+		await ExecuteAsync(deployment.AdminOf(database), Fill(repair));
 
 		await Assert.That(broken.StatusCode).IsEqualTo(HttpStatusCode.ServiceUnavailable);
 		await Assert.That(await broken.Content.ReadAsStringAsync()).IsEqualTo("""{"status":"not-ready"}""");

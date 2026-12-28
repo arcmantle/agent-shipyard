@@ -77,12 +77,22 @@ export class AuthenticatedImageCache {
 		return Boolean(url && this.getSession() && isProtectedImageUrl(url, this.getBaseHref()));
 	}
 
-	public getResolvedUrl(url: string): string | null {
-		return this.entries.get(url)?.objectUrl ?? null;
+	public currentTenant(): string | null {
+		return this.getTenant();
 	}
 
-	public acquire(url: string, listener: () => void): void {
-		let entry = this.entries.get(url);
+	public getResolvedUrl(url: string, tenant: string | null = this.getTenant()): string | null {
+		return this.entries.get(this.keyFor(url, tenant))?.objectUrl ?? null;
+	}
+
+	/** One address can name another image in each tenant, so the tenant is a part of the cache key. */
+	public keyFor(url: string, tenant: string | null): string {
+		return `${tenant ?? ""} ${url}`;
+	}
+
+	public acquire(url: string, listener: () => void, tenant: string | null = this.getTenant()): void {
+		const key = this.keyFor(url, tenant);
+		let entry = this.entries.get(key);
 		if (!entry) {
 			entry = {
 				objectUrl: null,
@@ -92,7 +102,7 @@ export class AuthenticatedImageCache {
 				abortController: null,
 				listeners: new Set()
 			};
-			this.entries.set(url, entry);
+			this.entries.set(key, entry);
 		}
 		entry.refCount += 1;
 		entry.listeners.add(listener);
@@ -103,11 +113,12 @@ export class AuthenticatedImageCache {
 
 		const abortController = typeof AbortController === "function" ? new AbortController() : null;
 		entry.abortController = abortController;
-		entry.promise = this.loadEntry(url, entry, abortController);
+		entry.promise = this.loadEntry(key, url, tenant, entry, abortController);
 	}
 
-	public release(url: string, listener: () => void): void {
-		const entry = this.entries.get(url);
+	public release(url: string, listener: () => void, tenant: string | null = this.getTenant()): void {
+		const key = this.keyFor(url, tenant);
+		const entry = this.entries.get(key);
 		if (!entry) {
 			return;
 		}
@@ -116,17 +127,17 @@ export class AuthenticatedImageCache {
 		if (entry.refCount > 0) {
 			return;
 		}
-		this.disposeEntry(url, entry);
+		this.disposeEntry(key, entry);
 	}
 
 	public clear(): void {
-		for (const [url, entry] of this.entries) {
-			this.disposeEntry(url, entry);
+		for (const [key, entry] of this.entries) {
+			this.disposeEntry(key, entry);
 		}
 		this.entries.clear();
 	}
 
-	protected disposeEntry(url: string, entry: CacheEntry): void {
+	protected disposeEntry(key: string, entry: CacheEntry): void {
 		entry.refCount = 0;
 		entry.listeners.clear();
 		entry.abortController?.abort();
@@ -136,10 +147,10 @@ export class AuthenticatedImageCache {
 			this.revokeObjectUrl(entry.objectUrl);
 			entry.objectUrl = null;
 		}
-		this.entries.delete(url);
+		this.entries.delete(key);
 	}
 
-	protected async buildHeaders(): Promise<Headers> {
+	protected async buildHeaders(tenant: string | null): Promise<Headers> {
 		const headers = new Headers();
 		const session = this.getSession();
 		if (session?.getAuthHeaders) {
@@ -148,17 +159,16 @@ export class AuthenticatedImageCache {
 				headers.set(key, value);
 			}
 		}
-		const tenant = this.getTenant();
 		if (tenant) {
 			headers.set(TENANT_HEADER_NAME, tenant);
 		}
 		return headers;
 	}
 
-	protected async loadEntry(url: string, entry: CacheEntry, abortController: AbortController | null): Promise<void> {
+	protected async loadEntry(key: string, url: string, tenant: string | null, entry: CacheEntry, abortController: AbortController | null): Promise<void> {
 		try {
-			const headers = await this.buildHeaders();
-			if (this.entries.get(url) !== entry || entry.refCount <= 0) {
+			const headers = await this.buildHeaders(tenant);
+			if (this.entries.get(key) !== entry || entry.refCount <= 0) {
 				return;
 			}
 			const runFetch = this.fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
@@ -171,7 +181,7 @@ export class AuthenticatedImageCache {
 				return;
 			}
 			const blob = await response.blob();
-			if (this.entries.get(url) !== entry || entry.refCount <= 0) {
+			if (this.entries.get(key) !== entry || entry.refCount <= 0) {
 				return;
 			}
 			const objectUrl = this.createObjectUrl(blob);
@@ -179,7 +189,7 @@ export class AuthenticatedImageCache {
 				entry.failed = true;
 				return;
 			}
-			if (this.entries.get(url) !== entry || entry.refCount <= 0) {
+			if (this.entries.get(key) !== entry || entry.refCount <= 0) {
 				this.revokeObjectUrl(objectUrl);
 				return;
 			}
@@ -188,7 +198,7 @@ export class AuthenticatedImageCache {
 				notify();
 			}
 		} catch {
-			if (this.entries.get(url) === entry && entry.refCount > 0) {
+			if (this.entries.get(key) === entry && entry.refCount > 0) {
 				entry.failed = true;
 			}
 		} finally {
@@ -212,7 +222,7 @@ export class AuthenticatedImageController implements ReactiveController {
 	constructor(host: ReactiveControllerHost, cache: AuthenticatedImageCache = authenticatedImageCache) {
 		this.host = host;
 		this.cache = cache;
-		this.heldUrls = new Set();
+		this.held = new Map();
 		this.usedInRender = new Set();
 		this.onImageResolved = () => {
 			this.host.requestUpdate();
@@ -222,7 +232,7 @@ export class AuthenticatedImageController implements ReactiveController {
 
 	protected readonly host: ReactiveControllerHost;
 	protected readonly cache: AuthenticatedImageCache;
-	protected readonly heldUrls: Set<string>;
+	protected readonly held: Map<string, { url: string; tenant: string | null }>;
 	protected readonly usedInRender: Set<string>;
 	protected readonly onImageResolved: () => void;
 
@@ -231,10 +241,10 @@ export class AuthenticatedImageController implements ReactiveController {
 	}
 
 	public hostUpdated(): void {
-		for (const url of this.heldUrls) {
-			if (!this.usedInRender.has(url)) {
-				this.heldUrls.delete(url);
-				this.cache.release(url, this.onImageResolved);
+		for (const [key, { url, tenant }] of this.held) {
+			if (!this.usedInRender.has(key)) {
+				this.held.delete(key);
+				this.cache.release(url, this.onImageResolved, tenant);
 			}
 		}
 	}
@@ -250,19 +260,21 @@ export class AuthenticatedImageController implements ReactiveController {
 		if (!this.cache.shouldUseBlobUrl(url)) {
 			return url;
 		}
-		this.usedInRender.add(url);
-		if (!this.heldUrls.has(url)) {
-			this.heldUrls.add(url);
-			this.cache.acquire(url, this.onImageResolved);
+		const tenant = this.cache.currentTenant();
+		const key = this.cache.keyFor(url, tenant);
+		this.usedInRender.add(key);
+		if (!this.held.has(key)) {
+			this.held.set(key, { url, tenant });
+			this.cache.acquire(url, this.onImageResolved, tenant);
 		}
-		return this.cache.getResolvedUrl(url);
+		return this.cache.getResolvedUrl(url, tenant);
 	}
 
 	protected releaseAll(): void {
-		for (const url of this.heldUrls) {
-			this.cache.release(url, this.onImageResolved);
+		for (const { url, tenant } of this.held.values()) {
+			this.cache.release(url, this.onImageResolved, tenant);
 		}
-		this.heldUrls.clear();
+		this.held.clear();
 		this.usedInRender.clear();
 	}
 }

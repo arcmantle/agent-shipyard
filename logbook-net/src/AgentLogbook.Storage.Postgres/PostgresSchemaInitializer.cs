@@ -18,6 +18,9 @@ public enum PostgresSchemaInitialization
 	Upgraded,
 }
 
+/// <summary>Gives the runtime role its table access in <paramref name="schema"/>. Both names are quoted identifiers.</summary>
+internal delegate Task GrantRuntimeAccess(NpgsqlConnection connection, NpgsqlTransaction transaction, string schema, string runtime);
+
 /// <summary>
 /// Creates, upgrades, or validates the Logbook schema at API host startup. All work happens in one transaction
 /// under one advisory lock for the database and schema, so a failure changes nothing and two hosts that
@@ -110,13 +113,6 @@ public static class PostgresSchemaInitializer
 
 	private const string LedgerTable = "schema_migrations";
 
-	private const string CreateLedgerSql = $"""
-		CREATE TABLE {LedgerTable} (
-			id text PRIMARY KEY,
-			applied_at timestamptz NOT NULL DEFAULT now()
-		)
-		""";
-
 	/// <summary>
 	/// Initializes the schema that the connections of <paramref name="dataSource"/> use by default.
 	/// With <paramref name="roles"/>, the transaction acts as the schema owner and the runtime role
@@ -129,11 +125,25 @@ public static class PostgresSchemaInitializer
 		CancellationToken cancellationToken = default) =>
 		InitializeAsync(dataSource, Chain, roles, cancellationToken);
 
-	internal static async Task<PostgresSchemaInitialization> InitializeAsync(
+	internal static Task<PostgresSchemaInitialization> InitializeAsync(
 		NpgsqlDataSource dataSource,
 		PostgresMigrationChain chain,
 		PostgresSchemaRoles? roles = null,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default) =>
+		InitializeAsync(dataSource, chain, LedgerTable, GrantDataAccessAsync, roles, cancellationToken);
+
+	/// <summary>
+	/// The initialization of one schema. <paramref name="ledgerTable"/> records the applied migrations of
+	/// <paramref name="chain"/>, and <paramref name="grantRuntimeAccessAsync"/> gives the runtime role its table
+	/// access after every other access of that role is removed.
+	/// </summary>
+	internal static async Task<PostgresSchemaInitialization> InitializeAsync(
+		NpgsqlDataSource dataSource,
+		PostgresMigrationChain chain,
+		string ledgerTable,
+		GrantRuntimeAccess grantRuntimeAccessAsync,
+		PostgresSchemaRoles? roles,
+		CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(dataSource);
 		ArgumentNullException.ThrowIfNull(chain);
@@ -156,11 +166,11 @@ public static class PostgresSchemaInitializer
 				"SELECT pg_advisory_xact_lock(hashtext(current_database()), hashtext(current_schema()))",
 				transaction: transaction);
 
-			var result = await EnsureFinalSchemaAsync(connection, transaction, chain);
+			var result = await EnsureFinalSchemaAsync(connection, transaction, chain, ledgerTable);
 			if (roles is not null)
 			{
 				await RequireOwnerAsync(connection, transaction, roles);
-				await ApplyRuntimePrivilegesAsync(connection, transaction, roles);
+				await ApplyRuntimePrivilegesAsync(connection, transaction, roles, grantRuntimeAccessAsync);
 			}
 
 			await transaction.CommitAsync(cancellationToken);
@@ -184,22 +194,30 @@ public static class PostgresSchemaInitializer
 	private static async Task<PostgresSchemaInitialization> EnsureFinalSchemaAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction transaction,
-		PostgresMigrationChain chain)
+		PostgresMigrationChain chain,
+		string ledgerTable)
 	{
 		var schema = (await connection.ExecuteScalarAsync<string>("SELECT current_schema()", transaction: transaction))!;
 
 		if (await PostgresSchemaCatalog.CountObjectsAsync(connection) == 0)
 		{
-			await connection.ExecuteAsync(CreateLedgerSql, transaction: transaction);
-			await ApplyAsync(connection, transaction, schema, chain.Migrations);
+			await connection.ExecuteAsync(
+				$"""
+				CREATE TABLE {ledgerTable} (
+					id text PRIMARY KEY,
+					applied_at timestamptz NOT NULL DEFAULT now()
+				)
+				""",
+				transaction: transaction);
+			await ApplyAsync(connection, transaction, schema, ledgerTable, chain.Migrations);
 			return PostgresSchemaInitialization.Created;
 		}
 
-		var ledgerIds = await ReadLedgerAsync(connection, transaction);
+		var ledgerIds = await ReadLedgerAsync(connection, transaction, ledgerTable);
 		if (ledgerIds is null)
 		{
 			throw new UnrecognizedSchemaException(
-				$"Schema '{schema}' already has objects but no '{LedgerTable}' ledger. "
+				$"Schema '{schema}' already has objects but no '{ledgerTable}' ledger. "
 				+ "Agent Logbook does not adopt a database that it did not create. Use an empty database.");
 		}
 
@@ -218,7 +236,7 @@ public static class PostgresSchemaInitializer
 		if (ledgerIds.Count == 0 || !ledgerIds.SequenceEqual(knownIds.Take(ledgerIds.Count)))
 		{
 			throw new UnrecognizedSchemaException(
-				$"The '{LedgerTable}' ledger does not list the Agent Logbook migrations in order.");
+				$"The '{ledgerTable}' ledger does not list the Agent Logbook migrations in order.");
 		}
 
 		// The schema must be exactly the version that the ledger claims before any migration changes it.
@@ -228,7 +246,7 @@ public static class PostgresSchemaInitializer
 			return PostgresSchemaInitialization.AlreadyCurrent;
 		}
 
-		await ApplyAsync(connection, transaction, schema, chain.Migrations.Skip(ledgerIds.Count));
+		await ApplyAsync(connection, transaction, schema, ledgerTable, chain.Migrations.Skip(ledgerIds.Count));
 		return PostgresSchemaInitialization.Upgraded;
 	}
 
@@ -236,13 +254,14 @@ public static class PostgresSchemaInitializer
 		NpgsqlConnection connection,
 		NpgsqlTransaction transaction,
 		string schema,
+		string ledgerTable,
 		IEnumerable<PostgresMigration> migrations)
 	{
 		foreach (var migration in migrations)
 		{
 			await connection.ExecuteAsync(migration.Sql, transaction: transaction);
 			await connection.ExecuteAsync(
-				$"INSERT INTO {LedgerTable} (id, applied_at) VALUES (@id, clock_timestamp())",
+				$"INSERT INTO {ledgerTable} (id, applied_at) VALUES (@id, clock_timestamp())",
 				new { id = migration.Id },
 				transaction);
 			// Each step must give the signature that the next start expects before it, not only the last step.
@@ -261,7 +280,7 @@ public static class PostgresSchemaInitializer
 	}
 
 	/// <summary>The ledger IDs in the order that they were applied, or null if there is no ledger.</summary>
-	private static async Task<IReadOnlyList<string>?> ReadLedgerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+	private static async Task<IReadOnlyList<string>?> ReadLedgerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string ledgerTable)
 	{
 		var isLedger = await connection.ExecuteScalarAsync<bool>(
 			$"""
@@ -269,7 +288,7 @@ public static class PostgresSchemaInitializer
 				SELECT 1 FROM pg_class relation
 				JOIN pg_attribute id ON id.attrelid = relation.oid AND id.attname = 'id' AND id.atttypid = 'text'::regtype
 				JOIN pg_attribute applied_at ON applied_at.attrelid = relation.oid AND applied_at.attname = 'applied_at'
-				WHERE relation.relnamespace = current_schema()::regnamespace AND relation.relname = '{LedgerTable}' AND relation.relkind = 'r')
+				WHERE relation.relnamespace = current_schema()::regnamespace AND relation.relname = '{ledgerTable}' AND relation.relkind = 'r')
 			""",
 			transaction: transaction);
 		if (!isLedger)
@@ -278,7 +297,7 @@ public static class PostgresSchemaInitializer
 		}
 
 		var ids = await connection.QueryAsync<string>(
-			$"SELECT id FROM {LedgerTable} ORDER BY applied_at, id",
+			$"SELECT id FROM {ledgerTable} ORDER BY applied_at, id",
 			transaction: transaction);
 		return ids.ToList();
 	}
@@ -306,14 +325,14 @@ public static class PostgresSchemaInitializer
 	}
 
 	/// <summary>
-	/// Gives the runtime role only the reviewed table access: read and write on tenant tables, read on the
-	/// instruction default tables, and nothing on any table that a later migration adds until it is reviewed.
-	/// The caller's transaction must act as the schema owner.
+	/// Removes every table access of the runtime role, so it has no access to any table that a later migration adds
+	/// until it is reviewed, and then gives the reviewed access. The caller's transaction must act as the schema owner.
 	/// </summary>
 	private static async Task ApplyRuntimePrivilegesAsync(
 		NpgsqlConnection connection,
 		NpgsqlTransaction transaction,
-		PostgresSchemaRoles roles)
+		PostgresSchemaRoles roles,
+		GrantRuntimeAccess grantRuntimeAccessAsync)
 	{
 		var owner = Quote(roles.Owner);
 		var runtime = Quote(roles.Runtime);
@@ -348,6 +367,12 @@ public static class PostgresSchemaInitializer
 				transaction: transaction);
 		}
 
+		await grantRuntimeAccessAsync(connection, transaction, schema, runtime);
+	}
+
+	/// <summary>Read and write on tenant tables and Theme Studio tables, read on the instruction default tables.</summary>
+	private static async Task GrantDataAccessAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string schema, string runtime)
+	{
 		var tables = await connection.QueryAsync<(string Name, bool ReadWrite)>(
 			"""
 			SELECT relname,
@@ -366,10 +391,12 @@ public static class PostgresSchemaInitializer
 		}
 	}
 
-	private static string ReadScript(string name)
+	private static string ReadScript(string name) => ReadEmbeddedScript($"AgentLogbook.Storage.Postgres.Schema.{name}");
+
+	internal static string ReadEmbeddedScript(string resourceName)
 	{
-		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"AgentLogbook.Storage.Postgres.Schema.{name}")
-			?? throw new InvalidOperationException($"The schema script {name} is not embedded.");
+		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
+			?? throw new InvalidOperationException($"The schema script {resourceName} is not embedded.");
 		using var reader = new StreamReader(stream);
 		return reader.ReadToEnd();
 	}

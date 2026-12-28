@@ -97,11 +97,11 @@ internal static class TenantSpecs
 		"current-tenant",
 		"Show which tenant the CLI would use from the current workspace.",
 		["alog current-tenant [--tenant <name>]"],
-		Options: [new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant.")],
+		Options: [new OptionSpec("--tenant <name>", "Target this tenant instead of the tenant of the project binding or the default tenant: a registered local tenant, or with a remote saved login a hosted tenant slug or ID.")],
 		Examples: ["alog current-tenant", "alog current-tenant --json"],
 		Notes:
 		[
-			"The CLI always derives the tenant automatically - there is exactly one tenant per OS user.",
+			"With the local login, the default tenant is the local tenant 'default'. With a remote saved login, it is your personal tenant.",
 			"Workspace root discovery walks upward from the current directory and prefers pnpm-workspace.yaml, then .git, then package.json.",
 		],
 		Output: new OutputSpec(

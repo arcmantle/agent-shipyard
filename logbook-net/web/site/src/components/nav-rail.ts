@@ -6,7 +6,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import "./theme-studio/popover.js";
 import type { PopoverToggleDetail } from "./theme-studio/popover.js";
-import type { ConsoleSection } from "../models.js";
+import { isStandalonePage, type ConsoleSection } from "../models.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
 import { writeAsanaToken } from "../services/asana-token.js";
 import { getHostedSession } from "../services/hosted-session.js";
@@ -16,7 +16,7 @@ export const PROJECT_SWITCHER_MENU_ID = "project-switcher-menu";
 
 export type ShellLayoutMode = "desktop" | "medium" | "narrow";
 export type RailTheme = "light" | "dark";
-export type ShellPage = "console" | "chooser" | "instructions" | "themes";
+export type ShellPage = "console" | "chooser" | "instructions" | "themes" | "tenants";
 
 export type RailScreenHideDetail = { event: Event; trigger: HTMLElement };
 
@@ -127,6 +127,11 @@ export class NavRail extends SignalWatcher(LitElement) {
 		this.emit("rail-navigate");
 	};
 
+	protected onOpenTenants = () => {
+		this.store.openTenants();
+		this.emit("rail-navigate");
+	};
+
 	protected onSignOut = () => {
 		writeAsanaToken(null);
 		void getHostedSession()?.signOut();
@@ -188,6 +193,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 			aria-label=${this.collapsed || this.layout !== "desktop" ? options.label : nothing}
 			class=${classMap({ "nav-item": true, active: Boolean(options.active) })}
 			data-open-instructions=${attrs["data-open-instructions"] ?? nothing}
+			data-open-tenants=${attrs["data-open-tenants"] ?? nothing}
 			data-open-themes=${attrs["data-open-themes"] ?? nothing}
 			data-section=${attrs["data-section"] ?? nothing}
 			data-sign-out=${attrs["data-sign-out"] ?? nothing}
@@ -223,6 +229,13 @@ export class NavRail extends SignalWatcher(LitElement) {
 			label: "Themes",
 			onClick: this.onOpenThemes
 		})}
+		${when(this.store.canManageTenants.get(), () => this.renderNavItem({
+			active: page === "tenants",
+			attrs: { "data-open-tenants": "" },
+			icon: "tenants",
+			label: "Tenants / Access",
+			onClick: this.onOpenTenants
+		}))}
 		${when(session, () => this.renderNavItem({
 			attrs: { "data-sign-out": "" },
 			icon: "signOut",
@@ -489,7 +502,7 @@ export class NavRail extends SignalWatcher(LitElement) {
 	protected renderProjectNavigation() {
 		const store = this.store;
 		const section = store.activeSection.get();
-		const active = store.activePage.get() !== "instructions" && store.activePage.get() !== "themes";
+		const active = !isStandalonePage(store.activePage.get());
 
 		return html`
 		<div class="nav-group-label">Plan</div>

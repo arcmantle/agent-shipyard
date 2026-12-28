@@ -55,6 +55,32 @@ describe("canvas live reload", () => {
 		expect(source.close).toHaveBeenCalled();
 	});
 
+	it("applies no script of the previous tenant when the tenant changes while it loads", async () => {
+		window.history.replaceState({}, "", "/#tenant=work");
+		const source = fakeSource();
+		let release: (() => void) | undefined;
+		const client = {
+			getExternalEditorSupport: async () => true,
+			getCanvasScript: async (id: string) => {
+				await new Promise<void>((resolve) => { release = resolve; });
+				return { id, sourceTs: "export function render() {}" };
+			}
+		} as unknown as ThemeApiClient;
+		const update = vi.fn();
+		window.addEventListener(CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT, update);
+
+		const stop = await startCanvasLiveReload(client, { createEventSource: () => source as never });
+		source.onmessage!({ data: JSON.stringify({ type: "canvas-script-changed", scriptId: "sc-9" }) } as MessageEvent<string>);
+		await vi.waitFor(() => expect(release).toBeDefined());
+		setActiveTenant("personal");
+		release!();
+		await new Promise((resolve) => setTimeout(resolve));
+
+		expect(update).not.toHaveBeenCalled();
+		window.removeEventListener(CANVAS_SCRIPT_EXTERNAL_UPDATE_EVENT, update);
+		stop();
+	});
+
 	it("opens the URL hash tenant stream when it differs from localStorage and reconnects on tenant changes", async () => {
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, "default");
 		window.history.replaceState({}, "", "/#tenant=work");

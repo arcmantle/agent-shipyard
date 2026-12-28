@@ -9,13 +9,16 @@
 //
 // It checks: every base image of the Dockerfile has a digest; the image sets a non-root user and the process runs as it;
 // missing and wrong settings stop the image with exit code 2 and the output has no setting value; the Azure Managed Identity
-// startup setup runs with PostgreSQL (roles, schema, instruction defaults) with sslmode=verify-full; the live and ready probes answer;
-// the embedded site is served at `/`; SIGTERM stops the image with exit code 0; self-hosted PostgreSQL password mode runs
-// --setup-only (exit 0, no HTTP listener) followed by runtime-only startup without DATABASE_SETUP_CONFIG; and a second image
-// version imports updated instruction defaults without immutable-bundle failure.
+// startup setup runs with PostgreSQL (roles, control and data schemas, instruction defaults) with sslmode=verify-full; the live and ready
+// probes answer; the runtime role has sessions on the control database and on the data database; the embedded site is served at `/`;
+// SIGTERM stops the image with exit code 0; self-hosted PostgreSQL password mode runs --setup-only on the two databases (exit 0, no
+// HTTP listener) followed by runtime-only startup with CONTROL_DATABASE_URL and DATABASE_URL and without DATABASE_SETUP_CONFIG; and a
+// second image version imports updated instruction defaults without immutable-bundle failure.
 //
-// On a host with another CPU architecture (for example Apple silicon) the emulated JIT of the linux/amd64 image can crash at random;
-// run it there with --env DOTNET_EnableHWIntrinsic=0. The workflow runs it on a native amd64 runner with no extra setting.
+// On a host with another CPU architecture (for example Apple silicon) the linux/amd64 image runs under emulation. Use an engine that
+// emulates it with Rosetta (Docker Desktop setting, or a colima profile with --vm-type vz --vz-rosetta). With QEMU emulation the image
+// can crash at random, or its first database connection can take longer than the connection timeout; --env DOTNET_EnableHWIntrinsic=0
+// does not always help. The workflow runs it on a native amd64 runner with no extra setting.
 //
 // The managed identity is replaced by a token server of this script. The image uses the real ManagedIdentityCredential
 // with IDENTITY_ENDPOINT and IDENTITY_HEADER (the App Service and Container Apps endpoint), and the token that the server
@@ -51,11 +54,14 @@ const network = `logbook-net-image-check-${suffix}`;
 const apiName = `logbook-net-image-api-${suffix}`;
 const pwApiName = `logbook-net-image-pw-api-${suffix}`;
 const pgHost = "pg.logbook-check.test";
-const database = "agent_logbook";
+// Each mode has its own control and data database. The password mode uses the default names of a deployment.
+const controlDatabase = "agent_logbook_control_mi";
+const database = "agent_logbook_data_mi";
 const owner = "lbcheck_owner";
 const runtimeRole = "lbcheck_runtime";
 const migrationRole = "lbcheck_migration";
-const pwDatabase = "agent_logbook_pw";
+const pwControlDatabase = "agent_logbook_control";
+const pwDatabase = "agent_logbook_data";
 const pwOwner = "lbpw_owner";
 const pwRuntimeRole = "lbpw_runtime";
 const pwMigrationRole = "lbpw_migration";
@@ -115,14 +121,24 @@ async function main() {
 	check("the missing-settings message names the setting", missing.err.includes("Invalid production configuration: DATABASE_URL"), missing.err);
 
 	const secret = "must-not-appear-in-output";
+	const entraSettings = ["-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`];
 	const wrong = docker(
 		"run", "--rm", "--platform", platform,
-		"-e", `DATABASE_URL=postgres://user:${secret}@db.example/agent_logbook?sslmode=verify-full`,
-		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		"-e", `DATABASE_URL=postgres://user:${secret}@db.example/agent_logbook_data?sslmode=verify-full`,
+		...entraSettings,
 		...extraEnv,
 		image);
 	check("a setting with a password stops the image with exit code 2", wrong.code === 2 && wrong.err.includes("DATABASE_URL"), `exit ${wrong.code}\n${wrong.err}`);
 	check("the output has no setting value", !wrong.out.includes(secret) && !wrong.err.includes(secret));
+
+	const noControl = docker(
+		"run", "--rm", "--platform", platform,
+		"-e", "DATABASE_URL=postgres://user@db.example/agent_logbook_data?sslmode=verify-full",
+		...entraSettings,
+		...extraEnv,
+		image);
+	check("a missing control database URL stops the image with exit code 2 and names it",
+		noControl.code === 2 && noControl.err.includes("Invalid production configuration: CONTROL_DATABASE_URL"), `exit ${noControl.code}\n${noControl.err}`);
 
 	// 3. PostgreSQL with TLS, and the token server.
 	docker("rm", "--force", pgName);
@@ -150,6 +166,7 @@ async function main() {
 	}
 	if (!pgReady) throw new Error("PostgreSQL did not start.");
 	for (const sql of [
+		`CREATE DATABASE ${controlDatabase}`,
 		`CREATE DATABASE ${database}`,
 		`CREATE ROLE ${runtimeRole} LOGIN PASSWORD '${passwords[runtimeRole]}'`,
 		`CREATE ROLE ${migrationRole} LOGIN PASSWORD '${passwords[migrationRole]}'`,
@@ -158,6 +175,27 @@ async function main() {
 		if (result.code !== 0) throw new Error(`PostgreSQL setup failed: ${result.err}`);
 	}
 	check("PostgreSQL serves TLS", psql("show ssl").out.trim() === "on");
+
+	// The checks of one control database and one data database after the setup.
+	const value = (sql: string, db = "postgres") => psql(sql, db).out.trim();
+	const checkDatabases = (mode: string, control: string, data: string, ownerName: string, runtime: string) => {
+		check(`${mode} setup created the control schema in the control database only`,
+			value("select count(*) > 0 from control_schema_migrations", control) === "t"
+				&& value("select to_regclass('public.control_tenants') is not null and to_regclass('public.schema_migrations') is null", control) === "t");
+		check(`${mode} setup created the data schema in the data database only`,
+			value("select count(*) > 0 from schema_migrations", data) === "t"
+				&& value("select to_regclass('public.control_tenants') is null and to_regclass('public.control_schema_migrations') is null", data) === "t");
+		for (const db of [control, data]) {
+			check(`${mode} tables of ${db} belong to the owner role`,
+				value(`select count(*) from pg_tables where schemaname = 'public' and tableowner <> '${ownerName}'`, db) === "0");
+			check(`${mode} ${db} gives the right to connect to the runtime role and not to every role`,
+				value(`select has_database_privilege('${runtime}', '${db}', 'CONNECT') and not has_database_privilege('public', '${db}', 'CONNECT')`) === "t");
+		}
+		check(`${mode} runtime role has no special right`,
+			value(`select not (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls) from pg_roles where rolname = '${runtime}'`) === "t");
+	};
+	// The ready probe asks both databases, so the pools of the API hold a session on each one.
+	const sessionDatabases = (runtime: string) => value(`select string_agg(distinct datname, ',' order by datname) from pg_stat_activity where usename = '${runtime}'`);
 
 	const requested: string[] = [];
 	const passwordOfClient: Record<string, string> = { [clients.setup]: passwords.postgres, [clients.runtime]: passwords[runtimeRole], [clients.migration]: passwords[migrationRole] };
@@ -189,6 +227,7 @@ async function main() {
 	});
 	dockerOk(
 		"create", "--name", apiName, "--platform", platform, "--network", network, "--add-host", "host.docker.internal:host-gateway", "-p", "127.0.0.1::8080",
+		"-e", `CONTROL_DATABASE_URL=postgres://${runtimeRole}@${pgHost}:5432/${controlDatabase}?sslmode=verify-full`,
 		"-e", `DATABASE_URL=postgres://${runtimeRole}@${pgHost}:5432/${database}?sslmode=verify-full`,
 		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
 		"-e", `DATABASE_SETUP_CONFIG=${setupConfig}`,
@@ -217,10 +256,11 @@ async function main() {
 	const uid = docker("exec", apiName, "sh", "-c", "awk '/^Uid:/ {print $2}' /proc/1/status").out.trim();
 	check("the application process (PID 1) runs as a non-root user", /^\d+$/.test(uid) && uid !== "0", `uid ${uid}`);
 
-	const tables = psql("select count(*) from pg_tables where schemaname = 'public'", database).out.trim();
+	const tables = value("select count(*) from pg_tables where schemaname = 'public'", database);
 	check("the setup created the schema", Number(tables) > 0, `tables ${tables}`);
-	check("the schema tables belong to the owner role", psql(`select count(*) from pg_tables where schemaname = 'public' and tableowner <> '${owner}'`, database).out.trim() === "0");
-	check("the runtime role has no special right", psql(`select not (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls) from pg_roles where rolname = '${runtimeRole}'`).out.trim() === "t");
+	checkDatabases("managed-identity", controlDatabase, database, owner, runtimeRole);
+	const miSessions = sessionDatabases(runtimeRole);
+	check("the API is connected to the control database and the data database", miSessions === `${controlDatabase},${database}`, miSessions);
 	const sqlLiteral = (value: string) => `'${value.replace(/'/g, "''")}'`;
 	const miBundles = psql("select version from instruction_bundles order by version", database);
 	const miVersions = miBundles.out.trim().split("\n").filter(Boolean);
@@ -251,10 +291,18 @@ async function main() {
 	const exit = docker("inspect", "--format", "{{.State.ExitCode}}", apiName).out.trim();
 	check("SIGTERM stops the image with exit code 0", stop.code === 0 && exit === "0", `exit ${exit}\n${docker("logs", apiName).err}`);
 
-	// 7. Self-hosted PostgreSQL password mode: --setup-only followed by runtime-only startup without DATABASE_SETUP_CONFIG.
-	const createPwDb = psql(`CREATE DATABASE ${pwDatabase}`);
-	if (createPwDb.code !== 0) throw new Error(`PostgreSQL password-mode database setup failed: ${createPwDb.err}`);
+	// 7. Self-hosted PostgreSQL password mode: --setup-only on the two databases, followed by runtime-only startup without DATABASE_SETUP_CONFIG.
+	for (const db of [pwControlDatabase, pwDatabase]) {
+		const created = psql(`CREATE DATABASE ${db}`);
+		if (created.code !== 0) throw new Error(`PostgreSQL password-mode database setup failed: ${created.err}`);
+	}
 
+	const pwRuntimeSettings = [
+		"-e", `CONTROL_DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwControlDatabase}?sslmode=require`,
+		"-e", `DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwDatabase}?sslmode=require`,
+		"-e", `DATABASE_PASSWORD=${passwords[pwRuntimeRole]}`,
+		"-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+	];
 	const pwSetupConfig = JSON.stringify({
 		database_url: `postgres://${pgHost}:5432/${pwDatabase}?sslmode=require`,
 		owner_role: pwOwner,
@@ -266,11 +314,9 @@ async function main() {
 	});
 	const runPwSetup = (targetImage: string) => docker(
 		"run", "--rm", "--platform", platform, "--network", network,
-		"-e", `DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwDatabase}?sslmode=require`,
-		"-e", `DATABASE_PASSWORD=${passwords[pwRuntimeRole]}`,
+		...pwRuntimeSettings,
 		"-e", `DATABASE_SETUP_PASSWORD=${passwords.postgres}`,
 		"-e", `DATABASE_MIGRATION_PASSWORD=${passwords[pwMigrationRole]}`,
-		"-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
 		"-e", `DATABASE_SETUP_CONFIG=${pwSetupConfig}`,
 		...extraEnv,
 		targetImage, "--setup-only");
@@ -283,12 +329,9 @@ async function main() {
 	check("password-mode --setup-only output contains no passwords",
 		![passwords.postgres, passwords[pwRuntimeRole], passwords[pwMigrationRole]].some((pw) => pwSetup.out.includes(pw) || pwSetup.err.includes(pw)));
 
-	const pwTables = psql("select count(*) from pg_tables where schemaname = 'public'", pwDatabase).out.trim();
+	const pwTables = value("select count(*) from pg_tables where schemaname = 'public'", pwDatabase);
 	check("password-mode --setup-only created the schema", Number(pwTables) > 0, `tables ${pwTables}`);
-	check("password-mode schema tables belong to the owner role",
-		psql(`select count(*) from pg_tables where schemaname = 'public' and tableowner <> '${pwOwner}'`, pwDatabase).out.trim() === "0");
-	check("password-mode runtime role has no special right",
-		psql(`select not (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls) from pg_roles where rolname = '${pwRuntimeRole}'`).out.trim() === "t");
+	checkDatabases("password-mode", pwControlDatabase, pwDatabase, pwOwner, pwRuntimeRole);
 	const v1Bundles = psql("select version from instruction_bundles order by version", pwDatabase);
 	const v1Versions = v1Bundles.out.trim().split("\n").filter(Boolean);
 	const v1Version = v1Versions[0] ?? "";
@@ -308,9 +351,7 @@ async function main() {
 	// Start runtime-only without DATABASE_SETUP_CONFIG or setup/migration passwords.
 	dockerOk(
 		"create", "--name", pwApiName, "--platform", platform, "--network", network, "-p", "127.0.0.1::8080",
-		"-e", `DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwDatabase}?sslmode=require`,
-		"-e", `DATABASE_PASSWORD=${passwords[pwRuntimeRole]}`,
-		"-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		...pwRuntimeSettings,
 		...extraEnv,
 		image);
 	dockerOk("start", pwApiName);
@@ -329,8 +370,13 @@ async function main() {
 	if (pwReady && pwPort) {
 		const pwBase = `http://127.0.0.1:${pwPort}`;
 		check("password-mode runtime-only /health/live answers 200", (await fetch(`${pwBase}/health/live`)).status === 200);
+		const pwSessions = sessionDatabases(pwRuntimeRole);
+		check("password-mode runtime-only start is connected to the control database and the data database",
+			pwSessions === `${pwControlDatabase},${pwDatabase}`, pwSessions);
 	}
-	docker("stop", "--time", "20", pwApiName);
+	const pwStop = docker("stop", "--time", "20", pwApiName);
+	const pwExit = docker("inspect", "--format", "{{.State.ExitCode}}", pwApiName).out.trim();
+	check("SIGTERM stops the runtime-only start with exit code 0", pwStop.code === 0 && pwExit === "0", `exit ${pwExit}`);
 
 	// 8. Second image version imports updated instruction defaults without immutable-bundle failure.
 	if (secondImage) {

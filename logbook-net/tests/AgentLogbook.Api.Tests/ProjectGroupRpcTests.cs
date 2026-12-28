@@ -160,8 +160,8 @@ public class ProjectGroupRpcTests
 	[Test]
 	public async Task Project_group_list_requires_read_and_mutations_require_write_access()
 	{
-		var reader = new ApiIdentity("t", "u", Roles: [RpcMethodAccess.ReaderRole]);
-		var writer = new ApiIdentity("t", "u", Roles: [RpcMethodAccess.WriterRole]);
+		var reader = new ApiIdentity("t", "u", Role: AgentLogbook.Storage.ControlDatabase.TenantRole.Reader);
+		var writer = new ApiIdentity("t", "u", Role: AgentLogbook.Storage.ControlDatabase.TenantRole.Writer);
 
 		RpcMethodAccess.Require(reader, ProjectGroupRpc.ListMethod);
 		foreach (var method in new[]

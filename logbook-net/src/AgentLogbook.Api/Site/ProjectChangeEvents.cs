@@ -114,8 +114,7 @@ internal static class ProjectChangeEvents
 
 	public static bool IsTenantWideMethod(string method) => TenantWideMethods.Contains(method);
 
-	public static bool CanAuthorize(ApiIdentity identity, string method) =>
-		identity.Roles is null || RpcMethodAccess.For(method) <= RpcMethodAccess.Granted(identity.Roles);
+	public static bool CanAuthorize(ApiIdentity identity, string method) => RpcMethodAccess.Allows(identity, method);
 
 	/// <summary>False when a write method returned a no-op outcome that did not change tracker records.</summary>
 	public static bool ShouldPublish(string method, JsonNode? result) => method switch

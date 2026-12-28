@@ -39,7 +39,7 @@ internal static class ExportSpecs
 			new OptionSpec("--single-file", "Emit one markdown document instead of a grouped folder export. Without `--output`, prints to stdout."),
 			new OptionSpec("--force", "Replace an existing archive. Project export refuses unrelated directories."),
 			new OptionSpec("--include-instructions", "Include personal instruction bodies and history in a project archive."),
-			new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant."),
+			new OptionSpec("--tenant <name>", "Target this tenant instead of the tenant of the project binding or the default tenant: a registered local tenant, or with a remote saved login a hosted tenant slug or ID."),
 		],
 		Examples:
 		[
@@ -72,7 +72,7 @@ internal static class ExportSpecs
 		Options:
 		[
 			new OptionSpec("--include-instructions", "Accept personal instructions from the archive."),
-			new OptionSpec("--tenant <name>", "Target this registered local tenant instead of the default tenant."),
+			new OptionSpec("--tenant <name>", "Target this tenant instead of the tenant of the project binding or the default tenant: a registered local tenant, or with a remote saved login a hosted tenant slug or ID."),
 			new OptionSpec("--tenant-folder <path>", "Also restore the tenant-level data (themes, canvas scripts, background images, shared contexts, project groups) from this folder. Use the folder <tenant-id>/tenant of a Git mirror clone."),
 		],
 		Examples: ["alog import ./project-export", "alog import ./backup/<tenant-id>/projects/<project-id> --include-instructions --tenant-folder ./backup/<tenant-id>/tenant"],

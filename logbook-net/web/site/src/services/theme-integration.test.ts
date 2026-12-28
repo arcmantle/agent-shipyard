@@ -10,6 +10,7 @@ import {
 } from "@arcmantle/theme-studio";
 import { createPrePaintBootstrapScript } from "@arcmantle/theme-studio/bootstrap";
 
+import { createTenantPrePaintScript } from "../tenancy/pre-paint-theme.js";
 import {
 	LEGACY_THEME_STORAGE_KEY,
 	THEME_CACHE_STORAGE_KEY,
@@ -74,6 +75,62 @@ describe("createLogbookThemeApiClient", () => {
 		await hostedClient.getActiveTheme();
 
 		expect(captured).toEqual([null, "Bearer entra-token"]);
+	});
+
+	it("sends a request to the tenant that was selected when it started, also when its token arrives later", async () => {
+		const tenants: Array<string | null> = [];
+		let selected = "t-team";
+		let release: (() => void) | undefined;
+		const client = createLogbookThemeApiClient({
+			getTenant: () => selected,
+			getSession: () => ({
+				account: { username: "ada@example.com" },
+				signOut: async () => {},
+				getAuthHeaders: async () => {
+					await new Promise<void>((resolve) => { release = resolve; });
+					return {};
+				}
+			}),
+			fetch: async (_input, init) => {
+				tenants.push(new Headers(init?.headers).get("x-agent-logbook-tenant"));
+				return Response.json(makeTheme());
+			}
+		});
+
+		const request = client.activateTheme("theme-1");
+		await vi.waitFor(() => expect(release).toBeDefined());
+		selected = "t-ada";
+		release!();
+		await request;
+
+		expect(tenants).toEqual(["t-team"]);
+	});
+});
+
+describe("pre-paint theme of a tenant", () => {
+	afterEach(() => {
+		window.localStorage.clear();
+		window.history.replaceState({}, "", "/");
+		delete (window as { __THEME_STUDIO_BOOTSTRAP__?: unknown }).__THEME_STUDIO_BOOTSTRAP__;
+		clearAppliedTheme();
+	});
+
+	it.each([
+		{ address: "/#tenant=t-team", stored: "t-ada", painted: "#38bdf8" },
+		{ address: "/?tenant=t-ada", stored: null, painted: "" },
+		{ address: "/#tenant=t-ada", stored: "t-team", painted: "" },
+		{ address: "/", stored: null, painted: "#38bdf8" },
+		{ address: "/", stored: "t-team", painted: "#38bdf8" },
+		{ address: "/", stored: "t-ada", painted: "" }
+	])("paints the cached theme only for its own tenant: $address, stored $stored", ({ address, stored, painted }) => {
+		window.history.replaceState({}, "", address);
+		window.localStorage.setItem(THEME_CACHE_STORAGE_KEY, JSON.stringify({ ...makeTheme(), tenantId: "t-team" }));
+		if (stored) window.localStorage.setItem("agent-logbook-selected-tenant:ada@example.com", stored);
+
+		new Function(createTenantPrePaintScript())();
+
+		const accent = document.documentElement.style.getPropertyValue("--accent");
+		expect(accent === "#38bdf8" ? accent : "").toBe(painted);
 	});
 });
 

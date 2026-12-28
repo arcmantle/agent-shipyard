@@ -1,8 +1,10 @@
 using AgentLogbook.Api;
 using AgentLogbook.Api.Auth;
-using AgentLogbook.Instructions;
+using AgentLogbook.Api.Tenants;
+using AgentLogbook.ProductionApi.Setup;
+using AgentLogbook.ProductionApi.Tenants;
 using AgentLogbook.Storage.Postgres;
-using AgentLogbook.Storage.Postgres.Instructions;
+using AgentLogbook.Storage.Postgres.ControlDatabase;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Npgsql;
@@ -34,6 +36,9 @@ internal sealed class ProductionHostDependencies
 	/// <summary>The Theme Studio store. Null builds the PostgreSQL store when <see cref="Stores"/> is null, or an in-memory store for fake-store tests.</summary>
 	public Arcmantle.ThemeStudio.IThemeStore? ThemeStore { get; init; }
 
+	/// <summary>The control database. Null opens the PostgreSQL store on <c>CONTROL_DATABASE_URL</c>. Only a test sets it.</summary>
+	public AgentLogbook.Storage.ControlDatabase.IControlStore? ControlStore { get; init; }
+
 	/// <summary>The readiness check. Null checks that the database role of the API is restricted. Only a test sets it.</summary>
 	public Func<CancellationToken, Task>? ReadinessCheck { get; init; }
 
@@ -49,13 +54,18 @@ internal sealed class ProductionHostDependencies
 internal sealed class ProductionHost : IAsyncDisposable
 {
 	private readonly RunningApiHost host;
+	private readonly HostedTenantRouter router;
 	private readonly NpgsqlDataSource dataSource;
+	private readonly NpgsqlDataSource controlDataSource;
 	private readonly TimeSpan shutdownTimeout;
 
-	private ProductionHost(RunningApiHost host, NpgsqlDataSource dataSource, TimeSpan shutdownTimeout)
+	private ProductionHost(
+		RunningApiHost host, HostedTenantRouter router, NpgsqlDataSource dataSource, NpgsqlDataSource controlDataSource, TimeSpan shutdownTimeout)
 	{
 		this.host = host;
+		this.router = router;
 		this.dataSource = dataSource;
+		this.controlDataSource = controlDataSource;
 		this.shutdownTimeout = shutdownTimeout;
 	}
 
@@ -68,51 +78,73 @@ internal sealed class ProductionHost : IAsyncDisposable
 
 	public Uri Url => host.Url;
 
-	/// <summary>Runs the startup setup when <c>DATABASE_SETUP_CONFIG</c> is set, then starts to listen. Any failure leaves nothing running.</summary>
+	/// <summary>The services of the host. A test reads them to see what the host registered.</summary>
+	internal IServiceProvider Services => host.Services;
+
+	/// <summary>The dedicated tenant databases that the startup setup could not prepare, or null. The API serves the other tenants.</summary>
+	public string? SetupWarning { get; private init; }
+
+	/// <summary>Runs the startup setup when <c>DATABASE_SETUP_CONFIG</c> is set, then starts to listen. Any failure leaves nothing running, except a failure of a dedicated tenant database: see <see cref="SetupWarning"/>.</summary>
 	/// <exception cref="ProductionStartupException">The setup or the listener failed.</exception>
 	public static async Task<ProductionHost> StartAsync(ProductionSettings settings, ProductionHostDependencies dependencies, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(settings);
 		ArgumentNullException.ThrowIfNull(dependencies);
 
-		if (settings.Setup is { } setup)
-		{
-			await RunSetupAsync(setup, dependencies, cancellationToken);
-		}
+		var setupWarning = settings.Setup is { } setup ? await DatabaseSetup.RunAsync(setup, dependencies, cancellationToken) : null;
 
 		var dataSource = ProductionDatabase.Create(settings.Database, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
+		var controlDataSource = ProductionDatabase.Create(settings.ControlDatabase, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
+		var shared = dependencies.Stores is null
+			? TenantDatabase.On(dataSource)
+			: new TenantDatabase(dependencies.Stores, new Arcmantle.ThemeStudio.InMemoryThemeStore());
+		var control = dependencies.ControlStore ?? new PostgresControlStore(controlDataSource, settings.Database.Database);
+		NpgsqlDataSource OpenData(string database) => ProductionDatabase.Create(
+			settings.Database with { Database = database }, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
+		var registration = new DedicatedTenantRegistration(control, dataSource, settings.ControlDatabase.Database, settings.Database.Database, OpenData);
+		var router = new HostedTenantRouter(
+			control,
+			dependencies.ThemeStore is { } themeStore ? shared with { ThemeStore = themeStore } : shared,
+			database => TenantDatabase.On(OpenData(database)));
 		try
 		{
 			var host = await ApiHost.StartAsync(
 				new ApiHostOptions
 				{
 					AuthProvider = new EntraAuthProvider(settings.EntraTenantId, settings.EntraClientId, dependencies.SigningKeys),
+					TenantRouter = router,
+					TenantAdministration = new HostedTenantAdministration(control, registration.RegisterAsync),
 					DataSource = dataSource,
-					Stores = dependencies.Stores,
-					ThemeStore = dependencies.ThemeStore,
+					Stores = router.Routed.Stores,
+					ThemeStore = router.Routed.ThemeStore,
 					AsanaHttpClient = dependencies.AsanaHttpClient,
 					ToolVersion = dependencies.ToolVersion,
 					ListenAddress = settings.Host,
 					ListenPort = settings.Port,
+					// Ready means: the control database and the shared data database answer, with a restricted role. A dedicated tenant database
+					// that fails affects its own tenant only, so it is not part of this check.
 					ReadinessCheck = dependencies.ReadinessCheck ?? (async check =>
 					{
-						if (!await PostgresRuntimeRole.IsRestrictedAsync(dataSource, check))
+						if (!await PostgresRuntimeRole.IsRestrictedAsync(dataSource, check)
+							|| !await PostgresControlRuntimeRole.IsRestrictedAsync(controlDataSource, check))
 						{
 							throw new InvalidOperationException("The database role of the API is not restricted.");
 						}
 					}),
 				},
 				cancellationToken);
-			return new ProductionHost(host, dataSource, settings.ShutdownTimeout);
+			return new ProductionHost(host, router, dataSource, controlDataSource, settings.ShutdownTimeout) { SetupWarning = setupWarning };
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			await dataSource.DisposeAsync();
+			await controlDataSource.DisposeAsync();
 			throw new ProductionStartupException($"The API could not listen on {settings.Host}:{settings.Port}: {exception.GetType().Name}.", exception);
 		}
 		catch
 		{
 			await dataSource.DisposeAsync();
+			await controlDataSource.DisposeAsync();
 			throw;
 		}
 	}
@@ -139,50 +171,8 @@ internal sealed class ProductionHost : IAsyncDisposable
 	public async ValueTask DisposeAsync()
 	{
 		await host.DisposeAsync();
+		await router.DisposeAsync();
 		await dataSource.DisposeAsync();
-	}
-
-	/// <summary>
-	/// The startup setup: register the runtime and migration roles and apply the role contract as the setup identity, then, as the migration identity, set up the schema as the owner role (one transaction under the lock; an unrecognized
-	/// schema is refused), grant the runtime role its reviewed access, and install the instruction defaults of this release. It opens no listener.
-	/// </summary>
-	/// <exception cref="ProductionStartupException">A step failed.</exception>
-	public static async Task RunSetupAsync(DatabaseSetupConfiguration setup, ProductionHostDependencies dependencies, CancellationToken cancellationToken)
-	{
-		var stage = "schema setup";
-		try
-		{
-			var roles = new PostgresSchemaRoles(setup.OwnerRole, setup.Runtime.Role, setup.Migration.Role);
-			IPrincipalRegistrar registrar = dependencies.Registrar
-				?? (setup.Setup.Password is null
-					? new AzurePrincipalRegistrar(setup, dependencies.Tokens, dependencies.DatabaseSslMode)
-					: new PasswordPrincipalRegistrar(setup, dependencies.Tokens, dependencies.DatabaseSslMode));
-			stage = "role registration";
-			await registrar.EnsureRoleAsync(setup.Runtime, cancellationToken);
-			await registrar.EnsureRoleAsync(setup.Migration, cancellationToken);
-
-			stage = "role setup";
-			await using (var setupSource = ProductionDatabase.Create(setup.Target, setup.Setup, dependencies.Tokens, dependencies.DatabaseSslMode))
-			{
-				await DatabaseRoleSetup.ConfigureAsync(setupSource, setup, cancellationToken);
-			}
-
-			stage = "schema setup";
-			await using var migration = ProductionDatabase.Create(setup.Target, setup.Migration, dependencies.Tokens, dependencies.DatabaseSslMode);
-
-			await PostgresSchemaInitializer.InitializeAsync(migration, roles, cancellationToken);
-			stage = "instruction defaults";
-			await InstructionDefaultsStore.ImportAsync(migration, EmbeddedInstructions.CreateBundle(dependencies.ToolVersion), setup.OwnerRole, cancellationToken);
-		}
-		catch (UnrecognizedSchemaException exception)
-		{
-			// The text names the schema problem only.
-			throw new ProductionStartupException($"Database setup failed at stage '{stage}': {exception.Message}", exception);
-		}
-		catch (Exception exception) when (exception is not OperationCanceledException)
-		{
-			var code = exception is PostgresException postgres ? $" (SQLSTATE {postgres.SqlState})" : "";
-			throw new ProductionStartupException($"Database setup failed at stage '{stage}': {exception.GetType().Name}{code}.", exception);
-		}
+		await controlDataSource.DisposeAsync();
 	}
 }

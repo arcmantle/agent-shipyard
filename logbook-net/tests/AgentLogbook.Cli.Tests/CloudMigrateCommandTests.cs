@@ -16,18 +16,18 @@ namespace AgentLogbook.Cli.Tests;
 /// </summary>
 public class CloudMigrateCommandTests
 {
-	private const string Token = "fake-cloud-token-not-a-secret";
+	internal const string Token = "fake-cloud-token-not-a-secret";
 
 	private static readonly MigrationRecordCounts LocalCounts = new(3, 1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, ProjectGroups: 2, ProjectGroupMembers: 1, ExternalTrackerLinks: 1, Themes: 1, CanvasScripts: 1, BackgroundImages: 1);
 
-	/// <summary>A loopback JSON-RPC service. It records each call and answers from <paramref name="answers"/>.</summary>
-	private sealed class FakeRpcService : IDisposable
+	/// <summary>A loopback JSON-RPC service. It records each call and answers from the method and the tenant header of the call.</summary>
+	internal sealed class FakeRpcService : IDisposable
 	{
 		private readonly HttpListener listener;
-		private readonly Func<string, object?> answers;
+		private readonly Func<string, string?, object?> answers;
 		private readonly Task loop;
 
-		public FakeRpcService(Func<string, object?> answers)
+		public FakeRpcService(Func<string, string?, object?> answers)
 		{
 			this.answers = answers;
 			// The port is free when it is picked and another test can take it before the listener binds it, so a taken port gets a new try.
@@ -64,6 +64,9 @@ public class CloudMigrateCommandTests
 
 		public List<(string Method, string? Authorization, string? Tenant)> Calls { get; } = [];
 
+		/// <summary>The <c>params</c> of each call in the same order as <see cref="Calls"/>, as JSON text; empty without params.</summary>
+		public List<string> Parameters { get; } = [];
+
 		public MigrationBundle? ImportedBundle { get; private set; }
 
 		private async Task Serve()
@@ -86,6 +89,7 @@ public class CloudMigrateCommandTests
 				lock (Calls)
 				{
 					Calls.Add((method, context.Request.Headers["Authorization"], tenant));
+					Parameters.Add(body.RootElement.TryGetProperty("params", out var parameters) ? parameters.GetRawText() : "");
 				}
 
 				if (method == MigrationRpc.ImportMigrationBundleMethod)
@@ -96,12 +100,18 @@ public class CloudMigrateCommandTests
 				string reply;
 				try
 				{
-					reply = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), result = answers(method) }, RpcWire.JsonOptions);
+					reply = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), result = answers(method, tenant) }, RpcWire.JsonOptions);
 				}
 				catch (RpcDomainException domain)
 				{
 					reply = JsonSerializer.Serialize(
 						new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), error = new { code = RpcWire.ServerErrorCode, message = domain.Message } },
+						RpcWire.JsonOptions);
+				}
+				catch (NotSupportedException missing)
+				{
+					reply = JsonSerializer.Serialize(
+						new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), error = new { code = RpcWire.MethodNotFoundCode, message = missing.Message } },
 						RpcWire.JsonOptions);
 				}
 				var bytes = Encoding.UTF8.GetBytes(reply);
@@ -141,28 +151,41 @@ public class CloudMigrateCommandTests
 
 	private static MigrationBundle SampleBundle() => new(new CanonicalChainBundle([], [], [], [], [], null, []), [], [], [], MigrationInstructions.Empty, SampleTenantData());
 
-	private static FakeRpcService Local() => new(method => method switch
+	private static FakeRpcService Local() => new((method, _) => method switch
 	{
 		MigrationRpc.ExportTenantMigrationBundleMethod => SampleBundle(),
 		MigrationRpc.CountMigrationRecordsMethod => LocalCounts,
 		_ => throw new InvalidOperationException($"The fake local host has no method {method}."),
 	});
 
-	// The cloud answers the check before the import with the counts of an empty tenant.
-	private static FakeRpcService Cloud(MigrationRecordCounts imported) => new(method => method switch
+	/// <summary>The hosted tenants of the fake cloud. The tenant header selects the request tenant; without it, the personal tenant.</summary>
+	private static AccessibleTenantsResult HostedTenants(string? tenant, string teamRole = "admin")
 	{
-		MigrationRpc.CountMigrationRecordsMethod => new MigrationRecordCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ProjectGroups: 0),
+		var personal = new AccessibleTenant("id-personal", "personal-ada", "Ada", "personal", "admin");
+		var team = new AccessibleTenant("id-team", "team", "Team", "shared", teamRole);
+		return new([personal, team], tenant == team.Slug ? team.Id : personal.Id, personal.Id, "user-7", false);
+	}
+
+	// The service decides if the tenant is empty, so the fake only gives its answer.
+	private static FakeRpcService Cloud(MigrationRecordCounts imported, bool empty = true, string teamRole = "admin") => new((method, tenant) => method switch
+	{
+		HostedTenantRpc.ListAccessibleMethod => HostedTenants(tenant, teamRole),
+		MigrationRpc.CheckMigrationTargetMethod => new MigrationTargetCheck(empty),
 		MigrationRpc.ImportMigrationBundleMethod => imported,
 		_ => throw new InvalidOperationException($"The fake cloud has no method {method}."),
 	});
 
-	private sealed class Session : IDisposable
+	internal sealed class Session : IDisposable
 	{
 		private readonly FakeCredentialTools tools = new();
 		private readonly string home = Directory.CreateTempSubdirectory("cloud-migrate-").FullName;
 		private readonly string? localUrl;
 
-		public Session(string localUrl) => this.localUrl = localUrl;
+		/// <summary>Without a local URL, the process has no override, so every command goes to the saved remote login.</summary>
+		public Session(string? localUrl) => this.localUrl = localUrl;
+
+		/// <summary>The home folder, which is also the working folder of <see cref="Run"/>.</summary>
+		public string Home => home;
 
 		public async Task SaveRemoteLoginAsync(string serviceUrl)
 		{
@@ -196,7 +219,7 @@ public class CloudMigrateCommandTests
 		}
 	}
 
-	private static void RequireFakeTools()
+	internal static void RequireFakeTools()
 	{
 		if (!FakeCredentialTools.IsSupported)
 		{
@@ -222,12 +245,14 @@ public class CloudMigrateCommandTests
 		await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("cloud migrate");
 		await Assert.That(root.GetProperty("dryRun").GetBoolean()).IsFalse();
 		await Assert.That(root.GetProperty("cloudApiUrl").GetString()).IsEqualTo(cloud.Url);
-		await Assert.That(root.GetProperty("tenantId").GetString()).IsEqualTo("tenant-7");
+		// Without --tenant, the target is the personal tenant of the login, not the Entra tenant of the login.
+		await Assert.That(root.GetProperty("tenantId").GetString()).IsEqualTo("id-personal");
+		await Assert.That(root.GetProperty("tenant").GetString()).IsEqualTo("personal-ada");
 		await Assert.That(root.GetProperty("mismatched").GetArrayLength()).IsEqualTo(0);
 		await Assert.That(root.GetProperty("cloud").GetProperty("entities").GetInt32()).IsEqualTo(3);
 		await Assert.That(root.GetProperty("local").GetProperty("revisionEntries").GetInt32()).IsEqualTo(3);
 		// The remote login only reaches the cloud, with its token; the local host never gets the token.
-		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.CountMigrationRecordsMethod, MigrationRpc.ImportMigrationBundleMethod]);
+		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([HostedTenantRpc.ListAccessibleMethod, MigrationRpc.CheckMigrationTargetMethod, MigrationRpc.ImportMigrationBundleMethod]);
 		await Assert.That(cloud.Calls.All(call => call.Authorization == $"Bearer {Token}")).IsTrue();
 		await Assert.That(local.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.ExportTenantMigrationBundleMethod, MigrationRpc.CountMigrationRecordsMethod]);
 		await Assert.That(local.Calls.All(call => call.Authorization is null)).IsTrue();
@@ -239,7 +264,7 @@ public class CloudMigrateCommandTests
 	}
 
 	[Test]
-	public async Task Migrate_with_tenant_exports_the_chosen_local_tenant_and_reports_unregistered_tenants()
+	public async Task Migrate_with_tenant_targets_that_cloud_tenant_and_from_chooses_the_local_source()
 	{
 		RequireFakeTools();
 		using var local = Local();
@@ -247,43 +272,163 @@ public class CloudMigrateCommandTests
 		using var session = new Session(local.Url);
 		await session.SaveRemoteLoginAsync(cloud.Url);
 
-		var (exit, _, error) = session.Run("cloud", "migrate", "--tenant", "work", "--json");
+		var (exit, output, _) = session.Run("cloud", "migrate", "--tenant", "team", "--from", "work");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(error).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nChecking the cloud service\nSending the data to the cloud\n");
+		await Assert.That(output).StartsWith($"Migrated 0.0 MB to {cloud.Url} (tenant team).\n");
 		await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
-		await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
+		await Assert.That(cloud.Calls.Count).IsEqualTo(3);
+		await Assert.That(cloud.Calls.All(call => call.Tenant == "team")).IsTrue();
 
-		using var rejectingLocal = new FakeRpcService(_ => throw new AgentLogbook.Core.LocalApi.UnknownLocalTenantException("missing"));
+		using var rejectingLocal = new FakeRpcService((_, _) => throw new AgentLogbook.Core.LocalApi.UnknownLocalTenantException("missing"));
 		using var rejectingSession = new Session(rejectingLocal.Url);
 		await rejectingSession.SaveRemoteLoginAsync(cloud.Url);
 
-		var (missingExit, _, missingError) = rejectingSession.Run("cloud", "migrate", "--tenant", "missing", "--json");
+		var (missingExit, _, missingError) = rejectingSession.Run("cloud", "migrate", "--from", "missing", "--json");
 
 		await Assert.That(missingExit).IsEqualTo(1);
 		await Assert.That(missingError).Contains("Tenant 'missing' is not registered.");
-		await Assert.That(cloud.Calls.Count).IsEqualTo(2);
+		await Assert.That(cloud.Calls.Count).IsEqualTo(3);
 	}
 
 	[Test]
-	public async Task A_cloud_service_that_cannot_count_the_tenant_data_gets_nothing()
+	public async Task A_project_binding_that_names_no_local_tenant_needs_from()
 	{
 		RequireFakeTools();
 		using var local = Local();
-		using var cloud = new FakeRpcService(_ => new MigrationRecordCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+		using var cloud = Cloud(LocalCounts);
 		using var session = new Session(local.Url);
 		await session.SaveRemoteLoginAsync(cloud.Url);
+		var folder = ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? session.Home : null, session.Home).EnsureExists();
+		// A binding to a hosted tenant, as `project bind` saves it with a remote login.
+		new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder).Add("test-project", session.Home, "team", tenantChecked: true);
 
-		var (exit, output, error) = session.Run("cloud", "migrate");
+		var (exit, _, error) = session.Run("cloud", "migrate", "--tenant", "team");
 
 		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(output).IsEmpty();
-		await Assert.That(error).Contains("Nothing was sent.");
-		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([MigrationRpc.CountMigrationRecordsMethod]);
+		await Assert.That(error).Contains("Tenant 'team' is not registered.");
+		await Assert.That(error).Contains("--from <name>");
+		await Assert.That(local.Calls).IsEmpty();
+		await Assert.That(cloud.Calls).IsEmpty();
 	}
 
 	[Test]
-	public async Task Dry_run_reads_the_local_side_and_never_calls_the_cloud()
+	public async Task A_cloud_tenant_that_the_service_does_not_find_empty_gets_nothing()
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts, empty: false);
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		foreach (var arguments in new string[][] { ["cloud", "migrate"], ["cloud", "migrate", "--dry-run"] })
+		{
+			var (exit, output, error) = session.Run(arguments);
+
+			await Assert.That(exit).IsEqualTo(1);
+			await Assert.That(output).IsEmpty();
+			await Assert.That(error).Contains("The cloud tenant personal-ada already contains records. Migrate only into an empty tenant. Nothing was sent.");
+		}
+
+		await Assert.That(cloud.ImportedBundle).IsNull();
+	}
+
+	[Test]
+	[Arguments("reader")]
+	[Arguments("writer")]
+	public async Task A_cloud_tenant_without_the_admin_role_gets_nothing(string role)
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts, teamRole: role);
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		foreach (var arguments in new string[][] { ["cloud", "migrate", "--tenant", "team"], ["cloud", "migrate", "--tenant", "team", "--dry-run"] })
+		{
+			var (exit, output, error) = session.Run(arguments);
+
+			await Assert.That(exit).IsEqualTo(1);
+			await Assert.That(output).IsEmpty();
+			await Assert.That(error).Contains($"You have the {role} role in the cloud tenant team. A migration needs the admin role. Nothing was sent.");
+		}
+
+		await Assert.That(cloud.ImportedBundle).IsNull();
+	}
+
+	// An unset variable in a script gives a blank value. It must not select another tenant than the one that the user means.
+	// With the form --tenant="$TENANT", the parser then takes the next option as the value, so a dry run would become a live run.
+	[Test]
+	[Arguments("--tenant", "--tenant", "")]
+	[Arguments("--tenant", "--tenant", "  ")]
+	[Arguments("--tenant", "--tenant=", "--dry-run")]
+	[Arguments("--tenant", "--tenant", "-team")]
+	[Arguments("--from", "--from", "")]
+	[Arguments("--from", "--from", "  ")]
+	[Arguments("--from", "--from=", "--dry-run")]
+	public async Task A_missing_tenant_value_stops_the_migration_before_any_call(string option, string first, string second)
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts);
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		var (exit, output, error) = session.Run("cloud", "migrate", first, second);
+
+		var prefix = option == "--from" ? "--" : "-";
+		await Assert.That(exit).IsEqualTo(1);
+		await Assert.That(output).IsEmpty();
+		await Assert.That(error).Contains($"Tenant name must not be empty or start with '{prefix}'. Give {option} a value, or leave it out.");
+		await Assert.That(local.Calls).IsEmpty();
+		await Assert.That(cloud.Calls).IsEmpty();
+	}
+
+	// "alog tenant add -work" makes such a local tenant, so --from takes its name.
+	[Test]
+	[Arguments("--from", "-work")]
+	[Arguments("--from=-work", null)]
+	public async Task A_local_tenant_name_with_a_leading_hyphen_is_a_source(string first, string? second)
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts);
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		var (exit, _, _) = session.Run(second is null ? ["cloud", "migrate", "--dry-run", first] : ["cloud", "migrate", "--dry-run", first, second]);
+
+		await Assert.That(exit).IsEqualTo(0);
+		await Assert.That(local.Calls.Count).IsGreaterThan(0);
+		await Assert.That(local.Calls.All(call => call.Tenant == "-work")).IsTrue();
+	}
+
+	[Test]
+	[Arguments(HostedTenantRpc.ListAccessibleMethod)]
+	[Arguments(MigrationRpc.CheckMigrationTargetMethod)]
+	public async Task A_cloud_service_without_tenant_selection_or_the_target_check_gets_nothing(string missing)
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = new FakeRpcService((method, tenant) =>
+			method == missing ? throw new NotSupportedException($"Method not found: {method}") : HostedTenants(tenant));
+		using var session = new Session(local.Url);
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		foreach (var arguments in new string[][] { ["cloud", "migrate", "--tenant", "team"], ["cloud", "migrate", "--tenant", "team", "--dry-run"] })
+		{
+			var (exit, output, error) = session.Run(arguments);
+
+			await Assert.That(exit).IsEqualTo(1);
+			await Assert.That(output).IsEmpty();
+			await Assert.That(error).Contains("Update it and run the command again. Nothing was sent.");
+		}
+
+		await Assert.That(cloud.ImportedBundle).IsNull();
+	}
+
+	[Test]
+	public async Task Dry_run_checks_the_cloud_tenant_and_sends_nothing()
 	{
 		RequireFakeTools();
 		using var local = Local();
@@ -294,8 +439,8 @@ public class CloudMigrateCommandTests
 		var (exit, output, _) = session.Run("cloud", "migrate", "--dry-run");
 
 		await Assert.That(exit).IsEqualTo(0);
-		await Assert.That(cloud.Calls).IsEmpty();
-		await Assert.That(output).StartsWith($"Dry run: would migrate 0.0 MB to {cloud.Url} (tenant tenant-7).\n  entities: 3 local\n  relations: 1 local\n");
+		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([HostedTenantRpc.ListAccessibleMethod, MigrationRpc.CheckMigrationTargetMethod]);
+		await Assert.That(output).StartsWith($"Dry run: would migrate 0.0 MB to {cloud.Url} (tenant personal-ada).\n  entities: 3 local\n  relations: 1 local\n");
 		await Assert.That(output).EndsWith("  projectGroups: 2 local\n  projectGroupMembers: 1 local\n  externalTrackerLinks: 1 local\n  themes: 1 local\n  canvasScripts: 1 local\n  backgroundImages: 1 local\n");
 		await Assert.That(output).DoesNotContain("cloud,");
 	}
@@ -313,7 +458,7 @@ public class CloudMigrateCommandTests
 		var (exit, output, _) = session.Run("cloud", "migrate");
 
 		await Assert.That(exit).IsEqualTo(1);
-		await Assert.That(output).StartsWith($"Migrated 0.0 MB to {cloud.Url} (tenant tenant-7).\n  entities: 3 local, 2 cloud\n");
+		await Assert.That(output).StartsWith($"Migrated 0.0 MB to {cloud.Url} (tenant personal-ada).\n  entities: 3 local, 2 cloud\n");
 		await Assert.That(output).Contains("  themes: 1 local, 0 cloud\n");
 		await Assert.That(output).EndsWith("Counts differ for: entities, contextTerms, themes.\n");
 	}

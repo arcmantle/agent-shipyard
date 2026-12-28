@@ -20,7 +20,7 @@ variable "public_domain" {
 }
 
 variable "api_image" {
-  description = "Logbook API image by digest, with its registry host: ghcr.io/arcmantle/logbook-api@sha256:<digest>. It must support database passwords and --setup-only."
+  description = "Logbook API image by digest, with its registry host: ghcr.io/arcmantle/logbook-api@sha256:<digest>. It must support database passwords, --setup-only, and the control database (CONTROL_DATABASE_URL)."
   type        = string
 
   validation {
@@ -36,7 +36,7 @@ variable "registry_remote" {
 }
 
 variable "database_client_image" {
-  description = "PostgreSQL 16 OCI image that creates the database. It needs psql, pg_isready, and createdb."
+  description = "PostgreSQL 16 OCI image that creates the databases. It needs psql, pg_isready, and createdb."
   type        = string
   default     = "docker.io/library/postgres:16-alpine"
 
@@ -78,8 +78,37 @@ variable "database_port" {
   default = 5432
 }
 
+variable "control_database_name" {
+  description = "Database of the users, tenants, memberships, and roles. Give a name that no database has, or that of the control database that Logbook already uses: an existing database is used as it is, and the setup does not reliably refuse the database of another application. Never give a dedicated tenant database or the data database. A new name does not rename or move data."
+  type        = string
+  default     = "agent_logbook_control"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z_][a-z0-9_-]{0,62}$", var.control_database_name)) && !contains(["postgres", "template0", "template1"], var.control_database_name)
+    error_message = "Give 1-63 lowercase letters, digits, underscores, or hyphens, starting with a letter or underscore, and no database of the PostgreSQL server."
+  }
+}
+
+variable "data_database_name" {
+  description = "Shared data database of the tenants. Dedicated tenant databases are not set here: they default to agent_logbook_tenant_<slug>. Give a name that no database has, or that of the data database that Logbook already uses: an existing database is used as it is, and the setup does not reliably refuse the database of another application. Never give a dedicated tenant database or the control database. A new name does not rename or move data."
+  type        = string
+  default     = "agent_logbook_data"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z_][a-z0-9_-]{0,62}$", var.data_database_name)) && !contains(["postgres", "template0", "template1"], var.data_database_name)
+    error_message = "Give 1-63 lowercase letters, digits, underscores, or hyphens, starting with a letter or underscore, and no database of the PostgreSQL server."
+  }
+
+  validation {
+    condition     = var.data_database_name != var.control_database_name
+    error_message = "The control database and the data database must be different."
+  }
+}
+
 variable "database_admin_username" {
-  description = "PostgreSQL superuser that creates the database and runs the database setup. The API never gets it."
+  description = "PostgreSQL superuser that creates the databases and runs the database setup. The API never gets it."
   type        = string
   default     = "postgres"
 
@@ -113,7 +142,7 @@ variable "grant_admin_consent" {
 }
 
 variable "user_roles" {
-  description = "Entra user or group object IDs mapped to a Logbook role: reader, writer, or admin. Groups need Entra ID P1."
+  description = "Entra user or group object IDs mapped to a Logbook app role: reader, writer, or admin. An assignment lets the user sign in. Only admin (the instance admin) changes what the API allows: tenant roles are in the control database. Groups need Entra ID P1."
   type        = map(string)
   default     = {}
 

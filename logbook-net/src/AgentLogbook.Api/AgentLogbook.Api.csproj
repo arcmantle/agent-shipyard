@@ -15,5 +15,6 @@
     <InternalsVisibleTo Include="AgentLogbook.Api.Tests" />
     <InternalsVisibleTo Include="alog" />
     <InternalsVisibleTo Include="AgentLogbook.OpenApi" />
+    <InternalsVisibleTo Include="AgentLogbook.ProductionApi" />
   </ItemGroup>
 </Project>

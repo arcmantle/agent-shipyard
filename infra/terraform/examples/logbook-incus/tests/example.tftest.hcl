@@ -48,8 +48,27 @@ run "shared_server_and_logbook" {
       output.service_url == "https://logbook.example.com" &&
       output.upstream_url == "http://192.0.2.20:8080" &&
       output.postgres_host == "192.0.2.10" &&
+      output.database.control_database == "agent_logbook_control" &&
+      output.database.data_database == "agent_logbook_data" &&
       length(output.admin_consent_commands) == 0
     )
-    error_message = "The example must connect the Logbook API to the shared PostgreSQL server."
+    error_message = "The example must connect the Logbook API to the control and data databases of the shared PostgreSQL server."
+  }
+}
+
+run "configured_database_names" {
+  command = plan
+
+  variables {
+    control_database_name = "logbook_control"
+    data_database_name    = "logbook_data"
+  }
+
+  assert {
+    condition = (
+      output.database.control_database == "logbook_control" &&
+      output.database.data_database == "logbook_data"
+    )
+    error_message = "The example must pass the database names to the module."
   }
 }

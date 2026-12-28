@@ -72,7 +72,7 @@ The database user must be allowed to create `pg_trgm`. On a managed server such 
 
 The user of the connection must own the schema objects, because the host creates them. A superuser is not necessary. Without `BYPASSRLS` or superuser rights, the host does not remove old development instruction releases. This does not stop normal use.
 
-The schema has row-level security for tenants. Each login acts in one tenant. The local tenant is `local-<OS user name>`.
+The schema has row-level security for tenants. On the Local API host, each local tenant is `local-<OS user name>` or a registered local tenant. A hosted service chooses the tenant for each request: see [Production databases](#production-databases).
 
 ### History of a record
 
@@ -163,16 +163,46 @@ alog import-legacy ./legacy-bundle.json
 - The old counter rows are not imported. The host does not use them.
 - One request is at most 49 MB.
 
-## Production database
+## Production databases
 
-The production API host (`AgentLogbook.ProductionApi`) has its own database. The `logbook-incus` Terraform module uses a database named `agent_logbook`. The `logbook-backend` module for Azure connects the API to a database named `logbook`. A new deployment starts with an empty database. To move local data into it, see [auth.md](auth.md#move-local-data-to-a-remote-service).
+The production API host (`AgentLogbook.ProductionApi`) has its own databases. A new deployment starts with empty databases. To move local data into it, see [auth.md](auth.md#move-local-data-to-a-remote-service).
 
-- Three roles limit access to this database: an owner role, a runtime role, and a migration role. In the Incus deployment they are `agent_logbook_owner`, `agent_logbook_runtime`, and `agent_logbook_migration`. The Azure module derives the names from its `name_prefix`. The runtime role has only the reviewed table privileges.
-- The host connects with `DATABASE_URL`. A managed identity can supply the database token, so no password is stored. A self-hosted server uses passwords (see below). See [api.md](api.md).
-- The host sets up the schema at startup with the `setup` identity, when `DATABASE_SETUP_CONFIG` is set. `--setup-only` runs only this setup.
+### Control database and data databases
+
+All databases are on one PostgreSQL server.
+
+| Database | Default name | Setting | Content |
+| --- | --- | --- | --- |
+| Control database | `agent_logbook_control` | `CONTROL_DATABASE_URL` | Users, tenants, memberships, pre-assignments, the roles, and the database of each tenant |
+| Data database | `agent_logbook_data` | `DATABASE_URL` | The data of every tenant without its own database |
+| Dedicated tenant database (optional) | `agent_logbook_tenant_<slug>` | The registration in the control database | The data of one tenant |
+
+The default names are those of the `logbook-incus` Terraform module and of the `tenant` command. The API takes the control and data names from the two URLs.
+
+- The two URLs must have the same host, port, and user, and different database names. The API opens a dedicated tenant database on the same server, with the same user and password or token.
+- The control database has its own schema and ledger, `control_schema_migrations`. It holds no tenant data.
+- In a data database, the tables with tenant data have forced row-level security. The Theme Studio tables are the exception: the API separates their rows by owner.
+- For each request, the API reads the tenant and the role of the user in the control database. See [auth.md](auth.md#hosted-tenants-and-roles). A personal tenant is always in the data database.
+- `/health/ready` checks the control database, the data database, and the restrictions of the runtime role on both. A dedicated tenant database that fails affects its own tenant only: the API answers HTTP 503 for it.
+
+### Database roles
+
+Three database roles limit access: an owner role, a runtime role, and a migration role. In the Incus deployment they are `agent_logbook_owner`, `agent_logbook_runtime`, and `agent_logbook_migration`. One set of roles serves all the databases. In each database, the owner role owns the schema, and only the runtime and migration roles get the right to connect. These database roles are not the [tenant roles](auth.md#tenant-roles) of the users.
+
+The runtime role has only the reviewed table privileges. It is `NOCREATEDB` and not a superuser. The running API creates, migrates, and drops no database, and it needs no setup or migration password. An operator does that with `--setup-only` and the `tenant` command.
+
+### Settings and setup
+
+- The host connects with `CONTROL_DATABASE_URL` and `DATABASE_URL`. A managed identity can supply the database token, so no password is stored. A self-hosted server uses passwords (see below). See [api.md](api.md).
+- The host runs the setup at startup with the `setup` identity, when `DATABASE_SETUP_CONFIG` is set. `--setup-only` runs only this setup.
+- The setup creates no control or data database. It prepares the roles, the control database, the data database, and every active dedicated tenant database that the control database lists. It skips archived tenants.
+- When a dedicated tenant database fails, the setup still prepares the other databases. `--setup-only` then names each failed database and exits with 1. A startup setup logs the same message, and the API serves the other tenants.
+- The setup needs a PostgreSQL superuser as its setup login, and PostgreSQL 16. It does not work with a setup login that is not a superuser, or on PostgreSQL 18. Azure Database for PostgreSQL gives no superuser login, so do not expect the setup to work there.
 - Users sign in again with new credentials. See [auth.md](auth.md).
 - The local `sql` command, the direct query endpoint, and no-auth mode do not exist on the production host.
 - The database does not store Asana access tokens. See [auth.md](auth.md#asana-access-token).
+
+A release before this one used one data database for one Entra tenant. The current host does not read it, and no setup migrates it. Start with new databases and move local data with `alog cloud migrate`.
 
 ### Database login modes
 
@@ -187,12 +217,20 @@ Use `disable` only on a private network that you trust. `require` encrypts the c
 
 ### Self-hosted PostgreSQL with passwords
 
-The setup does not create the database. Create an empty database first, for example `CREATE DATABASE agent_logbook`. The setup login must be a PostgreSQL superuser. Role names are shared by all databases of the server.
+The setup does not create the control database or the data database. Create two empty databases first:
+
+```sql
+CREATE DATABASE agent_logbook_control;
+CREATE DATABASE agent_logbook_data;
+```
+
+Role names are shared by all databases of the server, so one server holds one installation.
 
 The API needs these variables:
 
 ```sh
-DATABASE_URL=postgres://agent_logbook_runtime@<host>:5432/agent_logbook?sslmode=disable
+CONTROL_DATABASE_URL=postgres://agent_logbook_runtime@<host>:5432/agent_logbook_control?sslmode=disable
+DATABASE_URL=postgres://agent_logbook_runtime@<host>:5432/agent_logbook_data?sslmode=disable
 DATABASE_PASSWORD=<runtime password>
 ENTRA_TENANT_ID=<tenant id>
 ENTRA_CLIENT_ID=<client id>
@@ -201,12 +239,12 @@ ENTRA_CLIENT_ID=<client id>
 The setup needs the same variables and these:
 
 ```sh
-DATABASE_SETUP_CONFIG='{"database_url":"postgres://<host>:5432/agent_logbook?sslmode=disable","owner_role":"agent_logbook_owner","identities":{"setup":{"role":"postgres"},"runtime":{"role":"agent_logbook_runtime"},"migration":{"role":"agent_logbook_migration"}}}'
+DATABASE_SETUP_CONFIG='{"database_url":"postgres://<host>:5432/agent_logbook_data?sslmode=disable","owner_role":"agent_logbook_owner","identities":{"setup":{"role":"postgres"},"runtime":{"role":"agent_logbook_runtime"},"migration":{"role":"agent_logbook_migration"}}}'
 DATABASE_SETUP_PASSWORD=<password of the setup login>
 DATABASE_MIGRATION_PASSWORD=<migration password>
 ```
 
-- `database_url` has no user and no password. Its host, port, and database must be the same as in `DATABASE_URL`. The role of `runtime` must be the user of `DATABASE_URL`.
+- `database_url` has no user and no password. It names the data database: its host, port, and database must be the same as in `DATABASE_URL`. The setup takes the name of the control database from `CONTROL_DATABASE_URL`. The role of `runtime` must be the user of the two URLs.
 - `DATABASE_PASSWORD` is always necessary in password mode, also for `--setup-only`: it selects the mode. The `password` field of the `runtime` identity is optional.
 - An identity can have a `password` field. For `setup` and `migration`, it can replace `DATABASE_SETUP_PASSWORD` or `DATABASE_MIGRATION_PASSWORD`. When a field and its variable are both set, they must be equal.
 - The three passwords must be different.
@@ -221,13 +259,43 @@ dotnet AgentLogbook.ProductionApi.dll
 
 `--setup-only` opens no HTTP port. It exits with 0 when the setup is complete, 1 when the setup fails, and 2 when a setting is missing or wrong, which includes a missing `DATABASE_SETUP_CONFIG`.
 
+Run `--setup-only` with each new release, before the new API starts. It migrates all the databases. A migration cannot be undone by an older release, so back up the databases first.
+
+### Dedicated tenant databases
+
+A dedicated tenant has its data in its own database. The operator provisions it with the `tenant` command of the host. The command needs the same variables as the setup, and it can run while the API runs:
+
+```sh
+dotnet AgentLogbook.ProductionApi.dll tenant create-dedicated <slug> --name <display name> (--admin <email or UPN> | --admin-oid <object ID>) [--database <name>]
+```
+
+- The command creates the database, applies the same roles, schema, row-level security, and instruction defaults as in the data database, and then registers the tenant. The API serves the tenant at its next request.
+- The first admin can be a user who has not signed in yet.
+- `--database` replaces the default name `agent_logbook_tenant_<slug>`. A name has at most 63 lowercase letters, digits, underscores, and hyphens, and starts with a letter or underscore. The command does not accept the control database, the data database, a database of the PostgreSQL server, a database of another tenant, or a database that holds other data.
+- It exits with 0 when the tenant is ready, 1 when it refuses or fails, and 2 for wrong arguments or settings. After a failure, correct the cause and run it again: it takes the database that the earlier run created.
+
+An instance admin can also register a database that an operator created, with `alog cloud tenant register <slug> [--database <name>]`. The database must be empty or an Agent Logbook data database. The command creates and migrates nothing, so run `--setup-only` afterwards. Until then, the API answers HTTP 503 for that tenant.
+
+### Delete a tenant
+
+`alog cloud tenant archive <tenant>` blocks all access and keeps the data. `alog cloud tenant reenable <tenant>` gives it back. The setup does not migrate the database of an archived tenant, and the API does not check its schema version. So after you enable a dedicated tenant again, run `--setup-only` at once. To delete an archived tenant for good, the operator runs the purge, with the same variables as the setup:
+
+```sh
+dotnet AgentLogbook.ProductionApi.dll tenant purge <slug or ID>
+dotnet AgentLogbook.ProductionApi.dll tenant purge <slug or ID> --confirm <slug>
+```
+
+The first command changes nothing: it says what the purge deletes and exits with 2. With `--confirm`, the purge deletes the rows of the tenant in the data database, or drops its dedicated database, and then deletes the registration. It refuses a tenant that is not archived, and a dedicated database that holds data of another application or tenant.
+
 ### Deploy on an Incus server (Beelink flow)
 
 Terraform can run all of this on your own Linux server with Incus, for example a Beelink mini PC:
 
 1. The `incus-postgres` module runs a PostgreSQL 16 OCI container with its data on a storage volume. Several applications can share it.
-2. The `logbook-incus` module creates the Entra ID app registration and the empty `agent_logbook` database, with `postgres` as the setup login.
-3. It runs `--setup-only` one time in a helper container with the API image. The three passwords are different and generated.
+2. The `logbook-incus` module creates the Entra ID app registration and the empty `agent_logbook_control` and `agent_logbook_data` databases, with `postgres` as the setup login.
+3. It runs `--setup-only` in a helper container with the API image. The three passwords are different and generated.
 4. It runs the API container with the runtime settings only. A reverse proxy gives it HTTPS.
 
-A new API image runs the setup again, so the schema migrations run before the new API starts. See [the Terraform guide](../../infra/terraform/README.md#run-logbook-on-an-incus-server).
+A new API image runs the setup again, so the schema migrations run before the new API starts. See [the Terraform guide](../../infra/terraform/README.md#run-logbook-on-an-incus-server). To run the `tenant` command there, see [Dedicated Tenant Databases](../../infra/terraform/README.md#dedicated-tenant-databases).
+
+The `logbook-backend` module for Azure does not set `CONTROL_DATABASE_URL` yet, so it does not work with this release.

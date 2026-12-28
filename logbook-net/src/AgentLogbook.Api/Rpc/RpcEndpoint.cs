@@ -83,7 +83,7 @@ internal static partial class RpcEndpoint
 
 				var eventKey = LocalTenantRouter.ScopeKey(tenantRouter, identity);
 
-				if (!string.IsNullOrWhiteSpace(identity.DisplayName))
+				if (!string.IsNullOrWhiteSpace(identity.DisplayName) && !string.IsNullOrEmpty(identity.TenantId))
 				{
 					await stores.Entities.UpsertUserAsync(identity.TenantId, null, identity.UserName, identity.DisplayName, context.RequestAborted);
 				}

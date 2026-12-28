@@ -1,8 +1,9 @@
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Storage.ControlDatabase;
 
 namespace AgentLogbook.Api.Rpc;
 
-/// <summary>The level of access that an RPC method needs. A deployment login has the highest level that its app roles grant.</summary>
+/// <summary>The level of access that an RPC method needs. A tenant role grants every level up to its own.</summary>
 public enum RpcAccess
 {
 	Read = 0,
@@ -16,10 +17,6 @@ public enum RpcAccess
 /// </summary>
 public static class RpcMethodAccess
 {
-	public const string ReaderRole = "Logbook.Reader";
-	public const string WriterRole = "Logbook.Writer";
-	public const string AdminRole = "Logbook.Admin";
-
 	private static readonly Dictionary<string, RpcAccess> Levels = new(StringComparer.Ordinal)
 	{
 		// The .NET host creates the project record of a workspace with it.
@@ -100,6 +97,8 @@ public static class RpcMethodAccess
 		["importCanonicalChains"] = RpcAccess.Write,
 		["exportCanonicalChains"] = RpcAccess.Read,
 		["importMigrationBundle"] = RpcAccess.Admin,
+		// It only reads. It has the level of the import, so only a user who can import learns the answer.
+		["checkMigrationTarget"] = RpcAccess.Admin,
 		["restoreProjectBundle"] = RpcAccess.Admin,
 		["copyMigrationBundle"] = RpcAccess.Admin,
 		["exportMigrationBundle"] = RpcAccess.Read,
@@ -129,6 +128,20 @@ public static class RpcMethodAccess
 		["upsertUser"] = RpcAccess.Admin,
 		["listUsers"] = RpcAccess.Read,
 		["listTenants"] = RpcAccess.Read,
+		// Hosted tenant management checks the instance admin role, or the admin role in the target tenant, itself. So the
+		// role in the request tenant must not limit these methods.
+		["listAccessibleTenants"] = RpcAccess.Read,
+		["listInstanceTenants"] = RpcAccess.Read,
+		["createSharedTenant"] = RpcAccess.Read,
+		["registerDedicatedTenant"] = RpcAccess.Read,
+		["archiveTenant"] = RpcAccess.Read,
+		["reenableTenant"] = RpcAccess.Read,
+		["listKnownUsers"] = RpcAccess.Read,
+		["listTenantMembers"] = RpcAccess.Read,
+		["addTenantMember"] = RpcAccess.Read,
+		["setTenantMemberRole"] = RpcAccess.Read,
+		["removeTenantMember"] = RpcAccess.Read,
+		["removeTenantPreassignment"] = RpcAccess.Read,
 		["deleteTenant"] = RpcAccess.Admin,
 		["renameTenant"] = RpcAccess.Admin,
 		["inspectProjectDelete"] = RpcAccess.Read,
@@ -162,25 +175,26 @@ public static class RpcMethodAccess
 
 	public static RpcAccess For(string method) => Levels.GetValueOrDefault(method, RpcAccess.Admin);
 
-	/// <summary>The access that the app roles of a login grant. A login without a Logbook role can read.</summary>
-	public static RpcAccess Granted(IReadOnlyCollection<string> roles) =>
-		roles.Contains(AdminRole) ? RpcAccess.Admin : roles.Contains(WriterRole) ? RpcAccess.Write : RpcAccess.Read;
+	/// <summary>The access that a tenant role grants.</summary>
+	public static RpcAccess Granted(TenantRole role) =>
+		role switch { TenantRole.Admin => RpcAccess.Admin, TenantRole.Writer => RpcAccess.Write, _ => RpcAccess.Read };
 
-	/// <summary>Throws when the login of the call has app roles that do not grant what the method needs. A login without a role list is not limited.</summary>
+	/// <summary>True when the tenant role of the identity grants what the method needs. An identity without a role is not limited.</summary>
+	internal static bool Allows(ApiIdentity identity, string method) => identity.Role is not { } role || For(method) <= Granted(role);
+
+	/// <summary>Why the tenant role of the identity does not allow the method, or null when it does.</summary>
+	internal static string? Denial(ApiIdentity identity, string method) =>
+		Allows(identity, method) ? null : $"This change requires the {(For(method) == RpcAccess.Admin ? "admin" : "writer")} role in this tenant.";
+
+	/// <summary>Throws when the tenant role of the identity does not grant what the method needs.</summary>
 	internal static void Require(ApiIdentity identity, string method)
 	{
-		if (identity.Roles is null)
+		if (Denial(identity, method) is { } denial)
 		{
-			return;
-		}
-
-		var needed = For(method);
-		if (needed > Granted(identity.Roles))
-		{
-			throw new RpcAccessDeniedException($"This change requires the {(needed == RpcAccess.Admin ? AdminRole : WriterRole)} role.");
+			throw new RpcAccessDeniedException(denial);
 		}
 	}
 }
 
-/// <summary>The login does not have the app role that the method needs. The message names the role.</summary>
+/// <summary>The role of the user in the tenant does not grant what the method needs. The message names the role.</summary>
 public sealed class RpcAccessDeniedException(string message) : AgentLogbook.Core.Rpc.RpcDomainException(message);

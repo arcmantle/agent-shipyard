@@ -12,7 +12,8 @@ internal static class ProductionDatabase
 	/// <param name="login">The role to connect as, with its password or the identity that gives the token.</param>
 	/// <param name="tokens">The token source.</param>
 	/// <param name="sslMode">Null uses the mode of <paramref name="target"/>. Only a test of the host sets it.</param>
-	public static NpgsqlDataSource Create(DatabaseTarget target, DatabaseIdentity login, IDatabaseTokenProvider tokens, SslMode? sslMode)
+	/// <param name="actAs">The role that each connection acts as, or null for the login role. The settings check the role name.</param>
+	public static NpgsqlDataSource Create(DatabaseTarget target, DatabaseIdentity login, IDatabaseTokenProvider tokens, SslMode? sslMode, string? actAs = null)
 	{
 		var connection = new NpgsqlConnectionStringBuilder
 		{
@@ -23,6 +24,11 @@ internal static class ProductionDatabase
 			SslMode = sslMode ?? target.SslMode,
 			Timeout = 5,
 		};
+		if (actAs is not null)
+		{
+			connection.Options = $"-c role={actAs}";
+		}
+
 		ValueTask<string> PasswordAsync(CancellationToken cancellationToken) =>
 			login.Password is { } password ? ValueTask.FromResult(password.Value) : tokens.GetTokenAsync(login.ClientId!, cancellationToken);
 		return new NpgsqlDataSourceBuilder(connection.ConnectionString)

@@ -9,7 +9,8 @@ public class ProductionSettingsTests
 
 	private static Dictionary<string, string?> Valid() => new()
 	{
-		["DATABASE_URL"] = "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook?sslmode=verify-full",
+		["DATABASE_URL"] = "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook_data?sslmode=verify-full",
+		["CONTROL_DATABASE_URL"] = "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook_control?sslmode=verify-full",
 		["DATABASE_MANAGED_IDENTITY_CLIENT_ID"] = Uuid,
 		["ENTRA_TENANT_ID"] = Other,
 		["ENTRA_CLIENT_ID"] = Uuid,
@@ -25,12 +26,14 @@ public class ProductionSettingsTests
 		await Assert.That(settings.Port).IsEqualTo(8080);
 		await Assert.That(settings.Host.ToString()).IsEqualTo("0.0.0.0");
 		await Assert.That(settings.ShutdownTimeout).IsEqualTo(TimeSpan.FromSeconds(10));
-		await Assert.That(settings.Database).IsEqualTo(new DatabaseTarget("db.example.postgres.database.azure.com", 5432, "agent_logbook", "agent_logbook_runtime"));
+		await Assert.That(settings.Database).IsEqualTo(new DatabaseTarget("db.example.postgres.database.azure.com", 5432, "agent_logbook_data", "agent_logbook_runtime"));
+		await Assert.That(settings.ControlDatabase).IsEqualTo(settings.Database with { Database = "agent_logbook_control" });
 		await Assert.That(settings.Setup).IsNull();
 	}
 
 	[Test]
 	[Arguments("DATABASE_URL")]
+	[Arguments("CONTROL_DATABASE_URL")]
 	[Arguments("DATABASE_MANAGED_IDENTITY_CLIENT_ID")]
 	[Arguments("ENTRA_TENANT_ID")]
 	[Arguments("ENTRA_CLIENT_ID")]
@@ -53,6 +56,13 @@ public class ProductionSettingsTests
 	[Arguments("DATABASE_URL", "postgres://db/agent_logbook?sslmode=verify-full")]
 	[Arguments("DATABASE_URL", "postgres://user@db?sslmode=verify-full")]
 	[Arguments("DATABASE_URL", "mysql://user@db/agent_logbook?sslmode=verify-full")]
+	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime:secret@db.example.postgres.database.azure.com/agent_logbook_control?sslmode=verify-full")]
+	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook_control?sslmode=require")]
+	// The control database is another database on the server of the data database, with the same runtime role.
+	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook_data?sslmode=verify-full")]
+	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime@other.example.postgres.database.azure.com/agent_logbook_control?sslmode=verify-full")]
+	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com:5433/agent_logbook_control?sslmode=verify-full")]
+	[Arguments("CONTROL_DATABASE_URL", "postgres://other_runtime@db.example.postgres.database.azure.com/agent_logbook_control?sslmode=verify-full")]
 	[Arguments("DATABASE_MANAGED_IDENTITY_CLIENT_ID", "not-a-guid")]
 	[Arguments("ENTRA_TENANT_ID", "")]
 	[Arguments("ENTRA_CLIENT_ID", "common")]
@@ -84,6 +94,7 @@ public class ProductionSettingsTests
 	private static Dictionary<string, string?> ValidPassword(string setupPassword = "\"password\":\"setup-secret\",", string migrationPassword = "") => new()
 	{
 		["DATABASE_URL"] = "postgres://agent_logbook_runtime@postgres/agent_logbook?sslmode=require",
+		["CONTROL_DATABASE_URL"] = "postgres://agent_logbook_runtime@postgres/agent_logbook_control?sslmode=require",
 		["DATABASE_PASSWORD"] = "runtime-secret",
 		["DATABASE_MIGRATION_PASSWORD"] = "migration-secret",
 		["DATABASE_SETUP_CONFIG"] = $$$"""
@@ -104,7 +115,9 @@ public class ProductionSettingsTests
 		var settings = Parse(ValidPassword());
 
 		await Assert.That(settings.Database.SslMode).IsEqualTo(Npgsql.SslMode.Require);
+		await Assert.That(settings.ControlDatabase.Database).IsEqualTo("agent_logbook_control");
 		await Assert.That(settings.Setup!.Target.SslMode).IsEqualTo(Npgsql.SslMode.Disable);
+		await Assert.That(settings.Setup.ControlTarget).IsEqualTo(settings.Setup.Target with { Database = "agent_logbook_control" });
 		await Assert.That(settings.Setup.Setup.Password!.Value).IsEqualTo("setup-secret");
 		await Assert.That(settings.Setup.Runtime.Password!.Value).IsEqualTo("runtime-secret");
 		await Assert.That(settings.Setup.Migration.Password!.Value).IsEqualTo("migration-secret");
@@ -116,6 +129,7 @@ public class ProductionSettingsTests
 	[Arguments("DATABASE_PASSWORD", null, "DATABASE_PASSWORD")]
 	[Arguments("DATABASE_MANAGED_IDENTITY_CLIENT_ID", Uuid, "DATABASE_PASSWORD")]
 	[Arguments("DATABASE_URL", "postgres://agent_logbook_runtime:url-secret@postgres/agent_logbook?sslmode=require", "DATABASE_URL")]
+	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime:url-secret@postgres/agent_logbook_control?sslmode=require", "CONTROL_DATABASE_URL")]
 	[Arguments("DATABASE_URL", "postgres://agent_logbook_runtime@postgres/agent_logbook?sslmode=prefer", "DATABASE_URL")]
 	[Arguments("DATABASE_MIGRATION_PASSWORD", null, "DATABASE_MIGRATION_PASSWORD")]
 	[Arguments("DATABASE_MIGRATION_PASSWORD", "runtime-secret", "DATABASE_SETUP_CONFIG")]
@@ -134,7 +148,7 @@ public class ProductionSettingsTests
 	[Test]
 	public async Task The_setup_configuration_must_match_the_runtime_identity_and_database()
 	{
-		string Setup(string runtimeRole = "agent_logbook_runtime", string runtimeClient = Uuid, string database = "agent_logbook") => $$$"""
+		string Setup(string runtimeRole = "agent_logbook_runtime", string runtimeClient = Uuid, string database = "agent_logbook_data") => $$$"""
 			{"database_url":"postgres://db.example.postgres.database.azure.com/{{{database}}}?sslmode=verify-full","tenant_id":"{{{Other}}}","owner_role":"agent_logbook_owner",
 			"identities":{
 			"setup":{"client_id":"aaaaaaaa-0000-4000-8000-000000000001","principal_id":"aaaaaaaa-0000-4000-8000-000000000002","role":"setup-identity"},
@@ -173,6 +187,7 @@ public class ProductionSettingsTests
 		var dll = Path.Combine(AppContext.BaseDirectory, "AgentLogbook.ProductionApi.dll");
 		var start = new ProcessStartInfo("dotnet", [dll]) { RedirectStandardError = true, RedirectStandardOutput = true };
 		start.Environment.Remove("DATABASE_URL");
+		start.Environment.Remove("CONTROL_DATABASE_URL");
 		start.Environment["ENTRA_TENANT_ID"] = "secret-value";
 		using var process = Process.Start(start)!;
 		var error = await process.StandardError.ReadToEndAsync();

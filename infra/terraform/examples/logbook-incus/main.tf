@@ -98,6 +98,18 @@ variable "api_ipv4_address" {
   type        = string
 }
 
+variable "control_database_name" {
+  description = "Control database of Logbook. Null takes the default of the module, agent_logbook_control."
+  type        = string
+  default     = null
+}
+
+variable "data_database_name" {
+  description = "Shared data database of Logbook. Null takes the default of the module, agent_logbook_data."
+  type        = string
+  default     = null
+}
+
 variable "network" {
   type    = string
   default = "incusbr0"
@@ -164,6 +176,8 @@ module "logbook" {
   database_port           = module.postgres.port
   database_admin_username = module.postgres.admin_username
   database_admin_password = module.postgres.admin_password
+  control_database_name   = var.control_database_name
+  data_database_name      = var.data_database_name
 
   existing_entra_client_id      = var.existing_entra_client_id
   manage_existing_redirect_uris = var.manage_existing_redirect_uris
@@ -189,6 +203,10 @@ output "entra_client_id" {
 
 output "entra_tenant_id" {
   value = module.logbook.entra_tenant_id
+}
+
+output "database" {
+  value = module.logbook.database
 }
 
 output "postgres_host" {

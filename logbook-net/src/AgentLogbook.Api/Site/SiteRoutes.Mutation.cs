@@ -14,7 +14,8 @@ namespace AgentLogbook.Api.Site;
 /// <summary>
 /// <c>POST /api/project-mutation</c>: one write RPC method of the website, answered as <c>{ "event": ..., "result": ... }</c>. The event names what the
 /// write changed: once before and once after the write, then merged.
-/// The route accepts only the methods of <see cref="ProjectChangeEvents.IsSiteMutationMethod"/> that this release registers. A failed method answers HTTP 500 with its message as text.
+/// The route accepts only the methods of <see cref="ProjectChangeEvents.IsSiteMutationMethod"/> that this release registers. A method that the tenant role
+/// does not allow answers HTTP 403, and a failed method answers HTTP 500, each with its message as text.
 /// </summary>
 internal static partial class SiteRoutes
 {
@@ -74,6 +75,12 @@ internal static partial class SiteRoutes
 		if (string.IsNullOrEmpty(correlationId) || method is null || !ProjectChangeEvents.IsSiteMutationMethod(method) || !registry.TryGet(method, out _))
 		{
 			return Text(StatusCodes.Status400BadRequest, "Invalid project mutation request.");
+		}
+
+		// The text body is the error format of this route.
+		if (RpcMethodAccess.Denial(identity, method) is { } denial)
+		{
+			return Text(StatusCodes.Status403Forbidden, denial);
 		}
 
 		var query = context.Request.Query;

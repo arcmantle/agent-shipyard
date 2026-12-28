@@ -133,6 +133,11 @@ internal static partial class SiteRoutes
 		ILogger logger,
 		LocalTenantRouter? tenantRouter)
 	{
+		if (DenyWrite(identity, ProjectSettingsRpc.SetAsanaMethod) is { } denied)
+		{
+			return denied;
+		}
+
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
 		if (IsOtherTenant(tenant, identity, tenantRouter))
@@ -232,6 +237,11 @@ internal static partial class SiteRoutes
 		ILogger logger,
 		LocalTenantRouter? tenantRouter)
 	{
+		if (DenyWrite(identity, ProjectSettingsRpc.ClearProviderMethod) is { } denied)
+		{
+			return denied;
+		}
+
 		var query = context.Request.Query;
 		var tenant = Trimmed(query["tenant"]);
 		if (IsOtherTenant(tenant, identity, tenantRouter))

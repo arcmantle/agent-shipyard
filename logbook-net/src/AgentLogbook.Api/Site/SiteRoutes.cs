@@ -15,7 +15,7 @@ namespace AgentLogbook.Api.Site;
 /// <summary>
 /// The read routes of the website under <c>/api</c>. Each route reads through the RPC methods
 /// that the host already has, so a route and its method cannot drift apart. The query parameter <c>project</c> is the project identity of the
-/// request, as the project identity header is for <c>/rpc</c>; <c>tenant</c> may name only the tenant of the login, because this host has one tenant per login.
+/// request, as the project identity header is for <c>/rpc</c>; <c>tenant</c> may name only the tenant of the request.
 /// A record outside the selected project, or one that does not exist, is answered as <c>{ "kind": "unavailable" }</c>.
 /// </summary>
 internal static partial class SiteRoutes
@@ -223,11 +223,22 @@ internal static partial class SiteRoutes
 	/// <summary>The first value of a query parameter, trimmed; a blank value is absent. A repeated parameter counts by its first value, as <c>searchParams.get</c> does.</summary>
 	private static string? Trimmed(Microsoft.Extensions.Primitives.StringValues values) => values.FirstOrDefault() is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
-	/// <summary>True when a query <c>tenant</c> parameter names a tenant other than the active login or routed local tenant.</summary>
+	/// <summary>True when a query <c>tenant</c> parameter names a tenant other than the tenant of the request.</summary>
 	private static bool IsOtherTenant(string? requestedTenant, ApiIdentity identity, LocalTenantRouter? tenantRouter) =>
 		requestedTenant is not null
 		&& requestedTenant != identity.TenantId
+		// A hosted request may name its tenant by slug.
+		&& requestedTenant != identity.Tenant?.Slug
 		&& (tenantRouter is null || requestedTenant != TenantRouteContext.Current);
+
+	/// <summary>
+	/// Every site route that writes asks this before it does anything else. A tenant role that does not allow the write then
+	/// answers HTTP 403, whatever the request holds, and not the status that the route gives for a refused write.
+	/// </summary>
+	private static IResult? DenyWrite(ApiIdentity identity, string method) =>
+		RpcMethodAccess.Denial(identity, method) is { } denial
+			? Results.Text($"{new JsonObject { ["error"] = denial }.ToJsonString(RpcWire.JsonOptions)}\n", JsonContentType, statusCode: StatusCodes.Status403Forbidden)
+			: null;
 
 	private static JsonObject Unavailable() => new JsonObject { ["kind"] = "unavailable" };
 

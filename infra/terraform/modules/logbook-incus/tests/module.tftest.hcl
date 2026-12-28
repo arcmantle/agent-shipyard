@@ -248,8 +248,9 @@ run "api_container" {
   # The exact set of settings: no managed identity setting and no database setup setting.
   assert {
     condition = (
-      toset([for key in keys(incus_instance.api.config) : trimprefix(nonsensitive(key), "environment.") if startswith(nonsensitive(key), "environment.")]) == toset(["DATABASE_URL", "DATABASE_PASSWORD", "ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "HOST", "PORT"]) &&
-      incus_instance.api.config["environment.DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook?sslmode=disable" &&
+      toset([for key in keys(incus_instance.api.config) : trimprefix(nonsensitive(key), "environment.") if startswith(nonsensitive(key), "environment.")]) == toset(["CONTROL_DATABASE_URL", "DATABASE_URL", "DATABASE_PASSWORD", "ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "HOST", "PORT"]) &&
+      incus_instance.api.config["environment.CONTROL_DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook_control?sslmode=disable" &&
+      incus_instance.api.config["environment.DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook_data?sslmode=disable" &&
       nonsensitive(incus_instance.api.config["environment.DATABASE_PASSWORD"]) == "test-runtime-password" &&
       incus_instance.api.config["environment.ENTRA_TENANT_ID"] == "00000000-0000-4000-8000-000000000002" &&
       incus_instance.api.config["environment.ENTRA_CLIENT_ID"] == "00000000-0000-4000-8000-000000000003" &&
@@ -275,13 +276,16 @@ run "isolated_database_and_setup" {
   assert {
     condition = (
       incus_instance.database.image == "docker:library/postgres:16-alpine" &&
-      strcontains(incus_instance.database.exec["10-create-database"].command[2], "createdb agent_logbook") &&
-      incus_instance.database.exec["10-create-database"].environment["PGHOST"] == "192.0.2.10" &&
-      incus_instance.database.exec["10-create-database"].environment["PGUSER"] == "postgres" &&
-      nonsensitive(incus_instance.database.exec["10-create-database"].environment["PGPASSWORD"]) == "test-admin-password" &&
-      output.database == { database = "agent_logbook", owner_role = "agent_logbook_owner", runtime = "agent_logbook_runtime", migration = "agent_logbook_migration" }
+      strcontains(incus_instance.database.exec["10-create-databases"].command[2], "for database in \"$CONTROL_DATABASE\" \"$DATA_DATABASE\"; do") &&
+      strcontains(incus_instance.database.exec["10-create-databases"].command[2], "createdb \"$database\"") &&
+      nonsensitive(incus_instance.database.exec["10-create-databases"].environment["CONTROL_DATABASE"]) == "agent_logbook_control" &&
+      nonsensitive(incus_instance.database.exec["10-create-databases"].environment["DATA_DATABASE"]) == "agent_logbook_data" &&
+      incus_instance.database.exec["10-create-databases"].environment["PGHOST"] == "192.0.2.10" &&
+      incus_instance.database.exec["10-create-databases"].environment["PGUSER"] == "postgres" &&
+      nonsensitive(incus_instance.database.exec["10-create-databases"].environment["PGPASSWORD"]) == "test-admin-password" &&
+      output.database == { control_database = "agent_logbook_control", data_database = "agent_logbook_data", owner_role = "agent_logbook_owner", runtime = "agent_logbook_runtime", migration = "agent_logbook_migration" }
     )
-    error_message = "The module must create the isolated agent_logbook database on the shared server."
+    error_message = "The module must create the control and data databases on the shared server."
   }
 
   assert {
@@ -302,8 +306,10 @@ run "isolated_database_and_setup" {
       nonsensitive(incus_instance.setup.exec["10-setup"].environment["DATABASE_MIGRATION_PASSWORD"]) == "test-migration-password" &&
       nonsensitive(incus_instance.setup.exec["10-setup"].environment["DATABASE_SETUP_PASSWORD"]) == "test-admin-password" &&
       !contains(keys(nonsensitive(incus_instance.setup.exec["10-setup"].environment)), "DATABASE_MANAGED_IDENTITY_CLIENT_ID") &&
+      incus_instance.setup.exec["10-setup"].environment["CONTROL_DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook_control?sslmode=disable" &&
+      incus_instance.setup.exec["10-setup"].environment["DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook_data?sslmode=disable" &&
       jsondecode(incus_instance.setup.exec["10-setup"].environment["DATABASE_SETUP_CONFIG"]) == {
-        database_url = "postgres://192.0.2.10:5432/agent_logbook?sslmode=disable"
+        database_url = "postgres://192.0.2.10:5432/agent_logbook_data?sslmode=disable"
         owner_role   = "agent_logbook_owner"
         identities = {
           setup     = { role = "postgres" }
@@ -322,6 +328,60 @@ run "isolated_database_and_setup" {
     ])
     error_message = "No output may hold a password."
   }
+}
+
+run "configured_database_names" {
+  command = plan
+
+  variables {
+    control_database_name = "logbook_control"
+    data_database_name    = "logbook_data"
+  }
+
+  assert {
+    condition = (
+      nonsensitive(incus_instance.database.exec["10-create-databases"].environment["CONTROL_DATABASE"]) == "logbook_control" &&
+      nonsensitive(incus_instance.database.exec["10-create-databases"].environment["DATA_DATABASE"]) == "logbook_data" &&
+      incus_instance.api.config["environment.CONTROL_DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/logbook_control?sslmode=disable" &&
+      incus_instance.api.config["environment.DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/logbook_data?sslmode=disable" &&
+      incus_instance.setup.exec["10-setup"].environment["CONTROL_DATABASE_URL"] == incus_instance.api.config["environment.CONTROL_DATABASE_URL"] &&
+      jsondecode(incus_instance.setup.exec["10-setup"].environment["DATABASE_SETUP_CONFIG"]).database_url == "postgres://192.0.2.10:5432/logbook_data?sslmode=disable" &&
+      output.database.control_database == "logbook_control" &&
+      output.database.data_database == "logbook_data"
+    )
+    error_message = "The configured database names must reach the database helper, the setup, and the API."
+  }
+}
+
+run "one_database_for_control_and_data_is_refused" {
+  command = plan
+
+  variables {
+    control_database_name = "logbook"
+    data_database_name    = "logbook"
+  }
+
+  expect_failures = [var.data_database_name]
+}
+
+run "server_database_is_refused" {
+  command = plan
+
+  variables {
+    control_database_name = "postgres"
+  }
+
+  expect_failures = [var.control_database_name]
+}
+
+run "database_name_with_shell_text_is_refused" {
+  command = plan
+
+  variables {
+    data_database_name = "data; drop database postgres"
+  }
+
+  expect_failures = [var.data_database_name]
 }
 
 run "image_without_digest_is_refused" {

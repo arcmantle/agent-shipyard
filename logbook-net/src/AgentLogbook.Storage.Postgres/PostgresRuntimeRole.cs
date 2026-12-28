@@ -8,8 +8,9 @@ namespace AgentLogbook.Storage.Postgres;
 /// </summary>
 public static class PostgresRuntimeRole
 {
-	private const string RestrictionQuery = """
-		SELECT current_user = session_user
+	/// <summary>The limits of the runtime role itself, the same on every database. The query selects from <c>pg_roles role</c>.</summary>
+	internal const string RoleRestrictions = """
+		current_user = session_user
 			AND NOT (role.rolsuper OR role.rolcreatedb OR role.rolcreaterole OR role.rolreplication OR role.rolbypassrls OR role.rolinherit)
 			AND role.rolcanlogin
 			AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = role.oid)
@@ -17,6 +18,10 @@ public static class PostgresRuntimeRole
 			AND NOT has_database_privilege(current_database(), 'CREATE, TEMP')
 			AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
 				AND (nspowner = role.oid OR has_schema_privilege(oid, 'CREATE')))
+		""";
+
+	private const string RestrictionQuery = $"""
+		SELECT {RoleRestrictions}
 			AND NOT EXISTS (SELECT 1 FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
 				WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema'
 				AND (relowner = role.oid OR (relkind IN ('r', 'p', 'v', 'm', 'f') AND (

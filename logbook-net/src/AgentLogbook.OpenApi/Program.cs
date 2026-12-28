@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 using AgentLogbook.Api.Site;
 using AgentLogbook.Api;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Api.Tenants;
 using AgentLogbook.OpenApi;
+using AgentLogbook.Storage.Postgres.ControlDatabase;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
@@ -56,6 +58,10 @@ ApiHost.MapEndpoints(app, new ApiHostOptions
 {
 	AuthProvider = new NeverCalledAuthProvider(),
 	DataSource = dataSource,
+	// The hosted routes are part of the document. They are never called either.
+	TenantAdministration = new HostedTenantAdministration(
+		new PostgresControlStore(dataSource),
+		(_, _, _) => throw new NotSupportedException("The document tool serves no request.")),
 	ToolVersion = ApiDocument.Version,
 	ListenAddress = IPAddress.Loopback,
 });

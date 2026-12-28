@@ -1,18 +1,22 @@
 using System.Net;
 using System.Text.Json;
+using AgentLogbook.Storage.ControlDatabase;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AgentLogbook.ProductionApi.Tests;
 
-/// <summary>The production login paths against a host with fake stores (no database): Entra v2 validation, the delegated scope, and the app roles.</summary>
+/// <summary>
+/// The production login paths against a host with fake stores (no database): Entra v2 validation, the delegated scope, and what the
+/// tenant role of the control database allows. The app roles <c>Logbook.Reader</c> and <c>Logbook.Writer</c> grant nothing.
+/// </summary>
 public class ProductionAuthTests
 {
-	private const string Reader = "Logbook.Reader";
-	private const string Writer = "Logbook.Writer";
-	private const string Admin = "Logbook.Admin";
+	private static readonly string[] EveryAppRole = ["Logbook.Reader", "Logbook.Writer", "Logbook.Admin"];
 
-	private static async Task<(FakeDeployment Deployment, ProductionHost Host)> StartAsync()
+	private static async Task<(FakeDeployment Deployment, ProductionHost Host)> StartAsync(TenantRole role = TenantRole.Admin)
 	{
-		var deployment = new FakeDeployment();
+		var deployment = new FakeDeployment { Role = role };
 		return (deployment, await deployment.StartAsync());
 	}
 
@@ -23,58 +27,29 @@ public class ProductionAuthTests
 	}
 
 	[Test]
-	public async Task A_valid_token_with_the_reader_role_reads_and_a_token_without_a_role_also_reads()
+	public async Task The_tenant_role_decides_what_a_login_changes_whatever_app_roles_the_token_has()
 	{
-		var (deployment, host) = await StartAsync();
+		var (deployment, host) = await StartAsync(TenantRole.Reader);
 		await using var _ = host;
 		using var client = new HttpClient();
+		var token = deployment.Signing.Token(EveryAppRole);
+		var noAppRole = deployment.Signing.Token();
 
-		var reader = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", deployment.Signing.Token([Reader]));
-		var noRole = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", deployment.Signing.Token());
+		var read = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", noAppRole);
+		var readerWrite = await HttpHelpers.RpcAsync(client, host.Url, "createEntity", token);
+		deployment.Role = TenantRole.Writer;
+		var writerWrite = await HttpHelpers.RpcAsync(client, host.Url, "createEntity", noAppRole);
+		var writerAdmin = await HttpHelpers.RpcAsync(client, host.Url, "saveInstructionSource", token);
+		deployment.Role = TenantRole.Admin;
+		var adminAdmin = await HttpHelpers.RpcAsync(client, host.Url, "upsertUser", noAppRole);
 
-		await Assert.That(reader.Status).IsEqualTo(HttpStatusCode.OK);
-		await Assert.That(ErrorMessage(reader.Body)).IsNull();
-		await Assert.That(noRole.Status).IsEqualTo(HttpStatusCode.OK);
-		await Assert.That(ErrorMessage(noRole.Body)).IsNull();
-	}
-
-	[Test]
-	public async Task A_login_without_the_writer_role_cannot_change_data_and_a_login_without_the_admin_role_cannot_administer()
-	{
-		var (deployment, host) = await StartAsync();
-		await using var _ = host;
-		using var client = new HttpClient();
-
-		var readerWrite = await HttpHelpers.RpcAsync(client, host.Url, "createEntity", deployment.Signing.Token([Reader]));
-		var noRoleWrite = await HttpHelpers.RpcAsync(client, host.Url, "createEntity", deployment.Signing.Token());
-		var writerAdmin = await HttpHelpers.RpcAsync(client, host.Url, "saveInstructionSource", deployment.Signing.Token([Writer]));
-		var writerWrite = await HttpHelpers.RpcAsync(client, host.Url, "createEntity", deployment.Signing.Token([Writer]));
-		var adminAdmin = await HttpHelpers.RpcAsync(client, host.Url, "upsertUser", deployment.Signing.Token([Admin]));
-
-		await Assert.That(ErrorMessage(readerWrite.Body)).IsEqualTo("This change requires the Logbook.Writer role.");
-		await Assert.That(ErrorMessage(noRoleWrite.Body)).IsEqualTo("This change requires the Logbook.Writer role.");
-		await Assert.That(ErrorMessage(writerAdmin.Body)).IsEqualTo("This change requires the Logbook.Admin role.");
+		await Assert.That(read.Status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(ErrorMessage(read.Body)).IsNull();
+		await Assert.That(ErrorMessage(readerWrite.Body)).IsEqualTo("This change requires the writer role in this tenant.");
+		await Assert.That(ErrorMessage(writerAdmin.Body)).IsEqualTo("This change requires the admin role in this tenant.");
 		// A role that is enough passes the role check; the request then fails on its own empty parameters, not on a role.
 		await Assert.That(ErrorMessage(writerWrite.Body)).DoesNotContain("role");
 		await Assert.That(ErrorMessage(adminAdmin.Body)).DoesNotContain("role");
-	}
-
-	[Test]
-	public async Task The_site_mutation_route_applies_the_same_roles()
-	{
-		var (deployment, host) = await StartAsync();
-		await using var _ = host;
-		using var client = new HttpClient();
-
-		using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, "/api/project-mutation"))
-		{
-			Content = new StringContent("""{"correlationId":"c1","method":"createEntity","params":{}}""", System.Text.Encoding.UTF8, "application/json"),
-		};
-		request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {deployment.Signing.Token([Reader])}");
-		using var response = await client.SendAsync(request);
-
-		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.InternalServerError);
-		await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("This change requires the Logbook.Writer role.");
 	}
 
 	private const string IconPath = "/api/project-groups/44444444-4444-4444-8444-444444444444/icon";
@@ -95,28 +70,53 @@ public class ProductionAuthTests
 	}
 
 	[Test]
-	public async Task A_login_without_the_writer_role_cannot_upload_or_delete_a_project_group_icon_but_can_read_it()
+	public async Task A_reader_gets_403_on_every_site_route_that_writes_tracker_data_or_instructions()
 	{
-		var (deployment, host) = await StartAsync();
+		var (deployment, host) = await StartAsync(TenantRole.Reader);
 		await using var _ = host;
 		using var client = new HttpClient();
+		var token = deployment.Signing.Token(EveryAppRole);
+		var routes = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+			.SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
+				.Select(method => (Method: new HttpMethod(method), Path: endpoint.RoutePattern.RawText!.Replace("{id:guid}", "44444444-4444-4444-8444-444444444444", StringComparison.Ordinal))))
+			.Where(route => route.Method != HttpMethod.Get
+				&& route.Path.StartsWith("/api/", StringComparison.Ordinal)
+				// The Theme Studio items are personal settings, and a preview writes nothing: a reader may use both.
+				&& !route.Path.StartsWith("/api/themes", StringComparison.Ordinal)
+				&& route.Path != "/api/instructions/preview"
+				// The instance admin role of the token guards these (and can repair shared-tenant admins), not the tenant role.
+				// TenantSiteRoutesTests covers them for non-instance-admin users.
+				&& route.Path is not ("/api/tenants/create" or "/api/tenants/register-dedicated" or "/api/tenants/archive" or "/api/tenants/reenable"
+					or "/api/tenants/members/add" or "/api/tenants/members/role"))
+			.ToArray();
 
-		foreach (var token in new[] { deployment.Signing.Token([Reader]), deployment.Signing.Token() })
+		foreach (var (method, path) in routes)
 		{
-			foreach (var method in new[] { HttpMethod.Post, HttpMethod.Delete })
+			using var request = new HttpRequestMessage(method, new Uri(host.Url, path))
 			{
-				var (status, body) = await IconAsync(client, host.Url, method, token);
-
-				await Assert.That(status).IsEqualTo(HttpStatusCode.Forbidden);
-				using var document = JsonDocument.Parse(body);
-				await Assert.That(document.RootElement.GetProperty("error").GetString()).IsEqualTo("This change requires the Logbook.Writer role.");
+				Content = new StringContent("""{"correlationId":"c1","method":"createEntity","params":{}}""", System.Text.Encoding.UTF8, "application/json"),
+			};
+			// The routing of the host refuses another content type of the icon upload before the route runs.
+			if (path.EndsWith("/icon", StringComparison.Ordinal))
+			{
+				var file = new ByteArrayContent([1, 2, 3]);
+				file.Headers.ContentType = new("image/png");
+				request.Content = new MultipartFormDataContent { { file, "file", "icon.png" } };
 			}
 
-			var read = await IconAsync(client, host.Url, HttpMethod.Get, token);
-			await Assert.That(read.Status).IsEqualTo(HttpStatusCode.OK);
+			request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
+			using var response = await client.SendAsync(request);
+			var body = await response.Content.ReadAsStringAsync();
+
+			await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden).Because($"{method} {path}: {body}");
+			await Assert.That(body).Contains("role in this tenant");
 		}
 
+		// The project mutation, the orchestration stop, five External-tracker, two Project settings, seven project group, seven instruction
+		// and two member-removal routes.
+		await Assert.That(routes.Length).IsGreaterThanOrEqualTo(25);
 		await Assert.That(deployment.Stores.IconWrites).IsEmpty();
+		await Assert.That((await IconAsync(client, host.Url, HttpMethod.Get, token)).Status).IsEqualTo(HttpStatusCode.OK);
 	}
 
 	[Test]
@@ -126,11 +126,12 @@ public class ProductionAuthTests
 		await using var _ = host;
 		using var client = new HttpClient();
 
-		foreach (var role in new[] { Writer, Admin })
+		foreach (var role in new[] { TenantRole.Writer, TenantRole.Admin })
 		{
+			deployment.Role = role;
 			foreach (var method in new[] { HttpMethod.Post, HttpMethod.Delete })
 			{
-				var (status, _) = await IconAsync(client, host.Url, method, deployment.Signing.Token([role]));
+				var (status, _) = await IconAsync(client, host.Url, method, deployment.Signing.Token());
 
 				await Assert.That(status).IsEqualTo(HttpStatusCode.OK).Because($"{method} with {role}");
 			}
@@ -145,20 +146,21 @@ public class ProductionAuthTests
 		using var client = new HttpClient();
 		var other = "99999999-9999-4999-8999-999999999999";
 		var signing = deployment.Signing;
+		string[] admin = ["Logbook.Admin"];
 
 		var tokens = new Dictionary<string, string?>
 		{
 			["no token"] = null,
 			["garbage"] = "not.a.token",
-			["tid of another tenant"] = signing.Token([Admin], tenant: other),
-			["issuer of another tenant"] = signing.Token([Admin], issuerTenant: other),
-			["audience of another app"] = signing.Token([Admin], audience: other),
-			["audience with the api:// prefix"] = signing.Token([Admin], audience: $"api://{TestIds.ClientId}"),
-			["no delegated scope"] = signing.Token([Admin], scope: null),
-			["another scope"] = signing.Token([Admin], scope: "user_impersonation"),
-			["no user claim"] = signing.Token([Admin], user: null),
-			["expired"] = signing.Token([Admin], expires: DateTime.UtcNow.AddHours(-1)),
-			["another signing key"] = signing.Token([Admin], signWith: TestSigning.OtherKey()),
+			["tid of another tenant"] = signing.Token(admin, tenant: other),
+			["issuer of another tenant"] = signing.Token(admin, issuerTenant: other),
+			["audience of another app"] = signing.Token(admin, audience: other),
+			["audience with the api:// prefix"] = signing.Token(admin, audience: $"api://{TestIds.ClientId}"),
+			["no delegated scope"] = signing.Token(admin, scope: null),
+			["another scope"] = signing.Token(admin, scope: "user_impersonation"),
+			["no user claim"] = signing.Token(admin, user: null),
+			["expired"] = signing.Token(admin, expires: DateTime.UtcNow.AddHours(-1)),
+			["another signing key"] = signing.Token(admin, signWith: TestSigning.OtherKey()),
 		};
 
 		foreach (var (name, token) in tokens)
@@ -169,7 +171,7 @@ public class ProductionAuthTests
 
 		// The same rules hold on a site route.
 		using var siteRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(host.Url, "/site-config.json"));
-		siteRequest.Headers.TryAddWithoutValidation("Authorization", $"Bearer {signing.Token([Admin], tenant: other)}");
+		siteRequest.Headers.TryAddWithoutValidation("Authorization", $"Bearer {signing.Token(admin, tenant: other)}");
 		using var site = await client.SendAsync(siteRequest);
 		await Assert.That(site.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
 	}
@@ -180,7 +182,7 @@ public class ProductionAuthTests
 		var (deployment, host) = await StartAsync();
 		await using var _ = host;
 		using var client = new HttpClient();
-		var token = deployment.Signing.Token([Admin]);
+		var token = deployment.Signing.Token(["Logbook.Admin"]);
 
 		foreach (var path in new[] { "/direct-query", "/local/host/stop" })
 		{

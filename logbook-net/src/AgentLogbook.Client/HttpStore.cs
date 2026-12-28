@@ -26,7 +26,7 @@ public sealed class HttpStoreOptions
 
 	public string? CorrelationId { get; init; }
 
-	/// <summary>The registered local tenant name sent in <see cref="RpcWire.TenantHeader"/>. Null leaves the header out.</summary>
+	/// <summary>The tenant sent in <see cref="RpcWire.TenantHeader"/>: a local tenant name, or a hosted tenant slug or ID. Null leaves the header out.</summary>
 	public string? Tenant { get; init; }
 
 	/// <summary>The client to use. The store does not dispose a client that the caller supplies.</summary>
@@ -97,6 +97,9 @@ public sealed class HttpStore : IDisposable
 	/// <summary>The API base URL of this store, as it was given.</summary>
 	public Uri BaseUrl => options.BaseUrl;
 
+	/// <summary>The tenant that each request names, or null when it names none.</summary>
+	public string? Tenant => options.Tenant;
+
 	/// <summary>
 	/// Calls a method. <paramref name="parameters"/> null leaves out <c>params</c>; a JSON <c>null</c> element sends <c>"params":null</c>.
 	/// The result is the <c>result</c> member as it came, so a JSON <c>null</c> stays <see cref="JsonValueKind.Null"/>.
@@ -139,7 +142,7 @@ public sealed class HttpStore : IDisposable
 		{
 			if (!response.IsSuccessStatusCode)
 			{
-				throw new HttpStoreStatusException(method, (int)response.StatusCode);
+				throw new HttpStoreStatusException(method, (int)response.StatusCode, await ReadRefusalAsync(response, cancellationToken));
 			}
 
 			try
@@ -252,6 +255,11 @@ public sealed class HttpStore : IDisposable
 	public async Task<TenantContentCounts> RestoreTenantContentAsync(TenantArchiveContent tenant, CancellationToken cancellationToken = default) =>
 		await CallAsync<TenantContentCounts>(MigrationRpc.RestoreTenantContentMethod, new TenantContentRequest(tenant), cancellationToken)
 		?? throw new HttpStoreProtocolException(MigrationRpc.RestoreTenantContentMethod, "the result is empty.");
+
+	/// <summary>Asks the service if an import of a whole-tenant bundle would find the tenant empty. It writes nothing.</summary>
+	public async Task<MigrationTargetCheck> CheckMigrationTargetAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<MigrationTargetCheck>(MigrationRpc.CheckMigrationTargetMethod, null, cancellationToken)
+		?? throw new HttpStoreProtocolException(MigrationRpc.CheckMigrationTargetMethod, "the result is empty.");
 
 	/// <summary>The record count of every feature.</summary>
 	public async Task<MigrationRecordCounts> CountMigrationRecordsAsync(CancellationToken cancellationToken = default) =>
@@ -830,6 +838,31 @@ public sealed class HttpStore : IDisposable
 		}
 	}
 
+	/// <summary>
+	/// The <c>error</c> text of a refusal that the host gives before it reads the call, such as a tenant that the login cannot use.
+	/// Null for another status or body: the status says enough then.
+	/// </summary>
+	private static async Task<string?> ReadRefusalAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+	{
+		if (response.StatusCode != System.Net.HttpStatusCode.Forbidden)
+		{
+			return null;
+		}
+
+		try
+		{
+			await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+			using var body = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+			return body.RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String
+				? error.GetString()
+				: null;
+		}
+		catch (Exception exception) when (exception is JsonException or HttpRequestException or IOException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+		{
+			return null;
+		}
+	}
+
 	private static void AddHeader(HttpRequestMessage request, string name, string? value)
 	{
 		if (value is not null)
@@ -945,6 +978,74 @@ public sealed class HttpStore : IDisposable
 	public async Task<MoveInitiativesResult> MoveInitiativesAsync(MoveInitiativesRequest request, CancellationToken cancellationToken = default) =>
 		await CallAsync<MoveInitiativesResult>(TenantAdminRpc.MoveInitiativesMethod, request, cancellationToken)
 		?? throw new HttpStoreProtocolException(TenantAdminRpc.MoveInitiativesMethod, "the result is empty.");
+
+	// Hosted tenant and membership management. Only a host with a control database serves these methods.
+
+	/// <summary>The active tenants of the login.</summary>
+	public async Task<AccessibleTenantsResult> ListAccessibleTenantsAsync(CancellationToken cancellationToken = default) =>
+		await CallAsync<AccessibleTenantsResult>(HostedTenantRpc.ListAccessibleMethod, cancellationToken: cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ListAccessibleMethod, "the result is empty.");
+
+	/// <summary>Every tenant of the instance, or those with one status. Instance admin.</summary>
+	public async Task<IReadOnlyList<HostedTenantRecord>> ListInstanceTenantsAsync(string? status = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<HostedTenantRecord>>(HostedTenantRpc.ListInstanceMethod, new ListInstanceTenantsRequest(status), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ListInstanceMethod, "the result is empty.");
+
+	/// <summary>Instance admin.</summary>
+	public async Task<HostedTenantRecord> CreateSharedTenantAsync(CreateSharedTenantRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<HostedTenantRecord>(HostedTenantRpc.CreateSharedMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.CreateSharedMethod, "the result is empty.");
+
+	/// <summary>Registers a database that an operator created. Instance admin.</summary>
+	public async Task<HostedTenantRecord> RegisterDedicatedTenantAsync(RegisterDedicatedTenantRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<HostedTenantRecord>(HostedTenantRpc.RegisterDedicatedMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.RegisterDedicatedMethod, "the result is empty.");
+
+	/// <summary>Instance admin.</summary>
+	public async Task<HostedTenantRecord> ArchiveHostedTenantAsync(string tenant, CancellationToken cancellationToken = default) =>
+		await CallAsync<HostedTenantRecord>(HostedTenantRpc.ArchiveMethod, new TenantTargetRequest(tenant), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ArchiveMethod, "the result is empty.");
+
+	/// <summary>Instance admin.</summary>
+	public async Task<HostedTenantRecord> ReenableHostedTenantAsync(string tenant, CancellationToken cancellationToken = default) =>
+		await CallAsync<HostedTenantRecord>(HostedTenantRpc.ReenableMethod, new TenantTargetRequest(tenant), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ReenableMethod, "the result is empty.");
+
+	/// <summary>Every user who has signed in. Instance admin, or admin of a shared tenant.</summary>
+	public async Task<IReadOnlyList<KnownUserRecord>> ListKnownUsersAsync(string? tenant = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<KnownUserRecord>>(
+			HostedTenantRpc.ListKnownUsersMethod,
+			tenant is null ? null : new TenantTargetRequest(tenant),
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ListKnownUsersMethod, "the result is empty.");
+
+	/// <summary>The members and pre-assignments of a tenant. Admin of that tenant, or instance admin on an active shared tenant.</summary>
+	public async Task<TenantMembersResult> ListTenantMembersAsync(string? tenant = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantMembersResult>(
+			HostedTenantRpc.ListMembersMethod,
+			tenant is null ? null : new TenantTargetRequest(tenant),
+			cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ListMembersMethod, "the result is empty.");
+
+	/// <summary>Adds a known user, or pre-assigns another one. Admin of the target tenant, or instance admin on an active shared tenant.</summary>
+	public async Task<AddTenantMemberResult> AddTenantMemberAsync(AddTenantMemberRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<AddTenantMemberResult>(HostedTenantRpc.AddMemberMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.AddMemberMethod, "the result is empty.");
+
+	/// <summary>Admin of the target tenant, or instance admin on an active shared tenant.</summary>
+	public async Task<TenantMemberRoleResult> SetTenantMemberRoleAsync(SetTenantMemberRoleRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantMemberRoleResult>(HostedTenantRpc.SetMemberRoleMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.SetMemberRoleMethod, "the result is empty.");
+
+	/// <summary>Admin of the target tenant.</summary>
+	public async Task<TenantRemovalResult> RemoveTenantMemberAsync(string userId, string? tenant = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantRemovalResult>(HostedTenantRpc.RemoveMemberMethod, new RemoveTenantMemberRequest(userId, tenant), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.RemoveMemberMethod, "the result is empty.");
+
+	/// <summary>Admin of the target tenant.</summary>
+	public async Task<TenantRemovalResult> RemoveTenantPreassignmentAsync(string preassignmentId, string? tenant = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<TenantRemovalResult>(HostedTenantRpc.RemovePreassignmentMethod, new RemoveTenantPreassignmentRequest(preassignmentId, tenant), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.RemovePreassignmentMethod, "the result is empty.");
 
 	/// <summary>Starts an orchestration run for an initiative.</summary>
 	/// <exception cref="OrchestrationConflictRpcException">A fresh running orchestration run already exists for the initiative and <c>Force</c> is false.</exception>

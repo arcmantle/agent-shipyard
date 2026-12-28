@@ -24,21 +24,30 @@ internal sealed record DatabasePassword(string Value)
 internal sealed record DatabaseIdentity(string? ClientId, string? PrincipalId, string Role, DatabasePassword? Password = null);
 
 /// <summary>The <c>DATABASE_SETUP_CONFIG</c> setting: the three identities and the schema owner that startup setup uses.</summary>
+/// <param name="Target">The data database, as the setup and migration identities reach it.</param>
+/// <param name="ControlDatabaseName">The database of <c>CONTROL_DATABASE_URL</c>, on the same server.</param>
 internal sealed record DatabaseSetupConfiguration(
 	DatabaseTarget Target,
+	string ControlDatabaseName,
 	string? TenantId,
 	string OwnerRole,
 	DatabaseIdentity Setup,
 	DatabaseIdentity Runtime,
-	DatabaseIdentity Migration);
+	DatabaseIdentity Migration)
+{
+	/// <summary>The control database, as the setup and migration identities reach it.</summary>
+	public DatabaseTarget ControlTarget => Target with { Database = ControlDatabaseName };
+}
 
 /// <summary>
 /// The settings of the deployment contract. <see cref="Parse"/> reads them from the environment and refuses to continue on a missing or
 /// wrong value, before anything listens or connects. It reads no other source. The database login has one of two modes: a managed identity
-/// (<c>DATABASE_MANAGED_IDENTITY_CLIENT_ID</c>) or a password (<c>DATABASE_PASSWORD</c>).
+/// (<c>DATABASE_MANAGED_IDENTITY_CLIENT_ID</c>) or a password (<c>DATABASE_PASSWORD</c>). <c>DATABASE_URL</c> names the shared data
+/// database, and <c>CONTROL_DATABASE_URL</c> names the control database on the same server with the same runtime role.
 /// </summary>
 internal sealed partial record ProductionSettings(
 	DatabaseTarget Database,
+	DatabaseTarget ControlDatabase,
 	string? DatabaseManagedIdentityClientId,
 	DatabasePassword? DatabasePassword,
 	string EntraTenantId,
@@ -49,6 +58,7 @@ internal sealed partial record ProductionSettings(
 	TimeSpan ShutdownTimeout)
 {
 	public const string DatabaseUrlVariable = "DATABASE_URL";
+	public const string ControlDatabaseUrlVariable = "CONTROL_DATABASE_URL";
 	public const string ManagedIdentityVariable = "DATABASE_MANAGED_IDENTITY_CLIENT_ID";
 	public const string PasswordVariable = "DATABASE_PASSWORD";
 	public const string SetupPasswordVariable = "DATABASE_SETUP_PASSWORD";
@@ -74,12 +84,23 @@ internal sealed partial record ProductionSettings(
 
 		var password = getEnvironmentVariable(PasswordVariable) is { } passwordText ? RequirePassword(passwordText, PasswordVariable) : null;
 		var managedIdentityText = getEnvironmentVariable(ManagedIdentityVariable);
-		var database = ParseDatabaseUrl(getEnvironmentVariable(DatabaseUrlVariable), DatabaseUrlVariable, passwordMode: password is not null || managedIdentityText is null);
+		var passwordMode = password is not null || managedIdentityText is null;
+		var database = ParseDatabaseUrl(getEnvironmentVariable(DatabaseUrlVariable), DatabaseUrlVariable, passwordMode);
+		var controlDatabase = ParseDatabaseUrl(getEnvironmentVariable(ControlDatabaseUrlVariable), ControlDatabaseUrlVariable, passwordMode);
 		if (password is not null && managedIdentityText is not null
 			// Only a password login accepts another sslmode, so the password is the setting that is missing.
-			|| password is null && managedIdentityText is null && database.SslMode != SslMode.VerifyFull)
+			|| password is null && managedIdentityText is null && (database.SslMode != SslMode.VerifyFull || controlDatabase.SslMode != SslMode.VerifyFull))
 		{
 			throw new ProductionSettingsException(PasswordVariable);
+		}
+
+		// One server and one runtime login serve every database of the deployment.
+		if (!string.Equals(controlDatabase.Host, database.Host, StringComparison.OrdinalIgnoreCase)
+			|| controlDatabase.Port != database.Port
+			|| controlDatabase.Username != database.Username
+			|| controlDatabase.Database == database.Database)
+		{
+			throw new ProductionSettingsException(ControlDatabaseUrlVariable);
 		}
 
 		var managedIdentity = password is null ? RequireIdentifier(managedIdentityText, ManagedIdentityVariable) : null;
@@ -95,9 +116,9 @@ internal sealed partial record ProductionSettings(
 		var shutdown = ParseNumber(getEnvironmentVariable(ShutdownVariable), DefaultShutdownTimeoutMs, 1, MaximumShutdownTimeoutMs, ShutdownVariable);
 
 		var setup = getEnvironmentVariable(SetupVariable) is { } setupText
-			? ParseSetup(setupText, database, managedIdentity, getEnvironmentVariable)
+			? ParseSetup(setupText, database, controlDatabase.Database, managedIdentity, getEnvironmentVariable)
 			: null;
-		return new ProductionSettings(database, managedIdentity, password, tenantId, clientId, setup, host, port, TimeSpan.FromMilliseconds(shutdown));
+		return new ProductionSettings(database, controlDatabase, managedIdentity, password, tenantId, clientId, setup, host, port, TimeSpan.FromMilliseconds(shutdown));
 	}
 
 	private static int ParseNumber(string? text, int fallback, int minimum, int maximum, string setting)
@@ -157,7 +178,8 @@ internal sealed partial record ProductionSettings(
 	/// The setup configuration. <paramref name="runtimeClientId"/> is null in password mode. A password of the setup or migration identity is its
 	/// <c>password</c> field or its environment variable; the runtime identity has <c>DATABASE_PASSWORD</c>. Both may be set only when they agree.
 	/// </summary>
-	private static DatabaseSetupConfiguration ParseSetup(string text, DatabaseTarget runtimeTarget, string? runtimeClientId, Func<string, string?> getEnvironmentVariable)
+	private static DatabaseSetupConfiguration ParseSetup(
+		string text, DatabaseTarget runtimeTarget, string controlDatabaseName, string? runtimeClientId, Func<string, string?> getEnvironmentVariable)
 	{
 		var passwordMode = runtimeClientId is null;
 		try
@@ -199,7 +221,7 @@ internal sealed partial record ProductionSettings(
 				throw new ProductionSettingsException(SetupVariable);
 			}
 
-			return new DatabaseSetupConfiguration(target, tenantId, owner, setup, runtime, migration);
+			return new DatabaseSetupConfiguration(target, controlDatabaseName, tenantId, owner, setup, runtime, migration);
 		}
 		catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
 		{
