@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	THEME_COMMITTED_EVENT,
 	ThemeStudioController,
 	applyExternalCanvasScriptUpdate,
 	clearAppliedTheme,
@@ -354,6 +355,35 @@ describe("ThemeStudioController", () => {
 		expect(apiClient.getCanvasScript).toHaveBeenCalledWith("sc-1");
 		expect(controller.getState().canvasDraft.sourceTs).toBe(fullSource);
 		expect(controller.getState().extractedParams.map((p) => p.key)).toEqual(["nodes"]);
+	});
+
+	it("hydrates selectedThemeScriptParams when THEME_COMMITTED_EVENT arrives for a script with empty list sourceTs", async () => {
+		const { apiClient, scripts, themes } = createFixtureApi();
+		const fullSource = scripts[0]!.sourceTs;
+		apiClient.getCanvasScripts = vi.fn(async () =>
+			scripts.map((s) => ({ ...s, sourceTs: "" }))
+		);
+
+		const controller = new ThemeStudioController({ apiClient });
+		controller.connect();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		window.dispatchEvent(
+			new CustomEvent<ThemeItem>(THEME_COMMITTED_EVENT, {
+				detail: {
+					...themes[0]!,
+					backgroundMode: "canvas",
+					canvasScriptId: "sc-1",
+					canvasScriptName: scripts[0]!.name,
+					canvasScriptSource: fullSource,
+					canvasScriptParams: { nodes: 48 }
+				}
+			})
+		);
+
+		expect(controller.getState().selectedThemeScriptParams.map((p) => p.key)).toEqual(["nodes"]);
+		expect(controller.getState().themeDraft.canvasScriptParams).toEqual({ nodes: 48 });
+		controller.disconnect();
 	});
 
 	it("records error feedback when load or theme mutations fail", async () => {

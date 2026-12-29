@@ -924,6 +924,9 @@ export class ThemeStudioController {
 				const refreshed = this.themes.find((t) => t.id === this.themeDraft.editingThemeId);
 				if (refreshed) {
 					this.syncEditingThemeFields(refreshed);
+					if (refreshed.canvasScriptId) {
+						void this.ensureScriptSourceLoaded(refreshed.canvasScriptId);
+					}
 				}
 			}
 
@@ -1211,8 +1214,16 @@ export class ThemeStudioController {
 		} else {
 			void this.load({ preserveCommittedActive: true });
 		}
+		if (active.canvasScriptId && active.canvasScriptSource) {
+			this.scripts = this.scripts.map((s) =>
+				s.id === active.canvasScriptId && !s.sourceTs ? { ...s, sourceTs: active.canvasScriptSource! } : s
+			);
+		}
 		if (!this.hasDraftPreview && this.themeDraft.editingThemeId === active.id) {
 			this.syncEditingThemeFields(active);
+			if (active.canvasScriptId) {
+				void this.ensureScriptSourceLoaded(active.canvasScriptId);
+			}
 		}
 		this.notify();
 	};
