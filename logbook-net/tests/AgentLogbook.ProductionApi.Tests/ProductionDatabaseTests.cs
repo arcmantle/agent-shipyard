@@ -74,7 +74,7 @@ public class ProductionDatabaseTests
 		await Assert.That(exitCode).IsEqualTo(0);
 		await Assert.That(output.Trim()).IsEqualTo("Database setup completed.");
 		await Assert.That(await ScalarAsync(deployment.Admin, "SELECT count(*) FROM instruction_bundles")).IsEqualTo("1");
-		await Assert.That(await ScalarAsync(deployment.ControlAdmin, "SELECT string_agg(id, ',') FROM control_schema_migrations")).IsEqualTo(PostgresControlSchemaInitializer.BaselineId);
+		await Assert.That(await ScalarAsync(deployment.ControlAdmin, "SELECT string_agg(id, ',' ORDER BY applied_at, id) FROM control_schema_migrations")).IsEqualTo(string.Join(",", PostgresControlSchemaInitializer.Chain.Ids));
 		await Assert.That(await ScalarAsync(deployment.ControlAdmin, "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'public'")).IsEqualTo(deployment.OwnerRole);
 		await Assert.That(await ScalarAsync(deployment.Admin, $"""
 			SELECT string_agg(concat_ws(' ', rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls), '; ' ORDER BY rolname)
