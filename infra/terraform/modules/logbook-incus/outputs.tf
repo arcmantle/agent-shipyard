@@ -33,3 +33,9 @@ output "database" {
   description = "Names of the control and data databases and of their PostgreSQL roles."
   value       = local.database
 }
+
+output "setup_environment" {
+  description = "Environment variables required to run `dotnet AgentLogbook.ProductionApi.dll --setup-only` in the setup container."
+  value       = local.setup_environment
+  sensitive   = true
+}

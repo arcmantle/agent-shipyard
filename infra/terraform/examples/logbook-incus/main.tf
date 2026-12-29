@@ -217,3 +217,8 @@ output "postgres_admin_password" {
   value     = module.postgres.admin_password
   sensitive = true
 }
+
+output "setup_environment" {
+  value     = module.logbook.setup_environment
+  sensitive = true
+}

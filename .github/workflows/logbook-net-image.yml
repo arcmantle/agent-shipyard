@@ -1,7 +1,7 @@
 name: Build Logbook .NET API Image
 
 # Builds, tests and publishes the production .NET API image as ghcr.io/arcmantle/logbook-api:dotnet-source-<commit SHA>.
-# It never deploys, and it uses no secret except the built-in GITHUB_TOKEN of the run.
+# When deploy=true (the default), it dispatches deploy-beelink.yml in arcmantle/agent-shipyard-infra with the verified digest.
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +9,11 @@ on:
         description: 'Optional SemVer release version (defaults to 0.1.0-sha.g<short-sha>)'
         required: false
         type: string
+      deploy:
+        description: 'Deploy the published image digest to the Beelink Incus server'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -40,6 +45,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      image_ref: ${{ steps.image_ref.outputs.image_ref }}
+      app_version: ${{ steps.version.outputs.app_version }}
     permissions:
       contents: read
       packages: write
@@ -110,11 +118,14 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
       - name: Write the release manifest
+        id: image_ref
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
           APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
-          jq -n --arg image "$IMAGE@$DIGEST" --arg app_version "$APP_VERSION" --arg source_sha "$GITHUB_SHA" \
+          IMAGE_REF="$IMAGE@$DIGEST"
+          echo "image_ref=$IMAGE_REF" >> "$GITHUB_OUTPUT"
+          jq -n --arg image "$IMAGE_REF" --arg app_version "$APP_VERSION" --arg source_sha "$GITHUB_SHA" \
             --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
             '{image: $image, app_version: $app_version, source_sha: $source_sha, run_id: $run_id, run_attempt: $run_attempt}' > release-manifest.json
           cat release-manifest.json
@@ -123,3 +134,41 @@ jobs:
           name: logbook-net-release-manifest
           path: release-manifest.json
           retention-days: 90
+
+  deploy:
+    needs: publish
+    if: github.repository == 'arcmantle/agent-shipyard' && github.ref == 'refs/heads/main' && github.actor == 'roenlie' && github.triggering_actor == 'roenlie' && inputs.deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Create infrastructure dispatch token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.INFRA_APP_ID }}
+          private-key: ${{ secrets.INFRA_APP_PRIVATE_KEY }}
+          owner: arcmantle
+          repositories: agent-shipyard-infra
+          permission-actions: write
+      - name: Dispatch Beelink deployment
+        uses: actions/github-script@v8
+        env:
+          IMAGE_REF: ${{ needs.publish.outputs.image_ref }}
+          APP_VERSION: ${{ needs.publish.outputs.app_version }}
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: 'arcmantle',
+              repo: 'agent-shipyard-infra',
+              workflow_id: 'deploy-beelink.yml',
+              ref: 'main',
+              inputs: {
+                image: process.env.IMAGE_REF,
+                app_version: process.env.APP_VERSION,
+                source_sha: context.sha,
+              },
+            });
+            await core.summary.addHeading('Beelink Deployment Dispatched')
+              .addRaw(`Dispatched \`deploy-beelink.yml\` in \`arcmantle/agent-shipyard-infra\` for \`${process.env.IMAGE_REF}\` (\`${process.env.APP_VERSION}\`).`)
+              .write();
