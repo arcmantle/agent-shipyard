@@ -584,4 +584,96 @@ describe("theme-studio", () => {
 		expect(canvasTab!.shadowRoot?.querySelector("theme-code-editor")?.value).toBe("export function render() { /* from Zed */ }");
 		studio.remove();
 	});
+
+	it("renders save and delete buttons at the top of the themes card and not at the bottom", async () => {
+		const { apiClient } = createFixtureApi();
+		const studio = document.createElement("theme-studio") as ThemeStudio;
+		studio.apiClient = apiClient;
+		document.body.append(studio);
+		await settle(studio);
+
+		const themesTab = studio.shadowRoot!.querySelector("theme-studio-themes-tab")!;
+		await themesTab.updateComplete;
+
+		const root = themesTab.shadowRoot!;
+		const head = root.querySelector(".theme-head");
+		const grid = root.querySelector("section.card > .grid");
+		expect(head).not.toBeNull();
+		expect(grid).not.toBeNull();
+		expect(root.querySelectorAll('[data-action="save-activate-theme"]')).toHaveLength(1);
+		expect(root.querySelectorAll('[data-action="save-theme"]')).toHaveLength(1);
+		expect(head!.querySelector('[data-action="save-activate-theme"]')).not.toBeNull();
+		expect(head!.querySelector('[data-action="save-theme"]')).not.toBeNull();
+		expect(head!.compareDocumentPosition(grid!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+		expect(root.querySelector("section.card > .btn-row")).toBeNull();
+		studio.remove();
+	});
+
+	it("loads built-in canvas animation parameters on the main Themes tab and saves customized values", async () => {
+		const { apiClient, scripts, themes } = createFixtureApi();
+		const builtInScript: CanvasScriptItem = {
+			id: "sc-builtin",
+			name: "Built-in Sandworm",
+			slug: "arrakis-sandworm",
+			description: "Built-in animation",
+			sourceTs: `
+				export const parameters = {
+					speed: { type: 'number', label: 'Speed', default: 1, min: 0.2, max: 3, step: 0.1 },
+					mouseInteraction: { type: 'boolean', label: 'Mouse Interaction', default: true }
+				};
+				export function render(frame: { width: number }) { void frame; }
+			`,
+			isSystem: true,
+			createdAt: "2026-01-01T00:00:00Z",
+			updatedAt: "2026-01-01T00:00:00Z"
+		};
+		scripts.push(builtInScript);
+		vi.mocked(apiClient.getCanvasScripts).mockImplementation(async () =>
+			scripts.map((s) => ({ ...s, sourceTs: "" }))
+		);
+
+		const studio = document.createElement("theme-studio") as ThemeStudio;
+		studio.apiClient = apiClient;
+		document.body.append(studio);
+		await settle(studio);
+
+		const themesTab = studio.shadowRoot!.querySelector("theme-studio-themes-tab")!;
+		await themesTab.updateComplete;
+
+		const bgSelect = themesTab.shadowRoot!.querySelector("logbook-select#theme-bg-mode") as HTMLElement & { value: string };
+		bgSelect.value = "canvas";
+		bgSelect.dispatchEvent(new Event("change"));
+		await settle(studio);
+		await themesTab.updateComplete;
+
+		const scriptSelect = themesTab.shadowRoot!.querySelector("logbook-select#theme-canvas-script") as HTMLElement & { value: string };
+		scriptSelect.value = "sc-builtin";
+		scriptSelect.dispatchEvent(new Event("change"));
+		await settle(studio);
+		await settle(studio);
+		await themesTab.updateComplete;
+
+		const paramsForm = themesTab.shadowRoot!.querySelector("theme-canvas-params-form");
+		expect(paramsForm).not.toBeNull();
+		await paramsForm!.updateComplete;
+
+		const speedInput = paramsForm!.shadowRoot!.querySelector<HTMLInputElement>('input[data-param-key="speed"]');
+		expect(speedInput).not.toBeNull();
+		speedInput!.value = "2.2";
+		speedInput!.dispatchEvent(new Event("input"));
+		await settle(studio);
+
+		themesTab.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="save-activate-theme"]')!.click();
+		await settle(studio);
+
+		expect(apiClient.updateTheme).toHaveBeenCalledWith(
+			themes[0]!.id,
+			expect.objectContaining({
+				backgroundMode: "canvas",
+				canvasScriptId: "sc-builtin",
+				canvasScriptParams: expect.objectContaining({ speed: 2.2 })
+			})
+		);
+		studio.remove();
+	});
 });

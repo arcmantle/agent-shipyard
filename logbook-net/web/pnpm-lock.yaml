@@ -96,8 +96,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@arcmantle/theme-studio':
-        specifier: ^0.6.1
-        version: 0.6.1
+        specifier: ^0.6.2
+        version: 0.6.2
       '@azure/msal-browser':
         specifier: 5.26.0
         version: 5.26.0
@@ -189,8 +189,8 @@ importers:
 
 packages:
 
-  '@arcmantle/theme-studio@0.6.1':
-    resolution: {integrity: sha512-q6Fr8fEUIsvuMOdWsxIEC/MILxCQMaj5z0m3OxXgcQmg86u4zIPEM8Lw7N7R6RTVvelJug7KpoWnnLu0JoMvkQ==}
+  '@arcmantle/theme-studio@0.6.2':
+    resolution: {integrity: sha512-rPm7sBd3WhBtl2rmUYvvVY2lnEH7pXRonRai50D1sG2O65f3RtsQHx4MDUEOTOdpIPznr8Cs9C6Dff5ONcwemA==}
     hasBin: true
 
   '@asamuzakjp/css-color@7.2.0':
@@ -1981,7 +1981,7 @@ packages:
 
 snapshots:
 
-  '@arcmantle/theme-studio@0.6.1':
+  '@arcmantle/theme-studio@0.6.2':
     dependencies:
       sucrase: 3.35.1
 

@@ -156,6 +156,18 @@ export class ThemeStudioThemesTab extends LitElement {
 		this.emit("theme-canvas-params-change", event.detail);
 	}
 
+	protected handleSaveActivateClick(): void {
+		this.emit("theme-save", { activate: true });
+	}
+
+	protected handleSaveOnlyClick(): void {
+		this.emit("theme-save", { activate: false });
+	}
+
+	protected handleDeleteThemeClick(): void {
+		this.emit("theme-delete");
+	}
+
 	override render(): TemplateResult {
 		const draft = this.draft;
 		if (!draft) {
@@ -225,8 +237,64 @@ export class ThemeStudioThemesTab extends LitElement {
 				</aside>
 
 				<section class="card">
-					<h2>${draft.editingThemeId ? `Edit Theme: ${draft.name}` : "New Custom Theme"}</h2>
-					<p class="sub">Changes preview live across the workspace as you edit tokens or backdrop settings.</p>
+					<div class="theme-head">
+						<div>
+							<h2>
+								${when(
+									Boolean(draft.editingThemeId),
+									() => html`Edit Theme: ${draft.name}`,
+									() => html`New Custom Theme`
+								)}
+							</h2>
+							<p class="sub">Changes preview live across the workspace as you edit tokens or backdrop settings.</p>
+						</div>
+						<div class="theme-actions">
+							<button
+								class="button primary"
+								data-action="save-activate-theme"
+								?disabled=${this.busy}
+								type="button"
+								@click=${this.handleSaveActivateClick}
+							>
+								Save &amp; Activate
+							</button>
+							<button
+								class="button"
+								data-action="save-theme"
+								?disabled=${this.busy}
+								type="button"
+								@click=${this.handleSaveOnlyClick}
+							>
+								Save Only
+							</button>
+							${when(
+								Boolean(draft.editingThemeId) && !draft.isSystem,
+								() => html`
+								<button
+									class="button danger"
+									data-action="delete-theme"
+									?disabled=${this.busy}
+									type="button"
+									@click=${this.handleDeleteThemeClick}
+								>
+									Delete Theme
+								</button>
+								`
+							)}
+						</div>
+					</div>
+
+					${when(
+						this.hasDraftPreview,
+						() => html`
+						<div
+							class="draft-notice"
+							role="status"
+						>
+							Previewing unsaved changes. Select Save &amp; Activate to apply them permanently.
+						</div>
+						`
+					)}
 
 					<div class="grid">
 						<div>
@@ -414,15 +482,27 @@ export class ThemeStudioThemesTab extends LitElement {
 							</div>
 							${when(
 								backgroundModeUsesCanvas(draft.backgroundMode) && Boolean(selectedScript),
-								() => html`
+								() => when(
+									this.selectedScriptParams.length > 0,
+									() => html`
 									<theme-canvas-params-form
+										?disabled=${this.busy}
 										.heading=${`Animation Parameters: ${selectedScript!.name}`}
 										.parameters=${this.selectedScriptParams}
 										.values=${draft.canvasScriptParams}
-										?disabled=${this.busy}
 										@params-change=${this.handleCanvasParamsChange}
 									></theme-canvas-params-form>
-								`
+									`,
+									() => html`
+									<div class="params-status">
+										${when(
+											Boolean(selectedScript!.sourceTs),
+											() => html`${selectedScript!.name} has no configurable animation parameters.`,
+											() => html`Loading animation parameters for ${selectedScript!.name}...`
+										)}
+									</div>
+									`
+								)
 							)}
 						`
 					)}
@@ -501,50 +581,6 @@ export class ThemeStudioThemesTab extends LitElement {
 							`;
 						})}
 					</div>
-
-					${when(
-						this.hasDraftPreview,
-						() => html`
-							<div class="draft-notice" role="status">
-								Previewing unsaved changes. Select Save &amp; Activate to apply them permanently.
-							</div>
-						`
-					)}
-
-					<div class="btn-row">
-						<button
-							type="button"
-							class="button primary"
-							data-action="save-activate-theme"
-							?disabled=${this.busy}
-							@click=${() => this.emit("theme-save", { activate: true })}
-						>
-							Save &amp; Activate
-						</button>
-						<button
-							type="button"
-							class="button"
-							data-action="save-theme"
-							?disabled=${this.busy}
-							@click=${() => this.emit("theme-save", { activate: false })}
-						>
-							Save Only
-						</button>
-						${when(
-							Boolean(draft.editingThemeId) && !draft.isSystem,
-							() => html`
-								<button
-									type="button"
-									class="button danger"
-									data-action="delete-theme"
-									?disabled=${this.busy}
-									@click=${() => this.emit("theme-delete")}
-								>
-									Delete Theme
-								</button>
-							`
-						)}
-					</div>
 				</section>
 			</div>
 		`;
@@ -617,8 +653,29 @@ export class ThemeStudioThemesTab extends LitElement {
 				width: 84px;
 				flex: 0 0 84px;
 			}
-			.draft-notice {
+			.theme-head {
+				display: flex;
+				align-items: flex-start;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+			}
+			.theme-actions {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				flex-wrap: wrap;
+				flex-shrink: 0;
+			}
+			.params-status {
 				margin-top: 14px;
+				padding-top: 12px;
+				border-top: 1px solid var(--border-subtle);
+				font-size: 12px;
+				color: var(--text-muted);
+			}
+			.draft-notice {
+				margin: 0 0 14px;
 				padding: 8px 12px;
 				border-radius: var(--radius-sm, 6px);
 				font-size: 12px;
