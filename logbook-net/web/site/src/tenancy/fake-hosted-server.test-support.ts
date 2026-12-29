@@ -205,6 +205,35 @@ export function createFakeHostedServer() {
 			return Response.json(hosted(tenant));
 		}
 
+		if (action === "update") {
+			const tenant = server.tenant(String(body.tenant));
+			if (!tenant) {
+				return error(422, `Tenant '${body.tenant}' does not exist.`);
+			}
+			if (!server.isInstanceAdmin && (tenant.status !== "active" || roleIn(tenant) !== "admin")) {
+				return error(403, "This operation requires the admin role in the tenant.");
+			}
+			if (typeof body.slug === "string") {
+				const nextSlug = body.slug.trim();
+				if (!/^[a-z0-9][a-z0-9-]{0,41}$/.test(nextSlug) || nextSlug === "default") {
+					return error(422, `The tenant slug '${nextSlug}' is not valid.`);
+				}
+				const collision = server.tenants.find((candidate) => candidate.id !== tenant.id && candidate.slug === nextSlug);
+				if (collision) {
+					return error(422, `A tenant with the slug '${nextSlug}' already exists.`);
+				}
+				tenant.slug = nextSlug;
+			}
+			if (typeof body.displayName === "string") {
+				const nextName = body.displayName.trim();
+				if (!nextName) {
+					return error(422, "A tenant needs a display name.");
+				}
+				tenant.displayName = nextName;
+			}
+			return Response.json(hosted(tenant));
+		}
+
 		const named = call.method === "GET" ? call.query.get("target") : body.tenant;
 		const target = typeof named === "string" ? server.tenant(named) : current;
 		if (action === "users") {

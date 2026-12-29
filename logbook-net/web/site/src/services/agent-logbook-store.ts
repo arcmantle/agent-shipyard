@@ -3733,6 +3733,14 @@ export class AgentLogbookStore {
 		// The new tenant list does not name the lost tenant, which stays selected while a draft holds the switch back.
 		if (lost !== null) this.lostTenant.set({ id: selected!, name: lost, slug: this.tenantSlugForUrl(selected) });
 		this.applyAccessibleTenants(resolution.access);
+		if (lost === null && selected !== null) {
+			const nextSlug = this.tenantSlugForUrl(selected);
+			setActiveTenant(selected, { persist: this.tenantById.get().has(selected), slug: nextSlug });
+			const urlTenant = new URLSearchParams(window.location.hash.slice(1)).get("tenant");
+			if (urlTenant && nextSlug && urlTenant !== nextSlug) {
+				this.writeRoute(this.currentRoute(), true);
+			}
+		}
 		if (lost !== null) {
 			// An admin who archives or leaves the selected tenant in the access panel stays on that panel.
 			const panelOpen = this.activePage.get() === "tenants";

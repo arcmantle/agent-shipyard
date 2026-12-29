@@ -38,12 +38,12 @@ public class HostedCommandTests
 		_ => throw new NotSupportedException($"Method not found: {method}"),
 	});
 
-	// The working folder is in a project that the project map binds to the tenant "bound".
+	// The working folder is in a project that the project map binds to the tenant "bound" on the saved remote login "work".
 	private static async Task<Session> SignedInAsync(FakeRpcService cloud)
 	{
 		var session = new Session(localUrl: null);
 		var folder = ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? session.Home : null, session.Home).EnsureExists();
-		new ProjectMap(folder).Add("test-project", session.Home, "bound");
+		new ProjectMap(folder).Add("test-project", session.Home, "bound", login: "work");
 		await session.SaveRemoteLoginAsync(cloud.Url);
 		return session;
 	}
@@ -76,7 +76,7 @@ public class HostedCommandTests
 	[Test]
 	[Arguments("member list", HostedTenantRpc.ListMembersMethod, """{"tenant":"bound"}""")]
 	[Arguments("member list --tenant team", HostedTenantRpc.ListMembersMethod, """{"tenant":"team"}""")]
-	[Arguments("user list --tenant default", HostedTenantRpc.ListKnownUsersMethod, "")]
+	[Arguments("user list --tenant personal", HostedTenantRpc.ListKnownUsersMethod, "")]
 	[Arguments("user list --tenant team", HostedTenantRpc.ListKnownUsersMethod, """{"tenant":"team"}""")]
 	[Arguments("member add --email bob@example.com --role reader --tenant team", HostedTenantRpc.AddMemberMethod, """{"member":{"emailOrUpn":"bob@example.com"},"role":"reader","tenant":"team"}""")]
 	[Arguments("member role " + UserId + " --role reader", HostedTenantRpc.SetMemberRoleMethod, """{"userId":"01900000-0000-7000-8000-000000000001","role":"reader","tenant":"bound"}""")]
@@ -94,6 +94,41 @@ public class HostedCommandTests
 		await Assert.That(cloud.Calls.Single().Method).IsEqualTo(method);
 		await Assert.That(cloud.Calls.Single().Tenant).IsNull();
 		await Assert.That(cloud.Parameters.Single()).IsEqualTo(parameters);
+	}
+
+	[Test]
+	public async Task A_member_command_resolves_the_bound_tenant_by_alias_when_alias_differs_from_project_identity()
+	{
+		RequireFakeTools();
+		using var cloud = Hosted();
+		using var session = new Session(localUrl: null, projectIdentity: null);
+		var folder = ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? session.Home : null, session.Home).EnsureExists();
+		var map = new ProjectMap(folder);
+		map.Add("work-alias", session.Home, tenant: "bound", tenantChecked: true, project: "shared-project", login: "work");
+		map.Add("shared-project", path: null, tenant: "other", tenantChecked: true, project: "shared-project", login: "work");
+		await session.SaveRemoteLoginAsync(cloud.Url);
+
+		var bound = session.Run("member", "list", "--json");
+		var overridden = session.Run("member", "list", "--tenant", "team", "--json");
+		var personalOverride = session.Run("user", "list", "--tenant", "personal", "--json");
+
+		map.SetTenant("work-alias", ProjectMap.PersonalTenantName, tenantChecked: true);
+		var personalEntry = session.Run("user", "list", "--json");
+
+		await Assert.That(bound.Exit).IsEqualTo(0);
+		await Assert.That(bound.Err).IsEmpty();
+		await Assert.That(overridden.Exit).IsEqualTo(0);
+		await Assert.That(overridden.Err).IsEmpty();
+		await Assert.That(personalOverride.Exit).IsEqualTo(0);
+		await Assert.That(personalOverride.Err).IsEmpty();
+		await Assert.That(personalEntry.Exit).IsEqualTo(0);
+		await Assert.That(personalEntry.Err).IsEmpty();
+		await Assert.That(cloud.Parameters).IsEquivalentTo([
+			"""{"tenant":"bound"}""",
+			"""{"tenant":"team"}""",
+			"",
+			"",
+		]);
 	}
 
 	[Test]
@@ -266,4 +301,110 @@ public class HostedCommandTests
 		await Assert.That(exit).IsEqualTo(1);
 		await Assert.That(error).Contains("alog start");
 	}
+
+	[Test]
+	public async Task Project_add_and_bind_validate_non_personal_tenant_against_target_login_host_and_skip_lookup_for_personal()
+	{
+		RequireFakeTools();
+		using var cloudA = HostedWithTenant("alpha");
+		using var cloudB = HostedWithTenant("beta");
+		using var session = new Session(localUrl: null);
+		await session.SaveRemoteLoginAsync(cloudB.Url, name: "other");
+		await session.SaveRemoteLoginAsync(cloudA.Url, name: "work"); // active login is "work" (cloudA)
+
+		var wrongHostTenant = session.Run("project", "add", "alias-bad", "--login", "other", "--tenant", "alpha");
+		await Assert.That(wrongHostTenant.Exit).IsEqualTo(1);
+		await Assert.That(wrongHostTenant.Err).Contains("Tenant 'alpha' is not registered on login 'other'");
+
+		var addOnOther = session.Run("project", "add", "alias-b", "--login", "other", "--tenant", "beta", "--project-name", "real-b", "--json");
+		await Assert.That(addOnOther.Exit).IsEqualTo(0);
+		var added = JsonElement.Parse(addOnOther.Out).GetProperty("project");
+		await Assert.That(added.GetProperty("alias").GetString()).IsEqualTo("alias-b");
+		await Assert.That(added.GetProperty("project").GetString()).IsEqualTo("real-b");
+		await Assert.That(added.GetProperty("login").GetString()).IsEqualTo("other");
+		await Assert.That(added.GetProperty("tenant").GetString()).IsEqualTo("beta");
+		await Assert.That(added.GetProperty("folders").GetArrayLength()).IsEqualTo(0);
+		await Assert.That(cloudB.Calls.Any(call => call.Method == HostedTenantRpc.ListAccessibleMethod)).IsTrue();
+		await Assert.That(cloudB.Calls.Any(call => call.Method == WorkspaceRpc.CreateProjectMethod && call.Tenant == "beta")).IsTrue();
+		await Assert.That(cloudA.Calls).IsEmpty();
+
+		var listCallsBeforePersonal = cloudB.Calls.Count(call => call.Method == HostedTenantRpc.ListAccessibleMethod);
+		var bindPersonal = session.Run("project", "bind", "alias-b", "--tenant", "personal", "--json");
+		await Assert.That(bindPersonal.Exit).IsEqualTo(0);
+		await Assert.That(JsonElement.Parse(bindPersonal.Out).GetProperty("project").GetProperty("tenant").GetString()).IsEqualTo("personal");
+		await Assert.That(cloudB.Calls.Count(call => call.Method == HostedTenantRpc.ListAccessibleMethod)).IsEqualTo(listCallsBeforePersonal);
+
+		var bindToWork = session.Run("project", "bind", "alias-b", "--login", "work", "--tenant", "alpha", "--json");
+		await Assert.That(bindToWork.Exit).IsEqualTo(0);
+		var rebound = JsonElement.Parse(bindToWork.Out).GetProperty("project");
+		await Assert.That(rebound.GetProperty("login").GetString()).IsEqualTo("work");
+		await Assert.That(rebound.GetProperty("tenant").GetString()).IsEqualTo("alpha");
+		await Assert.That(rebound.GetProperty("project").GetString()).IsEqualTo("real-b");
+		await Assert.That(cloudA.Calls.Any(call => call.Method == HostedTenantRpc.ListAccessibleMethod)).IsTrue();
+	}
+
+	[Test]
+	public async Task Global_login_overrides_entry_login_for_one_command_while_non_project_commands_default_to_active_login()
+	{
+		RequireFakeTools();
+		using var cloudA = HostedWithTenant("alpha");
+		using var cloudB = HostedWithTenant("beta");
+		using var session = new Session(localUrl: null);
+		var folder = ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? session.Home : null, session.Home).EnsureExists();
+		new ProjectMap(folder).Add("test-project", session.Home, tenant: "alpha", tenantChecked: true, project: "real-project", login: "work");
+		await session.SaveRemoteLoginAsync(cloudB.Url, name: "other");
+		await session.SaveRemoteLoginAsync(cloudA.Url, name: "work"); // active login is "work" (cloudA)
+
+		var current = session.Run("current-tenant");
+		await Assert.That(current.Exit).IsEqualTo(0);
+		await Assert.That(current.Out).Contains("Alias: test-project").And.Contains("Project: real-project").And.Contains("Login: work").And.Contains("Tenant: alpha").And.Contains(session.Home);
+		await Assert.That(cloudA.Calls.Count(call => call.Method == WorkspaceRpc.InitializeMethod)).IsEqualTo(1);
+		await Assert.That(cloudB.Calls).IsEmpty();
+
+		var overridden = session.Run("current-tenant", "--login", "other", "--tenant", "personal", "--json");
+		await Assert.That(overridden.Exit).IsEqualTo(0);
+		var json = JsonElement.Parse(overridden.Out);
+		await Assert.That(json.GetProperty("login").GetString()).IsEqualTo("other");
+		await Assert.That(json.GetProperty("tenant").GetString()).IsEqualTo("personal");
+		await Assert.That(json.GetProperty("alias").GetString()).IsEqualTo("test-project");
+		await Assert.That(json.GetProperty("project").GetString()).IsEqualTo("real-project");
+		await Assert.That(cloudB.Calls.Count(call => call.Method == WorkspaceRpc.InitializeMethod)).IsEqualTo(1);
+
+		var defaultNonProject = session.Run("tenant", "list", "--json");
+		var overrideNonProject = session.Run("tenant", "list", "--login", "other", "--json");
+		await Assert.That(defaultNonProject.Exit).IsEqualTo(0);
+		await Assert.That(overrideNonProject.Exit).IsEqualTo(0);
+		await Assert.That(cloudA.Calls.Count(call => call.Method == HostedTenantRpc.ListAccessibleMethod)).IsEqualTo(1);
+		await Assert.That(cloudB.Calls.Count(call => call.Method == HostedTenantRpc.ListAccessibleMethod)).IsEqualTo(1);
+	}
+
+	[Test]
+	[Arguments("current-tenant")]
+	[Arguments("member list")]
+	[Arguments("user list")]
+	[Arguments("project add alias-x")]
+	[Arguments("project bind test-project")]
+	public async Task Legacy_default_tenant_flag_is_rejected_pointing_to_personal(string command)
+	{
+		RequireFakeTools();
+		using var cloud = Hosted();
+		using var session = await SignedInAsync(cloud);
+
+		var (exit, output, error) = session.Run([.. command.Split(' '), "--tenant", "default"]);
+
+		await Assert.That(exit).IsEqualTo(1);
+		await Assert.That(output).IsEmpty();
+		await Assert.That(error).Contains("--tenant personal");
+		await Assert.That(cloud.Calls).IsEmpty();
+	}
+
+	private static FakeRpcService HostedWithTenant(string slug) => new((method, _) => method switch
+	{
+		HostedTenantRpc.ListAccessibleMethod => new AccessibleTenantsResult(
+			[new($"id-personal-{slug}", $"personal-{slug}", "Ada", "personal", "admin"), new($"id-{slug}", slug, slug, "shared", "writer")],
+			$"id-personal-{slug}", $"id-personal-{slug}", UserId, false),
+		WorkspaceRpc.CreateProjectMethod => new InitializedWorkspace($"id-{slug}", Entity, Entity, true, Entity, Entity),
+		WorkspaceRpc.InitializeMethod => new InitializedWorkspace($"id-{slug}", Entity, Entity, false, Entity, Entity),
+		_ => throw new NotSupportedException($"Method not found: {method}"),
+	});
 }

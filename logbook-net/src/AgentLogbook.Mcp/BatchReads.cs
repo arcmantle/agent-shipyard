@@ -100,7 +100,13 @@ internal sealed partial class AgentLogbookTools
 
 	private async Task<StoreLease> OpenStoreAsync(Scope scope, CancellationToken cancellationToken)
 	{
-		var open = () => WorkspaceStore.OpenAsync(scope.WorkspaceRoot, options.GetEnvironmentVariable, scope.ProjectIdentity, cancellationToken: cancellationToken);
+		var open = () => WorkspaceStore.OpenAsync(
+			scope.WorkspaceRoot,
+			options.GetEnvironmentVariable,
+			projectIdentity: scope.Alias ?? scope.ProjectIdentity,
+			tenant: scope.Tenant,
+			login: scope.Login,
+			cancellationToken: cancellationToken);
 		if (batch.Value is not { } shared)
 		{
 			return new StoreLease(await open(), owned: true);

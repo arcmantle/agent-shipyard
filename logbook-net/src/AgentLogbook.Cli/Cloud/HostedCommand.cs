@@ -1,5 +1,6 @@
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
+using AgentLogbook.Cli.Storage;
 using AgentLogbook.Client;
 using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.ProjectIdentity;
@@ -21,7 +22,7 @@ internal abstract class HostedCommand : EntityCommand
 	/// Opens the store of a command on the whole instance. It sends no tenant, so a stale project binding cannot stop the command.
 	/// </summary>
 	protected static Task<HttpStore> OpenForInstanceAsync(CliInvocation invocation, CancellationToken cancellationToken) =>
-		OpenAsync(invocation, RpcWire.DefaultTenantName, cancellationToken);
+		OpenAsync(invocation, ProjectMap.PersonalTenantName, cancellationToken);
 
 	/// <summary>
 	/// Opens the store without a tenant header (routing on the personal tenant) and resolves the target tenant
@@ -31,7 +32,7 @@ internal abstract class HostedCommand : EntityCommand
 	protected static async Task<(HttpStore Store, string? TargetTenant)> OpenForMemberManagementAsync(
 		CliInvocation invocation, CancellationToken cancellationToken)
 	{
-		var chosen = Option(invocation, "--tenant");
+		var chosen = TenantOption(invocation);
 		// Also with the process override, where the store does not refuse a blank value itself.
 		WorkspaceStore.RequireTenantName(chosen);
 		var target = ResolveTargetTenant(invocation.Runtime, chosen);
@@ -46,17 +47,11 @@ internal abstract class HostedCommand : EntityCommand
 			return WorkspaceStore.HostedTenant(chosen);
 		}
 
-		var projectIdentity = string.IsNullOrWhiteSpace(runtime.ProjectIdentity)
-			? ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable)?.Identity
-			: runtime.ProjectIdentity;
-		if (string.IsNullOrWhiteSpace(projectIdentity))
-		{
-			return null;
-		}
-
-		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-		var bound = new ProjectMap(folder).TenantOf(projectIdentity);
-		return WorkspaceStore.HostedTenant(bound);
+		var resolved = ProjectIdentityResolver.TryResolve(
+			runtime.WorkingDirectory,
+			runtime.GetEnvironmentVariable,
+			runtime.ProjectIdentity);
+		return WorkspaceStore.HostedTenant(resolved?.Tenant);
 	}
 
 	private static Task<HttpStore> OpenAsync(CliInvocation invocation, string? tenant, CancellationToken cancellationToken)
@@ -68,6 +63,7 @@ internal abstract class HostedCommand : EntityCommand
 			runtime.ProjectIdentity ?? string.Empty,
 			tenant,
 			runtime.DevUser,
+			runtime.Login,
 			cancellationToken);
 	}
 

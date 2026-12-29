@@ -1,6 +1,7 @@
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Core.LocalApi;
+using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
 
 namespace AgentLogbook.Cli.Cloud;
@@ -92,6 +93,20 @@ internal static class TenantManagementSpecs
 		Examples: ["alog tenant reenable team"],
 		Notes: [LoginNote, InstanceAdminNote],
 		Output: new OutputSpec(Human: ["The re-enabled tenant"], Json: ["command", "tenant"]));
+
+	public static CommandSpec Update { get; } = new(
+		"tenant update",
+		"Update the slug or display name of a tenant.",
+		["alog tenant update <tenant> [--slug <slug>] [--name <display name>]"],
+		Positionals: [Tenant],
+		Options:
+		[
+			new OptionSpec("--slug <slug>", "The new unique slug (lowercase letters, digits and hyphens)."),
+			new OptionSpec("--name <display name>", "The new display name."),
+		],
+		Examples: ["alog tenant update personal-7k3m9q --slug roen --name \"Roen\""],
+		Notes: [LoginNote, "Needs the instance admin role or the admin role in the target active tenant."],
+		Output: new OutputSpec(Human: ["The updated tenant"], Json: ["command", "tenant"]));
 }
 
 internal sealed class TenantListCommand : HostedCommand
@@ -132,10 +147,11 @@ internal abstract class NewTenantCommand : HostedCommand
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var slug = RequirePositional(invocation, Spec.Usage[0]);
-		// The reserved name always chooses the personal tenant, so no command could select a tenant with this slug.
-		if (slug == RpcWire.DefaultTenantName)
+		// The reserved names always choose or conflict with the personal tenant, so no command could select a tenant with this slug.
+		if (string.Equals(slug, ProjectMap.PersonalTenantName, StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(slug, RpcWire.DefaultTenantName, StringComparison.OrdinalIgnoreCase))
 		{
-			throw new CommandInputException($"The name '{RpcWire.DefaultTenantName}' is reserved: --tenant {RpcWire.DefaultTenantName} selects your personal tenant.");
+			throw new CommandInputException($"The name '{slug}' is reserved: --tenant {ProjectMap.PersonalTenantName} selects your personal tenant.");
 		}
 
 		var admins = new[]
@@ -210,6 +226,27 @@ internal sealed class TenantReenableCommand : HostedCommand
 		using var store = await OpenForInstanceAsync(invocation, cancellationToken);
 		var tenant = await store.ReenableHostedTenantAsync(name, cancellationToken);
 		PrintInline(invocation, new TenantOutput("tenant-reenable", tenant), $"Re-enabled tenant {tenant.Slug}.");
+		return 0;
+	}
+}
+
+internal sealed class TenantUpdateCommand : HostedCommand
+{
+	public override CommandSpec Spec => TenantManagementSpecs.Update;
+
+	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
+	{
+		var name = RequirePositional(invocation, Spec.Usage[0]);
+		var slug = Option(invocation, "--slug");
+		var displayName = Option(invocation, "--name");
+		if (slug is null && displayName is null)
+		{
+			throw new CommandInputException($"Provide --slug or --name. Usage: {Spec.Usage[0]}");
+		}
+
+		using var store = await OpenForInstanceAsync(invocation, cancellationToken);
+		var tenant = await store.UpdateHostedTenantAsync(new UpdateTenantRequest(name, slug, displayName), cancellationToken);
+		PrintInline(invocation, new TenantOutput("tenant-update", tenant), $"Updated tenant {tenant.Slug} ({tenant.DisplayName}).");
 		return 0;
 	}
 }

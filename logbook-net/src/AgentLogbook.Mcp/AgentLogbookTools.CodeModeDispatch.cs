@@ -111,7 +111,9 @@ internal sealed partial class AgentLogbookTools
 				store = await WorkspaceStore.OpenAsync(
 					scope.WorkspaceRoot,
 					options.GetEnvironmentVariable,
-					scope.ProjectIdentity,
+					projectIdentity: scope.Alias ?? scope.ProjectIdentity,
+					tenant: scope.Tenant,
+					login: scope.Login,
 					cancellationToken: cancellationToken);
 				return store;
 			}

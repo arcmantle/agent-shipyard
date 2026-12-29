@@ -83,11 +83,12 @@ internal sealed class CloudMigrateCommand : EntityCommand
 			throw new InvalidBackendRouteException("Tenant name must not be empty or start with '--'. Give --from a value, or leave it out.");
 		}
 
-		var destinationTenant = WorkspaceStore.HostedTenant(Option(invocation, "--tenant"));
+		var destinationTenant = WorkspaceStore.HostedTenant(TenantOption(invocation));
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 		// The migration moves the whole tenant, so a folder with no project is fine here: the identity is optional.
-		var identity = runtime.ProjectIdentity ?? ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable)?.Identity;
-		var tenant = LocalSource(invocation, folder, identity);
+		var resolved = ProjectIdentityResolver.TryResolve(runtime.WorkingDirectory, runtime.GetEnvironmentVariable, runtime.ProjectIdentity);
+		var identity = resolved?.Identity ?? runtime.ProjectIdentity;
+		var tenant = LocalSource(invocation, resolved);
 
 		using var progress = Rendering.CliProgress.Start(invocation, "Checking the saved login");
 		var savedLogins = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
@@ -110,7 +111,7 @@ internal sealed class CloudMigrateCommand : EntityCommand
 			BearerToken = source.BearerToken,
 			ProjectIdentity = identity,
 			WorkspaceRoot = runtime.WorkingDirectory,
-			Tenant = source.Tenant is null || source.Tenant == RpcWire.DefaultTenantName ? null : source.Tenant,
+			Tenant = IsDefaultLocalTenant(source.Tenant) ? null : source.Tenant,
 		});
 		// The project binding chooses the local source only: the destination is the tenant of the option, else the personal tenant.
 		using var cloud = new HttpStore(new HttpStoreOptions { BaseUrl = destinationUrl, BearerToken = destination.AccessToken, ProjectIdentity = identity, WorkspaceRoot = runtime.WorkingDirectory, Tenant = destinationTenant });
@@ -154,15 +155,14 @@ internal sealed class CloudMigrateCommand : EntityCommand
 	}
 
 	/// <summary>The local tenant to export: <c>--from</c>, else the local tenant of the project binding, else the default tenant.</summary>
-	private static string LocalSource(CliInvocation invocation, ShipyardLogbookFolder folder, string? identity)
+	private static string LocalSource(CliInvocation invocation, ProjectIdentityResolution? resolved)
 	{
 		if (Option(invocation, "--from") is { } from)
 		{
 			return from;
 		}
 
-		var map = new ProjectMap(folder);
-		if (identity is null || map.TenantOf(identity) is not { } bound)
+		if (resolved?.Tenant is not { } bound || IsDefaultLocalTenant(bound))
 		{
 			return RpcWire.DefaultTenantName;
 		}
@@ -177,6 +177,11 @@ internal sealed class CloudMigrateCommand : EntityCommand
 			throw new ProjectMapException($"{exception.Message} The project binding names it. Choose the local source with --from <name>.", exception);
 		}
 	}
+
+	private static bool IsDefaultLocalTenant(string? tenant) =>
+		tenant is null
+		|| tenant.Equals(RpcWire.DefaultTenantName, StringComparison.OrdinalIgnoreCase)
+		|| tenant.Equals(ProjectMap.PersonalTenantName, StringComparison.OrdinalIgnoreCase);
 
 	/// <summary>The destination tenant, after the checks that the role permits the import and that the service finds the tenant empty. It only reads.</summary>
 	private static async Task<AccessibleTenant> CheckTargetAsync(HttpStore cloud, string serviceUrl, CancellationToken cancellationToken)

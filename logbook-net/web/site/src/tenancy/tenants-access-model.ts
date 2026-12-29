@@ -15,6 +15,7 @@ export type MasterTenant = {
 	status: TenantStatusFilter;
 	role: string | null;
 	isOwnPersonal: boolean;
+	canEdit: boolean;
 	canManageMembers: boolean;
 	canRemove: boolean;
 	canArchive: boolean;
@@ -53,6 +54,7 @@ export function buildMasterTenants(access: AccessibleTenants | null, instanceTen
 				status,
 				role,
 				isOwnPersonal,
+				canEdit: true,
 				canManageMembers: role === "admin" || (status === "active" && tenant.kind === "shared"),
 				canRemove: role === "admin",
 				canArchive: status === "active" && !isOwnPersonal,
@@ -74,6 +76,7 @@ export function buildMasterTenants(access: AccessibleTenants | null, instanceTen
 				status: "active",
 				role: tenant.role,
 				isOwnPersonal,
+				canEdit: true,
 				canManageMembers: true,
 				canRemove: true,
 				canArchive: access.isInstanceAdmin && !isOwnPersonal,

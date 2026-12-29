@@ -149,6 +149,15 @@ public sealed class FakeControlStore : IControlStore
 	public Task<ControlTenant> ArchiveTenantAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
 		throw new NotSupportedException();
 
+	public Task<ControlTenant> UpdateTenantAsync(
+		Guid actingUserId,
+		Guid tenantId,
+		string? slug,
+		string? displayName,
+		bool actingIsInstanceAdmin = false,
+		CancellationToken cancellationToken = default) =>
+		throw new NotSupportedException();
+
 	public Task<ControlTenant> ReenableTenantAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
 		throw new NotSupportedException();
 

@@ -64,6 +64,37 @@ internal static class TenantManagementRpcHandlers
 				RequireInstanceAdmin(call);
 				var tenant = await FindAsync(control, call, HostedTenantRpc.ReenableMethod);
 				return TenantWire.Hosted(await control.ReenableTenantAsync(tenant.Id, call.CancellationToken));
+			})
+			.Add(HostedTenantRpc.UpdateMethod, async call =>
+			{
+				var caller = TenantWire.Caller(call);
+				var request = Read<UpdateTenantRequest>(call, HostedTenantRpc.UpdateMethod);
+				var target = TenantWire.Storable(request.Tenant) ?? call.Identity.TenantId;
+				Guid tenantId;
+				if (call.Identity.IsInstanceAdmin)
+				{
+					var tenant = await FindByNameAsync(control, target, call.CancellationToken);
+					tenantId = tenant.Id;
+				}
+				else
+				{
+					var access = await control.ResolveAccessAsync(caller, target, call.CancellationToken)
+						?? throw TenantAccessDeniedException.NoAccess();
+					if (access.Role != TenantRole.Admin)
+					{
+						throw TenantAccessDeniedException.NotAdmin();
+					}
+
+					tenantId = access.Tenant.Id;
+				}
+
+				return TenantWire.Hosted(await control.UpdateTenantAsync(
+					caller,
+					tenantId,
+					request.Slug,
+					request.DisplayName,
+					actingIsInstanceAdmin: call.Identity.IsInstanceAdmin,
+					call.CancellationToken));
 			});
 	}
 
@@ -83,11 +114,13 @@ internal static class TenantManagementRpcHandlers
 		firstAdmin is null ? MemberSelector.User(TenantWire.Caller(call)) : TenantWire.Selector(firstAdmin));
 
 	/// <summary>The tenant that the request names by ID or slug, whatever its status.</summary>
-	private static async Task<ControlTenant> FindAsync(IControlStore control, RpcCall call, string method)
+	private static Task<ControlTenant> FindAsync(IControlStore control, RpcCall call, string method) =>
+		FindByNameAsync(control, Read<TenantTargetRequest>(call, method).Tenant, call.CancellationToken);
+
+	private static async Task<ControlTenant> FindByNameAsync(IControlStore control, string? name, CancellationToken cancellationToken)
 	{
-		var name = Read<TenantTargetRequest>(call, method).Tenant;
 		var id = Guid.TryParse(name, out var parsed) ? parsed : (Guid?)null;
-		var tenants = await control.ListTenantsAsync(status: null, call.CancellationToken);
+		var tenants = await control.ListTenantsAsync(status: null, cancellationToken);
 		return tenants.FirstOrDefault(tenant => tenant.Id == id || tenant.Slug == name)
 			?? throw new ControlStoreException($"Tenant '{name}' does not exist.");
 	}

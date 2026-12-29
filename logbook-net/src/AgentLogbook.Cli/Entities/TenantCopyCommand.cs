@@ -183,11 +183,12 @@ internal sealed class TenantCopyCommand : EntityCommand
 			return [match];
 		}
 
+		var normalizedFrom = WorkspaceStore.HostedTenant(fromTenant);
 		var result = new List<string>();
 		foreach (var (key, entry) in entries)
 		{
-			var effectiveTenant = entry.Tenant ?? RpcWire.DefaultTenantName;
-			if (string.Equals(effectiveTenant, fromTenant, StringComparison.OrdinalIgnoreCase)
+			var effectiveTenant = WorkspaceStore.HostedTenant(entry.Tenant ?? ProjectMap.PersonalTenantName);
+			if (string.Equals(effectiveTenant, normalizedFrom, StringComparison.OrdinalIgnoreCase)
 				&& copiedProjectNames.Any(name => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)))
 			{
 				result.Add(key);

@@ -950,9 +950,9 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 			throw new ProjectChoiceNeededException([.. candidates.Select(candidate => new SessionFolder(ProjectMap.Normalize(candidate), map.IsBlocked(candidate)))]);
 		}
 
-		var identity = options.ProjectIdentity ?? ResolveIdentity(workspaceRoot);
+		var resolution = ResolveProject(workspaceRoot, options.ProjectIdentity);
 		resultRoot = ProjectIdentityResolver.FindWorkspaceRoot(workspaceRoot);
-		return new Scope(identity, workspaceRoot);
+		return new Scope(resolution.Identity, workspaceRoot, resolution.Alias, resolution.Login, resolution.Tenant);
 	}
 
 	/// <summary>The variables in which a host names the folder of its session. Claude Code sets the first; the Copilot CLI starts the server in the plugin folder and sets the second.</summary>
@@ -965,11 +965,11 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 	private const string NoCommandLineFallback =
 		" Stop and tell the user that this folder has no project. Do not switch to the alog command line for this task: it does not find the project by another way.";
 
-	private string ResolveIdentity(string workspaceRoot)
+	private ProjectIdentityResolution ResolveProject(string workspaceRoot, string? projectOption)
 	{
 		try
 		{
-			return ProjectIdentityResolver.Resolve(workspaceRoot, options.GetEnvironmentVariable).Identity;
+			return ProjectIdentityResolver.Resolve(workspaceRoot, options.GetEnvironmentVariable, projectOption);
 		}
 		catch (ProjectNotRegisteredException exception)
 		{
@@ -1042,7 +1042,12 @@ internal sealed partial class AgentLogbookTools(AgentLogbookMcpOptions options)
 
 	private static int Size(CallToolResult result) => System.Text.Encoding.UTF8.GetByteCount(JsonTypes.Serialize(result, McpJsonUtilities.DefaultOptions));
 
-	internal sealed record Scope(string ProjectIdentity, string WorkspaceRoot);
+	internal sealed record Scope(
+		string ProjectIdentity,
+		string WorkspaceRoot,
+		string? Alias = null,
+		string? Login = null,
+		string? Tenant = null);
 
 	internal sealed record ProjectIdentityResult(string ProjectIdentity, string WorkspaceRoot);
 

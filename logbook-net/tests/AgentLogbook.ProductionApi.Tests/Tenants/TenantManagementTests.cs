@@ -83,6 +83,42 @@ public class TenantManagementTests
 		await Assert.That((await operatorUser.ListProjectsAsync()).Status).IsEqualTo(HttpStatusCode.OK);
 	}
 
+	[Test]
+	public async Task Instance_admins_and_tenant_admins_can_update_tenant_slug_and_display_name_while_non_admins_are_refused()
+	{
+		await using var api = await HostedApi.StartAsync();
+		var operatorUser = api.User(1, roles: InstanceAdmin);
+		var ada = api.User(2);
+		var bob = api.User(3);
+		await ada.ListProjectsAsync();
+		await bob.ListProjectsAsync();
+		var team = await api.SharedTenantAsync("team", ada);
+		Result(await ada.RpcAsync("addTenantMember", $$$"""{"tenant":"team","member":{"objectId":"{{{bob.ObjectId}}}"},"role":"writer"}"""));
+		var adaPersonal = await api.PersonalTenantAsync(ada);
+
+		// Tenant admin edits own personal tenant.
+		var updatedPersonal = Result(await ada.RpcAsync("updateTenant", $$"""{"tenant":"{{adaPersonal.Slug}}","slug":"ada-home","displayName":"Ada Home"}"""));
+		await Assert.That(updatedPersonal.GetProperty("slug").GetString()).IsEqualTo("ada-home");
+		await Assert.That(updatedPersonal.GetProperty("displayName").GetString()).IsEqualTo("Ada Home");
+
+		// Tenant admin edits own shared tenant.
+		var updatedTeam = Result(await ada.RpcAsync("updateTenant", """{"tenant":"team","slug":"core-team","displayName":"Core Team"}"""));
+		await Assert.That(updatedTeam.GetProperty("slug").GetString()).IsEqualTo("core-team");
+		await Assert.That(updatedTeam.GetProperty("displayName").GetString()).IsEqualTo("Core Team");
+
+		// Non-admin member is refused.
+		var refused = await bob.RpcAsync("updateTenant", """{"tenant":"core-team","displayName":"Hijacked"}""");
+		await Assert.That(refused.Error).Contains("admin");
+
+		// Duplicate slug is refused.
+		var duplicate = await ada.RpcAsync("updateTenant", """{"tenant":"core-team","slug":"ada-home"}""");
+		await Assert.That(duplicate.Error).Contains("already exists");
+
+		// Instance admin can edit any tenant, including one they are not a member of.
+		var byInstanceAdmin = Result(await operatorUser.RpcAsync("updateTenant", """{"tenant":"core-team","displayName":"Platform Team"}"""));
+		await Assert.That(byInstanceAdmin.GetProperty("displayName").GetString()).IsEqualTo("Platform Team");
+	}
+
 	/// <summary>Each tenant of a <c>listAccessibleTenants</c> result as <c>slug:kind:role</c>.</summary>
 	private static string Tenants(JsonElement result) => string.Join(",", result.GetProperty("tenants").EnumerateArray()
 		.Select(tenant => $"{tenant.GetProperty("slug").GetString()}:{tenant.GetProperty("kind").GetString()}:{tenant.GetProperty("role").GetString()}"));

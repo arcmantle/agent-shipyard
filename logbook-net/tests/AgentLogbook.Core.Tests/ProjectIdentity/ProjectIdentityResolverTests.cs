@@ -232,7 +232,7 @@ public class ProjectIdentityResolverTests
 		await Assert.That(map.Find(second.Root)?.Tenant).IsEqualTo("other");
 
 		map.SetTenant("shipyard", "default");
-		await Assert.That(map.TenantOf("shipyard")).IsEqualTo("default");
+		await Assert.That(map.TenantOf("shipyard")).IsEqualTo(ProjectMap.PersonalTenantName);
 	}
 
 	[Test]
@@ -250,9 +250,195 @@ public class ProjectIdentityResolverTests
 		map.Add("shipyard", workspace.Root);
 		var setError = await Assert.That(() => map.SetTenant("shipyard", "   ")).Throws<ProjectMapException>();
 		await Assert.That(setError!.Message).Contains("must not be empty");
-		await Assert.That(map.TenantOf("shipyard")).IsNull();
+		await Assert.That(map.TenantOf("shipyard")).IsEqualTo(ProjectMap.PersonalTenantName);
 
 		var unknownProject = await Assert.That(() => map.SetTenant("unknown", "default")).Throws<ProjectMapException>();
 		await Assert.That(unknownProject!.Message).Contains("is not in the project map");
+	}
+
+	[Test]
+	public async Task Saved_entries_always_write_explicit_project_login_tenant_and_paths()
+	{
+		using var first = new TempWorkspace("repo-one");
+		using var second = new TempWorkspace("repo-two");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		var map = ProjectIdentityResolver.OpenMap(env);
+
+		map.Add("local-alias", first.Root);
+		map.Add("work-alias", second.Root, tenant: "acme", project: "shipyard", login: "work");
+
+		var projects = System.Text.Json.JsonElement.Parse(File.ReadAllText(Path.Combine(home.Root, "logbook", "projects.json"))).GetProperty("projects");
+
+		var localEntry = projects.GetProperty("local-alias");
+		await Assert.That(localEntry.GetProperty("project").GetString()).IsEqualTo("local-alias");
+		await Assert.That(localEntry.GetProperty("login").GetString()).IsEqualTo("local");
+		await Assert.That(localEntry.GetProperty("tenant").GetString()).IsEqualTo("personal");
+		await Assert.That(localEntry.GetProperty("paths").GetArrayLength()).IsEqualTo(1);
+
+		var workEntry = projects.GetProperty("work-alias");
+		await Assert.That(workEntry.GetProperty("project").GetString()).IsEqualTo("shipyard");
+		await Assert.That(workEntry.GetProperty("login").GetString()).IsEqualTo("work");
+		await Assert.That(workEntry.GetProperty("tenant").GetString()).IsEqualTo("acme");
+		await Assert.That(workEntry.GetProperty("paths").GetArrayLength()).IsEqualTo(1);
+	}
+
+	[Test]
+	public async Task Legacy_map_entries_auto_upgrade_once_on_read()
+	{
+		using var first = new TempWorkspace("repo-one");
+		using var second = new TempWorkspace("repo-two");
+		using var third = new TempWorkspace("repo-three");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		Directory.CreateDirectory(Path.Combine(home.Root, "logbook"));
+		var file = Path.Combine(home.Root, "logbook", "projects.json");
+		File.WriteAllText(
+			file,
+			$$"""
+			{
+			  "projects": {
+			    "minimal": { "paths": [{{System.Text.Json.JsonSerializer.Serialize(first.Root)}}] },
+			    "legacy-default": { "paths": [{{System.Text.Json.JsonSerializer.Serialize(second.Root)}}], "tenant": "default" },
+			    "legacy-shared": { "paths": [{{System.Text.Json.JsonSerializer.Serialize(third.Root)}}], "tenant": "work" }
+			  }
+			}
+			""");
+
+		var map = ProjectIdentityResolver.OpenMap(env);
+		var entries = map.LoadEntries();
+
+		await Assert.That(entries["minimal"].Project).IsEqualTo("minimal");
+		await Assert.That(entries["minimal"].Login).IsEqualTo("local");
+		await Assert.That(entries["minimal"].Tenant).IsEqualTo("personal");
+
+		await Assert.That(entries["legacy-default"].Project).IsEqualTo("legacy-default");
+		await Assert.That(entries["legacy-default"].Login).IsEqualTo("local");
+		await Assert.That(entries["legacy-default"].Tenant).IsEqualTo("personal");
+
+		await Assert.That(entries["legacy-shared"].Project).IsEqualTo("legacy-shared");
+		await Assert.That(entries["legacy-shared"].Login).IsEqualTo("local");
+		await Assert.That(entries["legacy-shared"].Tenant).IsEqualTo("work");
+
+		var upgradedJson = System.Text.Json.JsonElement.Parse(File.ReadAllText(file)).GetProperty("projects");
+		await Assert.That(upgradedJson.GetProperty("minimal").GetProperty("project").GetString()).IsEqualTo("minimal");
+		await Assert.That(upgradedJson.GetProperty("minimal").GetProperty("login").GetString()).IsEqualTo("local");
+		await Assert.That(upgradedJson.GetProperty("minimal").GetProperty("tenant").GetString()).IsEqualTo("personal");
+		await Assert.That(upgradedJson.GetProperty("legacy-default").GetProperty("tenant").GetString()).IsEqualTo("personal");
+		await Assert.That(upgradedJson.GetProperty("legacy-shared").GetProperty("tenant").GetString()).IsEqualTo("work");
+
+		var sentinelTime = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+		File.SetLastWriteTimeUtc(file, sentinelTime);
+		_ = map.LoadEntries();
+		await Assert.That(File.GetLastWriteTimeUtc(file)).IsEqualTo(sentinelTime);
+	}
+
+	[Test]
+	public async Task Duplicate_folder_paths_across_entries_in_a_map_file_are_rejected_without_overwriting()
+	{
+		using var workspace = new TempWorkspace("repo");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		Directory.CreateDirectory(Path.Combine(home.Root, "logbook"));
+		var file = Path.Combine(home.Root, "logbook", "projects.json");
+		var raw = $$"""
+		{
+		  "projects": {
+		    "first": { "paths": [{{System.Text.Json.JsonSerializer.Serialize(workspace.Root)}}] },
+		    "second": { "paths": [{{System.Text.Json.JsonSerializer.Serialize(workspace.Root)}}] }
+		  }
+		}
+		""";
+		File.WriteAllText(file, raw);
+
+		await Assert.That(() => ProjectIdentityResolver.OpenMap(env).LoadEntries()).Throws<ProjectMapException>();
+		await Assert.That(File.ReadAllText(file)).IsEqualTo(raw);
+	}
+
+	[Test]
+	public async Task Folderless_alias_entries_are_stored_with_empty_paths_and_resolved_by_alias()
+	{
+		using var workspace = new TempWorkspace("repo");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		var map = ProjectIdentityResolver.OpenMap(env);
+
+		map.Add("cloud-shipyard", project: "shipyard", login: "work", tenant: "acme");
+
+		var entry = map.LoadEntries()["cloud-shipyard"];
+		await Assert.That(entry.Paths.Count).IsEqualTo(0);
+		await Assert.That(map.Find(workspace.Root)).IsNull();
+
+		var aliasMatch = map.FindByAlias("CLOUD-SHIPYARD");
+		await Assert.That(aliasMatch).IsNotNull();
+		await Assert.That(aliasMatch!.Value.Alias).IsEqualTo("cloud-shipyard");
+		await Assert.That(aliasMatch.Value.Project).IsEqualTo("shipyard");
+		await Assert.That(aliasMatch.Value.Login).IsEqualTo("work");
+		await Assert.That(aliasMatch.Value.Tenant).IsEqualTo("acme");
+		await Assert.That(aliasMatch.Value.Path).IsNull();
+
+		var optionResolution = ProjectIdentityResolver.Resolve(workspace.Root, env, "cloud-shipyard");
+		await Assert.That(optionResolution.Alias).IsEqualTo("cloud-shipyard");
+		await Assert.That(optionResolution.Identity).IsEqualTo("shipyard");
+		await Assert.That(optionResolution.Login).IsEqualTo("work");
+		await Assert.That(optionResolution.Tenant).IsEqualTo("acme");
+		await Assert.That(optionResolution.Source).IsEqualTo(ProjectIdentitySource.Option);
+		await Assert.That(optionResolution.MatchedPath).IsNull();
+
+		var envResolution = ProjectIdentityResolver.Resolve(workspace.Root, Env(home.Root, ("AGENT_SHIPYARD_PROJECT_IDENTITY", "cloud-shipyard")));
+		await Assert.That(envResolution.Alias).IsEqualTo("cloud-shipyard");
+		await Assert.That(envResolution.Identity).IsEqualTo("shipyard");
+		await Assert.That(envResolution.Login).IsEqualTo("work");
+		await Assert.That(envResolution.Tenant).IsEqualTo("acme");
+		await Assert.That(envResolution.Source).IsEqualTo(ProjectIdentitySource.Environment);
+	}
+
+	[Test]
+	public async Task Folder_resolution_returns_alias_project_identity_login_and_tenant()
+	{
+		using var workspace = new TempWorkspace("repo").WithDirectory("src");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		var map = ProjectIdentityResolver.OpenMap(env);
+
+		map.Add("shipyard-work", workspace.Root, tenant: "acme", project: "shipyard", login: "work");
+
+		var resolution = ProjectIdentityResolver.Resolve(workspace.PathOf("src"), env);
+
+		await Assert.That(resolution.Alias).IsEqualTo("shipyard-work");
+		await Assert.That(resolution.Identity).IsEqualTo("shipyard");
+		await Assert.That(resolution.Login).IsEqualTo("work");
+		await Assert.That(resolution.Tenant).IsEqualTo("acme");
+		await Assert.That(resolution.Source).IsEqualTo(ProjectIdentitySource.Map);
+		await Assert.That(resolution.MatchedPath).IsEqualTo(ProjectMap.Normalize(workspace.Root));
+	}
+
+	[Test]
+	public async Task Bind_updates_coordinates_of_an_existing_alias_and_rejects_invalid_values()
+	{
+		using var workspace = new TempWorkspace("repo");
+		using var home = new TempWorkspace("home");
+		var env = Env(home.Root);
+		var map = ProjectIdentityResolver.OpenMap(env);
+
+		map.Add("work-alias", workspace.Root);
+		map.Bind("work-alias", project: "shipyard", login: "work", tenant: "acme");
+
+		var updated = map.FindByAlias("work-alias");
+		await Assert.That(updated).IsNotNull();
+		await Assert.That(updated!.Value.Project).IsEqualTo("shipyard");
+		await Assert.That(updated.Value.Login).IsEqualTo("work");
+		await Assert.That(updated.Value.Tenant).IsEqualTo("acme");
+
+		map.Bind("work-alias", tenant: "personal");
+		var partial = map.FindByAlias("work-alias");
+		await Assert.That(partial!.Value.Project).IsEqualTo("shipyard");
+		await Assert.That(partial.Value.Login).IsEqualTo("work");
+		await Assert.That(partial.Value.Tenant).IsEqualTo("personal");
+
+		await Assert.That(() => map.Bind("work-alias", login: "-bad")).Throws<ProjectMapException>();
+		await Assert.That(() => map.Bind("work-alias", project: "   ")).Throws<ProjectMapException>();
+		await Assert.That(() => map.Bind("missing-alias", login: "work")).Throws<ProjectMapException>();
+		await Assert.That(map.FindByAlias("work-alias")!.Value.Login).IsEqualTo("work");
 	}
 }

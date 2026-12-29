@@ -37,7 +37,7 @@ internal sealed partial class AgentLogbookTools
 	public Task<CallToolResult> RunCodeReadAsync(
 		McpServer server,
 		[NonEmpty]
-		[Description("Required target project name or folder path (resolved against the Agent Logbook project map).")]
+		[Description("Required target project map alias or folder path (resolved against the Agent Logbook project map).")]
 		string project,
 		[NonEmpty]
 		[Description("Async JavaScript body to execute inside the read-only Code Mode sandbox. Use await and Promise.all with read-only logbook.* APIs and return the final value.")]
@@ -51,7 +51,7 @@ internal sealed partial class AgentLogbookTools
 	public Task<CallToolResult> RunCodeWriteAsync(
 		McpServer server,
 		[NonEmpty]
-		[Description("Required target project name or folder path (resolved against the Agent Logbook project map).")]
+		[Description("Required target project map alias or folder path (resolved against the Agent Logbook project map).")]
 		string project,
 		[NonEmpty]
 		[Description("Async JavaScript body to execute inside the read-and-write Code Mode sandbox. Use await and Promise.all with read and write logbook.* APIs and return the final value.")]
@@ -161,13 +161,13 @@ internal sealed partial class AgentLogbookTools
 		var map = ProjectIdentityResolver.OpenMap(options.GetEnvironmentVariable);
 		var entries = map.LoadEntries();
 
-		// 1. Exact registered project name (case-insensitive) in the project map.
-		foreach (var (name, entry) in entries)
+		// 1. Exact registered project map alias (case-insensitive) in the project map (including folderless aliases).
+		foreach (var (alias, entry) in entries)
 		{
-			if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
+			if (string.Equals(alias, trimmed, StringComparison.OrdinalIgnoreCase))
 			{
 				var workspaceRoot = SelectProjectFolder(entry.Paths, sessionRoots);
-				return new Scope(name, workspaceRoot);
+				return new Scope(entry.Project, workspaceRoot, alias, entry.Login, entry.Tenant);
 			}
 		}
 
@@ -178,7 +178,7 @@ internal sealed partial class AgentLogbookTools
 		{
 			if (map.Find(candidate) is { } match)
 			{
-				return new Scope(match.Project, match.Path);
+				return new Scope(match.Project, match.Path ?? sessionRoots[0], match.Alias, match.Login, match.Tenant);
 			}
 
 			if (blockedCandidate is null && map.IsBlocked(candidate))
@@ -212,7 +212,7 @@ internal sealed partial class AgentLogbookTools
 		}
 
 		throw new ProjectMapException(
-			$"Unknown project or unregistered folder \"{trimmed}\". Pass a registered project name or a folder path inside a registered project.{FormatRegisteredProjects(entries)}");
+			$"Unknown project or unregistered folder \"{trimmed}\". Pass a registered project map alias or a folder path inside a registered project.{FormatRegisteredProjects(entries)}");
 	}
 
 	private async Task<List<string>> SessionCandidateRootsAsync(McpServer server, CancellationToken cancellationToken)
@@ -309,12 +309,21 @@ internal sealed partial class AgentLogbookTools
 	{
 		if (entries.Count == 0)
 		{
-			return " No projects are registered yet. Register one with `alog project add <project>`.";
+			return " No projects are registered yet. Register one with `alog project add <alias> [folder]`.";
 		}
 
-		var listed = string.Join(", ", entries.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-			.Select(pair => pair.Value.Paths.Count > 0 ? $"{pair.Key} ({pair.Value.Paths[0]})" : pair.Key));
+		var listed = string.Join("; ", entries.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+			.Select(pair => FormatRegisteredEntry(pair.Key, pair.Value)));
 		return $" Registered projects: {listed}.";
+	}
+
+	private static string FormatRegisteredEntry(string alias, ProjectMapEntry entry)
+	{
+		var identity = string.Equals(alias, entry.Project, StringComparison.OrdinalIgnoreCase)
+			? alias
+			: $"{alias} -> {entry.Project}";
+		var folders = entry.Paths.Count > 0 ? string.Join(", ", entry.Paths) : "none";
+		return $"{identity} (login: {entry.Login}, tenant: {entry.Tenant}, folders: {folders})";
 	}
 
 	private static CallToolResult FormatCodeModeResult(CodeModeExecutionResult execution, string toolName, string outputRoot)

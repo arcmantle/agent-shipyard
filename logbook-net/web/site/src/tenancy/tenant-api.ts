@@ -68,6 +68,14 @@ export class TenantApi {
 		return this.write<HostedTenant>(archived ? "archive" : "reenable", { tenant });
 	}
 
+	public update(tenant: string, changes: { slug?: string; displayName?: string }) {
+		return this.write<HostedTenant>("update", {
+			tenant,
+			...(changes.slug !== undefined ? { slug: changes.slug } : {}),
+			...(changes.displayName !== undefined ? { displayName: changes.displayName } : {})
+		});
+	}
+
 	public addMember(tenant: string, member: TenantMemberSelector, role: string) {
 		return this.write<Schemas["AddTenantMemberResult"]>("members/add", { tenant, member, role });
 	}

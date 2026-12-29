@@ -17,19 +17,29 @@ public static class ProjectIdentityResolver
 	{
 		if (!string.IsNullOrWhiteSpace(projectOption))
 		{
-			return new(projectOption.Trim(), ProjectIdentitySource.Option);
+			return ResolveNamed(projectOption.Trim(), ProjectIdentitySource.Option, getEnvironmentVariable);
 		}
 
 		foreach (var name in EnvironmentVariables)
 		{
 			if (!string.IsNullOrWhiteSpace(getEnvironmentVariable(name)))
 			{
-				return new(getEnvironmentVariable(name)!.Trim(), ProjectIdentitySource.Environment);
+				return ResolveNamed(getEnvironmentVariable(name)!.Trim(), ProjectIdentitySource.Environment, getEnvironmentVariable);
 			}
 		}
 
 		var match = OpenMap(getEnvironmentVariable).Find(workingDirectory);
-		return match is null ? null : new(match.Value.Project, ProjectIdentitySource.Map, match.Value.Path);
+		return match is null
+			? null
+			: new(match.Value.Project, ProjectIdentitySource.Map, match.Value.Path, match.Value.Alias, match.Value.Login, match.Value.Tenant);
+	}
+
+	private static ProjectIdentityResolution ResolveNamed(string name, ProjectIdentitySource source, Func<string, string?> getEnvironmentVariable)
+	{
+		var match = OpenMap(getEnvironmentVariable).FindByAlias(name);
+		return match is null
+			? new(name, source)
+			: new(match.Value.Project, source, match.Value.Path, match.Value.Alias, match.Value.Login, match.Value.Tenant);
 	}
 
 	/// <summary>Like <see cref="TryResolve"/>, but a folder with no project is an error.</summary>

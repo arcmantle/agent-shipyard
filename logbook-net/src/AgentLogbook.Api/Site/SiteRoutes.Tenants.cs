@@ -79,6 +79,8 @@ internal static partial class SiteRoutes
 			"Archives a tenant. Its data stays.", typeof(TenantTargetRequest), typeof(HostedTenantRecord));
 		Write("/api/tenants/reenable", HostedTenantRpc.ReenableMethod,
 			"Enables an archived tenant again.", typeof(TenantTargetRequest), typeof(HostedTenantRecord));
+		Write("/api/tenants/update", HostedTenantRpc.UpdateMethod,
+			"Updates the slug or display name of a tenant.", typeof(UpdateTenantRequest), typeof(HostedTenantRecord));
 		Write("/api/tenants/members/add", HostedTenantRpc.AddMemberMethod,
 			"Adds a known user to a tenant, or pre-assigns a user who has not signed in.", typeof(AddTenantMemberRequest), typeof(AddTenantMemberResult));
 		Write("/api/tenants/members/role", HostedTenantRpc.SetMemberRoleMethod,

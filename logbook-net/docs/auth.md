@@ -115,7 +115,7 @@ Make a remote login active first. Without one, the command fails: `Synchronizati
 
 The two options name different sides:
 
-- `--tenant <tenant>` is the **target**: a hosted tenant, by slug or ID. Without it, or with `default`, the target is your personal tenant. The project binding does not change the target.
+- `--tenant <tenant>` is the **target**: a hosted tenant, by slug or ID. Without it, or with `personal`, the target is your personal tenant. The project binding does not change the target. (`--tenant default` is rejected; use `--tenant personal`.)
 - `--from <name>` is the **source**: a registered local tenant. Without it, the source is the tenant of the project binding of the current folder, else `default`. When the binding names a tenant that is not a local tenant, the command fails and asks for `--from`.
 
 A blank value of `--tenant` or `--from` is an error, so a script with an unset variable does not select another tenant. `--tenant` also refuses a value that starts with `-`, and `--from` refuses a value that starts with `--`. In an earlier release, `--tenant` selected the local source. Change old scripts to use `--from`.
@@ -183,10 +183,11 @@ alog user list [--tenant <tenant>]
 
 ### Which tenant a command uses
 
-A request to a local or hosted service names one tenant or none. Without a name (or for `default`), the service uses your personal tenant. A blank value of `--tenant` is an error.
+A request to a local or hosted service names one tenant or none. Without a name (or for `personal`), the service uses your personal tenant. CLI flags reject `--tenant default` and direct you to `--tenant personal`. A blank value of `--tenant` is an error.
 
 - The `member` and `user list` commands use `--tenant`, else the project binding of the current folder, else your personal tenant.
 - `cloud migrate` uses `--tenant`, else your personal tenant. The `tenant` commands work on the whole instance and send no tenant.
-- Other commands use their `--tenant` option when they have one, else the project binding, else your personal tenant. The MCP server uses the project binding, else your personal tenant. Set a binding with `alog project add <project> --tenant <name>` or `alog project bind <project> --tenant <name>`, where the name is a tenant slug or ID (or `default` for your personal tenant).
+- Other commands use their `--tenant` option when they have one, else the project binding, else your personal tenant. The MCP server uses the project binding, else your personal tenant. Set a binding with `alog project add <alias> [folder] [--login <login>] [--tenant <slug|personal>] [--project-name <name>]` or `alog project bind <alias> [--login <login>] [--tenant <slug|personal>] [--project-name <name>]`, where the tenant is a slug or ID accessible on the target login (or `personal` for your personal tenant).
+- Global `--login <name>` overrides the entry login or active saved login for one command. `alog auth switch` remains the default for non-project commands (`alog tenant list`, `alog user list`, `alog project add`).
 
 The project map has one binding for each project, for local and remote logins. A project that is bound to a local tenant also sends that name to a hosted service. The service refuses it when you have no hosted tenant with that name.

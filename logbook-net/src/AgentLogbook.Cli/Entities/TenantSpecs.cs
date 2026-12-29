@@ -45,16 +45,16 @@ internal static class TenantSpecs
 
 	public static CommandSpec CurrentTenant { get; } = new(
 		"current-tenant",
-		"Show which tenant the CLI would use from the current workspace.",
-		["alog current-tenant [--tenant <name>]"],
-		Options: [new OptionSpec("--tenant <name>", "Target this tenant instead of the tenant of the project binding or your personal tenant: a tenant slug or ID, or 'default' for your personal tenant.")],
+		"Show which login, tenant, and project coordinates the CLI would use from the current workspace.",
+		["alog current-tenant [--tenant <slug|personal>]"],
+		Options: [new OptionSpec("--tenant <slug|personal>", "Target this tenant instead of the tenant of the project binding: a tenant slug or ID, or 'personal' for your personal tenant.")],
 		Examples: ["alog current-tenant", "alog current-tenant --json"],
 		Notes:
 		[
-			"On both local and remote logins, unset or 'default' selects your personal tenant.",
+			"On both local and remote logins, unset or 'personal' selects your personal tenant.",
 			"Workspace root discovery walks upward from the current directory and prefers pnpm-workspace.yaml, then .git, then package.json.",
 		],
 		Output: new OutputSpec(
-			Human: ["Current tenant, workspace root, and database path"],
-			Json: ["command", "tenantId", "workspaceRoot", "dbPath"]));
+			Human: ["Current tenant, alias, target project identity (when different), login, tenant, folders, workspace root, and database path"],
+			Json: ["command", "tenantId", "alias", "project", "login", "tenant", "folders", "workspaceRoot", "dbPath"]));
 }

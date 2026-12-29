@@ -32,12 +32,14 @@ public static class BackendRouter
 	private static readonly TimeSpan LiveProbeTimeout = TimeSpan.FromSeconds(3);
 
 	/// <summary>
-	/// The override when <see cref="ApiUrlVariable"/> is set. The override reads neither the discovery file nor any saved state.
-	/// Otherwise, with <paramref name="savedLogins"/>, an active remote saved login routes to its service URL with its access token (renewed first when it is near its end).
-	/// Otherwise the permanent default <c>local login</c>: the discovery file must name a live process, and the host must answer
-	/// its live check. The local login has no token. A request never starts a host: the user starts it with <c>alog start</c>.
+	/// Resolves the backend route using the strict precedence:
+	/// <see cref="ApiUrlVariable"/> &gt; explicit <paramref name="loginOverride"/> &gt; <paramref name="entryLogin"/> &gt; global active saved login.
+	/// When <paramref name="loginOverride"/> or <paramref name="entryLogin"/> names a remote login that does not exist or has expired,
+	/// this method fails fast with <see cref="SavedLoginException"/> and never falls back to <c>local</c> or the active saved login.
+	/// A request never starts a host: the user starts it with <c>alog start</c>.
 	/// </summary>
-	/// <exception cref="InvalidBackendRouteException">The override is not an absolute http or https URL.</exception>
+	/// <exception cref="InvalidBackendRouteException">The override is not an absolute http or https URL, or a login name is blank or starts with '-'.</exception>
+	/// <exception cref="SavedLoginException">A requested remote saved login does not exist, has no usable credential, or has expired.</exception>
 	/// <exception cref="LocalApiUnavailableException">There is no answering Local API host.</exception>
 	public static async Task<BackendRoute> ResolveAsync(
 		Func<string, string?> getEnvironmentVariable,
@@ -45,15 +47,30 @@ public static class BackendRouter
 		HttpClient? probeClient = null,
 		SavedLoginRouting? savedLogins = null,
 		string? tenant = null,
+		string? loginOverride = null,
+		string? entryLogin = null,
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
 		ArgumentNullException.ThrowIfNull(folder);
+		RequireLoginName(loginOverride, "--login");
+		RequireLoginName(entryLogin, "entry login");
 
 		var configured = getEnvironmentVariable(ApiUrlVariable);
 		if (!string.IsNullOrWhiteSpace(configured))
 		{
 			return new BackendRoute(ParseOverride(configured.Trim()), null, BackendRouteSource.ProcessOverride, tenant);
+		}
+
+		var requestedLogin = loginOverride?.Trim() ?? entryLogin?.Trim();
+		if (requestedLogin is not null)
+		{
+			if (string.Equals(requestedLogin, SavedLoginView.LocalName, StringComparison.OrdinalIgnoreCase))
+			{
+				return await ResolveLocalAsync(folder, probeClient, tenant, cancellationToken);
+			}
+
+			return await ResolveRemoteByNameAsync(requestedLogin, savedLogins, tenant, cancellationToken);
 		}
 
 		if (savedLogins is not null && await savedLogins.Store.LoadActiveRemoteAsync(cancellationToken) is { } remote)
@@ -63,6 +80,33 @@ public static class BackendRouter
 		}
 
 		return await ResolveLocalAsync(folder, probeClient, tenant, cancellationToken);
+	}
+
+	private static void RequireLoginName(string? value, string source)
+	{
+		if (value is not null && (string.IsNullOrWhiteSpace(value) || value.TrimStart().StartsWith('-')))
+		{
+			throw new InvalidBackendRouteException($"Login name for {source} must not be empty or start with '-'. Give --login a value, or leave it out.");
+		}
+	}
+
+	private static async Task<BackendRoute> ResolveRemoteByNameAsync(
+		string loginName,
+		SavedLoginRouting? savedLogins,
+		string? tenant,
+		CancellationToken cancellationToken)
+	{
+		var remote = savedLogins is null
+			? null
+			: await savedLogins.Store.LoadRemoteAsync(loginName, cancellationToken);
+		if (remote is null)
+		{
+			throw new SavedLoginException(
+				$"Saved login \"{loginName}\" was not found. Run \"alog auth login --name {loginName} --url <service-url>\" to sign in.");
+		}
+
+		var fresh = await SavedLoginRefresh.EnsureFreshAsync(remote, savedLogins!, cancellationToken);
+		return new BackendRoute(new Uri(fresh.ServiceUrl), fresh.AccessToken, BackendRouteSource.SavedLogin, tenant);
 	}
 
 	private static async Task<BackendRoute> ResolveLocalAsync(

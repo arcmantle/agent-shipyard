@@ -56,6 +56,9 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		instanceError: { state: true },
 		newTenantOpen: { state: true },
 		newTenantError: { state: true },
+		editingTenantId: { state: true },
+		editDisplayName: { state: true },
+		editSlug: { state: true },
 		confirming: { state: true },
 		busy: { state: true },
 		feedback: { state: true }
@@ -79,6 +82,9 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		this.instanceError = null;
 		this.newTenantOpen = false;
 		this.newTenantError = null;
+		this.editingTenantId = null;
+		this.editDisplayName = "";
+		this.editSlug = "";
 		this.confirming = null;
 		this.busy = false;
 		this.feedback = null;
@@ -101,6 +107,9 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 	declare instanceError: string | null;
 	declare newTenantOpen: boolean;
 	declare newTenantError: string | null;
+	declare editingTenantId: string | null;
+	declare editDisplayName: string;
+	declare editSlug: string;
 	declare confirming: string | null;
 	declare busy: boolean;
 	declare feedback: Feedback | null;
@@ -145,6 +154,7 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 			this.members = null;
 			this.membersError = null;
 			this.users = [];
+			this.editingTenantId = null;
 			this.confirming = null;
 			this.feedback = null;
 			this.resetInstanceState();
@@ -333,7 +343,52 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		const id = (event.currentTarget as HTMLElement).dataset.tenantItem;
 		if (id) {
 			this.targetId = id;
+			this.editingTenantId = null;
 			this.feedback = null;
+		}
+	};
+
+	protected onStartEdit = () => {
+		const tenant = this.selectedMasterTenant();
+		if (!tenant || !tenant.canEdit) return;
+		this.editingTenantId = tenant.id;
+		this.editDisplayName = tenant.displayName;
+		this.editSlug = tenant.slug;
+		this.feedback = null;
+	};
+
+	protected onCancelEdit = () => {
+		this.editingTenantId = null;
+		this.editDisplayName = "";
+		this.editSlug = "";
+	};
+
+	protected onEditDisplayNameInput = (event: Event) => {
+		this.editDisplayName = (event.currentTarget as HTMLInputElement).value;
+	};
+
+	protected onEditSlugInput = (event: Event) => {
+		this.editSlug = (event.currentTarget as HTMLInputElement).value;
+	};
+
+	protected onSaveEdit = async (event: Event) => {
+		event.preventDefault();
+		const tenant = this.selectedMasterTenant();
+		if (!tenant || this.editingTenantId !== tenant.id) return;
+		const displayName = this.editDisplayName.trim();
+		const slug = this.editSlug.trim();
+		if (!displayName || !slug) return;
+		const changes: { slug?: string; displayName?: string } = {};
+		if (displayName !== tenant.displayName) changes.displayName = displayName;
+		if (slug !== tenant.slug) changes.slug = slug;
+		if (!changes.displayName && !changes.slug) {
+			this.editingTenantId = null;
+			return;
+		}
+		const result = await this.run(() => this.store.tenantApi.update(tenant.id, changes), "Tenant updated.");
+		if (result.stale) return;
+		if (result.ok) {
+			this.editingTenantId = null;
 		}
 	};
 
@@ -795,6 +850,14 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 					tenant,
 					isInstanceAdmin,
 					busy: this.busy,
+					editing: this.editingTenantId === tenant.id,
+					editDisplayName: this.editDisplayName,
+					editSlug: this.editSlug,
+					onStartEdit: this.onStartEdit,
+					onCancelEdit: this.onCancelEdit,
+					onEditDisplayNameInput: this.onEditDisplayNameInput,
+					onEditSlugInput: this.onEditSlugInput,
+					onSaveEdit: this.onSaveEdit,
 					renderArchiveControl: this.renderArchiveControl,
 					onReenable: this.onReenable
 				})],

@@ -77,6 +77,15 @@ public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICrede
 		return active is null ? null : await LoadSecretsAsync(active, cancellationToken);
 	}
 
+	/// <summary>The named remote login with its secrets, or null when no saved remote login has that name.</summary>
+	public async Task<RemoteSavedLogin?> LoadRemoteAsync(string name, CancellationToken cancellationToken = default)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(name);
+		var file = await ReadAsync(cancellationToken);
+		var match = file.Logins.FirstOrDefault(login => login.Name == name);
+		return match is null ? null : await LoadSecretsAsync(match, cancellationToken);
+	}
+
 	/// <summary>Creates or refreshes a named remote login and makes it active. A refreshed login keeps its place in the switching order.</summary>
 	public async Task SaveAsync(RemoteSavedLogin login, CancellationToken cancellationToken = default)
 	{

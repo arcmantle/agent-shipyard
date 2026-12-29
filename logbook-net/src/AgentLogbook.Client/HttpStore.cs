@@ -1016,6 +1016,11 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<HostedTenantRecord>(HostedTenantRpc.ReenableMethod, new TenantTargetRequest(tenant), cancellationToken)
 		?? throw new HttpStoreProtocolException(HostedTenantRpc.ReenableMethod, "the result is empty.");
 
+	/// <summary>Instance admin, or admin of the target active tenant.</summary>
+	public async Task<HostedTenantRecord> UpdateHostedTenantAsync(UpdateTenantRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<HostedTenantRecord>(HostedTenantRpc.UpdateMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.UpdateMethod, "the result is empty.");
+
 	/// <summary>Every user who has signed in. Instance admin, or admin of a shared tenant.</summary>
 	public async Task<IReadOnlyList<KnownUserRecord>> ListKnownUsersAsync(string? tenant = null, CancellationToken cancellationToken = default) =>
 		await CallAsync<List<KnownUserRecord>>(

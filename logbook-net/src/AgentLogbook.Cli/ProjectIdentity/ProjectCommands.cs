@@ -3,6 +3,7 @@ using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Storage;
 using AgentLogbook.Client;
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
@@ -12,7 +13,12 @@ namespace AgentLogbook.Cli.ProjectIdentity;
 
 internal sealed record ProjectFolderView(string Path, bool Exists);
 
-internal sealed record ProjectView(string Name, string Tenant, IReadOnlyList<ProjectFolderView> Folders);
+internal sealed record ProjectView(
+	string Alias,
+	string Project,
+	string Login,
+	string Tenant,
+	IReadOnlyList<ProjectFolderView> Folders);
 
 internal sealed record ProjectListOutput(string Command, IReadOnlyList<ProjectView> Projects, IReadOnlyList<string> Blocked);
 
@@ -81,59 +87,73 @@ internal static class ProjectSpecs
 {
 	public static CommandSpec Add { get; } = new(
 		"project add",
-		"Add a folder to a project in the project map. A new name makes a new project entry.",
-		["alog project add <project> [folder] [--tenant <name>]"],
+		"Add a project map alias entry with optional folder, login, tenant, and target project identity.",
+		["alog project add <alias> [folder] [--login <login>] [--tenant <slug|personal>] [--project-name <name>]"],
 		Positionals:
 		[
-			new PositionalSpec("project", "The project name.", Required: true),
-			new PositionalSpec("folder", "The folder to add. Defaults to the current folder.", Required: false),
+			new PositionalSpec("alias", "The unique project map alias.", Required: true),
+			new PositionalSpec("folder", "Optional folder to add. Omit to create a folderless alias entry.", Required: false),
 		],
 		Options:
 		[
-			new OptionSpec("--tenant <name>", "Bind the project to this tenant: a registered local tenant, or with a remote saved login a hosted tenant slug or ID. All folders of the project share the binding."),
+			new OptionSpec("--login <login>", "Bind the alias to this login: 'local' or an existing saved login. Defaults to the active saved login."),
+			new OptionSpec("--tenant <slug|personal>", "Bind the alias to this tenant: 'personal' for your personal tenant, or a tenant slug or ID on the target login. Defaults to 'personal'."),
+			new OptionSpec("--project-name <name>", "Target tracker Project identity. Defaults to the alias."),
 		],
-		Examples: ["alog project add agent-issues", "alog project add agent-issues ~/worktrees/agent-issues-aot", "alog project add agent-issues --tenant work"],
+		Examples:
+		[
+			"alog project add agent-issues .",
+			"alog project add agent-issues ~/worktrees/agent-issues-aot",
+			"alog project add agent-issues-cloud --login cloud --tenant team --project-name agent-issues",
+		],
 		Notes:
 		[
-			"A project can have many folders, such as clones and Git worktrees. A folder is in a project when it is one of these folders or is below one.",
-			"A folder belongs to one project. The command stops when the folder is in another project.",
-			"A project with no tenant binding uses the default tenant. Use 'alog project bind' to change the binding later.",
+			"Omit [folder] to create a folderless alias selectable via --project <alias> or MCP project: '<alias>'.",
+			"A folder belongs to one alias. The command stops when the folder is in another entry.",
+			"Defaults for a new entry: --project-name = <alias>, --login = active saved login, --tenant = 'personal'. Use 'alog project bind' to change bindings later.",
 		],
 		Output: new OutputSpec(
-			Human: ["The project, its tenant, and all of its folders"],
+			Human: ["The alias, target project identity (when different), login, tenant, and folders"],
 			Json: ["command", "project", "created"]));
 
 	public static CommandSpec Bind { get; } = new(
 		"project bind",
-		"Bind an existing project in the project map to a local or hosted tenant.",
-		["alog project bind <project> --tenant <name>"],
+		"Update login, tenant, or target project identity on an existing project map alias.",
+		["alog project bind <alias> [--login <login>] [--tenant <slug|personal>] [--project-name <name>]"],
 		Positionals:
 		[
-			new PositionalSpec("project", "The project name.", Required: true),
+			new PositionalSpec("alias", "The existing project map alias.", Required: true),
 		],
 		Options:
 		[
-			new OptionSpec("--tenant <name>", "A registered local tenant, or with a remote saved login a hosted tenant slug or ID."),
+			new OptionSpec("--login <login>", "Update the login: 'local' or an existing saved login."),
+			new OptionSpec("--tenant <slug|personal>", "Update the tenant: 'personal' for your personal tenant, or a tenant slug or ID on the target login."),
+			new OptionSpec("--project-name <name>", "Update the target tracker Project identity."),
 		],
-		Examples: ["alog project bind agent-issues --tenant work", "alog project bind agent-issues --tenant default"],
+		Examples:
+		[
+			"alog project bind agent-issues --tenant work",
+			"alog project bind agent-issues --login cloud --tenant personal",
+			"alog project bind agent-issues-cloud --project-name agent-issues",
+		],
 		Notes:
 		[
-			"All folders of the project share the same tenant binding.",
-			"A remote saved login sends the binding to the hosted service. The binding 'default' selects your personal tenant there.",
+			"Provide at least one of --login, --tenant, or --project-name. Unspecified fields stay unchanged.",
+			"Non-'personal' tenant slugs are verified against the target login's host before saving.",
 			"Only the project map changes. The records of the project in any tenant database stay where they are.",
 		],
 		Output: new OutputSpec(
-			Human: ["The project, its new tenant, and all of its folders"],
+			Human: ["The alias, target project identity (when different), login, tenant, and folders"],
 			Json: ["command", "project"]));
 
 	public static CommandSpec List { get; } = new(
 		"project list",
-		"List the projects of the project map and their folders.",
+		"List the project map aliases, their coordinates, and their folders.",
 		["alog project list"],
 		Examples: ["alog project list", "alog project list --json"],
 		Notes: ["A folder that no longer exists is marked as missing. It stays in the map until you remove it.", "Blocked folders are listed after the projects."],
 		Output: new OutputSpec(
-			Human: ["One block for each project, with its folders, then the blocked folders"],
+			Human: ["One block for each alias with its target project identity (when different), login, tenant, and folders, then the blocked folders"],
 			Json: ["command", "projects", "blocked"]));
 
 	public static CommandSpec Block { get; } = new(
@@ -195,8 +215,8 @@ internal static class ProjectSpecs
 		],
 		Examples:
 		[
-			"alog project delete agent-issues --tenant default",
-			"alog project delete agent-issues --tenant default --confirm 00000000-0000-0000-0000-000000000000",
+			"alog project delete agent-issues --tenant personal",
+			"alog project delete agent-issues --tenant personal --confirm 00000000-0000-0000-0000-000000000000",
 		],
 		Notes:
 		[
@@ -222,7 +242,7 @@ internal static class ProjectSpecs
 		Options:
 		[
 			new OptionSpec("--to <project>", "Target project name, reference, short reference, or ID."),
-			new OptionSpec("--tenant <name>", "The registered local tenant database. Defaults to 'default'."),
+			new OptionSpec("--tenant <name>", "The registered local tenant database. Defaults to 'personal'."),
 			new OptionSpec("--create-project", "Create the target project and its default epic if it does not exist yet."),
 			new OptionSpec("--apply", "Apply the move. Without --apply, prints a dry-run preview without changing any data."),
 		],
@@ -247,50 +267,124 @@ internal abstract class ProjectMapCommand : EntityCommand
 	protected static ProjectMap OpenMap(CliInvocation invocation) => ProjectIdentityResolver.OpenMap(invocation.Runtime.GetEnvironmentVariable);
 
 	/// <summary>
-	/// The tenant that a project can be bound to: <see cref="RpcWire.DefaultTenantName"/> (personal tenant), or an active tenant
-	/// accessible on the current control-database host (local or remote), named by slug or ID.
+	/// Resolves and validates the target login: <c>local</c> or an existing saved login.
+	/// When <paramref name="explicitLogin"/> is omitted, uses <paramref name="existingLogin"/> if updating an entry,
+	/// or the active saved login from <c>alog auth switch</c>.
 	/// </summary>
-	protected static async Task<string> RequireBindableTenantAsync(CliInvocation invocation, ProjectMap map, string tenant, CancellationToken cancellationToken)
+	protected static async Task<string> ResolveTargetLoginAsync(
+		CliInvocation invocation,
+		string? explicitLogin,
+		string? existingLogin,
+		CancellationToken cancellationToken)
 	{
-		var name = ProjectMap.EnsureTenantRegistered(tenant);
-		if (name == RpcWire.DefaultTenantName)
+		var runtime = invocation.Runtime;
+		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+		var routing = SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable);
+
+		if (explicitLogin is not null)
 		{
-			return name;
+			var normalized = ProjectMap.EnsureLoginValid(explicitLogin);
+			if (string.Equals(normalized, ProjectMap.LocalLoginName, StringComparison.OrdinalIgnoreCase))
+			{
+				return ProjectMap.LocalLoginName;
+			}
+
+			var logins = await routing.Store.ListAsync(cancellationToken);
+			var match = logins.FirstOrDefault(item => string.Equals(item.Name, normalized, StringComparison.Ordinal));
+			if (match is null)
+			{
+				throw new SavedLoginException(
+					$"Saved login \"{normalized}\" was not found. Run \"alog auth login --name {normalized} --url <service-url>\" to sign in.");
+			}
+
+			return match.Name;
+		}
+
+		if (existingLogin is not null)
+		{
+			return existingLogin;
+		}
+
+		return (await routing.Store.GetActiveAsync(cancellationToken)).Name;
+	}
+
+	/// <summary>
+	/// The tenant that a project can be bound to: <see cref="ProjectMap.PersonalTenantName"/> (personal tenant, skipping host lookup),
+	/// or an active tenant accessible on the target login's host, named by slug or ID.
+	/// </summary>
+	protected static async Task<string> RequireBindableTenantAsync(
+		CliInvocation invocation,
+		string tenant,
+		string targetLogin,
+		CancellationToken cancellationToken)
+	{
+		CliStore.RejectLegacyDefaultTenant(tenant);
+		var name = ProjectMap.EnsureTenantRegistered(tenant);
+		if (string.Equals(name, ProjectMap.PersonalTenantName, StringComparison.OrdinalIgnoreCase))
+		{
+			return ProjectMap.PersonalTenantName;
 		}
 
 		var runtime = invocation.Runtime;
-		var isHostedLogin = string.IsNullOrWhiteSpace(runtime.GetEnvironmentVariable(BackendRouter.ApiUrlVariable))
-			&& await HostedCommand.HasSavedRemoteLoginAsync(runtime, cancellationToken);
+		var isLocal = string.Equals(targetLogin, ProjectMap.LocalLoginName, StringComparison.OrdinalIgnoreCase);
 		try
 		{
 			using var store = await WorkspaceStore.OpenAsync(
-				runtime.WorkingDirectory, runtime.GetEnvironmentVariable, string.Empty, RpcWire.DefaultTenantName, runtime.DevUser, cancellationToken);
+				runtime.WorkingDirectory,
+				runtime.GetEnvironmentVariable,
+				string.Empty,
+				ProjectMap.PersonalTenantName,
+				runtime.DevUser,
+				targetLogin,
+				cancellationToken);
 			var accessible = await store.ListAccessibleTenantsAsync(cancellationToken);
 			return accessible.Tenants.Any(candidate => candidate.Slug == name || string.Equals(candidate.Id, name, StringComparison.OrdinalIgnoreCase))
 				? name
-				: throw new ProjectMapException(isHostedLogin
-					? $"Tenant '{name}' is not registered. Your hosted login has no tenant with this slug or ID either."
-					: $"Tenant '{name}' is not registered.");
+				: throw new ProjectMapException(isLocal
+					? $"Tenant '{name}' is not registered."
+					: $"Tenant '{name}' is not registered on login '{targetLogin}'. Your hosted login has no tenant with this slug or ID either.");
 		}
-		catch (RpcException exception) when (!isHostedLogin && exception.Code == RpcWire.MethodNotFoundCode)
+		catch (RpcException exception) when (isLocal && exception.Code == RpcWire.MethodNotFoundCode)
 		{
 			// Fake or non-control-database test hosts without HostedTenantRpc.
 			return name;
 		}
 	}
 
-	protected static ProjectView View(ProjectMap map, string project)
+	protected static string ValidateProjectName(string projectName)
+	{
+		var trimmed = projectName.Trim();
+		if (trimmed.Length == 0 || trimmed.StartsWith('-'))
+		{
+			throw new CommandInputException("Project name must not be empty or start with '-'.");
+		}
+
+		return trimmed;
+	}
+
+	protected static ProjectView View(ProjectMap map, string alias)
 	{
 		var entries = map.LoadEntries();
-		var pair = entries.First(item => string.Equals(item.Key, project, StringComparison.OrdinalIgnoreCase));
+		var pair = entries.First(item => string.Equals(item.Key, alias, StringComparison.OrdinalIgnoreCase));
 		return new ProjectView(
 			pair.Key,
-			pair.Value.Tenant ?? RpcWire.DefaultTenantName,
+			pair.Value.Project,
+			pair.Value.Login,
+			pair.Value.Tenant,
 			pair.Value.Paths.Select(folder => new ProjectFolderView(folder, Directory.Exists(folder))).ToList());
 	}
 
-	protected static string Describe(ProjectView project) =>
-		$"{project.Name} (tenant: {project.Tenant})\n" + string.Join('\n', project.Folders.Select(folder => $"  {folder.Path}{(folder.Exists ? string.Empty : "  (missing)")}"));
+	protected static string Describe(ProjectView project)
+	{
+		var identity = string.Equals(project.Alias, project.Project, StringComparison.OrdinalIgnoreCase)
+			? project.Alias
+			: $"{project.Alias} -> {project.Project}";
+		var header = $"{identity} (login: {project.Login}, tenant: {project.Tenant})";
+		var folders = project.Folders.Count == 0
+			? "  (no folders)"
+			: string.Join('\n', project.Folders.Select(folder => $"  {folder.Path}{(folder.Exists ? string.Empty : "  (missing)")}"));
+		return $"{header}\n{folders}";
+	}
 }
 
 internal sealed class ProjectAddCommand : ProjectMapCommand
@@ -299,36 +393,60 @@ internal sealed class ProjectAddCommand : ProjectMapCommand
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
-		var project = RequirePositional(invocation, "alog project add <project> [folder] [--tenant <name>]");
-		var folder = invocation.Positionals.Count > 1 && invocation.Positionals[1].Length > 0 ? invocation.Positionals[1] : ".";
-		var full = Path.GetFullPath(folder, invocation.Runtime.WorkingDirectory);
-		if (!Directory.Exists(full))
-		{
-			throw new CommandInputException($"The folder {full} does not exist.");
-		}
+		var alias = RequirePositional(invocation, "alog project add <alias> [folder] [--login <login>] [--tenant <slug|personal>] [--project-name <name>]");
+		var full = invocation.Positionals.Count > 1 && invocation.Positionals[1].Length > 0
+			? Path.GetFullPath(invocation.Positionals[1], invocation.Runtime.WorkingDirectory)
+			: null;
 
-		var tenant = Option(invocation, "--tenant");
 		var map = OpenMap(invocation);
-		if (map.OwnerOf(full) is { } owner && !string.Equals(owner, project, StringComparison.OrdinalIgnoreCase))
+		if (full is not null)
 		{
-			throw new CommandInputException($"The folder {ProjectMap.Normalize(full)} already belongs to the project \"{owner}\".");
+			if (!Directory.Exists(full))
+			{
+				throw new CommandInputException($"The folder {full} does not exist.");
+			}
+
+			if (map.IsBlocked(full))
+			{
+				var normalized = ProjectMap.Normalize(full);
+				throw new ProjectMapException($"The folder {normalized} is blocked: it is never a project. Run: alog project unblock \"{normalized}\"");
+			}
+
+			if (map.OwnerOf(full) is { } owner && !string.Equals(owner, alias, StringComparison.OrdinalIgnoreCase))
+			{
+				throw new CommandInputException($"The folder {ProjectMap.Normalize(full)} already belongs to the project \"{owner}\".");
+			}
 		}
 
-		if (tenant is not null)
+		var loginOption = Option(invocation, "--login");
+		var tenantOption = TenantOption(invocation);
+		var projectNameOption = Option(invocation, "--project-name");
+
+		var existing = map.FindByAlias(alias);
+		var targetProject = projectNameOption is null ? existing?.Project ?? alias : ValidateProjectName(projectNameOption);
+		var targetLogin = await ResolveTargetLoginAsync(invocation, loginOption, existing?.Login, cancellationToken);
+		var targetTenant = tenantOption is not null
+			? await RequireBindableTenantAsync(invocation, tenantOption, targetLogin, cancellationToken)
+			: existing?.Tenant ?? ProjectMap.PersonalTenantName;
+
+		if (tenantOption is null && loginOption is not null && !string.Equals(targetTenant, ProjectMap.PersonalTenantName, StringComparison.OrdinalIgnoreCase))
 		{
-			tenant = await RequireBindableTenantAsync(invocation, map, tenant, cancellationToken);
+			targetTenant = await RequireBindableTenantAsync(invocation, targetTenant, targetLogin, cancellationToken);
 		}
 
 		// The project is made on the server first, so the map never names a project that failed to be made. It is the only command that makes one, besides the prompt.
 		bool created;
-		using (var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, project, tenant: tenant))
+		using (var store = await CliStore.OpenAsync(invocation.Runtime, cancellationToken, projectIdentity: targetProject, tenant: targetTenant, login: targetLogin, resolveAlias: false))
 		{
 			created = (await store.CreateProjectAsync(cancellationToken)).Created;
 		}
 
-		map.Add(project, full, tenant, tenantChecked: true);
-		var view = View(map, project);
-		PrintInline(invocation, new ProjectAddOutput("project-add", view, created), $"{(created ? "Made the project and added" : "Added")} {ProjectMap.Normalize(full)} {(created ? "to it" : "to the project")}:\n{Describe(view)}");
+		map.Add(alias, full, targetTenant, tenantChecked: true, project: targetProject, login: targetLogin);
+		var view = View(map, alias);
+		var message = full is not null
+			? $"{(created ? "Made the project and added" : "Added")} {ProjectMap.Normalize(full)} {(created ? "to it" : "to the project")}:\n{Describe(view)}"
+			: $"{(created ? "Made the project and added folderless alias" : "Added folderless alias")} \"{view.Alias}\":\n{Describe(view)}";
+		PrintInline(invocation, new ProjectAddOutput("project-add", view, created), message);
 		return 0;
 	}
 }
@@ -339,20 +457,46 @@ internal sealed class ProjectBindCommand : ProjectMapCommand
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
-		var project = RequirePositional(invocation, "alog project bind <project> --tenant <name>");
-		var tenant = Option(invocation, "--tenant");
-		if (tenant is null)
+		var alias = RequirePositional(invocation, "alog project bind <alias> [--login <login>] [--tenant <slug|personal>] [--project-name <name>]");
+		var loginOption = Option(invocation, "--login");
+		var tenantOption = TenantOption(invocation);
+		var projectNameOption = Option(invocation, "--project-name");
+
+		if (loginOption is null && tenantOption is null && projectNameOption is null)
 		{
-			throw new CommandInputException("Missing required option --tenant <name>. Usage: alog project bind <project> --tenant <name>");
+			throw new CommandInputException(
+				"Provide at least one of --login, --tenant, or --project-name. Usage: alog project bind <alias> [--login <login>] [--tenant <slug|personal>] [--project-name <name>]");
 		}
 
+		var validatedProject = projectNameOption is null ? null : ValidateProjectName(projectNameOption);
 		var map = OpenMap(invocation);
-		map.SetTenant(project, await RequireBindableTenantAsync(invocation, map, tenant, cancellationToken), tenantChecked: true);
-		var view = View(map, project);
+		var existing = map.FindByAlias(alias) ?? throw new ProjectMapException($"The project \"{alias}\" is not in the project map.");
+
+		var targetLogin = loginOption is not null
+			? await ResolveTargetLoginAsync(invocation, loginOption, existing.Login, cancellationToken)
+			: existing.Login;
+
+		string? validatedTenant = null;
+		if (tenantOption is not null)
+		{
+			validatedTenant = await RequireBindableTenantAsync(invocation, tenantOption, targetLogin, cancellationToken);
+		}
+		else if (loginOption is not null && !string.Equals(existing.Tenant, ProjectMap.PersonalTenantName, StringComparison.OrdinalIgnoreCase))
+		{
+			await RequireBindableTenantAsync(invocation, existing.Tenant, targetLogin, cancellationToken);
+		}
+
+		map.Bind(
+			alias,
+			project: validatedProject,
+			login: loginOption is not null ? targetLogin : null,
+			tenant: validatedTenant,
+			tenantChecked: true);
+		var view = View(map, alias);
 		PrintInline(
 			invocation,
 			new ProjectBindOutput("project-bind", view),
-			$"Bound the project \"{view.Name}\" to tenant \"{view.Tenant}\":\n{Describe(view)}");
+			$"Updated project map alias \"{view.Alias}\":\n{Describe(view)}");
 		return 0;
 	}
 }
@@ -439,7 +583,7 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
 	{
 		var project = RequirePositional(invocation, "alog project delete <project> --tenant <name> [--confirm <token>]");
-		var tenant = Option(invocation, "--tenant");
+		var tenant = TenantOption(invocation);
 		if (tenant is null)
 		{
 			throw new CommandInputException("Missing required option --tenant <name>. Usage: alog project delete <project> --tenant <name> [--confirm <token>]");
@@ -460,7 +604,13 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 
 		var runtime = invocation.Runtime;
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-		var route = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: tenant, cancellationToken: cancellationToken);
+		var route = await BackendRouter.ResolveAsync(
+			runtime.GetEnvironmentVariable,
+			folder,
+			savedLogins: runtime.Login is not null ? SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable) : null,
+			tenant: tenant,
+			loginOverride: runtime.Login,
+			cancellationToken: cancellationToken);
 		using var store = new HttpStore(new HttpStoreOptions
 		{
 			BaseUrl = route.BaseUrl,
@@ -507,18 +657,21 @@ internal sealed class ProjectDeleteCommand : ProjectMapCommand
 
 	private static void EnsureNotBoundToTenant(ProjectMap map, string projectName, string tenant)
 	{
-		var entries = map.LoadEntries();
-		if (!entries.TryGetValue(projectName.Trim(), out var entry))
+		var trimmed = projectName.Trim();
+		foreach (var (key, entry) in map.LoadEntries())
 		{
-			return;
-		}
+			if (!string.Equals(key, trimmed, StringComparison.OrdinalIgnoreCase)
+				&& !string.Equals(entry.Project, trimmed, StringComparison.OrdinalIgnoreCase))
+			{
+				continue;
+			}
 
-		var effectiveTenant = entry.Tenant ?? RpcWire.DefaultTenantName;
-		if (string.Equals(effectiveTenant, tenant, StringComparison.OrdinalIgnoreCase))
-		{
-			var key = entries.Keys.First(name => string.Equals(name, projectName.Trim(), StringComparison.OrdinalIgnoreCase));
-			throw new CommandInputException(
-				$"Project \"{key}\" is bound to tenant \"{tenant}\". Rebind it with 'alog project bind \"{key}\" --tenant <other>' or remove it from the project map with 'alog project remove \"{key}\"' first.");
+			var effectiveTenant = entry.Tenant ?? ProjectMap.PersonalTenantName;
+			if (string.Equals(effectiveTenant, tenant, StringComparison.OrdinalIgnoreCase))
+			{
+				throw new CommandInputException(
+					$"Project \"{key}\" is bound to tenant \"{tenant}\". Rebind it with 'alog project bind \"{key}\" --tenant <other>' or remove it from the project map with 'alog project remove \"{key}\"' first.");
+			}
 		}
 	}
 
@@ -575,9 +728,9 @@ internal sealed class ProjectMoveInitiativeCommand : ProjectMapCommand
 		}
 
 		var map = OpenMap(invocation);
-		var tenantOption = Option(invocation, "--tenant");
+		var tenantOption = TenantOption(invocation);
 		var tenant = tenantOption is null
-			? RpcWire.DefaultTenantName
+			? ProjectMap.PersonalTenantName
 			: ProjectMap.EnsureTenantRegistered(tenantOption);
 
 		var createProject = invocation.Parse.GetValue<bool>("--create-project");
@@ -585,7 +738,13 @@ internal sealed class ProjectMoveInitiativeCommand : ProjectMapCommand
 
 		var runtime = invocation.Runtime;
 		var folder = ShipyardLogbookFolder.Resolve(runtime.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-		var route = await BackendRouter.ResolveAsync(runtime.GetEnvironmentVariable, folder, tenant: tenant, cancellationToken: cancellationToken);
+		var route = await BackendRouter.ResolveAsync(
+			runtime.GetEnvironmentVariable,
+			folder,
+			savedLogins: runtime.Login is not null ? SavedLoginRouting.Default(folder, runtime.GetEnvironmentVariable) : null,
+			tenant: tenant,
+			loginOverride: runtime.Login,
+			cancellationToken: cancellationToken);
 		using var store = new HttpStore(new HttpStoreOptions
 		{
 			BaseUrl = route.BaseUrl,

@@ -495,6 +495,24 @@ describe("Tenants / Access panel", () => {
 		expect(bodies("/api/tenants/reenable")).toEqual([{ tenant: "t-team" }]);
 	});
 
+	it("lets a tenant admin edit their own personal tenant display name and slug and updates the URL hash", async () => {
+		server.isInstanceAdmin = false;
+		window.history.replaceState({}, "", "/#tenant=ada");
+		const { view } = await openPanel();
+		await selectTenant(view, "t-ada");
+		await openTab(view, "overview");
+
+		await click(view, "[data-edit-tenant]");
+		await type(view, '[name="editDisplayName"]', "Ada Home");
+		await type(view, '[name="editSlug"]', "ada-home");
+		await find(view, "[data-slug-change-note]");
+		await click(view, "[data-save-tenant]");
+
+		await vi.waitFor(() => expect((view.shadowRoot!.querySelector("[data-feedback]")?.textContent ?? "")).toContain("Tenant updated."));
+		expect(bodies("/api/tenants/update")).toEqual([{ tenant: "t-ada", displayName: "Ada Home", slug: "ada-home" }]);
+		expect(window.location.hash).toContain("tenant=ada-home");
+	});
+
 	it("defines responsive narrow-viewport collapse styles for the master-detail layout", async () => {
 		const { view } = await openPanel();
 		const styles = (view.constructor as typeof TenantsAccessView).styles.cssText;

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using AgentLogbook.Api;
 using AgentLogbook.Api.Auth;
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.LocalApi;
 using AgentLogbook.Core.ShipyardData;
 using Npgsql;
@@ -194,5 +195,81 @@ public class BackendRouterTests
 		await serving;
 
 		await Assert.That(exception!.Message).Contains("HTTP 503");
+	}
+
+	[Test]
+	public async Task Precedence_is_api_url_then_login_override_then_entry_login_then_active_saved_login()
+	{
+		var folder = NewFolder();
+		await using var localServer = await RpcTestServer.StartAsync();
+		Discovery(localServer.Url, Environment.ProcessId).Write(folder);
+
+		var store = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
+		await store.SaveAsync(new RemoteSavedLogin("work", "https://work.example.test", "t-work", "u-1", "Ada", "work-token", "2099-01-01T00:00:00.000Z", null));
+		await store.SaveAsync(new RemoteSavedLogin("active-cloud", "https://active.example.test", "t-active", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
+		var routing = new SavedLoginRouting(store, new SavedLoginTests.FakeEntra());
+
+		// Active saved login is used when neither override nor entry login is set.
+		var fromActive = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing);
+		await Assert.That(fromActive).IsEqualTo(new BackendRoute(new Uri("https://active.example.test"), "active-token", BackendRouteSource.SavedLogin));
+
+		// Entry login beats active saved login (both remote and local).
+		var fromEntryRemote = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, entryLogin: "work");
+		await Assert.That(fromEntryRemote).IsEqualTo(new BackendRoute(new Uri("https://work.example.test"), "work-token", BackendRouteSource.SavedLogin));
+
+		var fromEntryLocal = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, entryLogin: "local");
+		await Assert.That(fromEntryLocal.Source).IsEqualTo(BackendRouteSource.LocalLogin);
+		await Assert.That(fromEntryLocal.BaseUrl).IsEqualTo(new Uri(localServer.Url.GetLeftPart(UriPartial.Authority)));
+
+		// Explicit login override beats entry login (both remote and local).
+		var fromOverrideRemote = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, loginOverride: "active-cloud", entryLogin: "work");
+		await Assert.That(fromOverrideRemote).IsEqualTo(new BackendRoute(new Uri("https://active.example.test"), "active-token", BackendRouteSource.SavedLogin));
+
+		var fromOverrideLocal = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, loginOverride: "local", entryLogin: "work");
+		await Assert.That(fromOverrideLocal.Source).IsEqualTo(BackendRouteSource.LocalLogin);
+
+		// AGENT_LOGBOOK_API_URL beats explicit login override and entry login.
+		var fromEnv = await BackendRouter.ResolveAsync(
+			name => name == BackendRouter.ApiUrlVariable ? "http://127.0.0.1:6123" : null,
+			folder,
+			savedLogins: routing,
+			loginOverride: "work",
+			entryLogin: "active-cloud");
+		await Assert.That(fromEnv).IsEqualTo(new BackendRoute(new Uri("http://127.0.0.1:6123"), null, BackendRouteSource.ProcessOverride));
+	}
+
+	[Test]
+	public async Task Missing_or_expired_named_remote_login_fails_fast_without_fallback_to_local_or_active_login()
+	{
+		var folder = NewFolder();
+		await using var localServer = await RpcTestServer.StartAsync();
+		Discovery(localServer.Url, Environment.ProcessId).Write(folder);
+
+		var store = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
+		await store.SaveAsync(new RemoteSavedLogin("expired-cloud", "https://expired.example.test", "t-exp", "u-1", "Ada", "old-token", "2020-01-01T00:00:00.000Z", null));
+		await store.SaveAsync(new RemoteSavedLogin("active-cloud", "https://active.example.test", "t-active", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
+		var routing = new SavedLoginRouting(store, new SavedLoginTests.FakeEntra());
+
+		var missingEntry = await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, entryLogin: "ghost"))
+			.Throws<SavedLoginException>();
+		await Assert.That(missingEntry!.Message).Contains("ghost").And.Contains("alog auth login");
+
+		var missingOverride = await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, loginOverride: "ghost", entryLogin: "active-cloud"))
+			.Throws<SavedLoginException>();
+		await Assert.That(missingOverride!.Message).Contains("ghost").And.Contains("alog auth login");
+
+		var expiredEntry = await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, entryLogin: "expired-cloud"))
+			.Throws<SavedLoginException>();
+		await Assert.That(expiredEntry!.Message).Contains("expired-cloud").And.Contains("alog auth login");
+	}
+
+	[Test]
+	[Arguments("")]
+	[Arguments("   ")]
+	[Arguments("-work")]
+	public async Task Blank_or_hyphen_login_override_is_rejected(string invalidLogin)
+	{
+		await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, NewFolder(), loginOverride: invalidLogin))
+			.Throws<InvalidBackendRouteException>();
 	}
 }

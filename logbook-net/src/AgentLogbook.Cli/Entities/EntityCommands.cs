@@ -37,6 +37,13 @@ internal abstract class EntityCommand : ICliCommand
 
 	protected static string? Option(CliInvocation invocation, string name) => invocation.Parse.GetValue<string>(name);
 
+	protected static string? TenantOption(CliInvocation invocation, string name = "--tenant")
+	{
+		var value = Option(invocation, name);
+		CliStore.RejectLegacyDefaultTenant(value, name);
+		return value;
+	}
+
 	/// <summary>Prints the result in the chat stream, with no result file. Export, import and the commands that write a record use it: a script reads their output (a new reference, a draft ID, a digest).</summary>
 	protected static void PrintInline(CliInvocation invocation, object json, string text, bool keepNulls = false) =>
 		HumanConsole.Emit(invocation.Runtime.Stdout, invocation.Json, () => CliJson.Serialize(json, invocation.Pretty, keepNulls), () => text);

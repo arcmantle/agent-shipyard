@@ -29,6 +29,14 @@ export type OverviewTabProps = {
 	tenant: MasterTenant;
 	isInstanceAdmin: boolean;
 	busy: boolean;
+	editing: boolean;
+	editDisplayName: string;
+	editSlug: string;
+	onStartEdit: () => void;
+	onCancelEdit: () => void;
+	onEditDisplayNameInput: (event: Event) => void;
+	onEditSlugInput: (event: Event) => void;
+	onSaveEdit: (event: Event) => void;
 	renderArchiveControl: (tenant: MasterTenant) => TemplateResult;
 	onReenable: (event: Event) => void;
 };
@@ -195,9 +203,28 @@ export function renderMasterPane(props: MasterPaneProps) {
 }
 
 export function renderOverviewTab(props: OverviewTabProps) {
-	const { tenant, isInstanceAdmin, busy, renderArchiveControl, onReenable } = props;
+	const {
+		tenant,
+		isInstanceAdmin,
+		busy,
+		editing,
+		editDisplayName,
+		editSlug,
+		onStartEdit,
+		onCancelEdit,
+		onEditDisplayNameInput,
+		onEditSlugInput,
+		onSaveEdit,
+		renderArchiveControl,
+		onReenable
+	} = props;
 	const roleText = tenant.role ? capitalize(tenant.role) : "Not a member (instance admin)";
 	const databaseText = tenant.dedicatedDatabase ?? "Shared data database";
+	const trimmedDisplayName = editDisplayName.trim();
+	const trimmedSlug = editSlug.trim();
+	const slugChanged = trimmedSlug !== tenant.slug;
+	const hasChanges = trimmedDisplayName !== tenant.displayName || slugChanged;
+	const canSave = !busy && hasChanges && trimmedDisplayName.length > 0 && trimmedSlug.length > 0;
 
 	return html`
 	<div
@@ -206,33 +233,114 @@ export function renderOverviewTab(props: OverviewTabProps) {
 		role="tabpanel"
 	>
 		<section class="access-subsection">
-			<h3>Tenant metadata</h3>
-			<dl class="access-meta-grid">
-				<div class="access-meta-item">
-					<dt class="access-meta-term">Display name</dt>
-					<dd class="access-meta-value">${tenant.displayName}</dd>
-				</div>
-				<div class="access-meta-item">
-					<dt class="access-meta-term">Slug</dt>
-					<dd class="access-meta-value">${tenant.slug}</dd>
-				</div>
-				<div class="access-meta-item">
-					<dt class="access-meta-term">Kind</dt>
-					<dd class="access-meta-value">${tenant.displayKind}</dd>
-				</div>
-				<div class="access-meta-item">
-					<dt class="access-meta-term">Status</dt>
-					<dd class="access-meta-value">${capitalize(tenant.status)}</dd>
-				</div>
-				<div class="access-meta-item">
-					<dt class="access-meta-term">Database</dt>
-					<dd class="access-meta-value">${databaseText}</dd>
-				</div>
-				<div class="access-meta-item">
-					<dt class="access-meta-term">Your role</dt>
-					<dd class="access-meta-value">${roleText}</dd>
-				</div>
-			</dl>
+			<div class="access-subsection-header">
+				<h3>Tenant metadata</h3>
+				${when(tenant.canEdit && !editing, () => html`
+				<button
+					class="access-button"
+					data-edit-tenant
+					?disabled=${busy}
+					type="button"
+					@click=${onStartEdit}
+				>
+					Edit
+				</button>
+				`)}
+			</div>
+			${when(
+				editing,
+				() => html`
+				<form
+					class="access-edit-form"
+					data-edit-tenant-form
+					@submit=${onSaveEdit}
+				>
+					<div class="access-edit-fields">
+						<label class="access-field">
+							<span class="access-field-label">Display name</span>
+							<input
+								aria-label="Display name"
+								class="access-input"
+								?disabled=${busy}
+								name="editDisplayName"
+								required
+								type="text"
+								.value=${editDisplayName}
+								@input=${onEditDisplayNameInput}
+							/>
+						</label>
+						<label class="access-field">
+							<span class="access-field-label">Slug</span>
+							<input
+								aria-label="Slug"
+								class="access-input"
+								?disabled=${busy}
+								name="editSlug"
+								required
+								type="text"
+								.value=${editSlug}
+								@input=${onEditSlugInput}
+							/>
+						</label>
+					</div>
+					${when(slugChanged, () => html`
+					<p
+						class="access-note"
+						data-slug-change-note
+					>
+						Changing the slug updates tenant URLs. Update any saved links or CLI bindings that use the old slug.
+					</p>
+					`)}
+					<div class="access-actions">
+						<button
+							class="access-button primary"
+							data-save-tenant
+							?disabled=${!canSave}
+							type="submit"
+						>
+							Save
+						</button>
+						<button
+							class="access-button"
+							data-cancel-edit-tenant
+							?disabled=${busy}
+							type="button"
+							@click=${onCancelEdit}
+						>
+							Cancel
+						</button>
+					</div>
+				</form>
+				`,
+				() => html`
+				<dl class="access-meta-grid">
+					<div class="access-meta-item">
+						<dt class="access-meta-term">Display name</dt>
+						<dd class="access-meta-value">${tenant.displayName}</dd>
+					</div>
+					<div class="access-meta-item">
+						<dt class="access-meta-term">Slug</dt>
+						<dd class="access-meta-value">${tenant.slug}</dd>
+					</div>
+					<div class="access-meta-item">
+						<dt class="access-meta-term">Kind</dt>
+						<dd class="access-meta-value">${tenant.displayKind}</dd>
+					</div>
+					<div class="access-meta-item">
+						<dt class="access-meta-term">Status</dt>
+						<dd class="access-meta-value">${capitalize(tenant.status)}</dd>
+					</div>
+					<div class="access-meta-item">
+						<dt class="access-meta-term">Database</dt>
+						<dd class="access-meta-value">${databaseText}</dd>
+					</div>
+					<div class="access-meta-item">
+						<dt class="access-meta-term">Your role</dt>
+						<dd class="access-meta-value">${roleText}</dd>
+					</div>
+				</dl>
+				`
+			)}
 		</section>
 		${when(tenant.canArchive, () => html`
 		<section

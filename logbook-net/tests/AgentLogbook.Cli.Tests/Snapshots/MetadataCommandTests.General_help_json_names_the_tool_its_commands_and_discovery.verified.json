@@ -15,6 +15,10 @@
       "description": "Act as this local dev user on a local login. Refused on remote Entra logins."
     },
     {
+      "name": "--login \u003Cname\u003E",
+      "description": "Use this saved login (\u0027local\u0027 or a saved login name) for this command instead of the project entry or active saved login."
+    },
+    {
       "name": "--help, -h",
       "description": "Show help for the whole CLI or the selected command."
     }
@@ -36,9 +40,9 @@
     },
     {
       "name": "current-tenant",
-      "summary": "Show which tenant the CLI would use from the current workspace.",
+      "summary": "Show which login, tenant, and project coordinates the CLI would use from the current workspace.",
       "usage": [
-        "alog current-tenant [--tenant \u003Cname\u003E]"
+        "alog current-tenant [--tenant \u003Cslug|personal\u003E]"
       ]
     },
     {
@@ -74,6 +78,13 @@
       "summary": "Re-enable an archived tenant.",
       "usage": [
         "alog tenant reenable \u003Ctenant\u003E"
+      ]
+    },
+    {
+      "name": "tenant update",
+      "summary": "Update the slug or display name of a tenant.",
+      "usage": [
+        "alog tenant update \u003Ctenant\u003E [--slug \u003Cslug\u003E] [--name \u003Cdisplay name\u003E]"
       ]
     },
     {
@@ -122,21 +133,21 @@
     },
     {
       "name": "project add",
-      "summary": "Add a folder to a project in the project map. A new name makes a new project entry.",
+      "summary": "Add a project map alias entry with optional folder, login, tenant, and target project identity.",
       "usage": [
-        "alog project add \u003Cproject\u003E [folder] [--tenant \u003Cname\u003E]"
+        "alog project add \u003Calias\u003E [folder] [--login \u003Clogin\u003E] [--tenant \u003Cslug|personal\u003E] [--project-name \u003Cname\u003E]"
       ]
     },
     {
       "name": "project bind",
-      "summary": "Bind an existing project in the project map to a local or hosted tenant.",
+      "summary": "Update login, tenant, or target project identity on an existing project map alias.",
       "usage": [
-        "alog project bind \u003Cproject\u003E --tenant \u003Cname\u003E"
+        "alog project bind \u003Calias\u003E [--login \u003Clogin\u003E] [--tenant \u003Cslug|personal\u003E] [--project-name \u003Cname\u003E]"
       ]
     },
     {
       "name": "project list",
-      "summary": "List the projects of the project map and their folders.",
+      "summary": "List the project map aliases, their coordinates, and their folders.",
       "usage": [
         "alog project list"
       ]

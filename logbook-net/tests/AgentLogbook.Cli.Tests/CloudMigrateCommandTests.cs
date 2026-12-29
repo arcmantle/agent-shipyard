@@ -184,19 +184,24 @@ public class CloudMigrateCommandTests
 		private readonly FakeCredentialTools tools = new();
 		private readonly string home = Directory.CreateTempSubdirectory("cloud-migrate-").FullName;
 		private readonly string? localUrl;
+		private readonly string? projectIdentity;
 
 		/// <summary>Without a local URL, the process has no override, so every command goes to the saved remote login.</summary>
-		public Session(string? localUrl) => this.localUrl = localUrl;
+		public Session(string? localUrl, string? projectIdentity = "test-project")
+		{
+			this.localUrl = localUrl;
+			this.projectIdentity = projectIdentity;
+		}
 
 		/// <summary>The home folder, which is also the working folder of <see cref="Run"/>.</summary>
 		public string Home => home;
 
-		public async Task SaveRemoteLoginAsync(string serviceUrl)
+		public async Task SaveRemoteLoginAsync(string serviceUrl, string name = "work")
 		{
 			var environment = Environment;
 			var folder = ShipyardLogbookFolder.Resolve(environment, home);
 			var store = new SavedLoginStore(folder, new OsCredentialStore(environment));
-			await store.SaveAsync(new RemoteSavedLogin("work", serviceUrl, "tenant-7", "user-7", "Ada", Token, "2099-01-01T00:00:00.000Z", null));
+			await store.SaveAsync(new RemoteSavedLogin(name, serviceUrl, "tenant-7", "user-7", "Ada", Token, "2099-01-01T00:00:00.000Z", null));
 		}
 
 		private string? Environment(string name) => name switch
@@ -204,7 +209,7 @@ public class CloudMigrateCommandTests
 			ShipyardLogbookFolder.HomeVariable => home,
 			OsCredentialStore.ToolFolderVariable => tools.BinFolder,
 			BackendRouter.ApiUrlVariable => localUrl,
-			"AGENT_SHIPYARD_PROJECT_IDENTITY" => "test-project",
+			"AGENT_SHIPYARD_PROJECT_IDENTITY" => projectIdentity,
 			_ => null,
 		};
 
@@ -534,6 +539,60 @@ public class CloudMigrateCommandTests
 			await Assert.That(stderr.ToString()).IsEqualTo("Checking the saved login\nReading the data of the local tenant\nCounting the local records\nChecking the cloud service\nSending the data to the cloud\n");
 			await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
 			await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task Migrate_resolves_bound_tenant_by_alias_and_omits_header_for_personal_entry()
+	{
+		RequireFakeTools();
+		using var local = Local();
+		using var cloud = Cloud(LocalCounts);
+		using var tools = new FakeCredentialTools();
+		var root = Directory.CreateTempSubdirectory("cloud-migrate-alias-").FullName;
+		var home = Path.Combine(root, "home");
+		var workFolder = Path.Combine(root, "work-repo");
+		var personalFolder = Path.Combine(root, "personal-repo");
+		Directory.CreateDirectory(home);
+		Directory.CreateDirectory(workFolder);
+		Directory.CreateDirectory(personalFolder);
+
+		Func<string, string?> env = name => name switch
+		{
+			ShipyardLogbookFolder.HomeVariable => home,
+			OsCredentialStore.ToolFolderVariable => tools.BinFolder,
+			BackendRouter.ApiUrlVariable => local.Url,
+			_ => null,
+		};
+
+		try
+		{
+			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
+			var map = new AgentLogbook.Core.ProjectIdentity.ProjectMap(folder);
+			map.Add("shared-project", null, tenant: "other");
+			map.Add("work-alias", workFolder, tenant: "work", project: "shared-project");
+			map.Add("personal-alias", personalFolder, tenant: AgentLogbook.Core.ProjectIdentity.ProjectMap.PersonalTenantName, project: "shared-project");
+			var loginStore = new SavedLoginStore(folder, new OsCredentialStore(env));
+			await loginStore.SaveAsync(new RemoteSavedLogin("work", cloud.Url, "tenant-7", "user-7", "Ada", Token, "2099-01-01T00:00:00.000Z", null));
+
+			var workStdout = new StringWriter();
+			var workStderr = new StringWriter();
+			var workExit = CliApp.Run(["cloud", "migrate", "--json"], workStdout, workStderr, workFolder, env);
+
+			await Assert.That(workExit).IsEqualTo(0);
+			await Assert.That(local.Calls.All(call => call.Tenant == "work")).IsTrue();
+
+			var callsBeforePersonal = local.Calls.Count;
+			var personalStdout = new StringWriter();
+			var personalStderr = new StringWriter();
+			var personalExit = CliApp.Run(["cloud", "migrate", "--json"], personalStdout, personalStderr, personalFolder, env);
+
+			await Assert.That(personalExit).IsEqualTo(0);
+			await Assert.That(local.Calls.Skip(callsBeforePersonal).All(call => call.Tenant is null)).IsTrue();
 		}
 		finally
 		{

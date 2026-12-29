@@ -1,10 +1,14 @@
 using System.Text.Json.Nodes;
 using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Cli.Tests.Serve;
+using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.Entities;
+using AgentLogbook.Core.ProjectIdentity;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Mcp;
 using AgentLogbook.Storage;
+using AgentLogbook.Testing;
 
 namespace AgentLogbook.Cli.Tests.Mcp;
 
@@ -82,6 +86,7 @@ public class McpServerTests
 
 		var runCodeRead = tools.Single(tool => tool!["name"]!.GetValue<string>() == "run_code_read")!;
 		await Assert.That(runCodeRead["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(runCodeRead["description"]!.GetValue<string>()).Contains("registered project map alias or folder path");
 		var runReadProps = runCodeRead["inputSchema"]!["properties"]!.AsObject();
 		await Assert.That(runReadProps.ContainsKey("project")).IsTrue();
 		await Assert.That(runReadProps.ContainsKey("code")).IsTrue();
@@ -91,6 +96,7 @@ public class McpServerTests
 
 		var runCodeWrite = tools.Single(tool => tool!["name"]!.GetValue<string>() == "run_code_write")!;
 		await Assert.That(runCodeWrite["annotations"]!["readOnlyHint"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(runCodeWrite["description"]!.GetValue<string>()).Contains("registered project map alias or folder path");
 		var runWriteProps = runCodeWrite["inputSchema"]!["properties"]!.AsObject();
 		await Assert.That(runWriteProps.ContainsKey("project")).IsTrue();
 		await Assert.That(runWriteProps.ContainsKey("code")).IsTrue();
@@ -326,7 +332,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_project_argument_names_the_project_without_the_map()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("not-in-a-map"), null, ["--no-code-mode", "--project", "Chosen Project"]);
+		await using var mcp = McpProcess.Start(NewWorkspace("not-in-a-map"), ServeProcess.NewShipyardHome(), ["--no-code-mode", "--project", "Chosen Project"]);
 		await mcp.InitializeAsync();
 
 		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
@@ -337,7 +343,7 @@ public class McpServerTests
 	[Test]
 	public async Task The_project_identity_argument_replaces_the_identity_of_the_workspace()
 	{
-		await using var mcp = McpProcess.Start(NewWorkspace("ignored-name"), null, ["--no-code-mode", "--project-identity", "Chosen Identity"]);
+		await using var mcp = McpProcess.Start(NewWorkspace("ignored-name"), ServeProcess.NewShipyardHome(), ["--no-code-mode", "--project-identity", "Chosen Identity"]);
 		await mcp.InitializeAsync();
 
 		var identity = Text(await mcp.CallToolAsync("project_identity", new JsonObject()));
@@ -1217,5 +1223,172 @@ public class McpServerTests
 		await Assert.That(items[3]!["ok"]!.GetValue<bool>()).IsFalse();
 		await Assert.That(items[3]!["error"]!.GetValue<string>()).Contains("ORUN_MISSING");
 		await Assert.That(empty["isError"]!.GetValue<bool>()).IsTrue();
+	}
+
+	[Test]
+	public async Task Code_mode_routes_alias_keys_folderless_aliases_and_folder_paths_across_different_logins_and_tenants_in_one_session()
+	{
+		if (!FakeCredentialTools.IsSupported)
+		{
+			return;
+		}
+
+		var localIssue = Fixtures.Record("issue", "Local Issue", status: "todo", serial: 1);
+		var localUpdated = localIssue with { Status = "in-progress", Revision = 2 };
+		var localStores = StoresWith(localIssue);
+		localStores.EntityScript.On(nameof(IEntityStore.UpdateStatusAsync), _ => new StatusUpdateResult(localUpdated.ToSummary(), "todo"));
+		var localControl = new FakeControlStore();
+
+		var cloudIssue = Fixtures.Record("issue", "Cloud Issue", status: "todo", serial: 2);
+		var cloudUpdated = cloudIssue with { Status = "done", Revision = 2 };
+		var cloudStores = StoresWith(cloudIssue);
+		cloudStores.EntityScript.On(nameof(IEntityStore.UpdateStatusAsync), _ => new StatusUpdateResult(cloudUpdated.ToSummary(), "todo"));
+		var cloudControl = new FakeControlStore();
+		var teamTenant = cloudControl.AddSharedTenant("team");
+
+		var home = Directory.CreateTempSubdirectory("logbook-mcp-multi-home-").FullName;
+		var localFolder = NewWorkspace("multi-local");
+		var cloudFolder = NewWorkspace("multi-cloud");
+		var sessionFolder = NewWorkspace("multi-session");
+
+		using var credentials = new FakeCredentialTools();
+		await using var localHost = await FakeLocalHost.StartAsync(localStores, home, controlStore: localControl);
+		await using var cloudHost = await FakeLocalHost.StartAsync(cloudStores, controlStore: cloudControl);
+
+		Func<string, string?> env = name => name switch
+		{
+			ShipyardLogbookFolder.HomeVariable => home,
+			OsCredentialStore.ToolFolderVariable => credentials.BinFolder,
+			_ => null,
+		};
+		var folder = ShipyardLogbookFolder.Resolve(env, home);
+		var logins = new SavedLoginStore(folder, new OsCredentialStore(env));
+		// Saving "cloud" makes it the global active saved login, proving entry login "local" beats global alog auth switch.
+		await logins.SaveAsync(new RemoteSavedLogin(
+			"cloud",
+			cloudHost.Url,
+			"entra-tenant-1",
+			"user-1",
+			"Ada",
+			"fake-cloud-token",
+			"2099-01-01T00:00:00.000Z",
+			null));
+
+		var map = new ProjectMap(folder);
+		map.Add("app-local", localFolder, tenant: ProjectMap.PersonalTenantName, tenantChecked: true, project: "shared-app", login: ProjectMap.LocalLoginName);
+		map.Add("app-cloud", path: null, tenant: "team", tenantChecked: true, project: "shared-app", login: "cloud");
+		map.Add("app-cloud-folder", cloudFolder, tenant: "team", tenantChecked: true, project: "shared-app", login: "cloud");
+		map.Add("app-missing-login", path: null, tenant: ProjectMap.PersonalTenantName, tenantChecked: true, project: "shared-app", login: "ghost");
+
+		await using var mcp = McpProcess.Start(
+			sessionFolder,
+			home,
+			["--code-mode"],
+			environment: (OsCredentialStore.ToolFolderVariable, credentials.BinFolder));
+		await mcp.InitializeAsync();
+
+		// 1. Alias bound to local login + personal tenant (must beat active saved login "cloud").
+		var localReadScript = $$"""
+			const [id, shown] = await Promise.all([
+				logbook.entities.projectIdentity(),
+				logbook.entities.show({ reference: "{{localIssue.Reference}}" }),
+			]);
+			return { project: id.projectIdentity, title: shown.entity.title };
+			""";
+		var localRead = Text(await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "app-local", ["code"] = localReadScript }));
+		await Assert.That(localRead["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(localRead["value"]!["project"]!.GetValue<string>()).IsEqualTo("shared-app");
+		await Assert.That(localRead["value"]!["title"]!.GetValue<string>()).IsEqualTo("Local Issue");
+
+		// 2. Folderless alias bound to cloud login + "team" tenant in the same session.
+		var cloudReadScript = $$"""
+			const [id, shown] = await Promise.all([
+				logbook.entities.projectIdentity(),
+				logbook.entities.show({ reference: "{{cloudIssue.Reference}}" }),
+			]);
+			return { project: id.projectIdentity, title: shown.entity.title };
+			""";
+		var cloudRead = Text(await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "app-cloud", ["code"] = cloudReadScript }));
+		await Assert.That(cloudRead["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(cloudRead["value"]!["project"]!.GetValue<string>()).IsEqualTo("shared-app");
+		await Assert.That(cloudRead["value"]!["title"]!.GetValue<string>()).IsEqualTo("Cloud Issue");
+
+		// 3. Writes to both aliases in the same session route to their own login, tenant, and target project identity.
+		var cloudWrite = Text(await mcp.CallToolAsync("run_code_write", new JsonObject
+		{
+			["project"] = "app-cloud",
+			["code"] = $$"""return (await logbook.entities.status({ entityId: "{{cloudIssue.Reference}}", status: "done" })).entity.status;""",
+		}));
+		var localWrite = Text(await mcp.CallToolAsync("run_code_write", new JsonObject
+		{
+			["project"] = "app-local",
+			["code"] = $$"""return (await logbook.entities.status({ entityId: "{{localIssue.Reference}}", status: "in-progress" })).entity.status;""",
+		}));
+		await Assert.That(cloudWrite["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(cloudWrite["value"]!.GetValue<string>()).IsEqualTo("done");
+		await Assert.That(localWrite["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(localWrite["value"]!.GetValue<string>()).IsEqualTo("in-progress");
+
+		// 4. Folder path resolves to the folder entry's alias, login, tenant, and target project identity.
+		var folderRead = Text(await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = cloudFolder,
+			["code"] = $$"""return (await logbook.entities.show({ reference: "{{cloudIssue.Reference}}" })).entity.title;""",
+		}));
+		await Assert.That(folderRead["ok"]!.GetValue<bool>()).IsTrue();
+		await Assert.That(folderRead["value"]!.GetValue<string>()).IsEqualTo("Cloud Issue");
+
+		// 5. Missing remote login fails fast with zero fallback to local or active saved login.
+		var missingRaw = await mcp.CallToolAsync("run_code_read", new JsonObject
+		{
+			["project"] = "app-missing-login",
+			["code"] = $$"""return await logbook.entities.show({ reference: "{{localIssue.Reference}}" });""",
+		});
+		await Assert.That(missingRaw["isError"]!.GetValue<bool>()).IsTrue();
+		var missingPayload = Text(missingRaw);
+		await Assert.That(missingPayload["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(missingPayload["error"]!["message"]!.GetValue<string>()).Contains("ghost").And.Contains("alog auth login");
+
+		// Verify exact routing coordinates on both hosts.
+		var localCalls = localStores.EntityScript.CallsOf(nameof(IEntityStore.GetDetailsAsync));
+		var cloudCalls = cloudStores.EntityScript.CallsOf(nameof(IEntityStore.GetDetailsAsync));
+		await Assert.That(localCalls.Count).IsEqualTo(2);
+		await Assert.That(localCalls.All(args => (string?)args[0] == localControl.PersonalTenant!.Id.ToString("D") && (string?)args[1] == "shared-app")).IsTrue();
+		await Assert.That(cloudCalls.Count).IsEqualTo(3);
+		await Assert.That(cloudCalls.All(args => (string?)args[0] == teamTenant.Id.ToString("D") && (string?)args[1] == "shared-app")).IsTrue();
+	}
+
+	[Test]
+	public async Task Code_mode_invalid_project_diagnostics_list_alias_target_project_login_tenant_and_folders()
+	{
+		var home = Directory.CreateTempSubdirectory("logbook-mcp-diag-home-").FullName;
+		var alphaDir = NewWorkspace("diag-alpha");
+		var betaDir1 = NewWorkspace("diag-beta-1");
+		var betaDir2 = NewWorkspace("diag-beta-2");
+
+		var map = ProjectIdentityResolver.OpenMap(name => name == ShipyardLogbookFolder.HomeVariable ? home : null);
+		map.Add("alpha", alphaDir, tenant: ProjectMap.PersonalTenantName, tenantChecked: true, project: "alpha", login: ProjectMap.LocalLoginName);
+		map.Add("alpha-cloud", path: null, tenant: "team", tenantChecked: true, project: "alpha", login: "cloud");
+		map.Add("beta", betaDir1, tenant: "acme", tenantChecked: true, project: "beta-tracker", login: "work-login");
+		map.Add("beta", betaDir2, tenantChecked: true);
+
+		await using var mcp = McpProcess.Start(NewWorkspace("diag-session"), home, ["--code-mode"]);
+		await mcp.InitializeAsync();
+
+		var raw = await mcp.CallToolAsync("run_code_read", new JsonObject { ["project"] = "no-such-alias", ["code"] = "return 1;" });
+		await Assert.That(raw["isError"]!.GetValue<bool>()).IsTrue();
+		var payload = Text(raw);
+		await Assert.That(payload["ok"]!.GetValue<bool>()).IsFalse();
+		await Assert.That(payload["error"]!["code"]!.GetValue<string>()).IsEqualTo("invalid_project");
+
+		var message = payload["error"]!["message"]!.GetValue<string>();
+		var normalizedAlpha = ProjectMap.Normalize(alphaDir);
+		var normalizedBeta1 = ProjectMap.Normalize(betaDir1);
+		var normalizedBeta2 = ProjectMap.Normalize(betaDir2);
+
+		await Assert.That(message).Contains($"alpha (login: local, tenant: personal, folders: {normalizedAlpha})");
+		await Assert.That(message).DoesNotContain("alpha -> alpha");
+		await Assert.That(message).Contains("alpha-cloud -> alpha (login: cloud, tenant: team, folders: none)");
+		await Assert.That(message).Contains($"beta -> beta-tracker (login: work-login, tenant: acme, folders: {normalizedBeta1}, {normalizedBeta2})");
 	}
 }

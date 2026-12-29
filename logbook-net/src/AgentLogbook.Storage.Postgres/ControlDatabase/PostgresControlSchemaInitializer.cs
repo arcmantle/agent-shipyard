@@ -61,7 +61,7 @@ public static class PostgresControlSchemaInitializer
 	internal static readonly IReadOnlyList<(string Table, string[] UpdateColumns, bool Delete)> RuntimeAccess =
 	[
 		("control_users", ["display_name", "email", "upn", "updated_at"], false),
-		("control_tenants", ["status", "updated_at"], false),
+		("control_tenants", ["slug", "display_name", "status", "updated_at"], false),
 		("control_tenant_memberships", ["role", "updated_at"], true),
 		("control_tenant_preassignments", ["role", "updated_at"], true),
 	];

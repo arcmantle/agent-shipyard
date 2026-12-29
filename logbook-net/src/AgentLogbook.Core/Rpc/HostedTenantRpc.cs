@@ -31,6 +31,9 @@ public static class HostedTenantRpc
 	/// <summary>Instance admin.</summary>
 	public const string ReenableMethod = "reenableTenant";
 
+	/// <summary>Instance admin, or admin of the target active tenant.</summary>
+	public const string UpdateMethod = "updateTenant";
+
 	/// <summary>Every user who has signed in. Admin of the target tenant.</summary>
 	public const string ListKnownUsersMethod = "listKnownUsers";
 
@@ -83,6 +86,12 @@ public sealed record RegisterDedicatedTenantRequest(
 /// </summary>
 public sealed record TenantTargetRequest(
 	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tenant = null);
+
+/// <summary>Wire request for <see cref="HostedTenantRpc.UpdateMethod"/>. Without a tenant it acts on the tenant of the request.</summary>
+public sealed record UpdateTenantRequest(
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tenant = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Slug = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DisplayName = null);
 
 /// <summary>Wire request for <see cref="HostedTenantRpc.AddMemberMethod"/>. Without a tenant it acts on the tenant of the request.</summary>
 public sealed record AddTenantMemberRequest(

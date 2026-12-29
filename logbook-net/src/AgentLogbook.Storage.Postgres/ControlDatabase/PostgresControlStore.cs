@@ -240,6 +240,66 @@ public sealed partial class PostgresControlStore : IControlStore
 	public Task<ControlTenant> ReenableTenantAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
 		SetStatusAsync(tenantId, TenantStatus.Active, cancellationToken);
 
+	public async Task<ControlTenant> UpdateTenantAsync(
+		Guid actingUserId,
+		Guid tenantId,
+		string? slug,
+		string? displayName,
+		bool actingIsInstanceAdmin = false,
+		CancellationToken cancellationToken = default)
+	{
+		var nextSlug = slug?.Trim();
+		var nextDisplayName = displayName?.Trim();
+		if (nextSlug is null && nextDisplayName is null)
+		{
+			throw new ControlStoreException("Provide a slug or a display name to update.");
+		}
+
+		if (nextSlug is not null && !TenantSlug.IsValid(nextSlug))
+		{
+			throw new ControlStoreException(
+				$"The tenant slug '{nextSlug}' is not valid. Use lowercase letters, digits and hyphens, at most {TenantSlug.MaxLength} characters, starting with a letter or digit.");
+		}
+
+		if (nextDisplayName is not null && nextDisplayName.Length == 0)
+		{
+			throw new ControlStoreException("A tenant needs a display name.");
+		}
+
+		try
+		{
+			return await RunAsync(async (connection, transaction) =>
+			{
+				if (actingIsInstanceAdmin)
+				{
+					_ = await LockTenantAsync(connection, transaction, tenantId, cancellationToken)
+						?? throw new ControlStoreException($"Tenant '{tenantId}' does not exist.");
+				}
+				else
+				{
+					_ = await LockTenantOfAdminAsync(connection, transaction, tenantId, actingUserId, actingIsInstanceAdmin: false, cancellationToken);
+				}
+
+				var row = await connection.QuerySingleAsync<TenantRow>(Command(
+					$"""
+					UPDATE control_tenants AS t
+					SET slug = COALESCE(@slug, t.slug),
+						display_name = COALESCE(@displayName, t.display_name),
+						updated_at = now()
+					WHERE t.id = @tenantId
+					RETURNING {TenantColumns}
+					""",
+					new { tenantId, slug = nextSlug, displayName = nextDisplayName },
+					transaction, cancellationToken));
+				return row.ToTenant();
+			}, cancellationToken);
+		}
+		catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+		{
+			throw new ControlStoreException($"A tenant with the slug '{nextSlug}' already exists.");
+		}
+	}
+
 	private Task<ControlTenant> SetStatusAsync(Guid tenantId, TenantStatus status, CancellationToken cancellationToken) =>
 		RunAsync(async (connection, transaction) =>
 		{

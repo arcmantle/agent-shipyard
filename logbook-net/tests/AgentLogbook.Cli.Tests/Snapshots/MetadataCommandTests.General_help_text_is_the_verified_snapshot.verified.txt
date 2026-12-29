@@ -5,21 +5,22 @@ Structured workflow CLI for shared context, initiatives, PRDs, user stories, ADR
 Commands:
   sql                           Run a read-only SQL query against the active local PostgreSQL database.
   init                          Initialize the local data store.
-  current-tenant                Show which tenant the CLI would use from the current workspace.
+  current-tenant                Show which login, tenant, and project coordinates the CLI would use from the current workspace.
   tenant list                   List your tenants, or every tenant of the instance with --all.
   tenant create                 Create a shared tenant in the shared data database.
   tenant register               Register a tenant on a dedicated database that an operator created.
   tenant archive                Archive a tenant. It blocks all access and keeps the data.
   tenant reenable               Re-enable an archived tenant.
+  tenant update                 Update the slug or display name of a tenant.
   tenant copy                   Copy a project, or a whole tenant, from one local tenant to another.
   member list                   List the members and pre-assignments of a tenant.
   member add                    Add a user to a tenant. A user who has not signed in yet is pre-assigned.
   member role                   Change the role of a member of a tenant.
   member remove                 Remove a member or a pre-assignment from a tenant.
   user list                     List the users who have signed in to the service.
-  project add                   Add a folder to a project in the project map. A new name makes a new project entry.
-  project bind                  Bind an existing project in the project map to a local or hosted tenant.
-  project list                  List the projects of the project map and their folders.
+  project add                   Add a project map alias entry with optional folder, login, tenant, and target project identity.
+  project bind                  Update login, tenant, or target project identity on an existing project map alias.
+  project list                  List the project map aliases, their coordinates, and their folders.
   project remove                Remove a folder from a project, or a whole project, from the project map.
   project delete                Delete all records of one project from one local tenant database in two steps.
   project move-initiative       Move one or more initiatives and their full subtrees to another project.
@@ -71,6 +72,7 @@ Global options:
   --json             Print machine-readable JSON.
   --pretty           Pretty-print JSON when used with --json.
   --as-user <name>   Act as this local dev user on a local login. Refused on remote Entra logins.
+  --login <name>     Use this saved login ('local' or a saved login name) for this command instead of the project entry or active saved login.
   --help, -h         Show help for the whole CLI or the selected command.
 
 Discovery:

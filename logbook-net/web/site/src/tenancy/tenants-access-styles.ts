@@ -220,6 +220,33 @@ h3 {
 .access-subsection.danger-zone {
 	border-color: color-mix(in srgb, var(--danger) 45%, var(--border-muted));
 }
+.access-subsection-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+.access-edit-form {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.access-edit-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 12px;
+}
+.access-field {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	min-width: 0;
+}
+.access-field-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--muted);
+}
 .access-meta-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

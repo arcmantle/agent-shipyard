@@ -48,8 +48,10 @@ internal sealed class McpProcess : IAsyncDisposable
 	/// Starts the process in <paramref name="workspace"/>. <paramref name="answerServerRequest"/> answers the requests that the server sends to the host,
 	/// by method name (for example <c>roots/list</c>); it returns the <c>result</c>.
 	/// </summary>
-	internal static McpProcess Start(string workspace, string? shipyardHome, string[] arguments, Func<string, JsonNode?>? answerServerRequest = null, string? apiUrl = null, params (string Name, string Value)[] environment)
+	internal static McpProcess Start(string workspace, string shipyardHome, string[] arguments, Func<string, JsonNode?>? answerServerRequest = null, string? apiUrl = null, params (string Name, string Value)[] environment)
 	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(shipyardHome);
+
 		var info = FakeTool.StartInfo(["--mcp", .. arguments]);
 		info.RedirectStandardInput = true;
 		info.RedirectStandardOutput = true;
@@ -62,15 +64,12 @@ internal sealed class McpProcess : IAsyncDisposable
 		}
 
 		// A test that writes a project map in its Shipyard home tests the map. Every other test gets one project through the environment.
-		if (shipyardHome is null || !File.Exists(System.IO.Path.Combine(shipyardHome, "logbook", ShipyardLogbookFolder.ProjectMapFileName)))
+		if (!File.Exists(System.IO.Path.Combine(shipyardHome, "logbook", ShipyardLogbookFolder.ProjectMapFileName)))
 		{
 			info.Environment["AGENT_SHIPYARD_PROJECT_IDENTITY"] = "test-project";
 		}
 
-		if (shipyardHome is not null)
-		{
-			info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;
-		}
+		info.Environment[ShipyardLogbookFolder.HomeVariable] = shipyardHome;
 
 		if (apiUrl is not null)
 		{

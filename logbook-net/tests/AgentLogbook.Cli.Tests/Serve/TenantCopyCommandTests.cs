@@ -228,7 +228,7 @@ public class TenantCopyCommandTests
 			await Assert.That(cleanDoc.GetProperty("source").GetProperty("instructionOverrides").GetInt32()).IsEqualTo(0);
 			await Assert.That(cleanDoc.GetProperty("conflicts").GetArrayLength()).IsEqualTo(0);
 			await Assert.That(server.Copied).IsEmpty();
-			await Assert.That(map.TenantOf(projectTitle)).IsEqualTo("default");
+			await Assert.That(map.TenantOf(projectTitle)).IsEqualTo("personal");
 
 			// Conflicting dry run: reports the conflict and still writes nothing.
 			var conflict = Run(repo, env, "tenant", "copy", projectTitle, "--from", "default", "--to", "existing", "--dry-run", "--json");
@@ -358,7 +358,7 @@ public class TenantCopyCommandTests
 			var result = Run(repo, env, "tenant", "copy", projectTitle, "--from", "default", "--to", "work", "--bind");
 			await Assert.That(result.Exit).IsEqualTo(1);
 			await Assert.That(result.Out).Contains("Counts differ for: entities.");
-			await Assert.That(map.TenantOf(projectTitle)).IsEqualTo("default");
+			await Assert.That(map.TenantOf(projectTitle)).IsEqualTo("personal");
 		}
 		finally
 		{
@@ -426,7 +426,7 @@ public class TenantCopyCommandTests
 			await Assert.That(doc.GetProperty("boundProjects")[0].GetString()).IsEqualTo(projectTitle);
 			await Assert.That(map.TenantOf(projectTitle)).IsEqualTo("work");
 			await Assert.That(map.TenantOf("OtherTenantProject")).IsEqualTo("other");
-			await Assert.That(map.TenantOf("UnmatchedDefaultProject")).IsEqualTo("default");
+			await Assert.That(map.TenantOf("UnmatchedDefaultProject")).IsEqualTo("personal");
 		}
 		finally
 		{

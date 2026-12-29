@@ -4,16 +4,23 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Core.ProjectIdentity;
 
-/// <summary>The paths and optional tenant binding of one project in the map file.</summary>
+/// <summary>The explicit tracker project identity, login, tenant, and local folders of one alias in the map file.</summary>
 public sealed record ProjectMapEntry(
-	List<string> Paths,
-	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tenant = null);
+	string Project,
+	string Login,
+	string Tenant,
+	List<string> Paths);
 
-/// <summary>The content of the map file: each project name has the folders of that project. <c>Blocked</c> lists folders that are never a project.</summary>
+/// <summary>The content of the map file: each project map alias has its explicit coordinates and folders. <c>Blocked</c> lists folders that are never a project.</summary>
 public sealed record ProjectMapDocument(Dictionary<string, ProjectMapEntry> Projects, List<string>? Blocked = null);
 
-/// <summary>A folder of the map that holds the folder that a command runs in.</summary>
-public readonly record struct ProjectMapMatch(string Project, string Path, string? Tenant = null);
+/// <summary>A resolved project map entry matched by folder or by alias.</summary>
+public readonly record struct ProjectMapMatch(
+	string Alias,
+	string Project,
+	string Login,
+	string Tenant,
+	string? Path = null);
 
 /// <summary>The map file of the user is not usable, or a change to it is not allowed.</summary>
 public class ProjectMapException(string message, Exception? inner = null) : Exception(message, inner);
@@ -28,12 +35,17 @@ public sealed class ProjectBlockedException(string message) : ProjectMapExceptio
 /// </summary>
 public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 {
+	public const string LocalLoginName = "local";
+	public const string PersonalTenantName = "personal";
+	private const string LegacyDefaultTenantName = "default";
+
 	/// <summary>The generated JSON metadata of the file: web names, indented.</summary>
 	[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
 	[JsonSerializable(typeof(ProjectMapDocument))]
 	private sealed partial class MapJson : JsonSerializerContext;
 
 	private static readonly StringComparison PathComparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+	private static readonly StringComparer PathComparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
 
 	/// <summary>
 	/// The full physical path of a folder without a closing separator: a symbolic link in the path is followed, so the folder that a user
@@ -106,6 +118,42 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		return trimmed;
 	}
 
+	/// <summary>Validates that <paramref name="login"/> is a non-empty login name and returns its trimmed value.</summary>
+	/// <exception cref="ProjectMapException">The login name is empty or starts with a hyphen.</exception>
+	public static string EnsureLoginValid(string login)
+	{
+		if (string.IsNullOrWhiteSpace(login))
+		{
+			throw new ProjectMapException("Login name must not be empty.");
+		}
+
+		var trimmed = login.Trim();
+		if (trimmed.StartsWith('-'))
+		{
+			throw new ProjectMapException($"Login name '{trimmed}' is not valid.");
+		}
+
+		return trimmed;
+	}
+
+	private static string NormalizeTenant(string? tenant, bool tenantChecked = false)
+	{
+		if (tenant is null)
+		{
+			return PersonalTenantName;
+		}
+
+		var validated = tenantChecked ? tenant.Trim() : EnsureTenantRegistered(tenant);
+		if (validated.Length == 0)
+		{
+			throw new ProjectMapException("Tenant name must not be empty.");
+		}
+
+		return string.Equals(validated, LegacyDefaultTenantName, StringComparison.OrdinalIgnoreCase)
+			? PersonalTenantName
+			: validated;
+	}
+
 	/// <summary>The blocked folders, in the order of the file.</summary>
 	public IReadOnlyList<string> LoadBlocked() => Read().Blocked ?? [];
 
@@ -121,7 +169,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	{
 		var normalized = Normalize(path);
 		using var _ = Lock();
-		var document = Read();
+		var document = Read(holdingLock: true);
 		if (OwnerOf(document, normalized) is { } owner)
 		{
 			throw new ProjectMapException($"The folder {normalized} belongs to the project \"{owner}\". Remove it from the project first.");
@@ -141,7 +189,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	{
 		var normalized = Normalize(path);
 		using var _ = Lock();
-		var document = Read();
+		var document = Read(holdingLock: true);
 		var blocked = document.Blocked ?? [];
 		if (blocked.RemoveAll(existing => string.Equals(existing, normalized, PathComparison)) == 0)
 		{
@@ -155,6 +203,26 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	private static string? OwnerOf(ProjectMapDocument document, string normalized) =>
 		document.Projects.FirstOrDefault(project => project.Value.Paths.Any(existing => string.Equals(existing, normalized, PathComparison))).Key;
 
+	/// <summary>The entry for <paramref name="alias"/>, or null when no entry has that alias.</summary>
+	public ProjectMapMatch? FindByAlias(string alias)
+	{
+		if (string.IsNullOrWhiteSpace(alias))
+		{
+			return null;
+		}
+
+		var trimmed = alias.Trim();
+		foreach (var (key, entry) in Read().Projects)
+		{
+			if (string.Equals(key, trimmed, StringComparison.OrdinalIgnoreCase))
+			{
+				return new ProjectMapMatch(key, entry.Project, entry.Login, entry.Tenant, Path: null);
+			}
+		}
+
+		return null;
+	}
+
 	/// <summary>The project of <paramref name="directory"/>, or null when no folder of the map holds it.</summary>
 	public ProjectMapMatch? Find(string directory)
 	{
@@ -165,13 +233,13 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 
 		var target = Normalize(directory);
 		ProjectMapMatch? best = null;
-		foreach (var (name, entry) in Read().Projects)
+		foreach (var (alias, entry) in Read().Projects)
 		{
 			foreach (var path in entry.Paths)
 			{
-				if (IsSameOrBelow(target, path) && (best is null || path.Length > best.Value.Path.Length))
+				if (IsSameOrBelow(target, path) && (best is null || path.Length > best.Value.Path!.Length))
 				{
-					best = new ProjectMapMatch(name, path, entry.Tenant);
+					best = new ProjectMapMatch(alias, entry.Project, entry.Login, entry.Tenant, path);
 				}
 			}
 		}
@@ -186,47 +254,78 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		return Read().Projects.FirstOrDefault(project => project.Value.Paths.Any(existing => string.Equals(existing, normalized, PathComparison))).Key;
 	}
 
-	/// <summary>Adds a folder to a project. A new name makes a new project entry. A folder that belongs to another project is refused.</summary>
+	/// <summary>Adds a folder or folderless alias entry to the project map. A new alias makes a new entry. A folder that belongs to another entry is refused.</summary>
 	/// <param name="tenantChecked">True when the caller has checked <paramref name="tenant"/> at the backend that it is for, such as a hosted service.
 	/// Otherwise the local tenant registry must have it.</param>
-	public void Add(string project, string path, string? tenant = null, bool tenantChecked = false)
+	public void Add(
+		string alias,
+		string? path = null,
+		string? tenant = null,
+		bool tenantChecked = false,
+		string? project = null,
+		string? login = null)
 	{
-		project = project.Trim();
-		if (project.Length == 0)
+		alias = alias.Trim();
+		if (alias.Length == 0)
 		{
 			throw new ProjectMapException("A project name cannot be empty.");
 		}
 
-		var validatedTenant = tenant is null || tenantChecked ? tenant : EnsureTenantRegistered(tenant);
-		var normalized = Normalize(path);
-		using var _ = Lock();
-		var document = Read();
-		if ((document.Blocked ?? []).Any(blocked => string.Equals(blocked, normalized, PathComparison)))
+		var validatedProject = project is null ? null : ValidateProjectIdentity(project);
+		var validatedLogin = login is null ? null : EnsureLoginValid(login);
+		var validatedTenant = tenant is null ? null : NormalizeTenant(tenant, tenantChecked);
+
+		string? normalized = null;
+		if (path is not null)
 		{
-			throw new ProjectMapException($"The folder {normalized} is blocked: it is never a project. Run: alog project unblock \"{normalized}\"");
+			if (string.IsNullOrWhiteSpace(path))
+			{
+				throw new ProjectMapException("A project folder path cannot be empty.");
+			}
+
+			normalized = Normalize(path);
 		}
 
-		foreach (var (name, entry) in document.Projects)
+		using var _ = Lock();
+		var document = Read(holdingLock: true);
+		if (normalized is not null)
 		{
-			if (!string.Equals(name, project, StringComparison.OrdinalIgnoreCase) && entry.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
+			if ((document.Blocked ?? []).Any(blocked => string.Equals(blocked, normalized, PathComparison)))
 			{
-				throw new ProjectMapException($"The folder {normalized} already belongs to the project \"{name}\".");
+				throw new ProjectMapException($"The folder {normalized} is blocked: it is never a project. Run: alog project unblock \"{normalized}\"");
+			}
+
+			foreach (var (name, entry) in document.Projects)
+			{
+				if (!string.Equals(name, alias, StringComparison.OrdinalIgnoreCase) && entry.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
+				{
+					throw new ProjectMapException($"The folder {normalized} already belongs to the project \"{name}\".");
+				}
 			}
 		}
 
-		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project, StringComparison.OrdinalIgnoreCase)) ?? project;
+		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, alias, StringComparison.OrdinalIgnoreCase)) ?? alias;
 		if (!document.Projects.TryGetValue(key, out var current))
 		{
-			current = new ProjectMapEntry([], validatedTenant);
+			current = new ProjectMapEntry(
+				validatedProject ?? key,
+				validatedLogin ?? LocalLoginName,
+				validatedTenant ?? PersonalTenantName,
+				[]);
 			document.Projects[key] = current;
 		}
-		else if (validatedTenant is not null)
+		else
 		{
-			current = current with { Tenant = validatedTenant };
+			current = current with
+			{
+				Project = validatedProject ?? current.Project,
+				Login = validatedLogin ?? current.Login,
+				Tenant = validatedTenant ?? current.Tenant,
+			};
 			document.Projects[key] = current;
 		}
 
-		if (!current.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
+		if (normalized is not null && !current.Paths.Any(existing => string.Equals(existing, normalized, PathComparison)))
 		{
 			current.Paths.Add(normalized);
 		}
@@ -236,22 +335,52 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 
 	/// <summary>Changes the tenant binding of an existing project in the map. Every folder of the project shares this binding.</summary>
 	/// <param name="tenantChecked">As in <see cref="Add"/>.</param>
-	public void SetTenant(string project, string? tenant, bool tenantChecked = false)
+	public void SetTenant(string project, string? tenant, bool tenantChecked = false) =>
+		Bind(project, tenant: tenant ?? PersonalTenantName, tenantChecked: tenantChecked);
+
+	/// <summary>Updates the target project identity, login, and/or tenant coordinates of an existing alias in the map.</summary>
+	/// <param name="tenantChecked">As in <see cref="Add"/>.</param>
+	public void Bind(
+		string alias,
+		string? project = null,
+		string? login = null,
+		string? tenant = null,
+		bool tenantChecked = false)
 	{
-		project = project.Trim();
-		if (project.Length == 0)
+		alias = alias.Trim();
+		if (alias.Length == 0)
 		{
 			throw new ProjectMapException("A project name cannot be empty.");
 		}
 
-		var validatedTenant = tenant is null || tenantChecked ? tenant : EnsureTenantRegistered(tenant);
-		using var _ = Lock();
-		var document = Read();
-		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project, StringComparison.OrdinalIgnoreCase))
-			?? throw new ProjectMapException($"The project \"{project}\" is not in the project map.");
+		var validatedProject = project is null ? null : ValidateProjectIdentity(project);
+		var validatedLogin = login is null ? null : EnsureLoginValid(login);
+		var validatedTenant = tenant is null ? null : NormalizeTenant(tenant, tenantChecked);
 
-		document.Projects[key] = document.Projects[key] with { Tenant = validatedTenant };
+		using var _ = Lock();
+		var document = Read(holdingLock: true);
+		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, alias, StringComparison.OrdinalIgnoreCase))
+			?? throw new ProjectMapException($"The project \"{alias}\" is not in the project map.");
+
+		var current = document.Projects[key];
+		document.Projects[key] = current with
+		{
+			Project = validatedProject ?? current.Project,
+			Login = validatedLogin ?? current.Login,
+			Tenant = validatedTenant ?? current.Tenant,
+		};
 		Write(document);
+	}
+
+	private static string ValidateProjectIdentity(string project)
+	{
+		var trimmed = project.Trim();
+		if (trimmed.Length == 0)
+		{
+			throw new ProjectMapException("A project identity cannot be empty.");
+		}
+
+		return trimmed;
 	}
 
 	/// <summary>
@@ -261,7 +390,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 	public bool Remove(string project, string? path)
 	{
 		using var _ = Lock();
-		var document = Read();
+		var document = Read(holdingLock: true);
 		var key = document.Projects.Keys.FirstOrDefault(name => string.Equals(name, project.Trim(), StringComparison.OrdinalIgnoreCase));
 		if (key is null)
 		{
@@ -323,8 +452,38 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		return target.Length == root.Length || target[root.Length] == Path.DirectorySeparatorChar || root.EndsWith(Path.DirectorySeparatorChar);
 	}
 
-	private ProjectMapDocument Read()
+	private ProjectMapDocument Read(bool holdingLock = false)
 	{
+		if (!File.Exists(folder.ProjectMapFile))
+		{
+			return new ProjectMapDocument(new Dictionary<string, ProjectMapEntry>(StringComparer.OrdinalIgnoreCase));
+		}
+
+		var document = ReadCore(out var needsUpgrade);
+		if (!needsUpgrade)
+		{
+			return document;
+		}
+
+		if (holdingLock)
+		{
+			Write(document);
+			return document;
+		}
+
+		using var _ = Lock();
+		document = ReadCore(out var stillNeedsUpgrade);
+		if (stillNeedsUpgrade)
+		{
+			Write(document);
+		}
+
+		return document;
+	}
+
+	private ProjectMapDocument ReadCore(out bool needsUpgrade)
+	{
+		needsUpgrade = false;
 		if (!File.Exists(folder.ProjectMapFile))
 		{
 			return new ProjectMapDocument(new Dictionary<string, ProjectMapEntry>(StringComparer.OrdinalIgnoreCase));
@@ -334,6 +493,7 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 		{
 			var document = JsonSerializer.Deserialize(File.ReadAllText(folder.ProjectMapFile), MapJson.Default.ProjectMapDocument);
 			var projects = new Dictionary<string, ProjectMapEntry>(StringComparer.OrdinalIgnoreCase);
+			var claimedPaths = new Dictionary<string, string>(PathComparer);
 			foreach (var (name, entry) in document?.Projects ?? [])
 			{
 				if (entry?.Paths is null || entry.Paths.Any(string.IsNullOrWhiteSpace))
@@ -341,12 +501,64 @@ public sealed partial class ProjectMap(ShipyardLogbookFolder folder)
 					throw new JsonException($"The project \"{name}\" has no list of folders.");
 				}
 
+				string storedProject;
+				if (string.IsNullOrWhiteSpace(entry.Project))
+				{
+					storedProject = name;
+					needsUpgrade = true;
+				}
+				else
+				{
+					storedProject = entry.Project.Trim();
+				}
+
+				string storedLogin;
+				if (string.IsNullOrWhiteSpace(entry.Login))
+				{
+					storedLogin = LocalLoginName;
+					needsUpgrade = true;
+				}
+				else
+				{
+					storedLogin = EnsureLoginValid(entry.Login);
+				}
+
+				string storedTenant;
+				if (string.IsNullOrWhiteSpace(entry.Tenant))
+				{
+					storedTenant = PersonalTenantName;
+					needsUpgrade = true;
+				}
+				else
+				{
+					var validated = EnsureTenantRegistered(entry.Tenant);
+					if (string.Equals(validated, LegacyDefaultTenantName, StringComparison.OrdinalIgnoreCase))
+					{
+						storedTenant = PersonalTenantName;
+						needsUpgrade = true;
+					}
+					else
+					{
+						storedTenant = validated;
+					}
+				}
+
 				// A folder that a person wrote by hand is compared in the same form as the folder of a command.
-				var storedTenant = string.IsNullOrWhiteSpace(entry.Tenant) ? null : entry.Tenant.Trim();
-				projects.Add(name, new ProjectMapEntry(entry.Paths.Select(stored => Normalize(stored)).Distinct().ToList(), storedTenant));
+				var normalizedPaths = entry.Paths.Select(stored => Normalize(stored)).Distinct(PathComparer).ToList();
+				foreach (var normalizedPath in normalizedPaths)
+				{
+					if (claimedPaths.TryGetValue(normalizedPath, out var existingAlias))
+					{
+						throw new ProjectMapException($"The folder {normalizedPath} already belongs to the project \"{existingAlias}\".");
+					}
+
+					claimedPaths[normalizedPath] = name;
+				}
+
+				projects.Add(name, new ProjectMapEntry(storedProject, storedLogin, storedTenant, normalizedPaths));
 			}
 
-			return new ProjectMapDocument(projects, (document?.Blocked ?? []).Where(stored => !string.IsNullOrWhiteSpace(stored)).Select(stored => Normalize(stored)).Distinct().ToList());
+			return new ProjectMapDocument(projects, (document?.Blocked ?? []).Where(stored => !string.IsNullOrWhiteSpace(stored)).Select(stored => Normalize(stored)).Distinct(PathComparer).ToList());
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
 		{

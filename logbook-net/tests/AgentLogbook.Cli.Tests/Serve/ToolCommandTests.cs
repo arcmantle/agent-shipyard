@@ -3,6 +3,7 @@ using AgentLogbook.Cli.FakeHost;
 using AgentLogbook.Core.Entities;
 using AgentLogbook.Core.ProjectGroups;
 using AgentLogbook.Core.Rpc;
+using AgentLogbook.Core.ShipyardData;
 using AgentLogbook.Storage;
 
 namespace AgentLogbook.Cli.Tests.Serve;
@@ -21,6 +22,14 @@ public class ToolCommandTests
 		return root;
 	}
 
+	private static Func<string, string?> IsolatedEnvironment(params (string Name, string Value)[] extra)
+	{
+		var home = ServeProcess.NewShipyardHome();
+		return name => name == ShipyardLogbookFolder.HomeVariable
+			? home
+			: extra.Where(item => item.Name == name).Select(item => item.Value).FirstOrDefault();
+	}
+
 	private static async Task<(int Exit, string Out, string Err)> RunAsync(string workspace, Func<string, string?> environment, string stdin, params string[] args)
 	{
 		var stdout = new StringWriter();
@@ -33,9 +42,10 @@ public class ToolCommandTests
 	public async Task List_names_every_tool_and_schema_shows_the_input_schema_of_one_tool()
 	{
 		var workspace = NewWorkspace();
+		var environment = IsolatedEnvironment();
 
-		var list = await RunAsync(workspace, _ => null, "", "tool", "--list");
-		var schema = await RunAsync(workspace, _ => null, "", "tool", "relation_query", "--schema");
+		var list = await RunAsync(workspace, environment, "", "tool", "--list");
+		var schema = await RunAsync(workspace, environment, "", "tool", "relation_query", "--schema");
 
 		await Assert.That(list.Exit).IsEqualTo(0);
 		await Assert.That(list.Out.Split('\n').Select(line => line.Split('\t')[0])).Contains("resource_show").And.Contains("relation_query");
@@ -48,7 +58,7 @@ public class ToolCommandTests
 	{
 		var workspace = NewWorkspace();
 
-		var result = await RunAsync(workspace, name => name == "AGENT_SHIPYARD_PROJECT_IDENTITY" ? "test-project" : null, "", "tool", "project_identity");
+		var result = await RunAsync(workspace, IsolatedEnvironment(("AGENT_SHIPYARD_PROJECT_IDENTITY", "test-project")), "", "tool", "project_identity");
 
 		await Assert.That(result.Exit).IsEqualTo(0);
 		await Assert.That(JsonElement.Parse(result.Out).GetProperty("workspaceRoot").GetString()).IsEqualTo(workspace);
@@ -79,7 +89,7 @@ public class ToolCommandTests
 	[Arguments("instruction_retrieve", "{}", "request")]
 	public async Task A_wrong_name_or_input_fails_with_a_message_and_exit_code_1(string name, string input, string message)
 	{
-		var result = await RunAsync(NewWorkspace(), _ => null, "", "tool", name, input);
+		var result = await RunAsync(NewWorkspace(), IsolatedEnvironment(), "", "tool", name, input);
 
 		await Assert.That(result.Exit).IsEqualTo(1);
 		await Assert.That(result.Err).Contains(message);
@@ -111,11 +121,12 @@ public class ToolCommandTests
 	public async Task Code_mode_tools_appear_in_list_and_expose_their_input_schemas()
 	{
 		var workspace = NewWorkspace();
+		var environment = IsolatedEnvironment();
 
-		var list = await RunAsync(workspace, _ => null, "", "tool", "--list");
-		var searchSchema = await RunAsync(workspace, _ => null, "", "tool", "search_api", "--schema");
-		var readSchema = await RunAsync(workspace, _ => null, "", "tool", "run_code_read", "--schema");
-		var writeSchema = await RunAsync(workspace, _ => null, "", "tool", "run_code_write", "--schema");
+		var list = await RunAsync(workspace, environment, "", "tool", "--list");
+		var searchSchema = await RunAsync(workspace, environment, "", "tool", "search_api", "--schema");
+		var readSchema = await RunAsync(workspace, environment, "", "tool", "run_code_read", "--schema");
+		var writeSchema = await RunAsync(workspace, environment, "", "tool", "run_code_write", "--schema");
 
 		await Assert.That(list.Exit).IsEqualTo(0);
 		var names = list.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')[0]).ToArray();

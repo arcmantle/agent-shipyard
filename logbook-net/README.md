@@ -53,9 +53,10 @@ The first input that gives a project wins:
 
 A folder that none of these names has no project, and the command stops. In a terminal, the command first asks which project the folder is in and saves the answer. Without a terminal (MCP, scripts, or any run with redirected standard input or output) the error tells the caller to ask the user and to run `alog project add <project> <folder>`. The old inputs (`.agent-shipyard.json`, `.agent-issues`, the Git remote name, `package.json`, the folder name) are not read.
 
-- `alog project add <project> [folder]` adds a folder to a project. A new name makes a new project entry. A folder that is in another project is refused.
-- `--tenant <name>` on `alog project add`, or `alog project bind <project> --tenant <name>`, binds a project to a tenant. All folders of the project share the binding. See "Hosted tenants" for a hosted service.
-- `alog project list` lists the projects and their folders. A folder that does not exist is marked `(missing)`.
+- `alog project add <alias> [folder] [--login <login>] [--tenant <slug|personal>] [--project-name <name>]` adds an alias entry to the project map. Omit `[folder]` to create a folderless alias. Defaults for a new entry are `--project-name` = `<alias>`, `--login` = active saved login, and `--tenant` = `personal`. A folder that belongs to another entry is refused.
+- `alog project bind <alias> [--login <login>] [--tenant <slug|personal>] [--project-name <name>]` updates the login, tenant, or target `Project identity` on an existing alias. Non-`personal` tenant slugs are verified against the target login's host before saving. `--tenant default` is rejected with a message pointing to `--tenant personal`.
+- `alog project list` lists each alias with its target `Project identity` (when different), login, tenant, and folders. A folder that does not exist is marked `(missing)`.
+- Global `--login <name>` overrides the entry login or active saved login for one command, while `alog auth switch` remains the default for non-project commands (`alog tenant list`, `alog user list`, `alog project add`).
 - `alog project remove <project> [folder]` removes a folder, or the whole project, from the map. The records in the tracker stay.
 - `alog tool project_identity '{}'` prints the project of the session, the folder that decided it, and the source. It starts no API host and needs no database. There is no separate `project-identity` command: the MCP tool and `alog tool` are the same.
 
@@ -616,9 +617,9 @@ These unified commands work identically on both local and remote logins. On a lo
 ### Tenant of a request
 
 - On both local and remote logins, the CLI and the MCP server send the header `x-agent-logbook-tenant` from `--tenant` or, without it, from the project binding. The MCP server has no `--tenant`; it uses the binding.
-- Without a choice, and for the name `default`, they send no header, and the service uses your personal tenant.
+- Without a choice, and for the name `personal`, they send no header, and the service uses your personal tenant. CLI flags reject `--tenant default` and direct you to `--tenant personal`.
 - The client and the service never use another tenant instead. A blank `--tenant`, or one that starts with `-`, is an error, and the service refuses a tenant that you cannot use.
-- `alog project add <project> [folder] --tenant <tenant>` and `alog project bind <project> --tenant <tenant>` bind a project to a tenant slug or ID accessible on the active login (or `default` for your personal tenant).
+- `alog project add <alias> [folder] [--login <login>] [--tenant <slug|personal>] [--project-name <name>]` and `alog project bind <alias> [--login <login>] [--tenant <slug|personal>] [--project-name <name>]` validate `--login` (`local` or an existing saved login) and verify any non-`personal` tenant slug against that target login's host before saving.
 
 ## Instruction sources (`AgentLogbook.Instructions`)
 

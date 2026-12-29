@@ -65,6 +65,7 @@ public static class CliApp
 		new TenantRegisterCommand(),
 		new TenantArchiveCommand(),
 		new TenantReenableCommand(),
+		new TenantUpdateCommand(),
 		new TenantCopyCommand(),
 		new MemberListCommand(),
 		new MemberAddCommand(),
@@ -236,6 +237,7 @@ public static class CliApp
 			{
 				ProjectIdentity = parse.GetValue<string>(CommandCatalog.ProjectIdentityOption),
 				DevUser = parse.GetValue<string>(CommandCatalog.AsUserOption),
+				Login = parse.GetValue<string>(CommandCatalog.LoginOption),
 			},
 			catalog,
 			parse.GetValue<bool>(CommandCatalog.JsonOption),

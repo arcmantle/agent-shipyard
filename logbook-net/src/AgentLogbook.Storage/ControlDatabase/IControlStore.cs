@@ -60,6 +60,20 @@ public interface IControlStore
 	/// <exception cref="ControlStoreException">The tenant is unknown.</exception>
 	Task<ControlTenant> ReenableTenantAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+	/// <summary>
+	/// Updates the slug and/or display name of a tenant. An instance admin can update any tenant; a tenant admin can update
+	/// their own active tenant (including their own personal tenant).
+	/// </summary>
+	/// <exception cref="TenantAccessDeniedException">The acting user is not allowed to update this tenant.</exception>
+	/// <exception cref="ControlStoreException">The tenant is unknown, no change is provided, the display name is empty, or the slug is invalid or taken.</exception>
+	Task<ControlTenant> UpdateTenantAsync(
+		Guid actingUserId,
+		Guid tenantId,
+		string? slug,
+		string? displayName,
+		bool actingIsInstanceAdmin = false,
+		CancellationToken cancellationToken = default);
+
 	/// <summary>The members and pending pre-assignments of a tenant.</summary>
 	Task<TenantMembers> ListMembersAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

@@ -104,9 +104,9 @@ public class WorkspaceStoreTests
 			Func<string, string?> env = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
 			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
 			var map = new ProjectMap(folder);
-			map.Add("bound-project", boundFolder, tenant: "team");
-			map.Add("reset-project", resetFolder, tenant: RpcWire.DefaultTenantName);
-			map.Add("unbound-project", unboundFolder);
+			map.Add("bound-project", boundFolder, tenant: "team", login: "cloud");
+			map.Add("reset-project", resetFolder, tenant: ProjectMap.PersonalTenantName, login: "cloud");
+			map.Add("unbound-project", unboundFolder, login: "cloud");
 			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 			await logins.SaveAsync(new RemoteSavedLogin("cloud", server.Url.OriginalString, "tenant-1", "user-1", "Ada", "fake-token", "2099-01-01T00:00:00.000Z", null));
 			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
@@ -115,7 +115,7 @@ public class WorkspaceStoreTests
 			{
 				(boundFolder, null),
 				(boundFolder, "other"),
-				(boundFolder, RpcWire.DefaultTenantName),
+				(boundFolder, ProjectMap.PersonalTenantName),
 				(resetFolder, null),
 				(unboundFolder, null),
 				(unboundFolder, "other"),
@@ -166,6 +166,7 @@ public class WorkspaceStoreTests
 				.Throws<InvalidBackendRouteException>();
 
 			Func<string, string?> remoteEnv = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
+			new ProjectMap(folder).Bind("test-project", login: "cloud");
 			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 			await logins.SaveAsync(new RemoteSavedLogin("cloud", server.Url.OriginalString, "tenant-1", "user-1", "Ada", "fake-token", "2099-01-01T00:00:00.000Z", null));
 			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
@@ -178,5 +179,162 @@ public class WorkspaceStoreTests
 		{
 			Directory.Delete(root, recursive: true);
 		}
+	}
+
+	[Test]
+	public async Task OpenAsync_routes_by_alias_entry_login_tenant_and_target_project_identity_with_strict_precedence()
+	{
+		var root = Directory.CreateTempSubdirectory("ws-alias-route-").FullName;
+		var home = Path.Combine(root, "home");
+		var personalFolder = Path.Combine(root, "personal-clone");
+		var otherFolder = Path.Combine(root, "other");
+		foreach (var path in new[] { home, personalFolder, otherFolder })
+		{
+			Directory.CreateDirectory(path);
+		}
+
+		try
+		{
+			await using var workServer = await RpcTestServer.StartAsync();
+			await using var personalServer = await RpcTestServer.StartAsync();
+			await using var activeServer = await RpcTestServer.StartAsync();
+			await using var envOverrideServer = await RpcTestServer.StartAsync();
+
+			Func<string, string?> env = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
+			Func<string, string?> envWithApiUrl = name => name switch
+			{
+				ShipyardLogbookFolder.HomeVariable => home,
+				BackendRouter.ApiUrlVariable => envOverrideServer.Url.OriginalString,
+				_ => null,
+			};
+
+			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
+			var map = new ProjectMap(folder);
+			map.Add("work-logbook", path: null, tenant: "acme", project: "logbook", login: "work");
+			map.Add("personal-logbook", personalFolder, tenant: ProjectMap.PersonalTenantName, project: "logbook", login: "personal-cloud");
+
+			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
+			await logins.SaveAsync(new RemoteSavedLogin("work", workServer.Url.OriginalString, "t-work", "u-1", "Ada", "work-token", "2099-01-01T00:00:00.000Z", null));
+			await logins.SaveAsync(new RemoteSavedLogin("personal-cloud", personalServer.Url.OriginalString, "t-pers", "u-1", "Ada", "personal-token", "2099-01-01T00:00:00.000Z", null));
+			await logins.SaveAsync(new RemoteSavedLogin("active-cloud", activeServer.Url.OriginalString, "t-act", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+
+			// Folderless alias routes to entry login, forwards tenant header, and sends target tracker Project identity ("logbook").
+			using (var store = await WorkspaceStore.OpenAsync(otherFolder, env, projectIdentity: "work-logbook", tenant: null, routing, devUser: null, login: null, CancellationToken.None))
+			{
+				await store.CallAsync("getEntityDetails");
+			}
+
+			var workRequest = workServer.Requests.Single();
+			await Assert.That(workRequest.Headers["authorization"]).IsEqualTo("Bearer work-token");
+			await Assert.That(workRequest.Headers[RpcWire.ProjectIdentityHeader]).IsEqualTo("logbook");
+			await Assert.That(workRequest.Headers[RpcWire.TenantHeader]).IsEqualTo("acme");
+
+			// Folder match routes to entry login, omits x-agent-logbook-tenant for "personal", and sends target tracker Project identity ("logbook").
+			using (var store = await WorkspaceStore.OpenAsync(personalFolder, env, projectIdentity: null, tenant: null, routing, devUser: null, login: null, CancellationToken.None))
+			{
+				await store.CallAsync("getEntityDetails");
+			}
+
+			var personalRequest = personalServer.Requests.Single();
+			await Assert.That(personalRequest.Headers["authorization"]).IsEqualTo("Bearer personal-token");
+			await Assert.That(personalRequest.Headers[RpcWire.ProjectIdentityHeader]).IsEqualTo("logbook");
+			await Assert.That(personalRequest.Headers.ContainsKey(RpcWire.TenantHeader)).IsFalse();
+
+			// Explicit login override beats entry login.
+			using (var store = await WorkspaceStore.OpenAsync(otherFolder, env, projectIdentity: "work-logbook", tenant: null, routing, devUser: null, login: "active-cloud", CancellationToken.None))
+			{
+				await store.CallAsync("getEntityDetails");
+			}
+
+			var overrideRequest = activeServer.Requests.Single();
+			await Assert.That(overrideRequest.Headers["authorization"]).IsEqualTo("Bearer active-token");
+			await Assert.That(overrideRequest.Headers[RpcWire.ProjectIdentityHeader]).IsEqualTo("logbook");
+			await Assert.That(overrideRequest.Headers[RpcWire.TenantHeader]).IsEqualTo("acme");
+
+			// AGENT_LOGBOOK_API_URL beats both explicit login override and entry login.
+			using (var store = await WorkspaceStore.OpenAsync(otherFolder, envWithApiUrl, projectIdentity: "work-logbook", tenant: null, routing, devUser: null, login: "active-cloud", CancellationToken.None))
+			{
+				await store.CallAsync("getEntityDetails");
+			}
+
+			var envRequest = envOverrideServer.Requests.Single();
+			await Assert.That(envRequest.Headers.ContainsKey("authorization")).IsFalse();
+			await Assert.That(envRequest.Headers[RpcWire.ProjectIdentityHeader]).IsEqualTo("logbook");
+			await Assert.That(envRequest.Headers[RpcWire.TenantHeader]).IsEqualTo("acme");
+
+			// resolveAlias: false sends the literal projectIdentity without alias lookup or alias login/tenant inheritance.
+			using (var store = await WorkspaceStore.OpenAsync(otherFolder, env, projectIdentity: "work-logbook", tenant: null, routing, devUser: null, login: "active-cloud", resolveAlias: false, cancellationToken: CancellationToken.None))
+			{
+				await store.CallAsync("getEntityDetails");
+			}
+
+			var literalRequest = activeServer.Requests[^1];
+			await Assert.That(literalRequest.Headers["authorization"]).IsEqualTo("Bearer active-token");
+			await Assert.That(literalRequest.Headers[RpcWire.ProjectIdentityHeader]).IsEqualTo("work-logbook");
+			await Assert.That(literalRequest.Headers.ContainsKey(RpcWire.TenantHeader)).IsFalse();
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task OpenAsync_fails_fast_when_entry_login_is_missing_or_expired_without_fallback()
+	{
+		var root = Directory.CreateTempSubdirectory("ws-fail-fast-").FullName;
+		var home = Path.Combine(root, "home");
+		var missingFolder = Path.Combine(root, "missing");
+		var expiredFolder = Path.Combine(root, "expired");
+		foreach (var path in new[] { home, missingFolder, expiredFolder })
+		{
+			Directory.CreateDirectory(path);
+		}
+
+		try
+		{
+			await using var localServer = await RpcTestServer.StartAsync();
+			await using var activeServer = await RpcTestServer.StartAsync();
+			Func<string, string?> env = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
+			var folder = ShipyardLogbookFolder.Resolve(env, home).EnsureExists();
+			new Core.LocalApi.LocalApiDiscovery(localServer.Url.GetLeftPart(UriPartial.Authority), localServer.Url.Port, Environment.ProcessId, "1.0.0", DateTimeOffset.UtcNow)
+				.Write(folder);
+
+			var map = new ProjectMap(folder);
+			map.Add("missing-proj", missingFolder, login: "missing-cloud", tenant: "personal");
+			map.Add("expired-proj", expiredFolder, login: "expired-cloud", tenant: "personal");
+
+			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
+			await logins.SaveAsync(new RemoteSavedLogin("expired-cloud", "https://expired.example.test", "t-exp", "u-1", "Ada", "old-token", "2020-01-01T00:00:00.000Z", null));
+			await logins.SaveAsync(new RemoteSavedLogin("active-cloud", activeServer.Url.OriginalString, "t-act", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+
+			var missing = await Assert.That(async () => await WorkspaceStore.OpenAsync(missingFolder, env, projectIdentity: null, tenant: null, routing, CancellationToken.None))
+				.Throws<SavedLoginException>();
+			await Assert.That(missing!.Message).Contains("missing-cloud").And.Contains("alog auth login");
+
+			var expired = await Assert.That(async () => await WorkspaceStore.OpenAsync(expiredFolder, env, projectIdentity: null, tenant: null, routing, CancellationToken.None))
+				.Throws<SavedLoginException>();
+			await Assert.That(expired!.Message).Contains("expired-cloud").And.Contains("alog auth login");
+
+			await Assert.That(localServer.Requests).IsEmpty();
+			await Assert.That(activeServer.Requests).IsEmpty();
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task HostedTenant_translates_personal_to_null_and_forwards_tenant_slugs()
+	{
+		await Assert.That(WorkspaceStore.HostedTenant(null)).IsNull();
+		await Assert.That(WorkspaceStore.HostedTenant(ProjectMap.PersonalTenantName)).IsNull();
+		await Assert.That(WorkspaceStore.HostedTenant("PERSONAL")).IsNull();
+		await Assert.That(WorkspaceStore.HostedTenant("acme")).IsEqualTo("acme");
+		await Assert.That(() => WorkspaceStore.HostedTenant("  ")).Throws<InvalidBackendRouteException>();
+		await Assert.That(() => WorkspaceStore.HostedTenant("-acme")).Throws<InvalidBackendRouteException>();
 	}
 }
