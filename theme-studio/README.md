@@ -68,8 +68,9 @@ For AI coding agents, copy or reference [`theme-studio/skills/theme-studio/SKILL
 
 ## Shared Animations
 
-`theme-studio/animations/` contains the 10 built-in canvas animation scripts and the neutral ambient type definitions (`canvas-types.d.ts`):
+`theme-studio/animations/` contains the 11 built-in canvas animation scripts and the neutral ambient type definitions (`canvas-types.d.ts`):
 
+- `arrakis-sandworm.ts`
 - `constellation-mesh.ts`
 - `fireflies.ts`
 - `gusts-of-wind.ts`

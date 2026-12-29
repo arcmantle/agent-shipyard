@@ -6,7 +6,7 @@ namespace Arcmantle.ThemeStudio.Tests;
 public sealed class InMemoryThemeStoreTests
 {
 	[Fact]
-	public async Task EnsureSeeded_seeds_neutral_themes_and_all_ten_builtin_scripts_idempotently()
+	public async Task EnsureSeeded_seeds_neutral_themes_and_all_eleven_builtin_scripts_idempotently()
 	{
 		var store = new InMemoryThemeStore();
 
@@ -18,7 +18,7 @@ public sealed class InMemoryThemeStoreTests
 		var active = await store.GetActiveThemeAsync("alice");
 
 		Assert.Equal(2, themes.Count);
-		Assert.Equal(10, scripts.Count);
+		Assert.Equal(11, scripts.Count);
 		Assert.NotNull(active);
 		Assert.Equal("dark", active!.Slug);
 		Assert.Equal("Default Dark", active.Name);
@@ -38,6 +38,7 @@ public sealed class InMemoryThemeStoreTests
 
 		string[] expectedSlugs =
 		[
+			"arrakis-sandworm",
 			"constellation-mesh",
 			"fireflies",
 			"gusts-of-wind",

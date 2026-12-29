@@ -64,6 +64,12 @@ const ANIMATION_METADATA = [
 		name: "Gusts of Wind",
 		description:
 			"Long alpine wind ribbons sweep across the screen, bending with your pointer and fading into the backdrop."
+	},
+	{
+		slug: "arrakis-sandworm",
+		name: "Arrakis Sandworm",
+		description:
+			"Top-down view of Arrakis dunes where subterranean sandworms carve eroding trenches, breach with ringed armor, and hunt your pointer thumper."
 	}
 ];
 

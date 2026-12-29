@@ -18,8 +18,8 @@ function readNormalized(fileName: string): string {
 }
 
 describe("Built-in animations (./animations)", () => {
-	it("exports all 10 built-in animations directly from theme-studio/animations/", () => {
-		expect(BUILT_IN_ANIMATIONS).toHaveLength(10);
+	it("exports all 11 built-in animations directly from theme-studio/animations/", () => {
+		expect(BUILT_IN_ANIMATIONS).toHaveLength(11);
 		expect(DEFAULT_ANIMATION_SLUG).toBe("constellation-mesh");
 
 		const slugs = BUILT_IN_ANIMATIONS.map((item) => item.slug);
@@ -33,7 +33,8 @@ describe("Built-in animations (./animations)", () => {
 			"fireflies",
 			"matrix-rain",
 			"snowfall",
-			"gusts-of-wind"
+			"gusts-of-wind",
+			"arrakis-sandworm"
 		]);
 
 		for (const animation of BUILT_IN_ANIMATIONS) {
@@ -57,6 +58,7 @@ describe("Built-in animations (./animations)", () => {
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["matrix-rain"].contextType).toBe("webgpu");
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["snowfall"].contextType).toBe("webgpu");
 		expect(BUILT_IN_ANIMATIONS_BY_SLUG["gusts-of-wind"].contextType).toBe("webgpu");
+		expect(BUILT_IN_ANIMATIONS_BY_SLUG["arrakis-sandworm"].contextType).toBe("webgpu");
 	});
 
 	it("returns undefined for unknown animation slugs and Object.prototype keys", () => {
@@ -92,5 +94,25 @@ describe("Built-in animations (./animations)", () => {
 		const workerSource = buildCanvasWorkerSource(supernova.sourceTs);
 		expect(workerSource).toContain("SupernovaClashAnimation");
 		expect(workerSource).toContain("resolveWaveCollisions");
+	});
+
+	it("exposes arrakis-sandworm WebGPU parameters and builds a valid worker bundle", () => {
+		const arrakis = BUILT_IN_ANIMATIONS_BY_SLUG["arrakis-sandworm"];
+		expect(arrakis.contextType).toBe("webgpu");
+		const params = extractCanvasParameters(arrakis.sourceTs);
+		expect(params?.map((p) => p.key)).toEqual([
+			"mouseInteraction",
+			"wormCount",
+			"speed",
+			"wormSize",
+			"breachFrequency",
+			"trailPersistence",
+			"windDust",
+			"resolutionScale"
+		]);
+		const workerSource = buildCanvasWorkerSource(arrakis.sourceTs);
+		expect(workerSource).toContain("ArrakisSandwormAnimation");
+		expect(workerSource).toContain("SAND_SIM_WGSL");
+		expect(workerSource).toContain("PARTICLE_WGSL");
 	});
 });

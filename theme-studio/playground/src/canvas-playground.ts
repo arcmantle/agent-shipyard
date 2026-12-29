@@ -10,6 +10,7 @@ import {
 	resolveCanvasParamValues,
 	type CanvasParamValues,
 	type CanvasParameterEntry,
+	type CanvasWorkerFactory,
 	type ThemeItem
 } from "@arcmantle/theme-studio";
 import { defineCanvasBackdrop } from "@arcmantle/theme-studio/element";
@@ -18,6 +19,17 @@ import type { CanvasParamsChangeDetail } from "./canvas-params-form.js";
 import { BUILT_IN_CANVASES, findCanvasBySlug, type BuiltInCanvasItem } from "./catalog.js";
 
 defineCanvasBackdrop();
+
+// Use a direct same-origin Blob worker in the local playground so built-in WebGPU animations
+// run in a secure context with navigator.gpu instead of falling back to 2D inside an opaque-origin iframe.
+const createPlaygroundWorker: CanvasWorkerFactory = (workerSource: string) => {
+	const url = URL.createObjectURL(new Blob([workerSource], { type: "application/javascript" }));
+	const worker = new Worker(url);
+	return {
+		worker,
+		revokeUrl: () => URL.revokeObjectURL(url)
+	};
+};
 
 type BaseMode = "dark" | "light";
 
@@ -213,6 +225,7 @@ export class CanvasAnimationsPlayground extends LitElement {
 			.theme=${theme}
 			.previewScriptSource=${active.sourceTs}
 			.previewParams=${paramValues}
+			.workerFactory=${createPlaygroundWorker}
 			@theme-studio:canvas-error=${this.onCanvasError}
 		></theme-canvas-backdrop>
 		${when(

@@ -67,6 +67,7 @@ public static partial class ThemeDefaults
 	public const string MatrixRainSlug = "matrix-rain";
 	public const string SnowfallSlug = "snowfall";
 	public const string GustsOfWindSlug = "gusts-of-wind";
+	public const string ArrakisSandwormSlug = "arrakis-sandworm";
 
 	public static readonly IReadOnlyList<string> RetiredSystemScriptSlugs =
 	[
@@ -89,6 +90,7 @@ public static partial class ThemeDefaults
 	public static string MatrixRainSourceTs { get; } = LoadBuiltInCanvasSource(MatrixRainSlug);
 	public static string SnowfallSourceTs { get; } = LoadBuiltInCanvasSource(SnowfallSlug);
 	public static string GustsOfWindSourceTs { get; } = LoadBuiltInCanvasSource(GustsOfWindSlug);
+	public static string ArrakisSandwormSourceTs { get; } = LoadBuiltInCanvasSource(ArrakisSandwormSlug);
 
 	private static string LoadBuiltInCanvasSource(string slug)
 	{
@@ -246,6 +248,16 @@ public static partial class ThemeDefaults
 				IsSystem: true,
 				CreatedAt: now.AddMilliseconds(9),
 				UpdatedAt: now.AddMilliseconds(9)),
+			new CanvasScriptRecord(
+				Id: Guid.NewGuid(),
+				OwnerId: normalizedOwner,
+				Name: "Arrakis Sandworm",
+				Slug: ArrakisSandwormSlug,
+				Description: "Top-down view of Arrakis dunes where subterranean sandworms carve eroding trenches, breach with ringed armor, and hunt your pointer thumper.",
+				SourceTs: ArrakisSandwormSourceTs,
+				IsSystem: true,
+				CreatedAt: now.AddMilliseconds(10),
+				UpdatedAt: now.AddMilliseconds(10)),
 		];
 	}
 
