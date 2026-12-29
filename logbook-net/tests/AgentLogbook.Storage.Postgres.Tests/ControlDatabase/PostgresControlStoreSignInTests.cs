@@ -15,6 +15,7 @@ public class PostgresControlStoreSignInTests
 		var tenant = (await control.Store.ListTenantsAsync()).Single();
 		await Assert.That(results.Select(result => result.User.Id).Distinct()).IsEquivalentTo([user.Id]);
 		await Assert.That(results.Select(result => result.PersonalTenant.Id).Distinct()).IsEquivalentTo([tenant.Id]);
+		await Assert.That(tenant.Slug).IsEqualTo(TenantSlug.PersonalSlug(tenant.Id));
 		await Assert.That(tenant).IsEqualTo(new ControlTenant(tenant.Id, tenant.Slug, "ada", TenantKind.Personal, TenantStatus.Active, DedicatedDatabase: null));
 		await Assert.That(await control.Store.ResolveAccessAsync(user.Id, null)).IsEqualTo(new TenantAccess(tenant, TenantRole.Admin));
 	}

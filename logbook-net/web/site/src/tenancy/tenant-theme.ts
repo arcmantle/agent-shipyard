@@ -7,13 +7,13 @@ import {
 	type ThemeItem
 } from "@arcmantle/theme-studio";
 
-import { getActiveTenant, getTenantSelection, subscribeActiveTenant } from "../services/tenant-storage.js";
+import { getActiveTenant, getActiveTenantSlug, getTenantSelection, subscribeActiveTenant } from "../services/tenant-storage.js";
 
 // The one owner of the theme of the selected tenant. The theme engine is global and does not know tenants: it has one
 // current theme and one cache entry. So a theme client belongs to one selection, each theme names its tenant (also in the
 // cache), and a new selection replaces the theme of the previous one at once.
 
-export type TenantTheme = ThemeItem & { tenantId?: string };
+export type TenantTheme = ThemeItem & { tenantId?: string; tenantSlug?: string };
 
 /**
  * The client of the current selection. After another tenant is selected it sends no request, and each request that still
@@ -21,11 +21,14 @@ export type TenantTheme = ThemeItem & { tenantId?: string };
  */
 export function themeClientOfSelection(client: ThemeApiClient): ThemeApiClient {
 	const tenant = getActiveTenant();
+	const tenantSlug = getActiveTenantSlug();
 	const selection = getTenantSelection();
 	const assertSelected = () => {
 		if (selection !== getTenantSelection()) throw new Error("Another tenant is selected.");
 	};
-	const ofTenant = (value: unknown) => tenant && value && typeof value === "object" ? { ...value, tenantId: tenant } : value;
+	const ofTenant = (value: unknown) => tenant && value && typeof value === "object"
+		? { ...value, tenantId: tenant, ...(tenantSlug ? { tenantSlug } : {}) }
+		: value;
 
 	return new Proxy(client, {
 		get(target, name) {
@@ -49,7 +52,9 @@ export function themeClientOfSelection(client: ThemeApiClient): ThemeApiClient {
 export function applyCachedTenantTheme(cacheStorageKey: string): ThemeItem | null {
 	try {
 		const cached = JSON.parse(globalThis.localStorage?.getItem(cacheStorageKey) ?? "null") as TenantTheme | null;
-		return cached && (cached.tenantId ?? null) === getActiveTenant() ? applyCachedThemeSync() : null;
+		const active = getActiveTenant();
+		const matches = cached !== null && ((cached.tenantId ?? null) === active || (active !== null && cached.tenantSlug === active));
+		return matches ? applyCachedThemeSync() : null;
 	} catch {
 		return null;
 	}
@@ -66,7 +71,8 @@ let stopFollowing: (() => void) | null = null;
 export function followSelectedTenantTheme(defaultTheme: () => ThemeItem): void {
 	stopFollowing?.();
 	stopFollowing = subscribeActiveTenant((tenant) => {
-		const theme: TenantTheme = { ...defaultTheme(), ...(tenant ? { tenantId: tenant } : {}) };
+		const tenantSlug = getActiveTenantSlug();
+		const theme: TenantTheme = { ...defaultTheme(), ...(tenant ? { tenantId: tenant } : {}), ...(tenant && tenantSlug ? { tenantSlug } : {}) };
 		applyTheme(theme);
 		let overtaken = false;
 		// A default theme is never newer: a Theme Studio of the previous tenant commits this one again when it closes.

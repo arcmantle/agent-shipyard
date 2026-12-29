@@ -7,7 +7,7 @@
 			if (key.indexOf("agent-logbook-selected-tenant") === 0) expected.push(localStorage.getItem(key));
 		}
 		var cached = JSON.parse(localStorage.getItem("theme-studio.activeTheme.v1"));
-		if (cached && expected.some(function (id) { return id !== cached.tenantId; })) {
+		if (cached && expected.some(function (id) { return id !== cached.tenantId && id !== cached.tenantSlug; })) {
 			window.__THEME_STUDIO_BOOTSTRAP__ = { cacheStorageKey: "theme-studio.none" };
 		}
 	} catch (_error) {

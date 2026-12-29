@@ -147,7 +147,7 @@ describe("hosted tenant switching", () => {
 	it("follows a tenant slug in the address and refuses a foreign tenant in the address", async () => {
 		const bySlug = await open("#tenant=team");
 		expect(bySlug.selectedTenant.get()).toBe("t-team");
-		expect(window.location.hash).toBe("#tenant=t-team");
+		expect(window.location.hash).toBe("#tenant=team");
 
 		const foreign = await open("#tenant=t-foreign&project=PROJ-foreign");
 		expect(foreign.selectedTenant.get()).toBe("t-ada");

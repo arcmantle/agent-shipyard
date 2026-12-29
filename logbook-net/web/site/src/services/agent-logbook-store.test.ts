@@ -1880,6 +1880,71 @@ describe("browser detail routes", () => {
 		expect(window.location.hash).toBe("#tenant=demo&project=PROJ1&page=initiative&initiative=INIT1&tab=overview");
 	});
 
+	it("writes shortrefs and tenant slugs to the URL hash and resolves both shortrefs and legacy UUIDs on read", () => {
+		const project = makeEntity({ id: "11111111-1111-1111-1111-111111111111", kind: "project", shortReference: "PROJ_AAA111", title: "Alpha" });
+		const initiative = makeEntity({ id: "22222222-2222-2222-2222-222222222222", kind: "initiative", shortReference: "INIT_BBB222", status: "active", title: "Search work" });
+		const plan = makeEntity({ id: "33333333-3333-3333-3333-333333333333", kind: "plan", shortReference: "PLAN_CCC333", title: "Search plan" });
+		const store = new AgentLogbookStore();
+		store.accessibleTenants.set({
+			currentTenantId: "44444444-4444-4444-4444-444444444444",
+			personalTenantId: "44444444-4444-4444-4444-444444444444",
+			tenants: [{ id: "44444444-4444-4444-4444-444444444444", slug: "personal-7k3m9q", displayName: "Ada", kind: "personal", role: "admin" }]
+		});
+		store.projectDiscovery.set({
+			kind: "available",
+			projects: [{ project, epicCount: 0, initiativeCount: 1, completedInitiativeCount: 0, groupId: null }],
+			groups: []
+		});
+		store.snapshot.set(makeSnapshot({
+			entities: [project, initiative, plan],
+			initiatives: [makeBundle(initiative, { entities: [initiative, plan] })],
+			planEntries: [{
+				id: "55555555-5555-5555-5555-555555555555",
+				reference: "PLAN_ENTRY_555",
+				shortReference: "PLAN_ENTRY_DDD444",
+				planId: plan.id,
+				role: "decision",
+				body: "Use shortrefs",
+				scopeDirection: null,
+				referencedIssueIds: [],
+				tombstone: false,
+				revision: 1,
+				contentHash: "h",
+				createdAt: "2026-01-01T00:00:00Z",
+				updatedAt: "2026-01-01T00:00:00Z",
+				author: "ada"
+			}]
+		}));
+		store.selectedTenant.set("44444444-4444-4444-4444-444444444444");
+		store.selectedProjectId.set(project.id);
+
+		store.openSearchTarget({ type: "plan-entry", planId: plan.id, entryId: "55555555-5555-5555-5555-555555555555" });
+		expect(window.location.hash).toBe("#tenant=personal-7k3m9q&project=PROJ_AAA111&page=entity&entity=PLAN_CCC333&target=plan-entry&target-id=PLAN_ENTRY_DDD444");
+
+		store.selectInitiative(initiative.id);
+		expect(window.location.hash).toBe("#tenant=personal-7k3m9q&project=PROJ_AAA111&page=initiative&initiative=INIT_BBB222&tab=overview");
+
+		// Reading a shortref URL resolves back to internal UUIDs.
+		window.location.hash = "tenant=personal-7k3m9q&project=PROJ_AAA111&page=entity&entity=PLAN_CCC333&target=plan-entry&target-id=PLAN_ENTRY_DDD444";
+		const resolvedFromShort = (store as unknown as { normalizeRoute(route: unknown): { tenantId: string; projectId: string; entityId: string; target: { id: string } | null }; readRoute(): unknown }).normalizeRoute(
+			(store as unknown as { readRoute(): unknown }).readRoute()
+		);
+		expect(resolvedFromShort.tenantId).toBe("44444444-4444-4444-4444-444444444444");
+		expect(resolvedFromShort.projectId).toBe(project.id);
+		expect(resolvedFromShort.entityId).toBe(plan.id);
+		expect(resolvedFromShort.target?.id).toBe("55555555-5555-5555-5555-555555555555");
+
+		// Reading a legacy UUID URL still resolves to internal UUIDs.
+		window.location.hash = `tenant=44444444-4444-4444-4444-444444444444&project=${project.id}&page=entity&entity=${plan.id}&target=plan-entry&target-id=55555555-5555-5555-5555-555555555555`;
+		const resolvedFromUuid = (store as unknown as { normalizeRoute(route: unknown): { tenantId: string; projectId: string; entityId: string; target: { id: string } | null }; readRoute(): unknown }).normalizeRoute(
+			(store as unknown as { readRoute(): unknown }).readRoute()
+		);
+		expect(resolvedFromUuid.tenantId).toBe("44444444-4444-4444-4444-444444444444");
+		expect(resolvedFromUuid.projectId).toBe(project.id);
+		expect(resolvedFromUuid.entityId).toBe(plan.id);
+		expect(resolvedFromUuid.target?.id).toBe("55555555-5555-5555-5555-555555555555");
+	});
+
 	it("returns through record navigation before closing to the initiative", () => {
 		const initiative = makeEntity({ id: "INIT1", kind: "initiative", status: "active", title: "Search work" });
 		const story = makeEntity({ id: "US1", kind: "userStory", title: "Source story" });

@@ -13,6 +13,9 @@ public static class PostgresControlSchemaInitializer
 	/// <summary>The ledger entry of the first control schema.</summary>
 	public const string BaselineId = "agent-logbook-control-baseline-1";
 
+	/// <summary>The ledger entry of the migration that shortens legacy personal tenant slugs.</summary>
+	public const string ShortPersonalSlugsId = "agent-logbook-control-002-short-personal-slugs";
+
 	/// <summary>The signature of the schema that the control baseline script creates.</summary>
 	internal const string BaselineSignature = "9638de21cf0615d391893f71964d0763d3f0802e1f78d70963a30e2b64f1fd21";
 
@@ -24,6 +27,10 @@ public static class PostgresControlSchemaInitializer
 		new PostgresMigration(
 			BaselineId,
 			PostgresSchemaInitializer.ReadEmbeddedScript("AgentLogbook.Storage.Postgres.ControlDatabase.control-baseline.sql"),
+			BaselineSignature),
+		new PostgresMigration(
+			ShortPersonalSlugsId,
+			PostgresSchemaInitializer.ReadEmbeddedScript("AgentLogbook.Storage.Postgres.ControlDatabase.002-short-personal-slugs.sql"),
 			BaselineSignature),
 	]);
 

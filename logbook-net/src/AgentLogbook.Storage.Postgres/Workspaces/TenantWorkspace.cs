@@ -89,7 +89,7 @@ internal sealed class TenantWorkspace(NpgsqlConnection connection, NpgsqlTransac
 			SELECT id::text AS Id, reference AS Reference, short_reference AS ShortReference, title AS Title
 			FROM entities
 			WHERE tenant_id = @tenantId AND kind = 'project' AND tombstone = false
-				AND (id::text = @identity OR reference = @identity)
+				AND (id::text = @identity OR reference = @identity OR short_reference = @identity)
 			LIMIT 1
 			""",
 			new { tenantId, identity });

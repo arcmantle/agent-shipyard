@@ -1,3 +1,4 @@
+using AgentLogbook.Storage.ControlDatabase;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
 using Npgsql;
 
@@ -39,6 +40,38 @@ public class PostgresControlSchemaInitializerTests
 
 		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
 		await Assert.That(await database.ColumnAsync(Ledger)).IsEquivalentTo(chain.Ids);
+	}
+
+	[Test]
+	public async Task Upgrading_from_baseline_shortens_legacy_personal_tenant_slugs_and_avoids_collisions()
+	{
+		var baselineOnly = new PostgresMigrationChain([PostgresControlSchemaInitializer.Chain.Migrations[0]]);
+		var database = await PostgresFixture.CreateDatabaseAsync();
+		await InitializeAsync(database, baselineOnly);
+
+		var firstUserId = Guid.CreateVersion7();
+		var firstTenantId = Guid.CreateVersion7();
+		var secondUserId = Guid.CreateVersion7();
+		var secondTenantId = Guid.CreateVersion7();
+		var expectedFirst = TenantSlug.PersonalSlug(firstTenantId);
+		var expectedSecond = TenantSlug.PersonalSlug(secondTenantId);
+
+		await database.ExecuteAsync(
+			$"""
+			INSERT INTO control_users (id, entra_object_id, display_name) VALUES
+				('{firstUserId:D}', 'oid-first', 'First'),
+				('{secondUserId:D}', 'oid-second', 'Second');
+			INSERT INTO control_tenants (id, slug, display_name, kind, owner_user_id) VALUES
+				('{firstTenantId:D}', 'personal-{firstTenantId:N}', 'First', 'personal', '{firstUserId:D}'),
+				('{secondTenantId:D}', 'personal-{secondTenantId:N}', 'Second', 'personal', '{secondUserId:D}'),
+				('{Guid.CreateVersion7():D}', '{expectedSecond}', 'Collision', 'shared', NULL);
+			""");
+
+		var result = await InitializeAsync(database, PostgresControlSchemaInitializer.Chain);
+
+		await Assert.That(result).IsEqualTo(PostgresSchemaInitialization.Upgraded);
+		var slugs = await database.ColumnAsync($"SELECT slug FROM control_tenants WHERE id IN ('{firstTenantId:D}', '{secondTenantId:D}') ORDER BY created_at, id");
+		await Assert.That(slugs).IsEquivalentTo([expectedFirst, $"{expectedSecond}-2"]);
 	}
 
 	[Test]

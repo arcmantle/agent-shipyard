@@ -14,11 +14,36 @@ public static partial class TenantSlug
 
 	public const string ReservedDefault = "default";
 
+	public const string PersonalPrefix = "personal-";
+
+	private const string Base32Alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
+
 	public static bool IsValid([NotNullWhen(true)] string? slug) =>
 		slug is not null
 		&& !string.Equals(slug, ReservedDefault, StringComparison.Ordinal)
 		&& Pattern().IsMatch(slug)
 		&& !Guid.TryParse(slug, out _);
+
+	/// <summary>The default short slug of a personal tenant: <c>personal-</c> plus six lowercase Crockford Base32 characters of a 32-bit FNV-1a hash of the tenant ID.</summary>
+	public static string PersonalSlug(Guid tenantId)
+	{
+		var id = tenantId.ToString("D");
+		var hash = 0x811c9dc5u;
+		foreach (var unit in id)
+		{
+			hash ^= unit;
+			hash = unchecked(hash * 0x01000193u);
+		}
+
+		Span<char> code = stackalloc char[6];
+		for (var index = 5; index >= 0; index--)
+		{
+			code[index] = Base32Alphabet[(int)(hash & 31)];
+			hash >>= 5;
+		}
+
+		return string.Concat(PersonalPrefix, code);
+	}
 
 	/// <summary>The default database name of a dedicated tenant with <paramref name="slug"/>.</summary>
 	public static string DefaultDatabaseName(string slug) => "agent_logbook_tenant_" + slug;

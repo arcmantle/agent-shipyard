@@ -802,7 +802,7 @@ export class AgentLogbookStore {
 	/** The active local Dev user name (null when using the default OS user or in hosted Entra mode). */
 	public activeDevUser = signal<string | null>(getLocalDevUser());
 	/** A tenant that the user lost and that is still selected. The tenant list no longer names it. */
-	protected readonly lostTenant = signal<{ id: string; name: string } | null>(null);
+	protected readonly lostTenant = signal<{ id: string; name: string; slug: string | null } | null>(null);
 	public readonly tenantApi = new TenantApi(() => this.accessibleTenants.get());
 	protected tenantCheck: Promise<void> | null = null;
 	protected devUserSwitchGeneration = 0;
@@ -1681,7 +1681,7 @@ export class AgentLogbookStore {
 
 	public projectSummaryEpicGroups = computed(() => {
 		const summary = this.projectSummary.get();
-		return summary?.kind === "available" ? summary.epics : [];
+		return summary?.kind === "available" ? summary.epics ?? [] : [];
 	});
 
 	public projectSummaryInitiatives = computed<InitiativeRollup[]>(() =>
@@ -2636,7 +2636,7 @@ export class AgentLogbookStore {
 			const nextTenant = nextRoute.tenantId;
 			this.selectedTenant.set(nextTenant);
 			if (nextTenant !== null) {
-				setActiveTenant(nextTenant, { persist: this.tenantById.get().has(nextTenant) });
+				setActiveTenant(nextTenant, { persist: this.tenantById.get().has(nextTenant), slug: this.tenantSlugForUrl(nextTenant) });
 			}
 			this.syncLabel.set("choose a project");
 			await this.reloadProjectDiscovery();
@@ -2661,7 +2661,7 @@ export class AgentLogbookStore {
 
 		if (!this.leaveLostTenant(tenantId)) this.tenantNotice.set(null);
 		this.selectedTenant.set(tenantId);
-		setActiveTenant(tenantId);
+		setActiveTenant(tenantId, { slug: this.tenantSlugForUrl(tenantId) });
 		this.selectedProjectId.set(null);
 		// Nothing of the previous tenant stays on screen while the next one loads.
 		this.snapshot.set(null);
@@ -3611,7 +3611,7 @@ export class AgentLogbookStore {
 			const initialTenant = initialRoute.tenantId;
 			this.selectedTenant.set(initialTenant);
 			if (initialTenant !== null) {
-				setActiveTenant(initialTenant, { persist: this.tenantById.get().has(initialTenant) });
+				setActiveTenant(initialTenant, { persist: this.tenantById.get().has(initialTenant), slug: this.tenantSlugForUrl(initialTenant) });
 			}
 			await this.reloadProjectDiscovery();
 			if (devUserGen !== this.devUserSwitchGeneration) {
@@ -3731,7 +3731,7 @@ export class AgentLogbookStore {
 		}
 		const lost = resolution.rejected === null ? null : this.tenantName(resolution.rejected);
 		// The new tenant list does not name the lost tenant, which stays selected while a draft holds the switch back.
-		if (lost !== null) this.lostTenant.set({ id: selected!, name: lost });
+		if (lost !== null) this.lostTenant.set({ id: selected!, name: lost, slug: this.tenantSlugForUrl(selected) });
 		this.applyAccessibleTenants(resolution.access);
 		if (lost !== null) {
 			// An admin who archives or leaves the selected tenant in the access panel stays on that panel.
@@ -4736,9 +4736,26 @@ export class AgentLogbookStore {
 				return;
 			}
 
-			this.setEntityDetailCache(entityId, { detail, error: null, loading: false });
+			const canonicalId = detail.entity.id;
+			if (canonicalId !== entityId) {
+				const details = new Map(this.entityDetails.get());
+				details.delete(entityId);
+				details.set(canonicalId, { detail, error: null, loading: false });
+				this.entityDetails.set(details);
+				if (this.selectedId.get() === entityId) {
+					this.selectedId.set(canonicalId);
+				}
+			} else {
+				this.setEntityDetailCache(canonicalId, { detail, error: null, loading: false });
+			}
+			if (this.selectedId.get() === canonicalId && detail.entity.shortReference) {
+				const urlEntity = new URLSearchParams(window.location.hash.slice(1)).get("entity");
+				if (urlEntity && urlEntity !== detail.entity.shortReference) {
+					this.writeRoute(this.currentRoute(), true);
+				}
+			}
 			if (detail.entity.kind === "issue") {
-				void this.loadIssueCommentPage(entityId);
+				void this.loadIssueCommentPage(canonicalId);
 			}
 		} catch (error) {
 			if (this.selectedTenant.get() === tenantId && this.selectedProjectId.get() === projectId) {
@@ -5120,6 +5137,10 @@ export class AgentLogbookStore {
 				if (resolution.kind === "resolved") route = this.adoptHostedTenants(route, resolution);
 			}
 		}
+		route = {
+			...route,
+			projectId: this.resolveProjectId(route.projectId)
+		};
 		const tenantChanged = access !== null && route.tenantId !== this.selectedTenant.get();
 		const scopeChanged = route.tenantId !== this.selectedTenant.get() || route.projectId !== this.selectedProjectId.get();
 		if (tenantChanged) {
@@ -5134,7 +5155,7 @@ export class AgentLogbookStore {
 		this.leaveLostTenant(route.tenantId);
 		this.selectedTenant.set(route.tenantId);
 		if (route.tenantId) {
-			setActiveTenant(route.tenantId, { persist: this.tenantById.get().has(route.tenantId) });
+			setActiveTenant(route.tenantId, { persist: this.tenantById.get().has(route.tenantId), slug: this.tenantSlugForUrl(route.tenantId) });
 		}
 		this.selectedProjectId.set(route.projectId);
 		if (scopeChanged) {
@@ -5172,6 +5193,17 @@ export class AgentLogbookStore {
 		try {
 			await this.reloadProjectSummary();
 			if (!this.completeBrowserNavigation(route, generation)) return;
+			const summary = this.projectSummary.get();
+			const resolvedProjectId = (summary?.kind === "available" ? summary.project?.id : null) ?? route.projectId;
+			if (resolvedProjectId !== route.projectId) {
+				this.selectedProjectId.set(resolvedProjectId);
+			}
+			route = {
+				...route,
+				projectId: resolvedProjectId,
+				entityId: this.resolveEntityId(route.entityId),
+				initiativeId: this.resolveEntityId(route.initiativeId)
+			};
 			this.applyRoute(route);
 			this.connectEvents();
 			this.writeRestoredBrowserRoute(route);
@@ -5667,15 +5699,120 @@ export class AgentLogbookStore {
 		};
 	}
 
+	protected tenantSlugForUrl(tenantId: string | null): string | null {
+		if (!tenantId) {
+			return null;
+		}
+		const accessible = this.accessibleTenants.get()?.tenants.find((tenant) => tenant.id === tenantId);
+		if (accessible?.slug) {
+			return accessible.slug;
+		}
+		const lost = this.lostTenant.get();
+		if (lost?.id === tenantId && lost.slug) {
+			return lost.slug;
+		}
+		return tenantId;
+	}
+
+	protected resolveTenantId(value: string | null): string | null {
+		if (!value) {
+			return null;
+		}
+		const accessible = this.accessibleTenants.get()?.tenants.find((tenant) => tenant.id === value || tenant.slug === value);
+		if (accessible) {
+			return accessible.id;
+		}
+		const lost = this.lostTenant.get();
+		if (lost && (lost.id === value || lost.slug === value)) {
+			return lost.id;
+		}
+		return value;
+	}
+
+	protected projectRefForUrl(projectId: string | null): string | null {
+		if (!projectId) {
+			return null;
+		}
+		const fromDiscovery = this.availableProjects.get().find((entry) => entry.project.id === projectId)?.project;
+		const summary = this.projectSummary.get();
+		const summaryProject = summary?.kind === "available" ? summary.project ?? null : null;
+		const project = fromDiscovery ?? (summaryProject?.id === projectId ? summaryProject : null);
+		return project?.shortReference || projectId;
+	}
+
+	protected resolveProjectId(value: string | null): string | null {
+		if (!value) {
+			return null;
+		}
+		const fromDiscovery = this.availableProjects.get().find(
+			(entry) => entry.project.id === value || entry.project.shortReference === value || entry.project.reference === value
+		)?.project;
+		if (fromDiscovery) {
+			return fromDiscovery.id;
+		}
+		const summary = this.projectSummary.get();
+		const summaryProject = summary?.kind === "available" ? summary.project ?? null : null;
+		if (summaryProject && (summaryProject.id === value || summaryProject.shortReference === value || summaryProject.reference === value)) {
+			return summaryProject.id;
+		}
+		return value;
+	}
+
+	protected entityRefForUrl(entityId: string | null): string | null {
+		if (!entityId) {
+			return null;
+		}
+		const entity = this.entityById.get().get(entityId);
+		if (entity?.shortReference) {
+			return entity.shortReference;
+		}
+		const summaryInitiative = this.projectSummaryInitiatives.get().find((rollup) => rollup.initiative.id === entityId)?.initiative;
+		return summaryInitiative?.shortReference || entityId;
+	}
+
+	protected resolveEntityId(value: string | null): string | null {
+		if (!value) {
+			return null;
+		}
+		const entityById = this.entityById.get();
+		if (entityById.has(value)) {
+			return value;
+		}
+		for (const entity of entityById.values()) {
+			if (entity.shortReference === value || entity.reference === value) {
+				return entity.id;
+			}
+		}
+		const summaryInitiative = this.projectSummaryInitiatives.get().find(
+			(rollup) => rollup.initiative.id === value || rollup.initiative.shortReference === value || rollup.initiative.reference === value
+		)?.initiative;
+		return summaryInitiative?.id ?? value;
+	}
+
+	protected targetIdForUrl(target: NestedRouteTarget, entityId: string | null): string | null {
+		if (!target.id) {
+			return null;
+		}
+		if (target.type === "plan-entry" && entityId) {
+			const entry = this.planEntriesFor(entityId).find((candidate) => candidate.id === target.id);
+			return entry?.shortReference || target.id;
+		}
+		if (target.type === "issue-comment" && entityId) {
+			const comment = this.issueCommentsFor(entityId).find((candidate) => candidate.id === target.id);
+			return comment?.shortReference || target.id;
+		}
+		return target.id;
+	}
+
 	protected readRoute(): ViewerRoute {
 		const url = new URL(window.location.href);
 		const params = new URLSearchParams(url.hash.slice(1));
 		const legacyParams = url.searchParams;
-		const tenantId = params.get("tenant") ?? legacyParams.get("tenant");
-		const projectId = params.get("project") ?? legacyParams.get("project");
+		const tenantId = this.resolveTenantId(params.get("tenant") ?? legacyParams.get("tenant"));
+		const projectId = this.resolveProjectId(params.get("project") ?? legacyParams.get("project"));
 		const section = params.get("section");
-		const entityId = params.get("entity");
-		const initiativeId = params.get("initiative");
+		const entityId = this.resolveEntityId(params.get("entity"));
+		const initiativeId = this.resolveEntityId(params.get("initiative"));
 		const pageParam = params.get("page");
 		const page: PageMode = pageParam === "instructions"
 			? "instructions"
@@ -5696,7 +5833,7 @@ export class AgentLogbookStore {
 		const initiativeTab = INITIATIVE_TABS.includes(tabParam as InitiativeTab) ? tabParam as InitiativeTab : "overview";
 		const targetType = params.get("target");
 		const targetId = params.get("target-id");
-		const targetScopeRef = params.get("target-scope") ?? undefined;
+		const targetScopeRef = this.resolveEntityId(params.get("target-scope")) ?? undefined;
 		const target: NestedRouteTarget | null = targetType === "context"
 			? { id: null, scopeRef: targetScopeRef, type: "context" }
 			: targetId && targetType === "context-term"
@@ -5720,13 +5857,15 @@ export class AgentLogbookStore {
 
 	protected normalizeRoute(route: ViewerRoute): ViewerRoute {
 		if (isStandalonePage(route.page)) return { ...route, entityId: null, initiativeId: null, target: null };
+		const resolvedEntityId = this.resolveEntityId(route.entityId);
+		const resolvedInitiativeId = this.resolveEntityId(route.initiativeId);
 		const entityById = this.entityById.get();
 		if (entityById.size === 0) {
-			return route;
+			return { ...route, entityId: resolvedEntityId, initiativeId: resolvedInitiativeId };
 		}
 
-		const validEntityId = route.page === "entity" && route.entityId && (this.snapshot.get() === null || entityById.has(route.entityId)) ? route.entityId : null;
-		const validInitiativeId = route.page === "initiative" && route.initiativeId && this.bundleForInitiativeId(route.initiativeId) ? route.initiativeId : null;
+		const validEntityId = route.page === "entity" && resolvedEntityId && (this.snapshot.get() === null || entityById.has(resolvedEntityId)) ? resolvedEntityId : null;
+		const validInitiativeId = route.page === "initiative" && resolvedInitiativeId && this.bundleForInitiativeId(resolvedInitiativeId) ? resolvedInitiativeId : null;
 		return {
 			...route,
 			page: validEntityId ? "entity" : validInitiativeId ? "initiative" : "list",
@@ -5743,24 +5882,33 @@ export class AgentLogbookStore {
 		}
 
 		if (target.type === "plan-entry") {
-			const planEntry = (this.snapshot.get()?.planEntries ?? []).find((entry) => entry.id === target.id && entry.planId === entityId && !entry.tombstone);
-			return planEntry ? target : null;
+			const entries = entityId ? this.planEntriesFor(entityId) : [];
+			const planEntry = entries.find(
+				(entry) => (entry.id === target.id || entry.shortReference === target.id || entry.reference === target.id) && entry.planId === entityId && !entry.tombstone
+			);
+			return planEntry ? { ...target, id: planEntry.id } : null;
 		}
 
 		if (target.type === "issue-comment") {
-			const comment = entityId ? this.snapshot.get()?.issueComments[entityId]?.comments.find((candidate) => candidate.id === target.id && !candidate.tombstone) : null;
-			return comment ? target : null;
+			const comment = entityId
+				? this.issueCommentsFor(entityId).find(
+					(candidate) => (candidate.id === target.id || candidate.shortReference === target.id || candidate.reference === target.id) && !candidate.tombstone
+				)
+				: null;
+			return comment ? { ...target, id: comment.id } : null;
 		}
 
-		const context = target.scopeRef ? this.getContextForInitiative(target.scopeRef) : this.sharedContext.get();
+		const resolvedScopeRef = target.scopeRef ? this.resolveEntityId(target.scopeRef) ?? target.scopeRef : undefined;
+		const context = resolvedScopeRef ? this.getContextForInitiative(resolvedScopeRef) : this.sharedContext.get();
 		if (!context?.context.exists) {
 			return null;
 		}
 		if (target.type === "context") {
-			return target;
+			return { ...target, scopeRef: resolvedScopeRef };
 		}
 
-		return context.terms.some((term) => term.term === target.id) ? target : null;
+		const matchedTerm = context.terms.find((term) => term.term === target.id || term.shortReference === target.id || term.id === target.id);
+		return matchedTerm ? { ...target, id: matchedTerm.term, scopeRef: resolvedScopeRef } : null;
 	}
 
 	protected applyRoute(route: ViewerRoute, loadData = true): ViewerRoute {
@@ -5771,7 +5919,7 @@ export class AgentLogbookStore {
 		}
 		this.selectedTenant.set(normalizedRoute.tenantId);
 		if (normalizedRoute.tenantId) {
-			setActiveTenant(normalizedRoute.tenantId, { persist: this.tenantById.get().has(normalizedRoute.tenantId) });
+			setActiveTenant(normalizedRoute.tenantId, { persist: this.tenantById.get().has(normalizedRoute.tenantId), slug: this.tenantSlugForUrl(normalizedRoute.tenantId) });
 		}
 		this.selectedProjectId.set(normalizedRoute.projectId);
 		this.activeSection.set(normalizedRoute.section);
@@ -5839,18 +5987,18 @@ export class AgentLogbookStore {
 				entries.push(`${key}=${encodeURIComponent(value)}`);
 			}
 		};
-		add("tenant", route.tenantId);
-		add("project", route.projectId);
+		add("tenant", this.tenantSlugForUrl(route.tenantId));
+		add("project", this.projectRefForUrl(route.projectId));
 		add("page", isStandalonePage(route.page) ? route.page : route.projectId ? route.page === "list" ? "project" : route.page : null);
 		add("category", route.page === "instructions" ? route.instructionCategory ?? "agent" : null);
 		add("instruction", route.page === "instructions" ? route.instructionKey ?? null : null);
 		add("section", route.section === "initiatives" ? null : route.section);
-		add("entity", route.entityId);
-		add("initiative", route.initiativeId);
+		add("entity", this.entityRefForUrl(route.entityId));
+		add("initiative", this.entityRefForUrl(route.initiativeId));
 		add("tab", route.page === "initiative" ? route.initiativeTab : null);
 		add("target", route.target?.type ?? null);
-		add("target-id", route.target?.id ?? null);
-		add("target-scope", route.target?.scopeRef ?? null);
+		add("target-id", route.target ? this.targetIdForUrl(route.target, route.entityId) : null);
+		add("target-scope", this.entityRefForUrl(route.target?.scopeRef ?? null));
 		nextUrl.searchParams.delete("tenant");
 		nextUrl.searchParams.delete("project");
 		nextUrl.hash = entries.join("&");

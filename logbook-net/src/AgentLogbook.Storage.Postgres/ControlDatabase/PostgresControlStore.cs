@@ -12,8 +12,6 @@ public sealed partial class PostgresControlStore : IControlStore
 	/// <summary>The default name of the shared data database.</summary>
 	public const string DefaultSharedDataDatabase = "agent_logbook_data";
 
-	private const string PersonalSlugPrefix = "personal-";
-
 	private const string UserColumns = "id AS Id, entra_object_id AS ObjectId, display_name AS DisplayName, email AS Email, upn AS Upn";
 
 	private const string TenantColumns =
@@ -529,23 +527,30 @@ public sealed partial class PostgresControlStore : IControlStore
 	private static async Task CreatePersonalTenantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ControlUser user, CancellationToken cancellationToken)
 	{
 		var tenantId = Guid.CreateVersion7();
-		var created = await connection.ExecuteAsync(Command(
-			"""
-			INSERT INTO control_tenants (id, slug, display_name, kind, owner_user_id)
-			VALUES (@tenantId, @slug, @displayName, 'personal', @userId)
-			ON CONFLICT (owner_user_id) DO NOTHING
-			""",
-			new
-			{
-				tenantId,
-				slug = PersonalSlugPrefix + tenantId.ToString("N"),
-				displayName = user.DisplayName ?? user.Upn ?? user.Email ?? "Personal",
-				userId = user.Id,
-			},
-			transaction, cancellationToken));
-		if (created == 0)
+		var baseSlug = TenantSlug.PersonalSlug(tenantId);
+		var displayName = user.DisplayName ?? user.Upn ?? user.Email ?? "Personal";
+		for (var suffix = 1; ; suffix++)
 		{
-			return;
+			var slug = suffix == 1 ? baseSlug : $"{baseSlug}-{suffix}";
+			var created = await connection.ExecuteAsync(Command(
+				"""
+				INSERT INTO control_tenants (id, slug, display_name, kind, owner_user_id)
+				VALUES (@tenantId, @slug, @displayName, 'personal', @userId)
+				ON CONFLICT DO NOTHING
+				""",
+				new { tenantId, slug, displayName, userId = user.Id },
+				transaction, cancellationToken));
+			if (created > 0)
+			{
+				break;
+			}
+
+			if (await connection.QueryFirstOrDefaultAsync<int?>(Command(
+				"SELECT 1 FROM control_tenants WHERE owner_user_id = @userId LIMIT 1",
+				new { userId = user.Id }, transaction, cancellationToken)) is not null)
+			{
+				return;
+			}
 		}
 
 		await connection.ExecuteAsync(Command(

@@ -114,10 +114,12 @@ public class WorkspaceInitializerTests
 
 		var byId = await WorkspaceInitializer.InitializeAsync(runtime, "tenant-a", created.Project.Id);
 		var byReference = await WorkspaceInitializer.InitializeAsync(runtime, "tenant-a", created.Project.Reference);
+		var byShortReference = await WorkspaceInitializer.InitializeAsync(runtime, "tenant-a", created.Project.ShortReference);
 		var byTitle = await WorkspaceInitializer.InitializeAsync(runtime, "tenant-a", "my-project");
 
 		await Assert.That(byId.Project.Id).IsEqualTo(created.Project.Id);
 		await Assert.That(byReference.Project.Id).IsEqualTo(created.Project.Id);
+		await Assert.That(byShortReference.Project.Id).IsEqualTo(created.Project.Id);
 		await Assert.That(byTitle.Project.Id).IsEqualTo(created.Project.Id);
 		await Assert.That(byId.Created || byReference.Created || byTitle.Created).IsFalse();
 		await Assert.That(byTitle.Epic).IsEqualTo(created.Epic);

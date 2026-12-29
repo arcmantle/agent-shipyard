@@ -16,7 +16,7 @@ export function createTenantPrePaintScript(): string {
 			if (key.indexOf(${JSON.stringify(SELECTED_TENANT_STORAGE_KEY)}) === 0) expected.push(localStorage.getItem(key));
 		}
 		var cached = JSON.parse(localStorage.getItem(${JSON.stringify(DEFAULT_BOOTSTRAP_CACHE_KEY)}));
-		if (cached && expected.some(function (id) { return id !== cached.tenantId; })) {
+		if (cached && expected.some(function (id) { return id !== cached.tenantId && id !== cached.tenantSlug; })) {
 			window.__THEME_STUDIO_BOOTSTRAP__ = { cacheStorageKey: "theme-studio.none" };
 		}
 	} catch (_error) {
