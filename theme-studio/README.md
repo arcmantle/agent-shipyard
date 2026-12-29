@@ -92,12 +92,12 @@ Both `Arcmantle.ThemeStudio` (as embedded resources) and `@arcmantle/theme-studi
 Strict-CSP hosts need two directives for the default `srcdoc` sandbox:
 
 - `worker-src 'self' blob:` (allows the sandboxed `blob:` worker)
-- `script-src 'self' 'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='` (allows the static bridge script exported as `SANDBOX_IFRAME_SCRIPT_SHA256` without `'unsafe-inline'`)
+- `script-src 'self' 'sha256-y1rzLuEP7Yrz9+XdsFe+365mYw5RyD8tSA++jJPf1Qo=' blob:` (allows the static bridge script exported as `SANDBOX_IFRAME_SCRIPT_SHA256` and in-iframe `blob:` WebGPU scripts without `'unsafe-inline'`)
 
 Example CSP header:
 
 ```http
-Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='; worker-src 'self' blob:
+Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-y1rzLuEP7Yrz9+XdsFe+365mYw5RyD8tSA++jJPf1Qo=' blob:; worker-src 'self' blob:
 ```
 
 Hosts that prefer not to allow hashed `srcdoc` scripts can serve `SANDBOX_IFRAME_HTML` from a same-origin route (with `frame-src 'self'`) and pass `sandboxUrl` on `CanvasBackdropController` or `sandbox-url="/path/to/sandbox.html"` on `<theme-canvas-backdrop>`. For custom worker runtimes or unit tests, pass `workerFactory`.

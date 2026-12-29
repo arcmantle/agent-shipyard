@@ -9,6 +9,7 @@ import {
 	SANDBOX_READY_MESSAGE,
 	createSandboxedIframeWorker,
 	createSandboxedIframeWorkerFactory,
+	scriptUsesWebGpu,
 	type ThemeItem
 } from "./index.js";
 import { CANVAS_BACKDROP_TAG_NAME, ThemeCanvasBackdrop, defineCanvasBackdrop } from "./element.js";
@@ -108,7 +109,7 @@ describe("sandboxed-iframe-worker", () => {
 		expect(SANDBOX_IFRAME_HTML).toContain("default-src 'none'");
 		expect(SANDBOX_IFRAME_HTML).toContain("connect-src 'none'");
 		expect(SANDBOX_IFRAME_HTML).toContain("worker-src blob:");
-		expect(SANDBOX_IFRAME_HTML).toContain(`script-src ${SANDBOX_IFRAME_SCRIPT_SHA256}`);
+		expect(SANDBOX_IFRAME_HTML).toContain(`script-src ${SANDBOX_IFRAME_SCRIPT_SHA256} blob:`);
 		expect(SANDBOX_IFRAME_HTML).not.toContain("'unsafe-inline'");
 	});
 
@@ -278,10 +279,124 @@ describe("sandboxed-iframe-worker", () => {
 		expect(postMessageSpy).toHaveBeenCalledTimes(1);
 		expect(postMessageSpy.mock.calls[0]?.[0]).toEqual({
 			type: SANDBOX_BOOT_MESSAGE,
-			workerSource: "/* worker-source */"
+			workerSource: "/* worker-source */",
+			runInWindow: false
 		});
 
 		worker.terminate();
+	});
+
+	it("runs WebGPU scripts directly inside the sandboxed iframe window when runInWindow is true", () => {
+		expect(scriptUsesWebGpu("export const contextType: CanvasContextType = 'webgpu';")).toBe(true);
+		expect(scriptUsesWebGpu('export const contextType = "2d";')).toBe(false);
+
+		const mountTarget = document.createElement("div");
+		document.body.append(mountTarget);
+
+		const { worker } = createSandboxedIframeWorker("/* webgpu-source */", {
+			mountTarget,
+			embedCanvas: true,
+			runInWindow: true
+		});
+		const iframe = mountTarget.querySelector("iframe")!;
+
+		const received: unknown[] = [];
+		worker.onmessage = (e) => received.push(e.data);
+		worker.postMessage({ type: "init", width: 640, height: 360, dpr: 2 });
+
+		const iframeListeners: Array<(e: { source: unknown; data: unknown; ports?: unknown[] }) => void> = [];
+		const scriptMessages: unknown[] = [];
+		const revokedUrls: string[] = [];
+		const appended: unknown[] = [];
+		const fakeCanvas = {
+			style: {} as Record<string, string>,
+			transferControlToOffscreen: vi.fn(),
+			remove: vi.fn()
+		};
+		const fakeScript = {
+			src: "",
+			onerror: null as (() => void) | null,
+			remove: vi.fn()
+		};
+		const fakeIframeWindow: {
+			parent: { postMessage(data: unknown): void };
+			__themeStudioSandboxBridge?: {
+				postMessage(msg: unknown): void;
+				addEventListener(type: string, fn: (e: { data: unknown }) => void): void;
+			};
+			addEventListener(type: string, fn: (e: { source: unknown; data: unknown; ports?: unknown[] }) => void): void;
+			removeEventListener(type: string, fn: unknown): void;
+			postMessage(data: unknown, targetOrigin: string, transfer?: unknown[]): void;
+		} = {
+			parent: {
+				postMessage(data: unknown) {
+					window.dispatchEvent(
+						new MessageEvent("message", { data, source: fakeIframeWindow as unknown as Window })
+					);
+				}
+			},
+			addEventListener(type: string, fn: (e: { source: unknown; data: unknown; ports?: unknown[] }) => void) {
+				if (type === "message") iframeListeners.push(fn);
+			},
+			removeEventListener() {},
+			postMessage(data: unknown, _targetOrigin: string, transfer?: unknown[]) {
+				for (const fn of iframeListeners) {
+					fn({ source: fakeIframeWindow.parent, data, ports: transfer });
+				}
+			}
+		};
+		const fakeDocument = {
+			documentElement: { style: {} as Record<string, string> },
+			body: {
+				style: {} as Record<string, string>,
+				appendChild(node: unknown) {
+					appended.push(node);
+					if (node === fakeScript) {
+						const bridge = fakeIframeWindow.__themeStudioSandboxBridge;
+						expect(bridge).toBeDefined();
+						bridge!.addEventListener("message", (evt) => {
+							scriptMessages.push(evt.data);
+						});
+						bridge!.postMessage({ type: "ready", rendered: true, parameters: [] });
+					}
+				}
+			},
+			createElement(tag: string) {
+				if (tag === "canvas") return fakeCanvas;
+				if (tag === "script") return fakeScript;
+				throw new Error(`Unexpected tag: ${tag}`);
+			}
+		};
+		Object.defineProperty(iframe, "contentWindow", { configurable: true, value: fakeIframeWindow });
+
+		const workerCtorSpy = vi.fn();
+		const runBridge = new Function("window", "document", "Worker", "Blob", "URL", SANDBOX_IFRAME_SCRIPT_SOURCE) as (
+			w: typeof fakeIframeWindow,
+			d: typeof fakeDocument,
+			W: typeof workerCtorSpy,
+			B: typeof Blob,
+			U: { createObjectURL: () => string; revokeObjectURL: (url: string) => void }
+		) => void;
+		runBridge(fakeIframeWindow, fakeDocument, workerCtorSpy, Blob, {
+			createObjectURL: () => "blob:null/test-webgpu-script",
+			revokeObjectURL: (url: string) => revokedUrls.push(url)
+		});
+
+		expect(workerCtorSpy).not.toHaveBeenCalled();
+		expect(fakeCanvas.transferControlToOffscreen).not.toHaveBeenCalled();
+		expect(appended).toEqual([fakeCanvas, fakeScript]);
+		expect(fakeScript.src).toBe("blob:null/test-webgpu-script");
+		expect(scriptMessages).toEqual([
+			{ type: "init", canvas: fakeCanvas, width: 640, height: 360, dpr: 2 }
+		]);
+		expect(revokedUrls).toEqual(["blob:null/test-webgpu-script"]);
+		expect(received).toEqual([{ type: "ready", rendered: true, parameters: [] }]);
+
+		worker.terminate();
+		expect(scriptMessages[1]).toEqual({ type: "stop" });
+		expect(fakeScript.remove).toHaveBeenCalledTimes(1);
+		expect(fakeCanvas.remove).toHaveBeenCalledTimes(1);
+		expect(fakeIframeWindow.__themeStudioSandboxBridge).toBeUndefined();
 	});
 
 	it("creates the canvas inside the sandboxed iframe when init omits canvas and keeps it in the iframe process", () => {

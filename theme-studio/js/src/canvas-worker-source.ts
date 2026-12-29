@@ -55,9 +55,14 @@ export interface BuildCanvasWorkerOptions {
 }
 
 const THREE_USAGE_REGEX = /\bTHREE\b/;
+const WEBGPU_CONTEXT_REGEX = /\bexport\s+(?:const|let|var)\s+contextType\b[^=;]*=\s*["']webgpu["']/;
 
 export function scriptUsesThree(sourceTs: string): boolean {
 	return THREE_USAGE_REGEX.test(sourceTs);
+}
+
+export function scriptUsesWebGpu(sourceTs: string): boolean {
+	return WEBGPU_CONTEXT_REGEX.test(sourceTs);
 }
 
 /**
@@ -88,8 +93,20 @@ ${options.threeBundleSource}
 
 	return `"use strict";
 (function __themeStudioCanvasWorkerBootstrap() {
-	const __postMessage = self.postMessage.bind(self);
-	const __addEventListener = self.addEventListener.bind(self);
+	const __sandboxBridge = globalThis.__themeStudioSandboxBridge || null;
+	if (__sandboxBridge) {
+		try {
+			delete globalThis.__themeStudioSandboxBridge;
+		} catch {
+			globalThis.__themeStudioSandboxBridge = undefined;
+		}
+	}
+	const __postMessage = __sandboxBridge
+		? __sandboxBridge.postMessage
+		: self.postMessage.bind(self);
+	const __addEventListener = __sandboxBridge
+		? __sandboxBridge.addEventListener
+		: self.addEventListener.bind(self);
 	const __setTimeout = self.setTimeout.bind(self);
 	const __clearTimeout = self.clearTimeout.bind(self);
 	const __raf = typeof self.requestAnimationFrame === 'function'

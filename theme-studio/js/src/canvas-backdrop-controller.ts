@@ -1,6 +1,6 @@
 import { backgroundModeUsesCanvas } from "./backgrounds.js";
 import type { CanvasParameterEntry } from "./canvas-parameters.js";
-import { buildCanvasWorkerSource, scriptUsesThree } from "./canvas-worker-source.js";
+import { buildCanvasWorkerSource, scriptUsesThree, scriptUsesWebGpu } from "./canvas-worker-source.js";
 import { createSandboxedIframeWorker } from "./sandboxed-iframe-worker.js";
 import { DEFAULT_DARK_TOKENS, DEFAULT_LIGHT_TOKENS } from "./theme-engine.js";
 import { loadThreeBundleSource } from "./three-loader.js";
@@ -603,7 +603,8 @@ export class CanvasBackdropController {
 				created = createSandboxedIframeWorker(workerSource, {
 					...(this._sandboxUrl ? { sandboxUrl: this._sandboxUrl } : {}),
 					mountTarget: this.container,
-					embedCanvas: true
+					embedCanvas: true,
+					runInWindow: scriptUsesWebGpu(sourceTs)
 				});
 			} catch (error) {
 				this.failedSignature = sourceTs;
