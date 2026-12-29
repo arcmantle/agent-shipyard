@@ -13,7 +13,7 @@
 	},
 	"dependencies": {
 		"@agent-logbook/core": "workspace:*",
-		"@arcmantle/theme-studio": "^0.5.0",
+		"@arcmantle/theme-studio": "^0.6.1",
 		"@azure/msal-browser": "5.26.0",
 		"@blocknote/core": "^0.55.0",
 		"@blocknote/mantine": "^0.55.0",

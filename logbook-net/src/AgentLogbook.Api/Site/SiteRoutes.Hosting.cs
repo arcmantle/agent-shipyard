@@ -28,8 +28,8 @@ internal static partial class SiteRoutes
 	[
 		("Content-Security-Policy", string.Join("; ",
 			"default-src 'self'",
-			// Allow the static @arcmantle/theme-studio opaque-origin canvas sandbox iframe bridge script.
-			"script-src 'self' 'sha256-KbCL2++8QV5AIwhW6CSBLozJljkuKodQ0+UR/azB3gI='",
+			// Allow the static @arcmantle/theme-studio opaque-origin canvas sandbox iframe bridge script and in-iframe WebGPU blob scripts.
+			"script-src 'self' 'sha256-y1rzLuEP7Yrz9+XdsFe+365mYw5RyD8tSA++jJPf1Qo=' blob:",
 			"worker-src 'self' blob:",
 			"style-src 'self' 'unsafe-inline'",
 			"img-src 'self' data: blob:",

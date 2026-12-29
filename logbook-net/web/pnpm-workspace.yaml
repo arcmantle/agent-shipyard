@@ -21,4 +21,4 @@ allowBuilds:
   esbuild: true
 
 minimumReleaseAgeExclude:
-  - '@arcmantle/theme-studio@0.5.0'
+  - '@arcmantle/theme-studio'
