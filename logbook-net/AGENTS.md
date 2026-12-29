@@ -35,6 +35,6 @@ When you add or change tables or columns in [Schema/](./src/AgentLogbook.Storage
 
 ## Deployment (Beelink Incus)
 
-- Live production Logbook runs on the Beelink Incus server (`https://logbook.arcmantle.com`), not the legacy Azure Container Apps workflows.
-- Routine app releases: dispatch [logbook-net-image.yml](../.github/workflows/logbook-net-image.yml) on `main` (`deploy=true` by default). It verifies and publishes the GHCR image digest, then dispatches `deploy-beelink.yml` on the self-hosted Beelink runner in `arcmantle/agent-shipyard-infra`.
+- Live production Logbook runs on the Beelink Incus server (`https://logbook.arcmantle.com`).
+- Routine app releases: dispatch [logbook-net-image.yml](../.github/workflows/logbook-net-image.yml) on `main` (`deploy=true` by default). It verifies and publishes the GHCR image digest, then dispatches `deploy-beelink.yml` on the self-hosted Beelink runner in `arcmantle/agent-shipyard-beelink`.
 - Infrastructure changes (Entra ID, PostgreSQL, networking) or manual deploy fallback: update `api_image` in [terraform.tfvars](../infra/terraform/examples/logbook-incus/terraform.tfvars) and run `terraform apply` in [logbook-incus/](../infra/terraform/examples/logbook-incus) with Azure CLI set to tenant `b5d2fb26-4d89-4fcd-adb3-12d99ab43d74`.

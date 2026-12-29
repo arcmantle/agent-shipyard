@@ -1,7 +1,7 @@
 name: Build Logbook .NET API Image
 
 # Builds, tests and publishes the production .NET API image as ghcr.io/arcmantle/logbook-api:dotnet-source-<commit SHA>.
-# When deploy=true (the default), it dispatches deploy-beelink.yml in arcmantle/agent-shipyard-infra with the verified digest.
+# When deploy=true (the default), it dispatches deploy-beelink.yml in arcmantle/agent-shipyard-beelink with the verified digest.
 on:
   workflow_dispatch:
     inputs:
@@ -148,7 +148,7 @@ jobs:
           app-id: ${{ vars.INFRA_APP_ID }}
           private-key: ${{ secrets.INFRA_APP_PRIVATE_KEY }}
           owner: arcmantle
-          repositories: agent-shipyard-infra
+          repositories: agent-shipyard-beelink
           permission-actions: write
       - name: Dispatch Beelink deployment
         uses: actions/github-script@v8
@@ -160,7 +160,7 @@ jobs:
           script: |
             await github.rest.actions.createWorkflowDispatch({
               owner: 'arcmantle',
-              repo: 'agent-shipyard-infra',
+              repo: 'agent-shipyard-beelink',
               workflow_id: 'deploy-beelink.yml',
               ref: 'main',
               inputs: {
@@ -170,5 +170,5 @@ jobs:
               },
             });
             await core.summary.addHeading('Beelink Deployment Dispatched')
-              .addRaw(`Dispatched \`deploy-beelink.yml\` in \`arcmantle/agent-shipyard-infra\` for \`${process.env.IMAGE_REF}\` (\`${process.env.APP_VERSION}\`).`)
+              .addRaw(`Dispatched \`deploy-beelink.yml\` in \`arcmantle/agent-shipyard-beelink\` for \`${process.env.IMAGE_REF}\` (\`${process.env.APP_VERSION}\`).`)
               .write();
