@@ -71,11 +71,16 @@ internal sealed class OidcAuthProvider : IAuthProvider
 			options.CliClientId,
 			options.Scopes,
 			options.Audience);
+		BrowserAuthOrigin = Uri.TryCreate(options.Issuer, UriKind.Absolute, out var issuerUri)
+			? issuerUri.GetLeftPart(UriPartial.Authority)
+			: null;
 	}
 
 	public object Metadata { get; }
 
 	public bool RequiresLoopback => false;
+
+	public string? BrowserAuthOrigin { get; }
 
 	public async ValueTask<ApiIdentity?> AuthenticateAsync(HttpContext context)
 	{

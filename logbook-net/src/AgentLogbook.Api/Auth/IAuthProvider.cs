@@ -54,6 +54,9 @@ public interface IAuthProvider
 	/// <summary>True when the provider accepts requests without a login. The host then listens on loopback addresses only.</summary>
 	bool RequiresLoopback { get; }
 
+	/// <summary>The external browser authentication origin allowed by the site Content-Security-Policy, or null in local mode.</summary>
+	string? BrowserAuthOrigin => null;
+
 	/// <summary>The identity of the request, or null when the request is not allowed.</summary>
 	ValueTask<ApiIdentity?> AuthenticateAsync(HttpContext context);
 }

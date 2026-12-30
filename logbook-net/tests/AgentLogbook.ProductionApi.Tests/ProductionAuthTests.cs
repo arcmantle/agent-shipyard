@@ -421,4 +421,22 @@ public class ProductionAuthTests
 		await Assert.That(deployment.SignedInObjectIds)
 			.DoesNotContain(AgentLogbook.Api.Auth.LocalLoopbackAuthProvider.ResolveDevUser("alice").UserName);
 	}
+
+	[Test]
+	public async Task Site_content_security_policy_allows_configured_oidc_issuer_origin()
+	{
+		var (_, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+		var expectedOrigin = new Uri(TestIds.Issuer).GetLeftPart(UriPartial.Authority);
+
+		using var response = await client.GetAsync(new Uri(host.Url, "/"));
+		await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+		var csp = response.Headers.GetValues("Content-Security-Policy").Single();
+
+		await Assert.That(csp).Contains($"connect-src 'self' {expectedOrigin}");
+		await Assert.That(csp).Contains($"frame-src {expectedOrigin}");
+		await Assert.That(csp).Contains($"form-action 'self' {expectedOrigin}");
+		await Assert.That(csp).DoesNotContain("https://login.microsoftonline.com");
+	}
 }

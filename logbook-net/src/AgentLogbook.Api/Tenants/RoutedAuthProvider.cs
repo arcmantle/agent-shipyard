@@ -13,6 +13,8 @@ internal sealed class RoutedAuthProvider(IAuthProvider login) : IAuthProvider
 
 	public bool RequiresLoopback => login.RequiresLoopback;
 
+	public string? BrowserAuthOrigin => login.BrowserAuthOrigin;
+
 	public ValueTask<ApiIdentity?> AuthenticateAsync(HttpContext context) =>
 		ValueTask.FromResult(context.Features.Get<TenantRoute>()?.Identity);
 }

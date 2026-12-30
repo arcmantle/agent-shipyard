@@ -24,38 +24,52 @@ internal static partial class SiteRoutes
 {
 	private const string EventStreamContentType = "text/event-stream; charset=utf-8";
 
-	private static readonly (string Name, string Value)[] SecurityHeaders =
-	[
-		("Content-Security-Policy", string.Join("; ",
-			"default-src 'self'",
-			// Allow the static @arcmantle/theme-studio opaque-origin canvas sandbox iframe bridge script and in-iframe WebGPU blob scripts.
-			"script-src 'self' 'sha256-y1rzLuEP7Yrz9+XdsFe+365mYw5RyD8tSA++jJPf1Qo=' blob:",
-			"worker-src 'self' blob:",
-			"style-src 'self' 'unsafe-inline'",
-			"img-src 'self' data: blob:",
-			"font-src 'self' data:",
-			"connect-src 'self' https://login.microsoftonline.com",
-			"frame-src https://login.microsoftonline.com",
-			"form-action 'self' https://login.microsoftonline.com",
-			"frame-ancestors 'none'",
-			"base-uri 'self'",
-			"object-src 'none'")),
-		("Referrer-Policy", "no-referrer"),
-		("Strict-Transport-Security", "max-age=31536000"),
-		("X-Content-Type-Options", "nosniff"),
-	];
+	private static (string Name, string Value)[] BuildSecurityHeaders(string? browserAuthOrigin)
+	{
+		var connectSrc = string.IsNullOrWhiteSpace(browserAuthOrigin)
+			? "connect-src 'self'"
+			: $"connect-src 'self' {browserAuthOrigin}";
+		var frameSrc = string.IsNullOrWhiteSpace(browserAuthOrigin)
+			? "frame-src 'none'"
+			: $"frame-src {browserAuthOrigin}";
+		var formAction = string.IsNullOrWhiteSpace(browserAuthOrigin)
+			? "form-action 'self'"
+			: $"form-action 'self' {browserAuthOrigin}";
+
+		return
+		[
+			("Content-Security-Policy", string.Join("; ",
+				"default-src 'self'",
+				// Allow the static @arcmantle/theme-studio opaque-origin canvas sandbox iframe bridge script and in-iframe WebGPU blob scripts.
+				"script-src 'self' 'sha256-y1rzLuEP7Yrz9+XdsFe+365mYw5RyD8tSA++jJPf1Qo=' blob:",
+				"worker-src 'self' blob:",
+				"style-src 'self' 'unsafe-inline'",
+				"img-src 'self' data: blob:",
+				"font-src 'self' data:",
+				connectSrc,
+				frameSrc,
+				formAction,
+				"frame-ancestors 'none'",
+				"base-uri 'self'",
+				"object-src 'none'")),
+			("Referrer-Policy", "no-referrer"),
+			("Strict-Transport-Security", "max-age=31536000"),
+			("X-Content-Type-Options", "nosniff"),
+		];
+	}
 
 	public static void MapHosting(IEndpointRouteBuilder endpoints, IAuthProvider authProvider, ILogbookStores stores, RpcMethodRegistry registry)
 	{
 		var logger = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Site");
 		var changeEvents = ChangeEventBroadcaster.From(endpoints);
+		var securityHeaders = BuildSecurityHeaders(authProvider.BrowserAuthOrigin);
 
 		foreach (var asset in EmbeddedSite.All)
 		{
 			var served = asset;
 			Func<HttpContext, Task> handler = async context =>
 			{
-				ApplySecurityHeaders(context.Response);
+				ApplySecurityHeaders(context.Response, securityHeaders);
 				context.Response.ContentType = served.ContentType;
 				context.Response.Headers.CacheControl = served.CacheControl;
 				context.Response.ContentLength = served.Content.Length;
@@ -73,7 +87,7 @@ internal static partial class SiteRoutes
 			var identity = await authProvider.AuthenticateAsync(context);
 			if (identity is null)
 			{
-				await WriteUnauthorizedAsync(context);
+				await WriteUnauthorizedAsync(context, securityHeaders);
 				return;
 			}
 
@@ -107,7 +121,7 @@ internal static partial class SiteRoutes
 				result = Results.Text("Internal Server Error", "text/plain; charset=utf-8", statusCode: StatusCodes.Status500InternalServerError);
 			}
 
-			ApplySecurityHeaders(context.Response);
+			ApplySecurityHeaders(context.Response, securityHeaders);
 			context.Response.Headers.CacheControl = "no-store";
 			await result.ExecuteAsync(context);
 		};
@@ -119,7 +133,7 @@ internal static partial class SiteRoutes
 			var identity = await authProvider.AuthenticateAsync(context);
 			if (identity is null)
 			{
-				await WriteUnauthorizedAsync(context);
+				await WriteUnauthorizedAsync(context, securityHeaders);
 				return;
 			}
 
@@ -127,7 +141,7 @@ internal static partial class SiteRoutes
 			var lifetime = context.RequestServices.GetService<IHostApplicationLifetime>();
 			using var stopped = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime?.ApplicationStopping ?? CancellationToken.None);
 			using var subscription = changeEvents.Subscribe(identity.TenantId);
-			ApplySecurityHeaders(context.Response);
+			ApplySecurityHeaders(context.Response, securityHeaders);
 			context.Response.StatusCode = StatusCodes.Status200OK;
 			context.Response.ContentType = EventStreamContentType;
 			context.Response.Headers.CacheControl = "no-cache, no-transform";
@@ -161,17 +175,17 @@ internal static partial class SiteRoutes
 			ContentType: "text/event-stream"));
 	}
 
-	private static void ApplySecurityHeaders(HttpResponse response)
+	private static void ApplySecurityHeaders(HttpResponse response, (string Name, string Value)[] securityHeaders)
 	{
-		foreach (var (name, value) in SecurityHeaders)
+		foreach (var (name, value) in securityHeaders)
 		{
 			response.Headers[name] = value;
 		}
 	}
 
-	private static Task WriteUnauthorizedAsync(HttpContext context)
+	private static Task WriteUnauthorizedAsync(HttpContext context, (string Name, string Value)[] securityHeaders)
 	{
-		ApplySecurityHeaders(context.Response);
+		ApplySecurityHeaders(context.Response, securityHeaders);
 		return Results.Json(new { error = "Invalid or expired bearer token." }, statusCode: StatusCodes.Status401Unauthorized).ExecuteAsync(context);
 	}
 }
