@@ -439,4 +439,56 @@ public class ProductionAuthTests
 		await Assert.That(csp).Contains($"form-action 'self' {expectedOrigin}");
 		await Assert.That(csp).DoesNotContain("https://login.microsoftonline.com");
 	}
+
+	[Test]
+	public async Task Oidc_auth_provider_enriches_missing_profile_and_verified_email_from_userinfo_endpoint()
+	{
+		var signing = new TestSigning();
+		var calls = 0;
+		using var userInfoClient = new HttpClient(new StubUserInfoHandler(request =>
+		{
+			calls++;
+			if (request.Headers.Authorization?.Scheme != "Bearer")
+			{
+				return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+			}
+
+			return new HttpResponseMessage(HttpStatusCode.OK)
+			{
+				Content = new StringContent(
+					"""{"sub":"406253261189356057","name":"Kristoffer Roen","email":"KristofferRoenLie@gmail.com","email_verified":true,"preferred_username":"kristoffer"}""",
+					System.Text.Encoding.UTF8,
+					"application/json"),
+			};
+		}));
+
+		var config = await signing.Keys.GetConfigurationAsync(CancellationToken.None);
+		config.Issuer = TestIds.Issuer;
+		config.UserInfoEndpoint = "https://auth.example.test/oidc/v1/userinfo";
+		var provider = new AgentLogbook.ProductionApi.Auth.OidcAuthProvider(
+			new AgentLogbook.ProductionApi.Auth.OidcOptions(TestIds.Issuer, TestIds.Audience, TestIds.ClientId, null, ["openid", "profile", "email"]),
+			new Microsoft.IdentityModel.Protocols.StaticConfigurationManager<Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration>(config),
+			userInfoClient);
+
+		var token = signing.Token(user: "406253261189356057", email: null, emailVerified: null);
+		var firstContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+		firstContext.Request.Headers.Authorization = $"Bearer {token}";
+		var first = await provider.AuthenticateAsync(firstContext);
+
+		var secondContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+		secondContext.Request.Headers.Authorization = $"Bearer {token}";
+		var second = await provider.AuthenticateAsync(secondContext);
+
+		await Assert.That(first).IsNotNull();
+		await Assert.That(first!.Email).IsEqualTo("KristofferRoenLie@gmail.com");
+		await Assert.That(first.Upn).IsEqualTo("kristoffer");
+		await Assert.That(second!.Email).IsEqualTo("KristofferRoenLie@gmail.com");
+		await Assert.That(calls).IsEqualTo(1);
+	}
+
+	private sealed class StubUserInfoHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+	{
+		protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+			Task.FromResult(responder(request));
+	}
 }

@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using AgentLogbook.Api.Auth;
 using Microsoft.AspNetCore.Http;
@@ -49,17 +52,27 @@ internal sealed class OidcAuthProvider : IAuthProvider
 	public const string DefaultSubjectClaim = "sub";
 
 	private static readonly string[] SigningAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256];
+	private static readonly TimeSpan UserInfoCacheTtl = TimeSpan.FromMinutes(5);
+	private static readonly TimeSpan UserInfoTimeout = TimeSpan.FromSeconds(5);
+	private static readonly HttpClient SharedUserInfoClient = new() { Timeout = UserInfoTimeout };
 
 	private readonly OidcOptions options;
 	private readonly IConfigurationManager<OpenIdConnectConfiguration> configuration;
+	private readonly HttpClient userInfoClient;
 	private readonly JsonWebTokenHandler handler = new() { MapInboundClaims = false };
+	private readonly ConcurrentDictionary<string, CachedUserInfo> userInfoCache = new(StringComparer.Ordinal);
 
 	/// <param name="options">The OIDC settings for token validation and discovery metadata.</param>
 	/// <param name="configuration">The source of the signing keys. Production reads the issuer's discovery document; tests provide a key set.</param>
-	public OidcAuthProvider(OidcOptions options, IConfigurationManager<OpenIdConnectConfiguration>? configuration = null)
+	/// <param name="userInfoClient">Optional HTTP client for OIDC <c>userinfo_endpoint</c> fallback when the JWT omits profile or email claims.</param>
+	public OidcAuthProvider(
+		OidcOptions options,
+		IConfigurationManager<OpenIdConnectConfiguration>? configuration = null,
+		HttpClient? userInfoClient = null)
 	{
 		ArgumentNullException.ThrowIfNull(options);
 		this.options = options;
+		this.userInfoClient = userInfoClient ?? SharedUserInfoClient;
 		this.configuration = configuration ?? new ConfigurationManager<OpenIdConnectConfiguration>(
 			$"{options.Issuer.TrimEnd('/')}/.well-known/openid-configuration",
 			new OpenIdConnectConfigurationRetriever(),
@@ -94,15 +107,26 @@ internal sealed class OidcAuthProvider : IAuthProvider
 		try
 		{
 			var token = header[scheme.Length..].Trim();
-			var result = await ValidateAsync(token, context.RequestAborted);
+			var (result, config) = await ValidateAsync(token, context.RequestAborted);
 			if (!result.IsValid && result.Exception is SecurityTokenSignatureKeyNotFoundException)
 			{
 				// The OIDC broker rotated its keys: refresh discovery once and validate again.
 				configuration.RequestRefresh();
-				result = await ValidateAsync(token, context.RequestAborted);
+				(result, config) = await ValidateAsync(token, context.RequestAborted);
 			}
 
-			return result.IsValid ? ToIdentity(result.ClaimsIdentity) : null;
+			if (!result.IsValid)
+			{
+				return null;
+			}
+
+			var identity = ToIdentity(result.ClaimsIdentity);
+			if (identity is null)
+			{
+				return null;
+			}
+
+			return await EnrichFromUserInfoAsync(identity, result.ClaimsIdentity, token, config.UserInfoEndpoint, context.RequestAborted);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -111,10 +135,10 @@ internal sealed class OidcAuthProvider : IAuthProvider
 		}
 	}
 
-	private async Task<TokenValidationResult> ValidateAsync(string token, CancellationToken cancellationToken)
+	private async Task<(TokenValidationResult Result, OpenIdConnectConfiguration Config)> ValidateAsync(string token, CancellationToken cancellationToken)
 	{
 		var keys = await configuration.GetConfigurationAsync(cancellationToken);
-		return await handler.ValidateTokenAsync(token, new TokenValidationParameters
+		var result = await handler.ValidateTokenAsync(token, new TokenValidationParameters
 		{
 			ValidIssuer = options.Issuer,
 			ValidAudience = options.Audience,
@@ -127,7 +151,157 @@ internal sealed class OidcAuthProvider : IAuthProvider
 			RequireSignedTokens = true,
 			RequireExpirationTime = true,
 		});
+		return (result, keys);
 	}
+
+	private async ValueTask<ApiIdentity> EnrichFromUserInfoAsync(
+		ApiIdentity identity,
+		ClaimsIdentity tokenClaims,
+		string bearerToken,
+		string? userInfoEndpoint,
+		CancellationToken cancellationToken)
+	{
+		if ((identity.Email is not null && !string.IsNullOrWhiteSpace(identity.DisplayName)) ||
+			string.IsNullOrWhiteSpace(userInfoEndpoint) ||
+			!Uri.TryCreate(userInfoEndpoint, UriKind.Absolute, out var endpointUri) ||
+			(!string.Equals(endpointUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) && !endpointUri.IsLoopback))
+		{
+			return identity;
+		}
+
+		var jwtHasUnverifiedEmailClaim =
+			tokenClaims.FindFirst("email_verified") is not null ||
+			tokenClaims.FindFirst("xms_edov") is not null;
+
+		var cacheKey = $"{identity.Issuer}\0{identity.UserName}";
+		var now = DateTimeOffset.UtcNow;
+		UserInfoProfile? profile = null;
+		if (userInfoCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > now)
+		{
+			profile = cached.Profile;
+		}
+		else
+		{
+			var expectedSub = tokenClaims.FindFirst("sub")?.Value?.Trim();
+			profile = await FetchUserInfoAsync(endpointUri, bearerToken, expectedSub, cancellationToken);
+			if (profile is not null)
+			{
+				if (userInfoCache.Count > 1024)
+				{
+					userInfoCache.Clear();
+				}
+
+				userInfoCache[cacheKey] = new CachedUserInfo(profile, now.Add(UserInfoCacheTtl));
+			}
+		}
+
+		if (profile is null)
+		{
+			return identity;
+		}
+
+		var displayName = !string.IsNullOrWhiteSpace(identity.DisplayName) ? identity.DisplayName : profile.DisplayName;
+		var email = identity.Email is not null || jwtHasUnverifiedEmailClaim ? identity.Email : profile.VerifiedEmail;
+		var upn = !string.IsNullOrWhiteSpace(identity.Upn) ? identity.Upn : profile.PreferredUsername;
+		return identity with
+		{
+			DisplayName = displayName,
+			Email = email,
+			Upn = upn,
+		};
+	}
+
+	private async Task<UserInfoProfile?> FetchUserInfoAsync(
+		Uri endpointUri,
+		string bearerToken,
+		string? expectedSub,
+		CancellationToken cancellationToken)
+	{
+		try
+		{
+			using var request = new HttpRequestMessage(HttpMethod.Get, endpointUri);
+			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+			request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+			using var response = await userInfoClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+			if (!response.IsSuccessStatusCode)
+			{
+				return null;
+			}
+
+			using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+			if (document.RootElement.ValueKind != JsonValueKind.Object)
+			{
+				return null;
+			}
+
+			var root = document.RootElement;
+			var sub = ReadString(root, "sub");
+			if (!string.IsNullOrWhiteSpace(expectedSub) &&
+				!string.IsNullOrWhiteSpace(sub) &&
+				!string.Equals(sub, expectedSub, StringComparison.Ordinal))
+			{
+				return null;
+			}
+
+			var displayName = ReadString(root, "name") ?? ReadString(root, "preferred_username");
+			var preferredUsername = ReadString(root, "preferred_username");
+			var verifiedEmail = HasVerifiedEmail(root) ? ReadString(root, "email") : null;
+			return new UserInfoProfile(displayName, verifiedEmail, preferredUsername);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return null;
+		}
+	}
+
+	private static string? ReadString(JsonElement root, string property)
+	{
+		if (!root.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.String)
+		{
+			return null;
+		}
+
+		var text = value.GetString()?.Trim();
+		return string.IsNullOrWhiteSpace(text) ? null : text;
+	}
+
+	private static bool HasVerifiedEmail(JsonElement root)
+	{
+		string? edov = null;
+		if (root.TryGetProperty("xms_edov", out var edovProp))
+		{
+			edov = edovProp.ValueKind == JsonValueKind.String ? edovProp.GetString() : edovProp.ToString();
+		}
+
+		string? emailVerified = null;
+		if (root.TryGetProperty("email_verified", out var evProp))
+		{
+			emailVerified = evProp.ValueKind switch
+			{
+				JsonValueKind.True => "true",
+				JsonValueKind.False => "false",
+				JsonValueKind.String => evProp.GetString(),
+				_ => evProp.ToString(),
+			};
+		}
+
+		if (edov is not null && !string.Equals(edov, "1", StringComparison.Ordinal))
+		{
+			return false;
+		}
+
+		if (emailVerified is not null && !string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
+		{
+			return false;
+		}
+
+		return edov is not null || emailVerified is not null;
+	}
+
+	private sealed record UserInfoProfile(string? DisplayName, string? VerifiedEmail, string? PreferredUsername);
+
+	private sealed record CachedUserInfo(UserInfoProfile Profile, DateTimeOffset ExpiresAt);
 
 	private ApiIdentity? ToIdentity(ClaimsIdentity token)
 	{
