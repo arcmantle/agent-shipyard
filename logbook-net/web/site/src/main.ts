@@ -7,9 +7,9 @@ import { initializeLogbookTheme } from "./services/theme-bootstrap.js";
 const root = document.querySelector("#app");
 
 if (root) {
-	await startHostedSession();
+	const hostedSession = await startHostedSession();
 	void registerServiceWorker();
-	const themeClient = initializeLogbookTheme();
+	const themeClient = initializeLogbookTheme({ loadRemote: !hostedSession });
 	void startCanvasLiveReload(themeClient);
 	root.replaceChildren(document.createElement("agent-logbook-app"));
 }

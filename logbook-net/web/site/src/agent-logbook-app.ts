@@ -2554,6 +2554,20 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 	}
 
 	render() {
+		if (!this.store.accessGateReady.get()) {
+			return html`
+			<theme-canvas-backdrop
+				.theme=${this.getBackdropTheme()}
+				.previewScriptSource=${this.previewCanvasSource}
+				.previewParams=${this.previewCanvasParams}
+			></theme-canvas-backdrop>
+			<div class="app-shell auth-gate-loading" aria-live="polite" role="status">
+				<span aria-hidden="true" class="master-loading-spinner"></span>
+			</div>
+			`;
+		}
+
+		const isGated = Boolean(this.store.accessApproval.get() || this.store.tenantBlocked.get());
 		return html`
 		<theme-canvas-backdrop
 			.theme=${this.getBackdropTheme()}
@@ -2561,21 +2575,23 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 			.previewParams=${this.previewCanvasParams}
 		></theme-canvas-backdrop>
 		<div class=${classMap({ "app-shell": true, "screen-hide-shell": true, "screen-hidden": this.screenHide.hidden })}>
-			<div class="nav-progress" ?hidden=${!this.store.navigationPending.get()} role="progressbar" aria-label="Loading"></div>
 			${when(
 				this.store.accessApproval.get(),
 				() => this.renderAccessApprovalState(),
 				() => when(
 					this.store.tenantBlocked.get(),
 					() => this.renderBlockedState(),
-					() => this.renderShellContent()
+					() => html`
+					<div class="nav-progress" ?hidden=${!this.store.navigationPending.get()} role="progressbar" aria-label="Loading"></div>
+					${this.renderShellContent()}
+					${this.renderGlobalSearch()}
+					${when(this.store.tenantNotice.get(), () => renderTenantNotice(this.store.tenantNotice.get()!, this.onDismissTenantNotice))}
+					`
 				)
 			)}
-			${this.renderGlobalSearch()}
-			${when(this.store.tenantNotice.get(), () => renderTenantNotice(this.store.tenantNotice.get()!, this.onDismissTenantNotice))}
 		</div>
 		${when(
-			this.screenHide.hidden,
+			!isGated && this.screenHide.hidden,
 			() => html`<theme-screen-hide-restore @restore-screen=${this.onRestoreScreen}></theme-screen-hide-restore>`,
 			() => nothing
 		)}
@@ -2599,6 +2615,11 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		}
 		theme-canvas-backdrop {
 			z-index: 0;
+		}
+		.auth-gate-loading {
+			display: grid;
+			place-items: center;
+			min-height: 100vh;
 		}
 		.nav-progress {
 			position: absolute;

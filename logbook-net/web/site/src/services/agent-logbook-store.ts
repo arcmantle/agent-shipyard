@@ -801,6 +801,8 @@ export class AgentLogbookStore {
 	public tenantBlocked = signal<string | null>(null);
 	/** Set when the signed-in user is waiting for approval or was denied access. */
 	public accessApproval = signal<{ status: "pending" | "denied"; message: string } | null>(null);
+	/** True once initial authentication and access-approval resolution finishes. */
+	public accessGateReady = signal(false);
 	/** The active local Dev user name (null when using the default OS user or in hosted Entra mode). */
 	public activeDevUser = signal<string | null>(getLocalDevUser());
 	/** A tenant that the user lost and that is still selected. The tenant list no longer names it. */
@@ -3607,12 +3609,15 @@ export class AgentLogbookStore {
 			}
 			if (resolution.kind === "approval") {
 				this.blockForApproval(resolution.status, resolution.message);
+				this.accessGateReady.set(true);
 				return;
 			}
 			if (resolution.kind === "blocked") {
 				this.blockTenants();
+				this.accessGateReady.set(true);
 				return;
 			}
+			this.accessGateReady.set(true);
 			const initialRoute = resolution.kind === "resolved"
 				? this.adoptHostedTenants(this.readRoute(), resolution)
 				: await this.loadSiteConfig();
@@ -3637,6 +3642,7 @@ export class AgentLogbookStore {
 			if (devUserGen !== this.devUserSwitchGeneration) {
 				return;
 			}
+			this.accessGateReady.set(true);
 			this.errorMessage.set(error instanceof Error ? error.message : String(error));
 			this.syncLabel.set("load failed");
 		}
