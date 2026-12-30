@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using AgentLogbook.Client.SavedLogins;
 using AgentLogbook.Core.Asana;
@@ -21,8 +22,11 @@ public class SavedLoginTests
 		return ShipyardLogbookFolder.Resolve(name => name == ShipyardLogbookFolder.HomeVariable ? home : null, home);
 	}
 
-	private static RemoteSavedLogin Login(string name = "work", string expiresAt = "2099-01-01T00:00:00.000Z", EntraRefreshState? refresh = null) =>
-		new(name, "https://logbook.example.test", "tenant-1", "user-1", "Ada", Token, expiresAt, refresh);
+	private static RemoteSavedLogin Login(string name = "work", string expiresAt = "2099-01-01T00:00:00.000Z", OidcRefreshState? refresh = null) =>
+		new(name, "https://logbook.example.test", "https://auth.example.test", "user-1", "Ada", Token, expiresAt, refresh);
+
+	private static OidcRefreshState RefreshState(string refreshToken = "refresh-token-1") =>
+		new("https://auth.example.test", "cli-client", refreshToken, ["openid", "profile", "email", "offline_access"]);
 
 	internal sealed class MemoryCredentials : ICredentialStore
 	{
@@ -44,14 +48,17 @@ public class SavedLoginTests
 		}
 	}
 
-	internal sealed class FakeEntra(Func<EntraRefreshState, RefreshedEntraSession>? refresh = null) : IEntraSessionClient
+	internal sealed class FakeOidc(Func<OidcRefreshState, RefreshedOidcSession>? refresh = null) : IOidcSessionClient
 	{
 		public int Refreshes { get; private set; }
 
-		public Task<DeviceCodeLoginResult> LoginWithDeviceCodeAsync(string tenantId, string clientId, Action<string> onDeviceCode, CancellationToken cancellationToken) =>
+		public Task<OidcLoginResult> LoginWithPkceAsync(DiscoveredServiceAuth service, Action<string> onPrompt, CancellationToken cancellationToken) =>
 			throw new NotSupportedException();
 
-		public Task<RefreshedEntraSession> RefreshAsync(EntraRefreshState state, CancellationToken cancellationToken)
+		public Task<OidcLoginResult> LoginWithDeviceCodeAsync(DiscoveredServiceAuth service, Action<string> onPrompt, CancellationToken cancellationToken) =>
+			throw new NotSupportedException();
+
+		public Task<RefreshedOidcSession> RefreshAsync(OidcRefreshState state, CancellationToken cancellationToken)
 		{
 			Refreshes++;
 			return Task.FromResult((refresh ?? throw new SavedLoginException("The refresh token is not valid."))(state));
@@ -95,13 +102,13 @@ public class SavedLoginTests
 		var folder = NewFolder();
 		var credentials = new MemoryCredentials();
 		var store = new SavedLoginStore(folder, credentials);
-		var refresh = new EntraRefreshState("client", "tenant", "home", "cache-with-refresh-token");
+		var refresh = RefreshState("secret-refresh-token");
 
 		await store.SaveAsync(Login(refresh: refresh));
 
 		var file = await File.ReadAllTextAsync(Path.Combine(folder.Path, SavedLoginStore.FileName));
 		await Assert.That(file).DoesNotContain(Token);
-		await Assert.That(file).DoesNotContain("cache-with-refresh-token");
+		await Assert.That(file).DoesNotContain("secret-refresh-token");
 		await Assert.That(credentials.Secrets.Single().Value).Contains(Token);
 		var active = await store.GetActiveAsync();
 		await Assert.That(active.Name).IsEqualTo("work");
@@ -184,27 +191,27 @@ public class SavedLoginTests
 	[Test]
 	public async Task A_token_that_is_valid_for_longer_than_the_margin_is_used_as_it_is()
 	{
-		var entra = new FakeEntra();
-		var routing = new SavedLoginRouting(new SavedLoginStore(NewFolder(), new MemoryCredentials()), entra, new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
-		var login = Login(expiresAt: "2030-01-01T00:06:00.000Z", refresh: new EntraRefreshState("c", "t", "h", "cache"));
+		var oidc = new FakeOidc();
+		var routing = new SavedLoginRouting(new SavedLoginStore(NewFolder(), new MemoryCredentials()), oidc, new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
+		var login = Login(expiresAt: "2030-01-01T00:06:00.000Z", refresh: RefreshState());
 
 		await Assert.That(await SavedLoginRefresh.EnsureFreshAsync(login, routing)).IsEqualTo(login);
-		await Assert.That(entra.Refreshes).IsEqualTo(0);
+		await Assert.That(oidc.Refreshes).IsEqualTo(0);
 	}
 
 	[Test]
 	public async Task A_token_near_its_end_is_renewed_and_saved()
 	{
 		var store = new SavedLoginStore(NewFolder(), new MemoryCredentials());
-		var entra = new FakeEntra(state => new RefreshedEntraSession("renewed-token", "2030-01-01T01:00:00.000Z", state with { TokenCache = "new-cache" }));
-		var routing = new SavedLoginRouting(store, entra, new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
-		var login = Login(expiresAt: "2030-01-01T00:04:00.000Z", refresh: new EntraRefreshState("c", "t", "h", "cache"));
+		var oidc = new FakeOidc(state => new RefreshedOidcSession("renewed-token", "2030-01-01T01:00:00.000Z", state with { RefreshToken = "rotated-refresh" }));
+		var routing = new SavedLoginRouting(store, oidc, new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
+		var login = Login(expiresAt: "2030-01-01T00:04:00.000Z", refresh: RefreshState());
 		await store.SaveAsync(login);
 
 		var fresh = await SavedLoginRefresh.EnsureFreshAsync(login, routing);
 
 		await Assert.That(fresh.AccessToken).IsEqualTo("renewed-token");
-		await Assert.That(fresh.EntraRefresh!.TokenCache).IsEqualTo("new-cache");
+		await Assert.That(fresh.OidcRefresh!.RefreshToken).IsEqualTo("rotated-refresh");
 		await Assert.That(await store.LoadActiveRemoteAsync()).IsEqualTo(fresh);
 	}
 
@@ -212,9 +219,9 @@ public class SavedLoginTests
 	public async Task A_renewal_does_not_undo_a_switch_or_bring_back_a_removed_login()
 	{
 		var store = new SavedLoginStore(NewFolder(), new MemoryCredentials());
-		var entra = new FakeEntra(state => new RefreshedEntraSession("renewed-token", "2030-01-01T01:00:00.000Z", state));
-		var routing = new SavedLoginRouting(store, entra, new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
-		var login = Login(expiresAt: "2030-01-01T00:04:00.000Z", refresh: new EntraRefreshState("c", "t", "h", "cache"));
+		var oidc = new FakeOidc(state => new RefreshedOidcSession("renewed-token", "2030-01-01T01:00:00.000Z", state));
+		var routing = new SavedLoginRouting(store, oidc, new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
+		var login = Login(expiresAt: "2030-01-01T00:04:00.000Z", refresh: RefreshState());
 		await store.SaveAsync(login);
 		await store.SetActiveAsync("local");
 
@@ -231,8 +238,8 @@ public class SavedLoginTests
 	{
 		var clock = new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
 		var store = new SavedLoginStore(NewFolder(), new MemoryCredentials());
-		var failing = new SavedLoginRouting(store, new FakeEntra(), clock);
-		var withRefresh = Login(expiresAt: "2029-01-01T00:00:00.000Z", refresh: new EntraRefreshState("c", "t", "h", "cache"));
+		var failing = new SavedLoginRouting(store, new FakeOidc(), clock);
+		var withRefresh = Login(expiresAt: "2029-01-01T00:00:00.000Z", refresh: RefreshState());
 		var without = Login(expiresAt: "2029-01-01T00:00:00.000Z");
 
 		var first = await Assert.That(async () => await SavedLoginRefresh.EnsureFreshAsync(withRefresh, failing)).Throws<SavedLoginException>();
@@ -247,7 +254,7 @@ public class SavedLoginTests
 	public async Task The_router_sends_the_active_remote_login_to_its_service_with_its_token_and_the_override_still_wins()
 	{
 		var folder = NewFolder();
-		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeEntra(), new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
+		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeOidc(), new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture)));
 		await routing.Store.SaveAsync(Login(expiresAt: "2099-01-01T00:00:00.000Z"));
 
 		var route = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing);
@@ -264,7 +271,7 @@ public class SavedLoginTests
 		var home = Directory.CreateTempSubdirectory("saved-logins-").FullName;
 		var folder = NewFolder(home);
 		await new LocalAsanaCredentialProvider(folder, _ => null).SetLocalTokenAsync("pat-of-ada");
-		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeEntra());
+		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeOidc());
 		Func<string, string?> environment = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
 		await using var service = await RpcTestServer.StartAsync();
 		await using var elsewhere = await RpcTestServer.StartAsync();
@@ -302,7 +309,7 @@ public class SavedLoginTests
 		new LocalApiDiscovery(host.Url.GetLeftPart(UriPartial.Authority), host.Url.Port, Environment.ProcessId, "1.0.0", DateTimeOffset.UtcNow)
 			.Write(folder);
 		Func<string, string?> environment = name => name == ShipyardLogbookFolder.HomeVariable ? home : null;
-		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeEntra());
+		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeOidc());
 
 		using var store = await WorkspaceStore.OpenAsync(home, environment, "project", null, routing, CancellationToken.None);
 		await store.CallAsync("pushExternalTrackerProgress");
@@ -314,7 +321,7 @@ public class SavedLoginTests
 	public async Task The_router_uses_the_local_login_after_the_remote_login_is_removed()
 	{
 		var folder = NewFolder();
-		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeEntra());
+		var routing = new SavedLoginRouting(new SavedLoginStore(folder, new MemoryCredentials()), new FakeOidc());
 		await routing.Store.SaveAsync(Login());
 		await routing.Store.RemoveAsync("work");
 
@@ -324,23 +331,38 @@ public class SavedLoginTests
 	}
 
 	[Test]
-	public async Task Discovery_normalizes_the_url_and_reads_the_entra_tenant_and_client()
+	public async Task Discovery_normalizes_the_url_and_reads_generic_oidc_metadata_with_cliClientId_fallback()
 	{
-		var handler = new StubHandler(_ => Json("""{"auth":{"provider":"entra","tenantId":"t-1","clientId":"c-1"},"version":"1"}"""));
+		var handler = new StubHandler(_ => Json("""{"auth":{"provider":"oidc","issuer":"https://auth.example.test/","clientId":"web-client@logbook","cliClientId":"cli-client@logbook","scopes":["openid","profile","email","offline_access"],"audience":"logbook-api"},"version":"1"}"""));
 		using var client = new HttpClient(handler);
 
 		var found = await ServiceDiscovery.DiscoverAsync(" https://Logbook.example.test/base/?x=1#y ", client);
 
-		await Assert.That(found).IsEqualTo(new DiscoveredServiceAuth("https://logbook.example.test/base", "t-1", "c-1"));
+		await Assert.That(found).IsEqualTo(new DiscoveredServiceAuth(
+			"https://logbook.example.test/base",
+			"https://auth.example.test",
+			"web-client@logbook",
+			["openid", "profile", "email", "offline_access"],
+			"cli-client@logbook",
+			"logbook-api"));
+		await Assert.That(found.EffectiveCliClientId).IsEqualTo("cli-client@logbook");
 		await Assert.That(handler.Requests.Single().ToString()).IsEqualTo("https://logbook.example.test/base/.well-known/agent-logbook");
+
+		using var fallbackClient = new HttpClient(new StubHandler(_ => Json("""{"auth":{"provider":"oidc","issuer":"https://auth.example.test","clientId":"shared-client","scopes":["openid","offline_access"]}}""")));
+		var fallback = await ServiceDiscovery.DiscoverAsync("https://logbook.example.test", fallbackClient);
+		await Assert.That(fallback.EffectiveCliClientId).IsEqualTo("shared-client");
+		await Assert.That(fallback.CliClientId).IsNull();
 	}
 
 	[Test]
 	[Arguments("""{"auth":{"provider":"local-no-auth","tenant":"x"}}""", "Unsupported service authentication provider: \"local-no-auth\".")]
-	[Arguments("""{"auth":{"provider":"entra","tenantId":"t"}}""", "Service returned malformed alog auth metadata.")]
+	[Arguments("""{"auth":{"provider":"entra","tenantId":"t","clientId":"c"}}""", "Unsupported service authentication provider: \"entra\".")]
+	[Arguments("""{"auth":{"provider":"oidc","issuer":"https://auth.example.test","clientId":"c"}}""", "Service returned malformed alog auth metadata.")]
+	[Arguments("""{"auth":{"provider":"oidc","issuer":"http://insecure.example.test","clientId":"c","scopes":["openid"]}}""", "Service returned malformed alog auth metadata.")]
+	[Arguments("""{"auth":{"provider":"oidc","issuer":"https://auth.example.test","clientId":"c","scopes":[]}}""", "Service returned malformed alog auth metadata.")]
 	[Arguments("""{"version":"1"}""", "Service returned malformed alog auth metadata.")]
 	[Arguments("not json", "Service returned malformed alog auth metadata.")]
-	public async Task Discovery_refuses_an_answer_that_is_not_entra_metadata(string body, string message)
+	public async Task Discovery_refuses_an_answer_that_is_not_valid_oidc_metadata(string body, string message)
 	{
 		using var client = new HttpClient(new StubHandler(_ => Json(body)));
 
@@ -620,6 +642,174 @@ public class SavedLoginTests
 	public async Task Discovery_accepts_http_only_for_a_loopback_host(string url, string expected)
 	{
 		await Assert.That(ServiceDiscovery.Normalize(url)).IsEqualTo(expected);
+	}
+
+	private static string MakeUnsignedJwt(string payloadJson)
+	{
+		static string B64Url(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+		return $"{B64Url("""{"alg":"RS256","typ":"JWT"}""")}.{B64Url(payloadJson)}.sig";
+	}
+
+	private static Dictionary<string, string> ParseForm(string body) =>
+		body.Split('&', StringSplitOptions.RemoveEmptyEntries)
+			.Select(part => part.Split('=', 2))
+			.ToDictionary(
+				pair => Uri.UnescapeDataString(pair[0].Replace('+', ' ')),
+				pair => pair.Length > 1 ? Uri.UnescapeDataString(pair[1].Replace('+', ' ')) : string.Empty,
+				StringComparer.Ordinal);
+
+	[Test]
+	public async Task Oidc_pkce_loopback_completes_sign_in_verifies_pkce_challenge_and_returns_refresh_state()
+	{
+		var idToken = MakeUnsignedJwt("""{"sub":"sub-42","name":"Ada Lovelace"}""");
+		var accessToken = MakeUnsignedJwt("""{"sub":"sub-42"}""");
+		Dictionary<string, string>? tokenForm = null;
+		using var oidcHttp = new HttpClient(new StubHandler(request =>
+		{
+			if (request.RequestUri!.AbsoluteUri == "https://auth.example.test/.well-known/openid-configuration")
+			{
+				return Json("""{"authorization_endpoint":"https://auth.example.test/oauth/authorize","token_endpoint":"https://auth.example.test/oauth/token"}""");
+			}
+
+			if (request.RequestUri.AbsoluteUri == "https://auth.example.test/oauth/token")
+			{
+				tokenForm = ParseForm(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+				return Json($$"""{"access_token":"{{accessToken}}","id_token":"{{idToken}}","refresh_token":"rt-pkce-1","expires_in":3600}""");
+			}
+
+			throw new InvalidOperationException($"Unexpected request: {request.RequestUri}");
+		}));
+
+		string? capturedAuthUrl = null;
+		using var callbackClient = new HttpClient();
+		var clock = new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+		var client = new OidcSessionClient(
+			oidcHttp,
+			openBrowser: url =>
+			{
+				capturedAuthUrl = url;
+				var query = ParseForm(new Uri(url).Query.TrimStart('?'));
+				var callback = $"{query["redirect_uri"]}?code=auth-code-123&state={Uri.EscapeDataString(query["state"])}";
+				_ = Task.Run(() => callbackClient.GetAsync(callback));
+			},
+			clock: clock);
+
+		var service = new DiscoveredServiceAuth(
+			"https://logbook.example.test",
+			"https://auth.example.test",
+			"web-client",
+			["openid", "profile", "email", "offline_access"],
+			CliClientId: "cli-client");
+		var prompts = new List<string>();
+
+		var result = await client.LoginWithPkceAsync(service, prompts.Add, CancellationToken.None);
+
+		await Assert.That(capturedAuthUrl).IsNotNull();
+		var authQuery = ParseForm(new Uri(capturedAuthUrl!).Query.TrimStart('?'));
+		await Assert.That(authQuery["client_id"]).IsEqualTo("cli-client");
+		await Assert.That(authQuery["redirect_uri"]).StartsWith("http://127.0.0.1:");
+		await Assert.That(authQuery["redirect_uri"]).EndsWith("/callback");
+		await Assert.That(authQuery["code_challenge_method"]).IsEqualTo("S256");
+		await Assert.That(tokenForm).IsNotNull();
+		await Assert.That(tokenForm!["grant_type"]).IsEqualTo("authorization_code");
+		await Assert.That(tokenForm["code"]).IsEqualTo("auth-code-123");
+		await Assert.That(tokenForm["client_id"]).IsEqualTo("cli-client");
+		var expectedChallenge = Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(tokenForm["code_verifier"]))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+		await Assert.That(authQuery["code_challenge"]).IsEqualTo(expectedChallenge);
+		await Assert.That(result.UserId).IsEqualTo("sub-42");
+		await Assert.That(result.DisplayName).IsEqualTo("Ada Lovelace");
+		await Assert.That(result.TenantId).IsEqualTo("https://auth.example.test");
+		await Assert.That(result.AccessToken).IsEqualTo(accessToken);
+		await Assert.That(result.ExpiresAt).IsEqualTo("2030-01-01T01:00:00.000Z");
+		await Assert.That(result.OidcRefresh).IsEqualTo(new OidcRefreshState("https://auth.example.test", "cli-client", "rt-pkce-1", ["openid", "profile", "email", "offline_access"]));
+		await Assert.That(prompts.Single()).Contains("https://auth.example.test/oauth/authorize");
+	}
+
+	[Test]
+	public async Task Oidc_device_code_polls_until_complete_and_reports_a_clear_error_when_unsupported()
+	{
+		var idToken = MakeUnsignedJwt("""{"oid":"oid-7","tid":"entra-tenant","name":"Grace Hopper"}""");
+		var pollCount = 0;
+		using var supportedHttp = new HttpClient(new StubHandler(request =>
+		{
+			if (request.RequestUri!.AbsoluteUri == "https://auth.example.test/.well-known/openid-configuration")
+			{
+				return Json("""{"authorization_endpoint":"https://auth.example.test/authorize","token_endpoint":"https://auth.example.test/token","device_authorization_endpoint":"https://auth.example.test/device"}""");
+			}
+
+			if (request.RequestUri.AbsoluteUri == "https://auth.example.test/device")
+			{
+				return Json("""{"device_code":"dev-1","user_code":"WXYZ-1234","verification_uri":"https://auth.example.test/verify","expires_in":300,"interval":1}""");
+			}
+
+			if (request.RequestUri.AbsoluteUri == "https://auth.example.test/token")
+			{
+				pollCount++;
+				return pollCount == 1
+					? Json("""{"error":"authorization_pending"}""", HttpStatusCode.BadRequest)
+					: Json($$"""{"access_token":"dc-access","id_token":"{{idToken}}","refresh_token":"dc-refresh","expires_in":1800}""");
+			}
+
+			throw new InvalidOperationException($"Unexpected request: {request.RequestUri}");
+		}));
+
+		var clock = new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+		var client = new OidcSessionClient(supportedHttp, delay: (_, _) => Task.CompletedTask, clock: clock);
+		var service = new DiscoveredServiceAuth("https://logbook.example.test", "https://auth.example.test", "shared-client", ["openid", "offline_access"]);
+		var prompts = new List<string>();
+
+		var result = await client.LoginWithDeviceCodeAsync(service, prompts.Add, CancellationToken.None);
+
+		await Assert.That(pollCount).IsEqualTo(2);
+		await Assert.That(prompts.Single()).Contains("WXYZ-1234");
+		await Assert.That(result.UserId).IsEqualTo("oid-7");
+		await Assert.That(result.TenantId).IsEqualTo("entra-tenant");
+		await Assert.That(result.DisplayName).IsEqualTo("Grace Hopper");
+		await Assert.That(result.OidcRefresh).IsEqualTo(new OidcRefreshState("https://auth.example.test", "shared-client", "dc-refresh", ["openid", "offline_access"]));
+
+		using var unsupportedHttp = new HttpClient(new StubHandler(_ =>
+			Json("""{"authorization_endpoint":"https://auth.example.test/authorize","token_endpoint":"https://auth.example.test/token"}""")));
+		var unsupportedClient = new OidcSessionClient(unsupportedHttp, clock: clock);
+
+		var exception = await Assert.That(async () => await unsupportedClient.LoginWithDeviceCodeAsync(service, _ => { }, CancellationToken.None))
+			.Throws<SavedLoginException>();
+		await Assert.That(exception!.Message).Contains("device_authorization_endpoint");
+	}
+
+	[Test]
+	public async Task Oidc_refresh_uses_standard_refresh_token_grant_and_rotates_refresh_token()
+	{
+		Dictionary<string, string>? refreshForm = null;
+		using var http = new HttpClient(new StubHandler(request =>
+		{
+			if (request.RequestUri!.AbsoluteUri == "https://auth.example.test/.well-known/openid-configuration")
+			{
+				return Json("""{"authorization_endpoint":"https://auth.example.test/authorize","token_endpoint":"https://auth.example.test/token"}""");
+			}
+
+			if (request.RequestUri.AbsoluteUri == "https://auth.example.test/token")
+			{
+				refreshForm = ParseForm(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+				return Json("""{"access_token":"fresh-access-token","refresh_token":"rotated-refresh-token","expires_in":7200}""");
+			}
+
+			throw new InvalidOperationException($"Unexpected request: {request.RequestUri}");
+		}));
+
+		var clock = new FixedClock(DateTimeOffset.Parse("2030-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+		var client = new OidcSessionClient(http, clock: clock);
+		var state = new OidcRefreshState("https://auth.example.test", "cli-client", "old-refresh-token", ["openid", "offline_access"]);
+
+		var refreshed = await client.RefreshAsync(state, CancellationToken.None);
+
+		await Assert.That(refreshForm).IsNotNull();
+		await Assert.That(refreshForm!["grant_type"]).IsEqualTo("refresh_token");
+		await Assert.That(refreshForm["client_id"]).IsEqualTo("cli-client");
+		await Assert.That(refreshForm["refresh_token"]).IsEqualTo("old-refresh-token");
+		await Assert.That(refreshForm["scope"]).IsEqualTo("openid offline_access");
+		await Assert.That(refreshed.AccessToken).IsEqualTo("fresh-access-token");
+		await Assert.That(refreshed.ExpiresAt).IsEqualTo("2030-01-01T02:00:00.000Z");
+		await Assert.That(refreshed.OidcRefresh.RefreshToken).IsEqualTo("rotated-refresh-token");
 	}
 
 	/// <summary>A folder with fake tool programs and the files that they write.</summary>

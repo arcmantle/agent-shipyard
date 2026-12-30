@@ -1057,6 +1057,21 @@ public sealed class HttpStore : IDisposable
 		await CallAsync<TenantRemovalResult>(HostedTenantRpc.RemovePreassignmentMethod, new RemoveTenantPreassignmentRequest(preassignmentId, tenant), cancellationToken)
 		?? throw new HttpStoreProtocolException(HostedTenantRpc.RemovePreassignmentMethod, "the result is empty.");
 
+	/// <summary>Lists pending and/or denied access requests. Instance admin.</summary>
+	public async Task<IReadOnlyList<AccessRequestRecord>> ListAccessRequestsAsync(string? status = null, CancellationToken cancellationToken = default) =>
+		await CallAsync<List<AccessRequestRecord>>(HostedTenantRpc.ListAccessRequestsMethod, new ListAccessRequestsRequest(status), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ListAccessRequestsMethod, "the result is empty.");
+
+	/// <summary>Approves a pending or denied user, creating their personal tenant and optional shared-tenant membership. Instance admin.</summary>
+	public async Task<ApproveUserResult> ApproveUserAsync(ApproveUserRequest request, CancellationToken cancellationToken = default) =>
+		await CallAsync<ApproveUserResult>(HostedTenantRpc.ApproveUserMethod, request, cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.ApproveUserMethod, "the result is empty.");
+
+	/// <summary>Denies a pending access request without creating a personal tenant. Instance admin.</summary>
+	public async Task<AccessRequestRecord> DenyUserAsync(string userId, CancellationToken cancellationToken = default) =>
+		await CallAsync<AccessRequestRecord>(HostedTenantRpc.DenyUserMethod, new DenyUserRequest(userId), cancellationToken)
+		?? throw new HttpStoreProtocolException(HostedTenantRpc.DenyUserMethod, "the result is empty.");
+
 	/// <summary>Starts an orchestration run for an initiative.</summary>
 	/// <exception cref="OrchestrationConflictRpcException">A fresh running orchestration run already exists for the initiative and <c>Force</c> is false.</exception>
 	public async Task<OrchestrationRunRecord> StartOrchestrationRunAsync(StartOrchestrationRunRequest request, CancellationToken cancellationToken = default) =>

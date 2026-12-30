@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AgentLogbook.Cli.Commands;
 using AgentLogbook.Cli.Entities;
 using AgentLogbook.Cli.Rendering;
@@ -6,7 +9,10 @@ using AgentLogbook.Core.ShipyardData;
 
 namespace AgentLogbook.Cli.Auth;
 
-internal sealed record AuthLoginOutput(string Command, SavedLoginView Login);
+internal sealed record AuthLoginOutput(
+	string Command,
+	SavedLoginView Login,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ApprovalStatus = null);
 
 internal sealed record AuthListEntry(SavedLoginView Login, bool Active);
 
@@ -102,11 +108,13 @@ internal sealed class AuthLogoutCommand : AuthCommand
 }
 
 /// <summary>
-/// <c>auth login</c>: finds the Entra settings of a remote service, runs the device-code sign-in, and saves the login as the active one.
-/// A real sign-in needs a person and a real Azure tenant, so <paramref name="entra"/> and <paramref name="http"/> are the seams of the tests.
+/// <c>auth login</c>: discovers the OIDC settings of a remote service, runs browser PKCE loopback sign-in (or <c>--device-code</c>),
+/// saves the login as active, and reports Pending or Denied access approval status when the user is not yet approved.
 /// </summary>
-internal sealed class AuthLoginCommand(IEntraSessionClient? entra = null, HttpClient? http = null) : AuthCommand
+internal sealed class AuthLoginCommand(IOidcSessionClient? oidc = null, HttpClient? http = null) : AuthCommand
 {
+	private const string AccessRequestPath = "/api/access-request";
+
 	public override CommandSpec Spec => AuthSpecs.Login;
 
 	protected override async Task<int> ExecuteAsync(CliInvocation invocation, CancellationToken cancellationToken)
@@ -117,25 +125,69 @@ internal sealed class AuthLoginCommand(IEntraSessionClient? entra = null, HttpCl
 			throw new SavedLoginException($"Saved-login name \"{SavedLoginView.LocalName}\" is reserved.");
 		}
 
+		var useDeviceCode = invocation.Parse.GetValue<bool>("--device-code");
 		var store = OpenStore(invocation);
 		using var ownedHttp = http is null ? new HttpClient() : null;
-		var discovered = await ServiceDiscovery.DiscoverAsync(serviceUrl, http ?? ownedHttp!, cancellationToken);
+		var client = http ?? ownedHttp!;
+		var discovered = await ServiceDiscovery.DiscoverAsync(serviceUrl, client, cancellationToken);
 
 		// With --json the sign-in text goes to standard error, so standard output stays one JSON document.
 		var prompts = invocation.Json ? invocation.Runtime.Stderr : invocation.Runtime.Stdout;
-		var result = await (entra ?? new MsalEntraSessionClient()).LoginWithDeviceCodeAsync(
-			discovered.TenantId,
-			discovered.ClientId,
-			message => HumanConsole.WriteLine(prompts, message),
-			cancellationToken);
+		var sessionClient = oidc ?? new OidcSessionClient(client);
+		var result = useDeviceCode
+			? await sessionClient.LoginWithDeviceCodeAsync(discovered, message => HumanConsole.WriteLine(prompts, message), cancellationToken)
+			: await sessionClient.LoginWithPkceAsync(discovered, message => HumanConsole.WriteLine(prompts, message), cancellationToken);
 
 		var login = new RemoteSavedLogin(
-			name, discovered.ServiceUrl, result.TenantId, result.UserId, result.DisplayName, result.AccessToken, result.ExpiresAt, result.EntraRefresh);
+			name, discovered.ServiceUrl, result.TenantId, result.UserId, result.DisplayName, result.AccessToken, result.ExpiresAt, result.OidcRefresh);
 		await store.SaveAsync(login, cancellationToken);
 
+		var approvalStatus = await TryGetApprovalStatusAsync(discovered.ServiceUrl, result.AccessToken, client, cancellationToken);
 		var view = login.ToView();
-		Print(invocation, new AuthLoginOutput("auth-login", view), $"Logged in as {view.DisplayName ?? view.UserId} (tenant {view.TenantId})\nSession expires: {view.ExpiresAt}");
+		var summary = $"Logged in as {view.DisplayName ?? view.UserId} (tenant {view.TenantId})\nSession expires: {view.ExpiresAt}";
+		summary = approvalStatus switch
+		{
+			"pending" => $"{summary}\nAccess status: Pending — your access request is waiting for approval by an instance administrator.",
+			"denied" => $"{summary}\nAccess status: Denied — your access request was denied by an instance administrator.",
+			_ => summary,
+		};
+
+		Print(invocation, new AuthLoginOutput("auth-login", view, approvalStatus), summary);
 		return 0;
+	}
+
+	private static async Task<string?> TryGetApprovalStatusAsync(
+		string serviceUrl,
+		string accessToken,
+		HttpClient client,
+		CancellationToken cancellationToken)
+	{
+		try
+		{
+			using var request = new HttpRequestMessage(HttpMethod.Get, serviceUrl + AccessRequestPath);
+			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+			request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+			using var response = await client.SendAsync(request, cancellationToken);
+			if (!response.IsSuccessStatusCode)
+			{
+				return null;
+			}
+
+			await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+			using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+			if (document.RootElement.ValueKind == JsonValueKind.Object
+				&& document.RootElement.TryGetProperty("approvalStatus", out var statusElement)
+				&& statusElement.ValueKind == JsonValueKind.String)
+			{
+				var normalized = statusElement.GetString()?.Trim().ToLowerInvariant();
+				return normalized is "pending" or "denied" or "approved" ? normalized : null;
+			}
+		}
+		catch (Exception exception) when (exception is HttpRequestException or JsonException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+		{
+		}
+
+		return null;
 	}
 
 	private static (string Name, string ServiceUrl) ResolveInput(CliInvocation invocation)

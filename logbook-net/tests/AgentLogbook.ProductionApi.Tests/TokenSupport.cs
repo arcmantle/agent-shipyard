@@ -9,41 +9,63 @@ namespace AgentLogbook.ProductionApi.Tests;
 
 internal static class TestIds
 {
-	public const string TenantId = "11111111-1111-4111-8111-111111111111";
-	public const string ClientId = "22222222-2222-4222-8222-222222222222";
+	public const string EntraTenantId = "11111111-1111-4111-8111-111111111111";
+	public const string Issuer = "https://auth.example.test";
+	public const string Audience = "logbook-api";
+	public const string ClientId = "logbook-web";
+	public const string CliClientId = "logbook-cli";
+	public const string Scopes = "openid profile email";
 }
 
-/// <summary>A tenant signing key and the tokens that it signs, so the tests need no Entra tenant.</summary>
+/// <summary>An OIDC signing key pair (RS256 and ES256) with rotation support, so tests need no external OIDC broker.</summary>
 internal sealed class TestSigning
 {
-	private readonly RsaSecurityKey key = new(RSA.Create(2048)) { KeyId = "test-key" };
+	private readonly RotatingConfigurationManager configurationManager;
+	private RsaSecurityKey rsaKey = new(RSA.Create(2048)) { KeyId = "test-rsa-key-1" };
+	private ECDsaSecurityKey ecKey = new(ECDsa.Create(ECCurve.NamedCurves.nistP256)) { KeyId = "test-ec-key-1" };
 
 	public TestSigning()
 	{
-		var configuration = new OpenIdConnectConfiguration();
-		configuration.SigningKeys.Add(key);
-		Keys = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+		configurationManager = new RotatingConfigurationManager(BuildConfiguration);
 	}
 
-	public IConfigurationManager<OpenIdConnectConfiguration> Keys { get; }
+	public IConfigurationManager<OpenIdConnectConfiguration> Keys => configurationManager;
 
-	/// <summary>A valid Entra v2 token for the deployment. Each argument changes one part so that a test can break exactly one rule.</summary>
+	public int RefreshCount => configurationManager.RefreshCount;
+
+	/// <summary>Rotates the active RSA key so the next token signed with it requires a key refresh.</summary>
+	public void RotateRsaKey()
+	{
+		rsaKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = $"test-rsa-key-{Guid.NewGuid():N}" };
+	}
+
+	private OpenIdConnectConfiguration BuildConfiguration()
+	{
+		var configuration = new OpenIdConnectConfiguration();
+		configuration.SigningKeys.Add(rsaKey);
+		configuration.SigningKeys.Add(ecKey);
+		return configuration;
+	}
+
+	/// <summary>A valid OIDC JWT for the deployment. Each argument changes one part so that a test can exercise or break one rule.</summary>
 	public string Token(
 		string[]? roles = null,
-		string tenant = TestIds.TenantId,
-		string audience = TestIds.ClientId,
-		string issuerTenant = TestIds.TenantId,
-		string? scope = "access_as_user",
+		string issuer = TestIds.Issuer,
+		string audience = TestIds.Audience,
 		string? user = "33333333-3333-4333-8333-333333333333",
+		string subjectClaim = "sub",
 		DateTime? expires = null,
 		SecurityKey? signWith = null,
+		string? algorithm = null,
+		bool useEcdsa = false,
 		string? email = null,
 		string? preferredUsername = null,
 		string? upn = null,
 		string? xmsEdov = null,
-		string? emailVerified = null)
+		object? emailVerified = null,
+		string? scope = null)
 	{
-		var claims = new Dictionary<string, object> { ["tid"] = tenant, ["name"] = "Test User" };
+		var claims = new Dictionary<string, object> { ["name"] = "Test User" };
 		if (email is not null)
 		{
 			claims["email"] = email;
@@ -71,7 +93,7 @@ internal sealed class TestSigning
 
 		if (user is not null)
 		{
-			claims["oid"] = user;
+			claims[subjectClaim] = user;
 		}
 
 		if (scope is not null)
@@ -84,18 +106,40 @@ internal sealed class TestSigning
 			claims["roles"] = roles;
 		}
 
+		var signingKey = signWith ?? (useEcdsa ? (SecurityKey)ecKey : rsaKey);
+		var signingAlgorithm = algorithm ?? (useEcdsa ? SecurityAlgorithms.EcdsaSha256 : SecurityAlgorithms.RsaSha256);
+
 		return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
 		{
-			Issuer = $"https://login.microsoftonline.com/{issuerTenant}/v2.0",
+			Issuer = issuer,
 			Audience = audience,
 			Claims = claims,
 			NotBefore = DateTime.UtcNow.AddMinutes(-1),
 			Expires = expires ?? DateTime.UtcNow.AddHours(1),
-			SigningCredentials = new SigningCredentials(signWith ?? key, SecurityAlgorithms.RsaSha256),
+			SigningCredentials = new SigningCredentials(signingKey, signingAlgorithm),
 		});
 	}
 
-	public static RsaSecurityKey OtherKey() => new(RSA.Create(2048)) { KeyId = "test-key" };
+	public static RsaSecurityKey OtherKey() => new(RSA.Create(2048)) { KeyId = "other-key" };
+
+	private sealed class RotatingConfigurationManager(Func<OpenIdConnectConfiguration> factory) : IConfigurationManager<OpenIdConnectConfiguration>
+	{
+		private OpenIdConnectConfiguration? current;
+
+		public int RefreshCount { get; private set; }
+
+		public Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
+		{
+			current ??= factory();
+			return Task.FromResult(current);
+		}
+
+		public void RequestRefresh()
+		{
+			RefreshCount++;
+			current = null;
+		}
+	}
 }
 
 internal static class HttpHelpers

@@ -77,7 +77,10 @@ public sealed class LocalLoopbackAuthProvider : IAuthProvider
 			DisplayName: trimmed,
 			Email: email,
 			Upn: email,
-			IsInstanceAdmin: true);
+			IsInstanceAdmin: true)
+		{
+			Issuer = Provider,
+		};
 		return new LocalLoopbackAuthProvider(trimmed, identity);
 	}
 
@@ -131,7 +134,10 @@ public sealed class LocalLoopbackAuthProvider : IAuthProvider
 			DisplayName: persona.DisplayName,
 			Email: persona.Email,
 			Upn: persona.Upn,
-			IsInstanceAdmin: false);
+			IsInstanceAdmin: false)
+		{
+			Issuer = Provider,
+		};
 	}
 
 	/// <summary>Computes a deterministic lowercase RFC 4122 GUID (<c>D</c> format) for a local user kind and normalized name.</summary>

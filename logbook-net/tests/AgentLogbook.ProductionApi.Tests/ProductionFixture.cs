@@ -184,8 +184,11 @@ internal sealed class TestDeployment : IAsyncDisposable
 			["DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{Database}?sslmode=verify-full",
 			["CONTROL_DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{ControlDatabase}?sslmode=verify-full",
 			["DATABASE_MANAGED_IDENTITY_CLIENT_ID"] = RuntimeClient,
-			["ENTRA_TENANT_ID"] = TestIds.TenantId,
-			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
+			["OIDC_ISSUER"] = TestIds.Issuer,
+			["OIDC_AUDIENCE"] = TestIds.Audience,
+			["OIDC_CLIENT_ID"] = TestIds.ClientId,
+			["OIDC_SCOPES"] = TestIds.Scopes,
+			["ACCESS_APPROVAL_MODE"] = "auto",
 			["HOST"] = "127.0.0.1",
 			["PORT"] = "0",
 		};
@@ -194,7 +197,7 @@ internal sealed class TestDeployment : IAsyncDisposable
 			settings["DATABASE_SETUP_CONFIG"] = JsonSerializer.Serialize(new
 			{
 				database_url = $"postgres://{Host}:{Port}/{Database}?sslmode=verify-full",
-				tenant_id = TestIds.TenantId,
+				tenant_id = TestIds.EntraTenantId,
 				owner_role = OwnerRole,
 				identities = new
 				{
@@ -240,8 +243,10 @@ internal sealed class TestDeployment : IAsyncDisposable
 			["DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{Database}?sslmode=disable",
 			["CONTROL_DATABASE_URL"] = $"postgres://{RuntimeRole}@{Host}:{Port}/{ControlDatabase}?sslmode=disable",
 			["DATABASE_PASSWORD"] = RuntimePassword,
-			["ENTRA_TENANT_ID"] = TestIds.TenantId,
-			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
+			["OIDC_ISSUER"] = TestIds.Issuer,
+			["OIDC_AUDIENCE"] = TestIds.Audience,
+			["OIDC_CLIENT_ID"] = TestIds.ClientId,
+			["OIDC_SCOPES"] = TestIds.Scopes,
 			["HOST"] = "127.0.0.1",
 			["PORT"] = "0",
 		};

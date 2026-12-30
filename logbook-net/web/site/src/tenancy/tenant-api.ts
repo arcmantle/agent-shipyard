@@ -13,15 +13,44 @@ export type TenantMembers = Schemas["TenantMembersResult"];
 export type TenantMemberSelector = Schemas["TenantMemberSelector"];
 export type TenantPreassignment = Schemas["TenantPreassignmentRecord"];
 
+export type ApprovalStatus = "pending" | "approved" | "denied";
+export type AccessRequestStatusFilter = "pending" | "denied";
+
+export type AccessRequestRecord = {
+	userId: string;
+	subject: string;
+	displayName: string | null;
+	email: string | null;
+	upn: string | null;
+	approvalStatus: ApprovalStatus;
+	requestNote: string | null;
+	isInstanceAdmin: boolean;
+};
+
+export type ApproveUserResult = {
+	user: AccessRequestRecord;
+	personalTenant: HostedTenant;
+	sharedTenant?: AccessibleTenant | null;
+};
+
+export const ACCESS_REQUEST_NOTE_MAX_LENGTH = 500;
 export const TENANT_ROLES = ["reader", "writer", "admin"] as const;
 
 export class TenantApiError extends Error {
-	public constructor(message: string, status: number) {
+	public constructor(
+		message: string,
+		status: number,
+		options?: { code?: string; approvalStatus?: AccessRequestStatusFilter }
+	) {
 		super(message);
 		this.status = status;
+		this.code = options?.code;
+		this.approvalStatus = options?.approvalStatus;
 	}
 
 	public readonly status: number;
+	public readonly code: string | undefined;
+	public readonly approvalStatus: AccessRequestStatusFilter | undefined;
 }
 
 /**
@@ -92,6 +121,36 @@ export class TenantApi {
 		return this.write<Schemas["TenantRemovalResult"]>("preassignments/remove", { tenant, preassignmentId });
 	}
 
+	public getAccessRequest() {
+		return this.request<AccessRequestRecord>("/api/access-request", {});
+	}
+
+	public updateAccessRequestNote(requestNote: string | null) {
+		return this.request<AccessRequestRecord>("/api/access-request/note", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ requestNote })
+		});
+	}
+
+	public listAccessRequests(status?: AccessRequestStatusFilter) {
+		const path = status
+			? `/api/tenants/access-requests?${new URLSearchParams({ status })}`
+			: "/api/tenants/access-requests";
+		return this.read<AccessRequestRecord[]>(path);
+	}
+
+	public approveAccessRequest(userId: string, shared?: { tenant: string; role: string } | null) {
+		return this.write<ApproveUserResult>("access-requests/approve", {
+			userId,
+			...(shared ? { tenant: shared.tenant, role: shared.role } : {})
+		});
+	}
+
+	public denyAccessRequest(userId: string) {
+		return this.write<AccessRequestRecord>("access-requests/deny", { userId });
+	}
+
 	/**
 	 * The personal tenant, so a selected tenant whose database does not answer does not stop the management. When the
 	 * personal tenant is archived, the first of the target and the other accessible tenants that answers.
@@ -122,9 +181,25 @@ export class TenantApi {
 	protected async request<T>(path: string, init: RequestInit): Promise<T> {
 		const response = await fetch(path, { ...init, cache: "no-store" });
 		if (!response.ok) {
-			const failure = await response.json().catch(() => null) as { error?: string } | null;
-			throw new TenantApiError(failure?.error ?? `The request failed with status ${response.status}.`, response.status);
+			const failure = await response.json().catch(() => null) as {
+				error?: string;
+				code?: string;
+				approvalStatus?: string;
+			} | null;
+			const approvalStatus = parseApprovalStatus(failure?.approvalStatus, failure?.code);
+			throw new TenantApiError(
+				failure?.error ?? `The request failed with status ${response.status}.`,
+				response.status,
+				{ code: typeof failure?.code === "string" ? failure.code : undefined, approvalStatus }
+			);
 		}
 		return await response.json() as T;
 	}
+}
+
+function parseApprovalStatus(status: unknown, code: unknown): AccessRequestStatusFilter | undefined {
+	if (status === "pending" || status === "denied") return status;
+	if (code === "access_pending") return "pending";
+	if (code === "access_denied") return "denied";
+	return undefined;
 }

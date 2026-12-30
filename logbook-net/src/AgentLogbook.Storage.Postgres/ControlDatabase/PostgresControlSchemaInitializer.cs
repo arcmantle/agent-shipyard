@@ -16,8 +16,14 @@ public static class PostgresControlSchemaInitializer
 	/// <summary>The ledger entry of the migration that shortens legacy personal tenant slugs.</summary>
 	public const string ShortPersonalSlugsId = "agent-logbook-control-002-short-personal-slugs";
 
+	/// <summary>The ledger entry of the migration that adds generic OIDC identity, instance admin, and approval status.</summary>
+	public const string OidcIdentityAndApprovalId = "agent-logbook-control-003-oidc-identity-and-approval";
+
 	/// <summary>The signature of the schema that the control baseline script creates.</summary>
 	internal const string BaselineSignature = "9638de21cf0615d391893f71964d0763d3f0802e1f78d70963a30e2b64f1fd21";
+
+	/// <summary>The signature of the schema after <see cref="OidcIdentityAndApprovalId"/>.</summary>
+	internal const string OidcIdentityAndApprovalSignature = "0b79fe38c52185d1570e3a603fdd6f94b66675251ab71116768e52ff8c2f3b94";
 
 	private const string LedgerTable = "control_schema_migrations";
 
@@ -32,6 +38,10 @@ public static class PostgresControlSchemaInitializer
 			ShortPersonalSlugsId,
 			PostgresSchemaInitializer.ReadEmbeddedScript("AgentLogbook.Storage.Postgres.ControlDatabase.002-short-personal-slugs.sql"),
 			BaselineSignature),
+		new PostgresMigration(
+			OidcIdentityAndApprovalId,
+			PostgresSchemaInitializer.ReadEmbeddedScript("AgentLogbook.Storage.Postgres.ControlDatabase.003-oidc-identity-and-approval.sql"),
+			OidcIdentityAndApprovalSignature),
 	]);
 
 	/// <summary>
@@ -60,7 +70,7 @@ public static class PostgresControlSchemaInitializer
 	/// </summary>
 	internal static readonly IReadOnlyList<(string Table, string[] UpdateColumns, bool Delete)> RuntimeAccess =
 	[
-		("control_users", ["display_name", "email", "upn", "updated_at"], false),
+		("control_users", ["display_name", "email", "upn", "is_instance_admin", "approval_status", "request_note", "updated_at"], false),
 		("control_tenants", ["slug", "display_name", "status", "updated_at"], false),
 		("control_tenant_memberships", ["role", "updated_at"], true),
 		("control_tenant_preassignments", ["role", "updated_at"], true),
@@ -70,8 +80,17 @@ public static class PostgresControlSchemaInitializer
 	{
 		foreach (var (table, updateColumns, delete) in RuntimeAccess)
 		{
+			var existingColumns = (await connection.QueryAsync<string>(
+				"""
+				SELECT attname
+				FROM pg_attribute
+				WHERE attrelid = to_regclass(@qualifiedTable) AND attnum > 0 AND NOT attisdropped
+				""",
+				new { qualifiedTable = $"{schema}.{table}" },
+				transaction: transaction)).ToHashSet(StringComparer.Ordinal);
+			var grantable = updateColumns.Where(existingColumns.Contains).ToArray();
 			await connection.ExecuteAsync(
-				$"GRANT SELECT, INSERT{(delete ? ", DELETE" : "")}, UPDATE ({string.Join(", ", updateColumns)}) ON {schema}.{table} TO {runtime}",
+				$"GRANT SELECT, INSERT{(delete ? ", DELETE" : "")}, UPDATE ({string.Join(", ", grantable)}) ON {schema}.{table} TO {runtime}",
 				transaction: transaction);
 		}
 	}

@@ -84,10 +84,12 @@ public class ProductionAuthTests
 				// The Theme Studio items are personal settings, and a preview writes nothing: a reader may use both.
 				&& !route.Path.StartsWith("/api/themes", StringComparison.Ordinal)
 				&& route.Path != "/api/instructions/preview"
-				// The instance admin role of the token guards these (and can repair shared-tenant admins), not the tenant role.
-				// TenantSiteRoutesTests covers them for non-instance-admin users.
+				// The instance admin role or self-service approval status guards these (and can repair shared-tenant admins), not the tenant role.
+				// TenantSiteRoutesTests and HostedTenantRouterTests cover them.
 				&& route.Path is not ("/api/tenants/create" or "/api/tenants/register-dedicated" or "/api/tenants/archive" or "/api/tenants/reenable"
-					or "/api/tenants/members/add" or "/api/tenants/members/role"))
+					or "/api/tenants/members/add" or "/api/tenants/members/role"
+					or "/api/tenants/access-requests/approve" or "/api/tenants/access-requests/deny"
+					or "/api/access-request/note"))
 			.ToArray();
 
 		foreach (var (method, path) in routes)
@@ -139,12 +141,154 @@ public class ProductionAuthTests
 	}
 
 	[Test]
-	public async Task A_bad_token_a_wrong_tenant_a_wrong_audience_and_a_wrong_scope_are_rejected_with_401()
+	public async Task Discovery_document_advertises_generic_oidc_metadata_including_optional_cli_client_id()
+	{
+		await using var host = await new FakeDeployment().StartAsync(
+			("OIDC_CLI_CLIENT_ID", TestIds.CliClientId),
+			("OIDC_SCOPES", "openid profile email offline_access"));
+		using var client = new HttpClient();
+
+		using var discovery = JsonDocument.Parse(await client.GetStringAsync(new Uri(host.Url, "/.well-known/agent-logbook")));
+		var auth = discovery.RootElement.GetProperty("auth");
+
+		await Assert.That(auth.GetProperty("provider").GetString()).IsEqualTo("oidc");
+		await Assert.That(auth.GetProperty("issuer").GetString()).IsEqualTo(TestIds.Issuer);
+		await Assert.That(auth.GetProperty("clientId").GetString()).IsEqualTo(TestIds.ClientId);
+		await Assert.That(auth.GetProperty("cliClientId").GetString()).IsEqualTo(TestIds.CliClientId);
+		await Assert.That(auth.GetProperty("audience").GetString()).IsEqualTo(TestIds.Audience);
+		await Assert.That(auth.GetProperty("scopes").EnumerateArray().Select(scope => scope.GetString()!).ToArray())
+			.IsEquivalentTo(["openid", "profile", "email", "offline_access"]);
+	}
+
+	[Test]
+	public async Task Standard_oidc_rs256_es256_and_rotated_signing_keys_authenticate_cleanly()
 	{
 		var (deployment, host) = await StartAsync();
 		await using var _ = host;
 		using var client = new HttpClient();
-		var other = "99999999-9999-4999-8999-999999999999";
+
+		var rs256 = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", deployment.Signing.Token(user: "zitadel-user-1"));
+		var es256 = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", deployment.Signing.Token(user: "zitadel-user-2", useEcdsa: true));
+
+		deployment.Signing.RotateRsaKey();
+		var rotated = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", deployment.Signing.Token(user: "zitadel-user-3"));
+
+		await Assert.That(rs256.Status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(es256.Status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(rotated.Status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(deployment.Signing.RefreshCount).IsEqualTo(1);
+		await Assert.That(deployment.SignedInIdentities.Select(id => (id.Issuer, id.Subject)).ToArray())
+			.IsEquivalentTo([
+				(TestIds.Issuer, "zitadel-user-1"),
+				(TestIds.Issuer, "zitadel-user-2"),
+				(TestIds.Issuer, "zitadel-user-3"),
+			]);
+	}
+
+	[Test]
+	public async Task Entra_v2_issuer_with_oid_subject_claim_and_scopes_authenticates_cleanly()
+	{
+		const string entraIssuer = $"https://login.microsoftonline.com/{TestIds.EntraTenantId}/v2.0";
+		const string entraAudience = "api://22222222-2222-4222-8222-222222222222";
+		const string entraOid = "44444444-4444-4444-8444-444444444444";
+
+		var deployment = new FakeDeployment();
+		await using var host = await deployment.StartAsync(
+			("OIDC_ISSUER", entraIssuer),
+			("OIDC_AUDIENCE", entraAudience),
+			("OIDC_CLIENT_ID", "22222222-2222-4222-8222-222222222222"),
+			("OIDC_SCOPES", $"openid profile email {entraAudience}/access_as_user"),
+			("OIDC_SUBJECT_CLAIM", "oid"));
+		using var client = new HttpClient();
+
+		var valid = await HttpHelpers.RpcAsync(
+			client,
+			host.Url,
+			"listUsers",
+			deployment.Signing.Token(
+				issuer: entraIssuer,
+				audience: entraAudience,
+				user: entraOid,
+				subjectClaim: "oid",
+				scope: "access_as_user",
+				email: "ada@corp.example",
+				xmsEdov: "1"));
+		var missingOid = await HttpHelpers.RpcAsync(
+			client,
+			host.Url,
+			"listUsers",
+			deployment.Signing.Token(
+				issuer: entraIssuer,
+				audience: entraAudience,
+				user: "sub-only-user",
+				subjectClaim: "sub"));
+
+		await Assert.That(valid.Status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(missingOid.Status).IsEqualTo(HttpStatusCode.Unauthorized);
+		var signedIn = deployment.SignedInIdentities.Single();
+		await Assert.That(signedIn.Issuer).IsEqualTo(entraIssuer);
+		await Assert.That(signedIn.Subject).IsEqualTo(entraOid);
+		await Assert.That(signedIn.Email).IsEqualTo("ada@corp.example");
+	}
+
+	[Test]
+	public async Task Only_verified_email_claims_from_email_verified_or_xms_edov_are_passed_to_sign_in()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+
+		var cases = new (string Subject, object? EmailVerified, string? XmsEdov, string? ExpectedEmail)[]
+		{
+			("u-bool-true", true, null, "ada@example.test"),
+			("u-string-true", "true", null, "ada@example.test"),
+			("u-edov-1", null, "1", "ada@example.test"),
+			("u-unverified", null, null, null),
+			("u-bool-false", false, null, null),
+			("u-edov-0", null, "0", null),
+			("u-contradicted", false, "1", null),
+		};
+
+		foreach (var (subject, emailVerified, xmsEdov, _) in cases)
+		{
+			var token = deployment.Signing.Token(user: subject, email: "ada@example.test", emailVerified: emailVerified, xmsEdov: xmsEdov);
+			var (status, _) = await HttpHelpers.RpcAsync(client, host.Url, "listUsers", token);
+			await Assert.That(status).IsEqualTo(HttpStatusCode.OK).Because(subject);
+		}
+
+		var bySubject = deployment.SignedInIdentities.ToDictionary(id => id.Subject, id => id.Email);
+		foreach (var (subject, _, _, expectedEmail) in cases)
+		{
+			await Assert.That(bySubject[subject]).IsEqualTo(expectedEmail).Because(subject);
+		}
+	}
+
+	[Test]
+	public async Task Instance_admin_comes_from_the_control_database_and_not_from_jwt_roles_claims()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
+
+		// JWT carries roles: ["Logbook.Admin"], but ControlUser.IsInstanceAdmin is false -> denied.
+		deployment.IsInstanceAdmin = false;
+		var jwtRoleOnly = await HttpHelpers.RpcAsync(client, host.Url, "listInstanceTenants", deployment.Signing.Token(roles: ["Logbook.Admin"]));
+
+		// JWT carries no roles, but ControlUser.IsInstanceAdmin is true -> allowed.
+		deployment.IsInstanceAdmin = true;
+		var dbAdmin = await HttpHelpers.RpcAsync(client, host.Url, "listInstanceTenants", deployment.Signing.Token());
+
+		await Assert.That(ErrorMessage(jwtRoleOnly.Body)).IsEqualTo("This operation requires the instance admin role.");
+		await Assert.That(dbAdmin.Status).IsEqualTo(HttpStatusCode.OK);
+		await Assert.That(ErrorMessage(dbAdmin.Body)).IsNull();
+	}
+
+	[Test]
+	public async Task A_bad_token_a_wrong_issuer_a_wrong_audience_and_a_missing_subject_are_rejected_with_401()
+	{
+		var (deployment, host) = await StartAsync();
+		await using var _ = host;
+		using var client = new HttpClient();
 		var signing = deployment.Signing;
 		string[] admin = ["Logbook.Admin"];
 
@@ -152,13 +296,9 @@ public class ProductionAuthTests
 		{
 			["no token"] = null,
 			["garbage"] = "not.a.token",
-			["tid of another tenant"] = signing.Token(admin, tenant: other),
-			["issuer of another tenant"] = signing.Token(admin, issuerTenant: other),
-			["audience of another app"] = signing.Token(admin, audience: other),
-			["audience with the api:// prefix"] = signing.Token(admin, audience: $"api://{TestIds.ClientId}"),
-			["no delegated scope"] = signing.Token(admin, scope: null),
-			["another scope"] = signing.Token(admin, scope: "user_impersonation"),
-			["no user claim"] = signing.Token(admin, user: null),
+			["wrong issuer"] = signing.Token(admin, issuer: "https://other.example.test"),
+			["wrong audience"] = signing.Token(admin, audience: "other-api"),
+			["no subject claim"] = signing.Token(admin, user: null),
 			["expired"] = signing.Token(admin, expires: DateTime.UtcNow.AddHours(-1)),
 			["another signing key"] = signing.Token(admin, signWith: TestSigning.OtherKey()),
 		};
@@ -171,7 +311,7 @@ public class ProductionAuthTests
 
 		// The same rules hold on a site route.
 		using var siteRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(host.Url, "/site-config.json"));
-		siteRequest.Headers.TryAddWithoutValidation("Authorization", $"Bearer {signing.Token(admin, tenant: other)}");
+		siteRequest.Headers.TryAddWithoutValidation("Authorization", $"Bearer {signing.Token(admin, issuer: "https://other.example.test")}");
 		using var site = await client.SendAsync(siteRequest);
 		await Assert.That(site.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
 	}
@@ -250,7 +390,7 @@ public class ProductionAuthTests
 	}
 
 	[Test]
-	public async Task Entra_auth_provider_completely_ignores_the_dev_user_header()
+	public async Task Oidc_auth_provider_completely_ignores_the_dev_user_header()
 	{
 		var (deployment, host) = await StartAsync();
 		await using var _ = host;
@@ -265,19 +405,19 @@ public class ProductionAuthTests
 		using var unauthenticatedResponse = await client.SendAsync(unauthenticated);
 		await Assert.That(unauthenticatedResponse.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
 
-		// 2. With a valid Entra Bearer token, x-agent-logbook-dev-user does not override the Entra identity or role.
-		const string entraOid = "11111111-1111-4111-8111-111111111111";
-		var entraToken = deployment.Signing.Token(roles: [EntraAuthProvider.InstanceAdminRole], user: entraOid);
+		// 2. With a valid OIDC Bearer token, x-agent-logbook-dev-user does not override the OIDC identity or role.
+		const string subject = "11111111-1111-4111-8111-111111111111";
+		var oidcToken = deployment.Signing.Token(user: subject);
 		using var authenticated = new HttpRequestMessage(HttpMethod.Post, new Uri(host.Url, AgentLogbook.Core.Rpc.RpcWire.Path))
 		{
 			Content = new StringContent("""{"jsonrpc":"2.0","id":1,"method":"listUsers","params":{}}""", System.Text.Encoding.UTF8, "application/json"),
 		};
-		authenticated.Headers.TryAddWithoutValidation("Authorization", $"Bearer {entraToken}");
+		authenticated.Headers.TryAddWithoutValidation("Authorization", $"Bearer {oidcToken}");
 		authenticated.Headers.TryAddWithoutValidation(AgentLogbook.Core.Rpc.RpcWire.DevUserHeader, "alice");
 		using var authenticatedResponse = await client.SendAsync(authenticated);
 		await Assert.That(authenticatedResponse.StatusCode).IsEqualTo(HttpStatusCode.OK);
 
-		await Assert.That(deployment.SignedInObjectIds.ToArray()).IsEquivalentTo([entraOid]);
+		await Assert.That(deployment.SignedInObjectIds.ToArray()).IsEquivalentTo([subject]);
 		await Assert.That(deployment.SignedInObjectIds)
 			.DoesNotContain(AgentLogbook.Api.Auth.LocalLoopbackAuthProvider.ResolveDevUser("alice").UserName);
 	}

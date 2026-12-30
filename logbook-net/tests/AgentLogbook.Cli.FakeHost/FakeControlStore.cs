@@ -9,11 +9,19 @@ namespace AgentLogbook.Cli.FakeHost;
 public sealed class FakeControlStore : IControlStore
 {
 	private readonly Lock gate = new();
-	private readonly Dictionary<string, (ControlUser User, ControlTenant Personal)> usersByObjectId = new(StringComparer.Ordinal);
+	private readonly ControlStoreOptions options;
+	private readonly Dictionary<(string Issuer, string Subject), ControlUser> usersByIdentity = [];
+	private readonly Dictionary<Guid, ControlUser> usersById = [];
 	private readonly Dictionary<Guid, ControlTenant> personalByUserId = [];
 	private readonly List<ControlTenant> sharedTenants = [];
+	private readonly Dictionary<(Guid TenantId, Guid UserId), TenantRole> sharedRoles = [];
 
-	/// <summary>Adds an active shared tenant that every signed-in user in this fake store can access as admin.</summary>
+	public FakeControlStore(ControlStoreOptions? options = null)
+	{
+		this.options = options ?? new ControlStoreOptions(AccessApprovalMode.Auto);
+	}
+
+	/// <summary>Adds an active shared tenant that every approved signed-in user in this fake store can access as admin unless assigned a specific role.</summary>
 	public ControlTenant AddSharedTenant(string slug, string? displayName = null)
 	{
 		lock (gate)
@@ -44,24 +52,196 @@ public sealed class FakeControlStore : IControlStore
 
 	public Task<SignInResult> SignInAsync(SignInIdentity identity, CancellationToken cancellationToken = default)
 	{
+		ArgumentNullException.ThrowIfNull(identity);
+		ArgumentException.ThrowIfNullOrWhiteSpace(identity.Issuer);
+		ArgumentException.ThrowIfNullOrWhiteSpace(identity.Subject);
+
+		var issuer = identity.Issuer.Trim();
+		var subject = identity.Subject.Trim();
+		var email = string.IsNullOrWhiteSpace(identity.Email) ? null : identity.Email.Trim().ToLowerInvariant();
+		var upn = string.IsNullOrWhiteSpace(identity.Upn) ? null : identity.Upn.Trim().ToLowerInvariant();
+		var displayName = string.IsNullOrWhiteSpace(identity.DisplayName) ? null : identity.DisplayName.Trim();
+		var isBootstrapAdmin =
+			(!string.IsNullOrWhiteSpace(options.BootstrapAdminEmail)
+				&& email is not null
+				&& string.Equals(email, options.BootstrapAdminEmail.Trim().ToLowerInvariant(), StringComparison.Ordinal))
+			|| (!string.IsNullOrWhiteSpace(options.BootstrapAdminSubject)
+				&& string.Equals(subject, options.BootstrapAdminSubject.Trim(), StringComparison.Ordinal));
+
 		lock (gate)
 		{
-			if (!usersByObjectId.TryGetValue(identity.ObjectId, out var entry))
+			var key = (issuer, subject);
+			if (!usersByIdentity.TryGetValue(key, out var user))
 			{
-				var user = new ControlUser(Guid.NewGuid(), identity.ObjectId, identity.DisplayName, identity.Email, identity.Upn);
-				var personal = new ControlTenant(
-					Guid.NewGuid(),
-					"personal",
-					identity.DisplayName ?? "Personal",
-					TenantKind.Personal,
-					TenantStatus.Active,
-					DedicatedDatabase: null);
-				entry = (user, personal);
-				usersByObjectId[identity.ObjectId] = entry;
-				personalByUserId[user.Id] = personal;
+				var status = options.ApprovalMode == AccessApprovalMode.Auto || isBootstrapAdmin
+					? ApprovalStatus.Approved
+					: ApprovalStatus.Pending;
+				user = new ControlUser(Guid.NewGuid(), issuer, subject, displayName, email, upn, isBootstrapAdmin, status);
+				usersByIdentity[key] = user;
+				usersById[user.Id] = user;
+			}
+			else
+			{
+				var nextAdmin = user.IsInstanceAdmin || isBootstrapAdmin;
+				var nextStatus = isBootstrapAdmin
+					? ApprovalStatus.Approved
+					: user.ApprovalStatus == ApprovalStatus.Pending && options.ApprovalMode == AccessApprovalMode.Auto
+						? ApprovalStatus.Approved
+						: user.ApprovalStatus;
+				user = user with
+				{
+					DisplayName = displayName ?? user.DisplayName,
+					Email = email ?? user.Email,
+					Upn = upn ?? user.Upn,
+					IsInstanceAdmin = nextAdmin,
+					ApprovalStatus = nextStatus,
+				};
+				usersByIdentity[key] = user;
+				usersById[user.Id] = user;
 			}
 
-			return Task.FromResult(new SignInResult(entry.User, entry.Personal));
+			if (user.ApprovalStatus != ApprovalStatus.Approved)
+			{
+				return Task.FromResult(new SignInResult(user, PersonalTenant: null));
+			}
+
+			var personal = EnsurePersonalTenant(user);
+			return Task.FromResult(new SignInResult(user, personal));
+		}
+	}
+
+	public Task<ControlUser> SetInstanceAdminAsync(Guid userId, bool isInstanceAdmin, CancellationToken cancellationToken = default)
+	{
+		lock (gate)
+		{
+			if (!usersById.TryGetValue(userId, out var user))
+			{
+				throw new ControlStoreException($"User '{userId}' does not exist.");
+			}
+
+			if (isInstanceAdmin && user.ApprovalStatus != ApprovalStatus.Approved)
+			{
+				throw new ControlStoreException("Only an approved user can be made an instance admin.");
+			}
+
+			if (!isInstanceAdmin && user.IsInstanceAdmin
+				&& usersById.Values.Count(candidate => candidate.IsInstanceAdmin && candidate.ApprovalStatus == ApprovalStatus.Approved) <= 1)
+			{
+				throw new ControlStoreException("The instance needs at least one instance admin. Give another user the instance admin role first.");
+			}
+
+			var updated = user with { IsInstanceAdmin = isInstanceAdmin };
+			usersById[userId] = updated;
+			usersByIdentity[(updated.Issuer, updated.Subject)] = updated;
+			return Task.FromResult(updated);
+		}
+	}
+
+	public Task<IReadOnlyList<ControlUser>> ListAccessRequestsAsync(ApprovalStatus? status = null, CancellationToken cancellationToken = default)
+	{
+		lock (gate)
+		{
+			IEnumerable<ControlUser> matches = status is { } filter
+				? usersById.Values.Where(user => user.ApprovalStatus == filter)
+				: usersById.Values.Where(user => user.ApprovalStatus is ApprovalStatus.Pending or ApprovalStatus.Denied);
+			IReadOnlyList<ControlUser> list = matches.ToList();
+			return Task.FromResult(list);
+		}
+	}
+
+	public Task<ControlUser> UpdateAccessRequestNoteAsync(Guid userId, string? requestNote, CancellationToken cancellationToken = default)
+	{
+		if (requestNote?.Contains('\0') == true)
+		{
+			throw new ControlStoreException("The request note cannot contain a NUL character.");
+		}
+
+		var normalized = string.IsNullOrWhiteSpace(requestNote) ? null : requestNote.Trim();
+		if (normalized is not null && normalized.Length > ControlUser.MaxRequestNoteLength)
+		{
+			throw new ControlStoreException($"The request note cannot be longer than {ControlUser.MaxRequestNoteLength} characters.");
+		}
+
+		lock (gate)
+		{
+			if (!usersById.TryGetValue(userId, out var user))
+			{
+				throw new ControlStoreException($"User '{userId}' does not exist.");
+			}
+
+			if (user.ApprovalStatus != ApprovalStatus.Pending)
+			{
+				throw new ControlStoreException("Only a pending access request can update its request note.");
+			}
+
+			var updated = user with { RequestNote = normalized };
+			usersById[userId] = updated;
+			usersByIdentity[(updated.Issuer, updated.Subject)] = updated;
+			return Task.FromResult(updated);
+		}
+	}
+
+	public Task<SignInResult> ApproveUserAsync(
+		Guid userId,
+		Guid? sharedTenantId = null,
+		TenantRole? sharedTenantRole = null,
+		CancellationToken cancellationToken = default)
+	{
+		if ((sharedTenantId is null) != (sharedTenantRole is null))
+		{
+			throw new ControlStoreException("Provide both a shared tenant and a role, or neither.");
+		}
+
+		lock (gate)
+		{
+			if (!usersById.TryGetValue(userId, out var user))
+			{
+				throw new ControlStoreException($"User '{userId}' does not exist.");
+			}
+
+			if (user.ApprovalStatus == ApprovalStatus.Approved)
+			{
+				throw new ControlStoreException($"User '{userId}' is already approved.");
+			}
+
+			if (sharedTenantId is { } tenantId)
+			{
+				var tenant = sharedTenants.FirstOrDefault(item => item.Id == tenantId)
+					?? throw new ControlStoreException($"Tenant '{tenantId}' does not exist.");
+				if (tenant.Status != TenantStatus.Active)
+				{
+					throw new ControlStoreException($"Tenant '{tenantId}' is archived.");
+				}
+
+				sharedRoles[(tenantId, userId)] = sharedTenantRole!.Value;
+			}
+
+			var approved = user with { ApprovalStatus = ApprovalStatus.Approved };
+			usersById[userId] = approved;
+			usersByIdentity[(approved.Issuer, approved.Subject)] = approved;
+			var personal = EnsurePersonalTenant(approved);
+			return Task.FromResult(new SignInResult(approved, personal));
+		}
+	}
+
+	public Task<ControlUser> DenyUserAsync(Guid userId, CancellationToken cancellationToken = default)
+	{
+		lock (gate)
+		{
+			if (!usersById.TryGetValue(userId, out var user))
+			{
+				throw new ControlStoreException($"User '{userId}' does not exist.");
+			}
+
+			if (user.ApprovalStatus != ApprovalStatus.Pending)
+			{
+				throw new ControlStoreException($"User '{userId}' is not pending approval.");
+			}
+
+			var denied = user with { ApprovalStatus = ApprovalStatus.Denied };
+			usersById[userId] = denied;
+			usersByIdentity[(denied.Issuer, denied.Subject)] = denied;
+			return Task.FromResult(denied);
 		}
 	}
 
@@ -69,7 +249,8 @@ public sealed class FakeControlStore : IControlStore
 	{
 		lock (gate)
 		{
-			if (!personalByUserId.TryGetValue(userId, out var personal))
+			if (!usersById.TryGetValue(userId, out var user) || user.ApprovalStatus != ApprovalStatus.Approved
+				|| !personalByUserId.TryGetValue(userId, out var personal))
 			{
 				return Task.FromResult<TenantAccess?>(null);
 			}
@@ -82,7 +263,13 @@ public sealed class FakeControlStore : IControlStore
 			var match = AllTenantsFor(personal).FirstOrDefault(item =>
 				item.Status == TenantStatus.Active
 				&& (string.Equals(item.Slug, tenant, StringComparison.Ordinal) || string.Equals(item.DataTenantId, tenant, StringComparison.OrdinalIgnoreCase)));
-			return Task.FromResult<TenantAccess?>(match is null ? null : new TenantAccess(match, TenantRole.Admin));
+			if (match is null)
+			{
+				return Task.FromResult<TenantAccess?>(null);
+			}
+
+			var role = sharedRoles.TryGetValue((match.Id, userId), out var assigned) ? assigned : TenantRole.Admin;
+			return Task.FromResult<TenantAccess?>(new TenantAccess(match, role));
 		}
 	}
 
@@ -90,14 +277,15 @@ public sealed class FakeControlStore : IControlStore
 	{
 		lock (gate)
 		{
-			if (!personalByUserId.TryGetValue(userId, out var personal))
+			if (!usersById.TryGetValue(userId, out var user) || user.ApprovalStatus != ApprovalStatus.Approved
+				|| !personalByUserId.TryGetValue(userId, out var personal))
 			{
 				return Task.FromResult<IReadOnlyList<TenantAccess>>([]);
 			}
 
 			IReadOnlyList<TenantAccess> list = AllTenantsFor(personal)
 				.Where(item => item.Status == TenantStatus.Active)
-				.Select(item => new TenantAccess(item, TenantRole.Admin))
+				.Select(item => new TenantAccess(item, sharedRoles.TryGetValue((item.Id, userId), out var assigned) ? assigned : TenantRole.Admin))
 				.ToList();
 			return Task.FromResult(list);
 		}
@@ -107,9 +295,26 @@ public sealed class FakeControlStore : IControlStore
 	{
 		lock (gate)
 		{
-			IReadOnlyList<ControlUser> users = usersByObjectId.Values.Select(entry => entry.User).ToList();
+			IReadOnlyList<ControlUser> users = usersById.Values.ToList();
 			return Task.FromResult(users);
 		}
+	}
+
+	private ControlTenant EnsurePersonalTenant(ControlUser user)
+	{
+		if (!personalByUserId.TryGetValue(user.Id, out var personal))
+		{
+			personal = new ControlTenant(
+				Guid.NewGuid(),
+				"personal",
+				user.DisplayName ?? "Personal",
+				TenantKind.Personal,
+				TenantStatus.Active,
+				DedicatedDatabase: null);
+			personalByUserId[user.Id] = personal;
+		}
+
+		return personal;
 	}
 
 	public Task<IReadOnlyList<ControlTenant>> ListTenantsAsync(TenantStatus? status = null, CancellationToken cancellationToken = default)

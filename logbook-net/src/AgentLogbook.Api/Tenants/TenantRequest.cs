@@ -7,6 +7,8 @@ namespace AgentLogbook.Api.Tenants;
 internal static class TenantRequest
 {
 	private const string AccessibleTenantsPath = "/api/tenants";
+	private const string AccessRequestPath = "/api/access-request";
+	private const string AccessRequestNotePath = "/api/access-request/note";
 	private const string EventsPath = "/events";
 	private const string SiteConfigPath = "/site-config.json";
 
@@ -27,6 +29,17 @@ internal static class TenantRequest
 	public static bool IsAccessibleTenantsRequest(HttpRequest request) =>
 		HttpMethods.IsGet(request.Method)
 		&& NormalizePath(request).Equals(AccessibleTenantsPath, StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>
+	/// True for authenticated self-service access-request routes (<c>GET /api/access-request</c> and
+	/// <c>POST /api/access-request/note</c>), which only touch the control database and are allowed for Pending/Denied users.
+	/// </summary>
+	public static bool IsAccessRequestSelfServiceRequest(HttpRequest request)
+	{
+		var path = NormalizePath(request);
+		return (HttpMethods.IsGet(request.Method) && path.Equals(AccessRequestPath, StringComparison.OrdinalIgnoreCase))
+			|| (HttpMethods.IsPost(request.Method) && path.Equals(AccessRequestNotePath, StringComparison.OrdinalIgnoreCase));
+	}
 
 	private static string NormalizePath(HttpRequest request)
 	{

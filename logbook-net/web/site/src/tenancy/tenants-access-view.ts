@@ -9,6 +9,7 @@ import { when } from "lit/directives/when.js";
 import "../components/theme-studio/popover.js";
 import type { LogbookSelect } from "../components/theme-studio/popover.js";
 import type { AgentLogbookStore } from "../services/agent-logbook-store.js";
+import "./access-requests-panel.js";
 import "./new-tenant-dialog.js";
 import type { NewTenantSubmitDetail } from "./new-tenant-dialog.js";
 import "./tenant-user-picker.js";
@@ -868,6 +869,16 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 		`;
 	}
 
+	protected onAccessRequestsChanged = async () => {
+		await this.store.refreshTenants();
+		if (!this.isConnected) return;
+		await this.loadInstance();
+		const selected = this.selectedMasterTenant();
+		if (selected?.canManageMembers) {
+			await this.loadMembers();
+		}
+	};
+
 	protected renderFeedback({ kind, message }: Feedback) {
 		const role = kind === "error" ? "alert" : "status";
 		return html`
@@ -923,6 +934,13 @@ export class TenantsAccessView extends SignalWatcher(LitElement) {
 					})}
 					${this.renderDetailPane(access!.isInstanceAdmin)}
 				</div>
+				${when(access!.isInstanceAdmin, () => html`
+				<agent-logbook-access-requests-panel
+					.sharedTenants=${all.filter((tenant) => tenant.kind === "shared" && tenant.status === "active")}
+					.store=${this.store}
+					@access-requests-changed=${this.onAccessRequestsChanged}
+				></agent-logbook-access-requests-panel>
+				`)}
 				${when(this.newTenantOpen && access!.isInstanceAdmin, () => html`
 				<agent-logbook-new-tenant-dialog
 					?busy=${this.busy}

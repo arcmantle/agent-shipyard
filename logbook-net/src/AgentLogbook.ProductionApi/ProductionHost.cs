@@ -2,6 +2,7 @@ using AgentLogbook.Api;
 using AgentLogbook.Api.Auth;
 using AgentLogbook.Api.Setup;
 using AgentLogbook.Api.Tenants;
+using AgentLogbook.ProductionApi.Auth;
 using AgentLogbook.Storage.Postgres;
 using AgentLogbook.Storage.Postgres.ControlDatabase;
 using Microsoft.IdentityModel.Protocols;
@@ -54,7 +55,7 @@ internal sealed class ProductionHostDependencies
 }
 
 /// <summary>
-/// The production API host: the shared <see cref="ApiHost"/> with Entra v2 login, a database login with a managed-identity token or a password, startup setup,
+/// The production API host: the shared <see cref="ApiHost"/> with generic OIDC bearer login, a database login with a managed-identity token or a password, startup setup,
 /// and a deadline for the shutdown. Local no-auth and direct SQL are not part of this executable, because only the Local API host and the
 /// Development API host give the shared host the provider that turns them on.
 /// </summary>
@@ -116,7 +117,7 @@ internal sealed class ProductionHost : IAsyncDisposable
 		var shared = dependencies.Stores is null
 			? TenantDatabase.On(dataSource)
 			: new TenantDatabase(dependencies.Stores, new Arcmantle.ThemeStudio.InMemoryThemeStore());
-		var control = dependencies.ControlStore ?? new PostgresControlStore(controlDataSource, settings.Database.Database);
+		var control = dependencies.ControlStore ?? new PostgresControlStore(controlDataSource, settings.Database.Database, settings.ControlStoreOptions);
 		NpgsqlDataSource OpenData(string database) => HostedDatabase.Create(
 			settings.Database with { Database = database }, settings.RuntimeLogin, dependencies.Tokens, dependencies.DatabaseSslMode);
 		var registration = new DedicatedTenantRegistration(control, dataSource, settings.ControlDatabase.Database, settings.Database.Database, OpenData);
@@ -129,7 +130,7 @@ internal sealed class ProductionHost : IAsyncDisposable
 			var host = await ApiHost.StartAsync(
 				new ApiHostOptions
 				{
-					AuthProvider = new EntraAuthProvider(settings.EntraTenantId, settings.EntraClientId, dependencies.SigningKeys),
+					AuthProvider = new OidcAuthProvider(settings.Oidc, dependencies.SigningKeys),
 					TenantRouter = router,
 					TenantAdministration = new HostedTenantAdministration(control, registration.RegisterAsync),
 					DataSource = dataSource,

@@ -12,7 +12,7 @@ public class TenantInputTests
 	public async Task A_management_request_with_a_value_that_cannot_be_stored_is_refused_with_its_reason()
 	{
 		await using var api = await HostedApi.StartAsync();
-		var ada = api.User(1, roles: ["Logbook.Admin"]);
+		var ada = await api.InstanceAdminAsync(1);
 		await api.SharedTenantAsync("team", ada);
 		// Text that does not compress, too large for one index entry.
 		var longLogin = string.Concat(Enumerable.Range(0, 300).Select(_ => Guid.NewGuid().ToString("N"))) + "@corp.example";

@@ -74,7 +74,10 @@ const passwords: Record<string, string> = {
 };
 const clients = { setup: "cccccccc-0000-4000-8000-000000000001", runtime: "aaaaaaaa-0000-4000-8000-000000000001", migration: "bbbbbbbb-0000-4000-8000-000000000001" };
 const tenantId = "11111111-1111-4111-8111-111111111111";
-const entraClientId = "22222222-2222-4222-8222-222222222222";
+const oidcIssuer = "https://auth.example.test";
+const oidcAudience = "logbook-api";
+const oidcClientId = "logbook-web";
+const oidcScopes = "openid profile email";
 
 const failures: string[] = [];
 const check = (name: string, ok: boolean, detail = "") => {
@@ -121,11 +124,17 @@ async function main() {
 	check("the missing-settings message names the setting", missing.err.includes("Invalid production configuration: DATABASE_URL"), missing.err);
 
 	const secret = "must-not-appear-in-output";
-	const entraSettings = ["-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`];
+	const oidcSettings = [
+		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`,
+		"-e", `OIDC_ISSUER=${oidcIssuer}`,
+		"-e", `OIDC_AUDIENCE=${oidcAudience}`,
+		"-e", `OIDC_CLIENT_ID=${oidcClientId}`,
+		"-e", `OIDC_SCOPES=${oidcScopes}`,
+	];
 	const wrong = docker(
 		"run", "--rm", "--platform", platform,
 		"-e", `DATABASE_URL=postgres://user:${secret}@db.example/agent_logbook_data?sslmode=verify-full`,
-		...entraSettings,
+		...oidcSettings,
 		...extraEnv,
 		image);
 	check("a setting with a password stops the image with exit code 2", wrong.code === 2 && wrong.err.includes("DATABASE_URL"), `exit ${wrong.code}\n${wrong.err}`);
@@ -134,7 +143,7 @@ async function main() {
 	const noControl = docker(
 		"run", "--rm", "--platform", platform,
 		"-e", "DATABASE_URL=postgres://user@db.example/agent_logbook_data?sslmode=verify-full",
-		...entraSettings,
+		...oidcSettings,
 		...extraEnv,
 		image);
 	check("a missing control database URL stops the image with exit code 2 and names it",
@@ -229,7 +238,8 @@ async function main() {
 		"create", "--name", apiName, "--platform", platform, "--network", network, "--add-host", "host.docker.internal:host-gateway", "-p", "127.0.0.1::8080",
 		"-e", `CONTROL_DATABASE_URL=postgres://${runtimeRole}@${pgHost}:5432/${controlDatabase}?sslmode=verify-full`,
 		"-e", `DATABASE_URL=postgres://${runtimeRole}@${pgHost}:5432/${database}?sslmode=verify-full`,
-		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`, "-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		"-e", `DATABASE_MANAGED_IDENTITY_CLIENT_ID=${clients.runtime}`,
+		"-e", `OIDC_ISSUER=${oidcIssuer}`, "-e", `OIDC_AUDIENCE=${oidcAudience}`, "-e", `OIDC_CLIENT_ID=${oidcClientId}`, "-e", `OIDC_SCOPES=${oidcScopes}`,
 		"-e", `DATABASE_SETUP_CONFIG=${setupConfig}`,
 		"-e", `IDENTITY_ENDPOINT=http://host.docker.internal:${tokenServer.port}/msi/token`, "-e", "IDENTITY_HEADER=check-only",
 		"-e", "SSL_CERT_FILE=/ca.pem", ...extraEnv,
@@ -301,7 +311,7 @@ async function main() {
 		"-e", `CONTROL_DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwControlDatabase}?sslmode=require`,
 		"-e", `DATABASE_URL=postgres://${pwRuntimeRole}@${pgHost}:5432/${pwDatabase}?sslmode=require`,
 		"-e", `DATABASE_PASSWORD=${passwords[pwRuntimeRole]}`,
-		"-e", `ENTRA_TENANT_ID=${tenantId}`, "-e", `ENTRA_CLIENT_ID=${entraClientId}`,
+		"-e", `OIDC_ISSUER=${oidcIssuer}`, "-e", `OIDC_AUDIENCE=${oidcAudience}`, "-e", `OIDC_CLIENT_ID=${oidcClientId}`, "-e", `OIDC_SCOPES=${oidcScopes}`,
 	];
 	const pwSetupConfig = JSON.stringify({
 		database_url: `postgres://${pgHost}:5432/${pwDatabase}?sslmode=require`,

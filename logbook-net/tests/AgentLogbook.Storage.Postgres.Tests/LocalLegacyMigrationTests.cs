@@ -27,7 +27,7 @@ public class LocalLegacyMigrationTests
 	private const string LegacyOwnerId = "roen";
 	private const string DefaultUserObjectId = "0195a000-0000-8000-8000-000000000001";
 
-	private static SignInIdentity DefaultUser => new(DefaultUserObjectId, "Roen", "roen@local.agent-logbook", "roen@local.agent-logbook");
+	private static SignInIdentity DefaultUser => new("local", DefaultUserObjectId, "Roen", "roen@local.agent-logbook", "roen@local.agent-logbook");
 
 	private sealed class TargetDatabases(TestDatabase controlDb, TestDatabase dataDb, NpgsqlDataSource controlRuntime, NpgsqlDataSource dataRuntime) : IAsyncDisposable
 	{
@@ -35,7 +35,7 @@ public class LocalLegacyMigrationTests
 		public TestDatabase DataDb { get; } = dataDb;
 		public NpgsqlDataSource ControlRuntime { get; } = controlRuntime;
 		public NpgsqlDataSource DataRuntime { get; } = dataRuntime;
-		public PostgresControlStore ControlStore { get; } = new(controlRuntime);
+		public PostgresControlStore ControlStore { get; } = new(controlRuntime, options: new ControlStoreOptions(AccessApprovalMode.Auto));
 
 		public async ValueTask DisposeAsync()
 		{
@@ -318,7 +318,7 @@ public class LocalLegacyMigrationTests
 		var users = await target.ControlStore.ListUsersAsync();
 		await Assert.That(users.Count).IsEqualTo(1);
 		var user = users[0];
-		await Assert.That(user.ObjectId).IsEqualTo(DefaultUserObjectId);
+		await Assert.That(user.Subject).IsEqualTo(DefaultUserObjectId);
 
 		var accessList = await target.ControlStore.ListTenantsForUserAsync(user.Id);
 		await Assert.That(accessList.Count).IsEqualTo(3);

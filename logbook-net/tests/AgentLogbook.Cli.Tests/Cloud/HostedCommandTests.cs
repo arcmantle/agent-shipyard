@@ -16,6 +16,19 @@ public class HostedCommandTests
 
 	private static readonly KnownUserRecord Ada = new(UserId, "00000000-0000-0000-0000-000000000001", "Ada", "ada@example.com", null);
 
+	private const string PendingUserId = "01900000-0000-7000-8000-000000000002";
+	private const string DeniedUserId = "01900000-0000-7000-8000-000000000003";
+
+	private static readonly AccessRequestRecord PendingUser = new(
+		PendingUserId, "sub-bob", "Bob", "bob@example.com", null, "pending", "Need access for team project", false);
+
+	private static readonly AccessRequestRecord DeniedUser = new(
+		DeniedUserId, "sub-carol", "Carol", "carol@example.com", null, "denied", null, false);
+
+	private static readonly HostedTenantRecord PersonalBob = new("id-personal-bob", "personal-bob", "Bob", "personal", "active", null);
+
+	private static readonly AccessRequestRecord ApprovedBob = PendingUser with { ApprovalStatus = "approved" };
+
 	private static readonly WorkspaceEntity Entity = new("id", "PROJ_0", "PROJ_0", "Project");
 
 	private static FakeRpcService Hosted() => new((method, _) => method switch
@@ -26,6 +39,9 @@ public class HostedCommandTests
 		HostedTenantRpc.ListInstanceMethod => new[] { Team },
 		HostedTenantRpc.CreateSharedMethod or HostedTenantRpc.RegisterDedicatedMethod or HostedTenantRpc.ArchiveMethod or HostedTenantRpc.ReenableMethod => Team,
 		HostedTenantRpc.ListKnownUsersMethod => new[] { Ada },
+		HostedTenantRpc.ListAccessRequestsMethod => new[] { PendingUser, DeniedUser },
+		HostedTenantRpc.ApproveUserMethod => new ApproveUserResult(ApprovedBob, PersonalBob),
+		HostedTenantRpc.DenyUserMethod => PendingUser with { ApprovalStatus = "denied" },
 		WorkspaceRpc.CreateProjectMethod => new InitializedWorkspace("id-team", Entity, Entity, true, Entity, Entity),
 		HostedTenantRpc.ListMembersMethod => new TenantMembersResult(
 			new("id-team", "team", "Team", "shared", "admin"),
@@ -154,6 +170,8 @@ public class HostedCommandTests
 	[Arguments("member remove", "--preassignment")]
 	[Arguments("tenant create default", "reserved")]
 	[Arguments("tenant create team --admin-email a@b.c --admin-user-id 1", "at most one")]
+	[Arguments("user approve " + PendingUserId + " --tenant team", "Provide both --tenant")]
+	[Arguments("user approve " + PendingUserId + " --role writer", "Provide both --tenant")]
 	public async Task Unusable_input_stops_the_command_before_any_call(string command, string message)
 	{
 		RequireFakeTools();
@@ -396,6 +414,129 @@ public class HostedCommandTests
 		await Assert.That(output).IsEmpty();
 		await Assert.That(error).Contains("--tenant personal");
 		await Assert.That(cloud.Calls).IsEmpty();
+	}
+
+	[Test]
+	public async Task User_requests_lists_pending_and_denied_requests_in_human_and_json_formats()
+	{
+		RequireFakeTools();
+		using var cloud = Hosted();
+		using var session = await SignedInAsync(cloud);
+
+		var human = session.Run("user", "requests");
+		var json = session.Run("user", "requests", "--status", "pending", "--json");
+
+		await Assert.That(human.Exit).IsEqualTo(0);
+		await Assert.That(human.Err).IsEmpty();
+		await Assert.That(human.Out).Contains($"pending  {PendingUserId}  Bob  <bob@example.com>  \"Need access for team project\"");
+		await Assert.That(human.Out).Contains($"denied  {DeniedUserId}  Carol  <carol@example.com>");
+
+		await Assert.That(json.Exit).IsEqualTo(0);
+		await Assert.That(json.Err).IsEmpty();
+		var root = JsonElement.Parse(json.Out);
+		await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("user-requests");
+		await Assert.That(root.GetProperty("requests").GetArrayLength()).IsEqualTo(2);
+		await Assert.That(root.GetProperty("requests")[0].GetProperty("userId").GetString()).IsEqualTo(PendingUserId);
+		await Assert.That(root.GetProperty("requests")[0].GetProperty("approvalStatus").GetString()).IsEqualTo("pending");
+		await Assert.That(cloud.Calls.Select(call => call.Method)).IsEquivalentTo([HostedTenantRpc.ListAccessRequestsMethod, HostedTenantRpc.ListAccessRequestsMethod]);
+		await Assert.That(cloud.Calls.All(call => call.Tenant is null)).IsTrue();
+		await Assert.That(cloud.Parameters).IsEquivalentTo(["{}", """{"status":"pending"}"""]);
+	}
+
+	[Test]
+	public async Task User_approve_approves_user_with_and_without_shared_tenant_assignment()
+	{
+		RequireFakeTools();
+		var withShared = false;
+		using var cloud = new FakeRpcService((method, _) => method switch
+		{
+			HostedTenantRpc.ApproveUserMethod => new ApproveUserResult(
+				ApprovedBob,
+				PersonalBob,
+				withShared ? new AccessibleTenant("id-team", "team", "Team", "shared", "writer") : null),
+			_ => throw new NotSupportedException($"Method not found: {method}"),
+		});
+		using var session = await SignedInAsync(cloud);
+
+		var personalOnly = session.Run("user", "approve", PendingUserId);
+		withShared = true;
+		var sharedHuman = session.Run("user", "approve", PendingUserId, "--tenant", "team", "--role", "writer");
+		var sharedJson = session.Run("user", "approve", PendingUserId, "--tenant", "team", "--role", "writer", "--json");
+
+		await Assert.That(personalOnly.Exit).IsEqualTo(0);
+		await Assert.That(personalOnly.Err).IsEmpty();
+		await Assert.That(personalOnly.Out).Contains(PendingUserId).And.Contains("personal-bob");
+
+		await Assert.That(sharedHuman.Exit).IsEqualTo(0);
+		await Assert.That(sharedHuman.Err).IsEmpty();
+		await Assert.That(sharedHuman.Out).Contains("personal-bob").And.Contains("team").And.Contains("writer");
+
+		await Assert.That(sharedJson.Exit).IsEqualTo(0);
+		await Assert.That(sharedJson.Err).IsEmpty();
+		var root = JsonElement.Parse(sharedJson.Out);
+		await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("user-approve");
+		await Assert.That(root.GetProperty("user").GetProperty("approvalStatus").GetString()).IsEqualTo("approved");
+		await Assert.That(root.GetProperty("personalTenant").GetProperty("slug").GetString()).IsEqualTo("personal-bob");
+		await Assert.That(root.GetProperty("sharedTenant").GetProperty("slug").GetString()).IsEqualTo("team");
+		await Assert.That(root.GetProperty("sharedTenant").GetProperty("role").GetString()).IsEqualTo("writer");
+
+		await Assert.That(cloud.Calls.All(call => call.Method == HostedTenantRpc.ApproveUserMethod && call.Tenant is null)).IsTrue();
+		await Assert.That(cloud.Parameters).IsEquivalentTo([
+			$$$"""{"userId":"{{{PendingUserId}}}"}""",
+			$$$"""{"userId":"{{{PendingUserId}}}","tenant":"team","role":"writer"}""",
+			$$$"""{"userId":"{{{PendingUserId}}}","tenant":"team","role":"writer"}""",
+		]);
+	}
+
+	[Test]
+	public async Task User_deny_denies_a_pending_request_in_human_and_json_formats()
+	{
+		RequireFakeTools();
+		using var cloud = Hosted();
+		using var session = await SignedInAsync(cloud);
+
+		var human = session.Run("user", "deny", PendingUserId);
+		var json = session.Run("user", "deny", PendingUserId, "--json");
+
+		await Assert.That(human.Exit).IsEqualTo(0);
+		await Assert.That(human.Err).IsEmpty();
+		await Assert.That(human.Out).Contains("Denied").And.Contains(PendingUserId).And.Contains("Bob");
+
+		await Assert.That(json.Exit).IsEqualTo(0);
+		await Assert.That(json.Err).IsEmpty();
+		var root = JsonElement.Parse(json.Out);
+		await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("user-deny");
+		await Assert.That(root.GetProperty("user").GetProperty("userId").GetString()).IsEqualTo(PendingUserId);
+		await Assert.That(root.GetProperty("user").GetProperty("approvalStatus").GetString()).IsEqualTo("denied");
+		await Assert.That(cloud.Calls.All(call => call.Method == HostedTenantRpc.DenyUserMethod && call.Tenant is null)).IsTrue();
+		await Assert.That(cloud.Parameters).IsEquivalentTo([
+			$$$"""{"userId":"{{{PendingUserId}}}"}""",
+			$$$"""{"userId":"{{{PendingUserId}}}"}""",
+		]);
+	}
+
+	[Test]
+	[Arguments("user requests", HostedTenantRpc.ListAccessRequestsMethod)]
+	[Arguments("user approve " + PendingUserId, HostedTenantRpc.ApproveUserMethod)]
+	[Arguments("user deny " + PendingUserId, HostedTenantRpc.DenyUserMethod)]
+	public async Task Access_request_commands_report_403_forbidden_for_non_admins(string command, string method)
+	{
+		RequireFakeTools();
+		using var cloud = new FakeRpcService((_, _) => throw new FakeHttpStatusException(403, "This operation requires the instance admin role."));
+		using var session = await SignedInAsync(cloud);
+
+		var human = session.Run(command.Split(' '));
+		var json = session.Run([.. command.Split(' '), "--json"]);
+
+		await Assert.That(human.Exit).IsEqualTo(1);
+		await Assert.That(human.Out).IsEmpty();
+		await Assert.That(human.Err).Contains("HTTP 403").And.Contains("instance admin role");
+
+		await Assert.That(json.Exit).IsEqualTo(1);
+		await Assert.That(json.Out).IsEmpty();
+		var errorMessage = JsonElement.Parse(json.Err).GetProperty("error").GetString();
+		await Assert.That(errorMessage).Contains("HTTP 403").And.Contains("instance admin role");
+		await Assert.That(cloud.Calls.All(call => call.Method == method && call.Tenant is null)).IsTrue();
 	}
 
 	private static FakeRpcService HostedWithTenant(string slug) => new((method, _) => method switch

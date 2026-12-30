@@ -132,6 +132,27 @@
       ]
     },
     {
+      "name": "user requests",
+      "summary": "List pending and denied access requests.",
+      "usage": [
+        "alog user requests [--status \u003Cstatus\u003E]"
+      ]
+    },
+    {
+      "name": "user approve",
+      "summary": "Approve a pending or denied access request, creating the user\u0027s personal tenant and optional shared-tenant role.",
+      "usage": [
+        "alog user approve \u003Cuser-id\u003E [--tenant \u003Cslug\u003E --role \u003Crole\u003E]"
+      ]
+    },
+    {
+      "name": "user deny",
+      "summary": "Deny a pending access request without creating a personal tenant.",
+      "usage": [
+        "alog user deny \u003Cuser-id\u003E"
+      ]
+    },
+    {
       "name": "project add",
       "summary": "Add a project map alias entry with optional folder, login, tenant, and target project identity.",
       "usage": [
@@ -254,10 +275,11 @@
     },
     {
       "name": "auth login",
-      "summary": "Discover a remote service\u0027s Entra configuration and create or refresh a named saved login.",
+      "summary": "Discover a remote service\u0027s OIDC configuration and create or refresh a named saved login.",
       "usage": [
         "alog auth login",
-        "alog auth login --name \u003Cname\u003E --url \u003Curl\u003E"
+        "alog auth login --name \u003Cname\u003E --url \u003Curl\u003E",
+        "alog auth login --name \u003Cname\u003E --url \u003Curl\u003E --device-code"
       ]
     },
     {

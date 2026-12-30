@@ -17,7 +17,17 @@ internal static class TenantWire
 		tenant.DataTenantId, tenant.Slug, tenant.DisplayName, Text(tenant.Kind), Text(tenant.Status), tenant.DedicatedDatabase);
 
 	public static KnownUserRecord User(ControlUser user) =>
-		new(user.Id.ToString("D"), user.ObjectId, user.DisplayName, user.Email, user.Upn);
+		new(user.Id.ToString("D"), user.Subject, user.DisplayName, user.Email, user.Upn);
+
+	public static AccessRequestRecord AccessRequest(ControlUser user) => new(
+		user.Id.ToString("D"),
+		user.Subject,
+		user.DisplayName,
+		user.Email,
+		user.Upn,
+		Text(user.ApprovalStatus),
+		user.RequestNote,
+		user.IsInstanceAdmin);
 
 	public static TenantMemberRecord Member(TenantMember member) => new(User(member.User), Text(member.Role));
 
@@ -50,6 +60,14 @@ internal static class TenantWire
 		_ => throw new ControlStoreException("The status must be active or archived."),
 	};
 
+	public static ApprovalStatus? AccessRequestStatusFilter(string? status) => status switch
+	{
+		null => null,
+		"pending" => ApprovalStatus.Pending,
+		"denied" => ApprovalStatus.Denied,
+		_ => throw new ControlStoreException("The status must be pending or denied."),
+	};
+
 	public static Guid Id(string? value, string name) =>
 		Guid.TryParse(value, out var id) ? id : throw new ControlStoreException($"The request needs {name}.");
 
@@ -70,6 +88,10 @@ internal static class TenantWire
 	/// <summary>The ID of the caller in the control database. Only a routed hosted request has it.</summary>
 	public static Guid Caller(RpcCall call) =>
 		call.Identity.ControlUserId ?? throw new RpcAccessDeniedException("This operation requires a hosted login.");
+
+	/// <summary>The recorded control-database user of the caller. Only a routed hosted request has it.</summary>
+	public static ControlUser CallerUser(RpcCall call) =>
+		call.Identity.ControlUser ?? throw new RpcAccessDeniedException("This operation requires a hosted login.");
 
 	/// <summary>The longest email address or user principal name. A longer value does not fit in the index of the pre-assignments.</summary>
 	private const int MaxLoginLength = 320;

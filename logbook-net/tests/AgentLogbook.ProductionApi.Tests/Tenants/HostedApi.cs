@@ -83,12 +83,12 @@ internal sealed class HostedApi : IAsyncDisposable
 
 	public ProductionHost Host { get; private set; }
 
-	public PostgresControlStore Control => new(Deployment.ControlAdmin, Deployment.Database);
+	public PostgresControlStore Control => new(Deployment.ControlAdmin, Deployment.Database, new ControlStoreOptions(AccessApprovalMode.Auto));
 
-	public static async Task<HostedApi> StartAsync()
+	public static async Task<HostedApi> StartAsync(params (string Name, string? Value)[] overrides)
 	{
 		var deployment = await TestDeployment.CreateAsync();
-		return new HostedApi(deployment, await deployment.StartAsync());
+		return new HostedApi(deployment, await deployment.StartAsync(overrides));
 	}
 
 	/// <summary>Starts the host again, so the startup setup sees the tenants that the control database lists now.</summary>
@@ -98,7 +98,7 @@ internal sealed class HostedApi : IAsyncDisposable
 		Host = await Deployment.StartAsync();
 	}
 
-	/// <summary>A user with a token of the deployment. <paramref name="number"/> makes the object ID.</summary>
+	/// <summary>A user with a token of the deployment. <paramref name="number"/> makes the subject ID.</summary>
 	public HostedUser User(
 		int number,
 		string[]? roles = null,
@@ -106,7 +106,7 @@ internal sealed class HostedApi : IAsyncDisposable
 		string? preferredUsername = null,
 		string? upn = null,
 		string? xmsEdov = null,
-		string? emailVerified = null)
+		object? emailVerified = null)
 	{
 		var objectId = $"00000000-0000-4000-8000-{number:D12}";
 		var token = Deployment.Signing.Token(
@@ -120,10 +120,25 @@ internal sealed class HostedApi : IAsyncDisposable
 		return new HostedUser(client, Host.Url, token, objectId);
 	}
 
+	/// <summary>Creates and promotes a user to Instance admin in the Control database.</summary>
+	public async Task<HostedUser> InstanceAdminAsync(
+		int number = 1,
+		string? email = null,
+		string? preferredUsername = null,
+		string? upn = null,
+		string? xmsEdov = null,
+		object? emailVerified = null)
+	{
+		var user = User(number, email: email, preferredUsername: preferredUsername, upn: upn, xmsEdov: xmsEdov, emailVerified: emailVerified);
+		var signIn = await Control.SignInAsync(new SignInIdentity(TestIds.Issuer, user.ObjectId, "Test User", email, upn ?? preferredUsername));
+		await Control.SetInstanceAdminAsync(signIn.User.Id, isInstanceAdmin: true);
+		return user;
+	}
+
 	/// <summary>The personal tenant of a user, who must have made one request.</summary>
 	public async Task<ControlTenant> PersonalTenantAsync(HostedUser user)
 	{
-		var known = (await Control.ListUsersAsync()).Single(candidate => candidate.ObjectId == user.ObjectId);
+		var known = (await Control.ListUsersAsync()).Single(candidate => candidate.Subject == user.ObjectId);
 		return (await Control.ListTenantsForUserAsync(known.Id)).Single(access => access.Tenant.Kind == TenantKind.Personal).Tenant;
 	}
 

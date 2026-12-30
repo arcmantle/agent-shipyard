@@ -178,7 +178,7 @@ public static class ApiHost
 			var decision = await router.RouteAsync(context, path, login);
 			if (decision.Rejection is { } rejection)
 			{
-				await WriteTenantErrorAsync(context, path == Tenants.TenantPath.DirectQuery, rejection.StatusCode, rejection.Message);
+				await WriteTenantErrorAsync(context, path == Tenants.TenantPath.DirectQuery, rejection);
 				return;
 			}
 
@@ -196,12 +196,20 @@ public static class ApiHost
 		});
 	}
 
-	private static Task WriteTenantErrorAsync(HttpContext context, bool isDirectQuery, int statusCode, string message)
+	private static Task WriteTenantErrorAsync(HttpContext context, bool isDirectQuery, Tenants.TenantRejection rejection)
 	{
 		context.Response.Headers.CacheControl = "no-store";
+		if (rejection.ApprovalStatus is { } approvalStatus)
+		{
+			var code = approvalStatus == "pending" ? "access_pending" : "access_denied";
+			return isDirectQuery
+				? Results.Json(new { error = new { message = rejection.Message, sqlState = (string?)null }, code, approvalStatus }, statusCode: rejection.StatusCode).ExecuteAsync(context)
+				: Results.Json(new { error = rejection.Message, code, approvalStatus }, statusCode: rejection.StatusCode).ExecuteAsync(context);
+		}
+
 		return isDirectQuery
-			? Results.Json(new { error = new { message, sqlState = (string?)null } }, statusCode: statusCode).ExecuteAsync(context)
-			: Results.Json(new { error = message }, statusCode: statusCode).ExecuteAsync(context);
+			? Results.Json(new { error = new { message = rejection.Message, sqlState = (string?)null } }, statusCode: rejection.StatusCode).ExecuteAsync(context)
+			: Results.Json(new { error = rejection.Message }, statusCode: rejection.StatusCode).ExecuteAsync(context);
 	}
 }
 

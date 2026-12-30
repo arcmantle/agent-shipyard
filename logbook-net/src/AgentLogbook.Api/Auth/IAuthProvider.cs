@@ -8,7 +8,7 @@ namespace AgentLogbook.Api.Auth;
 /// registers the name in the user directory of the tenant.
 /// </summary>
 /// <param name="TenantId">The tenant ID of the rows that the request reads and writes.</param>
-/// <param name="UserName">The user. A hosted login gives the Entra object ID.</param>
+/// <param name="UserName">The external subject identity of the user.</param>
 /// <param name="DisplayName">The display name of the user, when the login has one.</param>
 /// <param name="Role">
 /// The role of the user in the tenant of the request. It limits the RPC methods that the request may call (see
@@ -26,19 +26,25 @@ public sealed record ApiIdentity(
 	string? Upn = null,
 	bool IsInstanceAdmin = false)
 {
+	/// <summary>The OIDC issuer of the login, when available.</summary>
+	public string? Issuer { get; init; }
+
 	/// <summary>The tenant of the request in the control database. Only a routed hosted request has it.</summary>
 	public ControlTenant? Tenant { get; init; }
 
 	/// <summary>The ID of the user in the control database. Only a routed hosted request has it.</summary>
 	public Guid? ControlUserId { get; init; }
 
+	/// <summary>The recorded control-database user for this request. Only a routed hosted request has it.</summary>
+	public ControlUser? ControlUser { get; init; }
+
 	/// <summary>The ID of the own personal tenant of the user. Only a routed hosted request has it.</summary>
 	public Guid? PersonalTenantId { get; init; }
 }
 
 /// <summary>
-/// The one place where the API host learns who a request acts as. The production host uses Entra ID.
-/// The Local API host uses <see cref="LocalNoAuthProvider"/>.
+/// The one place where the API host learns who a request acts as. The production host uses generic OIDC.
+/// The Local API host uses <see cref="LocalLoopbackAuthProvider"/>.
 /// </summary>
 public interface IAuthProvider
 {

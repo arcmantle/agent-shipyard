@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AgentLogbook.Api.Setup;
+using AgentLogbook.ProductionApi.Auth;
+using AgentLogbook.Storage.ControlDatabase;
 using Npgsql;
 
 namespace AgentLogbook.ProductionApi;
@@ -23,12 +25,12 @@ internal sealed partial record ProductionSettings(
 	DatabaseTarget ControlDatabase,
 	string? DatabaseManagedIdentityClientId,
 	DatabasePassword? DatabasePassword,
-	string EntraTenantId,
-	string EntraClientId,
+	OidcOptions Oidc,
 	DatabaseSetupConfiguration? Setup,
 	IPAddress Host,
 	int Port,
-	TimeSpan ShutdownTimeout)
+	TimeSpan ShutdownTimeout,
+	ControlStoreOptions ControlStoreOptions)
 {
 	public const string DatabaseUrlVariable = "DATABASE_URL";
 	public const string ControlDatabaseUrlVariable = "CONTROL_DATABASE_URL";
@@ -36,12 +38,19 @@ internal sealed partial record ProductionSettings(
 	public const string PasswordVariable = "DATABASE_PASSWORD";
 	public const string SetupPasswordVariable = "DATABASE_SETUP_PASSWORD";
 	public const string MigrationPasswordVariable = "DATABASE_MIGRATION_PASSWORD";
-	public const string TenantVariable = "ENTRA_TENANT_ID";
-	public const string ClientVariable = "ENTRA_CLIENT_ID";
+	public const string OidcIssuerVariable = "OIDC_ISSUER";
+	public const string OidcAudienceVariable = "OIDC_AUDIENCE";
+	public const string OidcClientIdVariable = "OIDC_CLIENT_ID";
+	public const string OidcCliClientIdVariable = "OIDC_CLI_CLIENT_ID";
+	public const string OidcScopesVariable = "OIDC_SCOPES";
+	public const string OidcSubjectClaimVariable = "OIDC_SUBJECT_CLAIM";
 	public const string SetupVariable = "DATABASE_SETUP_CONFIG";
 	public const string HostVariable = "HOST";
 	public const string PortVariable = "PORT";
 	public const string ShutdownVariable = "SHUTDOWN_TIMEOUT_MS";
+	public const string AccessApprovalModeVariable = "ACCESS_APPROVAL_MODE";
+	public const string BootstrapAdminEmailVariable = "BOOTSTRAP_ADMIN_EMAIL";
+	public const string BootstrapAdminSubjectVariable = "BOOTSTRAP_ADMIN_SUBJECT";
 
 	public const int DefaultPort = 8080;
 	public const int DefaultShutdownTimeoutMs = 10_000;
@@ -77,8 +86,13 @@ internal sealed partial record ProductionSettings(
 		}
 
 		var managedIdentity = password is null ? RequireIdentifier(managedIdentityText, ManagedIdentityVariable) : null;
-		var tenantId = RequireIdentifier(getEnvironmentVariable(TenantVariable), TenantVariable);
-		var clientId = RequireIdentifier(getEnvironmentVariable(ClientVariable), ClientVariable);
+		var oidc = new OidcOptions(
+			Issuer: ParseOidcIssuer(getEnvironmentVariable(OidcIssuerVariable), OidcIssuerVariable),
+			Audience: RequireToken(getEnvironmentVariable(OidcAudienceVariable), OidcAudienceVariable),
+			ClientId: RequireToken(getEnvironmentVariable(OidcClientIdVariable), OidcClientIdVariable),
+			CliClientId: ParseOptionalToken(getEnvironmentVariable(OidcCliClientIdVariable), OidcCliClientIdVariable),
+			Scopes: ParseOidcScopes(getEnvironmentVariable(OidcScopesVariable), OidcScopesVariable),
+			SubjectClaim: ParseOptionalToken(getEnvironmentVariable(OidcSubjectClaimVariable), OidcSubjectClaimVariable) ?? OidcAuthProvider.DefaultSubjectClaim);
 
 		var hostText = getEnvironmentVariable(HostVariable) ?? "0.0.0.0";
 		var host = hostText == "localhost"
@@ -91,7 +105,76 @@ internal sealed partial record ProductionSettings(
 		var setup = getEnvironmentVariable(SetupVariable) is { } setupText
 			? ParseSetup(setupText, database, controlDatabase.Database, managedIdentity, getEnvironmentVariable)
 			: null;
-		return new ProductionSettings(database, controlDatabase, managedIdentity, password, tenantId, clientId, setup, host, port, TimeSpan.FromMilliseconds(shutdown));
+		AccessApprovalMode approvalMode;
+		try
+		{
+			approvalMode = ControlStoreOptions.ParseApprovalMode(getEnvironmentVariable(AccessApprovalModeVariable));
+		}
+		catch (ArgumentException)
+		{
+			throw new ProductionSettingsException(AccessApprovalModeVariable);
+		}
+
+		var controlOptions = new ControlStoreOptions(
+			approvalMode,
+			getEnvironmentVariable(BootstrapAdminEmailVariable),
+			getEnvironmentVariable(BootstrapAdminSubjectVariable));
+		return new ProductionSettings(
+			database, controlDatabase, managedIdentity, password, oidc, setup, host, port, TimeSpan.FromMilliseconds(shutdown), controlOptions);
+	}
+
+	private static string ParseOidcIssuer(string? text, string setting)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			throw new ProductionSettingsException(setting);
+		}
+
+		var trimmed = text.Trim();
+		if (trimmed.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))
+			|| !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+			|| !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+			|| string.IsNullOrEmpty(uri.Host)
+			|| !string.IsNullOrEmpty(uri.UserInfo)
+			|| !string.IsNullOrEmpty(uri.Query)
+			|| !string.IsNullOrEmpty(uri.Fragment))
+		{
+			throw new ProductionSettingsException(setting);
+		}
+
+		return trimmed;
+	}
+
+	private static string RequireToken(string? text, string setting)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			throw new ProductionSettingsException(setting);
+		}
+
+		var trimmed = text.Trim();
+		if (trimmed.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch)))
+		{
+			throw new ProductionSettingsException(setting);
+		}
+
+		return trimmed;
+	}
+
+	private static string? ParseOptionalToken(string? text, string setting) =>
+		string.IsNullOrEmpty(text) ? null : RequireToken(text, setting);
+
+	private static string[] ParseOidcScopes(string? text, string setting)
+	{
+		if (string.IsNullOrWhiteSpace(text) || text.Any(char.IsControl))
+		{
+			throw new ProductionSettingsException(setting);
+		}
+
+		var scopes = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+			.Distinct(StringComparer.Ordinal)
+			.ToArray();
+		return scopes.Length > 0 ? scopes : throw new ProductionSettingsException(setting);
 	}
 
 	private static int ParseNumber(string? text, int fallback, int minimum, int maximum, string setting)

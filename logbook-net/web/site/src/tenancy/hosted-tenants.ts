@@ -1,4 +1,4 @@
-import { TenantApiError, type AccessibleTenants, type TenantApi } from "./tenant-api.js";
+import { TenantApiError, type AccessRequestStatusFilter, type AccessibleTenants, type TenantApi } from "./tenant-api.js";
 
 export const NO_ACCESSIBLE_TENANTS_MESSAGE =
 	"You have no active tenants, so the site cannot open. Ask an instance admin to enable a tenant or give you access.";
@@ -6,6 +6,8 @@ export const NO_ACCESSIBLE_TENANTS_MESSAGE =
 export type HostedTenantResolution =
 	/** <c>rejected</c> is the requested tenant that the host refused, when an available active tenant replaced it. */
 	| { kind: "resolved"; access: AccessibleTenants; rejected: string | null }
+	/** The signed-in user is waiting for approval or was denied access. */
+	| { kind: "approval"; status: AccessRequestStatusFilter; message: string }
 	/** The user has no active accessible tenants. */
 	| { kind: "blocked" }
 	/** The host has no tenant management. */
@@ -34,6 +36,10 @@ export async function resolveHostedTenant(api: TenantApi, requested: string | nu
 			}
 			return { kind: "resolved", access, rejected: null };
 		} catch (error) {
+			const approval = approvalOf(error);
+			if (approval) {
+				return { kind: "approval", status: approval.status, message: approval.message };
+			}
 			const status = statusOf(error);
 			if (status !== 403 && status !== 404 && status !== 503) {
 				throw error;
@@ -53,6 +59,10 @@ export async function resolveHostedTenant(api: TenantApi, requested: string | nu
 		}
 		access = candidate;
 	} catch (error) {
+		const approval = approvalOf(error);
+		if (approval) {
+			return { kind: "approval", status: approval.status, message: approval.message };
+		}
 		const status = statusOf(error);
 		if (status === 404) {
 			return { kind: "unmanaged" };
@@ -81,4 +91,11 @@ export async function resolveHostedTenant(api: TenantApi, requested: string | nu
 
 function statusOf(error: unknown) {
 	return error instanceof TenantApiError ? error.status : null;
+}
+
+function approvalOf(error: unknown): { status: AccessRequestStatusFilter; message: string } | null {
+	if (!(error instanceof TenantApiError) || error.status !== 403 || !error.approvalStatus) {
+		return null;
+	}
+	return { status: error.approvalStatus, message: error.message };
 }

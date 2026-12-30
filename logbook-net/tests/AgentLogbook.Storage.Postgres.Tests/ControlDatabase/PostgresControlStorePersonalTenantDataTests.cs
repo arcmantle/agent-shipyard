@@ -10,8 +10,8 @@ public class PostgresControlStorePersonalTenantDataTests
 	public async Task A_personal_tenant_is_usable_in_the_shared_data_database_and_hidden_from_another_personal_tenant()
 	{
 		var control = await ControlTestStore.CreateAsync();
-		var ada = (await control.Store.SignInAsync(ControlTestStore.Identity("ada"))).PersonalTenant.DataTenantId;
-		var bob = (await control.Store.SignInAsync(ControlTestStore.Identity("bob"))).PersonalTenant.DataTenantId;
+		var ada = (await control.Store.SignInAsync(ControlTestStore.Identity("ada"))).PersonalTenant!.DataTenantId;
+		var bob = (await control.Store.SignInAsync(ControlTestStore.Identity("bob"))).PersonalTenant!.DataTenantId;
 		var database = await PostgresFixture.CreateDatabaseAsync();
 		await database.InitializeAsync();
 		await using var runtime = database.Runtime();

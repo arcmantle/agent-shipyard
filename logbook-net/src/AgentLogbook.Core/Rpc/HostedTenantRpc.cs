@@ -51,6 +51,21 @@ public static class HostedTenantRpc
 
 	/// <summary>Admin of the target tenant.</summary>
 	public const string RemovePreassignmentMethod = "removeTenantPreassignment";
+
+	/// <summary>The current user's access-request status and optional note. Any authenticated hosted user.</summary>
+	public const string GetAccessRequestStatusMethod = "getAccessRequestStatus";
+
+	/// <summary>Updates the optional request note of a pending access request. Pending hosted user.</summary>
+	public const string UpdateAccessRequestNoteMethod = "updateAccessRequestNote";
+
+	/// <summary>Lists pending and/or denied access requests. Instance admin.</summary>
+	public const string ListAccessRequestsMethod = "listAccessRequests";
+
+	/// <summary>Approves a pending or denied user, creating their personal tenant and optional shared-tenant membership. Instance admin.</summary>
+	public const string ApproveUserMethod = "approveUser";
+
+	/// <summary>Denies a pending access request without creating a personal tenant. Instance admin.</summary>
+	public const string DenyUserMethod = "denyUser";
 }
 
 /// <summary>Names one user. Exactly one property has a value.</summary>
@@ -156,3 +171,40 @@ public sealed record TenantMemberRoleResult(string TenantId, string UserId, stri
 
 /// <summary>The result of a removal. False when there was nothing to remove.</summary>
 public sealed record TenantRemovalResult(bool Removed);
+
+/// <summary>Wire request for <see cref="HostedTenantRpc.UpdateAccessRequestNoteMethod"/>.</summary>
+public sealed record UpdateAccessRequestNoteRequest(
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RequestNote = null);
+
+/// <summary>Wire request for <see cref="HostedTenantRpc.ListAccessRequestsMethod"/>. Without a status it lists pending and denied requests.</summary>
+public sealed record ListAccessRequestsRequest(
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Status = null);
+
+/// <summary>
+/// Wire request for <see cref="HostedTenantRpc.ApproveUserMethod"/>. Optional <paramref name="Tenant"/> (by ID or slug)
+/// and <paramref name="Role"/> grant membership in an active shared tenant in the same atomic operation.
+/// </summary>
+public sealed record ApproveUserRequest(
+	string? UserId,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tenant = null,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Role = null);
+
+/// <summary>Wire request for <see cref="HostedTenantRpc.DenyUserMethod"/>.</summary>
+public sealed record DenyUserRequest(string? UserId);
+
+/// <summary>An access-request status record for a hosted user.</summary>
+public sealed record AccessRequestRecord(
+	string UserId,
+	string Subject,
+	string? DisplayName,
+	string? Email,
+	string? Upn,
+	string ApprovalStatus,
+	string? RequestNote,
+	bool IsInstanceAdmin);
+
+/// <summary>The result of <see cref="HostedTenantRpc.ApproveUserMethod"/>.</summary>
+public sealed record ApproveUserResult(
+	AccessRequestRecord User,
+	HostedTenantRecord PersonalTenant,
+	[property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AccessibleTenant? SharedTenant = null);

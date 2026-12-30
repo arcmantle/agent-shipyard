@@ -13,14 +13,16 @@ public class ProductionSettingsTests
 		["DATABASE_URL"] = "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook_data?sslmode=verify-full",
 		["CONTROL_DATABASE_URL"] = "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com/agent_logbook_control?sslmode=verify-full",
 		["DATABASE_MANAGED_IDENTITY_CLIENT_ID"] = Uuid,
-		["ENTRA_TENANT_ID"] = Other,
-		["ENTRA_CLIENT_ID"] = Uuid,
+		["OIDC_ISSUER"] = TestIds.Issuer,
+		["OIDC_AUDIENCE"] = TestIds.Audience,
+		["OIDC_CLIENT_ID"] = TestIds.ClientId,
+		["OIDC_SCOPES"] = TestIds.Scopes,
 	};
 
 	private static ProductionSettings Parse(Dictionary<string, string?> environment) => ProductionSettings.Parse(name => environment.GetValueOrDefault(name));
 
 	[Test]
-	public async Task The_deployment_defaults_are_port_8080_all_addresses_and_ten_seconds()
+	public async Task The_deployment_defaults_are_port_8080_all_addresses_ten_seconds_and_sub_subject_claim()
 	{
 		var settings = Parse(Valid());
 
@@ -29,15 +31,38 @@ public class ProductionSettingsTests
 		await Assert.That(settings.ShutdownTimeout).IsEqualTo(TimeSpan.FromSeconds(10));
 		await Assert.That(settings.Database).IsEqualTo(new DatabaseTarget("db.example.postgres.database.azure.com", 5432, "agent_logbook_data", "agent_logbook_runtime"));
 		await Assert.That(settings.ControlDatabase).IsEqualTo(settings.Database with { Database = "agent_logbook_control" });
+		await Assert.That(settings.Oidc.Issuer).IsEqualTo(TestIds.Issuer);
+		await Assert.That(settings.Oidc.Audience).IsEqualTo(TestIds.Audience);
+		await Assert.That(settings.Oidc.ClientId).IsEqualTo(TestIds.ClientId);
+		await Assert.That(settings.Oidc.CliClientId).IsNull();
+		await Assert.That(settings.Oidc.EffectiveCliClientId).IsEqualTo(TestIds.ClientId);
+		await Assert.That(settings.Oidc.Scopes).IsEquivalentTo(["openid", "profile", "email"]);
+		await Assert.That(settings.Oidc.SubjectClaim).IsEqualTo("sub");
 		await Assert.That(settings.Setup).IsNull();
+	}
+
+	[Test]
+	public async Task Optional_oidc_cli_client_id_and_subject_claim_override_the_defaults()
+	{
+		var environment = Valid();
+		environment["OIDC_CLI_CLIENT_ID"] = TestIds.CliClientId;
+		environment["OIDC_SUBJECT_CLAIM"] = "oid";
+
+		var settings = Parse(environment);
+
+		await Assert.That(settings.Oidc.CliClientId).IsEqualTo(TestIds.CliClientId);
+		await Assert.That(settings.Oidc.EffectiveCliClientId).IsEqualTo(TestIds.CliClientId);
+		await Assert.That(settings.Oidc.SubjectClaim).IsEqualTo("oid");
 	}
 
 	[Test]
 	[Arguments("DATABASE_URL")]
 	[Arguments("CONTROL_DATABASE_URL")]
 	[Arguments("DATABASE_MANAGED_IDENTITY_CLIENT_ID")]
-	[Arguments("ENTRA_TENANT_ID")]
-	[Arguments("ENTRA_CLIENT_ID")]
+	[Arguments("OIDC_ISSUER")]
+	[Arguments("OIDC_AUDIENCE")]
+	[Arguments("OIDC_CLIENT_ID")]
+	[Arguments("OIDC_SCOPES")]
 	public async Task A_missing_required_setting_stops_the_host_and_names_the_setting(string name)
 	{
 		var environment = Valid();
@@ -65,8 +90,21 @@ public class ProductionSettingsTests
 	[Arguments("CONTROL_DATABASE_URL", "postgres://agent_logbook_runtime@db.example.postgres.database.azure.com:5433/agent_logbook_control?sslmode=verify-full")]
 	[Arguments("CONTROL_DATABASE_URL", "postgres://other_runtime@db.example.postgres.database.azure.com/agent_logbook_control?sslmode=verify-full")]
 	[Arguments("DATABASE_MANAGED_IDENTITY_CLIENT_ID", "not-a-guid")]
-	[Arguments("ENTRA_TENANT_ID", "")]
-	[Arguments("ENTRA_CLIENT_ID", "common")]
+	[Arguments("OIDC_ISSUER", "")]
+	[Arguments("OIDC_ISSUER", "http://auth.example.test")]
+	[Arguments("OIDC_ISSUER", "https://auth.example.test?foo=bar")]
+	[Arguments("OIDC_ISSUER", "https://auth.example.test#frag")]
+	[Arguments("OIDC_ISSUER", "https://user:secret@auth.example.test")]
+	[Arguments("OIDC_AUDIENCE", "")]
+	[Arguments("OIDC_AUDIENCE", "two words")]
+	[Arguments("OIDC_CLIENT_ID", "")]
+	[Arguments("OIDC_CLIENT_ID", "bad client")]
+	[Arguments("OIDC_CLI_CLIENT_ID", "   ")]
+	[Arguments("OIDC_CLI_CLIENT_ID", "bad cli")]
+	[Arguments("OIDC_SCOPES", "")]
+	[Arguments("OIDC_SCOPES", "   ")]
+	[Arguments("OIDC_SUBJECT_CLAIM", "   ")]
+	[Arguments("OIDC_SUBJECT_CLAIM", "bad claim")]
 	[Arguments("HOST", "example.com")]
 	[Arguments("PORT", "65536")]
 	[Arguments("PORT", "-1")]
@@ -106,8 +144,10 @@ public class ProductionSettingsTests
 			"migration":{{{{migrationPassword}}}"role":"agent_logbook_migration"} }
 			}
 			""",
-		["ENTRA_TENANT_ID"] = Other,
-		["ENTRA_CLIENT_ID"] = Uuid,
+		["OIDC_ISSUER"] = TestIds.Issuer,
+		["OIDC_AUDIENCE"] = TestIds.Audience,
+		["OIDC_CLIENT_ID"] = TestIds.ClientId,
+		["OIDC_SCOPES"] = TestIds.Scopes,
 	};
 
 	[Test]
@@ -189,7 +229,7 @@ public class ProductionSettingsTests
 		var start = new ProcessStartInfo("dotnet", [dll]) { RedirectStandardError = true, RedirectStandardOutput = true };
 		start.Environment.Remove("DATABASE_URL");
 		start.Environment.Remove("CONTROL_DATABASE_URL");
-		start.Environment["ENTRA_TENANT_ID"] = "secret-value";
+		start.Environment["OIDC_ISSUER"] = "https://secret-value.example.test";
 		using var process = Process.Start(start)!;
 		var error = await process.StandardError.ReadToEndAsync();
 		await process.WaitForExitAsync();

@@ -7,13 +7,11 @@ namespace AgentLogbook.ProductionApi.Tests.Tenants;
 /// <summary>Who creates, archives and lists hosted tenants.</summary>
 public class TenantManagementTests
 {
-	private static readonly string[] InstanceAdmin = ["Logbook.Admin"];
-
 	[Test]
 	public async Task An_instance_admin_creates_archives_and_reenables_a_shared_tenant_and_every_user_lists_only_their_own_active_tenants()
 	{
 		await using var api = await HostedApi.StartAsync();
-		var operatorUser = api.User(1, roles: InstanceAdmin);
+		var operatorUser = await api.InstanceAdminAsync(1);
 		var ada = api.User(2);
 		await ada.ListProjectsAsync();
 
@@ -73,7 +71,7 @@ public class TenantManagementTests
 	public async Task An_instance_admin_cannot_archive_the_personal_tenant_that_their_own_requests_default_to()
 	{
 		await using var api = await HostedApi.StartAsync();
-		var operatorUser = api.User(1, roles: InstanceAdmin);
+		var operatorUser = await api.InstanceAdminAsync(1);
 		await operatorUser.ListProjectsAsync();
 		var personal = await api.PersonalTenantAsync(operatorUser);
 
@@ -87,7 +85,7 @@ public class TenantManagementTests
 	public async Task Instance_admins_and_tenant_admins_can_update_tenant_slug_and_display_name_while_non_admins_are_refused()
 	{
 		await using var api = await HostedApi.StartAsync();
-		var operatorUser = api.User(1, roles: InstanceAdmin);
+		var operatorUser = await api.InstanceAdminAsync(1);
 		var ada = api.User(2);
 		var bob = api.User(3);
 		await ada.ListProjectsAsync();

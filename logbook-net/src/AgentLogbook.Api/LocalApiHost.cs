@@ -212,9 +212,13 @@ public sealed class LocalApiHost : IForegroundHost
 
 				runtimeControlDataSource = HostedDatabase.Create(setupConfig.ControlTarget, setupConfig.Runtime, sslMode: SslMode.Prefer);
 				runtimeDataSource = HostedDatabase.Create(setupConfig.Target, setupConfig.Runtime, sslMode: SslMode.Prefer);
-				controlStore = new PostgresControlStore(runtimeControlDataSource, dataDb);
+				controlStore = new PostgresControlStore(
+					runtimeControlDataSource,
+					dataDb,
+					new ControlStoreOptions(AccessApprovalMode.Auto, BootstrapAdminSubject: auth.DefaultIdentity.UserName));
 
 				var defaultUser = new SignInIdentity(
+					auth.DefaultIdentity.Issuer ?? LocalLoopbackAuthProvider.Provider,
 					auth.DefaultIdentity.UserName,
 					auth.DefaultIdentity.DisplayName,
 					auth.DefaultIdentity.Email,

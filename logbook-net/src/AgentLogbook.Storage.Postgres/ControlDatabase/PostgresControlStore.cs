@@ -12,43 +12,52 @@ public sealed partial class PostgresControlStore : IControlStore
 	/// <summary>The default name of the shared data database.</summary>
 	public const string DefaultSharedDataDatabase = "agent_logbook_data";
 
-	private const string UserColumns = "id AS Id, entra_object_id AS ObjectId, display_name AS DisplayName, email AS Email, upn AS Upn";
+	private const string UserColumns =
+		"id AS Id, issuer AS Issuer, subject AS Subject, display_name AS DisplayName, email AS Email, upn AS Upn, is_instance_admin AS IsInstanceAdmin, approval_status AS ApprovalStatus, request_note AS RequestNote";
 
 	private const string TenantColumns =
 		"t.id AS Id, t.slug AS Slug, t.display_name AS DisplayName, t.kind AS Kind, t.status AS Status, t.database_name AS DatabaseName";
 
 	private readonly NpgsqlDataSource dataSource;
 	private readonly string sharedDataDatabase;
+	private readonly ControlStoreOptions options;
+	private readonly string? bootstrapAdminEmail;
+	private readonly string? bootstrapAdminSubject;
 
 	/// <param name="dataSource">Connections to the control database.</param>
 	/// <param name="sharedDataDatabase">The shared data database. No dedicated tenant can register it.</param>
-	public PostgresControlStore(NpgsqlDataSource dataSource, string sharedDataDatabase = DefaultSharedDataDatabase)
+	/// <param name="options">Approval mode and bootstrap Instance admin settings. Defaults to <see cref="ControlStoreOptions.Default"/>.</param>
+	public PostgresControlStore(
+		NpgsqlDataSource dataSource,
+		string sharedDataDatabase = DefaultSharedDataDatabase,
+		ControlStoreOptions? options = null)
 	{
 		ArgumentNullException.ThrowIfNull(dataSource);
 		ArgumentException.ThrowIfNullOrWhiteSpace(sharedDataDatabase);
 		this.dataSource = dataSource;
 		this.sharedDataDatabase = sharedDataDatabase;
+		this.options = options ?? ControlStoreOptions.Default;
+		bootstrapAdminEmail = NormalizeKey(this.options.BootstrapAdminEmail);
+		bootstrapAdminSubject = NullIfBlank(this.options.BootstrapAdminSubject);
 	}
 
 	public Task<SignInResult> SignInAsync(SignInIdentity identity, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(identity);
-		ArgumentException.ThrowIfNullOrWhiteSpace(identity.ObjectId);
-		var objectId = NormalizeKey(identity.ObjectId)!;
-		var claims = new
-		{
-			id = Guid.CreateVersion7(),
-			objectId,
-			displayName = NullIfBlank(identity.DisplayName),
-			email = NormalizeKey(identity.Email),
-			upn = NormalizeKey(identity.Upn),
-		};
+		ArgumentException.ThrowIfNullOrWhiteSpace(identity.Issuer);
+		ArgumentException.ThrowIfNullOrWhiteSpace(identity.Subject);
+		var issuer = identity.Issuer.Trim();
+		var subject = identity.Subject.Trim();
+		var lowerSubject = subject.ToLowerInvariant();
+		var email = NormalizeKey(identity.Email);
+		var upn = NormalizeKey(identity.Upn);
+		var isBootstrapAdmin = IsBootstrapAdmin(email, subject);
 
 		return RunAsync(async (connection, transaction) =>
 		{
 			// A grant for a user who has not signed in takes the same lock. Thus either the grant sees this user, or
 			// this sign-in sees the pre-assignment. The fixed order stops a deadlock between two sign-ins.
-			foreach (var key in new[] { claims.objectId, claims.email, claims.upn }.OfType<string>().Distinct().Order(StringComparer.Ordinal))
+			foreach (var key in new[] { $"id:{issuer.Length}:{issuer}:{subject}", lowerSubject, email, upn }.OfType<string>().Distinct().Order(StringComparer.Ordinal))
 			{
 				await LockIdentityKeyAsync(connection, transaction, key, cancellationToken);
 			}
@@ -58,32 +67,88 @@ public sealed partial class PostgresControlStore : IControlStore
 			// these values to a record now, because that needs the lock on the value.
 			await connection.ExecuteAsync(Command(
 				"""
-				SELECT 1 FROM control_users WHERE entra_object_id = @objectId OR email = @email OR upn = @upn
+				SELECT 1 FROM control_users WHERE (issuer = @issuer AND subject = @subject) OR email = @email OR upn = @upn
 				ORDER BY id FOR NO KEY UPDATE
 				""",
-				claims, transaction, cancellationToken));
+				new { issuer, subject, email, upn }, transaction, cancellationToken));
+
+			var hasPreassignment = options.ApprovalMode == AccessApprovalMode.Required
+				&& !isBootstrapAdmin
+				&& await connection.ExecuteScalarAsync<bool>(Command(
+					"""
+					SELECT EXISTS (
+						SELECT 1 FROM control_tenant_preassignments
+						WHERE (match_kind = 'oid' AND match_value = @lowerSubject)
+							OR (match_kind = 'email' AND @email::text IS NOT NULL AND match_value = @email)
+					)
+					""",
+					new { lowerSubject, email }, transaction, cancellationToken));
+
+			var initialApproval = options.ApprovalMode == AccessApprovalMode.Auto || isBootstrapAdmin || hasPreassignment
+				? Text(ApprovalStatus.Approved)
+				: Text(ApprovalStatus.Pending);
+
+			var claims = new
+			{
+				id = Guid.CreateVersion7(),
+				issuer,
+				subject,
+				displayName = NullIfBlank(identity.DisplayName),
+				email,
+				upn,
+				isBootstrapAdmin,
+				initialApproval,
+			};
+
 			await connection.ExecuteAsync(Command(
 				"""
-				INSERT INTO control_users (id, entra_object_id, display_name, email, upn)
-				VALUES (@id, @objectId, @displayName, @email, @upn)
-				ON CONFLICT (entra_object_id) DO UPDATE SET
+				INSERT INTO control_users (id, issuer, subject, display_name, email, upn, is_instance_admin, approval_status)
+				VALUES (@id, @issuer, @subject, @displayName, @email, @upn, @isBootstrapAdmin, @initialApproval)
+				ON CONFLICT (issuer, subject) DO UPDATE SET
 					display_name = COALESCE(excluded.display_name, control_users.display_name),
 					email = COALESCE(excluded.email, control_users.email),
 					upn = COALESCE(excluded.upn, control_users.upn),
+					is_instance_admin = control_users.is_instance_admin OR excluded.is_instance_admin,
+					approval_status = CASE
+						WHEN excluded.is_instance_admin THEN 'approved'
+						WHEN control_users.approval_status = 'pending' AND excluded.approval_status = 'approved' THEN 'approved'
+						ELSE control_users.approval_status
+					END,
 					updated_at = now()
-				WHERE (COALESCE(excluded.display_name, control_users.display_name), COALESCE(excluded.email, control_users.email), COALESCE(excluded.upn, control_users.upn))
-					IS DISTINCT FROM (control_users.display_name, control_users.email, control_users.upn)
+				WHERE (
+					COALESCE(excluded.display_name, control_users.display_name),
+					COALESCE(excluded.email, control_users.email),
+					COALESCE(excluded.upn, control_users.upn),
+					control_users.is_instance_admin OR excluded.is_instance_admin,
+					CASE
+						WHEN excluded.is_instance_admin THEN 'approved'
+						WHEN control_users.approval_status = 'pending' AND excluded.approval_status = 'approved' THEN 'approved'
+						ELSE control_users.approval_status
+					END
+				) IS DISTINCT FROM (
+					control_users.display_name,
+					control_users.email,
+					control_users.upn,
+					control_users.is_instance_admin,
+					control_users.approval_status
+				)
 				""",
 				claims, transaction, cancellationToken));
 			// An email or user principal name names the user who signed in with it last, so other records lose it.
 			await connection.ExecuteAsync(Command(
 				"""
 				UPDATE control_users SET email = NULLIF(email, @email), upn = NULLIF(upn, @upn), updated_at = now()
-				WHERE entra_object_id <> @objectId AND (email = @email OR upn = @upn)
+				WHERE NOT (issuer = @issuer AND subject = @subject) AND (email = @email OR upn = @upn)
 				""",
 				claims, transaction, cancellationToken));
-			var user = await connection.QuerySingleAsync<ControlUser>(Command(
-				$"SELECT {UserColumns} FROM control_users WHERE entra_object_id = @objectId", new { objectId }, transaction, cancellationToken));
+			var user = (await connection.QuerySingleAsync<UserRow>(Command(
+				$"SELECT {UserColumns} FROM control_users WHERE issuer = @issuer AND subject = @subject",
+				new { issuer, subject }, transaction, cancellationToken))).ToUser();
+
+			if (user.ApprovalStatus != ApprovalStatus.Approved)
+			{
+				return new SignInResult(user, PersonalTenant: null);
+			}
 
 			await CreatePersonalTenantAsync(connection, transaction, user, cancellationToken);
 			await ActivatePreassignmentsAsync(connection, transaction, user, cancellationToken);
@@ -93,6 +158,159 @@ public sealed partial class PostgresControlStore : IControlStore
 			return new SignInResult(user, personal.ToTenant());
 		}, cancellationToken);
 	}
+
+	public Task<ControlUser> SetInstanceAdminAsync(Guid userId, bool isInstanceAdmin, CancellationToken cancellationToken = default) =>
+		RunAsync(async (connection, transaction) =>
+		{
+			await LockIdentityKeyAsync(connection, transaction, "instance-admins", cancellationToken);
+			var existing = (await connection.QuerySingleOrDefaultAsync<UserRow>(Command(
+				$"SELECT {UserColumns} FROM control_users WHERE id = @userId FOR NO KEY UPDATE",
+				new { userId }, transaction, cancellationToken)))?.ToUser()
+				?? throw new ControlStoreException($"User '{userId}' does not exist.");
+
+			if (isInstanceAdmin && existing.ApprovalStatus != ApprovalStatus.Approved)
+			{
+				throw new ControlStoreException("Only an approved user can be made an instance admin.");
+			}
+
+			if (!isInstanceAdmin && existing.IsInstanceAdmin)
+			{
+				var adminCount = await connection.ExecuteScalarAsync<long>(Command(
+					"SELECT count(*) FROM control_users WHERE is_instance_admin AND approval_status = 'approved'",
+					null, transaction, cancellationToken));
+				if (adminCount <= 1)
+				{
+					throw new ControlStoreException("The instance needs at least one instance admin. Give another user the instance admin role first.");
+				}
+			}
+
+			if (existing.IsInstanceAdmin == isInstanceAdmin)
+			{
+				return existing;
+			}
+
+			var updated = await connection.QuerySingleAsync<UserRow>(Command(
+				$"UPDATE control_users SET is_instance_admin = @isInstanceAdmin, updated_at = now() WHERE id = @userId RETURNING {UserColumns}",
+				new { userId, isInstanceAdmin }, transaction, cancellationToken));
+			return updated.ToUser();
+		}, cancellationToken);
+
+	public Task<IReadOnlyList<ControlUser>> ListAccessRequestsAsync(ApprovalStatus? status = null, CancellationToken cancellationToken = default) =>
+		RunAsync<IReadOnlyList<ControlUser>>(async (connection, transaction) =>
+		{
+			var rows = status is { } filter
+				? await connection.QueryAsync<UserRow>(Command(
+					$"SELECT {UserColumns} FROM control_users WHERE approval_status = @status ORDER BY created_at, id",
+					new { status = Text(filter) }, transaction, cancellationToken))
+				: await connection.QueryAsync<UserRow>(Command(
+					$"SELECT {UserColumns} FROM control_users WHERE approval_status IN ('pending', 'denied') ORDER BY approval_status = 'pending' DESC, created_at, id",
+					null, transaction, cancellationToken));
+			return rows.Select(row => row.ToUser()).ToList();
+		}, cancellationToken);
+
+	public Task<ControlUser> UpdateAccessRequestNoteAsync(Guid userId, string? requestNote, CancellationToken cancellationToken = default)
+	{
+		if (requestNote?.Contains('\0') == true)
+		{
+			throw new ControlStoreException("The request note cannot contain a NUL character.");
+		}
+
+		var normalized = NullIfBlank(requestNote);
+		if (normalized is not null && normalized.Length > ControlUser.MaxRequestNoteLength)
+		{
+			throw new ControlStoreException($"The request note cannot be longer than {ControlUser.MaxRequestNoteLength} characters.");
+		}
+
+		return RunAsync(async (connection, transaction) =>
+		{
+			var existing = (await connection.QuerySingleOrDefaultAsync<UserRow>(Command(
+				$"SELECT {UserColumns} FROM control_users WHERE id = @userId FOR NO KEY UPDATE",
+				new { userId }, transaction, cancellationToken)))?.ToUser()
+				?? throw new ControlStoreException($"User '{userId}' does not exist.");
+
+			if (existing.ApprovalStatus != ApprovalStatus.Pending)
+			{
+				throw new ControlStoreException("Only a pending access request can update its request note.");
+			}
+
+			var updated = await connection.QuerySingleAsync<UserRow>(Command(
+				$"UPDATE control_users SET request_note = @requestNote, updated_at = now() WHERE id = @userId RETURNING {UserColumns}",
+				new { userId, requestNote = normalized }, transaction, cancellationToken));
+			return updated.ToUser();
+		}, cancellationToken);
+	}
+
+	public Task<SignInResult> ApproveUserAsync(
+		Guid userId,
+		Guid? sharedTenantId = null,
+		TenantRole? sharedTenantRole = null,
+		CancellationToken cancellationToken = default)
+	{
+		if ((sharedTenantId is null) != (sharedTenantRole is null))
+		{
+			throw new ControlStoreException("Provide both a shared tenant and a role, or neither.");
+		}
+
+		return RunAsync(async (connection, transaction) =>
+		{
+			var existing = (await connection.QuerySingleOrDefaultAsync<UserRow>(Command(
+				$"SELECT {UserColumns} FROM control_users WHERE id = @userId FOR NO KEY UPDATE",
+				new { userId }, transaction, cancellationToken)))?.ToUser()
+				?? throw new ControlStoreException($"User '{userId}' does not exist.");
+
+			if (existing.ApprovalStatus == ApprovalStatus.Approved)
+			{
+				throw new ControlStoreException($"User '{userId}' is already approved.");
+			}
+
+			if (sharedTenantId is { } tenantId)
+			{
+				var locked = await LockActiveTenantAsync(connection, transaction, tenantId, cancellationToken);
+				if (Parse<TenantKind>(locked.Kind) != TenantKind.Shared)
+				{
+					throw new ControlStoreException($"Tenant '{tenantId}' is not a shared tenant.");
+				}
+
+				await connection.ExecuteAsync(Command(
+					"""
+					INSERT INTO control_tenant_memberships (tenant_id, user_id, role) VALUES (@tenantId, @userId, @role)
+					ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = excluded.role, updated_at = now()
+					""",
+					new { tenantId, userId, role = Text(sharedTenantRole!.Value) }, transaction, cancellationToken));
+			}
+
+			var approved = (await connection.QuerySingleAsync<UserRow>(Command(
+				$"UPDATE control_users SET approval_status = 'approved', updated_at = now() WHERE id = @userId RETURNING {UserColumns}",
+				new { userId }, transaction, cancellationToken))).ToUser();
+
+			await CreatePersonalTenantAsync(connection, transaction, approved, cancellationToken);
+			await ActivatePreassignmentsAsync(connection, transaction, approved, cancellationToken);
+			var personal = await connection.QuerySingleAsync<TenantRow>(Command(
+				$"SELECT {TenantColumns} FROM control_tenants t WHERE t.owner_user_id = @userId",
+				new { userId = approved.Id }, transaction, cancellationToken));
+
+			return new SignInResult(approved, personal.ToTenant());
+		}, cancellationToken);
+	}
+
+	public Task<ControlUser> DenyUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+		RunAsync(async (connection, transaction) =>
+		{
+			var existing = (await connection.QuerySingleOrDefaultAsync<UserRow>(Command(
+				$"SELECT {UserColumns} FROM control_users WHERE id = @userId FOR NO KEY UPDATE",
+				new { userId }, transaction, cancellationToken)))?.ToUser()
+				?? throw new ControlStoreException($"User '{userId}' does not exist.");
+
+			if (existing.ApprovalStatus != ApprovalStatus.Pending)
+			{
+				throw new ControlStoreException($"User '{userId}' is not pending approval.");
+			}
+
+			var updated = await connection.QuerySingleAsync<UserRow>(Command(
+				$"UPDATE control_users SET approval_status = 'denied', updated_at = now() WHERE id = @userId RETURNING {UserColumns}",
+				new { userId }, transaction, cancellationToken));
+			return updated.ToUser();
+		}, cancellationToken);
 
 	public Task<TenantAccess?> ResolveAccessAsync(Guid userId, string? tenant, CancellationToken cancellationToken = default)
 	{
@@ -110,7 +328,8 @@ public sealed partial class PostgresControlStore : IControlStore
 				$"""
 				SELECT {TenantColumns}, m.role AS Role FROM control_tenant_memberships m
 				JOIN control_tenants t ON t.id = m.tenant_id
-				WHERE m.user_id = @userId AND t.status = 'active' AND {match}
+				JOIN control_users u ON u.id = m.user_id
+				WHERE m.user_id = @userId AND u.approval_status = 'approved' AND t.status = 'active' AND {match}
 				""",
 				new { userId, tenant, tenantId }, transaction, cancellationToken));
 			return row?.ToAccess();
@@ -119,9 +338,10 @@ public sealed partial class PostgresControlStore : IControlStore
 
 	public Task<IReadOnlyList<ControlUser>> ListUsersAsync(CancellationToken cancellationToken = default) =>
 		RunAsync<IReadOnlyList<ControlUser>>(async (connection, transaction) =>
-			(await connection.QueryAsync<ControlUser>(Command(
-				$"SELECT {UserColumns} FROM control_users ORDER BY lower(COALESCE(display_name, email, upn, entra_object_id)), id",
-				null, transaction, cancellationToken))).AsList(),
+			(await connection.QueryAsync<UserRow>(Command(
+				$"SELECT {UserColumns} FROM control_users ORDER BY lower(COALESCE(display_name, email, upn, subject)), id",
+				null, transaction, cancellationToken)))
+			.Select(row => row.ToUser()).ToList(),
 			cancellationToken);
 
 	public Task<IReadOnlyList<ControlTenant>> ListTenantsAsync(TenantStatus? status = null, CancellationToken cancellationToken = default) =>
@@ -314,10 +534,11 @@ public sealed partial class PostgresControlStore : IControlStore
 		{
 			var members = await connection.QueryAsync<MemberRow>(Command(
 				"""
-				SELECT u.id AS Id, u.entra_object_id AS ObjectId, u.display_name AS DisplayName, u.email AS Email, u.upn AS Upn, m.role AS Role
+				SELECT u.id AS Id, u.issuer AS Issuer, u.subject AS Subject, u.display_name AS DisplayName, u.email AS Email, u.upn AS Upn,
+					u.is_instance_admin AS IsInstanceAdmin, u.approval_status AS ApprovalStatus, u.request_note AS RequestNote, m.role AS Role
 				FROM control_tenant_memberships m JOIN control_users u ON u.id = m.user_id
 				WHERE m.tenant_id = @tenantId
-				ORDER BY lower(COALESCE(u.display_name, u.email, u.upn, u.entra_object_id)), u.id
+				ORDER BY lower(COALESCE(u.display_name, u.email, u.upn, u.subject)), u.id
 				""",
 				new { tenantId }, transaction, cancellationToken));
 			var preassignments = await connection.QueryAsync<PreassignmentRow>(Command(
@@ -357,7 +578,8 @@ public sealed partial class PostgresControlStore : IControlStore
 				$"""
 				SELECT {TenantColumns}, m.role AS Role FROM control_tenant_memberships m
 				JOIN control_tenants t ON t.id = m.tenant_id
-				WHERE m.user_id = @userId AND t.status = 'active'
+				JOIN control_users u ON u.id = m.user_id
+				WHERE m.user_id = @userId AND u.approval_status = 'approved' AND t.status = 'active'
 				ORDER BY t.owner_user_id IS DISTINCT FROM m.user_id, t.slug
 				""",
 				new { userId }, transaction, cancellationToken)))
@@ -524,14 +746,14 @@ public sealed partial class PostgresControlStore : IControlStore
 		var match = key switch
 		{
 			MemberKey.UserId => "id = @userId",
-			MemberKey.ObjectId => "entra_object_id = @value",
+			MemberKey.ObjectId => "lower(subject) = @value",
 			MemberKey.EmailOrUpn => "upn = @value OR email = @value",
 			_ => throw new ControlStoreException($"Unknown member key '{key}'."),
 		};
 		// Sign-in keeps each value on one record per column. A UPN match wins over a verified email match.
-		var user = await connection.QueryFirstOrDefaultAsync<ControlUser>(Command(
+		var user = (await connection.QueryFirstOrDefaultAsync<UserRow>(Command(
 			$"SELECT {UserColumns} FROM control_users WHERE {match} ORDER BY upn IS NOT DISTINCT FROM @value DESC LIMIT 1",
-			new { userId, value }, transaction, cancellationToken));
+			new { userId, value }, transaction, cancellationToken)))?.ToUser();
 
 		return user is null && key == MemberKey.UserId
 			? throw new ControlStoreException($"User '{value}' does not exist.")
@@ -573,7 +795,7 @@ public sealed partial class PostgresControlStore : IControlStore
 			"""
 			WITH consumed AS (
 				DELETE FROM control_tenant_preassignments
-				WHERE (match_kind = 'oid' AND match_value = @objectId) OR (match_kind = 'email' AND match_value = ANY(@logins))
+				WHERE (match_kind = 'oid' AND match_value = @lowerSubject) OR (match_kind = 'email' AND match_value = ANY(@logins))
 				RETURNING tenant_id, match_kind, role, updated_at
 			)
 			INSERT INTO control_tenant_memberships (tenant_id, user_id, role)
@@ -581,7 +803,7 @@ public sealed partial class PostgresControlStore : IControlStore
 			ORDER BY tenant_id, match_kind = 'oid' DESC, updated_at DESC
 			ON CONFLICT (tenant_id, user_id) DO NOTHING
 			""",
-			new { userId = user.Id, objectId = user.ObjectId, logins = new[] { user.Email, user.Upn }.OfType<string>().ToArray() },
+			new { userId = user.Id, lowerSubject = user.Subject.ToLowerInvariant(), logins = new[] { user.Email, user.Upn }.OfType<string>().ToArray() },
 			transaction, cancellationToken));
 
 	private static async Task CreatePersonalTenantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ControlUser user, CancellationToken cancellationToken)
@@ -639,7 +861,11 @@ public sealed partial class PostgresControlStore : IControlStore
 	private static CommandDefinition Command(string sql, object? parameters, NpgsqlTransaction transaction, CancellationToken cancellationToken) =>
 		new(sql, parameters, transaction, cancellationToken: cancellationToken);
 
-	/// <summary>Entra object IDs, email addresses and user principal names are compared without case, so they are stored in lower case.</summary>
+	private bool IsBootstrapAdmin(string? normalizedEmail, string subject) =>
+		(bootstrapAdminEmail is not null && string.Equals(normalizedEmail, bootstrapAdminEmail, StringComparison.Ordinal))
+		|| (bootstrapAdminSubject is not null && string.Equals(subject, bootstrapAdminSubject, StringComparison.Ordinal));
+
+	/// <summary>Email addresses, user principal names, and legacy object IDs are compared without case, so they are stored in lower case.</summary>
 	private static string? NormalizeKey(string? value) => NullIfBlank(value)?.ToLowerInvariant();
 
 	private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -654,6 +880,21 @@ public sealed partial class PostgresControlStore : IControlStore
 	[GeneratedRegex("^[a-z_][a-z0-9_-]{0,62}\\z")]
 	private static partial Regex DatabaseName();
 
+	private record UserRow(
+		Guid Id,
+		string Issuer,
+		string Subject,
+		string? DisplayName,
+		string? Email,
+		string? Upn,
+		bool IsInstanceAdmin,
+		string ApprovalStatus,
+		string? RequestNote)
+	{
+		public ControlUser ToUser() => new(
+			Id, Issuer, Subject, DisplayName, Email, Upn, IsInstanceAdmin, Parse<ApprovalStatus>(ApprovalStatus), RequestNote);
+	}
+
 	private record TenantRow(Guid Id, string Slug, string DisplayName, string Kind, string Status, string? DatabaseName)
 	{
 		public ControlTenant ToTenant() => new(Id, Slug, DisplayName, Parse<TenantKind>(Kind), Parse<TenantStatus>(Status), DatabaseName);
@@ -667,9 +908,20 @@ public sealed partial class PostgresControlStore : IControlStore
 
 	private sealed record LockedTenant(Guid Id, string Kind, string Status, Guid? OwnerUserId);
 
-	private sealed record MemberRow(Guid Id, string ObjectId, string? DisplayName, string? Email, string? Upn, string Role)
+	private sealed record MemberRow(
+		Guid Id,
+		string Issuer,
+		string Subject,
+		string? DisplayName,
+		string? Email,
+		string? Upn,
+		bool IsInstanceAdmin,
+		string ApprovalStatus,
+		string? RequestNote,
+		string Role)
+		: UserRow(Id, Issuer, Subject, DisplayName, Email, Upn, IsInstanceAdmin, ApprovalStatus, RequestNote)
 	{
-		public TenantMember ToMember() => new(new ControlUser(Id, ObjectId, DisplayName, Email, Upn), Parse<TenantRole>(Role));
+		public TenantMember ToMember() => new(ToUser(), Parse<TenantRole>(Role));
 	}
 
 	private sealed record PreassignmentRow(Guid Id, Guid TenantId, string MatchKind, string MatchValue, string Role)

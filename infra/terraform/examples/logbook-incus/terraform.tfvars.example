@@ -1,10 +1,22 @@
 # Copy to terraform.tfvars and replace each <placeholder>. Git ignores terraform.tfvars.
-entra_tenant_id = "<tenant id>"
-incus_address   = "https://<incus host>:8443"
-public_domain   = "<logbook.example.com>"
+incus_address = "https://<incus host>:8443"
+public_domain = "<logbook.example.com>"
 
-# A digest of a release that has database password login, --setup-only, and the control database.
+# A digest of a release that has generic OIDC, database password login, --setup-only, and the control database.
 api_image = "ghcr.io/arcmantle/logbook-api@sha256:<digest>"
+
+# Generic OIDC broker settings (for example from modules/zitadel-incus or modules/entra-oidc-app).
+oidc_issuer        = "https://<auth.example.com>"
+oidc_client_id     = "<web client id>"
+oidc_cli_client_id = "<cli client id>"
+oidc_audience      = "<project id or audience>"
+# oidc_scopes        = ["openid", "profile", "email", "offline_access"]
+# oidc_subject_claim = "oid" # Set to "oid" for Entra ID v2; omit for standard "sub".
+
+# Request-access approval mode ("required" or "auto") and initial Instance admin bootstrap.
+access_approval_mode  = "required"
+bootstrap_admin_email = "<admin@example.com>"
+# bootstrap_admin_subject = "<external subject id>"
 
 # The database names. These are the defaults.
 # control_database_name = "agent_logbook_control"
@@ -14,11 +26,6 @@ api_image = "ghcr.io/arcmantle/logbook-api@sha256:<digest>"
 # DHCP range (`incus network get incusbr0 ipv4.dhcp.ranges`).
 postgres_ipv4_address = "<address>"
 api_ipv4_address      = "<address>"
-
-# Your Entra user object ID (`az ad signed-in-user show --query id --output tsv`).
-user_roles = {
-  "<object id>" = "admin"
-}
 
 # First run only. Set the token in the environment: export TF_VAR_incus_token=<token>
 # accept_remote_certificate = true

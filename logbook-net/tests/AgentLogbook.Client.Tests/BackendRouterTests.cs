@@ -207,7 +207,7 @@ public class BackendRouterTests
 		var store = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 		await store.SaveAsync(new RemoteSavedLogin("work", "https://work.example.test", "t-work", "u-1", "Ada", "work-token", "2099-01-01T00:00:00.000Z", null));
 		await store.SaveAsync(new RemoteSavedLogin("active-cloud", "https://active.example.test", "t-active", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
-		var routing = new SavedLoginRouting(store, new SavedLoginTests.FakeEntra());
+		var routing = new SavedLoginRouting(store, new SavedLoginTests.FakeOidc());
 
 		// Active saved login is used when neither override nor entry login is set.
 		var fromActive = await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing);
@@ -248,7 +248,7 @@ public class BackendRouterTests
 		var store = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 		await store.SaveAsync(new RemoteSavedLogin("expired-cloud", "https://expired.example.test", "t-exp", "u-1", "Ada", "old-token", "2020-01-01T00:00:00.000Z", null));
 		await store.SaveAsync(new RemoteSavedLogin("active-cloud", "https://active.example.test", "t-active", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
-		var routing = new SavedLoginRouting(store, new SavedLoginTests.FakeEntra());
+		var routing = new SavedLoginRouting(store, new SavedLoginTests.FakeOidc());
 
 		var missingEntry = await Assert.That(async () => await BackendRouter.ResolveAsync(_ => null, folder, savedLogins: routing, entryLogin: "ghost"))
 			.Throws<SavedLoginException>();

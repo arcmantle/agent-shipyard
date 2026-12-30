@@ -106,9 +106,9 @@ public class PostgresControlStoreSharedTenantTests
 		var control = await ControlTestStore.CreateAsync();
 		var ada = await control.SignInAsync("ada");
 		// The guest record is first in the table, so only the match rule can put the victim before it.
-		var guest = new SignInIdentity("oid-guest", "Guest", "victim@corp.com", "guest@other.com");
+		var guest = new SignInIdentity(ControlTestStore.DefaultIssuer, "oid-guest", "Guest", "victim@corp.com", "guest@other.com");
 		await control.Store.SignInAsync(guest);
-		var victim = (await control.Store.SignInAsync(new SignInIdentity("oid-victim", "Victim", Upn: "victim@corp.com"))).User;
+		var victim = (await control.Store.SignInAsync(new SignInIdentity(ControlTestStore.DefaultIssuer, "oid-victim", "Victim", Upn: "victim@corp.com"))).User;
 		await control.Store.SignInAsync(guest);
 		var team = await control.Store.CreateSharedTenantAsync(new NewTenant("team", "The team", MemberSelector.User(ada.Id)));
 
@@ -122,11 +122,11 @@ public class PostgresControlStoreSharedTenantTests
 	{
 		var control = await ControlTestStore.CreateAsync();
 		var ada = await control.SignInAsync("ada");
-		var former = new SignInIdentity("oid-former", "Former", "shared@corp.com", "reused@corp.com");
+		var former = new SignInIdentity(ControlTestStore.DefaultIssuer, "oid-former", "Former", "shared@corp.com", "reused@corp.com");
 		await control.Store.SignInAsync(former);
-		var current = (await control.Store.SignInAsync(former with { ObjectId = "oid-current", DisplayName = "Current" })).User;
+		var current = (await control.Store.SignInAsync(former with { Subject = "oid-current", DisplayName = "Current" })).User;
 		// A later token without these claims must not bring the old values back.
-		await control.Store.SignInAsync(new SignInIdentity("oid-former"));
+		await control.Store.SignInAsync(new SignInIdentity(ControlTestStore.DefaultIssuer, "oid-former"));
 		var team = await control.Store.CreateSharedTenantAsync(new NewTenant("team", "The team", MemberSelector.User(ada.Id)));
 
 		var byUpn = await control.Store.AddMemberAsync(team.Id, new MemberSelector(MemberKey.EmailOrUpn, "reused@corp.com"), TenantRole.Reader);

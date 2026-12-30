@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 
+import { ACCESS_REQUEST_NOTE_MAX_LENGTH, type AccessRequestRecord } from "./tenant-api.js";
 import { TENANT_HEADER_NAME } from "./tenant-header.js";
 
 // An in-memory hosted site. It applies the router rule of the production host: a request that names no tenant uses the
@@ -44,6 +45,12 @@ export function fakeTenant(id: string, displayName: string, role: string | null,
 export function createFakeHostedServer() {
 	const server = {
 		isInstanceAdmin: false,
+		/** Approval status of the signed-in user, Ada. */
+		approvalStatus: "approved" as "approved" | "pending" | "denied",
+		/** Optional note stored on Ada's own access request. */
+		selfRequestNote: null as string | null,
+		/** Access requests visible to an instance admin. */
+		accessRequests: [] as AccessRequestRecord[],
 		/** The ID of a tenant whose database does not answer. */
 		unavailable: null as string | null,
 		users: [ADA, BOB, CY],
@@ -87,7 +94,54 @@ export function createFakeHostedServer() {
 	const error = (status: number, message: string) => Response.json({ error: message }, { status });
 	const user = (id: unknown) => server.users.find((candidate) => candidate.id === id)!;
 
+	const selfAccessRequest = (): AccessRequestRecord => ({
+		userId: ADA.id,
+		subject: ADA.objectId,
+		displayName: ADA.displayName,
+		email: ADA.email,
+		upn: ADA.upn,
+		approvalStatus: server.approvalStatus,
+		requestNote: server.selfRequestNote,
+		isInstanceAdmin: server.isInstanceAdmin
+	});
+
 	function route(call: FakeCall): Response {
+		if (call.path === "/api/access-request" && call.method === "GET") {
+			return Response.json(selfAccessRequest());
+		}
+		if (call.path === "/api/access-request/note" && call.method === "POST") {
+			if (server.approvalStatus !== "pending") {
+				return error(422, "Only pending access requests can update a request note.");
+			}
+			const raw = call.body?.requestNote;
+			const note = typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+			if (note && note.length > ACCESS_REQUEST_NOTE_MAX_LENGTH) {
+				return error(422, `Request note must be at most ${ACCESS_REQUEST_NOTE_MAX_LENGTH} characters.`);
+			}
+			server.selfRequestNote = note;
+			return Response.json(selfAccessRequest());
+		}
+		if (server.approvalStatus === "pending") {
+			return Response.json(
+				{
+					error: "Your access request is pending approval by an instance admin.",
+					code: "access_pending",
+					approvalStatus: "pending"
+				},
+				{ status: 403 }
+			);
+		}
+		if (server.approvalStatus === "denied") {
+			return Response.json(
+				{
+					error: "Your access request was denied by an instance admin.",
+					code: "access_denied",
+					approvalStatus: "denied"
+				},
+				{ status: 403 }
+			);
+		}
+
 		const personal = server.tenants.find((tenant) => tenant.kind === "personal")!;
 		if (call.path === "/api/tenants" && call.method === "GET" && call.tenant === null) {
 			return Response.json({
@@ -179,6 +233,75 @@ export function createFakeHostedServer() {
 	function manage(call: FakeCall, current: FakeTenant, personal: FakeTenant): Response {
 		const body = call.body ?? {};
 		const action = call.path.slice("/api/tenants/".length);
+		if (action === "access-requests") {
+			if (!server.isInstanceAdmin) {
+				return error(403, "This operation requires the instance admin role.");
+			}
+			const status = call.query.get("status");
+			const list = server.accessRequests.filter((request) =>
+				status ? request.approvalStatus === status : request.approvalStatus === "pending" || request.approvalStatus === "denied"
+			);
+			return Response.json(list);
+		}
+		if (action === "access-requests/approve") {
+			if (!server.isInstanceAdmin) {
+				return error(403, "This operation requires the instance admin role.");
+			}
+			const request = server.accessRequests.find((candidate) => candidate.userId === body.userId);
+			if (!request) {
+				return error(422, `User '${body.userId}' does not exist.`);
+			}
+			const tenantName = typeof body.tenant === "string" && body.tenant.trim() ? body.tenant.trim() : null;
+			const roleName = typeof body.role === "string" && body.role.trim() ? body.role.trim() : null;
+			if ((tenantName === null) !== (roleName === null)) {
+				return error(422, "Provide both a shared tenant and a role, or neither.");
+			}
+			let sharedTenant: FakeTenant | undefined;
+			if (tenantName !== null) {
+				sharedTenant = server.tenant(tenantName);
+				if (!sharedTenant || sharedTenant.kind !== "shared" || sharedTenant.status !== "active") {
+					return error(422, `Shared tenant '${tenantName}' is not available.`);
+				}
+				sharedTenant.members.push({ userId: request.userId, role: roleName! });
+			}
+			request.approvalStatus = "approved";
+			const personalSlug = `personal-${request.userId}`;
+			const personalTenant = fakeTenant(`t-${personalSlug}`, `${request.displayName ?? request.userId} personal`, null, {
+				kind: "personal",
+				slug: personalSlug,
+				members: [{ userId: request.userId, role: "admin" }]
+			});
+			server.tenants.push(personalTenant);
+			return Response.json({
+				user: request,
+				personalTenant: hosted(personalTenant),
+				...(sharedTenant
+					? {
+						sharedTenant: {
+							id: sharedTenant.id,
+							slug: sharedTenant.slug,
+							displayName: sharedTenant.displayName,
+							kind: sharedTenant.kind,
+							role: roleName!
+						}
+					}
+					: {})
+			});
+		}
+		if (action === "access-requests/deny") {
+			if (!server.isInstanceAdmin) {
+				return error(403, "This operation requires the instance admin role.");
+			}
+			const request = server.accessRequests.find((candidate) => candidate.userId === body.userId);
+			if (!request) {
+				return error(422, `User '${body.userId}' does not exist.`);
+			}
+			if (request.approvalStatus !== "pending") {
+				return error(422, "Only pending access requests can be denied.");
+			}
+			request.approvalStatus = "denied";
+			return Response.json(request);
+		}
 		if (action === "create" || action === "register-dedicated" || action === "archive" || action === "reenable") {
 			if (!server.isInstanceAdmin) {
 				return error(403, "This operation requires the instance admin role.");

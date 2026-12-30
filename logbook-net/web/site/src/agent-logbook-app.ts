@@ -63,6 +63,7 @@ import "./components/orchestration-view.js";
 import "./components/project-settings-view.js";
 import "./components/relationship-graph.js";
 import "./components/relationship-graph-filters.js";
+import "./tenancy/access-status-view.js";
 import "./tenancy/tenants-access-view.js";
 import { renderTenantBlocked, renderTenantNotice, tenantNoticeStyles } from "./tenancy/tenant-notice.js";
 import { writeAsanaToken } from "./services/asana-token.js";
@@ -2503,6 +2504,43 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		return derived;
 	}
 
+	protected renderAccessApprovalState() {
+		const approval = this.store.accessApproval.get()!;
+		if (getHostedSession()) {
+			return html`
+			<agent-logbook-access-status-view
+				actionLabel="Sign out"
+				?canSignOut=${true}
+				.message=${approval.message}
+				.status=${approval.status}
+				.store=${this.store}
+				@access-status-action=${this.onSignOut}
+			></agent-logbook-access-status-view>
+			`;
+		}
+		const localSession = getLocalSession();
+		if (localSession && getLocalDevUser()) {
+			return html`
+			<agent-logbook-access-status-view
+				.actionLabel=${`Switch to ${localSession.osUser}`}
+				?canSignOut=${true}
+				.message=${approval.message}
+				.status=${approval.status}
+				.store=${this.store}
+				@access-status-action=${this.onResetLocalDevUser}
+			></agent-logbook-access-status-view>
+			`;
+		}
+		return html`
+		<agent-logbook-access-status-view
+			?canSignOut=${false}
+			.message=${approval.message}
+			.status=${approval.status}
+			.store=${this.store}
+		></agent-logbook-access-status-view>
+		`;
+	}
+
 	protected renderBlockedState() {
 		const message = this.store.tenantBlocked.get()!;
 		if (getHostedSession()) {
@@ -2525,9 +2563,13 @@ class AgentLogbookApp extends SignalWatcher(LitElement) {
 		<div class=${classMap({ "app-shell": true, "screen-hide-shell": true, "screen-hidden": this.screenHide.hidden })}>
 			<div class="nav-progress" ?hidden=${!this.store.navigationPending.get()} role="progressbar" aria-label="Loading"></div>
 			${when(
-				this.store.tenantBlocked.get(),
-				() => this.renderBlockedState(),
-				() => this.renderShellContent()
+				this.store.accessApproval.get(),
+				() => this.renderAccessApprovalState(),
+				() => when(
+					this.store.tenantBlocked.get(),
+					() => this.renderBlockedState(),
+					() => this.renderShellContent()
+				)
 			)}
 			${this.renderGlobalSearch()}
 			${when(this.store.tenantNotice.get(), () => renderTenantNotice(this.store.tenantNotice.get()!, this.onDismissTenantNotice))}

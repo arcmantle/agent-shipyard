@@ -109,7 +109,7 @@ public class WorkspaceStoreTests
 			map.Add("unbound-project", unboundFolder, login: "cloud");
 			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 			await logins.SaveAsync(new RemoteSavedLogin("cloud", server.Url.OriginalString, "tenant-1", "user-1", "Ada", "fake-token", "2099-01-01T00:00:00.000Z", null));
-			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeOidc());
 
 			foreach (var (workspace, tenant) in new (string, string?)[]
 			{
@@ -169,7 +169,7 @@ public class WorkspaceStoreTests
 			new ProjectMap(folder).Bind("test-project", login: "cloud");
 			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 			await logins.SaveAsync(new RemoteSavedLogin("cloud", server.Url.OriginalString, "tenant-1", "user-1", "Ada", "fake-token", "2099-01-01T00:00:00.000Z", null));
-			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeOidc());
 
 			var exception = await Assert.That(async () => await WorkspaceStore.OpenAsync(workspace, remoteEnv, projectIdentity: null, tenant: null, routing, devUser: "alice", CancellationToken.None))
 				.Throws<InvalidBackendRouteException>();
@@ -217,7 +217,7 @@ public class WorkspaceStoreTests
 			await logins.SaveAsync(new RemoteSavedLogin("work", workServer.Url.OriginalString, "t-work", "u-1", "Ada", "work-token", "2099-01-01T00:00:00.000Z", null));
 			await logins.SaveAsync(new RemoteSavedLogin("personal-cloud", personalServer.Url.OriginalString, "t-pers", "u-1", "Ada", "personal-token", "2099-01-01T00:00:00.000Z", null));
 			await logins.SaveAsync(new RemoteSavedLogin("active-cloud", activeServer.Url.OriginalString, "t-act", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
-			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeOidc());
 
 			// Folderless alias routes to entry login, forwards tenant header, and sends target tracker Project identity ("logbook").
 			using (var store = await WorkspaceStore.OpenAsync(otherFolder, env, projectIdentity: "work-logbook", tenant: null, routing, devUser: null, login: null, CancellationToken.None))
@@ -308,7 +308,7 @@ public class WorkspaceStoreTests
 			var logins = new SavedLoginStore(folder, new SavedLoginTests.MemoryCredentials());
 			await logins.SaveAsync(new RemoteSavedLogin("expired-cloud", "https://expired.example.test", "t-exp", "u-1", "Ada", "old-token", "2020-01-01T00:00:00.000Z", null));
 			await logins.SaveAsync(new RemoteSavedLogin("active-cloud", activeServer.Url.OriginalString, "t-act", "u-1", "Ada", "active-token", "2099-01-01T00:00:00.000Z", null));
-			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeEntra());
+			var routing = new SavedLoginRouting(logins, new SavedLoginTests.FakeOidc());
 
 			var missing = await Assert.That(async () => await WorkspaceStore.OpenAsync(missingFolder, env, projectIdentity: null, tenant: null, routing, CancellationToken.None))
 				.Throws<SavedLoginException>();

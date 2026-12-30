@@ -1,58 +1,6 @@
-mock_provider "azuread" {
-  override_during = plan
-
-  mock_data "azuread_client_config" {
-    defaults = {
-      object_id = "00000000-0000-4000-8000-000000000005"
-      tenant_id = "00000000-0000-4000-8000-000000000002"
-    }
-  }
-
-  # An existing registration with every setting that sign-in needs, and one SPA redirect URI of an earlier deployment.
-  mock_data "azuread_application" {
-    defaults = {
-      id                             = "/applications/00000000-0000-4000-8000-000000000031"
-      identifier_uris                = ["api://00000000-0000-4000-8000-000000000004"]
-      fallback_public_client_enabled = true
-      api = [{
-        requested_access_token_version = 2
-        oauth2_permission_scopes       = [{ value = "access_as_user" }]
-      }]
-      single_page_application = [{ redirect_uris = ["https://old.example.com/"] }]
-    }
-  }
-
-  mock_data "azuread_service_principal" {
-    defaults = {
-      object_id = "00000000-0000-4000-8000-000000000032"
-    }
-  }
-
-  mock_resource "azuread_application_registration" {
-    defaults = {
-      id        = "/applications/00000000-0000-4000-8000-000000000041"
-      client_id = "00000000-0000-4000-8000-000000000003"
-    }
-  }
-
-  mock_resource "azuread_service_principal" {
-    defaults = {
-      object_id = "00000000-0000-4000-8000-000000000042"
-    }
-  }
-}
-
 mock_provider "incus" {}
 
 mock_provider "random" {}
-
-override_data {
-  target          = data.azuread_service_principal.microsoft_graph
-  override_during = plan
-  values = {
-    object_id = "00000000-0000-4000-8000-000000000061"
-  }
-}
 
 override_resource {
   target          = random_password.database["runtime"]
@@ -76,155 +24,9 @@ variables {
   ipv4_address            = "192.0.2.20"
   database_host           = "192.0.2.10"
   database_admin_password = "test-admin-password"
-}
-
-run "entra_app_registration" {
-  command = plan
-
-  variables {
-    user_roles = { "00000000-0000-4000-8000-000000000051" = "admin" }
-  }
-
-  assert {
-    condition = (
-      azuread_application_registration.logbook[0].requested_access_token_version == 2 &&
-      azuread_application_registration.logbook[0].sign_in_audience == "AzureADMyOrg" &&
-      azuread_application_permission_scope.access_as_user[0].value == "access_as_user" &&
-      azuread_application_identifier_uri.logbook[0].identifier_uri == "api://00000000-0000-4000-8000-000000000003" &&
-      azuread_application_fallback_public_client.logbook[0].enabled &&
-      azuread_service_principal.logbook[0].app_role_assignment_required &&
-      [for role in azuread_application_app_role.logbook : role.value] == ["Logbook.Admin", "Logbook.Reader", "Logbook.Writer"]
-    )
-    error_message = "The app registration must issue v2 tokens with the access_as_user scope, device-code sign-in, required assignment, and the three roles."
-  }
-
-  assert {
-    condition = (
-      azuread_application_redirect_uris.site[0].type == "SPA" &&
-      azuread_application_redirect_uris.site[0].redirect_uris == toset(["https://logbook.example.com/"])
-    )
-    error_message = "The site must sign in with the public HTTPS domain as its SPA redirect URI."
-  }
-
-  assert {
-    condition = (
-      azuread_app_role_assignment.users["00000000-0000-4000-8000-000000000051"].app_role_id == "7e8f467f-8d34-416e-9a54-4bb29c31be78" &&
-      azuread_app_role_assignment.users["00000000-0000-4000-8000-000000000051"].resource_object_id == "00000000-0000-4000-8000-000000000042"
-    )
-    error_message = "user_roles must assign the role of the app registration."
-  }
-
-  # Users cannot consent when assignment is required, so a Reader or Writer needs this to sign in.
-  assert {
-    condition = (
-      azuread_service_principal_delegated_permission_grant.api[0].service_principal_object_id == "00000000-0000-4000-8000-000000000042" &&
-      azuread_service_principal_delegated_permission_grant.api[0].resource_service_principal_object_id == "00000000-0000-4000-8000-000000000042" &&
-      azuread_service_principal_delegated_permission_grant.api[0].claim_values == toset(["access_as_user"]) &&
-      azuread_service_principal_delegated_permission_grant.api[0].user_object_id == null &&
-      azuread_service_principal_delegated_permission_grant.sign_in[0].service_principal_object_id == "00000000-0000-4000-8000-000000000042" &&
-      azuread_service_principal_delegated_permission_grant.sign_in[0].resource_service_principal_object_id == "00000000-0000-4000-8000-000000000061" &&
-      azuread_service_principal_delegated_permission_grant.sign_in[0].claim_values == toset(["openid", "profile", "offline_access"]) &&
-      length(output.admin_consent_commands) == 0
-    )
-    error_message = "A new app registration must get tenant-wide consent for its own scope and the sign-in scopes."
-  }
-}
-
-run "consent_left_to_an_administrator" {
-  command = plan
-
-  variables {
-    grant_admin_consent = false
-  }
-
-  assert {
-    condition = (
-      length(azuread_service_principal_delegated_permission_grant.api) == 0 &&
-      length(azuread_service_principal_delegated_permission_grant.sign_in) == 0 &&
-      output.admin_consent_commands == tolist([
-        "az ad app permission grant --id 00000000-0000-4000-8000-000000000003 --api 00000000-0000-4000-8000-000000000003 --scope access_as_user",
-        "az ad app permission grant --id 00000000-0000-4000-8000-000000000003 --api 00000003-0000-0000-c000-000000000000 --scope \"openid profile offline_access\"",
-      ])
-    )
-    error_message = "Without the grants, the module must say which commands an administrator runs."
-  }
-}
-
-run "existing_app_registration" {
-  command = plan
-
-  variables {
-    existing_entra_client_id = "00000000-0000-4000-8000-000000000004"
-    user_roles               = { "00000000-0000-4000-8000-000000000051" = "writer" }
-  }
-
-  assert {
-    condition = (
-      length(azuread_application_registration.logbook) == 0 &&
-      length(azuread_service_principal.logbook) == 0 &&
-      alltrue([for role in azuread_application_app_role.logbook : role.application_id == "/applications/00000000-0000-4000-8000-000000000031"]) &&
-      azuread_app_role_assignment.users["00000000-0000-4000-8000-000000000051"].resource_object_id == "00000000-0000-4000-8000-000000000032" &&
-      incus_instance.api.config["environment.ENTRA_CLIENT_ID"] == "00000000-0000-4000-8000-000000000004"
-    )
-    error_message = "With an existing app registration, the module must manage its app roles and assignments, and the API must use it."
-  }
-
-  assert {
-    condition = (
-      azuread_application_redirect_uris.site[0].application_id == "/applications/00000000-0000-4000-8000-000000000031" &&
-      azuread_application_redirect_uris.site[0].redirect_uris == toset(["https://old.example.com/", "https://logbook.example.com/"])
-    )
-    error_message = "The module must add the public domain and keep the SPA redirect URIs that the registration has."
-  }
-
-  assert {
-    condition = (
-      length(azuread_service_principal_delegated_permission_grant.api) == 0 &&
-      length(azuread_service_principal_delegated_permission_grant.sign_in) == 0 &&
-      length(output.admin_consent_commands) == 2
-    )
-    error_message = "An existing registration may already have consent, so the module must not grant it unasked."
-  }
-}
-
-run "existing_app_registration_with_consent" {
-  command = plan
-
-  variables {
-    existing_entra_client_id      = "00000000-0000-4000-8000-000000000004"
-    grant_admin_consent           = true
-    manage_existing_redirect_uris = false
-  }
-
-  assert {
-    condition = (
-      azuread_service_principal_delegated_permission_grant.api[0].service_principal_object_id == "00000000-0000-4000-8000-000000000032" &&
-      azuread_service_principal_delegated_permission_grant.sign_in[0].service_principal_object_id == "00000000-0000-4000-8000-000000000032" &&
-      length(azuread_application_redirect_uris.site) == 0
-    )
-    error_message = "Consent and redirect URI management of an existing registration must be configurable."
-  }
-}
-
-run "existing_app_registration_without_sign_in_settings_is_refused" {
-  command = plan
-
-  variables {
-    existing_entra_client_id = "00000000-0000-4000-8000-000000000004"
-  }
-
-  override_data {
-    target = data.azuread_application.existing
-    values = {
-      id                             = "/applications/00000000-0000-4000-8000-000000000031"
-      identifier_uris                = []
-      fallback_public_client_enabled = false
-      api                            = []
-      single_page_application        = []
-    }
-  }
-
-  expect_failures = [data.azuread_application.existing]
+  oidc_issuer             = "https://auth.example.com"
+  oidc_client_id          = "logbook-web-client"
+  oidc_audience           = "logbook-project-id"
 }
 
 run "api_container" {
@@ -245,18 +47,32 @@ run "api_container" {
     error_message = "The API must run the exact image as a non-root user on a static address, port 8080, and restart."
   }
 
-  # The exact set of settings: no managed identity setting and no database setup setting.
+  # The exact set of settings: no Entra settings, no managed identity setting, and no database setup setting.
   assert {
     condition = (
-      toset([for key in keys(incus_instance.api.config) : trimprefix(nonsensitive(key), "environment.") if startswith(nonsensitive(key), "environment.")]) == toset(["CONTROL_DATABASE_URL", "DATABASE_URL", "DATABASE_PASSWORD", "ENTRA_TENANT_ID", "ENTRA_CLIENT_ID", "HOST", "PORT"]) &&
+      toset([for key in keys(incus_instance.api.config) : trimprefix(nonsensitive(key), "environment.") if startswith(nonsensitive(key), "environment.")]) == toset([
+        "CONTROL_DATABASE_URL",
+        "DATABASE_URL",
+        "DATABASE_PASSWORD",
+        "OIDC_ISSUER",
+        "OIDC_AUDIENCE",
+        "OIDC_CLIENT_ID",
+        "OIDC_SCOPES",
+        "ACCESS_APPROVAL_MODE",
+        "HOST",
+        "PORT",
+      ]) &&
       incus_instance.api.config["environment.CONTROL_DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook_control?sslmode=disable" &&
       incus_instance.api.config["environment.DATABASE_URL"] == "postgres://agent_logbook_runtime@192.0.2.10:5432/agent_logbook_data?sslmode=disable" &&
       nonsensitive(incus_instance.api.config["environment.DATABASE_PASSWORD"]) == "test-runtime-password" &&
-      incus_instance.api.config["environment.ENTRA_TENANT_ID"] == "00000000-0000-4000-8000-000000000002" &&
-      incus_instance.api.config["environment.ENTRA_CLIENT_ID"] == "00000000-0000-4000-8000-000000000003" &&
+      incus_instance.api.config["environment.OIDC_ISSUER"] == "https://auth.example.com" &&
+      incus_instance.api.config["environment.OIDC_AUDIENCE"] == "logbook-project-id" &&
+      incus_instance.api.config["environment.OIDC_CLIENT_ID"] == "logbook-web-client" &&
+      incus_instance.api.config["environment.OIDC_SCOPES"] == "openid profile email offline_access" &&
+      incus_instance.api.config["environment.ACCESS_APPROVAL_MODE"] == "required" &&
       incus_instance.api.config["environment.PORT"] == "8080"
     )
-    error_message = "The API must get only the runtime login and the Entra settings."
+    error_message = "The API must get the runtime login, generic OIDC settings, and default ACCESS_APPROVAL_MODE=required."
   }
 
   assert {
@@ -267,6 +83,42 @@ run "api_container" {
       incus_instance.api.exec["10-wait-ready"].uid == 1654
     )
     error_message = "The apply must succeed only when the API is ready on its static address."
+  }
+}
+
+run "optional_oidc_and_approval_settings" {
+  command = plan
+
+  variables {
+    oidc_issuer             = "https://login.microsoftonline.com/00000000-0000-4000-8000-000000000002/v2.0"
+    oidc_client_id          = "00000000-0000-4000-8000-000000000003"
+    oidc_cli_client_id      = "00000000-0000-4000-8000-000000000009"
+    oidc_audience           = "00000000-0000-4000-8000-000000000003"
+    oidc_scopes             = ["openid", "profile", "email", "offline_access", "api://00000000-0000-4000-8000-000000000003/access_as_user"]
+    oidc_subject_claim      = "oid"
+    access_approval_mode    = "auto"
+    bootstrap_admin_email   = "admin@example.com"
+    bootstrap_admin_subject = "00000000-0000-4000-8000-000000000051"
+  }
+
+  assert {
+    condition = (
+      incus_instance.api.config["environment.OIDC_ISSUER"] == "https://login.microsoftonline.com/00000000-0000-4000-8000-000000000002/v2.0" &&
+      incus_instance.api.config["environment.OIDC_CLIENT_ID"] == "00000000-0000-4000-8000-000000000003" &&
+      incus_instance.api.config["environment.OIDC_CLI_CLIENT_ID"] == "00000000-0000-4000-8000-000000000009" &&
+      incus_instance.api.config["environment.OIDC_AUDIENCE"] == "00000000-0000-4000-8000-000000000003" &&
+      incus_instance.api.config["environment.OIDC_SCOPES"] == "openid profile email offline_access api://00000000-0000-4000-8000-000000000003/access_as_user" &&
+      incus_instance.api.config["environment.OIDC_SUBJECT_CLAIM"] == "oid" &&
+      incus_instance.api.config["environment.ACCESS_APPROVAL_MODE"] == "auto" &&
+      incus_instance.api.config["environment.BOOTSTRAP_ADMIN_EMAIL"] == "admin@example.com" &&
+      incus_instance.api.config["environment.BOOTSTRAP_ADMIN_SUBJECT"] == "00000000-0000-4000-8000-000000000051" &&
+      incus_instance.setup.exec["10-setup"].environment["OIDC_CLI_CLIENT_ID"] == "00000000-0000-4000-8000-000000000009" &&
+      incus_instance.setup.exec["10-setup"].environment["OIDC_SUBJECT_CLAIM"] == "oid" &&
+      incus_instance.setup.exec["10-setup"].environment["ACCESS_APPROVAL_MODE"] == "auto" &&
+      incus_instance.setup.exec["10-setup"].environment["BOOTSTRAP_ADMIN_EMAIL"] == "admin@example.com" &&
+      incus_instance.setup.exec["10-setup"].environment["BOOTSTRAP_ADMIN_SUBJECT"] == "00000000-0000-4000-8000-000000000051"
+    )
+    error_message = "Optional OIDC, approval mode, and bootstrap admin settings must reach both the API and setup environments."
   }
 }
 
@@ -324,7 +176,7 @@ run "isolated_database_and_setup" {
   assert {
     condition = alltrue([
       for secret in ["test-admin-password", "test-runtime-password", "test-migration-password"] :
-      !strcontains(jsonencode([output.service_url, output.upstream_url, output.api_instance_name, output.entra_client_id, output.entra_tenant_id, output.database]), secret)
+      !strcontains(jsonencode([output.service_url, output.upstream_url, output.api_instance_name, output.database]), secret)
     ])
     error_message = "No output may hold a password."
   }
@@ -404,12 +256,42 @@ run "public_domain_with_scheme_is_refused" {
   expect_failures = [var.public_domain]
 }
 
-run "unknown_role_is_refused" {
+run "non_https_oidc_issuer_is_refused" {
   command = plan
 
   variables {
-    user_roles = { "00000000-0000-4000-8000-000000000051" = "owner" }
+    oidc_issuer = "http://auth.example.com"
   }
 
-  expect_failures = [var.user_roles]
+  expect_failures = [var.oidc_issuer]
+}
+
+run "invalid_access_approval_mode_is_refused" {
+  command = plan
+
+  variables {
+    access_approval_mode = "open"
+  }
+
+  expect_failures = [var.access_approval_mode]
+}
+
+run "empty_oidc_scopes_is_refused" {
+  command = plan
+
+  variables {
+    oidc_scopes = []
+  }
+
+  expect_failures = [var.oidc_scopes]
+}
+
+run "invalid_bootstrap_admin_email_is_refused" {
+  command = plan
+
+  variables {
+    bootstrap_admin_email = "not-an-email"
+  }
+
+  expect_failures = [var.bootstrap_admin_email]
 }

@@ -13,22 +13,6 @@ output "api_instance_name" {
   value = incus_instance.api.name
 }
 
-output "entra_client_id" {
-  value = local.client_id
-}
-
-output "entra_tenant_id" {
-  value = local.tenant_id
-}
-
-output "admin_consent_commands" {
-  description = "Commands for an administrator when Terraform does not grant the consent: without consent, users who are not administrators cannot sign in. Empty when Terraform grants it."
-  value = local.grant_admin_consent ? [] : [
-    "az ad app permission grant --id ${local.client_id} --api ${local.client_id} --scope access_as_user",
-    "az ad app permission grant --id ${local.client_id} --api ${local.microsoft_graph_client_id} --scope \"openid profile offline_access\"",
-  ]
-}
-
 output "database" {
   description = "Names of the control and data databases and of their PostgreSQL roles."
   value       = local.database

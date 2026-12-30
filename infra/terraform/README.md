@@ -4,10 +4,15 @@ You can run your own Logbook in two ways:
 
 | Target | Module | Example root |
 | --- | --- | --- |
-| Azure Container Apps | [modules/logbook-backend](modules/logbook-backend) | [examples/logbook-backend](examples/logbook-backend) |
-| Your own Incus server | [modules/incus-postgres](modules/incus-postgres) and [modules/logbook-incus](modules/logbook-incus) | [examples/logbook-incus](examples/logbook-incus) |
+| Azure Container Apps (legacy) | [modules/logbook-backend](modules/logbook-backend) | [examples/logbook-backend](examples/logbook-backend) |
+| Your own Incus server | [modules/incus-postgres](modules/incus-postgres), [modules/logbook-incus](modules/logbook-incus), plus an OIDC broker ([modules/zitadel-incus](modules/zitadel-incus) or optional [modules/entra-oidc-app](modules/entra-oidc-app)) | [examples/logbook-incus](examples/logbook-incus) |
 
-Both sign users in with Entra ID.
+The Incus deployment is OIDC-agnostic and has zero Azure dependencies by
+default. Use [modules/zitadel-incus](modules/zitadel-incus) for a free
+self-hosted OIDC broker (Google, GitHub, Microsoft, passkeys), or pair
+[modules/logbook-incus](modules/logbook-incus) with the optional
+[modules/entra-oidc-app](modules/entra-oidc-app) companion module for company
+Entra ID v2 deployments.
 
 **Only the Incus module supports the current API.** The API needs a control
 database (`CONTROL_DATABASE_URL`) in addition to its data database
@@ -24,10 +29,15 @@ A hosted Logbook uses one PostgreSQL server with these databases:
 | Data database | `agent_logbook_data` | The data of every tenant without its own database, separated by forced row-level security |
 | Dedicated tenant database (optional) | `agent_logbook_tenant_<slug>` | The data of one tenant |
 
-Each user gets a personal tenant at the first sign-in. The role of a user
-(`reader`, `writer`, or `admin`) is set for each tenant in the control database,
-not in Entra ID. The Entra app role `Logbook.Admin` makes an instance admin, who
-manages tenants. It gives no access to tenant data.
+Under `access_approval_mode = "required"` (the default), first-time users wait
+in `Pending` until an Instance admin approves them (`alog user requests`,
+`alog user approve`, `alog user deny`), except for the bootstrap Instance admin
+(`bootstrap_admin_email` / `bootstrap_admin_subject`) and verified-email
+pre-assignments. Under `access_approval_mode = "auto"`, each authenticated user
+gets a personal tenant on first sign-in. Tenant roles (`reader`, `writer`, or
+`admin`) and the Instance admin flag (`is_instance_admin`) live in the control
+database, not in identity-provider role claims. Instance admin manages tenants
+and access requests and gives no access to tenant data.
 
 With a remote login, the instance admin creates and manages tenants, and a
 tenant admin manages the members:
@@ -107,11 +117,21 @@ that you reach over Tailscale. It needs no paid cloud service.
   address, a generated superuser password, and its data on a separate storage
   volume with an optional snapshot schedule. Its outputs `host`, `port`,
   `admin_username`, and `admin_password` are for the applications.
-- [modules/logbook-incus](modules/logbook-incus) creates the Entra ID app
-  registration and the control and data databases, runs the database setup, and
-  runs the API OCI container as a non-root user on a static address, port 8080.
-  The variables `control_database_name` and `data_database_name` set the database
-  names. See [Database Names](#database-names).
+- [modules/zitadel-incus](modules/zitadel-incus) runs a standalone shared
+  Zitadel OIDC broker on the same Incus server and PostgreSQL server with zero
+  Azure dependencies.
+- [modules/logbook-incus](modules/logbook-incus) is OIDC-agnostic (no Azure
+  providers). It creates the control and data databases, runs the database
+  setup, and runs the API OCI container as a non-root user on a static address,
+  port 8080, wired with generic `OIDC_*`, `ACCESS_APPROVAL_MODE`, and optional
+  `BOOTSTRAP_ADMIN_*` environment variables. The variables
+  `control_database_name` and `data_database_name` set the database names. See
+  [Database Names](#database-names).
+- [modules/entra-oidc-app](modules/entra-oidc-app) (optional) creates or
+  attaches to an Entra ID v2 app registration for company deployments and
+  outputs `oidc_issuer`, `oidc_client_id`, `oidc_cli_client_id`,
+  `oidc_audience`, `oidc_scopes`, and `oidc_subject_claim` compatible with
+  `logbook-incus`.
 
 Terraform uses only the Incus API. It needs no network route to the bridge. The
 database creation and the database setup run as commands in two idle containers,
@@ -149,13 +169,14 @@ and data names. A new name does not rename or move data.
   internet. A private network such as Tailscale is sufficient.
 - A trust token for the machine that runs Terraform:
   `incus config trust add terraform`.
-- Terraform 1.11 or later and the Azure CLI. Sign in to your own tenant with
-  `az login --tenant <tenant id> --allow-no-subscriptions`. A free Entra ID
-  tenant is sufficient. The account must be able to create app registrations.
-  It must also have the Global Administrator role to grant admin consent (see
-  [Sign-In Consent](#sign-in-consent)).
-- An API image digest from a release that has database password login,
-  `--setup-only`, and the control database.
+- Terraform 1.11 or later. No Azure CLI or Azure account is needed unless you
+  opt into [modules/entra-oidc-app](modules/entra-oidc-app) for a company Entra
+  ID deployment.
+- An OIDC broker (for example [modules/zitadel-incus](modules/zitadel-incus),
+  [modules/entra-oidc-app](modules/entra-oidc-app), or any standard OIDC
+  provider that issues RS256/ES256 JWTs).
+- An API image digest from a release that has generic OIDC, database password
+  login, `--setup-only`, and the control database.
 - PostgreSQL 16 and a superuser setup login, which the `incus-postgres` module
   gives. The database setup does not work with a login that is not a superuser,
   or on PostgreSQL 18.
@@ -179,32 +200,48 @@ and data names. A new name does not rename or move data.
 6. Configure the reverse proxy (below).
 7. Run `alog auth login --name <name> --url <service_url output>`.
 
-### Sign-In Consent
+### Optional Company Entra ID Companion (`modules/entra-oidc-app`)
+
+If you deploy for a company Entra ID tenant instead of a self-hosted OIDC
+broker, add the `hashicorp/azuread` provider and call
+[modules/entra-oidc-app](modules/entra-oidc-app) (for example as
+`module "entra_oidc"`), then pass its `oidc_issuer`, `oidc_client_id`,
+`oidc_cli_client_id`, `oidc_audience`, `oidc_scopes`, and `oidc_subject_claim`
+outputs into `module.logbook`. See
+[modules/entra-oidc-app/README.md](modules/entra-oidc-app/README.md) for the
+complete snippet.
+
+Sign in with `az login --tenant <tenant id> --allow-no-subscriptions`. The
+account must be able to create app registrations, and needs Global
+Administrator to grant admin consent.
+
+#### Sign-In Consent
 
 A new app registration allows only assigned users to sign in
-(`assignment_required`). Entra ID does not let such users consent themselves. A
-Reader or Writer can sign in only after an administrator grants tenant-wide
+(`assignment_required`). Entra ID does not let such users consent themselves.
+Non-admin users can sign in only after an administrator grants tenant-wide
 consent.
 
-For a new app registration, the module grants it: `access_as_user` for the app
-itself, and `openid`, `profile`, and `offline_access` of Microsoft Graph. This
-needs the Global Administrator role. Without that role, set
-`grant_admin_consent = false`. **Then nobody but an administrator can sign in**
-until an administrator runs the commands in the `admin_consent_commands` output.
+For a new app registration, `modules/entra-oidc-app` grants it: `access_as_user`
+for the app itself, and `openid`, `profile`, `email`, and `offline_access` of
+Microsoft Graph. This needs the Global Administrator role. Without that role,
+set `grant_admin_consent = false`. **Then nobody but an administrator can sign
+in** until an administrator runs the commands in the `admin_consent_commands`
+output.
 
 `user_roles` accepts users on a free tenant. To assign a group, the tenant needs
-Entra ID P1. Only the `admin` assignment (`Logbook.Admin`, the instance admin)
-changes what the API allows. A `reader` or `writer` assignment only lets the user
-sign in: set the real role in the tenant with `alog cloud member`. With
-`assignment_required = false`, each user of your Entra tenant can sign in and
-gets a personal tenant.
+Entra ID P1. With `assignment_required = true`, an assignment lets the user sign
+in; actual tenant roles and Instance admin live in the control database (seed
+the initial Instance admin with `bootstrap_admin_email` or
+`bootstrap_admin_subject`, and choose `access_approval_mode = "auto"` if every
+assigned directory user should be approved automatically).
 
-### Use An Existing App Registration
+#### Use An Existing App Registration
 
 Set `existing_entra_client_id`, for example to the registration of an earlier
 deployment. The module then manages its app roles, the `user_roles`
-assignments, and its SPA redirect URIs. It does not change these settings, and
-the plan fails when one is missing:
+assignments, and its SPA and CLI loopback redirect URIs. It does not change
+these settings, and the plan fails when one is missing:
 
 | Setting | Portal page | Value |
 | --- | --- | --- |
@@ -221,14 +258,16 @@ Run the commands of the `admin_consent_commands` output, unless an
 administrator has consented before. With `grant_admin_consent = true`, an
 existing consent makes the apply fail. Import it, or leave the variable unset.
 
-**Redirect URIs:** the module adds `https://<public_domain>/` and keeps the SPA
-redirect URIs that the registration has. Terraform then owns that list:
+**Redirect URIs:** the module adds `https://<public_domain>/` (SPA) and
+`http://127.0.0.1/callback` (PublicClient, for CLI PKCE loopback) and keeps the
+redirect URIs that the registration already has. Terraform then owns those
+lists:
 
-- When another Terraform state manages the list, set
-  `manage_existing_redirect_uris = false` and add the URI there.
+- When another Terraform state manages the lists, set
+  `manage_existing_redirect_uris = false` and add the URIs there.
 - The module does not remove an old domain. Remove it in the portal.
-- A destroy removes **all** SPA redirect URIs. To keep them, first run
-  `terraform state rm 'module.logbook.azuread_application_redirect_uris.site'`.
+- A destroy removes **all** managed redirect URIs. To keep them, first run
+  `terraform state rm 'module.entra_oidc.azuread_application_redirect_uris.site' 'module.entra_oidc.azuread_application_redirect_uris.cli'`.
 
 **Import first:** Terraform does not take over app roles, redirect URIs, or role
 assignments that exist. Import them before the first apply. A registration of an
@@ -237,16 +276,17 @@ earlier Logbook deployment has these three role IDs:
 ```sh
 CLIENT_ID=<client id>
 APP="/applications/$(az ad app show --id "$CLIENT_ID" --query id --output tsv)"
-terraform import 'module.logbook.azuread_application_app_role.logbook["reader"]' "$APP/appRoles/d7515f52-8908-4f2d-b198-9abef697cd00"
-terraform import 'module.logbook.azuread_application_app_role.logbook["writer"]' "$APP/appRoles/53b85db7-4789-4a71-9e1b-6a4fc0871f5c"
-terraform import 'module.logbook.azuread_application_app_role.logbook["admin"]' "$APP/appRoles/7e8f467f-8d34-416e-9a54-4bb29c31be78"
+terraform import 'module.entra_oidc.azuread_application_app_role.logbook["reader"]' "$APP/appRoles/d7515f52-8908-4f2d-b198-9abef697cd00"
+terraform import 'module.entra_oidc.azuread_application_app_role.logbook["writer"]' "$APP/appRoles/53b85db7-4789-4a71-9e1b-6a4fc0871f5c"
+terraform import 'module.entra_oidc.azuread_application_app_role.logbook["admin"]' "$APP/appRoles/7e8f467f-8d34-416e-9a54-4bb29c31be78"
 ```
 
 Skip a role that the registration does not have. When the registration has SPA
-redirect URIs (`az ad app show --id "$CLIENT_ID" --query spa.redirectUris`):
+or PublicClient redirect URIs (`az ad app show --id "$CLIENT_ID" --query '{spa:spa.redirectUris,publicClient:publicClient.redirectUris}'`):
 
 ```sh
-terraform import 'module.logbook.azuread_application_redirect_uris.site[0]' "$APP/redirectUris/SPA"
+terraform import 'module.entra_oidc.azuread_application_redirect_uris.site[0]' "$APP/redirectUris/SPA"
+terraform import 'module.entra_oidc.azuread_application_redirect_uris.cli[0]' "$APP/redirectUris/PublicClient"
 ```
 
 For each entry of `user_roles` that already has its role, find the assignment ID
@@ -255,15 +295,15 @@ and import it:
 ```sh
 SP=$(az ad sp show --id "$CLIENT_ID" --query id --output tsv)
 az rest --method get --url "https://graph.microsoft.com/v1.0/servicePrincipals/$SP/appRoleAssignedTo"
-terraform import 'module.logbook.azuread_app_role_assignment.users["<object id>"]' "/servicePrincipals/$SP/appRoleAssignedTo/<assignment id>"
+terraform import 'module.entra_oidc.azuread_app_role_assignment.users["<object id>"]' "/servicePrincipals/$SP/appRoleAssignedTo/<assignment id>"
 ```
 
 An existing consent, only with `grant_admin_consent = true`:
 
 ```sh
 az ad app permission list-grants --id "$CLIENT_ID"
-terraform import 'module.logbook.azuread_service_principal_delegated_permission_grant.api[0]' "/oauth2PermissionGrants/<grant id>"
-terraform import 'module.logbook.azuread_service_principal_delegated_permission_grant.sign_in[0]' "/oauth2PermissionGrants/<grant id of Microsoft Graph>"
+terraform import 'module.entra_oidc.azuread_service_principal_delegated_permission_grant.api[0]' "/oauth2PermissionGrants/<grant id>"
+terraform import 'module.entra_oidc.azuread_service_principal_delegated_permission_grant.sign_in[0]' "/oauth2PermissionGrants/<grant id of Microsoft Graph>"
 ```
 
 ### Reverse Proxy

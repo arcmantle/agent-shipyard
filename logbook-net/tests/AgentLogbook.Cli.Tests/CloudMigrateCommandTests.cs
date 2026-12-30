@@ -20,6 +20,12 @@ public class CloudMigrateCommandTests
 
 	private static readonly MigrationRecordCounts LocalCounts = new(3, 1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, ProjectGroups: 2, ProjectGroupMembers: 1, ExternalTrackerLinks: 1, Themes: 1, CanvasScripts: 1, BackgroundImages: 1);
 
+	/// <summary>Causes <see cref="FakeRpcService"/> to answer with an HTTP error status and JSON <c>{"error":"..."}</c> body.</summary>
+	internal sealed class FakeHttpStatusException(int statusCode, string message) : Exception(message)
+	{
+		public int StatusCode { get; } = statusCode;
+	}
+
 	/// <summary>A loopback JSON-RPC service. It records each call and answers from the method and the tenant header of the call.</summary>
 	internal sealed class FakeRpcService : IDisposable
 	{
@@ -105,6 +111,11 @@ public class CloudMigrateCommandTests
 				try
 				{
 					reply = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = body.RootElement.GetProperty("id").GetString(), result = answers(method, tenant) }, RpcWire.JsonOptions);
+				}
+				catch (FakeHttpStatusException http)
+				{
+					context.Response.StatusCode = http.StatusCode;
+					reply = JsonSerializer.Serialize(new { error = http.Message }, RpcWire.JsonOptions);
 				}
 				catch (RpcDomainException domain)
 				{

@@ -34,16 +34,23 @@ internal sealed class TestTokenAuthProvider : IAuthProvider
 			var root = document.RootElement;
 			var tenant = root.GetProperty("tenant").GetString();
 			var subject = root.GetProperty("subject").GetString();
-			var displayName = root.TryGetProperty("displayName", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
+			var displayName = ReadOptionalString(root, "displayName");
+			var issuer = ReadOptionalString(root, "issuer") ?? "test-token";
+			var email = ReadOptionalString(root, "email");
+			var upn = ReadOptionalString(root, "upn");
+			var isInstanceAdmin = root.TryGetProperty("isInstanceAdmin", out var admin) && admin.ValueKind == JsonValueKind.True;
 			return ValueTask.FromResult(string.IsNullOrWhiteSpace(tenant) || string.IsNullOrWhiteSpace(subject)
 				? null
-				: new ApiIdentity(tenant, subject, displayName));
+				: new ApiIdentity(tenant, subject, displayName, Email: email, Upn: upn, IsInstanceAdmin: isInstanceAdmin) { Issuer = issuer });
 		}
 		catch (Exception exception) when (exception is FormatException or JsonException or KeyNotFoundException or InvalidOperationException)
 		{
 			return ValueTask.FromResult<ApiIdentity?>(null);
 		}
 	}
+
+	private static string? ReadOptionalString(JsonElement root, string name) =>
+		root.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String ? element.GetString() : null;
 
 	private static string PadBase64(string base64Url)
 	{

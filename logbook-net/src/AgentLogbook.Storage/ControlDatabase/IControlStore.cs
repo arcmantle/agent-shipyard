@@ -15,11 +15,53 @@ namespace AgentLogbook.Storage.ControlDatabase;
 public interface IControlStore
 {
 	/// <summary>
-	/// Records or updates the user of <paramref name="identity"/> and creates the personal tenant of a new user.
-	/// Calls that run together for the same user create one user and one personal tenant. Other users lose the email
-	/// and the user principal name that <paramref name="identity"/> carries.
+	/// Records or updates the user of <paramref name="identity"/>. Under <see cref="AccessApprovalMode.Auto"/>, or when
+	/// the user is a bootstrap Instance admin or matches a pre-assignment, the user is approved and receives a personal
+	/// tenant. Under <see cref="AccessApprovalMode.Required"/>, other first-time users are recorded as
+	/// <see cref="ApprovalStatus.Pending"/> with no personal tenant. Calls that run together for the same user create one
+	/// user and at most one personal tenant. Other users lose the email and the user principal name that
+	/// <paramref name="identity"/> carries.
 	/// </summary>
 	Task<SignInResult> SignInAsync(SignInIdentity identity, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Sets whether <paramref name="userId"/> is an Instance admin. Removing the last Instance admin is refused.
+	/// </summary>
+	/// <exception cref="ControlStoreException">The user does not exist, or the change would remove the last Instance admin.</exception>
+	Task<ControlUser> SetInstanceAdminAsync(Guid userId, bool isInstanceAdmin, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Lists access requests with <paramref name="status"/>, or all non-approved users
+	/// (<see cref="ApprovalStatus.Pending"/> and <see cref="ApprovalStatus.Denied"/>) when <paramref name="status"/> is null.
+	/// </summary>
+	Task<IReadOnlyList<ControlUser>> ListAccessRequestsAsync(ApprovalStatus? status = null, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Updates the optional request note of a <see cref="ApprovalStatus.Pending"/> user.
+	/// </summary>
+	/// <exception cref="ControlStoreException">The user does not exist, is not pending, or the note is invalid.</exception>
+	Task<ControlUser> UpdateAccessRequestNoteAsync(Guid userId, string? requestNote, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Atomically marks a <see cref="ApprovalStatus.Pending"/> or <see cref="ApprovalStatus.Denied"/> user as
+	/// <see cref="ApprovalStatus.Approved"/>, creates their personal tenant, and optionally grants them a role in an
+	/// active shared tenant.
+	/// </summary>
+	/// <exception cref="ControlStoreException">
+	/// The user does not exist, is already approved, or the optional shared tenant is unknown, not shared, or archived.
+	/// </exception>
+	Task<SignInResult> ApproveUserAsync(
+		Guid userId,
+		Guid? sharedTenantId = null,
+		TenantRole? sharedTenantRole = null,
+		CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Marks a <see cref="ApprovalStatus.Pending"/> user as <see cref="ApprovalStatus.Denied"/> without creating a
+	/// personal tenant. A denied user can still be approved later with <see cref="ApproveUserAsync"/>.
+	/// </summary>
+	/// <exception cref="ControlStoreException">The user does not exist or is not pending.</exception>
+	Task<ControlUser> DenyUserAsync(Guid userId, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// The active tenant that <paramref name="tenant"/> names by ID or slug, with the role of the user in it. Null for

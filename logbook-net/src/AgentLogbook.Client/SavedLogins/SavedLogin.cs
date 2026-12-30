@@ -8,12 +8,38 @@ public class SavedLoginException(string message, Exception? innerException = nul
 /// <summary>The operating-system credential tool is not installed or not found in PATH.</summary>
 public sealed class CredentialToolUnavailableException(string message) : SavedLoginException(message);
 
-/// <summary>The state that renews an expired access token without a new device-code login.</summary>
-/// <param name="ClientId">The client ID of the app registration.</param>
-/// <param name="AuthorityTenantId">The tenant of the authority that issued the login.</param>
-/// <param name="HomeAccountId">The MSAL home account ID of the login.</param>
-/// <param name="TokenCache">The serialized MSAL token cache (Base64). It holds the refresh token.</param>
-public sealed record EntraRefreshState(string ClientId, string AuthorityTenantId, string HomeAccountId, string TokenCache);
+/// <summary>The state that renews an expired access token via the standard OIDC <c>refresh_token</c> grant.</summary>
+/// <param name="Issuer">The OIDC issuer URL whose discovery document provides the token endpoint.</param>
+/// <param name="ClientId">The OIDC client ID used for the login.</param>
+/// <param name="RefreshToken">The OIDC refresh token.</param>
+/// <param name="Scopes">The scopes requested when renewing the token.</param>
+public sealed record OidcRefreshState(
+	string Issuer,
+	string ClientId,
+	string RefreshToken,
+	IReadOnlyList<string> Scopes)
+{
+	public bool Equals(OidcRefreshState? other) =>
+		other is not null
+		&& Issuer == other.Issuer
+		&& ClientId == other.ClientId
+		&& RefreshToken == other.RefreshToken
+		&& Scopes.SequenceEqual(other.Scopes, StringComparer.Ordinal);
+
+	public override int GetHashCode()
+	{
+		var hash = new HashCode();
+		hash.Add(Issuer, StringComparer.Ordinal);
+		hash.Add(ClientId, StringComparer.Ordinal);
+		hash.Add(RefreshToken, StringComparer.Ordinal);
+		foreach (var scope in Scopes)
+		{
+			hash.Add(scope, StringComparer.Ordinal);
+		}
+
+		return hash.ToHashCode();
+	}
+}
 
 /// <summary>A remote saved login with its secrets. Never print it: use <see cref="SavedLoginView"/>.</summary>
 public sealed record RemoteSavedLogin(
@@ -24,7 +50,7 @@ public sealed record RemoteSavedLogin(
 	string? DisplayName,
 	string AccessToken,
 	string ExpiresAt,
-	EntraRefreshState? EntraRefresh)
+	OidcRefreshState? OidcRefresh)
 {
 	public SavedLoginView ToView() => new(Name, SavedLoginView.RemoteKind, ServiceUrl, TenantId, UserId, DisplayName, ExpiresAt);
 }

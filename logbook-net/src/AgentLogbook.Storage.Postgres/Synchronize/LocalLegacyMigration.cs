@@ -190,7 +190,9 @@ public static class LocalLegacyMigration
 
 		// Sign in the default local user (creates their personal tenant in agent_logbook_control) and import each tenant.
 		var signIn = await request.ControlStore.SignInAsync(request.DefaultUser, cancellationToken);
-		var ownerIdentity = StableIdentity.DeriveUser(signIn.User.ObjectId);
+		var personalTenant = signIn.PersonalTenant
+			?? throw new LocalLegacyMigrationException("Default local user sign-in did not create a personal tenant.");
+		var ownerIdentity = StableIdentity.DeriveUser(signIn.User.Subject);
 		var migrated = new List<MigratedLegacyTenant>(1 + stagedExtras.Count);
 		var usedThemeIds = new UsedThemeIds();
 
@@ -199,9 +201,9 @@ public static class LocalLegacyMigration
 			var result = await ImportAndVerifyAsync(
 				request,
 				stagedDefault,
-				signIn.PersonalTenant,
+				personalTenant,
 				ownerIdentity,
-				signIn.User.ObjectId,
+				signIn.User.Subject,
 				signIn.User.DisplayName,
 				usedThemeIds,
 				cancellationToken);
@@ -211,7 +213,7 @@ public static class LocalLegacyMigration
 		foreach (var extra in stagedExtras)
 		{
 			var sharedTenant = await request.ControlStore.CreateSharedTenantAsync(
-				new NewTenant(extra.Name, extra.Name, new MemberSelector(MemberKey.ObjectId, signIn.User.ObjectId)),
+				new NewTenant(extra.Name, extra.Name, new MemberSelector(MemberKey.ObjectId, signIn.User.Subject)),
 				cancellationToken);
 
 			var result = await ImportAndVerifyAsync(
@@ -219,7 +221,7 @@ public static class LocalLegacyMigration
 				extra,
 				sharedTenant,
 				ownerIdentity,
-				signIn.User.ObjectId,
+				signIn.User.Subject,
 				signIn.User.DisplayName,
 				usedThemeIds,
 				cancellationToken);

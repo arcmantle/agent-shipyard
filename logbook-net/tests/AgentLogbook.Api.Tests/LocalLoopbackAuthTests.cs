@@ -180,7 +180,11 @@ public class LocalLoopbackAuthTests
 		await Assert.That(await PostgresRuntimeRole.IsRestrictedAsync(runtimeData)).IsTrue();
 		await Assert.That(await PostgresControlRuntimeRole.IsRestrictedAsync(runtimeControl)).IsTrue();
 
-		var control = new PostgresControlStore(runtimeControl, dataDb);
+		var auth = LocalLoopbackAuthProvider.Enable("local-owner");
+		var control = new PostgresControlStore(
+			runtimeControl,
+			dataDb,
+			new ControlStoreOptions(AccessApprovalMode.Auto, BootstrapAdminSubject: auth.DefaultIdentity.UserName));
 		var registration = new DedicatedTenantRegistration(
 			control,
 			runtimeData,
@@ -194,7 +198,7 @@ public class LocalLoopbackAuthTests
 
 		await using var host = await ApiHost.StartAsync(new ApiHostOptions
 		{
-			AuthProvider = LocalLoopbackAuthProvider.Enable("local-owner"),
+			AuthProvider = auth,
 			TenantRouter = router,
 			TenantAdministration = new HostedTenantAdministration(control, registration.RegisterAsync),
 			DataSource = runtimeData,

@@ -21,24 +21,32 @@ internal static class AuthSpecs
 
 	public static CommandSpec Login { get; } = new(
 		"auth login",
-		"Discover a remote service's Entra configuration and create or refresh a named saved login.",
-		["alog auth login", "alog auth login --name <name> --url <url>"],
+		"Discover a remote service's OIDC configuration and create or refresh a named saved login.",
+		["alog auth login", "alog auth login --name <name> --url <url>", "alog auth login --name <name> --url <url> --device-code"],
 		Options:
 		[
 			new OptionSpec("--name <name>", "Unique saved-login name for one-shot use. Prompted when omitted interactively."),
 			new OptionSpec("--url <url>", "Remote agent-logbook service URL for one-shot use. Prompted when omitted interactively."),
+			new OptionSpec("--device-code", "Use the OIDC device-code flow instead of opening a browser for PKCE loopback sign-in."),
 		],
-		Examples: ["alog auth login", "alog auth login --name work --url https://agent-issues.example.com"],
+		Examples:
+		[
+			"alog auth login",
+			"alog auth login --name work --url https://agent-issues.example.com",
+			"alog auth login --name work --url https://agent-issues.example.com --device-code",
+		],
 		Notes:
 		[
-			"Remote login fetches /.well-known/agent-logbook from the normalized service URL and uses its tenant and client IDs for device-code sign-in.",
+			"Remote login fetches /.well-known/agent-logbook from the normalized service URL and uses its issuer, cliClientId (or clientId), and scopes for browser PKCE loopback sign-in on http://127.0.0.1:<port>/callback.",
+			"Pass --device-code on headless machines when the OIDC provider advertises device_authorization_endpoint.",
+			"Checks access status after sign-in and prints a clear Pending or Denied message when approval is required, without printing any raw token.",
 			"Interactive login prompts for the saved-login name and service URL.",
 			"When --json is present, --name and --url are required so prompt text never mixes with JSON output.",
 			"Refreshing an existing name preserves saved-login switching order and makes that login active.",
 		],
 		Output: new OutputSpec(
-			Human: ["Saved-login destination, signed-in identity, tenant, and session expiry"],
-			Json: ["command", "login"]));
+			Human: ["Saved-login destination, signed-in identity, tenant, session expiry, and access approval status when pending or denied"],
+			Json: ["command", "login", "approvalStatus"]));
 
 	public static CommandSpec Logout { get; } = new(
 		"auth logout",

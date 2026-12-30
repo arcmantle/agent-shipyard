@@ -22,7 +22,7 @@ internal static class TenantManagementRpcHandlers
 				return new AccessibleTenantsResult(
 					tenants.Select(TenantWire.Accessible).ToList(),
 					call.Identity.TenantId,
-					call.Identity.PersonalTenantId!.Value.ToString("D"),
+					call.Identity.PersonalTenantId?.ToString("D") ?? string.Empty,
 					userId.ToString("D"),
 					call.Identity.IsInstanceAdmin);
 			})
@@ -95,6 +95,60 @@ internal static class TenantManagementRpcHandlers
 					request.DisplayName,
 					actingIsInstanceAdmin: call.Identity.IsInstanceAdmin,
 					call.CancellationToken));
+			})
+			.Add(HostedTenantRpc.GetAccessRequestStatusMethod, call =>
+				Task.FromResult<object?>(TenantWire.AccessRequest(TenantWire.CallerUser(call))))
+			.Add(HostedTenantRpc.UpdateAccessRequestNoteMethod, async call =>
+			{
+				var caller = TenantWire.Caller(call);
+				var request = Read<UpdateAccessRequestNoteRequest>(call, HostedTenantRpc.UpdateAccessRequestNoteMethod);
+				var updated = await control.UpdateAccessRequestNoteAsync(caller, request.RequestNote, call.CancellationToken);
+				return TenantWire.AccessRequest(updated);
+			})
+			.Add(HostedTenantRpc.ListAccessRequestsMethod, async call =>
+			{
+				RequireInstanceAdmin(call);
+				var request = Read<ListAccessRequestsRequest>(call, HostedTenantRpc.ListAccessRequestsMethod);
+				var requests = await control.ListAccessRequestsAsync(
+					TenantWire.AccessRequestStatusFilter(request.Status),
+					call.CancellationToken);
+				return requests.Select(TenantWire.AccessRequest).ToList();
+			})
+			.Add(HostedTenantRpc.ApproveUserMethod, async call =>
+			{
+				RequireInstanceAdmin(call);
+				var request = Read<ApproveUserRequest>(call, HostedTenantRpc.ApproveUserMethod);
+				var userId = TenantWire.Id(request.UserId, "userId");
+				var tenantName = string.IsNullOrWhiteSpace(request.Tenant) ? null : TenantWire.Storable(request.Tenant.Trim());
+				var roleName = string.IsNullOrWhiteSpace(request.Role) ? null : request.Role.Trim();
+				if ((tenantName is null) != (roleName is null))
+				{
+					throw new ControlStoreException("Provide both a shared tenant and a role, or neither.");
+				}
+
+				ControlTenant? sharedTenant = null;
+				TenantRole? sharedRole = null;
+				if (tenantName is not null)
+				{
+					sharedTenant = await FindByNameAsync(control, tenantName, call.CancellationToken);
+					sharedRole = TenantWire.Role(roleName);
+				}
+
+				var approved = await control.ApproveUserAsync(userId, sharedTenant?.Id, sharedRole, call.CancellationToken);
+				var grantedShared = sharedTenant is not null && sharedRole is not null
+					? TenantWire.Accessible(new TenantAccess(sharedTenant, sharedRole.Value))
+					: null;
+				return new ApproveUserResult(
+					TenantWire.AccessRequest(approved.User),
+					TenantWire.Hosted(approved.PersonalTenant!),
+					grantedShared);
+			})
+			.Add(HostedTenantRpc.DenyUserMethod, async call =>
+			{
+				RequireInstanceAdmin(call);
+				var request = Read<DenyUserRequest>(call, HostedTenantRpc.DenyUserMethod);
+				var userId = TenantWire.Id(request.UserId, "userId");
+				return TenantWire.AccessRequest(await control.DenyUserAsync(userId, call.CancellationToken));
 			});
 	}
 

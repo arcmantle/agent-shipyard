@@ -1,5 +1,6 @@
-# The Entra ID app registration: the CLI and the hosted site both sign in with it, and the API accepts only its tokens.
-# The scope ID and the role IDs are the same as in the logbook-backend module.
+# Optional Entra ID v2 app registration companion module for company deployments.
+# Its outputs wire directly into the generic OIDC inputs of modules/logbook-incus.
+# The scope ID and the role IDs match modules/logbook-backend so existing registrations can be reused.
 
 data "azuread_client_config" "current" {}
 
@@ -13,6 +14,8 @@ locals {
   grant_admin_consent = coalesce(var.grant_admin_consent, !local.existing_app)
 
   site_redirect_uri = "https://${var.public_domain}/"
+  cli_redirect_uri  = "http://127.0.0.1/callback"
+
   app_roles = {
     reader = { id = "d7515f52-8908-4f2d-b198-9abef697cd00", value = "Logbook.Reader", name = "Logbook Reader", description = "Can read Logbook data." }
     writer = { id = "53b85db7-4789-4a71-9e1b-6a4fc0871f5c", value = "Logbook.Writer", name = "Logbook Writer", description = "Can read and change Logbook project data, but not instructions." }
@@ -45,7 +48,7 @@ data "azuread_application" "existing" {
     }
     postcondition {
       condition     = self.fallback_public_client_enabled
-      error_message = "The existing app registration must allow public client flows, which the device-code sign-in of the CLI needs."
+      error_message = "The existing app registration must allow public client flows, which the device-code fallback of the CLI needs."
     }
   }
 }
@@ -68,7 +71,7 @@ resource "azuread_application_owner" "logbook" {
   owner_object_id = data.azuread_client_config.current.object_id
 }
 
-# Device-code sign-in of the CLI.
+# Public client flows for CLI device-code fallback (--device-code).
 resource "azuread_application_fallback_public_client" "logbook" {
   count          = local.existing_app ? 0 : 1
   application_id = local.application_id
@@ -114,6 +117,17 @@ resource "azuread_application_redirect_uris" "site" {
   ))
 }
 
+# This resource owns the whole PublicClient redirect URI list for CLI PKCE loopback sign-in.
+resource "azuread_application_redirect_uris" "cli" {
+  count          = !local.existing_app || var.manage_existing_redirect_uris ? 1 : 0
+  application_id = local.application_id
+  type           = "PublicClient"
+  redirect_uris = distinct(concat(
+    flatten(data.azuread_application.existing[*].public_client[*].redirect_uris),
+    [local.cli_redirect_uri],
+  ))
+}
+
 resource "azuread_service_principal" "logbook" {
   count                        = local.existing_app ? 0 : 1
   client_id                    = local.client_id
@@ -143,10 +157,10 @@ data "azuread_service_principal" "microsoft_graph" {
   client_id = local.microsoft_graph_client_id
 }
 
-# The sign-in libraries of the site and the CLI also ask for these.
+# The generic OIDC web and CLI clients also ask for these standard scopes.
 resource "azuread_service_principal_delegated_permission_grant" "sign_in" {
   count                                = local.grant_admin_consent ? 1 : 0
   service_principal_object_id          = local.service_principal
   resource_service_principal_object_id = data.azuread_service_principal.microsoft_graph[0].object_id
-  claim_values                         = ["openid", "profile", "offline_access"]
+  claim_values                         = ["openid", "profile", "email", "offline_access"]
 }

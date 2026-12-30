@@ -69,12 +69,46 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 		var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("AgentLogbook.Api.Tenants");
 		var requestedTenant = TenantRequest.ReadTenant(context.Request, path);
 		ControlUser user;
-		ControlTenant personalTenant;
+		ControlTenant? personalTenant;
+		try
+		{
+			var signIn = await control.SignInAsync(
+				new SignInIdentity(identity.Issuer ?? "default", identity.UserName, identity.DisplayName, identity.Email, identity.Upn),
+				cancellationToken);
+			(user, personalTenant) = (signIn.User, signIn.PersonalTenant);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			LogControlDatabaseFailed(logger, exception);
+			return TenantDecision.Reject(StatusCodes.Status503ServiceUnavailable, "The control database is not available.");
+		}
+
+		// Self-service access-request status and note routes touch only the control database and work for Pending,
+		// Denied, and Approved users when no explicit tenant header is sent.
+		if (requestedTenant is null && TenantRequest.IsAccessRequestSelfServiceRequest(context.Request))
+		{
+			return ControlOnlyRoute(identity, user, personalTenant, access: null);
+		}
+
+		if (user.ApprovalStatus != ApprovalStatus.Approved)
+		{
+			if (requestedTenant is null
+				&& path == TenantPath.Rpc
+				&& await IsControlOnlyRpcMethodAsync(context.Request, IsSelfServiceAccessRequestRpc, cancellationToken))
+			{
+				return ControlOnlyRoute(identity, user, personalTenant, access: null);
+			}
+
+			var approvalStatus = TenantWire.Text(user.ApprovalStatus);
+			var message = user.ApprovalStatus == ApprovalStatus.Pending
+				? "Your access request is pending approval by an instance administrator."
+				: "Your access request has been denied by an instance administrator.";
+			return TenantDecision.Reject(StatusCodes.Status403Forbidden, message, approvalStatus);
+		}
+
 		TenantAccess? access;
 		try
 		{
-			var signIn = await control.SignInAsync(new SignInIdentity(identity.UserName, identity.DisplayName, identity.Email, identity.Upn), cancellationToken);
-			(user, personalTenant) = (signIn.User, signIn.PersonalTenant);
 			access = await control.ResolveAccessAsync(user.Id, requestedTenant, cancellationToken);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
@@ -94,7 +128,10 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 		{
 			if (requestedTenant is null
 				&& path == TenantPath.Rpc
-				&& await IsListAccessibleTenantsRpcAsync(context.Request, cancellationToken))
+				&& await IsControlOnlyRpcMethodAsync(
+					context.Request,
+					static method => method == HostedTenantRpc.ListAccessibleMethod || IsSelfServiceAccessRequestRpc(method),
+					cancellationToken))
 			{
 				return ControlOnlyRoute(identity, user, personalTenant, access: null);
 			}
@@ -115,9 +152,11 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 		{
 			TenantId = tenant.DataTenantId,
 			Role = access.Role,
+			IsInstanceAdmin = user.IsInstanceAdmin,
 			Tenant = tenant,
 			ControlUserId = user.Id,
-			PersonalTenantId = personalTenant.Id,
+			ControlUser = user,
+			PersonalTenantId = personalTenant?.Id,
 		};
 		return TenantDecision.To(new TenantRoute(tenant.DataTenantId, routed, token => IsStillAllowedAsync(user.Id, tenant.DataTenantId, logger, token)));
 	}
@@ -186,29 +225,35 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 		return database;
 	}
 
-	private static TenantDecision ControlOnlyRoute(ApiIdentity identity, ControlUser user, ControlTenant personalTenant, TenantAccess? access) =>
+	private static TenantDecision ControlOnlyRoute(ApiIdentity identity, ControlUser user, ControlTenant? personalTenant, TenantAccess? access) =>
 		TenantDecision.To(new TenantRoute(string.Empty, identity with
 		{
 			TenantId = access?.Tenant.DataTenantId ?? string.Empty,
 			Role = access?.Role ?? TenantRole.Reader,
+			IsInstanceAdmin = user.IsInstanceAdmin,
 			Tenant = access?.Tenant,
 			ControlUserId = user.Id,
-			PersonalTenantId = personalTenant.Id,
+			ControlUser = user,
+			PersonalTenantId = personalTenant?.Id,
 		}));
 
-	private const int MaxListAccessibleRpcBytes = 4096;
+	private const int MaxControlOnlyRpcBytes = 4096;
 
-	private static async Task<bool> IsListAccessibleTenantsRpcAsync(HttpRequest request, CancellationToken cancellationToken)
+	private static bool IsSelfServiceAccessRequestRpc(string method) =>
+		method is HostedTenantRpc.GetAccessRequestStatusMethod or HostedTenantRpc.UpdateAccessRequestNoteMethod;
+
+	private static async Task<bool> IsControlOnlyRpcMethodAsync(
+		HttpRequest request, Func<string, bool> matches, CancellationToken cancellationToken)
 	{
-		if (!HttpMethods.IsPost(request.Method) || request.ContentLength > MaxListAccessibleRpcBytes)
+		if (!HttpMethods.IsPost(request.Method) || request.ContentLength > MaxControlOnlyRpcBytes)
 		{
 			return false;
 		}
 
-		request.EnableBuffering(bufferThreshold: MaxListAccessibleRpcBytes + 1, bufferLimit: MaxListAccessibleRpcBytes + 1);
+		request.EnableBuffering(bufferThreshold: MaxControlOnlyRpcBytes + 1, bufferLimit: MaxControlOnlyRpcBytes + 1);
 		try
 		{
-			var buffer = new byte[MaxListAccessibleRpcBytes + 1];
+			var buffer = new byte[MaxControlOnlyRpcBytes + 1];
 			var total = 0;
 			while (total < buffer.Length)
 			{
@@ -221,7 +266,7 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 				total += read;
 			}
 
-			if (total == 0 || total > MaxListAccessibleRpcBytes)
+			if (total == 0 || total > MaxControlOnlyRpcBytes)
 			{
 				return false;
 			}
@@ -234,7 +279,8 @@ internal sealed partial class HostedTenantRouter : ITenantRouter, IAsyncDisposab
 				&& version.GetString() == RpcWire.Version
 				&& root.TryGetProperty("method", out var method)
 				&& method.ValueKind == JsonValueKind.String
-				&& method.GetString() == HostedTenantRpc.ListAccessibleMethod;
+				&& method.GetString() is { } methodName
+				&& matches(methodName);
 		}
 		catch (Exception exception) when (exception is JsonException or IOException)
 		{

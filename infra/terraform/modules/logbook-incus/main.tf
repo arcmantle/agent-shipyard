@@ -23,17 +23,26 @@ locals {
   data_database_address   = "${local.database_server}/${local.database.data_database}?sslmode=disable"
   runtime_database_prefix = "postgres://${local.database.runtime}@${local.database_server}"
 
-  api_environment = {
-    # Who may use which tenant is in the control database. Tenant data is in the data database, or in a dedicated tenant database.
-    CONTROL_DATABASE_URL = "${local.runtime_database_prefix}/${local.database.control_database}?sslmode=disable"
-    DATABASE_URL         = "postgres://${local.database.runtime}@${local.data_database_address}"
+  api_environment = merge(
+    {
+      # Who may use which tenant is in the control database. Tenant data is in the data database, or in a dedicated tenant database.
+      CONTROL_DATABASE_URL = "${local.runtime_database_prefix}/${local.database.control_database}?sslmode=disable"
+      DATABASE_URL         = "postgres://${local.database.runtime}@${local.data_database_address}"
 
-    DATABASE_PASSWORD = random_password.database["runtime"].result
-    ENTRA_TENANT_ID   = local.tenant_id
-    ENTRA_CLIENT_ID   = local.client_id
-    HOST              = "0.0.0.0"
-    PORT              = tostring(local.api_port)
-  }
+      DATABASE_PASSWORD    = random_password.database["runtime"].result
+      OIDC_ISSUER          = var.oidc_issuer
+      OIDC_AUDIENCE        = var.oidc_audience
+      OIDC_CLIENT_ID       = var.oidc_client_id
+      OIDC_SCOPES          = join(" ", var.oidc_scopes)
+      ACCESS_APPROVAL_MODE = var.access_approval_mode
+      HOST                 = "0.0.0.0"
+      PORT                 = tostring(local.api_port)
+    },
+    var.oidc_cli_client_id != null ? { OIDC_CLI_CLIENT_ID = var.oidc_cli_client_id } : {},
+    var.oidc_subject_claim != null ? { OIDC_SUBJECT_CLAIM = var.oidc_subject_claim } : {},
+    var.bootstrap_admin_email != null ? { BOOTSTRAP_ADMIN_EMAIL = var.bootstrap_admin_email } : {},
+    var.bootstrap_admin_subject != null ? { BOOTSTRAP_ADMIN_SUBJECT = var.bootstrap_admin_subject } : {},
+  )
 
   setup_environment = merge(local.api_environment, {
     DATABASE_SETUP_CONFIG = jsonencode({

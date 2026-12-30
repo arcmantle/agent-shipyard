@@ -24,8 +24,14 @@ public class ProductionHostTests
 		await Assert.That(ready.StatusCode).IsEqualTo(HttpStatusCode.OK);
 		await Assert.That(site.StatusCode).IsEqualTo(HttpStatusCode.OK);
 		await Assert.That(site.Content.Headers.ContentType!.MediaType).IsEqualTo("text/html");
-		await Assert.That(discovery.RootElement.GetProperty("auth").GetProperty("provider").GetString()).IsEqualTo("entra");
-		await Assert.That(discovery.RootElement.GetProperty("auth").GetProperty("clientId").GetString()).IsEqualTo(TestIds.ClientId);
+		var auth = discovery.RootElement.GetProperty("auth");
+		await Assert.That(auth.GetProperty("provider").GetString()).IsEqualTo("oidc");
+		await Assert.That(auth.GetProperty("issuer").GetString()).IsEqualTo(TestIds.Issuer);
+		await Assert.That(auth.GetProperty("clientId").GetString()).IsEqualTo(TestIds.ClientId);
+		await Assert.That(auth.GetProperty("audience").GetString()).IsEqualTo(TestIds.Audience);
+		await Assert.That(auth.TryGetProperty("cliClientId", out _)).IsFalse();
+		await Assert.That(auth.GetProperty("scopes").EnumerateArray().Select(scope => scope.GetString()!).ToArray())
+			.IsEquivalentTo(["openid", "profile", "email"]);
 	}
 
 	[Test]

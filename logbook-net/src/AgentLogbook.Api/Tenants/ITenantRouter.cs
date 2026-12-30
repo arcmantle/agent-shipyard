@@ -36,12 +36,13 @@ internal enum TenantPath
 internal sealed record TenantRoute(string Key, ApiIdentity? Identity, Func<CancellationToken, ValueTask<bool>>? IsStillAllowed = null);
 
 /// <summary>A request that gets no tenant. No endpoint runs.</summary>
-internal sealed record TenantRejection(int StatusCode, string Message);
+internal sealed record TenantRejection(int StatusCode, string Message, string? ApprovalStatus = null);
 
 /// <summary>A route, a rejection, or neither: a request without a route has no tenant data.</summary>
 internal readonly record struct TenantDecision(TenantRoute? Route, TenantRejection? Rejection)
 {
 	public static TenantDecision To(TenantRoute route) => new(route, null);
 
-	public static TenantDecision Reject(int statusCode, string message) => new(null, new TenantRejection(statusCode, message));
+	public static TenantDecision Reject(int statusCode, string message, string? approvalStatus = null) =>
+		new(null, new TenantRejection(statusCode, message, approvalStatus));
 }

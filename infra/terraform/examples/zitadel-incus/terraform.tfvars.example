@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars and replace each <placeholder>. Git ignores terraform.tfvars.
+incus_address = "https://<incus host>:8443"
+public_domain = "auth.<example.com>"
+
+# Free static IPv4 address on incusbr0 outside its DHCP range.
+ipv4_address = "<address>"
+
+# Existing shared PostgreSQL 16 server on the same Incus network (for example module.postgres outputs).
+database_host           = "<postgres address>"
+database_admin_password = "<postgres admin password>"
+
+# Optional overrides:
+# database_port           = 5432
+# database_name           = "zitadel"
+# database_username       = "zitadel"
+# database_admin_username = "postgres"
+# default_org_name        = "Default"
+# initial_admin_username  = "zitadel-admin"
+
+# First run only. Set the token in the environment: export TF_VAR_incus_token=<token>
+# accept_remote_certificate = true

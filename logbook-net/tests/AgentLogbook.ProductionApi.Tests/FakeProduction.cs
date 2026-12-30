@@ -114,7 +114,13 @@ internal sealed class FakeDeployment
 	/// <summary>The role that the fake control database gives every user in the one tenant.</summary>
 	public TenantRole Role { get; set; } = TenantRole.Admin;
 
-	/// <summary>The object IDs that signed in through the fake control database.</summary>
+	/// <summary>Whether the fake control database marks the signed-in user as an Instance admin.</summary>
+	public bool IsInstanceAdmin { get; set; }
+
+	/// <summary>The sign-in identities that reached the fake control database.</summary>
+	public ConcurrentQueue<SignInIdentity> SignedInIdentities { get; } = new();
+
+	/// <summary>The subjects that signed in through the fake control database.</summary>
 	public ConcurrentQueue<string> SignedInObjectIds { get; } = new();
 
 	/// <summary>The client that calls Asana. Null uses the real one, which no test with an Asana token may do.</summary>
@@ -129,11 +135,16 @@ internal sealed class FakeDeployment
 		{
 			["SignInAsync"] = args =>
 			{
-				var objectId = ((SignInIdentity)args[0]!).ObjectId;
-				SignedInObjectIds.Enqueue(objectId);
-				return Task.FromResult(new SignInResult(new ControlUser(userId, objectId, null, null, null), tenant));
+				var identity = (SignInIdentity)args[0]!;
+				SignedInIdentities.Enqueue(identity);
+				SignedInObjectIds.Enqueue(identity.Subject);
+				return Task.FromResult(new SignInResult(
+					new ControlUser(userId, identity.Issuer, identity.Subject, identity.DisplayName, identity.Email, identity.Upn, IsInstanceAdmin),
+					tenant));
 			},
 			["ResolveAccessAsync"] = _ => Task.FromResult<TenantAccess?>(new TenantAccess(tenant, Role)),
+			["ListTenantsForUserAsync"] = _ => Task.FromResult<IReadOnlyList<TenantAccess>>([new TenantAccess(tenant, Role)]),
+			["ListTenantsAsync"] = _ => Task.FromResult<IReadOnlyList<ControlTenant>>([tenant]),
 		});
 	}
 
@@ -144,8 +155,10 @@ internal sealed class FakeDeployment
 			["DATABASE_URL"] = "postgres://runtime@127.0.0.1:1/agent_logbook_data?sslmode=verify-full",
 			["CONTROL_DATABASE_URL"] = "postgres://runtime@127.0.0.1:1/agent_logbook_control?sslmode=verify-full",
 			["DATABASE_MANAGED_IDENTITY_CLIENT_ID"] = ClientIdOfRuntime,
-			["ENTRA_TENANT_ID"] = TestIds.TenantId,
-			["ENTRA_CLIENT_ID"] = TestIds.ClientId,
+			["OIDC_ISSUER"] = TestIds.Issuer,
+			["OIDC_AUDIENCE"] = TestIds.Audience,
+			["OIDC_CLIENT_ID"] = TestIds.ClientId,
+			["OIDC_SCOPES"] = TestIds.Scopes,
 			["HOST"] = "127.0.0.1",
 			["PORT"] = "0",
 		};

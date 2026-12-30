@@ -1,4 +1,3 @@
-import type { IPublicClientApplication } from "@azure/msal-browser";
 import {
 	DEFAULT_DARK_TOKENS,
 	applyTheme,
@@ -16,35 +15,52 @@ import type { ThemeImageCropper } from "../components/theme-studio/image-cropper
 import type { ProjectGroupRecord, ProjectSummary, SiteConfig } from "../models.js";
 import { AgentLogbookStore } from "./agent-logbook-store.js";
 import { authenticatedImageCache, clearAuthenticatedImageCache } from "./authenticated-image.js";
-import { startHostedSession } from "./hosted-session.js";
+import { startHostedSession, type OidcUser, type OidcUserManager } from "./hosted-session.js";
 
-const TENANT = "11111111-1111-4111-8111-111111111111";
-const CLIENT = "22222222-2222-4222-8222-222222222222";
+const ISSUER = "https://auth.example.com";
+const CLIENT = "312345678901234567";
 const ORIGIN = window.location.origin;
 
 const mounted: HTMLElement[] = [];
 const originalFetch = window.fetch;
 const originalEventSource = window.EventSource;
 
-function createFakeMsalClient(token: string): IPublicClientApplication {
-	const account = { username: "ada@example.com", name: "Ada", homeAccountId: "ada" };
+function createFakeOidcClient(token: string): OidcUserManager {
+	const user: OidcUser = {
+		access_token: token,
+		expired: false,
+		state: undefined,
+		profile: {
+			sub: "sub-ada",
+			iss: ISSUER,
+			aud: CLIENT,
+			exp: Math.floor(Date.now() / 1000) + 3600,
+			iat: Math.floor(Date.now() / 1000),
+			preferred_username: "ada@example.com",
+			name: "Ada"
+		}
+	};
 	return {
-		initialize: vi.fn(async () => {}),
-		handleRedirectPromise: vi.fn(async () => null),
-		getAllAccounts: vi.fn(() => [account]),
-		setActiveAccount: vi.fn(),
-		loginRedirect: vi.fn(async () => {}),
-		logoutRedirect: vi.fn(async () => {}),
-		acquireTokenRedirect: vi.fn(async () => {}),
-		acquireTokenSilent: vi.fn(async () => ({ accessToken: token }))
-	} as unknown as IPublicClientApplication;
+		getUser: vi.fn(async () => user),
+		signinRedirect: vi.fn(async () => {}),
+		signinCallback: vi.fn(async () => user),
+		signinSilent: vi.fn(async () => user),
+		signoutRedirect: vi.fn(async () => {})
+	};
 }
 
 async function activateHostedSession(token: string, imageRequests: Array<{ url: string; auth: string | null }>) {
 	window.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(String(input), ORIGIN);
 		if (url.pathname === "/.well-known/agent-logbook") {
-			return Response.json({ auth: { provider: "entra", tenantId: TENANT, clientId: CLIENT } });
+			return Response.json({
+				auth: {
+					provider: "oidc",
+					issuer: ISSUER,
+					clientId: CLIENT,
+					scopes: ["openid", "profile", "email"]
+				}
+			});
 		}
 		if (url.pathname.startsWith("/api/project-groups/") || url.pathname.startsWith("/api/themes/backgrounds/")) {
 			imageRequests.push({
@@ -58,7 +74,7 @@ async function activateHostedSession(token: string, imageRequests: Array<{ url: 
 
 	return await startHostedSession({
 		win: window,
-		createClient: () => createFakeMsalClient(token)
+		createClient: () => createFakeOidcClient(token)
 	});
 }
 
@@ -272,7 +288,7 @@ describe("Authenticated image rendering across components", () => {
 		localTab.remove();
 		localCropper.remove();
 
-		// Hosted Entra mode fetches with Bearer auth, renders blob: URLs, and revokes on unmount.
+		// Hosted OIDC mode fetches with Bearer auth, renders blob: URLs, and revokes on unmount.
 		const imageRequests: Array<{ url: string; auth: string | null }> = [];
 		await activateHostedSession("token-hosted-studio", imageRequests);
 

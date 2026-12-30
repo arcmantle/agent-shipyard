@@ -98,7 +98,7 @@ public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICrede
 
 		// The secrets come first: a failure then leaves the choice as it was, and an entry without a file row is only unused.
 		var file = await ReadAsync(cancellationToken);
-		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.EntraRefresh), SavedLoginJson.Default.Secrets), cancellationToken);
+		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.OidcRefresh), SavedLoginJson.Default.Secrets), cancellationToken);
 
 		var row = new StoredLogin(login.Name, login.ServiceUrl, login.TenantId, login.UserId, login.DisplayName, login.ExpiresAt);
 		var index = file.Logins.FindIndex(existing => existing.Name == login.Name);
@@ -130,7 +130,7 @@ public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICrede
 			return;
 		}
 
-		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.EntraRefresh), SavedLoginJson.Default.Secrets), cancellationToken);
+		await credentials.SetAsync(CredentialService, Account(login.Name), JsonSerializer.Serialize(new Secrets(login.AccessToken, login.OidcRefresh), SavedLoginJson.Default.Secrets), cancellationToken);
 		file.Logins[index] = file.Logins[index] with { ExpiresAt = login.ExpiresAt };
 		Write(file);
 	}
@@ -191,7 +191,7 @@ public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICrede
 		}
 
 		return secrets is { AccessToken.Length: > 0 }
-			? new RemoteSavedLogin(login.Name, login.ServiceUrl, login.TenantId, login.UserId, login.DisplayName, secrets.AccessToken, login.ExpiresAt, secrets.EntraRefresh)
+			? new RemoteSavedLogin(login.Name, login.ServiceUrl, login.TenantId, login.UserId, login.DisplayName, secrets.AccessToken, login.ExpiresAt, secrets.OidcRefresh)
 			: throw MissingSecrets(login);
 	}
 
@@ -258,7 +258,7 @@ public sealed partial class SavedLoginStore(ShipyardLogbookFolder folder, ICrede
 		public SavedLoginView ToView() => new(Name, SavedLoginView.RemoteKind, ServiceUrl, TenantId, UserId, DisplayName, ExpiresAt);
 	}
 
-	private sealed record Secrets(string AccessToken, EntraRefreshState? EntraRefresh);
+	private sealed record Secrets(string AccessToken, OidcRefreshState? OidcRefresh);
 
 	/// <summary>The generated JSON metadata of the saved logins file and of the secrets in the credential store.</summary>
 	[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, WriteIndented = true)]

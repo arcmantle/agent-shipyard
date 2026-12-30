@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Prefix for the instance names and the app registration name."
+  description = "Prefix for the instance names."
   type        = string
   default     = "logbook"
 
@@ -123,37 +123,100 @@ variable "database_admin_password" {
   sensitive = true
 }
 
-variable "existing_entra_client_id" {
-  description = "Use this existing app registration instead of creating one. The module then manages its app roles, role assignments, and SPA redirect URIs."
+variable "oidc_issuer" {
+  description = "HTTPS OIDC issuer URL (for example https://auth.example.com or https://login.microsoftonline.com/<tenant-id>/v2.0)."
   type        = string
-  default     = null
-}
-
-variable "manage_existing_redirect_uris" {
-  description = "Add the SPA redirect URI to an existing app registration. Set false before the first apply when another Terraform state manages its SPA redirect URIs."
-  type        = bool
-  default     = true
-}
-
-variable "grant_admin_consent" {
-  description = "Grant tenant-wide admin consent for sign-in. It needs the Global Administrator role. Null grants it for a new app registration only."
-  type        = bool
-  default     = null
-}
-
-variable "user_roles" {
-  description = "Entra user or group object IDs mapped to a Logbook app role: reader, writer, or admin. An assignment lets the user sign in. Only admin (the instance admin) changes what the API allows: tenant roles are in the control database. Groups need Entra ID P1."
-  type        = map(string)
-  default     = {}
 
   validation {
-    condition     = alltrue([for role in values(var.user_roles) : contains(["reader", "writer", "admin"], role)])
-    error_message = "Each role must be reader, writer, or admin."
+    condition     = can(regex("^https://[^\\s?#]+$", var.oidc_issuer))
+    error_message = "Give an HTTPS OIDC issuer URL without whitespace, query string, or fragment."
   }
 }
 
-variable "assignment_required" {
-  description = "Allow only users with a role assignment to sign in."
-  type        = bool
-  default     = true
+variable "oidc_client_id" {
+  description = "OIDC client ID advertised for hosted web sign-in (and CLI sign-in when oidc_cli_client_id is not set)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^\\S+$", var.oidc_client_id))
+    error_message = "Give a non-empty OIDC client ID without whitespace."
+  }
+}
+
+variable "oidc_cli_client_id" {
+  description = "Optional separate OIDC client ID advertised for CLI sign-in. Falls back to oidc_client_id when null."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_cli_client_id == null || can(regex("^\\S+$", var.oidc_cli_client_id))
+    error_message = "Give a non-empty OIDC CLI client ID without whitespace, or null."
+  }
+}
+
+variable "oidc_audience" {
+  description = "Expected JWT audience (aud) validated by the production API."
+  type        = string
+
+  validation {
+    condition     = can(regex("^\\S+$", var.oidc_audience))
+    error_message = "Give a non-empty OIDC audience without whitespace."
+  }
+}
+
+variable "oidc_scopes" {
+  description = "OIDC scopes advertised in /.well-known/agent-logbook and passed to the API as space-separated OIDC_SCOPES."
+  type        = list(string)
+  default     = ["openid", "profile", "email", "offline_access"]
+  nullable    = false
+
+  validation {
+    condition     = length(var.oidc_scopes) > 0 && alltrue([for scope in var.oidc_scopes : can(regex("^\\S+$", scope))])
+    error_message = "Give at least one non-empty OIDC scope without whitespace."
+  }
+}
+
+variable "oidc_subject_claim" {
+  description = "Optional JWT claim name used as the external subject identity. Defaults to sub in the API; set to \"oid\" for Entra ID v2."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_subject_claim == null || can(regex("^\\S+$", var.oidc_subject_claim))
+    error_message = "Give a non-empty JWT claim name without whitespace, or null."
+  }
+}
+
+variable "access_approval_mode" {
+  description = "Whether first-time authenticated users require Instance admin approval (\"required\") or auto-approve (\"auto\")."
+  type        = string
+  default     = "required"
+  nullable    = false
+
+  validation {
+    condition     = contains(["required", "auto"], var.access_approval_mode)
+    error_message = "access_approval_mode must be \"required\" or \"auto\"."
+  }
+}
+
+variable "bootstrap_admin_email" {
+  description = "Optional verified email address seeded as an Instance admin and auto-approved on sign-in."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.bootstrap_admin_email == null || can(regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", var.bootstrap_admin_email))
+    error_message = "Give a valid email address without whitespace, or null."
+  }
+}
+
+variable "bootstrap_admin_subject" {
+  description = "Optional external subject identity (sub or configured oidc_subject_claim) seeded as an Instance admin and auto-approved on sign-in."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.bootstrap_admin_subject == null || can(regex("^\\S+$", var.bootstrap_admin_subject))
+    error_message = "Give a non-empty external subject identity without whitespace, or null."
+  }
 }

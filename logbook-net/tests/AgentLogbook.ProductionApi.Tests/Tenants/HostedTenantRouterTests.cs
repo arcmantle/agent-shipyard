@@ -79,11 +79,11 @@ public class HostedTenantRouterTests
 		await using var api = await HostedApi.StartAsync();
 		var ada = api.User(1);
 		var bob = api.User(2);
-		var operatorUser = api.User(3, roles: ["Logbook.Admin"]);
+		var operatorUser = await api.InstanceAdminAsync(3);
 		var team = await api.SharedTenantAsync("team", ada);
 		await api.AddMemberAsync(team, bob, TenantRole.Reader);
 		var bobId = (await bob.ListProjectsAsync(tenant: "team")).Status == HttpStatusCode.OK
-			? (await api.Control.ListUsersAsync()).Single(user => user.ObjectId == bob.ObjectId).Id
+			? (await api.Control.ListUsersAsync()).Single(user => user.Subject == bob.ObjectId).Id
 			: Guid.Empty;
 
 		await api.Control.SetMemberRoleAsync(team.Id, bobId, TenantRole.Writer);
@@ -118,8 +118,8 @@ public class HostedTenantRouterTests
 		await Assert.That(byContradictedEmail.Status).IsEqualTo(HttpStatusCode.Forbidden);
 		await Assert.That(byVerifiedEmail.Error).IsNull();
 		var users = await api.Control.ListUsersAsync();
-		await Assert.That(users.Single(u => u.ObjectId == "00000000-0000-4000-8000-000000000003").Email).IsNull();
-		await Assert.That(users.Single(u => u.ObjectId == "00000000-0000-4000-8000-000000000006").Email).IsEqualTo("grace@mail.example");
+		await Assert.That(users.Single(u => u.Subject == "00000000-0000-4000-8000-000000000003").Email).IsNull();
+		await Assert.That(users.Single(u => u.Subject == "00000000-0000-4000-8000-000000000006").Email).IsEqualTo("grace@mail.example");
 	}
 
 	[Test]
@@ -139,7 +139,7 @@ public class HostedTenantRouterTests
 			("unknown slug", "nobody"), ("unknown ID", Guid.NewGuid().ToString("D")), ("blank", " "),
 			("personal tenant of another user", foreignPersonal.DataTenantId), ("its slug", foreignPersonal.Slug),
 			("tenant without a membership", foreign.Slug), ("archived", archived.Slug), ("archived ID", archived.DataTenantId),
-			("Entra tenant of the old single-tenant data", TestIds.TenantId),
+			("Entra tenant of the old single-tenant data", TestIds.EntraTenantId),
 		})
 		{
 			var answer = await ada.CreateProjectAsync("ghost", tenant);
@@ -309,7 +309,7 @@ public class HostedTenantRouterTests
 		var seenByBob = await bobEvents.NextAsync();
 		await Assert.That((await grace.CreateProjectAsync("beta", tenant: "other")).Error).IsNull();
 		var seenByGrace = await graceEvents.NextAsync();
-		var bobId = (await api.Control.ListUsersAsync()).Single(user => user.ObjectId == bob.ObjectId).Id;
+		var bobId = (await api.Control.ListUsersAsync()).Single(user => user.Subject == bob.ObjectId).Id;
 		await api.Control.RemoveMemberAsync(team.Id, bobId);
 		await Assert.That((await ada.CreateProjectAsync("gamma", tenant: "team")).Error).IsNull();
 		var afterRemoval = await bobEvents.NextAsync();
@@ -437,6 +437,135 @@ public class HostedTenantRouterTests
 			await Assert.That(emptyDoc.RootElement.GetProperty("tenants").GetArrayLength()).IsEqualTo(0);
 			await Assert.That(emptyDoc.RootElement.GetProperty("currentTenantId").GetString()).IsEqualTo(string.Empty);
 		}
+	}
+
+	[Test]
+	public async Task Pending_and_denied_users_receive_structured_403_on_tenant_routes_and_can_use_self_service_access_request_endpoints()
+	{
+		await using var api = await HostedApi.StartAsync(
+			("ACCESS_APPROVAL_MODE", "required"),
+			("BOOTSTRAP_ADMIN_EMAIL", "admin@corp.example"));
+		var admin = api.User(1, email: "admin@corp.example", emailVerified: true);
+		var pending = api.User(2, email: "newcomer@corp.example", emailVerified: true);
+		var denied = api.User(3, email: "blocked@corp.example", emailVerified: true);
+		var preassigned = api.User(4, email: "invited@corp.example", emailVerified: true);
+
+		// Bootstrap Instance admin auto-approves on first sign-in and creates a shared tenant with a pre-assignment.
+		await Assert.That((await admin.CreateProjectAsync("admin-project")).Error).IsNull();
+		var team = await api.SharedTenantAsync("team", admin);
+		await api.Control.AddMemberAsync(team.Id, new MemberSelector(MemberKey.EmailOrUpn, "invited@corp.example"), TenantRole.Writer);
+
+		// Pre-assigned verified-email user auto-approves and receives their Personal tenant immediately.
+		await Assert.That((await preassigned.CreateProjectAsync("invited-project")).Error).IsNull();
+		await Assert.That((await api.PersonalTenantAsync(preassigned)).Kind).IsEqualTo(TenantKind.Personal);
+
+		// Pending user is blocked from all tenant RPC and data routes with structured HTTP 403 and gets no Personal tenant.
+		foreach (var answer in new[]
+		{
+			await pending.CreateProjectAsync("ghost"),
+			await pending.ListProjectsAsync(),
+			await pending.RpcAsync(HostedTenantRpc.ListAccessibleMethod),
+			await pending.SendAsync(HttpMethod.Get, "/api/tenants"),
+			await pending.SendAsync(HttpMethod.Get, "/site-config.json"),
+			await pending.SendAsync(HttpMethod.Get, "/events"),
+			await pending.SendAsync(HttpMethod.Get, "/api/projects"),
+		})
+		{
+			await Assert.That(answer.Status).IsEqualTo(HttpStatusCode.Forbidden).Because(answer.Body);
+			using var doc = JsonDocument.Parse(answer.Body);
+			await Assert.That(doc.RootElement.GetProperty("code").GetString()).IsEqualTo("access_pending");
+			await Assert.That(doc.RootElement.GetProperty("approvalStatus").GetString()).IsEqualTo("pending");
+			await Assert.That(doc.RootElement.GetProperty("error").GetString()).IsNotEmpty();
+		}
+
+		// Pending user can read their status and submit/update their optional request note without creating a Personal tenant.
+		var initialStatus = await pending.SendAsync(HttpMethod.Get, "/api/access-request");
+		await Assert.That(initialStatus.Status).IsEqualTo(HttpStatusCode.OK).Because(initialStatus.Body);
+		using (var doc = JsonDocument.Parse(initialStatus.Body))
+		{
+			await Assert.That(doc.RootElement.GetProperty("approvalStatus").GetString()).IsEqualTo("pending");
+			await Assert.That(doc.RootElement.GetProperty("email").GetString()).IsEqualTo("newcomer@corp.example");
+			await Assert.That(doc.RootElement.GetProperty("requestNote").ValueKind).IsEqualTo(JsonValueKind.Null);
+		}
+
+		var updatedNote = await pending.SendAsync(
+			HttpMethod.Post, "/api/access-request/note", content: HostedUser.Json("""{"requestNote":"Need access for Q1 planning"}"""));
+		await Assert.That(updatedNote.Status).IsEqualTo(HttpStatusCode.OK).Because(updatedNote.Body);
+		using (var doc = JsonDocument.Parse(updatedNote.Body))
+		{
+			await Assert.That(doc.RootElement.GetProperty("approvalStatus").GetString()).IsEqualTo("pending");
+			await Assert.That(doc.RootElement.GetProperty("requestNote").GetString()).IsEqualTo("Need access for Q1 planning");
+		}
+
+		// Self-service RPC methods also work for Pending users without a tenant header, while explicit tenant headers stay 403.
+		var pendingRpcStatus = await pending.RpcAsync(HostedTenantRpc.GetAccessRequestStatusMethod);
+		await Assert.That(pendingRpcStatus.Status).IsEqualTo(HttpStatusCode.OK).Because(pendingRpcStatus.Body);
+		await Assert.That(pendingRpcStatus.Error).IsNull();
+		using (var doc = JsonDocument.Parse(pendingRpcStatus.Body))
+		{
+			await Assert.That(doc.RootElement.GetProperty("result").GetProperty("approvalStatus").GetString()).IsEqualTo("pending");
+			await Assert.That(doc.RootElement.GetProperty("result").GetProperty("requestNote").GetString()).IsEqualTo("Need access for Q1 planning");
+		}
+
+		var pendingRpcNote = await pending.RpcAsync(HostedTenantRpc.UpdateAccessRequestNoteMethod, """{"requestNote":"Updated via RPC"}""");
+		await Assert.That(pendingRpcNote.Status).IsEqualTo(HttpStatusCode.OK).Because(pendingRpcNote.Body);
+		await Assert.That(pendingRpcNote.Error).IsNull();
+		using (var doc = JsonDocument.Parse(pendingRpcNote.Body))
+		{
+			await Assert.That(doc.RootElement.GetProperty("result").GetProperty("requestNote").GetString()).IsEqualTo("Updated via RPC");
+		}
+
+		await Assert.That((await pending.RpcAsync(HostedTenantRpc.GetAccessRequestStatusMethod, tenant: "team")).Status)
+			.IsEqualTo(HttpStatusCode.Forbidden);
+
+		// Denied user is recorded once, gets structured 403 on tenant routes, and cannot update note or submit duplicate requests.
+		await Assert.That((await denied.SendAsync(HttpMethod.Get, "/api/access-request")).Status).IsEqualTo(HttpStatusCode.OK);
+		var deniedUser = (await api.Control.ListUsersAsync()).Single(u => u.Subject == denied.ObjectId);
+		await api.Control.DenyUserAsync(deniedUser.Id);
+
+		foreach (var answer in new[]
+		{
+			await denied.CreateProjectAsync("ghost"),
+			await denied.ListProjectsAsync(),
+			await denied.RpcAsync(HostedTenantRpc.ListAccessibleMethod),
+			await denied.SendAsync(HttpMethod.Get, "/api/tenants"),
+			await denied.SendAsync(HttpMethod.Get, "/site-config.json"),
+		})
+		{
+			await Assert.That(answer.Status).IsEqualTo(HttpStatusCode.Forbidden).Because(answer.Body);
+			using var doc = JsonDocument.Parse(answer.Body);
+			await Assert.That(doc.RootElement.GetProperty("code").GetString()).IsEqualTo("access_denied");
+			await Assert.That(doc.RootElement.GetProperty("approvalStatus").GetString()).IsEqualTo("denied");
+		}
+
+		var deniedStatus = await denied.SendAsync(HttpMethod.Get, "/api/access-request");
+		await Assert.That(deniedStatus.Status).IsEqualTo(HttpStatusCode.OK);
+		using (var doc = JsonDocument.Parse(deniedStatus.Body))
+		{
+			await Assert.That(doc.RootElement.GetProperty("approvalStatus").GetString()).IsEqualTo("denied");
+		}
+
+		var deniedRpcStatus = await denied.RpcAsync(HostedTenantRpc.GetAccessRequestStatusMethod);
+		await Assert.That(deniedRpcStatus.Status).IsEqualTo(HttpStatusCode.OK).Because(deniedRpcStatus.Body);
+		await Assert.That(deniedRpcStatus.Error).IsNull();
+		using (var doc = JsonDocument.Parse(deniedRpcStatus.Body))
+		{
+			await Assert.That(doc.RootElement.GetProperty("result").GetProperty("approvalStatus").GetString()).IsEqualTo("denied");
+		}
+
+		var deniedRpcNote = await denied.RpcAsync(HostedTenantRpc.UpdateAccessRequestNoteMethod, """{"requestNote":"Retry via RPC"}""");
+		await Assert.That(deniedRpcNote.Error).Contains("pending");
+
+		var deniedNoteAttempt = await denied.SendAsync(
+			HttpMethod.Post, "/api/access-request/note", content: HostedUser.Json("""{"requestNote":"Retry request"}"""));
+		await Assert.That(deniedNoteAttempt.Status).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+
+		// Neither Pending nor Denied users received a Personal tenant or wrote any data-database rows.
+		var pendingUser = (await api.Control.ListUsersAsync()).Single(u => u.Subject == pending.ObjectId);
+		await Assert.That(await api.Control.ListTenantsForUserAsync(pendingUser.Id)).IsEmpty();
+		await Assert.That(await api.Control.ListTenantsForUserAsync(deniedUser.Id)).IsEmpty();
+		await Assert.That((await api.Control.ListUsersAsync()).Count(u => u.Subject == denied.ObjectId)).IsEqualTo(1);
+		await Assert.That(await ScalarAsync(api.Deployment.Admin, "SELECT count(*) FROM entities WHERE title = 'ghost'")).IsEqualTo("0");
 	}
 
 	private static string ProjectIdOf(Answer created)

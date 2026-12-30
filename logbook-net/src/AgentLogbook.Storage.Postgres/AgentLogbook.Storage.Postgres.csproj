@@ -23,6 +23,7 @@
     <EmbeddedResource Include="Schema/009-nested-project-groups.sql" LogicalName="AgentLogbook.Storage.Postgres.Schema.009-nested-project-groups.sql" />
     <EmbeddedResource Include="ControlDatabase/control-baseline.sql" LogicalName="AgentLogbook.Storage.Postgres.ControlDatabase.control-baseline.sql" />
     <EmbeddedResource Include="ControlDatabase/002-short-personal-slugs.sql" LogicalName="AgentLogbook.Storage.Postgres.ControlDatabase.002-short-personal-slugs.sql" />
+    <EmbeddedResource Include="ControlDatabase/003-oidc-identity-and-approval.sql" LogicalName="AgentLogbook.Storage.Postgres.ControlDatabase.003-oidc-identity-and-approval.sql" />
     <InternalsVisibleTo Include="AgentLogbook.Storage.Postgres.Tests" />
     <InternalsVisibleTo Include="AgentLogbook.ProductionApi.Tests" />
   </ItemGroup>

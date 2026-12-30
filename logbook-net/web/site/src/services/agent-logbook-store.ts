@@ -799,6 +799,8 @@ export class AgentLogbookStore {
 	public tenantNotice = signal<string | null>(null);
 	/** Set when the host refuses the personal tenant too, so the site cannot open. */
 	public tenantBlocked = signal<string | null>(null);
+	/** Set when the signed-in user is waiting for approval or was denied access. */
+	public accessApproval = signal<{ status: "pending" | "denied"; message: string } | null>(null);
 	/** The active local Dev user name (null when using the default OS user or in hosted Entra mode). */
 	public activeDevUser = signal<string | null>(getLocalDevUser());
 	/** A tenant that the user lost and that is still selected. The tenant list no longer names it. */
@@ -819,7 +821,7 @@ export class AgentLogbookStore {
 		const tenants = new Map(this.tenantById.get());
 		const selectedTenant = this.selectedTenant.get();
 		// A hosted site lists only the tenants that the host authorizes.
-		if (!this.accessibleTenants.get() && !this.tenantBlocked.get() && selectedTenant && !tenants.has(selectedTenant)) {
+		if (!this.accessibleTenants.get() && !this.tenantBlocked.get() && !this.accessApproval.get() && selectedTenant && !tenants.has(selectedTenant)) {
 			tenants.set(selectedTenant, {
 				displayName: this.formatTenantDisplayName(selectedTenant),
 				id: selectedTenant
@@ -2597,6 +2599,7 @@ export class AgentLogbookStore {
 		this.stopLiveUpdates();
 		this.errorMessage.set(null);
 		this.tenantBlocked.set(null);
+		this.accessApproval.set(null);
 		this.tenantNotice.set(null);
 		this.lostTenant.set(null);
 		this.accessibleTenants.set(null);
@@ -2620,6 +2623,10 @@ export class AgentLogbookStore {
 		try {
 			const resolution = await resolveHostedTenant(this.tenantApi, readStoredTenant());
 			if (generation !== this.devUserSwitchGeneration) {
+				return;
+			}
+			if (resolution.kind === "approval") {
+				this.blockForApproval(resolution.status, resolution.message);
 				return;
 			}
 			if (resolution.kind === "blocked") {
@@ -3598,6 +3605,10 @@ export class AgentLogbookStore {
 			if (devUserGen !== this.devUserSwitchGeneration) {
 				return;
 			}
+			if (resolution.kind === "approval") {
+				this.blockForApproval(resolution.status, resolution.message);
+				return;
+			}
 			if (resolution.kind === "blocked") {
 				this.blockTenants();
 				return;
@@ -3654,6 +3665,7 @@ export class AgentLogbookStore {
 	protected applyAccessibleTenants(access: AccessibleTenants) {
 		const lost = this.lostTenant.get();
 		if (lost && access.tenants.some((tenant) => tenant.id === lost.id)) this.lostTenant.set(null);
+		this.accessApproval.set(null);
 		this.accessibleTenants.set(access);
 		this.config.set({
 			availableTenants: access.tenants.map(({ id, displayName }) => ({ id, displayName })),
@@ -3702,12 +3714,24 @@ export class AgentLogbookStore {
 
 	protected blockTenants() {
 		this.stopLiveUpdates();
+		this.accessApproval.set(null);
 		this.tenantBlocked.set(NO_ACCESSIBLE_TENANTS_MESSAGE);
 		this.accessibleTenants.set(null);
 		this.config.set(null);
 		this.selectedTenant.set(null);
 		this.selectedProjectId.set(null);
 		this.syncLabel.set("no access");
+	}
+
+	protected blockForApproval(status: "pending" | "denied", message: string) {
+		this.stopLiveUpdates();
+		this.tenantBlocked.set(null);
+		this.accessApproval.set({ status, message });
+		this.accessibleTenants.set(null);
+		this.config.set(null);
+		this.selectedTenant.set(null);
+		this.selectedProjectId.set(null);
+		this.syncLabel.set(status === "pending" ? "pending approval" : "access denied");
 	}
 
 	/** Reads the tenants again. When the selected tenant is no longer available, an available active tenant replaces it. */
@@ -3720,6 +3744,10 @@ export class AgentLogbookStore {
 		const resolution = await resolveHostedTenant(this.tenantApi, selected);
 		// A tenant or Dev user switch during the request makes this answer stale.
 		if (selected !== this.selectedTenant.get() || devUserGen !== this.devUserSwitchGeneration) {
+			return;
+		}
+		if (resolution.kind === "approval") {
+			this.blockForApproval(resolution.status, resolution.message);
 			return;
 		}
 		if (resolution.kind === "blocked") {
@@ -5127,7 +5155,7 @@ export class AgentLogbookStore {
 
 	protected async navigateToRoute(route: ViewerRoute) {
 		// A blocked site has no tenant to read from.
-		if (this.tenantBlocked.get()) return;
+		if (this.tenantBlocked.get() || this.accessApproval.get()) return;
 		const generation = ++this.browserNavigationGeneration;
 		const access = this.accessibleTenants.get();
 		if (access) {
@@ -5138,6 +5166,10 @@ export class AgentLogbookStore {
 			} else {
 				const resolution = await resolveHostedTenant(this.tenantApi, requested);
 				if (generation !== this.browserNavigationGeneration) return;
+				if (resolution.kind === "approval") {
+					this.blockForApproval(resolution.status, resolution.message);
+					return;
+				}
 				if (resolution.kind === "blocked") {
 					this.blockTenants();
 					return;

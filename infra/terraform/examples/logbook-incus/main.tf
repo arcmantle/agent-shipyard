@@ -4,10 +4,6 @@ terraform {
   # The state holds the generated database passwords. Keep it private, for example in an encrypted backend.
 
   required_providers {
-    azuread = {
-      source  = "hashicorp/azuread"
-      version = "~> 3.0"
-    }
     incus = {
       source  = "lxc/incus"
       version = "~> 1.2"
@@ -17,11 +13,6 @@ terraform {
       version = "~> 3.0"
     }
   }
-}
-
-# The explicit tenant stops an apply from creating the app registration in another tenant of your az login.
-provider "azuread" {
-  tenant_id = var.entra_tenant_id
 }
 
 provider "incus" {
@@ -49,11 +40,6 @@ provider "incus" {
     protocol = "oci"
     public   = true
   }
-}
-
-variable "entra_tenant_id" {
-  description = "Your Entra ID tenant. A free tenant is enough."
-  type        = string
 }
 
 variable "incus_address" {
@@ -130,28 +116,55 @@ variable "snapshot_expiry" {
   default = "2w"
 }
 
-variable "existing_entra_client_id" {
-  description = "Use an existing app registration, for example the one of an earlier deployment. Import its app roles first."
+variable "oidc_issuer" {
+  description = "HTTPS OIDC issuer URL (for example module.zitadel.issuer_url or module.entra_oidc.oidc_issuer)."
+  type        = string
+}
+
+variable "oidc_client_id" {
+  description = "OIDC client ID for hosted web sign-in (and CLI sign-in when oidc_cli_client_id is null)."
+  type        = string
+}
+
+variable "oidc_cli_client_id" {
+  description = "Optional separate OIDC client ID for CLI sign-in (for example a Zitadel Native app)."
   type        = string
   default     = null
 }
 
-variable "manage_existing_redirect_uris" {
-  description = "Add the SPA redirect URI to the existing app registration."
-  type        = bool
-  default     = true
+variable "oidc_audience" {
+  description = "Expected JWT audience (aud) validated by the production API."
+  type        = string
 }
 
-variable "grant_admin_consent" {
-  description = "Grant admin consent for sign-in. Null grants it for a new app registration only."
-  type        = bool
+variable "oidc_scopes" {
+  description = "OIDC scopes advertised in /.well-known/agent-logbook."
+  type        = list(string)
+  default     = ["openid", "profile", "email", "offline_access"]
+}
+
+variable "oidc_subject_claim" {
+  description = "Optional JWT claim name used as the external subject identity (defaults to sub; use \"oid\" for Entra ID v2)."
+  type        = string
   default     = null
 }
 
-variable "user_roles" {
-  description = "Entra user or group object IDs mapped to reader, writer, or admin."
-  type        = map(string)
-  default     = {}
+variable "access_approval_mode" {
+  description = "Whether first-time authenticated users require Instance admin approval (\"required\") or auto-approve (\"auto\")."
+  type        = string
+  default     = "required"
+}
+
+variable "bootstrap_admin_email" {
+  description = "Optional verified email address seeded as an Instance admin on sign-in."
+  type        = string
+  default     = null
+}
+
+variable "bootstrap_admin_subject" {
+  description = "Optional external subject identity seeded as an Instance admin on sign-in."
+  type        = string
+  default     = null
 }
 
 # Shared by all your applications. Give other applications its outputs.
@@ -179,14 +192,15 @@ module "logbook" {
   control_database_name   = var.control_database_name
   data_database_name      = var.data_database_name
 
-  existing_entra_client_id      = var.existing_entra_client_id
-  manage_existing_redirect_uris = var.manage_existing_redirect_uris
-  grant_admin_consent           = var.grant_admin_consent
-  user_roles                    = var.user_roles
-}
-
-output "admin_consent_commands" {
-  value = module.logbook.admin_consent_commands
+  oidc_issuer             = var.oidc_issuer
+  oidc_client_id          = var.oidc_client_id
+  oidc_cli_client_id      = var.oidc_cli_client_id
+  oidc_audience           = var.oidc_audience
+  oidc_scopes             = var.oidc_scopes
+  oidc_subject_claim      = var.oidc_subject_claim
+  access_approval_mode    = var.access_approval_mode
+  bootstrap_admin_email   = var.bootstrap_admin_email
+  bootstrap_admin_subject = var.bootstrap_admin_subject
 }
 
 output "service_url" {
@@ -195,14 +209,6 @@ output "service_url" {
 
 output "upstream_url" {
   value = module.logbook.upstream_url
-}
-
-output "entra_client_id" {
-  value = module.logbook.entra_client_id
-}
-
-output "entra_tenant_id" {
-  value = module.logbook.entra_tenant_id
 }
 
 output "database" {

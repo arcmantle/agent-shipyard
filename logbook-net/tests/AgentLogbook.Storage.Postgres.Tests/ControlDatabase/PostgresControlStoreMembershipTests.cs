@@ -151,4 +151,25 @@ public class PostgresControlStoreMembershipTests
 		await Assert.ThrowsAsync<ControlStoreException>(async () => await control.Store.SetMemberRoleAsync(team.Id, cy.Id, TenantRole.Reader));
 		await Assert.That(await control.Store.ResolveAccessAsync(cy.Id, "team")).IsNull();
 	}
+
+	[Test]
+	public async Task The_last_instance_admin_cannot_be_removed_including_under_concurrent_demotion()
+	{
+		var promotedAda = await control.Store.SetInstanceAdminAsync(ada.Id, true);
+		await Assert.That(promotedAda.IsInstanceAdmin).IsTrue();
+
+		await Assert.ThrowsAsync<ControlStoreException>(async () =>
+			await control.Store.SetInstanceAdminAsync(ada.Id, false));
+
+		var promotedBob = await control.Store.SetInstanceAdminAsync(bob.Id, true);
+		await Assert.That(promotedBob.IsInstanceAdmin).IsTrue();
+
+		var demotions = new[] { ada.Id, bob.Id }
+			.Select(userId => control.Store.SetInstanceAdminAsync(userId, false))
+			.ToArray();
+		await Assert.ThrowsAsync<ControlStoreException>(async () => await Task.WhenAll(demotions));
+
+		var users = await control.Store.ListUsersAsync();
+		await Assert.That(users.Count(user => user.IsInstanceAdmin)).IsEqualTo(1);
+	}
 }

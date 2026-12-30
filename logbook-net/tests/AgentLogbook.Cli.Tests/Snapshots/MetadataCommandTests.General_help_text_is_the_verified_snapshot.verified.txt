@@ -18,6 +18,9 @@ Commands:
   member role                   Change the role of a member of a tenant.
   member remove                 Remove a member or a pre-assignment from a tenant.
   user list                     List the users who have signed in to the service.
+  user requests                 List pending and denied access requests.
+  user approve                  Approve a pending or denied access request, creating the user's personal tenant and optional shared-tenant role.
+  user deny                     Deny a pending access request without creating a personal tenant.
   project add                   Add a project map alias entry with optional folder, login, tenant, and target project identity.
   project bind                  Update login, tenant, or target project identity on an existing project map alias.
   project list                  List the project map aliases, their coordinates, and their folders.
@@ -35,7 +38,7 @@ Commands:
   backup git set                Set the Git repository and the daily time of the local data mirror.
   backup git status             Show the Git mirror settings and the result of the last run.
   auth list                     List saved logins in switching order and mark the active saved login.
-  auth login                    Discover a remote service's Entra configuration and create or refresh a named saved login.
+  auth login                    Discover a remote service's OIDC configuration and create or refresh a named saved login.
   auth logout                   Remove a remote saved login.
   auth status                   Show the active saved login and its destination and identity details.
   auth switch                   Activate a named saved login or advance to the next saved login.

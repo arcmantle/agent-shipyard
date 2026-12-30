@@ -70,7 +70,7 @@ public class TenantMembershipTests
 		await api.AddMemberAsync(other, reader, TenantRole.Admin);
 		await ada.ListProjectsAsync();
 		await reader.ListProjectsAsync();
-		var adaId = (await api.Control.ListUsersAsync()).Single(user => user.ObjectId == ada.ObjectId).Id;
+		var adaId = (await api.Control.ListUsersAsync()).Single(user => user.Subject == ada.ObjectId).Id;
 
 		foreach (var (method, parameters) in new[]
 		{
@@ -106,15 +106,15 @@ public class TenantMembershipTests
 		await using var api = await HostedApi.StartAsync();
 		var ada = api.User(1);
 		var bob = api.User(2);
-		var operatorUser = api.User(3, roles: ["Logbook.Admin"]);
+		var operatorUser = await api.InstanceAdminAsync(3);
 		var team = await api.SharedTenantAsync("team", ada);
 		await api.AddMemberAsync(team, bob, TenantRole.Writer);
 		await ada.ListProjectsAsync();
 		await bob.ListProjectsAsync();
 		var personal = await api.PersonalTenantAsync(ada);
 		var users = await api.Control.ListUsersAsync();
-		var adaId = users.Single(user => user.ObjectId == ada.ObjectId).Id;
-		var bobId = users.Single(user => user.ObjectId == bob.ObjectId).Id;
+		var adaId = users.Single(user => user.Subject == ada.ObjectId).Id;
+		var bobId = users.Single(user => user.Subject == bob.ObjectId).Id;
 
 		var listed = await operatorUser.RpcAsync("listTenantMembers", """{"tenant":"team"}""");
 		var added = await operatorUser.RpcAsync("addTenantMember", """{"tenant":"team","member":{"emailOrUpn":"carol@corp.example"},"role":"admin"}""");
@@ -170,8 +170,8 @@ public class TenantMembershipTests
 		await ada.ListProjectsAsync();
 		await bob.ListProjectsAsync();
 		var users = await api.Control.ListUsersAsync();
-		var adaId = users.Single(user => user.ObjectId == ada.ObjectId).Id;
-		var bobId = users.Single(user => user.ObjectId == bob.ObjectId).Id;
+		var adaId = users.Single(user => user.Subject == ada.ObjectId).Id;
+		var bobId = users.Single(user => user.Subject == bob.ObjectId).Id;
 		var personal = await api.PersonalTenantAsync(ada);
 		await api.AddMemberAsync(personal, bob, TenantRole.Admin);
 
@@ -198,7 +198,7 @@ public class TenantMembershipTests
 	public async Task A_member_change_that_waits_behind_a_revocation_of_its_admin_changes_nothing(string revocation, string refusal)
 	{
 		await using var api = await HostedApi.StartAsync();
-		var ada = api.User(1, roles: ["Logbook.Admin"]);
+		var ada = await api.InstanceAdminAsync(1);
 		var bob = api.User(2);
 		var team = await api.SharedTenantAsync("team", ada);
 		await api.AddMemberAsync(team, bob, TenantRole.Admin);
@@ -207,8 +207,8 @@ public class TenantMembershipTests
 		await ada.ListProjectsAsync();
 		await bob.ListProjectsAsync();
 		var users = await api.Control.ListUsersAsync();
-		var adaId = users.Single(user => user.ObjectId == ada.ObjectId).Id;
-		var bobId = users.Single(user => user.ObjectId == bob.ObjectId).Id;
+		var adaId = users.Single(user => user.Subject == ada.ObjectId).Id;
+		var bobId = users.Single(user => user.Subject == bob.ObjectId).Id;
 
 		// The lock that every member change and every status change of the tenant takes.
 		await using var holder = await api.Deployment.ControlAdmin.OpenConnectionAsync();

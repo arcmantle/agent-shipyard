@@ -89,6 +89,18 @@ internal static partial class SiteRoutes
 			"Removes a member. The records of the user stay.", typeof(RemoveTenantMemberRequest), typeof(TenantRemovalResult));
 		Write("/api/tenants/preassignments/remove", HostedTenantRpc.RemovePreassignmentMethod,
 			"Removes a pending pre-assignment.", typeof(RemoveTenantPreassignmentRequest), typeof(TenantRemovalResult));
+
+		Read("/api/access-request", HostedTenantRpc.GetAccessRequestStatusMethod,
+			"Reads the current user's access-request approval status and optional note.", typeof(AccessRequestRecord));
+		Write("/api/access-request/note", HostedTenantRpc.UpdateAccessRequestNoteMethod,
+			"Submits or updates the optional short request note while the user's access request is pending.", typeof(UpdateAccessRequestNoteRequest), typeof(AccessRequestRecord));
+		Read("/api/tenants/access-requests", HostedTenantRpc.ListAccessRequestsMethod,
+			"Lists pending and denied access requests for an instance admin.", typeof(IReadOnlyList<AccessRequestRecord>),
+			new SiteQueryParameter("status", false, "pending or denied. Without it, pending and denied requests."));
+		Write("/api/tenants/access-requests/approve", HostedTenantRpc.ApproveUserMethod,
+			"Approves a pending or denied user, creating their personal tenant and optional shared-tenant membership.", typeof(ApproveUserRequest), typeof(ApproveUserResult));
+		Write("/api/tenants/access-requests/deny", HostedTenantRpc.DenyUserMethod,
+			"Denies a pending access request without creating a personal tenant.", typeof(DenyUserRequest), typeof(AccessRequestRecord));
 	}
 
 	private static async Task<IResult> ExecuteTenantRouteAsync(

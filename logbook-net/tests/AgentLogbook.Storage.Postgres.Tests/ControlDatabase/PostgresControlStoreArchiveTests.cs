@@ -33,7 +33,7 @@ public class PostgresControlStoreArchiveTests
 	{
 		var control = await ControlTestStore.CreateAsync();
 		var first = await control.Store.SignInAsync(ControlTestStore.Identity("ada"));
-		await control.Store.ArchiveTenantAsync(first.PersonalTenant.Id);
+		await control.Store.ArchiveTenantAsync(first.PersonalTenant!.Id);
 
 		var later = await control.Store.SignInAsync(ControlTestStore.Identity("ada"));
 
