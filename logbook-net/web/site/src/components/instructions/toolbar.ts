@@ -5,6 +5,7 @@ import "../theme-studio/popover.js";
 import { instructionText } from "@agent-logbook/core/instructions";
 import type { InstructionSourceResult } from "@agent-logbook/core/instructions";
 import type { AgentLogbookStore } from "../../services/agent-logbook-store.js";
+import { getHostedSession } from "../../services/hosted-session.js";
 import { renderIcon } from "../icons.js";
 import { InstructionsPart } from "./part.js";
 
@@ -18,11 +19,23 @@ export class InstructionsToolbar extends InstructionsPart {
 	public editTogether = false;
 	public busy = false;
 
+	protected formatOwnerLabel(owner: { type: "local" } | { type: "cloud"; tenantId: string; userId: string }): string {
+		if (owner.type !== "cloud") return "Local profile";
+		const accessibleTenant = this.store.accessibleTenants.get()?.tenants.find((candidate) => candidate.id === owner.tenantId);
+		const configTenant = this.store.tenantById.get().get(owner.tenantId);
+		const account = getHostedSession()?.account;
+		const userLabel = account?.name || account?.username || this.store.activeDevUser.get() || owner.userId;
+		const tenantLabel = accessibleTenant?.kind === "personal"
+			? "Personal"
+			: accessibleTenant?.displayName || configTenant?.displayName || accessibleTenant?.slug || owner.tenantId;
+		return tenantLabel === userLabel ? userLabel : `${tenantLabel} / ${userLabel}`;
+	}
+
 	override render() {
 		const store = this.store;
 		const catalog = store.instructionCatalog.get();
 		const owner = catalog?.owner;
-		const ownerLabel = owner?.type === "cloud" ? `${owner.tenantId} / ${owner.userId}` : "Local profile";
+		const ownerLabel = owner ? this.formatOwnerLabel(owner) : "";
 		return html`
 		<header class="page-header">
 			<h1>Instructions</h1>

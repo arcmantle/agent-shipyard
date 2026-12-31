@@ -1371,4 +1371,38 @@ describe("instruction editor", () => {
 		editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-instruction-fragment="fragment/rules"] button')!.click();
 		await vi.waitFor(() => expect(store.selectedInstructionKey.get()).toBe("fragment/rules"));
 	});
+
+	it("displays human-readable tenant and user labels instead of raw cloud IDs in the toolbar", async () => {
+		const store = new AgentLogbookStore();
+		store.accessibleTenants.set({
+			currentTenantId: "01a2c882-99c7-7f9e-8385-5ef76234bed0",
+			isInstanceAdmin: true,
+			tenants: [
+				{ id: "01a2c882-99c7-7f9e-8385-5ef76234bed0", slug: "personal-vxbbhe", displayName: "ada@example.com", kind: "personal", role: "admin" },
+				{ id: "01a2bebf-c612-75ac-b128-035cdbc8e2ff", slug: "eyeshare", displayName: "Eye-share", kind: "shared", role: "editor" }
+			]
+		});
+		store.activeDevUser.set("Ada Lovelace");
+		store.instructionCatalog.set({
+			version: "0.2.0",
+			items: [],
+			owner: { type: "cloud", tenantId: "01a2c882-99c7-7f9e-8385-5ef76234bed0", userId: "406284224681744921" }
+		});
+		const toolbar = document.createElement("agent-logbook-instructions-toolbar");
+		toolbar.store = store;
+		document.body.append(toolbar);
+		await toolbar.updateComplete;
+
+		expect(toolbar.textContent).toContain("Personal / Ada Lovelace");
+		expect(toolbar.textContent).not.toContain("01a2c882-99c7-7f9e-8385-5ef76234bed0");
+		expect(toolbar.textContent).not.toContain("406284224681744921");
+
+		store.instructionCatalog.set({
+			version: "0.2.0",
+			items: [],
+			owner: { type: "cloud", tenantId: "01a2bebf-c612-75ac-b128-035cdbc8e2ff", userId: "406284224681744921" }
+		});
+		await toolbar.updateComplete;
+		expect(toolbar.textContent).toContain("Eye-share / Ada Lovelace");
+	});
 });

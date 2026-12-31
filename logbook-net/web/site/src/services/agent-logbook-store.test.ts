@@ -322,6 +322,20 @@ describe("personal instruction routing", () => {
 		expect(window.history.length).toBe(historyLength);
 		window.history.replaceState({}, "", "/");
 	});
+
+	it("surfaces the backend JSON error when loading the instruction catalog fails", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(
+			{ error: "Instruction defaults unavailable for release: 0.2.0" },
+			{ status: 422 }
+		));
+		const store = new AgentLogbookStore();
+		store.selectedTenant.set("demo");
+
+		await store.loadInstructionCatalog();
+
+		expect(store.instructionCatalog.get()).toBeNull();
+		expect(store.instructionError.get()).toBe("Instruction defaults unavailable for release: 0.2.0");
+	});
 });
 
 describe("global search request lifecycle", () => {

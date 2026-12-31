@@ -425,7 +425,7 @@ export class AgentLogbookStore {
 		if (options.writeRoute !== false) this.writeRoute(this.currentRoute());
 		if (!key) return;
 		try {
-			const source = await this.fetchJson<InstructionSourceResult>(this.buildInstructionPath(`/api/instructions/source?key=${encodeURIComponent(key)}`));
+			const source = await this.fetchInstructionJson<InstructionSourceResult>(`/api/instructions/source?key=${encodeURIComponent(key)}`);
 			if (generation === this.instructionSourceGeneration) this.instructionSource.set(source);
 		} catch (error) {
 			if (generation === this.instructionSourceGeneration) this.instructionError.set(describeInstructionError(error));
@@ -567,10 +567,10 @@ export class AgentLogbookStore {
 	protected async refreshResetInstructions(tenant: string | null, generation: number, sourceGeneration: number, key: string | null) {
 		const isCurrent = () => generation === this.instructionCatalogGeneration && sourceGeneration === this.instructionSourceGeneration && tenant === this.selectedTenant.get();
 		if (!isCurrent()) throw new Error("The instruction owner or source changed.");
-		const catalog = await this.fetchJson<PersonalInstructionCatalog>(this.buildInstructionPath("/api/instructions/catalog"));
+		const catalog = await this.fetchInstructionJson<PersonalInstructionCatalog>("/api/instructions/catalog");
 		if (!isCurrent()) throw new Error("The instruction owner or source changed.");
 		const source = key && catalog.items.some((item) => item.key === key)
-			? await this.fetchJson<InstructionSourceResult>(this.buildInstructionPath(`/api/instructions/source?key=${encodeURIComponent(key)}`)) : null;
+			? await this.fetchInstructionJson<InstructionSourceResult>(`/api/instructions/source?key=${encodeURIComponent(key)}`) : null;
 		if (!isCurrent()) throw new Error("The instruction owner or source changed.");
 		this.instructionCatalog.set(catalog);
 		this.instructionSource.set(source);
@@ -700,7 +700,7 @@ export class AgentLogbookStore {
 		this.instructionCatalogLoading.set(true);
 		this.instructionError.set(null);
 		try {
-			const catalog = await this.fetchJson<PersonalInstructionCatalog>(this.buildInstructionPath("/api/instructions/catalog"));
+			const catalog = await this.fetchInstructionJson<PersonalInstructionCatalog>("/api/instructions/catalog");
 			if (generation !== this.instructionCatalogGeneration) return;
 			this.instructionCatalog.set(catalog);
 			if (this.selectedInstructionKey.get()) await this.selectInstruction(this.selectedInstructionKey.get(), { writeRoute: false });
@@ -709,6 +709,14 @@ export class AgentLogbookStore {
 		} finally {
 			if (generation === this.instructionCatalogGeneration) this.instructionCatalogLoading.set(false);
 		}
+	}
+
+	protected async fetchInstructionJson<T>(path: string): Promise<T> {
+		const resourcePath = this.buildInstructionPath(path);
+		const separator = resourcePath.includes("?") ? "&" : "?";
+		const response = await this.fetchWithTenant(`${resourcePath}${separator}ts=${Date.now()}`, { cache: "no-store" });
+		if (!response.ok) throw await this.instructionRequestError(response);
+		return (await response.json()) as T;
 	}
 
 	protected buildInstructionPath(path: string) {
@@ -5136,7 +5144,7 @@ export class AgentLogbookStore {
 	protected async reloadProjectDiscovery() {
 		const tenantId = this.selectedTenant.get();
 		try {
-			const discovery = await this.fetchJson<ProjectDiscovery>(this.buildTenantScopedPath("/api/projects"));
+			const discovery = await this.fetchJson<ProjectDiscovery>(this.buildTenantScopedPath("/api/projects", { includeProject: false }));
 			if (this.selectedTenant.get() !== tenantId) {
 				return;
 			}
@@ -5183,16 +5191,14 @@ export class AgentLogbookStore {
 				if (resolution.kind === "resolved") route = this.adoptHostedTenants(route, resolution);
 			}
 		}
-		route = {
-			...route,
-			projectId: this.resolveProjectId(route.projectId)
-		};
-		const tenantChanged = access !== null && route.tenantId !== this.selectedTenant.get();
-		const scopeChanged = route.tenantId !== this.selectedTenant.get() || route.projectId !== this.selectedProjectId.get();
+		const routeTenantChanged = route.tenantId !== this.selectedTenant.get();
+		const tenantChanged = access !== null && routeTenantChanged;
 		if (tenantChanged) {
+			this.selectedProjectId.set(null);
 			this.snapshot.set(null);
 			this.projectSummary.set(null);
 			this.projectDiscovery.set(null);
+			this.resetScopeDetail();
 		}
 		// Without a project, or in another tenant, no stream of the previous scope stays open.
 		if (access && (tenantChanged || !route.projectId)) {
@@ -5203,12 +5209,18 @@ export class AgentLogbookStore {
 		if (route.tenantId) {
 			setActiveTenant(route.tenantId, { persist: this.tenantById.get().has(route.tenantId), slug: this.tenantSlugForUrl(route.tenantId) });
 		}
-		this.selectedProjectId.set(route.projectId);
-		if (scopeChanged) {
-			this.resetScopeDetail();
-		}
 		if (tenantChanged && route.projectId) {
-			void this.reloadProjectDiscovery();
+			await this.reloadProjectDiscovery();
+			if (generation !== this.browserNavigationGeneration) return;
+		}
+		route = {
+			...route,
+			projectId: this.resolveProjectId(route.projectId)
+		};
+		const scopeChanged = routeTenantChanged || route.projectId !== this.selectedProjectId.get();
+		this.selectedProjectId.set(route.projectId);
+		if (!tenantChanged && scopeChanged) {
+			this.resetScopeDetail();
 		}
 		if (route.page === "instructions") {
 			this.stopLiveUpdates();
@@ -5617,7 +5629,10 @@ export class AgentLogbookStore {
 	}
 
 	protected async instructionRequestError(response: Response): Promise<Error> {
-		if (!response.headers.get("content-type")?.includes("application/json")) return new Error(await response.text());
+		if (!response.headers.get("content-type")?.includes("application/json")) {
+			const text = (await response.text()).trim();
+			return new Error(text || `Request failed with status ${response.status}.`);
+		}
 		const failure = await response.json() as { error?: string; data?: InstructionErrorData };
 		return new InstructionRequestError(failure.error ?? `Request failed with status ${response.status}.`, failure.data);
 	}
@@ -5855,10 +5870,12 @@ export class AgentLogbookStore {
 		const params = new URLSearchParams(url.hash.slice(1));
 		const legacyParams = url.searchParams;
 		const tenantId = this.resolveTenantId(params.get("tenant") ?? legacyParams.get("tenant"));
-		const projectId = this.resolveProjectId(params.get("project") ?? legacyParams.get("project"));
+		const sameTenant = !tenantId || tenantId === this.selectedTenant.get();
+		const rawProjectId = params.get("project") ?? legacyParams.get("project");
+		const projectId = sameTenant ? this.resolveProjectId(rawProjectId) : rawProjectId;
 		const section = params.get("section");
-		const entityId = this.resolveEntityId(params.get("entity"));
-		const initiativeId = this.resolveEntityId(params.get("initiative"));
+		const entityId = sameTenant ? this.resolveEntityId(params.get("entity")) : params.get("entity");
+		const initiativeId = sameTenant ? this.resolveEntityId(params.get("initiative")) : params.get("initiative");
 		const pageParam = params.get("page");
 		const page: PageMode = pageParam === "instructions"
 			? "instructions"
@@ -5879,7 +5896,8 @@ export class AgentLogbookStore {
 		const initiativeTab = INITIATIVE_TABS.includes(tabParam as InitiativeTab) ? tabParam as InitiativeTab : "overview";
 		const targetType = params.get("target");
 		const targetId = params.get("target-id");
-		const targetScopeRef = this.resolveEntityId(params.get("target-scope")) ?? undefined;
+		const rawTargetScope = params.get("target-scope");
+		const targetScopeRef = (sameTenant ? this.resolveEntityId(rawTargetScope) : rawTargetScope) ?? undefined;
 		const target: NestedRouteTarget | null = targetType === "context"
 			? { id: null, scopeRef: targetScopeRef, type: "context" }
 			: targetId && targetType === "context-term"
@@ -6051,9 +6069,9 @@ export class AgentLogbookStore {
 		window.history[replace ? "replaceState" : "pushState"]({ ...window.history.state, agentLogbookRoutePosition: this.routeHistoryPosition }, "", nextUrl);
 	}
 
-	protected buildTenantScopedPath(resourcePath: string) {
+	protected buildTenantScopedPath(resourcePath: string, options: { includeProject?: boolean } = {}) {
 		const tenantId = this.selectedTenant.get();
-		const projectId = this.selectedProjectId.get();
+		const projectId = options.includeProject === false ? null : this.selectedProjectId.get();
 		if (!tenantId && !projectId) {
 			return resourcePath;
 		}

@@ -223,9 +223,14 @@ describe("startHostedSession", () => {
 		expect(client.signinSilent).toHaveBeenCalledTimes(1);
 		expect(calls.slice(-2).map((call) => call.authorization)).toEqual(["Bearer token-ada-v2", "Bearer token-ada-v2"]);
 
-		// A 401 on a non-callback session triggers interactive sign-in renewal.
+		// Concurrent 401s share one interactive sign-in redirect instead of racing PKCE state.
+		let finishRedirect!: () => void;
+		client.signinRedirect.mockImplementationOnce(() => new Promise<void>((resolve) => { finishRedirect = resolve; }));
+		void win.fetch("/api/rejected");
 		void win.fetch("/api/rejected");
 		await vi.waitFor(() => expect(client.signinRedirect).toHaveBeenCalledTimes(1));
+		finishRedirect();
+		await Promise.resolve();
 
 		// An OIDC interaction-required error during silent renewal triggers interactive sign-in.
 		client.getUser.mockResolvedValueOnce(makeUser({ username: "ada@example.com", token: "token-ada", expired: true }));

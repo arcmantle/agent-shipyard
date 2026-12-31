@@ -69,7 +69,7 @@ Repeat until the user approves the breakdown.
 
 After the user approves the proposed breakdown, write each proposed issue body from the **Issue recipe**. Validate every parent and relation reference. For every issue, add its active Plan-entry IDs as `planEntryIds`. For every dependency, verify that the `blocks` source is the prerequisite and the target is the dependent issue. Run the **Issue Breakdown** recipe to create the complete server-side issue-breakdown draft from the validated graph. Do not create issue records at this point.
 
-1. Call `issue_breakdown_create` with the target ID and the complete proposed issue array.
+1. Call `issue_breakdown_create` with the target ID (an initiative or user story, not a PRD) and the complete proposed issue array.
 2. Call `issue_breakdown_preview` with the returned draft ID immediately before issue creation. An MCP host that can render apps shows Issue Preview as a read-only view. Issue Preview has no approval control. For an MCP host that cannot render apps, return the same complete proposed issue graph and snapshot digest as text.
 3. Ask the user to confirm the snapshot digest in chat. Do not tell the user to select an approval control.
 4. After the user confirms, call `issue_breakdown_approve` with the draft ID and snapshot digest. This authoritative operation creates the approved issue graph.

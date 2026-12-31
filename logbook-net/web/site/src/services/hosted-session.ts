@@ -342,8 +342,14 @@ export async function startHostedSession(options: HostedSessionOptions = {}): Pr
 	const client = (options.createClient ?? ((s) => new UserManager(s)))(settings);
 
 	const returnUrl = () => `${win.location.pathname}${win.location.hash}`;
+	let pendingRedirect: Promise<void> | undefined;
 	const renewInteractively = async (): Promise<never> => {
-		await client.signinRedirect({ state: returnUrl() });
+		if (!pendingRedirect) {
+			pendingRedirect = client.signinRedirect({ state: returnUrl() }).finally(() => {
+				pendingRedirect = undefined;
+			});
+		}
+		await pendingRedirect;
 		return never();
 	};
 

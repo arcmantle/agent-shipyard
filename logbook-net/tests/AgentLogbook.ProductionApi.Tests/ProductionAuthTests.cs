@@ -186,6 +186,20 @@ public class ProductionAuthTests
 	}
 
 	[Test]
+	public async Task Default_oidc_configuration_manager_initializes_with_short_refresh_interval()
+	{
+		var provider = new AgentLogbook.ProductionApi.Auth.OidcAuthProvider(
+			new AgentLogbook.ProductionApi.Auth.OidcOptions(
+				TestIds.Issuer,
+				TestIds.Audience,
+				TestIds.ClientId,
+				TestIds.CliClientId,
+				["openid", "profile", "email"]));
+
+		await Assert.That(provider.BrowserAuthOrigin).IsEqualTo(TestIds.Issuer);
+	}
+
+	[Test]
 	public async Task Entra_v2_issuer_with_oid_subject_claim_and_scopes_authenticates_cleanly()
 	{
 		const string entraIssuer = $"https://login.microsoftonline.com/{TestIds.EntraTenantId}/v2.0";

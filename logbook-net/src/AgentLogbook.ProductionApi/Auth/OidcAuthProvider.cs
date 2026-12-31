@@ -76,7 +76,12 @@ internal sealed class OidcAuthProvider : IAuthProvider
 		this.configuration = configuration ?? new ConfigurationManager<OpenIdConnectConfiguration>(
 			$"{options.Issuer.TrimEnd('/')}/.well-known/openid-configuration",
 			new OpenIdConnectConfigurationRetriever(),
-			new HttpDocumentRetriever { RequireHttps = true });
+			new HttpDocumentRetriever { RequireHttps = true })
+		{
+			// Default RefreshInterval is 5 minutes, which silently ignores RequestRefresh() right after a periodic fetch
+			// when an OIDC broker rotates its signing key.
+			RefreshInterval = TimeSpan.FromSeconds(5),
+		};
 		Metadata = new OidcAuthMetadata(
 			ProviderName,
 			options.Issuer,

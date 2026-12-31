@@ -286,7 +286,9 @@ public static partial class InstructionStore
 			var baselineVersion = item.Source.DefaultVersion!;
 			if (!releases.TryGetValue(baselineVersion, out var original) || !original.TryGetValue(item.Key, out var originalItem))
 			{
-				throw new InstructionRpcException($"Instruction default metadata unavailable for baseline release {baselineVersion}: {item.Key}");
+				// An override migrated from another host or an earlier local dev build can reference a baseline release
+				// that is not installed in this database. Return the override without release-change metadata.
+				return managed;
 			}
 
 			if (!releases.TryGetValue(version, out var current) || !current.TryGetValue(item.Key, out var currentItem))

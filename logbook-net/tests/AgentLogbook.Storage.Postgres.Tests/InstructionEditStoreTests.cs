@@ -372,6 +372,29 @@ public class InstructionEditStoreTests
 	}
 
 	[Test]
+	public async Task An_override_whose_baseline_release_is_missing_returns_without_release_changes()
+	{
+		var (database, runtime, store) = await StartAsync();
+		await using var _ = runtime;
+		const string MissingBaseline = "0.1.0-dev.0000000000000000000000000000000000000000000000000000000000000000";
+
+		await database.ExecuteAsync(
+			$"INSERT INTO instruction_overrides (tenant_id, user_id, item_key, kind, body, revision, content_hash, default_version) VALUES ('{Tenant}', '{Owner}', 'fragment/outer', 'fragment', 'Mine outer.', 2, 'h2', '{MissingBaseline}')");
+
+		var catalog = await store.ListAsync(Tenant, Owner, Version);
+		var source = await store.ReadSourceAsync(Tenant, Owner, Version, "fragment/outer");
+		var comparison = await store.CompareAsync(Tenant, Owner, Version, "fragment/outer");
+
+		var catalogItem = catalog.Items.Single(item => item.Key == "fragment/outer");
+		await Assert.That(catalogItem.Source.Type).IsEqualTo("override");
+		await Assert.That(catalogItem.Source.DefaultVersion).IsEqualTo(MissingBaseline);
+		await Assert.That(catalogItem.ReleaseChanges).IsNull();
+		await Assert.That(source.ReleaseChanges).IsNull();
+		await Assert.That(comparison.CurrentSource.ReleaseChanges).IsNull();
+		await Assert.That(comparison.Different).IsTrue();
+	}
+
+	[Test]
 	public async Task A_preview_puts_the_pending_text_in_place_and_stores_nothing()
 	{
 		var (database, runtime, store) = await StartAsync();

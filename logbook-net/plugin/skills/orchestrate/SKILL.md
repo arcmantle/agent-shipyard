@@ -70,7 +70,7 @@ Write the prompt of each subagent so that it holds everything the subagent needs
   - The issue is chosen and confirmed. Do not select another issue. Do not run `next-work`.
   - Build only this issue. Do not ask whether to continue, and do not start another issue.
   - You cannot ask the user. If you need information that the issue, the PRD, the ADRs, the context and the code do not give, or you meet a hard-to-reverse design choice, do not decide it. Stop and return it as a question.
-  - Do not commit, push, or change files outside the scope of the issue. Run only the focused validation of your area. Do not revert the work of others.
+  - Do not commit, push, or change the issue status (the orchestrator sets it after the gap check), and do not change files outside the scope of the issue. Run only the focused validation of your area. Do not revert the work of others.
 - The report to return. Use exactly these headings, in this order, and write `none` under a heading that is empty: `Built`, `Criteria met` (each criterion, with the proof), `Criteria not met` (each criterion, with the reason), `Open questions`, `Files changed`, `Validation` (the command and its result).
 
 If the host does not let the subagent start its own review subagent (the `tdd` and `implement` skills start one read-only reviewer), tell the subagent to say so in its report. Then tell the gap checker of step 4 to run that review as well.
