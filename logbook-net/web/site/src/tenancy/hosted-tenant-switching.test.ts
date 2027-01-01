@@ -329,6 +329,73 @@ describe("hosted tenant switching", () => {
 		}
 	});
 
+	it("restores a selected project after reload and cross-tenant history navigation when the URL holds a short reference", async () => {
+		const projectsByTenant: Record<string, { id: string; kind: "project"; reference: string; shortReference: string; title: string; status: string }> = {
+			"t-ada": { id: "01960000-0000-7000-8000-000000000001", kind: "project", reference: "ada/PROJ1", shortReference: "PROJ1", title: "Ada project", status: "active" },
+			"t-team": { id: "01960000-0000-7000-8000-000000000002", kind: "project", reference: "team/PROJ1", shortReference: "PROJ1", title: "Team project", status: "active" }
+		};
+		const discoveryCalls: URL[] = [];
+		vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+			const url = new URL(String(input), window.location.origin);
+			const tenant = new Headers(init?.headers).get(TENANT_HEADER_NAME) ?? url.searchParams.get("tenant");
+			const project = tenant ? projectsByTenant[tenant] : undefined;
+			if (url.pathname === "/api/projects" && project) {
+				discoveryCalls.push(url);
+				const requestedProject = url.searchParams.get("project");
+				if (requestedProject && requestedProject !== project.id) {
+					return Response.json({ kind: "unavailable" });
+				}
+				return Response.json({
+					kind: "available",
+					projects: [{ project, epicCount: 0, initiativeCount: 0, completedInitiativeCount: 0, groupId: null }],
+					groups: []
+				});
+			}
+			if (url.pathname === "/api/project-summary" && project) {
+				if (url.searchParams.get("project") !== project.id) {
+					return Response.json({ kind: "unavailable" });
+				}
+				return Response.json({
+					kind: "available",
+					project,
+					projectId: project.id,
+					initiatives: [],
+					epics: [],
+					shared: { context: { exists: false, key: "shared", scopeKind: "default", scopeLabel: "Shared", summary: "", title: "Shared Context" }, terms: [] },
+					users: []
+				});
+			}
+			return server.fetch(input, init);
+		});
+
+		const first = await open("#tenant=team");
+		await first.selectProject(projectsByTenant["t-team"]!.id);
+		expect(window.location.hash).toBe("#tenant=team&project=PROJ1&page=project");
+
+		discoveryCalls.length = 0;
+		const reloaded = await open(window.location.hash);
+		expect(discoveryCalls).toHaveLength(1);
+		expect(discoveryCalls[0]!.searchParams.get("project")).toBeNull();
+		expect(reloaded.projectDiscovery.get()?.kind).toBe("available");
+		expect(reloaded.selectedTenant.get()).toBe("t-team");
+		expect(reloaded.selectedProjectId.get()).toBe(projectsByTenant["t-team"]!.id);
+		expect(reloaded.projectSummary.get()?.kind).toBe("available");
+
+		// Cross-tenant history navigation with a shortReference resolves against the target tenant's discovery.
+		window.history.replaceState({}, "", "/#tenant=ada&project=PROJ1&page=project");
+		await reloaded.onPopState();
+		expect(reloaded.projectDiscovery.get()?.kind).toBe("available");
+		expect(reloaded.selectedTenant.get()).toBe("t-ada");
+		expect(reloaded.selectedProjectId.get()).toBe(projectsByTenant["t-ada"]!.id);
+		expect(reloaded.projectSummary.get()?.kind).toBe("available");
+
+		// Reloading a missing project falls back to the tenant's project chooser without marking the tenant unavailable.
+		const missing = await open("#tenant=team&project=PROJ404&page=project");
+		expect(missing.selectedProjectId.get()).toBeNull();
+		expect(missing.projectDiscovery.get()?.kind).toBe("available");
+		expect(missing.availableProjects.get().map((entry) => entry.project.id)).toEqual([projectsByTenant["t-team"]!.id]);
+	});
+
 	it("keeps the name of a lost tenant while a draft holds the switch, and reports the switch after Discard", async () => {
 		const store = await open("#tenant=t-team");
 		await store.openInstructions();
